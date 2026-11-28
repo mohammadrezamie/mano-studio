@@ -33,14 +33,14 @@ and explore digital logic through interactive educational tools.
 
 Choose **Setup** for a normal installation or **Portable** to run without installing. Both contain the same application for their respective version, with the required Python and Qt runtime bundled.
 
-> **Release review — 28 November 2026:** No approved public download is available yet. The notice-corrected Stable candidate's Ubuntu full regression has passed (1,578 tests in 80.26 seconds); its Windows run and exact Setup/Portable build are pending. The notice-corrected Beta candidate's Ubuntu full regression is running and Windows is queued. Follow [Stable PR #70](https://github.com/mohammadrezamie/mano-studio/pull/70) ([run 46110089096](https://github.com/mohammadrezamie/mano-studio/actions/runs/46110089096)) and [Beta PR #71](https://github.com/mohammadrezamie/mano-studio/pull/71) ([run 46110092703](https://github.com/mohammadrezamie/mano-studio/actions/runs/46110092703)) for current evidence. The frozen runtime contains OpenSSL 3.5.9; upstream has scheduled security-fix release 3.5.10 for 1 December 2026, so the exact runtime must be updated and retested before public promotion. Earlier review artifacts and draft assets are superseded for this verification cycle; do not download or redistribute them. New Setup and Portable links will appear here only after exact-source checks and release approval.
+> **Classroom and release review, 28 November 2026.** The Windows x64 RTL Workbench classroom package passed installation, launch and uninstall in Windows CI. It uses Windows TLS and ships without bundled OpenSSL. Both public releases remain private drafts. Independent Windows acceptance, exact-runtime security review and Qt redistribution review remain open. [Classroom evidence](https://github.com/mohammadrezamie/mano-studio/issues/102#issuecomment-7246143742) · [Delivery plan and open issues](docs/PROJECT_DELIVERY_PLAN_FA.md)
 
 ### Download table
 
 | Version | Architecture | Setup — recommended | Portable | Release status |
 | :--- | :---: | :---: | :---: | :--- |
-| **1.0.0 Stable** | Windows x64 | Not publicly available | Not publicly available | Private draft · [replacement verification](https://github.com/mohammadrezamie/mano-studio/pull/70) |
-| **1.1.0-beta.1 Beta** | Windows x64 | Not publicly available | Not publicly available | Private prerelease draft · [replacement verification](https://github.com/mohammadrezamie/mano-studio/pull/71) |
+| **1.0.0 Stable** | Windows x64 | Not publicly available | Not publicly available | Private draft · [classroom Workbench verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445) |
+| **1.1.0-beta.1 Beta** | Windows x64 | Not publicly available | Not publicly available | Private prerelease draft · [candidate evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796) |
 
 <sub>These are release targets, not download links. Permanent installers and Portable ZIPs will be listed only after the exact replacement artifacts pass full regression, packaging, installation, provenance, security and redistribution review.</sub>
 
@@ -244,14 +244,14 @@ The dependency-free academic core is kept separate from the desktop shell and ed
 
 Two independent release tracks, one application. Stable focuses on reliability and Beta advances the educational features.
 
-| Channel | Version | Previous frozen-candidate regression | Current replacement verification |
-| --- | --- | --- | --- |
-| Stable candidate | `1.0.0` | [1,578 passed per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46102530937) | [PR #70](https://github.com/mohammadrezamie/mano-studio/pull/70) · [run 46110089096](https://github.com/mohammadrezamie/mano-studio/actions/runs/46110089096): Ubuntu passed; Windows queued at last check |
-| Beta candidate | `1.1.0-beta.1` | [2,302 passed per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46102530937) | [PR #71](https://github.com/mohammadrezamie/mano-studio/pull/71) · [run 46110092703](https://github.com/mohammadrezamie/mano-studio/actions/runs/46110092703): Ubuntu running; Windows queued at last check |
+| Track | Verified checkpoint | Current decision |
+| --- | --- | --- |
+| Stable `1.0.0` | [RTL Workbench Windows CI](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445) · [merged source](https://github.com/mohammadrezamie/mano-studio/pull/106) | Classroom review package. Public draft still targets an earlier source revision. |
+| Beta `1.1.0-beta.1` | [Remediation pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796) | Private draft. Select and review a supported runtime before public promotion. |
+| Stable `1.0.1` maintenance | [Windows and Ubuntu regression and Windows candidate](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188706528) | Independent maintenance line. |
+| Beta `1.1.0-beta.2` development | [Onboarding integration](https://github.com/mohammadrezamie/mano-studio/pull/91) · [full verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188707332) | Regression in progress at audit. |
 
-The [44-job exact-candidate regression](https://github.com/mohammadrezamie/mano-studio/actions/runs/46048466661), [7,760-execution reconciliation](https://github.com/mohammadrezamie/mano-studio/actions/runs/46102530937), and [signed post-build verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46050465305) apply to the **earlier frozen source revisions** (Stable `926272ff`, Beta `2dd55994`). They do not transfer automatically to the current notice-corrected PR #70/#71 source revisions. The replacement workflows must pass both operating systems and their dependent Windows Portable/Setup build, smoke, install/uninstall, exact hashes and candidate manifest before the private drafts can be refreshed. Neither release is public.
-
-The frozen candidates bundle OpenSSL 3.5.9, which remains within the upstream affected version range for November 2026 advisories. OpenSSL 3.5.10 is scheduled for 1 December 2026 and is not yet available as of this review. Qt/PySide corresponding-source and relink obligations, complete redistribution review, and independent native Windows acceptance remain open. The installers are not Authenticode-signed; automated in-app installation remains disabled until trusted publisher identity and end-to-end upgrade acceptance are available.
+Hosted Windows checks cover the classroom package but independent Windows acceptance, exact runtime security and Qt/PySide corresponding-source and relink review remain open. The classroom Setup is unsigned. Automated in-app installation requires a trusted publisher identity and verified upgrade recovery. [Release policy](docs/RELEASE_POLICY.md) · [Delivery plan](docs/PROJECT_DELIVERY_PLAN_FA.md)
 
 Follow [Stable #4](https://github.com/mohammadrezamie/mano-studio/issues/4), [Beta #23](https://github.com/mohammadrezamie/mano-studio/issues/23), [Actions](https://github.com/mohammadrezamie/mano-studio/actions) and [Releases](https://github.com/mohammadrezamie/mano-studio/releases) for live evidence. Next-generation development continues independently on [maintenance/stable-next (1.0.1)](https://github.com/mohammadrezamie/mano-studio/tree/maintenance/stable-next) and [develop/next-beta (1.1.0-beta.2)](https://github.com/mohammadrezamie/mano-studio/tree/develop/next-beta).
 
@@ -261,7 +261,9 @@ Follow [Stable #4](https://github.com/mohammadrezamie/mano-studio/issues/4), [Be
 | --- | --- |
 | [Project specification](docs/PROJECT.md) | [RTL dialect](docs/RTL.md) |
 | [Status](docs/STATUS.md) | [Computer simulator](docs/SIMULATOR.md) |
-| [Roadmap](docs/ROADMAP.md) | [Logic Lab](docs/LOGIC_LAB.md) |
+| [Delivery plan and issue review (Persian)](docs/PROJECT_DELIVERY_PLAN_FA.md) | [Logic Lab](docs/LOGIC_LAB.md) |
+| [Historical roadmap](docs/ROADMAP.md) | [Standalone translator and defense guide](docs/TRANSLATOR.md) |
+| [Workbench release evidence](docs/WORKBENCH_RELEASE_EVIDENCE.md) | [Windows readiness](docs/WINDOWS_READINESS.md) |
 | [Learning Center](docs/LEARNING_CENTER.md) | [Curriculum coverage](docs/CURRICULUM_COVERAGE.md) |
 | [Exercises](docs/EXERCISES.md) | [Release policy](docs/RELEASE_POLICY.md) |
 | [Design system](docs/DESIGN_SYSTEM.md) | [Brand system](docs/BRAND_SYSTEM.md) |

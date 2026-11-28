@@ -1,0 +1,75 @@
+name: Watch published Qt for Python Windows wheels
+on:
+  schedule:
+    - cron: '35 8 * * *'
+  workflow_dispatch:
+  push:
+    branches: [release/workbench-evidence]
+    paths: ['.github/workflows/qt-windows-release-watch.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Resolve an aligned stable Windows wheel set from PyPI
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY' > qt-wheel-readiness.json
+          import json
+          import subprocess
+          import sys
+          from datetime import datetime, timezone
+          from tempfile import TemporaryDirectory
+          from pathlib import Path
+
+          with TemporaryDirectory() as work:
+              report = Path(work) / "resolve.json"
+              result = subprocess.run([
+                  sys.executable, "-m", "pip", "--isolated", "install",
+                  "--index-url", "https://pypi.org/simple", "--dry-run", "--ignore-installed",
+                  "--only-binary=:all:", "--platform", "win_amd64", "--python-version", "3.14",
+                  "--implementation", "cp", "--abi", "cp314", "--report", str(report),
+                  "PySide6>=6.12.1,<7",
+              ], capture_output=True, text=True)
+              rows = json.loads(report.read_text(encoding="utf-8"))["install"] if result.returncode == 0 else []
+              if not rows:
+                  message = result.stdout + result.stderr
+                  if "No matching distribution found for PySide6" not in message or "Retrying" in message:
+                      raise RuntimeError(message)
+              wheels = [{
+                  "package": row["metadata"]["name"],
+                  "version": row["metadata"]["version"],
+                  "url": row["download_info"]["url"],
+                  "sha256": row["download_info"]["archive_info"]["hashes"]["sha256"],
+              } for row in rows]
+              print(json.dumps({
+                  "observed_utc": datetime.now(timezone.utc).isoformat(),
+                  "target": "Windows x64, CPython 3.14",
+                  "requirement": "PySide6>=6.12.1,<7",
+                  "eligible_wheel_set_found": bool(wheels),
+                  "resolved_wheels": wheels,
+                  "public_release_approved": False,
+              }, indent=2))
+          PY
+          cat qt-wheel-readiness.json
+          {
+            echo '### Qt for Python candidate availability'
+            echo 'Entry point for dependency review only. Distribution approval is handled separately.'
+            echo '~~~json'
+            cat qt-wheel-readiness.json
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qt-windows-wheel-readiness
+          path: qt-wheel-readiness.json
+          if-no-files-found: error
+          retention-days: 30

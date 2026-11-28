@@ -1,73 +1,52 @@
-name: Repository layout migration
+name: Verify migrated repository and Windows package
 on:
   push:
     branches: [refactor/repository-layout]
-    paths: ['.github/workflows/repository-layout-migration.yml']
-permissions: {}
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  migrate:
-    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/refactor/repository-layout'
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    permissions:
-      contents: write
-    outputs:
-      revision: ${{ steps.commit.outputs.revision }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Reorganize and validate the source tree
-        run: |
-          set -euo pipefail
-          original=$(git hash-object rtl_translator.py)
-          python scripts/reorganize_repository.py
-          test "$(git hash-object rtl_translator.py)" = "$original"
-          python -m compileall -q mano scripts ui tests main.py rtl_translator.py
-          git diff --check
-          git status --short
-      - name: Commit the migration to its dedicated branch
-        id: commit
-        run: |
-          set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          test -z "$(git status --porcelain -- .github/workflows)"
-          git add -A
-          git commit -m 'refactor: group Mano engines and development tools by domain'
-          git push origin HEAD:refs/heads/refactor/repository-layout
-          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-  validate:
-    needs: migrate
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    permissions:
-      contents: read
+  package:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-latest
+    timeout-minutes: 18
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.migrate.outputs.revision }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install Linux Qt runtime libraries
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 libxcb-cursor0
-      - run: python -m pip install -r requirements.txt -r requirements-dev.txt
-      - name: Validate clean structure and standalone academic file
-        run: python -m pytest -q tests/test_repository_layout.py tests/test_translator_isolation.py
-      - run: python -m pytest -q
-      - name: Configure Windows fonts
-        if: runner.os == 'Windows'
+          architecture: x64
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
+      - name: Validate entry points and independent translator
         shell: pwsh
-        run: '"QT_QPA_FONTDIR=$env:WINDIR\Fonts" >> $env:GITHUB_ENV'
-      - run: python -m scripts.render_preflight
-      - run: python -m scripts.capture_workspace
+        run: |
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          python -m pytest -q tests/test_repository_layout.py tests/test_translator_isolation.py
+          if ($LASTEXITCODE -ne 0) { throw 'Repository layout tests failed' }
+          python -m scripts.render_preflight
+          if ($LASTEXITCODE -ne 0) { throw 'Rendering entry point failed' }
+      - name: Freeze, install, launch and uninstall
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          ./installer/build.ps1
+          ./installer/smoke.ps1
+          git rev-parse HEAD | Set-Content -Encoding ascii installer/output/commit.txt
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt') installer/output/
+          Get-ChildItem installer/output/*.exe | ForEach-Object {
+            (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant() |
+              Set-Content -Encoding ascii "$($_.FullName).sha256"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: migrated-layout-windows-development-review
+          path: installer/output/
+          if-no-files-found: error
+          retention-days: 14
