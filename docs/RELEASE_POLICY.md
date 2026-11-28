@@ -1,3 +1,13 @@
+# Release execution route — verified 2026-11-28
+
+Owner standing authorization: use GitHub Actions to publish each qualified Stable and Beta release without repeated approval requests. Continue both subsequent update tracks independently. Stable 1.0.0 is the immediate priority.
+
+Run [46152586825](https://github.com/mohammadrezamie/mano-studio/actions/runs/46152586825) successfully uploaded assets to both draft releases (Stable ID 460598745, Beta ID 460607136). This demonstrates release asset write access from Actions. The direct chat connector has no dedicated publish action; that is not a reason to abandon the authorized Actions route. Use a reviewed same-repository workflow with explicit least-privilege contents: write and the GitHub token, validating exact candidate evidence, release identity, channel, source and assets before public promotion. Verify the resulting public metadata and downloads independently. Public promotion remains unverified until it succeeds; never bypass token restrictions or outstanding security, license, or acceptance gates.
+
+Stable native-TLS PR #98, run [46185002997](https://github.com/mohammadrezamie/mano-studio/actions/runs/46185002997), has passed the focused core/update-policy and Windows native TLS checks; portable build and installer verification are pending at this checkpoint. A secure tested alternative to OpenSSL is allowed; no specific upstream release date is a required gate.
+
+---
+
 # Latest owner authorization — 2026-11-28
 
 The owner has explicitly directed the project to continue toward **public Stable and public Beta releases**, while maintaining the next Stable patch and forward Beta development concurrently. This supersedes older historical pauses that said not to prepare releases until the owner asks. That request has now been made.
