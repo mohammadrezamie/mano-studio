@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QRectF,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QFont
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from multiprocessor import SharedBus
+from mano.architecture.multiprocessor import SharedBus
 from ui.theme import PALETTES
 
 

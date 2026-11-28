@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from boolean_minimizer import minimize
-from logic_exercise import read_exercise
-from state_reduction import reduce_machine
-from state_synthesis import design_state_machine
+from mano.logic.boolean_minimizer import minimize
+from mano.logic.logic_exercise import read_exercise
+from mano.logic.state_reduction import reduce_machine
+from mano.logic.state_synthesis import design_state_machine
 
 ROOT=Path(__file__).resolve().parents[1]/'examples'
 

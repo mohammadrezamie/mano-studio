@@ -1,7 +1,7 @@
 from itertools import product
 import random
 import pytest
-from state_synthesis import design_state_machine
+from mano.logic.state_synthesis import design_state_machine
 
 
 @pytest.mark.parametrize('ff', ['D','T','JK'])
@@ -54,7 +54,7 @@ def test_toggle_equations_and_invalid_inputs():
 
 @pytest.mark.parametrize("mode",["Moore","Mealy"])
 def test_outgoing_graph_represents_every_input(mode):
-    from state_synthesis import outgoing_edges
+    from mano.logic.state_synthesis import outgoing_edges
     rng=random.Random(172)
     for bits in (1,2,3):
         for _ in range(24):

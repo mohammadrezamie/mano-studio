@@ -1,5 +1,5 @@
 import pytest
-from vector_pipeline import build_pipeline,parse_matrix
+from mano.architecture.vector_pipeline import build_pipeline,parse_matrix
 
 
 @pytest.mark.parametrize("mode,expected",[

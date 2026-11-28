@@ -1,6 +1,6 @@
 import pytest
-from memory_organization import MemoryArray
-from memory_interleaving import Interleaving,Request,parse_requests
+from mano.memory.memory_organization import MemoryArray
+from mano.memory.memory_interleaving import Interleaving,Request,parse_requests
 
 
 @pytest.mark.parametrize("banks",[1,2,4])

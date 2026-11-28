@@ -1,5 +1,5 @@
 import pytest
-from arithmetic_algorithms import booth, restoring_division
+from mano.arithmetic.arithmetic_algorithms import booth, restoring_division
 
 
 @pytest.mark.parametrize("width", [4, 8])
@@ -62,7 +62,7 @@ def test_invalid(fn,args):
         fn(*args)
 
 
-from arithmetic_algorithms import nonrestoring_division, signed_division
+from mano.arithmetic.arithmetic_algorithms import nonrestoring_division, signed_division
 
 
 @pytest.mark.parametrize("width", [4, 8])

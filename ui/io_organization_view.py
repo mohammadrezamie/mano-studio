@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,QCheckBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QTabWidget)
-from io_organization import Handshake,PriorityInterrupt
+from mano.architecture.io_organization import Handshake,PriorityInterrupt
 from ui.motion import MotionTabs
 from ui.dma_fifo_view import DMAView,FIFOView
 from ui.serial_view import SerialView

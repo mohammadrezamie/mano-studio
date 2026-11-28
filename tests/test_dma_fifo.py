@@ -1,7 +1,7 @@
 import pytest
-from dma_model import DMA,CircularFIFO
-from memory_organization import MemoryArray
-from io_organization import PriorityInterrupt
+from mano.architecture.dma_model import DMA,CircularFIFO
+from mano.memory.memory_organization import MemoryArray
+from mano.architecture.io_organization import PriorityInterrupt
 
 
 @pytest.mark.parametrize("mode,cycles",[("burst",6),("cycle_steal",14)])

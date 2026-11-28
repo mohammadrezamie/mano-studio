@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPlainTextEdit,QComboBox,
     QSpinBox,QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from memory_interleaving import Interleaving,parse_requests
+from mano.memory.memory_interleaving import Interleaving,parse_requests
 
 
 class InterleavingView(QWidget):

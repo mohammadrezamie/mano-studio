@@ -2,8 +2,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,QPushButton,
     QLineEdit,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from dma_model import DMA,CircularFIFO
-from memory_organization import MemoryArray
+from mano.architecture.dma_model import DMA,CircularFIFO
+from mano.memory.memory_organization import MemoryArray
 
 
 def table(headers):

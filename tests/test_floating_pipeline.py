@@ -1,8 +1,8 @@
 import random
 from fractions import Fraction
 import pytest
-from floating_pipeline import FloatPipeline,Job,parse_jobs,EXAMPLE
-from floating_arithmetic import float_alu
+from mano.architecture.floating_pipeline import FloatPipeline,Job,parse_jobs,EXAMPLE
+from mano.arithmetic.floating_arithmetic import float_alu
 
 
 def test_four_actual_stages():

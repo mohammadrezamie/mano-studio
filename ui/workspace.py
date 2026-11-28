@@ -11,10 +11,10 @@ from PySide6.QtWidgets import (
 )
 import re
 from rtl_translator import translate
-from asm_to_rtl import reverse_translate
-from update_service import VERSION
-from instruction_catalog import TEMPLATES, build_rtl
-from example_catalog import EXAMPLES, computer_source
+from mano.translation.asm_to_rtl import reverse_translate
+from mano.services.update_service import VERSION
+from mano.translation.instruction_catalog import TEMPLATES, build_rtl
+from mano.catalog.example_catalog import EXAMPLES, computer_source
 from ui.strings import FA, HELP, NAMES, EN_NAMES
 from ui.theme import PALETTES, SYNTAX, apply_theme
 from ui.icons import icon

@@ -2,8 +2,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QLineEdit,QSpinBox,
     QComboBox,QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from expression_machine import evaluate_expression
-from word_arithmetic import signed
+from mano.architecture.expression_machine import evaluate_expression
+from mano.arithmetic.word_arithmetic import signed
 
 
 class ExpressionView(QWidget):

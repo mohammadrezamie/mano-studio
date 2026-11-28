@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPlainTextEdit,QCheckBox,QComboBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from pipeline import Pipeline,parse_program,EXAMPLE
+from mano.architecture.pipeline import Pipeline,parse_program,EXAMPLE
 
 
 class PipelineView(QWidget):

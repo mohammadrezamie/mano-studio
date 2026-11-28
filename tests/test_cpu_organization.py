@@ -1,5 +1,5 @@
 import pytest
-from cpu_organization import RegisterControl,RegisterFile,RegisterStack,OPR
+from mano.architecture.cpu_organization import RegisterControl,RegisterFile,RegisterStack,OPR
 
 
 @pytest.mark.parametrize("op",list(OPR))

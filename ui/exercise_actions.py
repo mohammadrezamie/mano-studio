@@ -1,7 +1,7 @@
 """Bilingual exercise file actions shared by Chapter 1 design tools."""
 from pathlib import Path
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QPushButton
-from logic_exercise import read_exercise, write_exercise
+from mano.logic.logic_exercise import read_exercise, write_exercise
 
 
 def add_exercise_actions(view, layout, kind):

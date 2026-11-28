@@ -3,9 +3,9 @@ from PySide6.QtCore import Qt, QSignalBlocker, Signal
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QComboBox, QPushButton, QListWidget, QLineEdit,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView)
-from boolean_minimizer import circuit_output_values, gray_indices, minimize
-from boolean_synthesis import comparison_rows
-from logic_exercise import KarnaughExercise
+from mano.logic.boolean_minimizer import circuit_output_values, gray_indices, minimize
+from mano.logic.boolean_synthesis import comparison_rows
+from mano.logic.logic_exercise import KarnaughExercise
 from ui.exercise_actions import add_exercise_actions
 from ui.motion import MotionTabs
 

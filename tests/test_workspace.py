@@ -209,7 +209,7 @@ def test_computer_single_state(workspace):
 
 
 def test_example_workflow(workspace, tmp_path, monkeypatch):
-    from example_catalog import EXAMPLES
+    from mano.catalog.example_catalog import EXAMPLES
     from PySide6.QtWidgets import QFileDialog
     workspace.load_example(EXAMPLES[0])
     assert workspace.path is None and workspace.result.ok
@@ -226,7 +226,7 @@ def test_example_workflow(workspace, tmp_path, monkeypatch):
 
 
 def test_example_cancel_preserves_document(workspace, monkeypatch):
-    from example_catalog import EXAMPLES
+    from mano.catalog.example_catalog import EXAMPLES
     workspace.editor.setPlainText("S ← 0")
     monkeypatch.setattr(workspace,"confirm_discard",lambda:False)
     workspace.load_example(EXAMPLES[0])
@@ -971,7 +971,7 @@ def test_learning_center_search_progress_and_routes(workspace):
     from ui.learning_center import LearningCenter
     from ui.program_lab import ProgramLab
     from ui.logic_lab import LogicLab
-    from learning_catalog import TOOLS
+    from mano.catalog.learning_catalog import TOOLS
     workspace.editor.setPlainText("AC ← M[100]")
     workspace.run_translation()
     source=workspace.editor.toPlainText()
@@ -1316,7 +1316,7 @@ def test_gate_symbol_functional_geometry(app,style):
     from PySide6.QtWidgets import QGraphicsScene
     from ui.gate_symbols import draw_gate,pin_offsets,WIDTH,CENTER
     from ui.theme import PALETTES
-    from logic_engine import gate_value
+    from mano.logic.logic_engine import gate_value
     for op in ("NOT","AND","OR","NAND","NOR","XOR","XNOR"):
         for count in ((1,) if op=="NOT" else (2,3,4)):
             bits=tuple(i%2 for i in range(count))
@@ -1341,7 +1341,7 @@ def test_all_learning_routes_locale_and_document_integrity(workspace,language):
     from ui.learning_center import LearningCenter
     from ui.logic_lab import LogicLab
     from ui.program_lab import ProgramLab
-    from learning_catalog import TOOLS
+    from mano.catalog.learning_catalog import TOOLS
     workspace.languages.setCurrentIndex(workspace.languages.findData(language))
     workspace.editor.setPlainText("AC ← M[100]")
     workspace.run_translation()
@@ -1627,7 +1627,7 @@ def test_reduced_binary_encoding_preview(workspace,language):
 def test_exercise_file_actions(workspace,language,tmp_path,monkeypatch):
     from PySide6.QtWidgets import QFileDialog,QMessageBox
     from ui.logic_lab import LogicLab
-    from logic_exercise import KarnaughExercise,StateExercise,read_exercise,write_exercise
+    from mano.logic.logic_exercise import KarnaughExercise,StateExercise,read_exercise,write_exercise
     workspace.languages.setCurrentIndex(workspace.languages.findData(language))
     lab=LogicLab(workspace)
     circuit=lab.document

@@ -1,6 +1,6 @@
 import pytest
-from asm_to_rtl import reverse_translate
-from instruction_catalog import TEMPLATES,build_rtl
+from mano.translation.asm_to_rtl import reverse_translate
+from mano.translation.instruction_catalog import TEMPLATES,build_rtl
 from rtl_translator import translate
 
 @pytest.mark.parametrize("mnemonic",list(TEMPLATES))

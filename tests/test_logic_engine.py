@@ -1,6 +1,6 @@
 from itertools import product
 import pytest
-from logic_engine import CIRCUITS, Circuit, Gate, gate_value, ripple_adder
+from mano.logic.logic_engine import CIRCUITS, Circuit, Gate, gate_value, ripple_adder
 
 
 @pytest.mark.parametrize("a,b", tuple(product((0,1),repeat=2)))
@@ -71,7 +71,7 @@ def test_catalog_complete():
 @pytest.mark.parametrize("count",[2,3,4])
 @pytest.mark.parametrize("op",["AND","OR","NAND","NOR","XOR","XNOR"])
 def test_variable_input_gates(op,count):
-    from logic_engine import basic
+    from mano.logic.logic_engine import basic
     circuit=basic(op,count)
     assert len(circuit.inputs)==count and len(circuit.outputs)==1
     for bits,(actual,) in circuit.truth_table():
@@ -83,7 +83,7 @@ def test_variable_input_gates(op,count):
 
 @pytest.mark.parametrize("op,count",[("NOT",2),("AND",1),("OR",5),("XOR",0)])
 def test_gate_arity_rejected(op,count):
-    from logic_engine import basic
+    from mano.logic.logic_engine import basic
     with pytest.raises(ValueError):
         basic(op,count)
 
@@ -116,7 +116,7 @@ def test_full_subtractor():
         assert d-2*bout==a-b-borrow
 
 def test_parity_and_generated_equations():
-    from logic_engine import circuit_equations
+    from mano.logic.logic_engine import circuit_equations
     for bits,(odd,even) in CIRCUITS["parity4"].truth_table():
         assert odd==sum(bits)%2 and even==1-odd
     assert circuit_equations(CIRCUITS["parity4"])==("odd = A ⊕ B ⊕ C ⊕ D","even = ¬odd","Odd = odd","Even = even")

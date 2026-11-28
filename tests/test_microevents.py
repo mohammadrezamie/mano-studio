@@ -1,7 +1,7 @@
 import pytest
-from simulator import CPU
-from mano_isa import FIXED,MEMORY
-from execution_history import ExecutionHistory
+from mano.architecture.simulator import CPU
+from mano.architecture.mano_isa import FIXED,MEMORY
+from mano.architecture.execution_history import ExecutionHistory
 
 @pytest.mark.parametrize("op,word",list(FIXED.items())+[(op,(code<<12)|0x100) for op,code in MEMORY.items()]+[(op,0x8000|(code<<12)|0x100) for op,code in MEMORY.items()])
 def test_actual_group_chain(op,word):

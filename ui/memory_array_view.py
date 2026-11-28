@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QLabel,QComboBox,
     QSpinBox,QCheckBox,QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from memory_organization import MemoryArray
+from mano.memory.memory_organization import MemoryArray
 
 class MemoryArrayView(QWidget):
     def __init__(self,fa=False):

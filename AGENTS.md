@@ -1,3 +1,7 @@
+## Current repository organization
+
+Read [docs/REPOSITORY_LAYOUT.md](docs/REPOSITORY_LAYOUT.md). New runtime modules belong in the relevant mano/ package, development tools in scripts/; preserve main.py and the standalone rtl_translator.py at the root. Keep CI and imports aligned with the layout. Do not alter frozen release candidate branches for a layout-only change.
+
 # Current release authority and execution — 2026-11-28
 
 **This section supersedes historical development-only, beta-only, class-review and repeat-approval instructions below.** The owner explicitly authorizes public Stable and Beta releases once their applicable exact-byte gates pass, and requires independent Stable maintenance and forward Beta development. Do not ask for authorization again for these ordinary releases.

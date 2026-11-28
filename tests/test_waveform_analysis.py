@@ -1,6 +1,6 @@
 import csv
-from sequential_logic import ClockedCircuit
-from waveform_analysis import recorded,window,write_csv
+from mano.logic.sequential_logic import ClockedCircuit
+from mano.logic.waveform_analysis import recorded,window,write_csv
 
 
 def test_event_ids_and_rising_edges():

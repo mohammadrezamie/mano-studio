@@ -2,7 +2,7 @@
 from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QCheckBox, QPushButton, QPlainTextEdit, QComboBox
-from update_service import release_info, RELEASES_PAGE, VERSION
+from mano.services.update_service import release_info, RELEASES_PAGE, VERSION
 
 
 class UpdateWorker(QObject):

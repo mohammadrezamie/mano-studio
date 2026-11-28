@@ -1,9 +1,9 @@
 from itertools import product
 from random import Random
 import pytest
-from state_synthesis import design_state_machine
-from state_reduction import reduce_machine
-from state_encoding import encode_reduced
+from mano.logic.state_synthesis import design_state_machine
+from mano.logic.state_reduction import reduce_machine
+from mano.logic.state_encoding import encode_reduced
 
 
 def check(model):

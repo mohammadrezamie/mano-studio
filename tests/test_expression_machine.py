@@ -1,5 +1,5 @@
 import pytest
-from expression_machine import postfix,evaluate_expression
+from mano.architecture.expression_machine import postfix,evaluate_expression
 
 
 @pytest.mark.parametrize("expression,expected",[

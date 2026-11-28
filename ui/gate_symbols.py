@@ -1,7 +1,7 @@
 """Original distinctive-shape logic symbols and pin geometry for Qt schematics."""
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen
-from logic_engine import valid_arity
+from mano.logic.logic_engine import valid_arity
 
 WIDTH = 108
 HEIGHT = 84

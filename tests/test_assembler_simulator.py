@@ -1,7 +1,7 @@
 import pytest
-from assembler import assemble
-from mano_isa import MEMORY, FIXED
-from simulator import CPU
+from mano.architecture.assembler import assemble
+from mano.architecture.mano_isa import MEMORY, FIXED
+from mano.architecture.simulator import CPU
 
 
 @pytest.mark.parametrize("name,code", list(FIXED.items()))

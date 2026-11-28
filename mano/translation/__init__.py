@@ -1,0 +1,1 @@
+"""Mano Studio translation package."""

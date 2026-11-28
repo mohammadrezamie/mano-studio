@@ -1,7 +1,7 @@
 import itertools
 import random
 import pytest
-from synchronization import Synchronization
+from mano.architecture.synchronization import Synchronization
 
 
 def test_all_unlocked_interleavings():

@@ -1,7 +1,7 @@
 """Bilingual data-code conversion and single-error-correction teaching view."""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QComboBox,QLineEdit,QLabel,QPlainTextEdit
-from data_codes import bcd_encode,bcd_decode,binary_to_gray,gray_to_binary,ascii_encode,ascii_decode,hamming_encode,hamming_decode
+from mano.arithmetic.data_codes import bcd_encode,bcd_decode,binary_to_gray,gray_to_binary,ascii_encode,ascii_decode,hamming_encode,hamming_decode
 
 MODES=(
     ("BCD encode","رمزگذاری BCD",bcd_encode,"123"),
