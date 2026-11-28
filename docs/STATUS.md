@@ -624,3 +624,5 @@ The prior integrated visual pass included an in-app academic source dialog, cont
 ## Native Windows TLS candidate
 
 Beta 1.1.0-beta.1 now has a review branch using Windows WinHTTP for explicit frozen release metadata and verified downloads. It validates HTTPS destinations before each redirect and retains the existing checksum and no-overwrite contract. The candidate workflow exercises live metadata and a known hosted redirect, audits PE imports before dropping OpenSSL, and installs and verifies the exact frozen payload on a disposable Windows runner. Qt security, source and independent native acceptance remain separate release gates.
+
+The initial native TLS review run 46196487643 passed 66 targeted tests, the live Windows metadata and restricted redirect checks, Portable smoke, installed payload comparison and uninstall. Independent ZIP inspection showed the retained Qt library/catalog hashes match the Stable Workbench baseline after the planned Mesa removal. This replacement pass carries those verified Qt notices and forces the standalone academic translator to match the Git blob exactly before freezing.
