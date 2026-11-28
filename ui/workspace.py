@@ -180,6 +180,11 @@ class Workspace(QMainWindow):
             else:
                 heading.addWidget(self.label("UTF-8", "muted"))
             box.addLayout(heading)
+            if editor is self.editor:
+                self.input_hint = QLabel()
+                self.input_hint.setObjectName("muted")
+                self.input_hint.setWordWrap(True)
+                box.addWidget(self.input_hint)
             editor.setObjectName("workspaceCode")
             editor.setAccessibleName(self.t(title))
             box.addWidget(editor)
@@ -263,7 +268,7 @@ class Workspace(QMainWindow):
         self.input_title.setText(self.t(input_key))
         self.output_title.setText(self.t(output_key))
         hint = "Type assembly here or open a file." if reverse else "Type RTL here, open a file, or choose an example."
-        self.editor.setPlaceholderText(self.t(hint))
+        self.input_hint.setText(self.t(hint))
         self.editor.setAccessibleName(self.t(input_key))
         self.output.setAccessibleName(self.t(output_key))
         self.export_button.setText(self.t("Export RTL" if reverse else "Export ASM"))
@@ -501,6 +506,7 @@ class Workspace(QMainWindow):
         self.goto_line(line + 1, 1)
 
     def invalidate(self):
+        self.input_hint.setVisible(self.editor.document().isEmpty())
         self.result = None
         self.translated_source = None
         self.output.clear()
