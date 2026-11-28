@@ -23,6 +23,12 @@ jobs:
         with:
           python-version: '3.14.10'
           architecture: x64
+      - name: Verify raw standalone source bytes
+        shell: pwsh
+        run: |
+          $tracked = git rev-parse HEAD:rtl_translator.py
+          $checkout = git hash-object --no-filters rtl_translator.py
+          if ($tracked -ne $checkout) { throw 'Standalone translator differs from the Git blob' }
       - name: Install pinned dependencies
         shell: pwsh
         run: |
