@@ -1,0 +1,82 @@
+name: Stage final native TLS Stable assets
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage-final-native-tls-stable.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  stage:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-draft-stable
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify exact candidate and upload to existing draft only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, tempfile, zipfile
+          repo=os.environ["GH_REPO"]
+          base=f"repos/{repo}"
+          def gh(*args): return subprocess.check_output(["gh",*args])
+          def api(path): return json.loads(gh("api",path))
+          def require(condition,message):
+              if not condition: raise RuntimeError(message)
+          def sha(data): return hashlib.sha256(data).hexdigest()
+          run=api(f"{base}/actions/runs/46185480276")
+          require(run["head_sha"]=="6ff21e22dceee084bd471b45eb1d77f6ef70bb15" and run["conclusion"]=="success" and run["status"]=="completed","Final run not approved for staging")
+          a=api(f"{base}/actions/artifacts/15279447690")
+          digest="f38ba8492f5ff369d724f40184726ad0d0d86acd12ae6b7e6f6dea33551aad7d"
+          require(a["workflow_run"]["id"]==46185480276 and not a["expired"] and a["digest"]=="sha256:"+digest,"Wrong artifact")
+          release=api(f"{base}/releases/460598745")
+          require(release["draft"] and not release["prerelease"],"Not expected Stable draft")
+          raw=gh("api",f"{base}/actions/artifacts/15279447690/zip")
+          require(sha(raw)==digest,"Outer artifact digest mismatch")
+          with tempfile.TemporaryDirectory() as tmp:
+              root=pathlib.Path(tmp)
+              archive=root/"outer.zip"; archive.write_bytes(raw)
+              assets=[]
+              with zipfile.ZipFile(archive) as z:
+                  require(z.testzip() is None and len(z.namelist())==len(set(z.namelist())),"Invalid artifact")
+                  for n in ["portable-windows.txt","portable-offscreen.txt","mano-smoke.txt"]:
+                      require(z.read(n).decode("utf-8-sig").strip()=="PASS","Smoke not passed: "+n)
+                  evidence=json.loads(z.read("exact-payload.json"))
+                  require(evidence["verified_notice_records"]>=200 and evidence["matching_qt_entries"]>0,"Missing evidence")
+                  for n in ["ManoStudio-Setup-v1.0.0-x64.exe","ManoStudio-v1.0.0-Windows-x64.zip"]:
+                      data=z.read(n); d=sha(data)
+                      require(d==z.read(n+".sha256").decode("utf-8-sig").split()[0],"Inner digest mismatch")
+                      p=root/("FINAL-CANDIDATE-REVIEW-ONLY-"+n); p.write_bytes(data)
+                      if n.endswith(".zip"):
+                          with zipfile.ZipFile(p) as inner:
+                              require(inner.testzip() is None,"Portable CRC failure")
+                              require(not any(pathlib.PurePosixPath(x).name.lower().startswith(("libssl","libcrypto","opengl32sw.dll","_ssl.pyd","qopensslbackend.dll")) for x in inner.namelist()),"Unexpected runtime")
+                      checksum=root/(p.name+".sha256"); checksum.write_text(d+"  "+p.name+"\n")
+                      assets.extend([p,checksum])
+                      print(p.name,d)
+                  evidence_file=root/"FINAL-CANDIDATE-REVIEW-ONLY-evidence.zip"
+                  with zipfile.ZipFile(evidence_file,"w",zipfile.ZIP_DEFLATED) as out:
+                      for n in ["exact-payload.json","portable-windows.txt","portable-offscreen.txt","mano-smoke.txt","mano-installed-payload.json","mano-standalone-runtime.json"]:
+                          out.writestr(n,z.read(n))
+                  assets.append(evidence_file)
+              existing={x["name"] for x in release["assets"]}
+              for p in assets:
+                  require(p.name not in existing,"Asset already exists; inspect before retrying")
+              for p in assets:
+                  # Upload to the exact release ID, not an inferred tag.
+                  gh("api","--method","POST","-H","Content-Type: application/octet-stream",
+                     "--input",str(p),f"https://uploads.github.com/{base}/releases/460598745/assets?name={p.name}")
+              updated=api(f"{base}/releases/460598745")
+              require(updated["draft"] and not updated["prerelease"],"Unexpected release state")
+              require({p.name for p in assets}.issubset({x["name"] for x in updated["assets"]}),"Missing staged asset")
+              print("Exact final candidate staged privately; public release not approved.")
+          PY
