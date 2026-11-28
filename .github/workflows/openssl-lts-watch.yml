@@ -1,0 +1,134 @@
+name: Watch and verify official OpenSSL 3.5 LTS patch
+on:
+  schedule:
+    - cron: '15 8 * * *'
+  push:
+    branches: [release/openssl-lts-watch]
+    paths: ['.github/workflows/openssl-lts-watch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  watch:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Detect a newer official non-prerelease 3.5 LTS release
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/openssl/openssl/releases?per_page=100 > releases.json
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json,re
+          rows=json.load(open("releases.json",encoding="utf-8"))
+          versions=[]
+          for r in rows:
+              m=re.fullmatch(r"openssl-3\.5\.(\d+)",r.get("tag_name",""))
+              if m and not r.get("draft") and not r.get("prerelease"):
+                  versions.append((int(m.group(1)),r))
+          if not versions:
+              raise SystemExit("No official 3.5 release found")
+          patch,release=max(versions,key=lambda x:x[0])
+          print("version=3.5."+str(patch))
+          print("tag="+release["tag_name"])
+          print("url="+release["html_url"])
+          print("published="+release["published_at"])
+          print("newer="+str(patch>9).lower())
+          print("asset_count="+str(len(release.get("assets",[]))))
+          PY
+          cat "$GITHUB_OUTPUT"
+      - name: Stop successfully while no newer official patch exists
+        if: steps.detect.outputs.newer != 'true'
+        run: echo "Official OpenSSL 3.5 LTS remains 3.5.9; no newer production patch to build."
+      - name: Verify official source archive, SHA-256 and OpenPGP signature
+        if: steps.detect.outputs.newer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.detect.outputs.tag }}
+          VERSION: ${{ steps.detect.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/openssl/openssl/releases/tags/$TAG" > release.json
+          python - <<'PY'
+          import json,os
+          r=json.load(open("release.json",encoding="utf-8"))
+          v=os.environ["VERSION"]
+          names={a["name"]:a["browser_download_url"] for a in r["assets"]}
+          required=[f"openssl-{v}.tar.gz",f"openssl-{v}.tar.gz.asc",f"openssl-{v}.tar.gz.sha256"]
+          if any(n not in names for n in required):
+              raise SystemExit("Official release lacks source, signature or SHA-256 asset")
+          with open("asset-urls.txt","w",encoding="utf-8") as f:
+              for n in required:
+                  f.write(names[n]+"\n")
+          PY
+          mapfile -t urls < asset-urls.txt
+          test "${#urls[@]}" -eq 3
+          curl --fail --location --retry 3 "${urls[0]}" -o "openssl-$VERSION.tar.gz"
+          curl --fail --location --retry 3 "${urls[1]}" -o "openssl-$VERSION.tar.gz.asc"
+          curl --fail --location --retry 3 "${urls[2]}" -o "openssl-$VERSION.tar.gz.sha256"
+          curl --fail --location --retry 3 https://openssl-library.org/source/pubkeys.asc -o openssl-pubkeys.asc
+          gpg --batch --import openssl-pubkeys.asc
+          gpg --batch --with-colons --fingerprint --list-keys B146647E45A7B33947AB226B2A2C87D161692D40 | awk -F: '$1=="fpr" && $10=="B146647E45A7B33947AB226B2A2C87D161692D40" {ok=1} END {exit !ok}'
+          gpg --batch --status-fd 1 --verify "openssl-$VERSION.tar.gz.asc" "openssl-$VERSION.tar.gz" 2>gpg-verification.txt | tee gpg-status.txt
+          grep -Eq '^\[GNUPG:\] VALIDSIG [A-F0-9]+ .* B146647E45A7B33947AB226B2A2C87D161692D40$' gpg-status.txt
+          expected="$(awk '{print $1}' "openssl-$VERSION.tar.gz.sha256")"
+          [[ "$expected" =~ ^[a-fA-F0-9]{64}$ ]]
+          echo "$expected  openssl-$VERSION.tar.gz" | sha256sum -c -
+          mkdir extracted
+          tar -xzf "openssl-$VERSION.tar.gz" -C extracted
+          test -f "extracted/openssl-$VERSION/VERSION.dat"
+          grep -qx "MAJOR=3" "extracted/openssl-$VERSION/VERSION.dat"
+          grep -qx "MINOR=5" "extracted/openssl-$VERSION/VERSION.dat"
+          grep -qx "PATCH=${VERSION##*.}" "extracted/openssl-$VERSION/VERSION.dat"
+          ! grep -Eq '^PRE_RELEASE_TAG=.' "extracted/openssl-$VERSION/VERSION.dat"
+          cat > verification.txt <<EOF
+          Official OpenSSL 3.5 LTS source verified.
+          Version: $VERSION
+          Tag: $TAG
+          Release URL: ${{ steps.detect.outputs.url }}
+          Published: ${{ steps.detect.outputs.published }}
+          SHA-256: $expected
+          OpenPGP primary fingerprint: B146647E45A7B33947AB226B2A2C87D161692D40
+          Signature: VALID
+          VERSION.dat: exact stable release; no pre-release tag
+          This is source verification only. No build, ABI, runtime, redistribution or Mano release approval is implied.
+          EOF
+      - name: Preserve verified official source for the Windows dual-configuration build
+        if: steps.detect.outputs.newer == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openssl-${{ steps.detect.outputs.version }}-official-source-verified
+          path: |
+            openssl-${{ steps.detect.outputs.version }}.tar.gz
+            openssl-${{ steps.detect.outputs.version }}.tar.gz.asc
+            openssl-${{ steps.detect.outputs.version }}.tar.gz.sha256
+            openssl-pubkeys.asc
+            gpg-verification.txt
+            verification.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: Open one tracked issue for the verified official patch
+        if: steps.detect.outputs.newer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.detect.outputs.version }}
+          RELEASE_URL: ${{ steps.detect.outputs.url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          title="Build and validate official OpenSSL $VERSION for Mano Studio"
+          gh issue list --state all --limit 100 --json title --jq '.[].title' | grep -Fxq "$title" && exit 0
+          cat > issue-body.md <<EOF
+          An official, non-prerelease OpenSSL 3.5 LTS patch was detected and its source archive, SHA-256 and OpenPGP signature were verified against the official OpenSSL signing fingerprint.
+
+          Release: $RELEASE_URL
+
+          Next: build both Qt and Python Windows x64 DLL configurations from this exact released source; run upstream tests; compare all required exports/imports; test TLS contexts and the actual frozen Mano applications; repackage Stable and Beta; verify source and redistribution obligations. This issue does not approve or publish either Mano release.
+          EOF
+          gh issue create --title "$title" --body-file issue-body.md
