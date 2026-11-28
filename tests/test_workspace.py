@@ -1814,7 +1814,50 @@ def test_classroom_workspace_keeps_persian_shell_and_ltr_code(workspace):
     workspace.editor.clear()
     assert not workspace.input_hint.isHidden()
     assert "همهٔ فایل‌ها" in workspace.input_filter()
-    assert any(key == "Learning Center" for _, key in workspace.menu_actions)
+    assert any(key == "Learning Center" for _, key in workspace.labels)
     workspace.set_direction("reverse")
     assert "اسمبلی" in workspace.input_hint.text()
     assert workspace.input_filter().startswith("اسمبلی")
+
+
+def test_workbench_copy_zoom_and_live_path(workspace, app):
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    workspace.copy_button.click()
+    assert app.clipboard().text() == "CLA"
+    assert workspace.simulate_button.isEnabled()
+    workspace.zoom_code(2)
+    assert workspace.editor.font().pointSize() == workspace.output.font().pointSize() == 14
+    workspace.editor.insertPlainText("BAD")
+    assert not workspace.copy_button.isEnabled()
+    assert not workspace.simulate_button.isEnabled()
+    workspace.set_direction("reverse")
+    assert workspace.translation_path.source[0].text() == "ASM"
+    assert workspace.translation_path.target[0].text() == "RTL"
+
+
+def test_workbench_presentation_round_trip(workspace):
+    workspace.show()
+    workspace.showMaximized()
+    workspace.toggle_presentation()
+    assert workspace.isFullScreen()
+    assert workspace.presentation_exit.isEnabled()
+    workspace.toggle_presentation()
+    assert workspace.isMaximized()
+    assert not workspace.presentation_exit.isEnabled()
+
+
+def test_workbench_failed_save_keeps_the_open_document(workspace, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    source = tmp_path / "source.rtl"
+    source.write_text("AC ← 0", encoding="utf-8")
+    workspace.replace_document(source.read_text(encoding="utf-8"), path=source)
+    workspace.editor.insertPlainText(" ")
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    assert not workspace.write_document(tmp_path / "missing-folder" / "other.rtl")
+    assert workspace.path == source
+    assert workspace.editor.document().isModified()
+    assert source.read_text(encoding="utf-8") == "AC ← 0"
+    assert len(warnings) == 1

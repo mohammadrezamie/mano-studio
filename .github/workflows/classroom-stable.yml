@@ -1,7 +1,7 @@
 name: Classroom Stable Windows candidate
 on:
   push:
-    branches: [fix/classroom-stable]
+    branches: [fix/classroom-stable, design/classroom-studio]
 permissions:
   contents: read
   actions: read
@@ -96,7 +96,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: ManoStudio-Classroom-Windows-x64-REVIEW-ONLY
+          name: ManoStudio-Workbench-Windows-x64-REVIEW-ONLY
           path: evidence/
           if-no-files-found: error
           retention-days: 30

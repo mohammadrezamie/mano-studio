@@ -1,5 +1,14 @@
 """Centralized UI text; code tokens always remain untranslated."""
 FA = {
+    "RTL Workbench": "کارگاه RTL",
+    "Input": "ورودی",
+    "Output": "خروجی",
+    "Simulate": "شبیه‌سازی",
+    "Present": "ارائه",
+    "Exit presentation": "خروج از ارائه",
+    "Smaller code": "کد کوچک‌تر",
+    "Larger code": "کد بزرگ‌تر",
+    "Output copied": "خروجی کپی شد",
     "Choose file": "انتخاب فایل",
     "Save input": "ذخیره ورودی",
     "Save input as": "ذخیره ورودی با نام جدید",
