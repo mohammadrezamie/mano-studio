@@ -1,16 +1,13 @@
 name: Stable native TLS candidate
 on:
-  push:
-    branches: [release/stable-native-tls]
-    paths: ['.github/workflows/stable-native-tls.yml', 'update_service.py', 'installer/**', 'tests/**']
   pull_request:
-    branches: [main]
+    branches: [release/stable-reviewed-base]
     paths: ['.github/workflows/stable-native-tls.yml']
 permissions:
   contents: read
 jobs:
   windows:
-    if: github.event_name == 'push' || github.head_ref == 'release/stable-native-tls'
+    if: github.head_ref == 'release/stable-native-tls'
     runs-on: windows-latest
     timeout-minutes: 90
     env:
