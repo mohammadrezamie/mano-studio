@@ -509,3 +509,7 @@ Previous full regression run 45851712083: Ubuntu 1,490 passed / 1 failed because
 ## Classroom delivery checkpoint — issue #102
 
 Stable classroom work starts from `127007ac907b3d50cb4756c9480130223802e310`, which contains the corrected Persian credit. The default workspace now makes file input, examples, conversion and export the primary controls. Learning Center remains available under Help and via Ctrl+K. Empty editor guidance and file filters follow the selected language. [The Persian demo guide](CLASSROOM_DEMO_FA.md) covers three bundled examples, file round-trip, diagnostics and the standalone translator. The old draft installer was rejected and remains superseded. The new build must pass exact Windows checks and independent Windows and redistribution acceptance before publication.
+
+## Classroom visual redesign
+
+The new RTL Workbench includes a redesigned bilingual shell, shared dark/light/night visual identity, translation path, program launch from a valid conversion, direct output copy, and full-screen presentation with code zoom. File reads are bounded during I/O, saves and exports commit atomically, and editor synchronization indexes source lines once per successful conversion. Windows review builds use the existing exact native TLS and notice pipeline. The standalone translator stays byte-identical.
