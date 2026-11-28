@@ -100,7 +100,7 @@ class Workspace(QMainWindow):
         identity_row.addWidget(version)
         identity_row.addStretch()
         identity.addLayout(identity_row)
-        identity.addWidget(self.label("Build. Translate. Learn.", "subtitle"))
+        identity.addWidget(self.label("Morris Mano Basic Computer", "subtitle"))
         header.addLayout(identity)
         header.addStretch()
         self.languages = QComboBox()
@@ -122,7 +122,7 @@ class Workspace(QMainWindow):
         toolbar = QHBoxLayout(toolbar_frame)
         self.menu_actions = []
         for name, entries in [("File", [("New", self.new_file), ("Choose file", self.open_file), ("Save input", self.save_file), ("Save input as", self.save_as)]),
-                              ("Help", [("Instruction reference", self.open_instruction_reference), ("About", self.about)])]:
+                              ("Help", [("Instruction reference", self.open_instruction_reference), ("Learning Center", self.open_learning_center), ("About", self.about)])]:
             button = MotionButton(self.t(name))
             self.labels.append((button, name))
             menu = QMenu(button)
@@ -149,17 +149,8 @@ class Workspace(QMainWindow):
         examples_button.setMenu(examples_menu)
         toolbar.addWidget(examples_button)
         self.icon_buttons.append((examples_button, "examples"))
-        labs = MotionButton(self.t("Learning Center"))
-        self.labels.append((labs, "Learning Center"))
-        self.lab_actions = []
-        labs.setObjectName("learnAction")
-        labs.setToolTip(self.t("Learning Center")+" · Ctrl+K")
-        labs.clicked.connect(self.open_learning_center)
-        self.learning_button=labs
-        self.learning_shortcut=QShortcut(QKeySequence("Ctrl+K"),self)
+        self.learning_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         self.learning_shortcut.activated.connect(self.open_learning_center)
-        toolbar.addWidget(labs)
-        self.icon_buttons.append((labs, "labs"))
         toolbar.addStretch()
         toolbar.addWidget(self.button("Translate", self.run_translation, True))
         self.export_button = self.button("Export ASM", self.export_file)
@@ -189,6 +180,11 @@ class Workspace(QMainWindow):
             else:
                 heading.addWidget(self.label("UTF-8", "muted"))
             box.addLayout(heading)
+            if editor is self.editor:
+                self.input_hint = QLabel()
+                self.input_hint.setObjectName("muted")
+                self.input_hint.setWordWrap(True)
+                box.addWidget(self.input_hint)
             editor.setObjectName("workspaceCode")
             editor.setAccessibleName(self.t(title))
             box.addWidget(editor)
@@ -262,7 +258,8 @@ class Workspace(QMainWindow):
         return ".asm" if self.direction=="forward" else ".rtl"
 
     def input_filter(self):
-        return "RTL (*.rtl *.txt);;All files (*)" if self.direction=="forward" else "Assembly (*.asm *.txt);;All files (*)"
+        label, pattern = ("RTL", "*.rtl *.txt") if self.direction == "forward" else ("Assembly", "*.asm *.txt")
+        return f"{self.t(label)} ({pattern});;{self.t('All files')} (*)"
 
     def refresh_direction_labels(self):
         reverse=self.direction=="reverse"
@@ -270,6 +267,8 @@ class Workspace(QMainWindow):
         output_key="RTL output" if reverse else "Assembly output"
         self.input_title.setText(self.t(input_key))
         self.output_title.setText(self.t(output_key))
+        hint = "Type assembly here or open a file." if reverse else "Type RTL here, open a file, or choose an example."
+        self.input_hint.setText(self.t(hint))
         self.editor.setAccessibleName(self.t(input_key))
         self.output.setAccessibleName(self.t(output_key))
         self.export_button.setText(self.t("Export RTL" if reverse else "Export ASM"))
@@ -507,6 +506,7 @@ class Workspace(QMainWindow):
         self.goto_line(line + 1, 1)
 
     def invalidate(self):
+        self.input_hint.setVisible(self.editor.document().isEmpty())
         self.result = None
         self.translated_source = None
         self.output.clear()
@@ -612,7 +612,7 @@ class Workspace(QMainWindow):
     def relabel(self):
         for widget, key in self.labels:
             widget.setText(self.t(key))
-        for action, key in self.lab_actions + self.menu_actions:
+        for action, key in self.menu_actions:
             action.setText(self.t(key))
         for action, example in self.example_actions:
             action.setText(example.title[self.language == "fa"])
@@ -629,7 +629,6 @@ class Workspace(QMainWindow):
         self.direction_box.setItemText(0,self.t("RTL → ASM"))
         self.direction_box.setItemText(1,self.t("ASM → RTL"))
         self.refresh_direction_labels()
-        self.learning_button.setToolTip(self.t("Learning Center")+" · Ctrl+K")
 
     def change_language(self):
         self.language = self.languages.currentData()
@@ -760,7 +759,10 @@ class Workspace(QMainWindow):
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
         if self.path and Path(suggested)==self.path:
             suggested=str(self.path.with_name(self.path.stem+"-converted"+self.output_suffix()))
-        name, _ = QFileDialog.getSaveFileName(self, self.t("Export ASM" if self.direction=="forward" else "Export RTL"), suggested, "Assembly (*.asm)" if self.direction=="forward" else "RTL (*.rtl)")
+        kind = "Assembly" if self.direction == "forward" else "RTL"
+        name, _ = QFileDialog.getSaveFileName(
+            self, self.export_button.text(), suggested, f"{self.t(kind)} (*{self.output_suffix()})"
+        )
         if not name:
             return
         path = Path(name)

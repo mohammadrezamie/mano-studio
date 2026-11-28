@@ -454,8 +454,8 @@ def test_reverse_builder_and_mapping(workspace):
 
 
 @pytest.mark.parametrize(("language", "required"), [
-    ("en", ("Prof. Siawash Eshaghiyeh", "faculty member", "Science & Research Branch")),
-    ("fa", ("سیاوش اسحقیه", "عضو هیئت علمی", "واحد علوم و تحقیقات")),
+    ("en", ("Prof. Siavash Eshaghi", "faculty member", "Science & Research Branch")),
+    ("fa", ("سیاوش اسحقی", "عضو هیئت علمی", "واحد علوم و تحقیقات")),
 ])
 def test_about_academic_attribution_is_exact_in_both_languages(workspace, language, required):
     from PySide6.QtWidgets import QLabel
@@ -480,7 +480,7 @@ def test_persian_credits_and_optional_labs(workspace,monkeypatch):
         return 0
     monkeypatch.setattr(QDialog,"exec",inspect_about)
     workspace.about()
-    assert any("سیاوش اسحقیه" in text for text in messages)
+    assert any("سیاوش اسحقی" in text for text in messages)
     assert any("عضو هیئت علمی" in text for text in messages)
     assert any("واحد علوم و تحقیقات" in text for text in messages)
     assert any("Copyright (c) 2026" in text for text in messages)
@@ -1798,3 +1798,23 @@ def test_instructor_splash_variants(workspace, language, theme):
     for glass in (True, False):
         pix = splash_pixmap(theme, glass, VERSION, language == "fa")
         assert pix.width() == 680 and pix.height() == 360 and not pix.isNull()
+
+
+def test_classroom_workspace_keeps_persian_shell_and_ltr_code(workspace):
+    from PySide6.QtCore import Qt
+
+    workspace.languages.setCurrentIndex(workspace.languages.findData("fa"))
+    assert workspace.layoutDirection() == Qt.LayoutDirection.RightToLeft
+    assert workspace.editor.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert workspace.output.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert "مثال" in workspace.input_hint.text()
+    assert not workspace.input_hint.isHidden()
+    workspace.editor.setPlainText("AC ← 0")
+    assert workspace.input_hint.isHidden()
+    workspace.editor.clear()
+    assert not workspace.input_hint.isHidden()
+    assert "همهٔ فایل‌ها" in workspace.input_filter()
+    assert any(key == "Learning Center" for _, key in workspace.menu_actions)
+    workspace.set_direction("reverse")
+    assert "اسمبلی" in workspace.input_hint.text()
+    assert workspace.input_filter().startswith("اسمبلی")
