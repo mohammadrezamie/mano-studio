@@ -1,4 +1,5 @@
 name: Watch and verify official OpenSSL 3.5 LTS patch
+# First validation run after merging the scheduled monitor to main.
 on:
   schedule:
     - cron: '15 8 * * *'
