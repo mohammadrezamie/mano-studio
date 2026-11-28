@@ -456,3 +456,5 @@ Quality PR #14 merged into main as 2f3807eabb5f0ca1d9c9f0206a1ce81fe7b00696. Its
 ## Repository layout integration
 
 The layout migration is reconciled with current main, including the classroom and release evidence handoffs. The verification workflow checks the migrated entry points and Windows freeze/install/launch/uninstall directly against the branch. Workspace tests explicitly dispose their Qt trees after each test so repeated theme application does not accumulate closed widgets. The academic translator is byte-identical to main.
+
+Initial migrated-source validation passed 1,215 tests on each of Windows and Ubuntu. The package job exposed an existing notice-collection failure when long vendor metadata was serialized as email headers. The collector now preserves the installed metadata text directly. Packaging also checks the raw standalone translator blob on the Windows checkout.
