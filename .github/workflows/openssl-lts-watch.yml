@@ -86,7 +86,7 @@ jobs:
           grep -qx "MAJOR=3" "extracted/openssl-$VERSION/VERSION.dat"
           grep -qx "MINOR=5" "extracted/openssl-$VERSION/VERSION.dat"
           grep -qx "PATCH=${VERSION##*.}" "extracted/openssl-$VERSION/VERSION.dat"
-          ! grep -q '^PRE_RELEASE_TAG=' "extracted/openssl-$VERSION/VERSION.dat"
+          ! grep -Eq '^PRE_RELEASE_TAG=.' "extracted/openssl-$VERSION/VERSION.dat"
           cat > verification.txt <<EOF
           Official OpenSSL 3.5 LTS source verified.
           Version: $VERSION
@@ -124,4 +124,11 @@ jobs:
           set -euo pipefail
           title="Build and validate official OpenSSL $VERSION for Mano Studio"
           gh issue list --state all --limit 100 --json title --jq '.[].title' | grep -Fxq "$title" && exit 0
-          gh issue create --title "$title" --body "An official, non-prerelease OpenSSL 3.5 LTS patch was detected and its source archive, SHA-256 and OpenPGP signature were verified against the official OpenSSL signing fingerprint.\n\nRelease: $RELEASE_URL\n\nNext: build both Qt and Python Windows x64 DLL configurations from this exact released source; run upstream tests; compare all required exports/imports; test TLS contexts and the actual frozen Mano applications; repackage Stable and Beta; verify source and redistribution obligations. This issue does not approve or publish either Mano release."
+          cat > issue-body.md <<EOF
+          An official, non-prerelease OpenSSL 3.5 LTS patch was detected and its source archive, SHA-256 and OpenPGP signature were verified against the official OpenSSL signing fingerprint.
+
+          Release: $RELEASE_URL
+
+          Next: build both Qt and Python Windows x64 DLL configurations from this exact released source; run upstream tests; compare all required exports/imports; test TLS contexts and the actual frozen Mano applications; repackage Stable and Beta; verify source and redistribution obligations. This issue does not approve or publish either Mano release.
+          EOF
+          gh issue create --title "$title" --body-file issue-body.md
