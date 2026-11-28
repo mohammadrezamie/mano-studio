@@ -620,3 +620,7 @@ PR #31 merged into develop/next-beta as 2028f429. Exact-head JUnit artifact 1514
 
 ## Owner correction — standalone converter, no in-app source viewer (2026-11-27)
 The prior integrated visual pass included an in-app academic source dialog, contrary to the owner's explicit requirement that the single academic converter remain a separate downloadable file. Removed the workspace action/dialog, source-viewer module/helper and UI-only tests. The root rtl_translator.py remains unchanged and is still the standalone academic deliverable; the GUI delegates to translate() only. Instructor capture matrix is now 36 user-facing images (two workspace sizes plus splash × two locales × three themes × glass/plain), not 48. Re-run exact-head model/Qt/workspace tests and Windows visual capture; earlier 48-image pass is historical and does not sign off the corrected UI.
+
+## Native Windows TLS candidate
+
+Beta 1.1.0-beta.1 now has a review branch using Windows WinHTTP for explicit frozen release metadata and verified downloads. It validates HTTPS destinations before each redirect and retains the existing checksum and no-overwrite contract. The candidate workflow exercises live metadata and a known hosted redirect, audits PE imports before dropping OpenSSL, and installs and verifies the exact frozen payload on a disposable Windows runner. Qt security, source and independent native acceptance remain separate release gates.
