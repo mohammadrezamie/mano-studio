@@ -38,7 +38,7 @@ jobs:
         if: github.head_ref == 'feature/shared-code-keypad'
         run: python -m pytest -q --junitxml=shared-keypad.xml tests/test_shared_code_keypad.py
       - name: Existing editor and startup contracts
-        run: python -m pytest -q --junitxml=editor.xml tests/test_workspace.py -k "builder_and_pad or pad_replaces_selection or reverse_builder_and_mapping or optional_reverse_import or instructor_source_and_splash"
+        run: python -m pytest -q --junitxml=editor.xml tests/test_workspace.py -k "builder_and_pad or pad_replaces_selection or reverse_builder_and_mapping or optional_reverse_import or instructor_splash_and_translation"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

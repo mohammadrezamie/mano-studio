@@ -63,8 +63,6 @@ def stylesheet(theme, glass_enabled=True):
     QLabel {{ background: transparent; }}
     QLabel#workspaceHeading {{ font-size: {TYPE["section"]}px; font-weight: 600; color: {fg}; padding: 3px 2px; }}
     QLabel#versionChip {{ background: {raised}; color: {accent}; border: 1px solid {border}; border-radius: 7px; padding: 2px 7px; font-size: {TYPE["caption"]}px; font-weight: 600; }}
-    QPushButton#academicAction {{ color: {accent}; border-color: {accent}; font-weight: 600; }}
-    QPushButton#academicAction:hover {{ background: {raised}; border-color: {fg}; }}
     QLabel#brand {{ font-size: {TYPE["title"]}px; font-weight: 600; color: {fg}; }}
     QLabel#hero {{ font-size: {TYPE["hero"]}px; font-weight: 600; color: {fg}; }}
     QLabel#metric {{ font-size: 24px; font-weight: 600; color: {fg}; }}
