@@ -40,22 +40,19 @@ def loaded_path(name):
 def write_report(path):
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         raise ValueError("Expected frozen Windows application")
-    import ssl
-    import _ssl
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([sys.argv[0]])
-    ssl.create_default_context()  # Local TLS context, no connection.
     required = (f"python{sys.version_info.major}{sys.version_info.minor}.dll",
-                "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", Path(_ssl.__file__).name)
+                "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll")
     optional = ("libcrypto-3.dll", "libssl-3.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll")
     modules = {name: value for name in required + optional if (value := loaded_path(name))}
-    if not any(n.startswith("libcrypto-") for n in modules) or not any(n.startswith("libssl-") for n in modules):
-        raise ValueError("Missing loaded TLS module evidence")
+    if any(n in modules for n in optional):
+        raise ValueError("Unexpected loaded OpenSSL module")
     private = verify_paths(Path(sys.executable).parent, modules, required)
     # Compatible OS/shared C runtimes may legitimately be used; record, don't modify.
     shared = {name: value for name in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")
               if (value := loaded_path(name))}
     Path(path).write_text(json.dumps({"kind": "standalone-runtime-probe", "private": private,
-        "shared_runtime_paths": shared, "python": sys.version.split()[0], "ssl": ssl.OPENSSL_VERSION,
+        "shared_runtime_paths": shared, "python": sys.version.split()[0], "ssl": "not bundled; system Schannel for explicit updates",
         "clean_vm_verified": False, "public_release_approved": False}, indent=2) + "\n", encoding="utf-8")
     return 0
