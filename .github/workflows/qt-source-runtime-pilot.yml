@@ -1,0 +1,104 @@
+name: Build patched Qt and matched Python bindings from source
+on:
+  push:
+    branches: [release/qt-source-runtime]
+    paths:
+      - '.github/workflows/qt-source-runtime-pilot.yml'
+      - 'scripts/acquire_qt_runtime_sources.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qt-source-runtime-pilot
+  cancel-in-progress: false
+jobs:
+  windows-source-runtime:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-2022
+    timeout-minutes: 125
+    env:
+      WORKBENCH_SOURCE: d4488635b662048b51b74ec721f48e3f418d76b6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.WORKBENCH_SOURCE }}
+          path: workbench
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Verify and extract published Qt and binding sources
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $root = Join-Path $env:RUNNER_TEMP 'mano-qt-runtime'
+          python scripts/acquire_qt_runtime_sources.py $root evidence/upstream-sources.json
+          if ($LASTEXITCODE -ne 0) { throw 'Upstream source verification failed' }
+          "MANO_QT_ROOT=$root" >> $env:GITHUB_ENV
+      - name: Build shared Qt 6.12.1 without OpenSSL
+        shell: cmd
+        timeout-minutes: 70
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          mkdir "%MANO_QT_ROOT%\qtbase-build"
+          cd /d "%MANO_QT_ROOT%\qtbase-build"
+          call "%MANO_QT_ROOT%\qtbase-everywhere-src-6.12.1\configure.bat" -opensource -confirm-license -release -shared -nomake examples -nomake tests -no-openssl -prefix "%MANO_QT_ROOT%\prefix" > "%GITHUB_WORKSPACE%\evidence\qtbase-configure.log" 2>&1
+          if errorlevel 1 exit /b 1
+          copy CMakeCache.txt "%GITHUB_WORKSPACE%\evidence\qtbase-CMakeCache.txt"
+          cmake --build . --parallel 4 > "%GITHUB_WORKSPACE%\evidence\qtbase-build.log" 2>&1
+          if errorlevel 1 exit /b 1
+          cmake --install . > "%GITHUB_WORKSPACE%\evidence\qtbase-install.log" 2>&1
+          if errorlevel 1 exit /b 1
+          for %%M in (qtsvg qtimageformats) do (
+            mkdir "%MANO_QT_ROOT%\%%M-build"
+            cd /d "%MANO_QT_ROOT%\%%M-build"
+            call "%MANO_QT_ROOT%\prefix\bin\qt-configure-module.bat" "%MANO_QT_ROOT%\%%M-everywhere-src-6.12.1" > "%GITHUB_WORKSPACE%\evidence\%%M-configure.log" 2>&1
+            if errorlevel 1 exit /b 1
+            copy CMakeCache.txt "%GITHUB_WORKSPACE%\evidence\%%M-CMakeCache.txt"
+            cmake --build . --parallel 4 > "%GITHUB_WORKSPACE%\evidence\%%M-build.log" 2>&1
+            if errorlevel 1 exit /b 1
+            cmake --install . > "%GITHUB_WORKSPACE%\evidence\%%M-install.log" 2>&1
+            if errorlevel 1 exit /b 1
+          )
+          "%MANO_QT_ROOT%\prefix\bin\qtpaths.exe" --qt-version
+      - name: Build Python bindings against the same Qt prefix
+        shell: cmd
+        timeout-minutes: 45
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set "CLANG_INSTALL_DIR=C:\Program Files\LLVM"
+          set "PATH=%CLANG_INSTALL_DIR%\bin;%MANO_QT_ROOT%\prefix\bin;%PATH%"
+          python -m pip install -q setuptools wheel packaging
+          if errorlevel 1 exit /b 1
+          cd /d "%MANO_QT_ROOT%\pyside-setup-everywhere-src-6.12.0"
+          python setup.py build --ignore-git --parallel=4 --qtpaths="%MANO_QT_ROOT%\prefix\bin\qtpaths.exe" --module-subset=Core,Gui,Widgets,Svg,Network,Test > "%GITHUB_WORKSPACE%\evidence\pyside-build.log" 2>&1
+          if errorlevel 1 exit /b 1
+          python setup.py install --ignore-git --reuse-build --skip-cmake --qtpaths="%MANO_QT_ROOT%\prefix\bin\qtpaths.exe" --module-subset=Core,Gui,Widgets,Svg,Network,Test > "%GITHUB_WORKSPACE%\evidence\pyside-install.log" 2>&1
+          if errorlevel 1 exit /b 1
+      - name: Exercise the Workbench with the matched runtime
+        working-directory: workbench
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $env:PATH = "$(Join-Path $env:MANO_QT_ROOT 'prefix/bin');$env:PATH"
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          python -c "from PySide6.QtCore import qVersion; assert qVersion()=='6.12.1', qVersion(); from PySide6.QtSvg import QSvgRenderer; from PySide6.QtNetwork import QNetworkAccessManager; print(qVersion())"
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected loaded Qt runtime' }
+          python -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Test dependency installation failed' }
+          python -m pytest -q tests/test_workspace.py tests/test_translator_isolation.py tests/test_release_channel.py --junitxml=../evidence/workbench-regression.xml
+          if ($LASTEXITCODE -ne 0) { throw 'Workbench test failed on source runtime' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qt-6.12.1-windows-source-runtime-review
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
