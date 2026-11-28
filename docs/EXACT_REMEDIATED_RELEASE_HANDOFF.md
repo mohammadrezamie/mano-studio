@@ -19,3 +19,11 @@ Review only. Both public releases remain drafts. Do not publish older draft asse
 - Replace draft assets with exact approved bytes, corresponding-source delivery, checksums and disclosures only after the above. Existing drafts refer to older bytes. The connected GitHub interface does not expose release upload/publish or workflow dispatch actions; authorized manual release operation or a separately reviewed workflow is needed.
 
 No additional packaging job is needed merely to verify these hashes.
+
+## Release-blocking OpenSSL version decision — 2026-11-28
+
+The current candidate DLLs were built from OpenSSL commit `ee8e3a49f3d9ef5bc8aeaa9eac19e8df236d9dbb` (2026-11-27), whose `VERSION.dat` reports `3.5.10-dev`. GitHub compare confirms this commit is 175 commits ahead of the official `openssl-3.5.9` tag. It is a development snapshot, not an official release; do not relabel it or promote these candidate packages as final.
+
+The official OpenSSL downloads page currently lists `3.5.9` as the supported 3.5 LTS release, with support through 8 April 2030. The official 3.5 series notes identify 3.5.9 as a security patch release dated 29 September 2026. OpenSSL's public release timeline lists additional security advisories on 24 November 2026, and its published patch schedule lists 1 December 2026 as the next planned patch date. The release candidates should therefore remain drafts until the official patch is available, its signature and checksum are verified, and the four Qt/Python DLL families are rebuilt against that official source and retested.
+
+This is consistent with the project requirement to distribute released upstream security versions, not an unreleased development snapshot. Existing REVIEW-ONLY assets were staged only for review and must not be promoted. Keep both release drafts private until the official upstream patch, full regression, clean Windows acceptance, exact redistribution/source obligations, and accountable approvals are complete.
