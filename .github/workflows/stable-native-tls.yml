@@ -1,0 +1,79 @@
+name: Stable native TLS candidate
+on:
+  push:
+    branches: [release/stable-native-tls]
+    paths: ['.github/workflows/stable-native-tls.yml', 'update_service.py', 'installer/**', 'tests/**']
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/stable-native-tls.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.event_name == 'push' || github.head_ref == 'release/stable-native-tls'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Install pinned dependencies
+        shell: pwsh
+        run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --report build-wheel-report.json -c installer/windows-candidate-constraints.txt -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          python -m installer.wheel_evidence build-wheel-report.json installer/windows-candidate-constraints.txt wheel-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Wheel evidence failed' }
+      - name: Verify core and update policy
+        run: python -m pytest -q tests/test_update_service.py tests/test_release_channel.py tests/test_translator_isolation.py tests/test_standalone_probe.py
+      - name: Verify Windows native TLS backend
+        shell: pwsh
+        run: |
+          python -c "from update_service import windows_tls_payload; import json; assert isinstance(json.loads(windows_tls_payload()), list)"
+          if ($LASTEXITCODE -ne 0) { throw 'Native HTTPS check failed' }
+      - name: Build and prune portable
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 -PortableOnly -LeanPdf
+          New-Item -ItemType Directory -Force review-output | Out-Null
+          python -m installer.prune_openssl dist/ManoStudio review-output/pruned-openssl.json
+          if ($LASTEXITCODE -ne 0) { throw 'PE pruning failed' }
+          $app = Join-Path $PWD 'dist\ManoStudio\ManoStudio.exe'
+          $report = Join-Path $PWD 'review-output\portable-smoke.txt'
+          $p = Start-Process -FilePath $app -ArgumentList "--smoke-test $report" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Portable timeout' }
+          if ($p.ExitCode -ne 0 -or (Get-Content $report -Raw).Trim() -ne 'PASS') { throw 'Portable smoke failed' }
+          python -c "import shutil; shutil.make_archive('review-output/ManoStudio-v1.0.0-native-tls-REVIEW-ONLY','zip',root_dir='dist',base_dir='ManoStudio')"
+          if ($LASTEXITCODE -ne 0) { throw 'Archive failed' }
+      - name: Build installer and verify installed payload
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          ./installer/build.ps1 -ReuseFrozen
+          ./installer/smoke.ps1
+          Copy-Item installer/output/*.exe review-output/
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt') review-output/
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json') review-output/
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json') review-output/
+          Copy-Item wheel-evidence.json,build-wheel-report.json review-output/
+          git rev-parse HEAD | Set-Content review-output/commit.txt
+          Get-ChildItem review-output/*.exe,review-output/*.zip | ForEach-Object {
+            (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() | Set-Content "$($_.FullName).sha256"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Stable-native-TLS-REVIEW-ONLY
+          path: review-output/
+          if-no-files-found: warn
+          retention-days: 14
