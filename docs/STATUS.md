@@ -596,3 +596,7 @@ PR #28: independently reconstructed both prior exact Git blobs and ran all 29 te
 
 ## Native document integrity — merged and CI verified, 2026-11-26
 PR #28 merged into develop/next-beta as 6947b00cb14e794bdf922df589c7e8b687226441. Exact-head integration run 45855827594 passed all 647 recorded tests: 582 core + 26 workspace + 39 Qt; zero failures, errors or skips. Downloaded JUnit artifact 15137359127 and independently parsed all three reports. Includes lossy-key rejection, bounded nested/shared-graph traversal, exact UTF-8 serialization ceiling, unchanged .mano format and atomic preservation of existing files. This does not yet establish native Windows file association or clean-machine acceptance. Stable and standalone academic translator remain unchanged.
+
+## Academic credit correction — classroom handoff
+
+The splash and About card now use the confirmed Persian spelling **سیاوش اسحقی**. The English working transliteration is Siavash Eshaghi. This supersedes earlier spelling in historical entries.
