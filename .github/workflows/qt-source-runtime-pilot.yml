@@ -12,7 +12,28 @@ concurrency:
   group: qt-source-runtime-pilot
   cancel-in-progress: false
 jobs:
+  sources:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/acquire_qt_runtime_sources.py sources upstream-sources.json --download-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-qt-and-pyside-upstream-sources
+          path: |
+            sources/archives/*
+            upstream-sources.json
+          if-no-files-found: error
+          retention-days: 30
   windows-source-runtime:
+    needs: sources
     if: github.repository == 'mohammadrezamie/mano-studio'
     runs-on: windows-2022
     timeout-minutes: 125
@@ -31,12 +52,20 @@ jobs:
         with:
           python-version: '3.14.10'
           architecture: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-qt-and-pyside-upstream-sources
+          path: upstream
       - name: Verify and extract published Qt and binding sources
+        timeout-minutes: 10
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
           $root = Join-Path $env:RUNNER_TEMP 'mano-qt-runtime'
-          python scripts/acquire_qt_runtime_sources.py $root evidence/upstream-sources.json
+          $archives = Join-Path $root 'archives'
+          New-Item -ItemType Directory -Force $archives | Out-Null
+          Copy-Item upstream/sources/archives/*.tar.xz $archives/
+          python scripts/acquire_qt_runtime_sources.py $root evidence/upstream-sources.json --verify-only
           if ($LASTEXITCODE -ne 0) { throw 'Upstream source verification failed' }
           "MANO_QT_ROOT=$root" >> $env:GITHUB_ENV
       - name: Build shared Qt 6.12.1 without OpenSSL

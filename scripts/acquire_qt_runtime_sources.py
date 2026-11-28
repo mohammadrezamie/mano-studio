@@ -1,10 +1,10 @@
 """Fetch fixed, hash-pinned upstream archives for the Windows source-build pilot."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
 from shutil import copyfileobj
 import subprocess
-import sys
 from urllib.request import urlopen
 
 
@@ -19,7 +19,7 @@ ARCHIVES = {
 }
 
 
-def acquire(destination, evidence):
+def acquire(destination, evidence, *, download_only=False, verify_only=False):
     archives = destination / "archives"
     archives.mkdir(parents=True, exist_ok=True)
     records = []
@@ -27,13 +27,14 @@ def acquire(destination, evidence):
         filename = name + ".tar.xz"
         archive = archives / filename
         url = f"{base}/{filename}"
-        with urlopen(url, timeout=45) as response, archive.open("wb") as output:
-            copyfileobj(response, output)
+        if not verify_only:
+            with urlopen(url, timeout=45) as response, archive.open("wb") as output:
+                copyfileobj(response, output)
         with archive.open("rb") as stream:
             actual = hashlib.file_digest(stream, "sha256").hexdigest()
         if actual != expected:
             raise ValueError(f"Upstream source hash mismatch: {filename}")
-        if not name.startswith("qttranslations-"):
+        if not download_only and not name.startswith("qttranslations-"):
             subprocess.run(
                 ["tar", "-xf", str(archive), "-C", str(destination)], check=True
             )
@@ -45,4 +46,12 @@ def acquire(destination, evidence):
 
 
 if __name__ == "__main__":
-    acquire(Path(sys.argv[1]).resolve(), Path(sys.argv[2]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("evidence", type=Path)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--download-only", action="store_true")
+    modes.add_argument("--verify-only", action="store_true")
+    args = parser.parse_args()
+    acquire(args.destination.resolve(), args.evidence,
+            download_only=args.download_only, verify_only=args.verify_only)
