@@ -1,4 +1,4 @@
-from learning_catalog import CHAPTERS,TOOLS,BY_ID,search_tools,clean_progress
+from mano.catalog.learning_catalog import CHAPTERS,TOOLS,BY_ID,search_tools,clean_progress
 
 
 def test_catalog_stable_and_complete_index():

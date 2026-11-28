@@ -1,7 +1,7 @@
-from example_catalog import EXAMPLES, computer_source
+from mano.catalog.example_catalog import EXAMPLES, computer_source
 from rtl_translator import translate
-from assembler import assemble
-from simulator import CPU
+from mano.architecture.assembler import assemble
+from mano.architecture.simulator import CPU
 
 
 def test_examples_translate_and_execute():

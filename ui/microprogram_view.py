@@ -3,10 +3,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPlainTextEdit,
     QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QPushButton,QSpinBox,QComboBox,QTabWidget)
-from microprogram import MicroComputer,parse_image,demo_images,CONDITIONS,BRANCHES
+from mano.architecture.microprogram import MicroComputer,parse_image,demo_images,CONDITIONS,BRANCHES
 from ui.motion import MotionTabs
-from microassembler import assemble_micro, DEMO_SOURCE, full_demo
-from microprogram_history import MicroHistory
+from mano.architecture.microassembler import assemble_micro, DEMO_SOURCE, full_demo
+from mano.architecture.microprogram_history import MicroHistory
 from ui.microsequencer_view import MicrosequencerView
 from ui.microinstruction_builder import MicroinstructionBuilder
 

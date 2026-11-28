@@ -1,5 +1,5 @@
 import pytest
-from microprogram import Microinstruction,MicroComputer,demo_images,parse_image
+from mano.architecture.microprogram import Microinstruction,MicroComputer,demo_images,parse_image
 
 
 def test_all_field_layouts():

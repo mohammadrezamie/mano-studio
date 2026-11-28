@@ -1,5 +1,5 @@
 import pytest
-from decimal_arithmetic import decimal_alu, packed_decimal
+from mano.arithmetic.decimal_arithmetic import decimal_alu, packed_decimal
 
 
 @pytest.mark.parametrize("digits", [1,2])

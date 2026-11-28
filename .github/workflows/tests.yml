@@ -50,10 +50,10 @@ jobs:
           if (!(Test-Path $fonts)) { throw 'Windows font directory missing' }
           "QT_QPA_FONTDIR=$fonts" >> $env:GITHUB_ENV
       - name: Reject missing Latin, Persian and technical glyphs
-        run: python render_preflight.py
+        run: python -m scripts.render_preflight
       - run: python -m pytest -q
       - name: Capture actual desktop previews
-        run: python capture_workspace.py
+        run: python -m scripts.capture_workspace
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-previews-${{ matrix.os }}

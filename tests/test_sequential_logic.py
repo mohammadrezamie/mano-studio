@@ -1,5 +1,5 @@
 import pytest
-from sequential_logic import ClockedCircuit
+from mano.logic.sequential_logic import ClockedCircuit
 
 
 def test_d_rising_edge_only():
@@ -68,7 +68,7 @@ def test_counter_wrap_and_bounded_history():
 @pytest.mark.parametrize("kind",["SHIFT4","UNIVERSAL4","UPDOWN4"])
 def test_every_new_register_transition(kind):
     from itertools import product
-    from sequential_logic import transition, MODELS
+    from mano.logic.sequential_logic import transition, MODELS
     pins,_=MODELS[kind]
     for q in range(16):
         for bits in product((0,1),repeat=len(pins)):

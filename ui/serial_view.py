@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QRectF,QPointF,QTimer,QSignalBlocker
 from PySide6.QtGui import QPainter,QColor,QPen,QFont,QPainterPath
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from serial_io import Format,SerialLink
+from mano.architecture.serial_io import Format,SerialLink
 from ui.theme import PALETTES
 
 

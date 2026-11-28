@@ -1,5 +1,5 @@
 import pytest
-from word_arithmetic import alu,parse_word,representations,signed
+from mano.arithmetic.word_arithmetic import alu,parse_word,representations,signed
 
 @pytest.mark.parametrize("width",[4,8,12,16])
 def test_representation(width):

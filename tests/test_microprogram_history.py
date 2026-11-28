@@ -1,7 +1,7 @@
 import pytest
-from microprogram import MicroComputer,Microinstruction
-from microassembler import full_demo
-from microprogram_history import MicroHistory
+from mano.architecture.microprogram import MicroComputer,Microinstruction
+from mano.architecture.microassembler import full_demo
+from mano.architecture.microprogram_history import MicroHistory
 
 
 def test_reverse_full_demo():

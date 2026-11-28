@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from boolean_minimizer import gray_indices, minimize
+from mano.logic.boolean_minimizer import gray_indices, minimize
 
 
 def oracle(values, target):
@@ -77,8 +77,8 @@ def test_invalid(values, form):
 
 @pytest.mark.parametrize("key",["half_adder","full_adder","decoder","mux"])
 def test_copy_circuit_output_exact(key):
-    from boolean_minimizer import circuit_output_values
-    from logic_engine import CIRCUITS
+    from mano.logic.boolean_minimizer import circuit_output_values
+    from mano.logic.logic_engine import CIRCUITS
     circuit=CIRCUITS[key]
     for name,_ in circuit.outputs:
         values=circuit_output_values(circuit,name)
@@ -89,8 +89,8 @@ def test_copy_circuit_output_exact(key):
 
 
 def test_circuit_import_rejects_unsupported():
-    from boolean_minimizer import circuit_output_values
-    from logic_engine import CIRCUITS
+    from mano.logic.boolean_minimizer import circuit_output_values
+    from mano.logic.logic_engine import CIRCUITS
     for key,name in (("not","Y"),("ripple4","S0"),("half_adder","unknown")):
         with pytest.raises(ValueError):
             circuit_output_values(CIRCUITS[key],name)
@@ -98,8 +98,8 @@ def test_circuit_import_rejects_unsupported():
 
 @pytest.mark.parametrize("form",["SOP","POS"])
 def test_synthesized_netlist_matches_all_small_functions(form):
-    from boolean_synthesis import synthesize
-    from circuit_document import CircuitDocument
+    from mano.logic.boolean_synthesis import synthesize
+    from mano.logic.circuit_document import CircuitDocument
     for values in product((0,1,None),repeat=4):
         document=synthesize(values,form)
         restored=CircuitDocument.loads(document.dumps())
@@ -109,7 +109,7 @@ def test_synthesized_netlist_matches_all_small_functions(form):
 
 @pytest.mark.parametrize("form",["SOP","POS"])
 def test_synthesis_large_covers_and_constants(form):
-    from boolean_synthesis import synthesize
+    from mano.logic.boolean_synthesis import synthesize
     cases=[[0]*16,[1]*16,[None]*16,[i.bit_count()%2 for i in range(16)]]
     rng=random.Random(172)
     cases.extend([rng.choice((0,1,None)) for _ in range(16)] for _ in range(64))
@@ -122,7 +122,7 @@ def test_synthesis_large_covers_and_constants(form):
 
 @pytest.mark.parametrize("form",["SOP","POS"])
 def test_comparison_reports_specified_and_completed_cells(form):
-    from boolean_synthesis import comparison_rows
+    from mano.logic.boolean_synthesis import comparison_rows
     for values in product((0,1,None),repeat=4):
         rows=comparison_rows(values,form)
         assert tuple(r[0] for r in rows)==tuple(range(4))

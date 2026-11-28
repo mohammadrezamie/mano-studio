@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QPainter, QPen, QFont
 from PySide6.QtWidgets import QWidget
-from control_trace import BUS_SOURCES
+from mano.architecture.control_trace import BUS_SOURCES
 
 
 class ControlBusView(QWidget):

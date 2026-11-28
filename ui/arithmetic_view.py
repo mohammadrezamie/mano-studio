@@ -2,10 +2,10 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QLineEdit,
     QCheckBox,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from word_arithmetic import WIDTHS,OPERATIONS,alu,parse_word,representations
-from decimal_arithmetic import decimal_alu, packed_decimal
-from floating_arithmetic import decode_half, float_alu
-from arithmetic_algorithms import booth, restoring_division, nonrestoring_division, signed_division
+from mano.arithmetic.word_arithmetic import WIDTHS,OPERATIONS,alu,parse_word,representations
+from mano.arithmetic.decimal_arithmetic import decimal_alu, packed_decimal
+from mano.arithmetic.floating_arithmetic import decode_half, float_alu
+from mano.arithmetic.arithmetic_algorithms import booth, restoring_division, nonrestoring_division, signed_division
 
 class ArithmeticView(QWidget):
     def __init__(self,fa=False):

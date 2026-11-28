@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt,QPointF,QRectF
 from PySide6.QtGui import QPainter,QPen,QColor,QFont,QPainterPath
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QLabel,QSpinBox,QCheckBox,QPushButton,QComboBox
-from bus_model import RegisterBus
+from mano.architecture.bus_model import RegisterBus
 from ui.theme import PALETTES
 
 class BusDiagram(QWidget):

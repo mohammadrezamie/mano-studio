@@ -1,5 +1,5 @@
 import pytest
-from io_organization import Handshake,PriorityInterrupt
+from mano.architecture.io_organization import Handshake,PriorityInterrupt
 
 
 @pytest.mark.parametrize("mode,signals,capture",[

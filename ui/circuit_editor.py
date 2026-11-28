@@ -2,8 +2,8 @@
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QLineEdit,
     QPushButton,QTableWidget,QTableWidgetItem,QComboBox,QSpinBox,QHeaderView)
-from circuit_document import CircuitDocument, MAX_GATES, MAX_OUTPUTS
-from logic_engine import ARITY, Gate
+from mano.logic.circuit_document import CircuitDocument, MAX_GATES, MAX_OUTPUTS
+from mano.logic.logic_engine import ARITY, Gate
 from ui.localization import error_text
 
 

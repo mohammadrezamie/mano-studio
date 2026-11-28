@@ -9,7 +9,7 @@ from ui.glass import paint_backdrop
 from ui.brand import brand_icon, render_mark
 from ui.credits import THANKS, COPYRIGHT
 
-from update_service import VERSION
+from mano.services.update_service import VERSION
 
 
 def smoke_test(report_path):
@@ -38,7 +38,7 @@ def smoke_test(report_path):
             base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
             assert (base / "rtl_translator.py").is_file()
             assert (base / "examples" / "add.rtl").is_file()
-            from example_catalog import EXAMPLES, computer_source
+            from mano.catalog.example_catalog import EXAMPLES, computer_source
             from ui.program_lab import ProgramLab
             from ui.logic_lab import LogicLab
             window.editor.document().setModified(False)
@@ -56,7 +56,7 @@ def smoke_test(report_path):
             computer.arithmetic.b.setText("0001")
             assert computer.arithmetic.result.word == 0x8000 and computer.arithmetic.result.overflow
             computer.close()
-            from asm_to_rtl import reverse_translate
+            from mano.translation.asm_to_rtl import reverse_translate
             assert reverse_translate("LDA 100 I\nHLT").ok
             lab = LogicLab(window)
             lab.selector.setCurrentIndex(lab.selector.findData("full_adder"))

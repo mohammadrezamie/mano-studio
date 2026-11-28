@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force portable-output | Out-Null
-          $version = (python -c "from update_service import VERSION; print(VERSION)").Trim()
+          $version = (python -c "from mano.services.update_service import VERSION; print(VERSION)").Trim()
           $zip = "portable-output/ManoStudio-v$version-Windows-x64.zip"
           Compress-Archive -Path dist/ManoStudio -DestinationPath $zip -Force
           python -m pip freeze | Set-Content -Encoding utf8 portable-output/build-dependencies.txt

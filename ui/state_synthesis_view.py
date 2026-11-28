@@ -3,11 +3,11 @@ from PySide6.QtCore import Qt, QSignalBlocker
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
     QPushButton, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
     QPlainTextEdit)
-from state_synthesis import design_state_machine
-from state_analysis import analyze_machine
-from state_reduction import reduce_machine
-from state_encoding import encode_reduced
-from logic_exercise import StateExercise
+from mano.logic.state_synthesis import design_state_machine
+from mano.logic.state_analysis import analyze_machine
+from mano.logic.state_reduction import reduce_machine
+from mano.logic.state_encoding import encode_reduced
+from mano.logic.logic_exercise import StateExercise
 from ui.exercise_actions import add_exercise_actions
 from ui.state_graph import StateGraph
 from ui.motion import MotionTabs

@@ -1,7 +1,7 @@
 from itertools import product
 import pytest
-from memory_model import MemoryChip
-from data_codes import *
+from mano.memory.memory_model import MemoryChip
+from mano.arithmetic.data_codes import *
 
 @pytest.mark.parametrize("kind",["RAM","ROM"])
 @pytest.mark.parametrize("ab,wb",[(4,4),(4,8),(8,8)])

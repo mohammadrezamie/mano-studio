@@ -1,4 +1,4 @@
-from wire_notation import analyze_wires
+from mano.logic.wire_notation import analyze_wires
 
 def test_same_net_branch():
     dots,conflicts=analyze_wires([("A",((0,0),(100,0))),("A",((50,0),(50,40)))])

@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QRectF,QPointF
 from PySide6.QtGui import QPainter,QColor,QPen,QFont
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,
     QSpinBox,QCheckBox,QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from memory_model import MemoryChip
+from mano.memory.memory_model import MemoryChip
 from ui.theme import PALETTES
 
 class MemoryDiagram(QWidget):

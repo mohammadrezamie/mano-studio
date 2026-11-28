@@ -1,0 +1,53 @@
+name: Verify migrated repository and Windows package
+on:
+  push:
+    branches: [refactor/repository-layout]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-latest
+    timeout-minutes: 18
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
+      - name: Validate entry points and independent translator
+        shell: pwsh
+        run: |
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          if ((git hash-object --no-filters rtl_translator.py) -ne (git rev-parse HEAD:rtl_translator.py)) { throw 'Standalone translator differs from the Git blob' }
+          python -m pytest -q tests/test_repository_layout.py tests/test_translator_isolation.py
+          if ($LASTEXITCODE -ne 0) { throw 'Repository layout tests failed' }
+          python -m scripts.render_preflight
+          if ($LASTEXITCODE -ne 0) { throw 'Rendering entry point failed' }
+      - name: Freeze, install, launch and uninstall
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          ./installer/build.ps1
+          ./installer/smoke.ps1
+          git rev-parse HEAD | Set-Content -Encoding ascii installer/output/commit.txt
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt') installer/output/
+          Get-ChildItem installer/output/*.exe | ForEach-Object {
+            (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant() |
+              Set-Content -Encoding ascii "$($_.FullName).sha256"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: migrated-layout-windows-development-review
+          path: installer/output/
+          if-no-files-found: error
+          retention-days: 14

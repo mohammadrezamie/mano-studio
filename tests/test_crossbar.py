@@ -1,6 +1,6 @@
 import itertools
 import pytest
-from multiprocessor import Crossbar
+from mano.architecture.multiprocessor import Crossbar
 
 
 @pytest.mark.parametrize("policy",["fixed","rotating"])

@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QRectF,QPointF
 from PySide6.QtGui import QColor,QPainter,QPen,QFont
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from synchronization import Synchronization
+from mano.architecture.synchronization import Synchronization
 from ui.theme import PALETTES
 
 PHASES={

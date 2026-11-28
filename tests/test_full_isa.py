@@ -1,6 +1,6 @@
 import pytest
 from rtl_translator import translate
-from instruction_catalog import TEMPLATES, build_rtl
+from mano.translation.instruction_catalog import TEMPLATES, build_rtl
 
 MEMORY = "AND ADD LDA STA BUN BSA ISZ".split()
 FIXED = "CLA CLE CMA CME CIR CIL INC SPA SNA SZA SZE HLT INP OUT SKI SKO ION IOF".split()

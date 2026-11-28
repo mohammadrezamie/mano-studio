@@ -11,10 +11,10 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QHeaderView, QAbstractItemView, QSplitter, QSpinBox, QStackedWidget, QFileDialog, QMessageBox, QMenu, QTabWidget, QPlainTextEdit,
 )
 from PySide6.QtSvg import QSvgGenerator
-from logic_engine import CIRCUITS, ARITY, basic, circuit_equations
-from circuit_document import CircuitDocument
-from schematic_routing import wire_route
-from wire_notation import analyze_wires
+from mano.logic.logic_engine import CIRCUITS, ARITY, basic, circuit_equations
+from mano.logic.circuit_document import CircuitDocument
+from mano.logic.schematic_routing import wire_route
+from mano.logic.wire_notation import analyze_wires
 from ui.circuit_editor import CircuitEditor
 from ui.localization import error_text
 from ui.sequential_view import SequentialView
@@ -24,7 +24,7 @@ from ui.bus_view import BusView
 from ui.cache_view import CacheView
 from ui.karnaugh_view import KarnaughView
 from ui.state_synthesis_view import StateSynthesisView
-from boolean_synthesis import synthesize
+from mano.logic.boolean_synthesis import synthesize
 from ui.virtual_memory_view import AddressTranslationView
 from ui.gate_symbols import draw_gate, input_point, output_point, WIDTH, HEIGHT, CENTER
 from ui.theme import PALETTES, STATUS

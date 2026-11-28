@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt,QRectF
 from PySide6.QtGui import QPainter,QColor,QPen,QFont
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QSplitter)
-from cache_model import Cache
+from mano.memory.cache_model import Cache
 from ui.theme import PALETTES
 
 

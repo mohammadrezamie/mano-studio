@@ -1,5 +1,5 @@
 import pytest
-from multiprocessor import SharedBus
+from mano.architecture.multiprocessor import SharedBus
 
 
 @pytest.mark.parametrize("policy,expected",[("fixed",[0,0,1,1,2,2,3,3]),("rotating",[0,1,2,3,0,1,2,3])])

@@ -4,15 +4,15 @@ from random import Random
 
 import pytest
 
-from boolean_minimizer import circuit_output_values
-from boolean_synthesis import comparison_rows, synthesize
-from circuit_document import CircuitDocument
-from logic_engine import CIRCUITS
-from logic_exercise import KarnaughExercise, StateExercise, read_exercise, write_exercise
-from state_analysis import analyze_machine
-from state_encoding import encode_reduced
-from state_reduction import reduce_machine
-from state_synthesis import design_state_machine
+from mano.logic.boolean_minimizer import circuit_output_values
+from mano.logic.boolean_synthesis import comparison_rows, synthesize
+from mano.logic.circuit_document import CircuitDocument
+from mano.logic.logic_engine import CIRCUITS
+from mano.logic.logic_exercise import KarnaughExercise, StateExercise, read_exercise, write_exercise
+from mano.logic.state_analysis import analyze_machine
+from mano.logic.state_encoding import encode_reduced
+from mano.logic.state_reduction import reduce_machine
+from mano.logic.state_synthesis import design_state_machine
 
 
 ELIGIBLE = tuple((key, name) for key,circuit in CIRCUITS.items()

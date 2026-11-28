@@ -1,5 +1,5 @@
 import pytest
-from pipeline import Pipeline,parse_program,EXAMPLE
+from mano.architecture.pipeline import Pipeline,parse_program,EXAMPLE
 
 
 def test_independent_timing():

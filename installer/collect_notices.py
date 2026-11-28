@@ -12,7 +12,10 @@ def main():
             continue
         folder = target / name
         folder.mkdir(exist_ok=True)
-        (folder / "METADATA.txt").write_text(str(dist.metadata), encoding="utf-8")
+        metadata = dist.read_text("METADATA") or dist.read_text("PKG-INFO")
+        if not metadata:
+            raise ValueError(f"Distribution metadata missing: {name}")
+        (folder / "METADATA.txt").write_text(metadata, encoding="utf-8", newline="")
         for file in dist.files or ():
             if ".dist-info" in str(file) and any(word in file.name.lower() for word in ("license", "copying", "notice")):
                 path = Path(dist.locate_file(file))
