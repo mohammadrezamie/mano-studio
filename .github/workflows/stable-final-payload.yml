@@ -1,0 +1,88 @@
+name: Finalize exact Stable native TLS payload
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/stable-final-payload.yml','scripts/finalize_native_tls_payload.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  finalize:
+    if: github.head_ref == 'release/stable-final-payload'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 7be1951eb1b700dcf9075870a9a737357b663361
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 63a016b32f697488559ce0eb9fa9e69e56f69538
+          path: source-review
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile==2024.8.26
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46185002997'
+          artifact-ids: '15278772963'
+          github-token: ${{ github.token }}
+          path: new
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46125406201'
+          artifact-ids: '15255712859'
+          github-token: ${{ github.token }}
+          path: old
+      - name: Verify exact inputs and carry reviewed notices
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH=Join-Path $PWD 'candidate'
+          python scripts/finalize_native_tls_payload.py
+          if($LASTEXITCODE -ne 0){throw 'Payload reconciliation failed'}
+          python -c "import sys; from pathlib import Path; sys.path.insert(0,'source-review/scripts'); from prepare_notice_remediation import icon_from_exe; icon_from_exe(Path('dist/ManoStudio/ManoStudio.exe'),Path('candidate/build/mano-studio.ico'))"
+          if($LASTEXITCODE -ne 0){throw 'Icon recovery failed'}
+          Move-Item dist candidate/dist
+      - name: Verify portable in native and offscreen modes
+        shell: pwsh
+        run: |
+          foreach($mode in @('windows','offscreen')){
+            $env:QT_QPA_PLATFORM=$mode
+            $report=Join-Path $PWD "evidence/portable-$mode.txt"
+            $p=Start-Process (Join-Path $PWD 'candidate/dist/ManoStudio/ManoStudio.exe') -ArgumentList ('--smoke-test "'+$report+'"') -PassThru
+            if(!$p.WaitForExit(120000)){$p.Kill();throw 'Smoke timeout'}
+            if($p.ExitCode -ne 0 -or !(Test-Path $report) -or (Get-Content $report -Raw).Trim() -ne 'PASS'){throw "Smoke failed: $mode"}
+          }
+      - name: Compile installer from exact final payload and smoke test
+        shell: pwsh
+        run: |
+          $compiler=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if(!(Test-Path $compiler)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Compiler installation failed'}}
+          Push-Location candidate
+          try {
+            & $compiler '/DBuildVersion=1.0.0' installer/mano-studio.iss
+            if($LASTEXITCODE -ne 0){throw 'Compile failed'}
+            ./installer/smoke.ps1
+          } finally {Pop-Location}
+          Copy-Item candidate/installer/output/ManoStudio-Setup-v1.0.0-x64.exe evidence/
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt'),(Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json'),(Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json') evidence/
+          python -c "import shutil;shutil.make_archive('evidence/ManoStudio-v1.0.0-Windows-x64','zip',root_dir='candidate/dist',base_dir='ManoStudio')"
+          if($LASTEXITCODE -ne 0){throw 'Archive failed'}
+          Get-ChildItem evidence -File | Where-Object {$_.Extension -in @('.zip','.exe')} | ForEach-Object {
+            (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() | Set-Content "$($_.FullName).sha256"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Stable-final-payload-REVIEW-ONLY
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
