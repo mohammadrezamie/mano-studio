@@ -263,6 +263,7 @@ Follow [Stable #4](https://github.com/mohammadrezamie/mano-studio/issues/4), [Be
 | [Status](docs/STATUS.md) | [Computer simulator](docs/SIMULATOR.md) |
 | [Delivery plan and issue review (Persian)](docs/PROJECT_DELIVERY_PLAN_FA.md) | [Logic Lab](docs/LOGIC_LAB.md) |
 | [Historical roadmap](docs/ROADMAP.md) | [Standalone translator and defense guide](docs/TRANSLATOR.md) |
+| [Workbench release evidence](docs/WORKBENCH_RELEASE_EVIDENCE.md) | [Windows readiness](docs/WINDOWS_READINESS.md) |
 | [Learning Center](docs/LEARNING_CENTER.md) | [Curriculum coverage](docs/CURRICULUM_COVERAGE.md) |
 | [Exercises](docs/EXERCISES.md) | [Release policy](docs/RELEASE_POLICY.md) |
 | [Design system](docs/DESIGN_SYSTEM.md) | [Brand system](docs/BRAND_SYSTEM.md) |

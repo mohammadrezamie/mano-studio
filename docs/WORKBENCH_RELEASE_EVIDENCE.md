@@ -1,0 +1,32 @@
+# Workbench release evidence
+
+## Exact classroom installer
+
+| Field | Value |
+| --- | --- |
+| Workbench source | `d4488635b662048b51b74ec721f48e3f418d76b6` |
+| Build evidence | [Windows candidate 46192154445](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445), [artifact 15282396123](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445/artifacts/15282396123) |
+| Setup SHA-256 | `cddd38ef8599201d8635bb1addfb2a048b5b3ec35a79cbf1db78e223d8a61f15` |
+| Portable SHA-256 | `84115cb814daae23ad1b074ba0fd44d6f97eb7bb11644d76a5f580fd1533407e` |
+| Hosted evidence | 163 focused Windows tests, native and offscreen Portable smoke, Setup install, installed payload match, launch and uninstall |
+| Runtime | App-private Python 3.14.10, Qt/PySide 6.12.0, native Schannel for explicit updates |
+| Exact-source regression | 1,582 tests passed on Windows and 1,582 on Ubuntu in [execution 46194901749](https://github.com/mohammadrezamie/mano-studio/actions/runs/46194901749). Its replacement jobs stopped before installation because the downloads used a nested directory. |
+| Exact installer replacement | Both profiles passed after fixing artifact discovery in [execution 46195040400](https://github.com/mohammadrezamie/mano-studio/actions/runs/46195040400). [Isolated profile](https://github.com/mohammadrezamie/mano-studio/actions/runs/46195040400/artifacts/15283023207) · [Pre-equipped profile](https://github.com/mohammadrezamie/mano-studio/actions/runs/46195040400/artifacts/15282888731) |
+| Public Stable draft | ID 460598745, still private and pointed at the earlier source `926272ff` |
+
+The replacement run starts from the older classroom package and replaces it with Workbench 1.0.0. It verifies both Setup and installed executable hashes, a persisted Persian-language setting, the digest of an external RTL file, a smoke test on each build, and uninstall. It uses an isolated PATH profile and a hosted profile with Python preinstalled. The same-version replacement record is scoped to the hosted Windows image. A clean desktop OS, an independent interactive run, and upgrades across different published versions require their own evidence.
+
+## Runtime security and source correspondence
+
+The exact Workbench Portable contains Qt6Core, Qt6Gui, Qt6Network, Qt6OpenGL, Qt6Svg and Qt6Widgets. It also contains nine image-format plugins, the certificate-only and Schannel TLS plugins, and 99 translation catalogs. Its Qt inventory reconciliation checked 140 retained native files and catalogs and 236 readable notice records. The standalone runtime report and Portable inventory confirm no bundled OpenSSL. The remaining Qt security review applies to the Qt libraries that are actually present. The image-format notice and source-correspondence checks remain open. [Exact Portable artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445/artifacts/15282396123) · [Source acquisition and review](https://github.com/mohammadrezamie/mano-studio/pull/55)
+
+- Qt lists 6.12.0 as affected by the QtCore advisory. Qt recommends 6.12.1 or the matching patch for the Qt Network advisory. The associated Windows PySide6 wheel set was unavailable on 28 November. PySide6 6.11.3 is listed as a fix for the QtCore advisory, while the Qt Network advisory publishes a separate 6.11 patch. [QtCore advisory](https://www.qt.io/blog/security-advisory-cve-2026-105924) · [Qt Network advisory](https://www.qt.io/blog/security-issue-cve-2026-116337) · [Official Qt for Python sources](https://download.qt.io/official_releases/QtForPython/pyside6/) · [Windows wheel resolver result](https://github.com/mohammadrezamie/mano-studio/actions/runs/46194947324)
+- Use the scheduled Windows wheel readiness report to detect an aligned published dependency set. A positive result supplies candidate wheel URLs and hashes. For the release build, update wheel pins and obtain the corresponding source, build and notice evidence for those exact bytes. Repeat full regression, installed replacement and native acceptance after the final package is frozen. [Release policy](RELEASE_POLICY.md)
+- The Beta pilot used a development OpenSSL snapshot. The official 3.5 LTS check still found 3.5.9. The existing upstream watcher verifies the source checksum and signature when it detects a newer official patch. Native TLS is a separate route if adopted and tested on Beta. [OpenSSL watcher](https://github.com/mohammadrezamie/mano-studio/actions/workflows/openssl-lts-watch.yml) · [Beta review evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796)
+- The earlier source bundle is useful for traceability and expires as an Actions artifact. For the selected release, map binaries, catalogs and relevant build inputs to corresponding source, keep complete notices, verify compatible replacement, and establish durable source availability with the accountable redistribution review. [Source bundle](https://github.com/mohammadrezamie/mano-studio/actions/runs/46152196473/artifacts/15266261863)
+
+## Acceptance and publication
+
+Record the exact SHA-256, physical system or independent VM details, Windows version, DPI and verdict. Exercise standard-user installation, offline bilingual import and conversion, diagnostics, output, sample simulation, retained settings and document files during replacement or upgrade, and uninstall. The classroom guide for the current review build is bundled in the exact source. [Classroom guide](https://github.com/mohammadrezamie/mano-studio/blob/d4488635b662048b51b74ec721f48e3f418d76b6/docs/CLASSROOM_DEMO_FA.md)
+
+The promotion contract passed 12 local tests, including mismatched digests and incomplete approvals. The public workflow requires an independent evidence record bound to both exact asset digests, the matching draft source and asset allowlist, durable corresponding source, and accurate release notes. Its mock tests are synthetic publication evidence. The current Workbench is unsigned, and in-app installer launch remains disabled. [Promotion workflow](../.github/workflows/promote-approved-release.yml) · [Release policy](RELEASE_POLICY.md)
