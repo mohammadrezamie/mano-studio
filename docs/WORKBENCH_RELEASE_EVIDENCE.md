@@ -10,7 +10,7 @@
 | Portable SHA-256 | `84115cb814daae23ad1b074ba0fd44d6f97eb7bb11644d76a5f580fd1533407e` |
 | Hosted evidence | 163 focused Windows tests, native and offscreen Portable smoke, Setup install, installed payload match, launch and uninstall |
 | Runtime | App-private Python 3.14.10, Qt/PySide 6.12.0, native Schannel for explicit updates |
-| Exact-source regression | 1,582 tests passed on Windows and 1,582 on Ubuntu in [execution 46194901749](https://github.com/mohammadrezamie/mano-studio/actions/runs/46194901749). Its replacement jobs stopped before installation because the downloads used a nested directory. |
+| Exact-source regression | 1,582 tests passed on Windows and 1,582 on Ubuntu in [execution 46195040400](https://github.com/mohammadrezamie/mano-studio/actions/runs/46195040400). |
 | Exact installer replacement | Both profiles passed after fixing artifact discovery in [execution 46195040400](https://github.com/mohammadrezamie/mano-studio/actions/runs/46195040400). [Isolated profile](https://github.com/mohammadrezamie/mano-studio/actions/runs/46195040400/artifacts/15283023207) · [Pre-equipped profile](https://github.com/mohammadrezamie/mano-studio/actions/runs/46195040400/artifacts/15282888731) |
 | Public Stable draft | ID 460598745, still private and pointed at the earlier source `926272ff` |
 
