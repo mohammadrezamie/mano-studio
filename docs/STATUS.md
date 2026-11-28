@@ -505,3 +505,7 @@ Internal #26 Windows diagnostic switches only its own PR builds to Python 3.14.1
 
 ## Exact-head regression and upstream security checkpoint — 2026-11-26
 Previous full regression run 45851712083: Ubuntu 1,490 passed / 1 failed because the old update fixture omitted explicit GitHub `prerelease` metadata; product release-channel code correctly fails closed. Fixture fixed only (commit 697b13e2c01e9ff1cc0711a45581ba18f54c116d). Fresh full regression 45862218582 and Windows installer 45862218587 are queued; do not call the old run a pass. Current candidate still has OpenSSL 3.5.9 and PySide6 6.12.0; official OpenSSL 3.5.10 is scheduled 1 Dec, and PySide6 6.12.1 is still being prepared as of 26 Nov despite Qt 6.12.1 itself being available. Qt6Core and Qt6Network are present in the verified candidate binary set. Security gate details and official advisories are in docs/REDISTRIBUTION_PREFLIGHT.md. No DLL mixing, unsupported replacement, publication or Stable approval.
+
+## Academic credit correction — classroom handoff
+
+The splash and About card now use the confirmed Persian spelling **سیاوش اسحقی**. The English working transliteration is Siavash Eshaghi. This supersedes earlier spelling in historical entries.
