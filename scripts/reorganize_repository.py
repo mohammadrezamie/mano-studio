@@ -96,8 +96,8 @@ def main():
         write(Path("mano") / g / "__init__.py", f'"""Mano Studio {g or "runtime"} package."""\n')
     if not Path("scripts/__init__.py").exists():
         write(Path("scripts/__init__.py"), '"""Developer and release tooling."""\n')
-    active = [Path(".github/workflows/tests.yml"), Path(".github/workflows/windows-installer.yml"),
-              Path("installer/build.ps1"), Path("README.md"), Path("docs/PROJECT.md")]
+    # Workflow definitions are migrated separately with the repository connector.
+    active = [Path("installer/build.ps1"), Path("README.md"), Path("docs/PROJECT.md")]
     for path in active:
         if not path.exists():
             continue
