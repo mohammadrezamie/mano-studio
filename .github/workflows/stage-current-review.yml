@@ -1,0 +1,45 @@
+name: Stage exact Workbench and Beta test packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/stage-current-review]
+    paths: ['.github/workflows/stage-current-review.yml', 'scripts/stage_current_review.py']
+permissions: {}
+jobs:
+  stage:
+    if: github.repository == 'mohammadrezamie/mano-studio' && (github.ref == 'refs/heads/release/stage-current-review' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - track: stable
+            run: '46192154445'
+            artifact: '15282396123'
+            source: d4488635b662048b51b74ec721f48e3f418d76b6
+            outer: 19d42e72662193ea3a8d4ef25b51e4c01f332847e5fc15a56468c5dafe230eb7
+          - track: beta
+            run: '46197057885'
+            artifact: '15284237199'
+            source: 6d072e9b4ae9423e1e93d3863f6cdd4a787667e6
+            outer: f842cecb2216953b878aba225df2056a0c96d63c416f10296da99684ae5c4e3c
+    concurrency:
+      group: release-draft-${{ matrix.track }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact review artifacts and stage them in the expected drafts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACK: ${{ matrix.track }}
+          BUILD_RUN: ${{ matrix.run }}
+          ARTIFACT_ID: ${{ matrix.artifact }}
+          SOURCE: ${{ matrix.source }}
+          OUTER_SHA: ${{ matrix.outer }}
+        run: python3 scripts/stage_current_review.py "$TRACK" "$BUILD_RUN" "$ARTIFACT_ID" "$SOURCE" "$OUTER_SHA"
