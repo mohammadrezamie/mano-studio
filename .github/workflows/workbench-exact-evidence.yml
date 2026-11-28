@@ -86,12 +86,16 @@ jobs:
       - name: Verify and install both exact builds on the hosted Windows profile
         shell: pwsh
         run: |
-          if ((Get-Content workbench/commit.txt -Raw).Trim() -ne $env:WORKBENCH_SOURCE) { throw 'Unexpected Workbench source' }
+          $workbenchSetups = @(Get-ChildItem -LiteralPath workbench -Recurse -File -Filter 'ManoStudio-Setup-v1.0.0-x64.exe')
+          $baselineSetups = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter 'ManoStudio-Setup-v1.0.0-x64.exe')
+          if ($workbenchSetups.Count -ne 1 -or $baselineSetups.Count -ne 1) { throw 'Expected one exact Setup per artifact' }
+          $marker = Join-Path $workbenchSetups[0].DirectoryName 'commit.txt'
+          if ((Get-Content -LiteralPath $marker -Raw).Trim() -ne $env:WORKBENCH_SOURCE) { throw 'Unexpected Workbench source' }
           ./installer/workbench_install_acceptance.ps1 `
-            -Setup workbench/ManoStudio-Setup-v1.0.0-x64.exe `
+            -Setup $workbenchSetups[0].FullName `
             -ExpectedHash 'cddd38ef8599201d8635bb1addfb2a048b5b3ec35a79cbf1db78e223d8a61f15' `
             -ExpectedApplicationHash 'f2ef7fc2c800112dc2c85422577063d548c09b8d7d599d5b99f7ed9b065bcebb' `
-            -PreviousSetup baseline/ManoStudio-Setup-v1.0.0-x64.exe `
+            -PreviousSetup $baselineSetups[0].FullName `
             -PreviousHash 'f00cb57eb81958db1667cf6c5e42a131f624fe8b7dedd905acb3aba2076921d5' `
             -PreviousApplicationHash 'c1f330e5ed8f1d3fb12b264498fb50e0112529c8ca8ad5ee579c7c1ac959108f' `
             -Profile '${{ matrix.profile }}'
