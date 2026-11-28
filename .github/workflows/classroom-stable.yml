@@ -1,0 +1,93 @@
+name: Classroom Stable Windows candidate
+on:
+  push:
+    branches: [fix/classroom-stable]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: classroom-stable
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Install pinned dependencies
+        shell: pwsh
+        run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: --report build-wheel-report.json -c installer/windows-candidate-constraints.txt -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          python -m installer.wheel_evidence build-wheel-report.json installer/windows-candidate-constraints.txt wheel-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Wheel evidence failed' }
+      - name: Run classroom regression
+        run: python -m pytest -q tests/test_workspace.py tests/test_examples.py tests/test_update_service.py tests/test_release_channel.py tests/test_translator_isolation.py tests/test_standalone_probe.py
+      - name: Verify Windows native TLS backend
+        shell: pwsh
+        run: |
+          python -c "from update_service import windows_tls_payload; import json; assert isinstance(json.loads(windows_tls_payload()), list)"
+          if ($LASTEXITCODE -ne 0) { throw 'Native HTTPS check failed' }
+      - name: Build and prune portable
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 -PortableOnly -LeanPdf
+          New-Item -ItemType Directory -Force new | Out-Null
+          python -m installer.prune_openssl dist/ManoStudio new/pruned-openssl.json
+          if ($LASTEXITCODE -ne 0) { throw 'PE pruning failed' }
+          python -c "import shutil; shutil.make_archive('new/ManoStudio-v1.0.0-native-tls-REVIEW-ONLY','zip',root_dir='dist',base_dir='ManoStudio')"
+          if ($LASTEXITCODE -ne 0) { throw 'Archive failed' }
+          Get-ChildItem new/*.zip | ForEach-Object {
+            (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() | Set-Content "$($_.FullName).sha256"
+          }
+          Remove-Item -LiteralPath dist/ManoStudio -Recurse -Force
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46125406201'
+          artifact-ids: '15255712859'
+          github-token: ${{ github.token }}
+          path: old
+      - name: Reconcile reviewed Qt payload and readable notices
+        run: python -m scripts.finalize_native_tls_payload
+      - name: Verify portable in native and offscreen modes
+        shell: pwsh
+        run: |
+          foreach($mode in @('windows','offscreen')){
+            $env:QT_QPA_PLATFORM=$mode
+            $report=Join-Path $PWD "evidence/portable-$mode.txt"
+            $p=Start-Process (Join-Path $PWD 'dist/ManoStudio/ManoStudio.exe') -ArgumentList ('--smoke-test "'+$report+'"') -PassThru
+            if(!$p.WaitForExit(120000)){$p.Kill();throw 'Smoke timeout'}
+            if($p.ExitCode -ne 0 -or !(Test-Path $report) -or (Get-Content $report -Raw).Trim() -ne 'PASS'){throw "Smoke failed: $mode"}
+          }
+      - name: Compile installer from exact final payload and smoke test
+        shell: pwsh
+        run: |
+          $compiler=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if(!(Test-Path $compiler)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Compiler installation failed'}}
+          ./installer/build.ps1 -ReuseFrozen
+          ./installer/smoke.ps1
+          Copy-Item installer/output/ManoStudio-Setup-v1.0.0-x64.exe evidence/
+          Copy-Item wheel-evidence.json,build-wheel-report.json,new/pruned-openssl.json evidence/
+          git rev-parse HEAD | Set-Content evidence/commit.txt
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt'),(Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json'),(Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json') evidence/
+          python -c "import shutil;shutil.make_archive('evidence/ManoStudio-v1.0.0-Windows-x64','zip',root_dir='dist',base_dir='ManoStudio')"
+          if($LASTEXITCODE -ne 0){throw 'Archive failed'}
+          Get-ChildItem evidence -File | Where-Object {$_.Extension -in @('.zip','.exe')} | ForEach-Object {
+            (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() | Set-Content "$($_.FullName).sha256"
+          }
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: ManoStudio-Classroom-Windows-x64-REVIEW-ONLY
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30

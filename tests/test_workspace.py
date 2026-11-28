@@ -1798,3 +1798,18 @@ def test_instructor_splash_variants(workspace, language, theme):
     for glass in (True, False):
         pix = splash_pixmap(theme, glass, VERSION, language == "fa")
         assert pix.width() == 680 and pix.height() == 360 and not pix.isNull()
+
+
+def test_classroom_workspace_keeps_persian_shell_and_ltr_code(workspace):
+    from PySide6.QtCore import Qt
+
+    workspace.languages.setCurrentIndex(workspace.languages.findData("fa"))
+    assert workspace.layoutDirection() == Qt.LayoutDirection.RightToLeft
+    assert workspace.editor.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert workspace.output.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert "مثال" in workspace.editor.placeholderText()
+    assert "همهٔ فایل‌ها" in workspace.input_filter()
+    assert any(key == "Learning Center" for _, key in workspace.menu_actions)
+    workspace.set_direction("reverse")
+    assert "اسمبلی" in workspace.editor.placeholderText()
+    assert workspace.input_filter().startswith("اسمبلی")
