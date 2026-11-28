@@ -1,0 +1,108 @@
+name: Exact Workbench release evidence
+on:
+  push:
+    branches: [release/workbench-evidence]
+    paths: ['.github/workflows/workbench-exact-evidence.yml', 'installer/workbench_install_acceptance.ps1']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+env:
+  WORKBENCH_SOURCE: d4488635b662048b51b74ec721f48e3f418d76b6
+  QT_QPA_PLATFORM: offscreen
+jobs:
+  regression:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.WORKBENCH_SOURCE }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ runner.os == 'Windows' && '3.14.10' || '3.12' }}
+          architecture: x64
+      - name: Install Linux rendering dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fonts-noto-core fonts-dejavu-core
+      - name: Install test dependencies
+        run: |
+          python -m pip --isolated install --index-url https://pypi.org/simple --only-binary=:all: -c installer/windows-candidate-constraints.txt -r requirements.txt -r requirements-dev.txt
+      - name: Use Windows fonts in offscreen Qt
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"QT_QPA_FONTDIR=$env:WINDIR\Fonts" >> $env:GITHUB_ENV'
+      - name: Check source identity
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$WORKBENCH_SOURCE"
+          test "$(git hash-object --no-filters rtl_translator.py)" = "$(git rev-parse HEAD:rtl_translator.py)"
+          printf '%s\n' "$WORKBENCH_SOURCE" > source.txt
+          python -m pip freeze > dependencies.txt
+      - run: python -m pytest -q --junitxml=regression.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-workbench-regression-${{ matrix.os }}
+          path: |
+            regression.xml
+            source.txt
+            dependencies.txt
+          if-no-files-found: warn
+          retention-days: 30
+  replacement:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [isolated-path, pre-equipped]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46188933862'
+          artifact-ids: '15281166007'
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46192154445'
+          artifact-ids: '15282396123'
+          github-token: ${{ github.token }}
+          path: workbench
+      - uses: actions/setup-python@v5
+        if: matrix.profile == 'pre-equipped'
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Verify and install both exact builds on the hosted Windows profile
+        shell: pwsh
+        run: |
+          $workbenchSetups = @(Get-ChildItem -LiteralPath workbench -Recurse -File -Filter 'ManoStudio-Setup-v1.0.0-x64.exe')
+          $baselineSetups = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter 'ManoStudio-Setup-v1.0.0-x64.exe')
+          if ($workbenchSetups.Count -ne 1 -or $baselineSetups.Count -ne 1) { throw 'Expected one exact Setup per artifact' }
+          $marker = Join-Path $workbenchSetups[0].DirectoryName 'commit.txt'
+          if ((Get-Content -LiteralPath $marker -Raw).Trim() -ne $env:WORKBENCH_SOURCE) { throw 'Unexpected Workbench source' }
+          ./installer/workbench_install_acceptance.ps1 `
+            -Setup $workbenchSetups[0].FullName `
+            -ExpectedHash 'cddd38ef8599201d8635bb1addfb2a048b5b3ec35a79cbf1db78e223d8a61f15' `
+            -ExpectedApplicationHash 'f2ef7fc2c800112dc2c85422577063d548c09b8d7d599d5b99f7ed9b065bcebb' `
+            -PreviousSetup $baselineSetups[0].FullName `
+            -PreviousHash 'f00cb57eb81958db1667cf6c5e42a131f624fe8b7dedd905acb3aba2076921d5' `
+            -PreviousApplicationHash 'c1f330e5ed8f1d3fb12b264498fb50e0112529c8ca8ad5ee579c7c1ac959108f' `
+            -Profile '${{ matrix.profile }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-workbench-replacement-${{ matrix.profile }}
+          path: native-evidence/
+          if-no-files-found: warn
+          retention-days: 30

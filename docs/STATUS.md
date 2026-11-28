@@ -2,6 +2,8 @@
 
 ## Current checkpoint — 28 November 2026
 
+- Workbench full source regression passed on Windows and Ubuntu with 1,582 tests per platform. Both hosted Windows replacement profiles passed, with exact installer/executable verification and user settings/document retention. The aligned published Windows PySide6 wheel set at or above 6.12.1 was unavailable at the time of review. [Exact package and open gates](WORKBENCH_RELEASE_EVIDENCE.md)
+
 - Stable classroom Workbench merged in [#106](https://github.com/mohammadrezamie/mano-studio/pull/106). The exact review package source is `d448863`. The reported 1,582 local tests, 163 focused Windows tests, Portable smoke, Setup installation, launch and uninstall apply to that revision. The public Stable draft still references an earlier source. [Classroom validation](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445)
 - Beta 1.1.0-beta.1 remains a private draft. Its Windows remediation pilot is documented separately. Exact runtime selection, its security and redistribution review, and native Windows acceptance remain open. [Beta pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796)
 - Stable 1.0.1 passed both operating system regressions and the Windows build. Beta 1.1.0-beta.2 includes merged onboarding and its exact-head verification was running at audit. [Stable run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188706528) · [Beta run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188707332)
