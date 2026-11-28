@@ -33,6 +33,7 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          test -z "$(git status --porcelain -- .github/workflows)"
           git add -A
           git commit -m 'refactor: group Mano engines and development tools by domain'
           git push origin HEAD:refs/heads/refactor/repository-layout
@@ -64,5 +65,9 @@ jobs:
       - name: Validate clean structure and standalone academic file
         run: python -m pytest -q tests/test_repository_layout.py tests/test_translator_isolation.py
       - run: python -m pytest -q
+      - name: Configure Windows fonts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"QT_QPA_FONTDIR=$env:WINDIR\Fonts" >> $env:GITHUB_ENV'
       - run: python -m scripts.render_preflight
       - run: python -m scripts.capture_workspace
