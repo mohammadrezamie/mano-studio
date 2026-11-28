@@ -1,3 +1,7 @@
+# P0 classroom presentation and agent handoff — 2026-11-29
+
+Read [docs/CLASSROOM_HANDOFF.md](docs/CLASSROOM_HANDOFF.md) and [issue #102](https://github.com/mohammadrezamie/mano-studio/issues/102) FIRST. Owner tested and rejected the old installer. The exact instructor spelling is **سیاوش اسحقی**. Owner delegates remaining development, test, merge and release work to their developer agent. Target a polished RTL-to-ASM classroom demo and single Setup.exe for 2026-12-01; do not block on unrelated textbook labs or repository restructuring. Existing binaries with incorrect credits must be replaced, not relabeled. Maintain independent Stable/Beta release and future development lanes; existing safety and release gates remain in force.
+
 # Current release authority and execution — 2026-11-28
 
 **This section supersedes historical development-only, beta-only, class-review and repeat-approval instructions below.** The owner explicitly authorizes public Stable and Beta releases once their applicable exact-byte gates pass, and requires independent Stable maintenance and forward Beta development. Do not ask for authorization again for these ordinary releases.
