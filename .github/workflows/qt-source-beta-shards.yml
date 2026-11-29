@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: e434471c37753da53e182b61c126e36e5e3f9886
+          ref: 59dcaff586c2e459de0b5c0ec3f210b3014a83c9
           path: app
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -114,10 +114,10 @@ jobs:
               report = json.loads(path.read_text(encoding="utf-8"))
               verify_junit(path.with_name("regression.xml"), report)
               reports.append(report)
-          result = verify(reports, 8, "e434471c37753da53e182b61c126e36e5e3f9886", "win32")
+          result = verify(reports, 8, "59dcaff586c2e459de0b5c0ec3f210b3014a83c9", "win32")
           if result["skipped"]:
               raise ValueError("Unexpected skipped tests")
-          result["source_sha"] = "e434471c37753da53e182b61c126e36e5e3f9886"
+          result["source_sha"] = "59dcaff586c2e459de0b5c0ec3f210b3014a83c9"
           result["qt_runtime"] = "6.12.1"
           result["public_release_approved"] = False
           Path("source-beta-regression-summary.json").write_text(json.dumps(result, indent=2))
