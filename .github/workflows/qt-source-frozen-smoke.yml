@@ -81,6 +81,18 @@ jobs:
           git rev-parse HEAD | Set-Content ../evidence/commit.txt
           python -m pytest -q -o faulthandler_timeout=80 tests/test_workspace.py tests/test_translator_isolation.py tests/test_release_channel.py --junitxml=../evidence/regression.xml
           if ($LASTEXITCODE -ne 0) { throw 'Source regression failed' }
+      - name: Capture exact-source bilingual classroom UI and About credits
+        working-directory: app
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          New-Item -ItemType Directory -Force ../evidence/instructor | Out-Null
+          python capture_instructor.py ../evidence/instructor
+          if ($LASTEXITCODE -ne 0) { throw '36-image instructor capture failed' }
+          python ../scripts/capture_stable_about.py ../evidence/instructor
+          if ($LASTEXITCODE -ne 0) { throw 'Bilingual About/credits capture failed' }
       - name: Freeze the app and verify that its Qt libraries match the installed bindings
         working-directory: app
         shell: pwsh
