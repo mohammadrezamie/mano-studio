@@ -40,7 +40,7 @@ jobs:
           git show 69d39a478513b69fe444276653876ba88619b14d:installer/windows-candidate-constraints.txt > installer/windows-candidate-constraints.txt
       - name: Install exact constrained runtime, development and build dependencies
         run: |
-          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt -r requirements-dev.txt -r requirements-build.txt -c installer/windows-candidate-constraints.txt
+          python -m pip install --disable-pip-version-check --retries 5 --timeout 60 --only-binary=:all: -r requirements.txt -r requirements-dev.txt -r requirements-build.txt -c installer/windows-candidate-constraints.txt
       - name: Audit the installed constrained dependency set
         run: |
           python -m pip_audit --strict -f json > security-audit.json
