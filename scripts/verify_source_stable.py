@@ -76,6 +76,55 @@ def verify_installed_inventory(payload, report):
     return {"files": len(inventory), "payload_sha256": report["payload_sha256"]}
 
 
+def verify_cleanup_evidence(evidence, source):
+    """Independently verify the exact app-local cleanup recipe, not just its count."""
+    import base64
+    import re
+    host = read_json(evidence, "pruned-windows-host-dlls.json")
+    cleanup = read_json(evidence, "installer-cleanup.json")
+    tls = {
+        "_internal/libcrypto-3-x64.dll", "_internal/libcrypto-3.dll",
+        "_internal/libssl-3-x64.dll", "_internal/libssl-3.dll",
+        "_internal/_hashlib.pyd", "_internal/_ssl.pyd",
+        "_internal/PySide6/plugins/tls/qopensslbackend.dll",
+    }
+    removed = host["removed"]
+    paths = {r["path"] for r in removed}
+    require(host["target"] == "Windows 10/11 x64" and host["removed_count"] == 43
+            and len(removed) == len(paths) == 43 and not host["remaining"]
+            and "_internal/ucrtbase.dll" in paths, "Host DLL pruning inventory mismatch")
+    require(all(re.fullmatch(r"_internal/(?:api-ms-win-(?:core|crt)-[a-z0-9-]+\.dll|ucrtbase\.dll)", r["path"])
+                and re.fullmatch(r"[a-f0-9]{64}", r["sha256"]) and r["bytes"] > 0
+                for r in removed), "Unexpected host DLL deletion record")
+    expected = sorted(paths | tls)
+    require(cleanup["kind"] == "exact-app-private-installer-cleanup"
+            and cleanup["paths"] == expected and cleanup["host_count"] == 43
+            and cleanup["tls_count"] == 7 and cleanup["public_release_approved"] is False,
+            "Installer cleanup does not match exact host and TLS inventory")
+    raw = evidence.read("generated-mano-studio.iss")
+    require(sha(raw) == cleanup["generated_iss_sha256"], "Generated installer recipe hash mismatch")
+    original_record = metadata(f"contents/installer/mano-studio.iss?ref={source}")
+    original = base64.b64decode(original_record["content"]).decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    require(sha(original.encode("utf-8")) == cleanup["original_iss_sha256"], "Installer recipe source mismatch")
+    # Compare against a separately reconstructed recipe. Only the exact obsolete
+    # DLL entries and minimum OS are allowed to change.
+    expected_lines = ['Type: files; Name: "{app}\\' + path.replace("/", "\\") + '"' for path in expected]
+    legacy = re.search(r"(?m)^#ifdef NativeWindowsTls\n\[InstallDelete\]\n(.*?)^#endif\n", original, re.S)
+    if legacy:
+        require(set(legacy.group(1).strip().splitlines()) ==
+                {'Type: files; Name: "{app}\\' + path.replace("/", "\\") + '"' for path in tls},
+                "Unexpected old TLS cleanup section")
+        original = original[:legacy.start()] + original[legacy.end():]
+    require("[InstallDelete]" not in original and original.count("[Files]") == 1
+            and original.count("[Setup]") == 1, "Unexpected original installer layout")
+    expected_recipe = original.replace("[Files]", "[InstallDelete]\n" + "\n".join(expected_lines) + "\n[Files]", 1)
+    if not re.search(r"(?m)^MinVersion=", expected_recipe):
+        expected_recipe = expected_recipe.replace("[Setup]\n", "[Setup]\nMinVersion=10.0\n", 1)
+    require(raw.decode("utf-8") == expected_recipe and "MinVersion=10.0\n" in expected_recipe,
+            "Generated installer recipe contains unexpected changes")
+    return {"paths": expected, "generated_iss_sha256": sha(raw), "host_count": 43, "tls_count": 7}
+
+
 def png_dimensions(data):
     if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
         raise ValueError("Invalid instructor PNG")
@@ -138,6 +187,7 @@ def main():
         host_pruned = read_json(evidence, "pruned-windows-host-dlls.json")
         require(host_pruned["target"] == "Windows 10/11 x64" and host_pruned["removed_count"] >= 40
                 and not host_pruned["remaining"], "Windows host-provided API-set/UCRT pruning evidence missing")
+        cleanup = verify_cleanup_evidence(evidence, SOURCE)
         visual = verify_visual_evidence(evidence, SOURCE, "1.0.0")
         regression = ElementTree.fromstring(evidence.read("full-regression.xml"))
         suites = [regression] if regression.tag == "testsuite" else list(regression.findall("testsuite"))
@@ -204,7 +254,7 @@ def main():
             "build_run": RUN, "job": JOB, "setup_sha256": sha(blobs[SETUP]),
             "portable_sha256": sha(blobs[PORTABLE]), "application_sha256": apphash,
             "rtl_translator_sha256": sha(translator_source), "core_source_blobs": core_source_blobs,
-            "visual_evidence": visual, "installed_inventory": installed_inventory, "public_release_approved": False}, indent=2), encoding="utf-8")
+            "visual_evidence": visual, "installed_inventory": installed_inventory, "installer_cleanup": cleanup, "public_release_approved": False}, indent=2), encoding="utf-8")
         (target / "notice-review.json").write_text(json.dumps({"source_notice_count": len(notices["notices"]),
             "runtime_binary_count": len(runtime["binaries"]), "supplemental_license_count": len(supplemental["files"]), "warnings": runtime["warnings"],
             "redistribution_approved": False}, indent=2), encoding="utf-8")

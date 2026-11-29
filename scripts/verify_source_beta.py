@@ -129,6 +129,12 @@ def main():
         host_pruned = common.read_json(evidence, "pruned-windows-host-dlls.json")
         require(host_pruned["target"] == "Windows 10/11 x64" and host_pruned["removed_count"] >= 40
                 and not host_pruned["remaining"], "Beta Windows host API-set/UCRT pruning evidence missing")
+        cleanup = common.verify_cleanup_evidence(evidence, SOURCE)
+        update_probe = common.read_json(evidence, "native-update-probe.json")
+        require(update_probe["kind"] == "explicit-native-update-metadata-probe" and update_probe["result"] == "PASS"
+                and update_probe["winhttp"].lower().replace(chr(92), "/").endswith("/system32/winhttp.dll")
+                and update_probe["downloaded"] is False and update_probe["installed"] is False
+                and update_probe["public_release_approved"] is False, "Frozen Beta WinHTTP update metadata probe failed")
         pruned = common.read_json(evidence, "pruned-openssl.json")
         require(len(pruned["removed"]) == 4, "Expected exact OpenSSL prune evidence")
         focused = ElementTree.fromstring(evidence.read("regression.xml"))
@@ -215,7 +221,8 @@ def main():
         "setup_sha256": common.sha(setup_blob), "portable_sha256": common.sha(portable_blob),
         "application_sha256": app_hash, "rtl_translator_sha256": common.sha(translator_source),
         "core_source_blobs": source_blobs, "visual_evidence": visual,
-        "installed_inventory": installed_inventory,
+        "installed_inventory": installed_inventory, "installer_cleanup": cleanup,
+        "native_update_probe": update_probe,
         "full_regression_run": FULL_REGRESSION_RUN, "full_regression_tests": 2246,
         "full_regression_shards": 8, "source_bundle_sha256": SOURCE_BUNDLE_SHA,
         "public_release_approved": False,

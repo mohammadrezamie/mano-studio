@@ -91,6 +91,9 @@ def main():
                     and summary["application_sha256"] == pin["application_sha256"]
                     and summary["settings_preserved"] is True and summary["document_preserved"] is True
                     and summary["legacy_tls_files_after"] == []
+                    and summary["host_dll_cleanup_verified"] is True
+                    and summary["host_dll_files_after"] == []
+                    and len(summary["host_dll_files_before"]) == 43
                     and len(set(summary["legacy_tls_files_before"])) == 7
                     and all(summary[k] == "pass" for k in ("baseline_install", "replacement_install", "replacement_runtime_smoke", "uninstall"))
                     and summary["bare_os_verified"] is False
