@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/qt-windows-prefix-input.json'
       - 'scripts/pyside6-optional-designer.patch'
+      - '.gitattributes'
       - '.github/workflows/qt-bindings-from-prefix.yml'
 permissions:
   contents: read
@@ -93,6 +94,9 @@ jobs:
         shell: pwsh
         run: |
           $patch = (Resolve-Path scripts/pyside6-optional-designer.patch).Path
+          $tracked = git rev-parse HEAD:scripts/pyside6-optional-designer.patch
+          $checkout = git hash-object --no-filters $patch
+          if ($tracked -ne $checkout) { throw 'Packaging patch differs from its tracked bytes' }
           Push-Location (Join-Path $env:MANO_QT_ROOT 'pyside-setup-everywhere-src-6.12.0')
           try {
             git apply --check $patch
