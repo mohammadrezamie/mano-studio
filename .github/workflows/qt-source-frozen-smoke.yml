@@ -229,6 +229,7 @@ jobs:
               name = $name
               sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
               file_version = $v.FileVersion
+              signature_status = $sig.Status.ToString()
               signer = $sig.SignerCertificate.Subject
             }
             Remove-Item -LiteralPath $path -Force
@@ -244,7 +245,7 @@ jobs:
             if ($sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'Microsoft' -or $version -lt $required) {
               throw "System VC runtime file is invalid or too old: $name ($version)"
             }
-            $systemFiles += [ordered]@{ name = $name; file_version = $v.FileVersion; sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+            $systemFiles += [ordered]@{ name = $name; file_version = $v.FileVersion; signature_status = $sig.Status.ToString(); signer = $sig.SignerCertificate.Subject; sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
           }
           $root = (Resolve-Path 'dist/ManoStudio').Path
           $remaining = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Name -in $names })
