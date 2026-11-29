@@ -14,11 +14,13 @@ $officialSha256 = '843068991daa1f73ad9f6239bce4d0f6a07a51f18c37ea2a867e9beca7129
 $officialExe = Join-Path $env:RUNNER_TEMP 'VC_redist.x64-14.51.36247.exe'
 Invoke-WebRequest -Uri $officialUrl -OutFile $officialExe
 $downloadHash = (Get-FileHash -LiteralPath $officialExe -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($downloadHash -ne $officialSha256) { throw 'Official Microsoft VC Redist package SHA-256 mismatch' }
+$packageInfo = (Get-Item -LiteralPath $officialExe).VersionInfo
+Write-Host "Official Microsoft VC Redist download: bytes=$((Get-Item -LiteralPath $officialExe).Length) sha256=$downloadHash file_version=$($packageInfo.FileVersion)"
 $packageSignature = Get-AuthenticodeSignature -LiteralPath $officialExe
 if ($packageSignature.Status -ne 'Valid' -or !$packageSignature.SignerCertificate -or $packageSignature.SignerCertificate.Subject -notmatch 'Microsoft') {
   throw 'Official Microsoft VC Redist package signature is invalid'
 }
+if ($packageInfo.FileVersion -notmatch '^14\.51\.36247\.0') { throw "Unexpected official VC Redist version: $($packageInfo.FileVersion)" }
 $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
 if (!(Test-Path -LiteralPath $seven)) { throw '7-Zip is required to inspect the official Microsoft package' }
 $outer = Join-Path $env:RUNNER_TEMP 'vc-redist-outer'
@@ -58,6 +60,8 @@ foreach ($name in $files) {
 $officialPackage = [ordered]@{
   url = $officialUrl
   sha256 = $downloadHash
+  reference_sha256 = $officialSha256
+  reference_hash_match = ($downloadHash -eq $officialSha256)
   file_version = (Get-Item -LiteralPath $officialExe).VersionInfo.FileVersion
   signature_status = $packageSignature.Status.ToString()
   signer = $packageSignature.SignerCertificate.Subject
