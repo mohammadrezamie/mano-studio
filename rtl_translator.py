@@ -179,7 +179,8 @@ def main() -> int:
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        if args.input.resolve() == args.output.resolve():
+        if (args.input.resolve() == args.output.resolve()
+                or (args.output.exists() and args.input.samefile(args.output))):
             raise ValueError("Input and output must be different files")
         result = translate(args.input.read_text(encoding="utf-8-sig"))
         if not result.ok:
