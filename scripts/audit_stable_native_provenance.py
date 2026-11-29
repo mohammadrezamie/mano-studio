@@ -71,11 +71,20 @@ def main():
             expected = digest(blob)
             matches = []
             named_candidates = []
-            for label, root in (
+            roots = [
                 ("python-3.14.10", Path(sys.base_prefix)),
                 ("windows-system32", Path(os.environ["WINDIR"]) / "System32"),
                 ("windows-syswow64", Path(os.environ["WINDIR"]) / "SysWOW64"),
-            ):
+                ("windows-kits-redist", Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits" / "10" / "Redist"),
+            ]
+            vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+            if vswhere.is_file():
+                try:
+                    vsroot = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-property", "installationPath"], text=True).strip())
+                    roots.append(("visual-studio-vc-redist", vsroot / "VC" / "Redist" / "MSVC"))
+                except (OSError, subprocess.CalledProcessError):
+                    pass
+            for label, root in roots:
                 for candidate in candidates(root, name):
                     actual = file_digest(candidate)
                     named_candidates.append({"origin": label, "path": str(candidate), "sha256": actual, "exact": actual == expected})
@@ -107,6 +116,7 @@ def main():
         "classifications": report,
         "unmatched_native_files": unknown,
         "all_native_files_have_exact_origin": not unknown,
+        "source_license_review": "pending Microsoft VC/UCRT redist terms and Python/libffi notices",
         "redistribution_approved": False,
         "public_release_approved": False,
     }
