@@ -403,8 +403,7 @@ jobs:
             $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($_.Name)" | Set-Content -Encoding ascii "$($_.FullName).sha256"
           }
-      - name: Full regression on the exact source-built Stable runtime
-        if: matrix.track == 'stable'
+      - name: Full regression on the exact source-built runtime
         working-directory: app
         shell: pwsh
         env:
