@@ -1798,3 +1798,51 @@ def test_instructor_splash_variants(workspace, language, theme):
     for glass in (True, False):
         pix = splash_pixmap(theme, glass, VERSION, language == "fa")
         assert pix.width() == 680 and pix.height() == 360 and not pix.isNull()
+
+
+def test_stable_plain_document_size_and_atomic_save(tmp_path, monkeypatch):
+    from ui import document_io
+    path = tmp_path / "input.rtl"
+    text = "آزمایش ←\n"
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", len(text.encode("utf-8")))
+    document_io.save_document(path, text)
+    assert document_io.read_document(path) == text
+    with pytest.raises(ValueError, match="Document file too large"):
+        document_io.save_document(path, text + "x")
+    assert document_io.read_document(path) == text
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_stable_oversized_export_preserves_output(workspace, tmp_path, monkeypatch):
+    from ui import document_io
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    path = tmp_path / "program.asm"
+    path.write_text("previous", encoding="utf-8")
+    workspace.editor.setPlainText("AC ← M[100]\nS ← 0")
+    workspace.run_translation()
+    assert workspace.result.ok
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", 3)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(path), ""))
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    workspace.export_file()
+    assert warnings and path.read_text(encoding="utf-8") == "previous"
+
+
+def test_stable_export_cannot_overwrite_input_hardlink(workspace, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    path = tmp_path / "program.rtl"
+    path.write_text("AC ← 0", encoding="utf-8")
+    alias = tmp_path / "alias.asm"
+    try:
+        os.link(path, alias)
+    except OSError:
+        pytest.skip("Hard links unavailable on this filesystem")
+    workspace.path = path
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(alias), ""))
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    workspace.export_file()
+    assert warnings and path.read_text(encoding="utf-8") == "AC ← 0"

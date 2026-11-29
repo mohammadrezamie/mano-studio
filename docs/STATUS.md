@@ -1,3 +1,7 @@
+# Stable maintenance file reliability — 2026-11-29
+
+Baseline `6c95fc46a4a4342d8a50f5d14c8e1517d7487297` passed [full verification 46223427757](https://github.com/mohammadrezamie/mano-studio/actions/runs/46223427757). Backport bounded UTF-8 reading and transactional QSaveFile writing to prevent oversized saves, partial writes and hard-link alias overwrites. Add bilingual diagnostics and three regression tests. Exact-head CI pending. No frozen Stable 1.0.0 bytes or academic converter changed.
+
 # Stable full regression checkpoint — 2026-11-27
 
 Parent #26 Windows 45910546581: 1517 passed, one failure in the old ZIP fixture (Windows zipfile normalizes backslash), 13614.84s. Ubuntu 1518 passed. Child #38 already has corrected raw ZIP fixture and passing 84 focused contracts on each OS plus successful installer. Beta #43 exact-head benchmark 45923174371: same 17 tests passed baseline vs cleanup, Ubuntu 71.63s -> 5.56s, Windows 137.64s -> 8.01s; root/child/timer destruction test passed on both. Port only the tested fixture lifecycle edits to Stable, preserve all old assertions and add destruction regression. Enable full exact-head unfiltered Windows/Ubuntu regression on #38 with pinned Windows environment and actual visual capture; preflight fixed ZIP and destruction before full suite. No product or translator source changed; not a release approval. All latest exact-head checks still required; prior artifact remains development evidence only.

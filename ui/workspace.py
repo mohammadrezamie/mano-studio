@@ -1,5 +1,6 @@
 """Workspace UI. All translation is delegated to rtl_translator.py."""
 from pathlib import Path
+from ui.document_io import read_document, save_document
 from ui.motion import MotionTabs, MotionButton, set_reduced_motion
 from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import QFontDatabase, QTextCursor, QTextCharFormat, QSyntaxHighlighter, QColor, QShortcut, QKeySequence
@@ -722,9 +723,7 @@ class Workspace(QMainWindow):
             return
         try:
             path = Path(name)
-            if path.stat().st_size>2_000_000:
-                raise ValueError(self.t("Input file too large"))
-            value = path.read_text(encoding="utf-8-sig")
+            value = read_document(path)
         except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
@@ -749,8 +748,8 @@ class Workspace(QMainWindow):
 
     def write_document(self, path):
         try:
-            path.write_text(self.editor.toPlainText(), encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            save_document(path, self.editor.toPlainText())
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return False
         self.path = path
@@ -774,11 +773,12 @@ class Workspace(QMainWindow):
         if not path.suffix:
             path = path.with_suffix(self.output_suffix())
         try:
-            if self.path and path.resolve() == self.path.resolve():
+            if self.path and (path.resolve() == self.path.resolve()
+                              or (path.exists() and self.path.exists() and path.samefile(self.path))):
                 raise OSError(self.t("Input and output must be different files"))
             output=self.output.toPlainText()
-            path.write_text(output + ("\n" if output else ""), encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            save_document(path, output + ("\n" if output else ""))
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
         self.statusBar().showMessage(self.t("Output exported"))
