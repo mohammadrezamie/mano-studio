@@ -28,7 +28,7 @@ jobs:
             filename: ManoStudio-Setup-v1.1.0-beta.1-x64.exe
             previous-artifact: '15220751219'
             previous-setup-hash: 8fcd72cc280892de6c76c76d555ab4c6601b9e9753cb13157ca0c01ee127a0bc
-            previous-app-hash: aeb6b200eb4e7b569acecf896fd577cbf9d8a4ba5a0ae99abf252dc1fb6bb9c3
+            previous-app-hash: ''
             current-run: '46197057885'
             current-artifact: '15284237199'
             current-setup-hash: 3e77c88bc2fd2ea0e23b16d0a6c0080feab40862eeb7eaecdb5334ae5e1bc543

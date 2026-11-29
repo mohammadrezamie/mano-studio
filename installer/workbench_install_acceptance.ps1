@@ -4,12 +4,13 @@ param(
   [Parameter(Mandatory)][string]$ExpectedApplicationHash,
   [Parameter(Mandatory)][string]$PreviousSetup,
   [Parameter(Mandatory)][string]$PreviousHash,
-  [Parameter(Mandatory)][string]$PreviousApplicationHash,
+  [string]$PreviousApplicationHash,
   [Parameter(Mandatory)][ValidateSet('isolated-path','pre-equipped')][string]$Profile,
   [switch]$RequireNativeTlsCleanup
 )
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or !$env:RUNNER_TEMP) {throw 'Disposable Windows Actions runner required'}
+if (!$PreviousApplicationHash -and !$RequireNativeTlsCleanup) {throw 'An exact baseline application hash is required'}
 $setupPath=(Resolve-Path -LiteralPath $Setup).Path
 if ((Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $ExpectedHash) {throw 'Wrong exact installer'}
 $previousPath=(Resolve-Path -LiteralPath $PreviousSetup).Path
@@ -39,13 +40,15 @@ function Run-Checked($file,$argsText) {
   if(!$p.WaitForExit(120000)){$p.Kill();throw "Process timed out: $file"}
   if($p.ExitCode -ne 0){throw "Process failed ($($p.ExitCode)): $file"}
 }
-function Install-Exact($installerPath, $applicationHash) {
+function Install-Exact($installerPath, $applicationHash, $phase) {
   $argsText='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="'+$target+'" /TASKS=""'
   Run-Checked $installerPath $argsText
   $app = Join-Path $target 'ManoStudio.exe'
-  if ((Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant() -ne $applicationHash) {
-    throw 'Installed executable differs from the expected build'
+  $actualHash=(Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($applicationHash -and $actualHash -ne $applicationHash) {
+    throw "$phase installed executable hash $actualHash differs from expected $applicationHash"
   }
+  $actualHash
 }
 function Smoke($phase) {
   $report=Join-Path $reportDir ($phase+'.txt')
@@ -61,7 +64,7 @@ try {
     foreach($name in $names){if($name -ne 'PATH'){[Environment]::SetEnvironmentVariable($name,$null,'Process')}}
   }
   $env:QT_QPA_PLATFORM='offscreen'
-  Install-Exact $previousPath $PreviousApplicationHash
+  $previousInstalledHash=Install-Exact $previousPath $PreviousApplicationHash 'Baseline'
   $legacyBefore=@()
   if($RequireNativeTlsCleanup){
     $legacyBefore=@(Find-LegacyTlsFiles)
@@ -73,7 +76,7 @@ try {
   New-ItemProperty -Path $reg -Name 'language' -Value 'fa' -PropertyType String -Force | Out-Null
   Set-Content -LiteralPath $userFile -Value 'AC <- M[100]' -Encoding ascii
   $userHash=(Get-FileHash -LiteralPath $userFile -Algorithm SHA256).Hash
-  Install-Exact $setupPath $ExpectedApplicationHash
+  $null=Install-Exact $setupPath $ExpectedApplicationHash 'Replacement'
   $legacyAfter=@()
   if($RequireNativeTlsCleanup){$legacyAfter=@(Find-LegacyTlsFiles)}
   # A fresh frozen run already supplies smoke evidence; never launch an upgraded
@@ -88,6 +91,7 @@ try {
   $summary=@{
     installer_sha256=$ExpectedHash
     baseline_installer_sha256=$PreviousHash
+    baseline_application_sha256=$previousInstalledHash
     application_sha256=$ExpectedApplicationHash
     profile=$Profile
     baseline_install='pass'
