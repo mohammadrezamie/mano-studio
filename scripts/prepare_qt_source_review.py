@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 API = "repos/mohammadrezamie/mano-studio"
 QT_RECIPE = "fdffbfa4d00a325eab332d450c42ac45d545a743"
 BINDING_RECIPE = "c3d5934ee717889163598c5f3b9ab7ea290f6050"
-FREEZE_RECIPE = "b67115a2fb909ed1c084516dde44178fdb5196cc"
+FREEZE_RECIPE = "cc475a8aae469ba331596480dc81e1517f82308d"
 ARTIFACTS = {
     "upstream": (46221633427, 15294356327, "9b631934dbc79f41a083ae74bbada81efa75d7f135e59ce4ec3c8f5dd397df99"),
     "qt-build": (46221633427, 15293959942, "df68987817ce407ba2c4de29651ac0b8b2bedaaa34c3484b01c74946d91cbba2"),
