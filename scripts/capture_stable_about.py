@@ -12,6 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 from ui.credits import ACADEMIC_ACKNOWLEDGMENT
+from update_service import VERSION
 from ui.workspace import Workspace
 
 
@@ -67,7 +68,7 @@ def main(output):
     source = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     manifest = {
         "source_sha": source,
-        "version": "1.0.0",
+        "version": VERSION,
         "evidence": "actual Qt offscreen capture; native visual acceptance remains separate",
         "instructor_credit": "سیاوش اسحقی",
         "captures": records,
