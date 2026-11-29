@@ -21,29 +21,23 @@ if ($packageSignature.Status -ne 'Valid' -or !$packageSignature.SignerCertificat
   throw 'Official Microsoft VC Redist package signature is invalid'
 }
 if ($packageInfo.FileVersion -notmatch '^14\.51\.36247\.0') { throw "Unexpected official VC Redist version: $($packageInfo.FileVersion)" }
-$seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
-if (!(Test-Path -LiteralPath $seven)) { throw '7-Zip is required to inspect the official Microsoft package' }
-$outer = Join-Path $env:RUNNER_TEMP 'vc-redist-outer'
-$admin = Join-Path $env:RUNNER_TEMP 'vc-redist-admin'
-New-Item -ItemType Directory -Force $outer,$admin | Out-Null
-& $seven x -y "-o$outer" $officialExe | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect the official Microsoft VC Redist package' }
-$msis = @(Get-ChildItem -LiteralPath $outer -Recurse -File -Filter 'vc_runtimeMinimum_x64.msi')
-if ($msis.Count -ne 1) {
-  Get-ChildItem -LiteralPath $outer -Recurse -File | ForEach-Object { Write-Host ("Extracted: " + $_.FullName) }
-  & $seven l $officialExe
-  throw "Expected one official x64 minimum runtime MSI; found $($msis.Count)"
+$runtimeKey = 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+$installed = Get-ItemProperty -LiteralPath $runtimeKey -ErrorAction SilentlyContinue
+$installedVersion = if ($installed.Version) { [version](([string]$installed.Version).TrimStart('v')) } else { [version]'0.0.0.0' }
+$requiredVersion = [version]'14.51.36247.0'
+if ($installedVersion -lt $requiredVersion) {
+  $p = Start-Process -FilePath $officialExe -ArgumentList '/install /quiet /norestart' -Wait -PassThru
+  if ($p.ExitCode -notin @(0,3010,1638)) { throw "Official Microsoft VC Redist installation failed: $($p.ExitCode)" }
+  $installed = Get-ItemProperty -LiteralPath $runtimeKey -ErrorAction Stop
+  $installedVersion = [version](([string]$installed.Version).TrimStart('v'))
 }
-$adminTarget = Join-Path $admin 'payload'
-$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/a', ('"' + $msis[0].FullName + '"'), ('TARGETDIR="' + $adminTarget + '"'), '/qn') -Wait -PassThru
-if ($p.ExitCode -notin @(0,3010)) { throw "Official runtime administrative extraction failed: $($p.ExitCode)" }
+if ($installedVersion -lt $requiredVersion) { throw "Official VC runtime version is older than expected: $installedVersion" }
+$systemRuntime = Join-Path $env:WINDIR 'System32'
 $officialFiles = @()
 foreach ($name in $files) {
-  $matches = @(Get-ChildItem -LiteralPath $adminTarget -Recurse -File | Where-Object {
-    $_.Name -ieq $name -or $_.Name -ieq ($name + '_amd64')
-  })
-  if ($matches.Count -ne 1) { throw "Expected one exact official runtime file $name; found $($matches.Count)" }
-  $item = $matches[0]
+  $itemPath = Join-Path $systemRuntime $name
+  if (!(Test-Path -LiteralPath $itemPath -PathType Leaf)) { throw "Official installed runtime file is missing: $name" }
+  $item = Get-Item -LiteralPath $itemPath
   $sig = Get-AuthenticodeSignature -LiteralPath $item.FullName
   $version = (Get-Item -LiteralPath $item.FullName).VersionInfo
   $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -69,6 +63,8 @@ $officialPackage = [ordered]@{
   file_version = (Get-Item -LiteralPath $officialExe).VersionInfo.FileVersion
   signature_status = $packageSignature.Status.ToString()
   signer = $packageSignature.SignerCertificate.Subject
+  installed_version = $installedVersion.ToString()
+  source = 'Microsoft-signed official VC_redist.x64.exe installed on disposable Windows runner; inspected System32 payload'
   runtime_files = $officialFiles
   all_files_signed = (@($officialFiles | Where-Object { $_.signature_status -ne 'Valid' -or $_.signer -notmatch 'Microsoft' }).Count -eq 0)
   all_payload_files_exact_official_match = (@($officialFiles | Where-Object { !$_.exact_payload_match }).Count -eq 0)
