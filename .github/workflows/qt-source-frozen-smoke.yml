@@ -2,7 +2,7 @@ name: Freeze latest Stable and Beta with a verified source-built Qt runtime
 on:
   push:
     branches: [release/qt-source-runtime]
-    paths: ['scripts/qt-pyside-windows-input.json', 'scripts/collect_python_runtime_licenses.py', 'scripts/capture_stable_about.py', 'scripts/windows-candidate-constraints.txt', '.github/workflows/qt-source-frozen-smoke.yml']
+    paths: ['scripts/qt-pyside-windows-input.json', 'scripts/collect_python_runtime_licenses.py', 'scripts/capture_stable_about.py', 'scripts/windows-candidate-constraints.txt', 'scripts/prepare_host_cleanup.py', 'scripts/test_prepare_host_cleanup.py', '.github/workflows/qt-source-frozen-smoke.yml']
 permissions:
   actions: read
   contents: read
