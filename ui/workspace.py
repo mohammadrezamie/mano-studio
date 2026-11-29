@@ -966,7 +966,7 @@ class Workspace(QMainWindow):
                 raise OSError(self.t("Input and output must be different files"))
             output=self.output.toPlainText()
             save_document(path, output + ("\n" if output else ""))
-        except (OSError, UnicodeError) as exc:
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
         self.statusBar().showMessage(self.t("Output exported"))

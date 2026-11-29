@@ -1,4 +1,9 @@
-# Development status — 2026-11-28
+# Development status — 2026-11-29
+
+## Forward Beta document reliability
+
+Baseline `4b8d26c63fd564b03f555b69071399cb9a7e12a6` passed both OS regressions and Windows candidate build in [run 46224685457](https://github.com/mohammadrezamie/mano-studio/actions/runs/46224685457). Plain-text saves and exports previously could exceed the application's own read limit. This change enforces the same UTF-8 byte limit before opening the transactional write and handles oversized exports with a bilingual warning; preserves existing files and the standalone translator. Added boundary and existing-file regression tests. New exact-head verification pending; no frozen release bytes changed.
+
 
 ## Four concurrent delivery lanes
 

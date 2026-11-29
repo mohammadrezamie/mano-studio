@@ -2171,3 +2171,32 @@ def test_workbench_editor_controls_fit_the_styled_tools_panel(workspace, app, la
         controls = page.findChildren(QPushButton)
         assert len(controls) == 5
         assert all(page.rect().contains(button.geometry()) for button in controls)
+
+
+def test_plain_document_utf8_size_roundtrip_and_failed_save(tmp_path, monkeypatch):
+    from ui import document_io
+    path = tmp_path / "program.rtl"
+    text = "آزمایش ←\n"
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", len(text.encode("utf-8")))
+    document_io.save_document(path, text)
+    assert document_io.read_document(path) == text
+    with pytest.raises(ValueError, match="Document file too large"):
+        document_io.save_document(path, text + "x")
+    assert document_io.read_document(path) == text
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_oversized_export_keeps_existing_file(workspace, tmp_path, monkeypatch):
+    from ui import document_io
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    path = tmp_path / "program.asm"
+    path.write_text("previous", encoding="utf-8")
+    workspace.editor.setPlainText("AC ← M[100]\nS ← 0")
+    workspace.run_translation()
+    assert workspace.result.ok
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", 3)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(path), ""))
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    workspace.export_file()
+    assert warnings and path.read_text(encoding="utf-8") == "previous"
