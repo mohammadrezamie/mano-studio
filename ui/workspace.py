@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QLabel, QPushButton, QComboBox,
     QPlainTextEdit, QLineEdit, QCheckBox, QTabWidget, QSplitter, QVBoxLayout,
     QHBoxLayout, QGridLayout, QTableWidget, QTableWidgetItem, QHeaderView,
-    QFileDialog, QMessageBox, QAbstractItemView, QScrollArea, QFrame, QMenu, QDialog, QDialogButtonBox,
+    QFileDialog, QMessageBox, QAbstractItemView, QSizePolicy, QScrollArea, QFrame, QMenu, QDialog, QDialogButtonBox,
 )
 import re
 from rtl_translator import translate
@@ -23,6 +23,8 @@ from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE, ACA
 from ui.localization import error_text
 from ui.code_editor import CodeEditor
 from ui.glass import GlassRoot
+from ui.document_io import read_document, save_document
+from ui.studio_surface import TranslationPath
 
 LTR = Qt.LayoutDirection.LeftToRight
 
@@ -74,34 +76,28 @@ class Workspace(QMainWindow):
         self.active_example = None
         self.result = None
         self.translated_source = None
+        self.output_lines = ()
+        self.source_to_output = {}
         self.labels = []
         self.icon_buttons = []
         self.setWindowTitle("Mano Studio")
-        self.resize(1240, 790)
+        self.resize(1200, 800)
         root = GlassRoot(self.theme, settings.value("glass_enabled", True, type=bool))
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(16, 14, 16, 10)
-        layout.setSpacing(10)
+        layout.setContentsMargins(14, 10, 14, 8)
+        layout.setSpacing(8)
+
         header_frame = QFrame()
-        header_frame.setObjectName("glassBar")
+        header_frame.setObjectName("studioHeader")
         header = QHBoxLayout(header_frame)
-        brand = QLabel("MANO STUDIO")
-        brand.setObjectName("brand")
+        header.setContentsMargins(0, 0, 0, 8)
         self.brand_mark = BrandMark(self.theme)
+        self.brand_mark.setFixedSize(34, 34)
         header.addWidget(self.brand_mark)
-        identity = QVBoxLayout()
-        identity.setSpacing(2)
-        identity_row = QHBoxLayout()
-        identity_row.addWidget(brand)
-        version = QLabel("v" + VERSION)
-        version.setObjectName("versionChip")
-        version.setLayoutDirection(LTR)
-        identity_row.addWidget(version)
-        identity_row.addStretch()
-        identity.addLayout(identity_row)
-        identity.addWidget(self.label("Build. Translate. Learn.", "subtitle"))
-        header.addLayout(identity)
+        brand = QLabel("Mano Studio")
+        brand.setObjectName("brand")
+        header.addWidget(brand)
         header.addStretch()
         self.languages = QComboBox()
         self.languages.addItem("English", "en")
@@ -116,14 +112,34 @@ class Workspace(QMainWindow):
         self.themes.currentIndexChanged.connect(self.change_theme)
         header.addWidget(self.themes)
         header.addWidget(self.button("Settings", self.open_preferences))
+        self.presentation_button = self.button("Present", self.toggle_presentation)
+        self.presentation_button.setToolTip("F11")
+        header.addWidget(self.presentation_button)
         layout.addWidget(header_frame)
+        hero = QFrame()
+        hero.setObjectName("studioHero")
+        banner = QHBoxLayout(hero)
+        banner.setContentsMargins(12, 6, 12, 6)
+        banner.setSpacing(12)
+        heading = QVBoxLayout()
+        heading.setSpacing(0)
+        heading.addWidget(self.label("Morris Mano Basic Computer", "studioContext"))
+        heading.addWidget(self.label("RTL Workbench", "studioTitle"))
+        banner.addLayout(heading, 1)
+        self.translation_path = TranslationPath()
+        banner.addWidget(self.translation_path)
+        layout.addWidget(hero)
+
         toolbar_frame = QFrame()
-        toolbar_frame.setObjectName("glassBar")
+        toolbar_frame.setObjectName("studioToolbar")
         toolbar = QHBoxLayout(toolbar_frame)
+        toolbar.setContentsMargins(0, 0, 0, 0)
+        toolbar.setSpacing(6)
         self.menu_actions = []
         for name, entries in [("File", [("New", self.new_file), ("Choose file", self.open_file), ("Save input", self.save_file), ("Save input as", self.save_as)]),
                               ("Help", [("Instruction reference", self.open_instruction_reference), ("About", self.about)])]:
             button = MotionButton(self.t(name))
+            button.setProperty("studioQuiet", True)
             self.labels.append((button, name))
             menu = QMenu(button)
             for key, slot in entries:
@@ -136,7 +152,7 @@ class Workspace(QMainWindow):
         self.direction_box.addItem(self.t("RTL → ASM"),"forward")
         self.direction_box.addItem(self.t("ASM → RTL"),"reverse")
         self.direction_box.currentIndexChanged.connect(self.change_direction)
-        toolbar.addWidget(self.direction_box)
+        self.direction_box.setLayoutDirection(LTR)
         toolbar.addWidget(self.button("Choose file", self.open_file))
         examples_button = MotionButton(self.t("Examples"))
         self.labels.append((examples_button, "Examples"))
@@ -149,64 +165,100 @@ class Workspace(QMainWindow):
         examples_button.setMenu(examples_menu)
         toolbar.addWidget(examples_button)
         self.icon_buttons.append((examples_button, "examples"))
-        labs = MotionButton(self.t("Learning Center"))
-        self.labels.append((labs, "Learning Center"))
-        self.lab_actions = []
-        labs.setObjectName("learnAction")
-        labs.setToolTip(self.t("Learning Center")+" · Ctrl+K")
-        labs.clicked.connect(self.open_learning_center)
-        self.learning_button=labs
-        self.learning_shortcut=QShortcut(QKeySequence("Ctrl+K"),self)
+        self.learning_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         self.learning_shortcut.activated.connect(self.open_learning_center)
-        toolbar.addWidget(labs)
-        self.icon_buttons.append((labs, "labs"))
+        toolbar.addWidget(self.button("Learning Center", self.open_learning_center))
         toolbar.addStretch()
-        toolbar.addWidget(self.button("Translate", self.run_translation, True))
+        toolbar.addWidget(self.direction_box)
+        translate_button = self.button("Translate", self.run_translation, True)
+        translate_button.setToolTip("F5")
+        toolbar.addWidget(translate_button)
         self.export_button = self.button("Export ASM", self.export_file)
         self.export_button.setEnabled(False)
-        toolbar.addWidget(self.export_button)
         layout.addWidget(toolbar_frame)
         split = QSplitter(Qt.Orientation.Vertical)
         self.workspace_split = split
+        split.setChildrenCollapsible(False)
+        split.setHandleWidth(7)
         editors = QSplitter(Qt.Orientation.Horizontal)
+        editors.setChildrenCollapsible(False)
+        editors.setHandleWidth(7)
+        self.editor_split = editors
         self.editor, self.output = code_editor(), code_editor(True)
+        self.code_size = 12
+        self.copy_button = self.button("Copy", self.copy_output)
+        self.simulate_button = self.button("Simulate", self.open_program_lab)
+        self.copy_button.setEnabled(False)
+        self.simulate_button.setEnabled(False)
         for title, editor in [("RTL input", self.editor), ("Assembly output", self.output)]:
             pane = QFrame()
             pane.setObjectName("editorPanel")
             pane.setProperty("workspacePane", True)
             box = QVBoxLayout(pane)
-            box.setContentsMargins(10, 8, 10, 10)
+            box.setContentsMargins(9, 7, 9, 8)
+            box.setSpacing(5)
             heading = QHBoxLayout()
             title_label=QLabel(self.t(title))
             title_label.setObjectName("workspaceHeading")
             if editor is self.editor:self.input_title=title_label
             else:self.output_title=title_label
             heading.addWidget(title_label)
-            heading.addStretch()
             if editor is self.output:
+                heading.addStretch()
                 self.output_state = QLabel()
-                heading.addWidget(self.output_state)
             else:
-                heading.addWidget(self.label("UTF-8", "muted"))
+                self.document_label = QLabel()
+                self.document_label.setTextFormat(Qt.TextFormat.PlainText)
+                self.document_label.setObjectName("muted")
+                self.document_label.setSizePolicy(
+                    QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+                )
+                heading.addWidget(self.document_label, 1)
             box.addLayout(heading)
+            if editor is self.editor:
+                self.input_hint = QLabel()
+                self.input_hint.setObjectName("muted")
+                self.input_hint.setWordWrap(True)
+                box.addWidget(self.input_hint)
             editor.setObjectName("workspaceCode")
             editor.setAccessibleName(self.t(title))
-            box.addWidget(editor)
+            box.addWidget(editor, 1)
+            footer = QHBoxLayout()
+            if editor is self.output:
+                footer.addWidget(self.output_state, 1)
+                for action in (self.copy_button, self.export_button):
+                    footer.addWidget(action)
+            else:
+                footer.addWidget(self.label("UTF-8", "muted"), 1)
+                footer.addWidget(self.simulate_button)
+            box.addLayout(footer)
             editors.addWidget(pane)
         editors.setSizes([600, 600])
         split.addWidget(editors)
         self.tabs = MotionTabs()
+        self.tabs.setObjectName("studioTools")
         page = QWidget()
         row = QHBoxLayout(page)
+        row.setContentsMargins(3, 3, 3, 3)
         row.addWidget(self.button("Undo", self.editor.undo))
         row.addWidget(self.button("Redo", self.editor.redo))
         row.addWidget(self.button("Instruction reference", self.open_instruction_reference))
         row.addStretch()
+        row.addWidget(self.button("Smaller code", lambda: self.zoom_code(-1)))
+        row.addWidget(self.button("Larger code", lambda: self.zoom_code(1)))
         row.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.tabs.addTab(page, self.t("Editor"))
-        self.tabs.addTab(self.pad(), self.t("Symbol pad"))
-        self.tabs.addTab(self.builder(), self.t("Builder"))
-        self.tabs.setCurrentIndex(max(0, min(2, int(settings.value("input_mode", 0)))))
+        for page, title in ((self.pad(), "Symbol pad"), (self.builder(), "Builder")):
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setWidget(page)
+            self.tabs.addTab(scroll, self.t(title))
+        try:
+            input_mode = int(settings.value("input_mode", 0))
+        except (ValueError, TypeError):
+            input_mode = 0
+        self.tabs.setCurrentIndex(max(0, min(2, input_mode)))
         self.tabs.currentChanged.connect(self.input_mode_changed)
         split.addWidget(self.tabs)
         diagnostics = QWidget()
@@ -214,10 +266,13 @@ class Workspace(QMainWindow):
         dl = QVBoxLayout(diagnostics)
         dl.addWidget(self.label("Diagnostics", "section"))
         self.table = QTableWidget(0, 4)
+        self.table.setWordWrap(True)
+        self.table.setAlternatingRowColors(True)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.table.cellClicked.connect(self.jump_error)
+        self.table.cellActivated.connect(self.jump_error)
         dl.addWidget(self.table)
         split.addWidget(diagnostics)
         split.setStretchFactor(0, 1)
@@ -235,13 +290,17 @@ class Workspace(QMainWindow):
         self.shortcut.activated.connect(self.run_translation)
         self.reference_shortcut = QShortcut(QKeySequence("Ctrl+Space"), self)
         self.reference_shortcut.activated.connect(self.open_instruction_reference)
+        self.presentation_shortcut = QShortcut(QKeySequence("F11"), self)
+        self.presentation_shortcut.activated.connect(self.toggle_presentation)
+        self.presentation_exit = QShortcut(QKeySequence("Esc"), self)
+        self.presentation_exit.setEnabled(False)
+        self.presentation_exit.activated.connect(self.toggle_presentation)
         self.file_shortcuts = []
         for sequence, handler in [("Ctrl+O", self.open_file), ("Ctrl+S", self.save_file), ("Ctrl+Shift+S", self.save_as), ("Ctrl+N", self.new_file)]:
             shortcut = QShortcut(QKeySequence(sequence), self)
             shortcut.activated.connect(handler)
             self.file_shortcuts.append(shortcut)
         self.relabel()
-        self.input_mode_changed(self.tabs.currentIndex())
         self.offline_label = self.label("Offline", "muted")
         self.statusBar().addPermanentWidget(self.offline_label)
         self.update_output_state()
@@ -251,9 +310,11 @@ class Workspace(QMainWindow):
         geometry = settings.value("geometry")
         if geometry:
             self.restoreGeometry(geometry)
+        self.editor.setFocus()
+        QTimer.singleShot(0, self.refresh_tool_space)
 
     def source_lines(self):
-        return tuple(i.line for i in self.result.instructions) if self.direction=="forward" else self.result.source_lines
+        return self.output_lines
 
     def input_suffix(self):
         return ".rtl" if self.direction=="forward" else ".asm"
@@ -262,14 +323,18 @@ class Workspace(QMainWindow):
         return ".asm" if self.direction=="forward" else ".rtl"
 
     def input_filter(self):
-        return "RTL (*.rtl *.txt);;All files (*)" if self.direction=="forward" else "Assembly (*.asm *.txt);;All files (*)"
+        label, pattern = ("RTL", "*.rtl *.txt") if self.direction == "forward" else ("Assembly", "*.asm *.txt")
+        return f"{self.t(label)} ({pattern});;{self.t('All files')} (*)"
 
     def refresh_direction_labels(self):
         reverse=self.direction=="reverse"
         input_key="Assembly input" if reverse else "RTL input"
         output_key="RTL output" if reverse else "Assembly output"
+        self.translation_path.set_direction(reverse, self.t("Input"), self.t("Output"))
         self.input_title.setText(self.t(input_key))
         self.output_title.setText(self.t(output_key))
+        hint = "Type assembly here or open a file." if reverse else "Type RTL here, open a file, or choose an example."
+        self.input_hint.setText(self.t(hint))
         self.editor.setAccessibleName(self.t(input_key))
         self.output.setAccessibleName(self.t(output_key))
         self.export_button.setText(self.t("Export RTL" if reverse else "Export ASM"))
@@ -301,11 +366,51 @@ class Workspace(QMainWindow):
 
     def input_mode_changed(self, index):
         self.settings.setValue("input_mode", index)
-        total = max(self.workspace_split.height(), 520)
-        diagnostic = 145 if not self.diagnostics_panel.isHidden() else 0
-        tools = 92 if index == 0 else 260
-        self.tabs.setMaximumHeight(100 if index == 0 else 360)
-        self.workspace_split.setSizes([max(180, total-tools-diagnostic), tools, diagnostic])
+        self.refresh_tool_space()
+
+    def refresh_tool_space(self):
+        index = self.tabs.currentIndex()
+        total = max(self.workspace_split.height(), 320)
+        diagnostic = min(170, max(100, total // 4)) if not self.diagnostics_panel.isHidden() else 0
+        bar = self.tabs.tabBar().sizeHint().height()
+        if index == 0:
+            tools = bar + self.tabs.widget(0).sizeHint().height() + 8
+        else:
+            page = self.tabs.widget(index).widget()
+            tools = min(bar + page.sizeHint().height() + 10, max(bar + 80, total // 2))
+        self.tabs.setMaximumHeight(tools)
+        self.workspace_split.setSizes([max(120, total-tools-diagnostic), tools, diagnostic])
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "diagnostics_panel") and hasattr(self, "tabs"):
+            self.refresh_tool_space()
+
+    def toggle_presentation(self):
+        presenting = not self.isFullScreen()
+        if presenting:
+            self.windowed_state = self.windowState()
+            self.showFullScreen()
+        else:
+            self.setWindowState(self.windowed_state)
+            self.show()
+        self.presentation_exit.setEnabled(presenting)
+        self.relabel_presentation()
+
+    def relabel_presentation(self):
+        key = "Exit presentation" if self.isFullScreen() else "Present"
+        self.presentation_button.setText(self.t(key))
+
+    def zoom_code(self, delta):
+        new_size = max(10, min(24, self.code_size + delta))
+        if new_size == self.code_size:
+            return
+        self.code_size = new_size
+        for editor in (self.editor, self.output):
+            font = editor.font()
+            font.setPointSize(new_size)
+            editor.setFont(font)
+            editor.resize_gutter()
 
     def t(self, text):
         return FA.get(text, text) if self.language == "fa" else text
@@ -323,7 +428,7 @@ class Workspace(QMainWindow):
         widget.clicked.connect(lambda checked=False: action())
         self.labels.append((widget, key))
         names = {"Open RTL":"open","Choose file":"open","Translate":"translate","Export ASM":"export",
-                 "Settings":"settings","Undo":"undo","Redo":"redo","Instruction reference":"search"}
+                 "Settings":"settings","Copy":"copy","Simulate":"cpu","Learning Center":"labs","Undo":"undo","Redo":"redo","Instruction reference":"search"}
         if key in names:
             self.icon_buttons.append((widget,names[key]))
         return widget
@@ -507,20 +612,33 @@ class Workspace(QMainWindow):
         self.goto_line(line + 1, 1)
 
     def invalidate(self):
+        self.input_hint.setVisible(self.editor.document().isEmpty())
         self.result = None
         self.translated_source = None
+        self.output_lines = ()
+        self.source_to_output.clear()
         self.output.clear()
+        self.copy_button.setEnabled(False)
+        self.simulate_button.setEnabled(False)
         self.export_button.setEnabled(False)
         self.update_output_state()
         self.table.setRowCount(0)
         self.editor.mark_errors(())
+        had_diagnostics = not self.diagnostics_panel.isHidden()
         self.diagnostics_panel.hide()
+        if had_diagnostics:
+            self.refresh_tool_space()
         self.statusBar().showMessage(self.t("Input changed — translate again"))
 
     def run_translation(self):
         source = self.editor.toPlainText()
         self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
         self.translated_source = source
+        if self.direction == "forward":
+            self.output_lines = tuple(instruction.line for instruction in self.result.instructions)
+        else:
+            self.output_lines = self.result.source_lines
+        self.source_to_output = {line: index for index, line in enumerate(self.output_lines)}
         self.mapping_active = True
         try:
             target=(self.result.assembly if self.direction=="forward" else self.result.rtl.rstrip("\n")) if self.result.ok else ""
@@ -529,6 +647,8 @@ class Workspace(QMainWindow):
             self.mapping_active = False
         self.follow_source()
         self.export_button.setEnabled(self.result.ok)
+        self.copy_button.setEnabled(self.result.ok)
+        self.simulate_button.setEnabled(self.result.ok)
         self.update_output_state()
         self.render_errors()
         self.statusBar().showMessage(self.t("Translation successful" if self.result.ok else "Translation failed"))
@@ -556,36 +676,33 @@ class Workspace(QMainWindow):
             editor.ensureCursorVisible()
 
     def follow_source(self):
-        if self.mapping_active or not self.result or not self.result.ok or self.translated_source != self.editor.toPlainText():
+        if self.mapping_active or not self.result or not self.result.ok:
             return
-        line = self.editor.textCursor().blockNumber() + 1
-        for index, source_line in enumerate(self.source_lines()):
-            if source_line == line:
-                self.mapping_active = True
-                try:
-                    self.mapped_cursor(self.output, index)
-                finally:
-                    self.mapping_active = False
-                break
+        index = self.source_to_output.get(self.editor.textCursor().blockNumber() + 1)
+        if index is not None:
+            self.sync_cursor(self.output, index)
 
     def follow_output(self):
-        if self.mapping_active or not self.result or not self.result.ok or self.translated_source != self.editor.toPlainText():
+        if self.mapping_active or not self.result or not self.result.ok:
             return
         index = self.output.textCursor().blockNumber()
-        lines=self.source_lines()
-        if 0 <= index < len(lines):
-            self.mapping_active = True
-            try:
-                self.mapped_cursor(self.editor, lines[index] - 1)
-            finally:
-                self.mapping_active = False
+        if 0 <= index < len(self.output_lines):
+            self.sync_cursor(self.editor, self.output_lines[index] - 1)
+
+    def sync_cursor(self, editor, index):
+        self.mapping_active = True
+        try:
+            self.mapped_cursor(editor, index)
+        finally:
+            self.mapping_active = False
 
     def render_errors(self):
         errors = self.result.diagnostics if self.result else ()
         self.table.setRowCount(len(errors))
+        changed = self.diagnostics_panel.isHidden() == bool(errors)
         self.diagnostics_panel.setVisible(bool(errors))
-        if errors:
-            self.input_mode_changed(self.tabs.currentIndex())
+        if changed:
+            self.refresh_tool_space()
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
@@ -612,7 +729,7 @@ class Workspace(QMainWindow):
     def relabel(self):
         for widget, key in self.labels:
             widget.setText(self.t(key))
-        for action, key in self.lab_actions + self.menu_actions:
+        for action, key in self.menu_actions:
             action.setText(self.t(key))
         for action, example in self.example_actions:
             action.setText(example.title[self.language == "fa"])
@@ -629,7 +746,7 @@ class Workspace(QMainWindow):
         self.direction_box.setItemText(0,self.t("RTL → ASM"))
         self.direction_box.setItemText(1,self.t("ASM → RTL"))
         self.refresh_direction_labels()
-        self.learning_button.setToolTip(self.t("Learning Center")+" · Ctrl+K")
+        self.relabel_presentation()
 
     def change_language(self):
         self.language = self.languages.currentData()
@@ -637,6 +754,7 @@ class Workspace(QMainWindow):
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if self.language == "fa" else LTR)
         self.relabel()
         self.update_document_title()
+        self.input_mode_changed(self.tabs.currentIndex())
         self.statusBar().showMessage(self.t("Ready"))
 
     def change_theme(self):
@@ -647,9 +765,9 @@ class Workspace(QMainWindow):
     def apply_appearance(self):
         enabled = self.settings.value("glass_enabled", True, type=bool)
         apply_theme(QApplication.instance(), self.theme, enabled)
-        set_reduced_motion(QApplication.instance(), self.settings.value("reduced_motion", False, type=bool))
+        set_reduced_motion(QApplication.instance(), self.settings.value("reduced_motion", True, type=bool))
         bg, panel, raised, fg, muted, accent, border = PALETTES[self.theme]
-        self.brand_mark.set_appearance(self.theme,enabled,self.settings.value("reduced_motion",False,type=bool))
+        self.brand_mark.set_appearance(self.theme,enabled,self.settings.value("reduced_motion",True,type=bool))
         self.setWindowIcon(brand_icon(self.theme,enabled))
         for button,name in self.icon_buttons:
             color = ("#ffffff" if self.theme=="light" else bg) if button.objectName()=="primary" else fg
@@ -663,6 +781,7 @@ class Workspace(QMainWindow):
         self.centralWidget().enabled = enabled
         self.centralWidget().snap()
         self.centralWidget().update()
+        self.input_mode_changed(self.tabs.currentIndex())
 
     def open_preferences(self):
         from ui.preferences import Preferences
@@ -682,6 +801,8 @@ class Workspace(QMainWindow):
         if self.path is None and self.active_example:
             name = self.active_example.title[self.language == "fa"]
         dirty = " *" if self.editor.document().isModified() else ""
+        self.document_label.setText(name + dirty)
+        self.document_label.setToolTip(name)
         self.setWindowTitle(f"{name}{dirty} — Mano Studio")
 
     def last_directory(self):
@@ -715,9 +836,7 @@ class Workspace(QMainWindow):
             return
         try:
             path = Path(name)
-            if path.stat().st_size>2_000_000:
-                raise ValueError(self.t("Input file too large"))
-            value = path.read_text(encoding="utf-8-sig")
+            value = read_document(path)
         except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
@@ -742,8 +861,8 @@ class Workspace(QMainWindow):
 
     def write_document(self, path):
         try:
-            path.write_text(self.editor.toPlainText(), encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            save_document(path, self.editor.toPlainText())
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return False
         self.path = path
@@ -753,6 +872,11 @@ class Workspace(QMainWindow):
         self.statusBar().showMessage(self.t("Input saved"))
         return True
 
+    def copy_output(self):
+        if self.copy_button.isEnabled():
+            QApplication.clipboard().setText(self.output.toPlainText())
+            self.statusBar().showMessage(self.t("Output copied"))
+
     def export_file(self):
         if self.result is None or not self.result.ok or self.translated_source != self.editor.toPlainText():
             QMessageBox.warning(self, self.t("No valid output"), self.t("Translate the input successfully before exporting."))
@@ -760,18 +884,24 @@ class Workspace(QMainWindow):
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
         if self.path and Path(suggested)==self.path:
             suggested=str(self.path.with_name(self.path.stem+"-converted"+self.output_suffix()))
-        name, _ = QFileDialog.getSaveFileName(self, self.t("Export ASM" if self.direction=="forward" else "Export RTL"), suggested, "Assembly (*.asm)" if self.direction=="forward" else "RTL (*.rtl)")
+        kind = "Assembly" if self.direction == "forward" else "RTL"
+        name, _ = QFileDialog.getSaveFileName(
+            self, self.export_button.text(), suggested, f"{self.t(kind)} (*{self.output_suffix()})"
+        )
         if not name:
             return
         path = Path(name)
         if not path.suffix:
             path = path.with_suffix(self.output_suffix())
         try:
-            if self.path and path.resolve() == self.path.resolve():
+            if self.path and (
+                path.resolve() == self.path.resolve()
+                or (path.exists() and self.path.exists() and path.samefile(self.path))
+            ):
                 raise OSError(self.t("Input and output must be different files"))
             output=self.output.toPlainText()
-            path.write_text(output + ("\n" if output else ""), encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            save_document(path, output + ("\n" if output else ""))
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
         self.statusBar().showMessage(self.t("Output exported"))
@@ -829,14 +959,22 @@ class Workspace(QMainWindow):
         dialog = QDialog(self)
         dialog.setWindowTitle(self.t("About") + " — Mano Studio")
         dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft if fa else LTR)
-        dialog.setMinimumWidth(460)
-        dialog.resize(580, 540)
+        dialog.setMinimumSize(620, 560)
+        dialog.resize(720, 620)
+        dialog.setSizeGripEnabled(True)
         outer = QVBoxLayout(dialog)
+        outer.setContentsMargins(16, 16, 16, 16)
+        outer.setSpacing(12)
         scroll = QScrollArea(dialog)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidgetResizable(True)
         content = QWidget()
         body = QVBoxLayout(content)
+        body.setContentsMargins(4, 4, 4, 4)
+        body.setSpacing(12)
         header = QHBoxLayout()
+        header.setSpacing(14)
         mark = BrandMark(self.theme, content)
         mark.setFixedSize(64, 64)
         mark.set_appearance(self.theme, self.settings.value("glass_enabled", True, type=bool), True)
@@ -851,11 +989,14 @@ class Workspace(QMainWindow):
             card = QFrame()
             card.setObjectName("editorPanel")
             layout = QVBoxLayout(card)
+            layout.setContentsMargins(16, 12, 16, 12)
+            layout.setSpacing(8)
             label = QLabel(heading)
-            label.setObjectName("section")
+            label.setObjectName("aboutSectionTitle")
             layout.addWidget(label)
             for line in lines:
                 label = QLabel(line)
+                label.setObjectName("aboutBody")
                 label.setTextFormat(Qt.TextFormat.PlainText)
                 label.setWordWrap(True)
                 label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -878,6 +1019,8 @@ class Workspace(QMainWindow):
         if not self.confirm_discard():
             event.ignore()
             return
+        if self.isFullScreen():
+            self.toggle_presentation()
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.sync()
         event.accept()

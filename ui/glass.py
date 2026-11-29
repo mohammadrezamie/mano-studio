@@ -1,31 +1,23 @@
 """Paint a portable layered glass backdrop using Qt."""
-from PySide6.QtCore import QPointF, QVariantAnimation, QEasingCurve
-from PySide6.QtGui import QColor, QPainter, QRadialGradient
+from PySide6.QtCore import QVariantAnimation, QEasingCurve
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 from ui.theme import PALETTES
 from ui.motion import motion_allowed
 
-GLOWS = {
-    "dark": ("#426af2", "#a044ce", "#16b9c6"),
-    "light": ("#8cb8ff", "#d1a7fa", "#91e0e9"),
-    "night": ("#775052", "#524063", "#815d40"),
-}
-
-
 def paint_backdrop(painter, rect, theme, enabled=True, pulse=0.0):
     theme = theme if theme in PALETTES else "dark"
-    painter.fillRect(rect, QColor(PALETTES[theme][0]))
+    bg, _, _, _, _, accent, border = PALETTES[theme]
+    painter.fillRect(rect, QColor(bg))
     if not enabled:
         return
-    w, h = rect.width(), rect.height()
-    for (x, y, radius), tint in zip(((0.12, 0.05, 0.70), (0.94, 0.35, 0.65), (0.30, 1.0, 0.55)), GLOWS[theme]):
-        glow = QRadialGradient(QPointF(rect.left() + x*w, rect.top() + y*h), max(1.0, radius*max(w,h)))
-        color = QColor(tint)
-        color.setAlpha(int((68 if theme!="light" else 78) + 18*max(0.0,min(1.0,pulse))))
-        glow.setColorAt(0.0, color)
-        color.setAlpha(0)
-        glow.setColorAt(1.0, color)
-        painter.fillRect(rect, glow)
+    # Keep the work surface calm; panel gradients provide the glass treatment.
+    # No repeated background pattern competing with the code or text.
+    if pulse:
+        line = QColor(accent)
+        line.setAlpha(round(110 * pulse))
+        painter.setPen(line)
+        painter.drawLine(rect.topLeft(), rect.topRight())
 
 
 class GlassRoot(QWidget):

@@ -1,45 +1,47 @@
-"""Native offline launch card; no artificial delay or remote assets."""
-from PySide6.QtCore import Qt,QRect
-from PySide6.QtGui import QPixmap,QPainter,QColor,QFont
-from ui.theme import PALETTES
-from ui.glass import paint_backdrop
+"""Offline startup card drawn with the desktop application's visual system."""
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
+
 from ui.brand import render_mark
-from ui.credits import THANKS,COPYRIGHT
+from ui.credits import COPYRIGHT, THANKS
+from ui.glass import paint_backdrop
+from ui.theme import PALETTES
 
 
-def splash_pixmap(theme,glass,version,fa=False):
-    bg,panel,raised,fg,muted,accent,border=PALETTES[theme]
-    pix=QPixmap(680,360)
-    pix.fill(QColor(bg))
-    p=QPainter(pix)
+def splash_pixmap(theme, glass, version, fa=False):
+    bg, panel, _, fg, muted, accent, border = PALETTES[theme]
+    pixmap = QPixmap(680, 360)
+    pixmap.fill(QColor(bg))
+    painter = QPainter(pixmap)
     try:
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        paint_backdrop(p,pix.rect(),theme,glass)
-        p.setPen(QColor(border))
-        p.setBrush(QColor(panel))
-        p.drawRoundedRect(QRect(22,22,636,292),20,20)
-        render_mark(p,QRect(44,40,84,84),theme,glass)
-        p.setPen(QColor(fg))
-        p.setFont(QFont("Segoe UI",29,QFont.Weight.Bold))
-        p.drawText(QRect(145,42,480,50),int(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter),"MANO STUDIO")
-        p.setFont(QFont("Segoe UI",12))
-        p.setPen(QColor(accent))
-        p.drawText(QRect(145,94,480,28),int(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter),
-                   "RTL  →  ASM   ·   v"+version)
-        p.setPen(QColor(border))
-        p.drawLine(44,140,636,140)
-        alignment=Qt.AlignmentFlag.AlignRight if fa else Qt.AlignmentFlag.AlignLeft
-        p.setFont(QFont("Segoe UI",15,QFont.Weight.DemiBold))
-        p.setPen(QColor(fg))
-        p.drawText(QRect(44,153,592,35),int(alignment|Qt.AlignmentFlag.AlignVCenter),
-                   "کامپیوتر پایه موریس مانو" if fa else "Morris Mano Basic Computer")
-        p.setFont(QFont("Segoe UI",11))
-        p.setPen(QColor(muted))
-        p.drawText(QRect(44,195,592,68),int(alignment|Qt.AlignmentFlag.AlignVCenter)|int(Qt.TextFlag.TextWordWrap),
-                   THANKS[fa])
-        p.setFont(QFont("Segoe UI",9))
-        p.drawText(QRect(44,275,592,24),int(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter),COPYRIGHT)
-        # Leave a distinct footer for QSplashScreen's real startup message.
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        paint_backdrop(painter, pixmap.rect(), theme, glass)
+        painter.setPen(QColor(border))
+        painter.setBrush(QColor(panel))
+        painter.drawRoundedRect(QRect(20, 20, 640, 299), 12, 12)
+        render_mark(painter, QRect(538, 47, 85, 85), theme, glass)
+
+        painter.setPen(QColor(accent))
+        painter.setFont(QFont("Segoe UI", 11, QFont.Weight.DemiBold))
+        painter.drawText(48, 67, "RTL  →  ASM     /     v" + version)
+        painter.setPen(QColor(fg))
+        painter.setFont(QFont("Segoe UI", 36, QFont.Weight.Bold))
+        painter.drawText(44, 128, "Mano Studio")
+        painter.setPen(QColor(border))
+        painter.drawLine(48, 154, 628, 154)
+
+        direction = Qt.AlignmentFlag.AlignRight if fa else Qt.AlignmentFlag.AlignLeft
+        align = int(direction | Qt.AlignmentFlag.AlignVCenter)
+        painter.setPen(QColor(fg))
+        painter.setFont(QFont("Segoe UI", 14, QFont.Weight.DemiBold))
+        painter.drawText(QRect(48, 174, 580, 32), align,
+                         "کامپیوتر پایهٔ موریس مانو" if fa else "Morris Mano Basic Computer")
+        painter.setPen(QColor(muted))
+        painter.setFont(QFont("Segoe UI", 11))
+        painter.drawText(QRect(48, 212, 580, 52),
+                         align | int(Qt.TextFlag.TextWordWrap), THANKS[fa])
+        painter.setFont(QFont("Segoe UI", 9))
+        painter.drawText(48, 292, COPYRIGHT)
     finally:
-        p.end()
-    return pix
+        painter.end()
+    return pixmap

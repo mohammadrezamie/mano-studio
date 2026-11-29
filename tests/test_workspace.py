@@ -454,8 +454,8 @@ def test_reverse_builder_and_mapping(workspace):
 
 
 @pytest.mark.parametrize(("language", "required"), [
-    ("en", ("Prof. Siawash Eshaghiyeh", "faculty member", "Science & Research Branch")),
-    ("fa", ("سیاوش اسحقیه", "عضو هیئت علمی", "واحد علوم و تحقیقات")),
+    ("en", ("Prof. Siavash Eshaghi", "faculty member", "Science & Research Branch")),
+    ("fa", ("سیاوش اسحقی", "عضو هیئت علمی", "واحد علوم و تحقیقات")),
 ])
 def test_about_academic_attribution_is_exact_in_both_languages(workspace, language, required):
     from PySide6.QtWidgets import QLabel
@@ -480,7 +480,7 @@ def test_persian_credits_and_optional_labs(workspace,monkeypatch):
         return 0
     monkeypatch.setattr(QDialog,"exec",inspect_about)
     workspace.about()
-    assert any("سیاوش اسحقیه" in text for text in messages)
+    assert any("سیاوش اسحقی" in text for text in messages)
     assert any("عضو هیئت علمی" in text for text in messages)
     assert any("واحد علوم و تحقیقات" in text for text in messages)
     assert any("Copyright (c) 2026" in text for text in messages)
@@ -1798,3 +1798,189 @@ def test_instructor_splash_variants(workspace, language, theme):
     for glass in (True, False):
         pix = splash_pixmap(theme, glass, VERSION, language == "fa")
         assert pix.width() == 680 and pix.height() == 360 and not pix.isNull()
+
+
+def test_classroom_workspace_keeps_persian_shell_and_ltr_code(workspace):
+    from PySide6.QtCore import Qt
+
+    workspace.languages.setCurrentIndex(workspace.languages.findData("fa"))
+    assert workspace.layoutDirection() == Qt.LayoutDirection.RightToLeft
+    assert workspace.editor.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert workspace.output.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert "مثال" in workspace.input_hint.text()
+    assert not workspace.input_hint.isHidden()
+    workspace.editor.setPlainText("AC ← 0")
+    assert workspace.input_hint.isHidden()
+    workspace.editor.clear()
+    assert not workspace.input_hint.isHidden()
+    assert "همهٔ فایل‌ها" in workspace.input_filter()
+    assert any(key == "Learning Center" for _, key in workspace.labels)
+    workspace.set_direction("reverse")
+    assert "اسمبلی" in workspace.input_hint.text()
+    assert workspace.input_filter().startswith("اسمبلی")
+
+
+def test_workbench_copy_zoom_and_live_path(workspace, app):
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    workspace.copy_button.click()
+    assert app.clipboard().text() == "CLA"
+    assert workspace.simulate_button.isEnabled()
+    workspace.zoom_code(2)
+    assert workspace.editor.font().pointSize() == workspace.output.font().pointSize() == 14
+    workspace.editor.insertPlainText("BAD")
+    assert not workspace.copy_button.isEnabled()
+    assert not workspace.simulate_button.isEnabled()
+    workspace.set_direction("reverse")
+    assert workspace.translation_path.source[0].text() == "ASM"
+    assert workspace.translation_path.target[0].text() == "RTL"
+
+
+def test_workbench_presentation_round_trip(workspace):
+    workspace.show()
+    workspace.showMaximized()
+    workspace.toggle_presentation()
+    assert workspace.isFullScreen()
+    assert workspace.presentation_exit.isEnabled()
+    workspace.toggle_presentation()
+    assert workspace.isMaximized()
+    assert not workspace.presentation_exit.isEnabled()
+
+
+def test_workbench_failed_save_keeps_the_open_document(workspace, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    source = tmp_path / "source.rtl"
+    source.write_text("AC ← 0", encoding="utf-8")
+    workspace.replace_document(source.read_text(encoding="utf-8"), path=source)
+    workspace.editor.insertPlainText(" ")
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    assert not workspace.write_document(tmp_path / "missing-folder" / "other.rtl")
+    assert workspace.path == source
+    assert workspace.editor.document().isModified()
+    assert source.read_text(encoding="utf-8") == "AC ← 0"
+    assert len(warnings) == 1
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_workbench_editor_controls_fit_the_styled_tools_panel(workspace, app, language):
+    from PySide6.QtWidgets import QPushButton
+
+    workspace.languages.setCurrentIndex(workspace.languages.findData(language))
+    workspace.resize(1024, 720)
+    workspace.show()
+    for theme in (workspace.theme, "light", "dark", "night"):
+        workspace.themes.setCurrentIndex(workspace.themes.findData(theme))
+        app.processEvents()
+        page = workspace.tabs.widget(0)
+        controls = page.findChildren(QPushButton)
+        assert len(controls) == 5
+        assert all(page.rect().contains(button.geometry()) for button in controls)
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_classroom_compact_tools_remain_accessible(workspace, app, language):
+    from PySide6.QtWidgets import QPushButton, QScrollArea
+    workspace.languages.setCurrentIndex(workspace.languages.findData(language))
+    workspace.resize(1024, 720)
+    workspace.show()
+    app.processEvents()
+    assert workspace.width() <= 1024
+    assert workspace.editor_split.childrenCollapsible() is False
+    assert workspace.editor.height() > 150
+    assert workspace.export_button.parentWidget().objectName() == "editorPanel"
+    for index in (1, 2):
+        workspace.tabs.setCurrentIndex(index)
+        app.processEvents()
+        scroll = workspace.tabs.widget(index)
+        assert isinstance(scroll, QScrollArea)
+        assert scroll.widget().findChildren(QPushButton)
+        assert scroll.viewport().height() > 0
+    workspace.tabs.setCurrentIndex(0)
+    workspace.editor.setPlainText("AR ← PC")
+    workspace.run_translation()
+    assert not workspace.result.ok and not workspace.diagnostics_panel.isHidden()
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    app.processEvents()
+    assert workspace.result.ok and workspace.diagnostics_panel.isHidden()
+    assert workspace.output.toPlainText() == "CLA"
+
+
+def test_classroom_invalid_saved_input_mode_recovers(app, tmp_path):
+    from PySide6.QtCore import QSettings
+    from ui.workspace import Workspace
+    settings = QSettings(str(tmp_path / "invalid-mode.ini"), QSettings.Format.IniFormat)
+    settings.setValue("input_mode", "invalid")
+    window = Workspace(settings)
+    try:
+        assert window.tabs.currentIndex() == 0
+    finally:
+        dispose_test_window(window)
+
+
+def test_classroom_oversized_save_preserves_previous_file(workspace, tmp_path, monkeypatch):
+    from ui import document_io
+    from PySide6.QtWidgets import QMessageBox
+    path = tmp_path / "existing.rtl"
+    path.write_text("AC ← 0", encoding="utf-8")
+    workspace.editor.setPlainText("AC ← AC + M[100]")
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", 8)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    assert not workspace.write_document(path)
+    assert path.read_text(encoding="utf-8") == "AC ← 0"
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_classroom_txt_import_physical_and_symbol_keyboard_export(workspace, tmp_path, monkeypatch, language):
+    """Use actual workspace controls, not direct calls to the translator."""
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QFileDialog, QPushButton
+
+    workspace.languages.setCurrentIndex(1 if language == "fa" else 0)
+    source = tmp_path / "classroom.txt"
+    original = "AC <- M[100]\r\nS <- 0\r\n".encode("utf-8-sig")
+    source.write_bytes(original)
+    destination = tmp_path / "classroom-result"
+    opened, saved = [], []
+
+    def choose(*args):
+        opened.append(args[-1])
+        return str(source), ""
+
+    def save(*args):
+        saved.append(args[-1])
+        return str(destination), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", choose)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", save)
+    buttons = workspace.findChildren(QPushButton)
+    next(button for button in buttons if button.text() == workspace.t("Choose file")).click()
+    assert opened and "*.txt" in opened[-1]
+    assert workspace.output.toPlainText() == "LDA 100\nHLT"
+    workspace.export_button.click()
+    output = destination.with_suffix(".asm")
+    assert saved and "*.asm" in saved[-1]
+    assert output.read_text(encoding="utf-8") == "LDA 100\nHLT\n"
+
+    workspace.editor.clear()
+    workspace.tabs.setCurrentIndex(1)
+    pad = workspace.tabs.widget(1)
+    keys = {button.text(): button for button in pad.findChildren(QPushButton)}
+    # Type part of a statement physically, then insert the unavailable RTL arrow.
+    QTest.keyClicks(workspace.editor, "AC ")
+    keys["←"].click()
+    QTest.keyClicks(workspace.editor, " M[100]")
+    keys[workspace.t("Enter")].click()
+    # Finish a second instruction using only the on-screen controls.
+    for token in ("S", "←", "0"):
+        keys[token].click()
+    assert workspace.editor.toPlainText() == "AC ← M[100]\nS←0"
+    assert not workspace.export_button.isEnabled()
+    next(button for button in buttons if button.text() == workspace.t("Translate")).click()
+    assert workspace.output.toPlainText() == "LDA 100\nHLT"
+    assert workspace.export_button.isEnabled()
+    workspace.export_button.click()
+    assert output.read_text(encoding="utf-8") == "LDA 100\nHLT\n"
+    assert source.read_bytes() == original

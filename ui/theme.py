@@ -1,16 +1,16 @@
-"""Mano Glass: shared visual tokens and native Qt palette."""
+"""Shared studio typography, surfaces and native Qt palette."""
 PALETTES = {
-    "dark": ("#10142b", "#171e38", "#263358", "#f0f4ff", "#b0bedb", "#80dfff", "#435784"),
-    "light": ("#e9edfa", "#fbfcff", "#e2e8fa", "#19284b", "#4e6180", "#2456af", "#a3b2d4"),
-    "night": ("#211d21", "#30272b", "#403237", "#f3e1d0", "#c6ad9d", "#edb984", "#67504b"),
+    "dark": ("#111822", "#19232f", "#233141", "#eef4fa", "#b2c0cf", "#91c5ff", "#354658"),
+    "light": ("#e8edf3", "#f8fafc", "#e1e8f0", "#202e3d", "#47596d", "#245da5", "#b9c9d9"),
+    "night": ("#141620", "#202331", "#2d3245", "#eceef7", "#b4b8ce", "#b5baff", "#41475e"),
 }
 SYNTAX = {
-    "dark": ("#83ddff", "#e6b0ff", "#aab8d5"),
-    "light": ("#195b9b", "#7545a1", "#52677c"),
-    "night": ("#eac08d", "#d9a9c1", "#bda69a"),
+    "dark": ("#9fd8b5", "#a9ceff", "#a9b5c5"),
+    "light": ("#1b654b", "#245da5", "#526479"),
+    "night": ("#a6dbb5", "#b5baff", "#b4b8ce"),
 }
 SPACING = (4, 8, 12, 16, 24, 32)
-RADIUS = {"small":6,"control":9,"panel":14,"shell":16}
+RADIUS = {"small":3,"control":5,"panel":8,"shell":11}
 TYPE = {"caption":12,"body":13,"section":15,"title":21,"hero":28}
 
 STATUS = {
@@ -45,21 +45,31 @@ def stylesheet(theme, glass_enabled=True):
     good,bad = STATUS[theme]
     light = theme == "light"
     on_accent = "#ffffff" if light else bg
-    glass = "rgba(255,255,255,180)" if light else "rgba(27,31,65,208)" if theme=="dark" else "rgba(48,39,43,215)"
-    shine = "rgba(255,255,255,235)" if light else "rgba(137,108,237,88)"
-    rim = "rgba(255,255,255,245)" if light else "rgba(153,179,255,100)"
-    gradient = f"qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 {shine},stop:0.18 {glass},stop:1 {glass})"
-    action = "qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #80dfff,stop:1 #d2b1ff)" if theme == "dark" and glass_enabled else accent
-    editor_glass = f"qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 {raised},stop:0.18 {panel},stop:1 {panel})" if glass_enabled else panel
-    if not glass_enabled:
-        glass,rim,gradient = panel,border,panel
+    glass = panel
+    gradient = (
+        f"qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 {raised},stop:1 {panel})"
+        if glass_enabled else panel
+    )
+    action = accent
     return f"""
     QWidget {{ color: {fg}; }}
     QMainWindow, QDialog, QMenu, QComboBox QAbstractItemView {{ background: {bg}; }}
     QWidget#glassRoot {{ background: transparent; }}
-    QFrame#glassBar {{ background: {gradient}; border: 1px solid {rim}; border-radius: {RADIUS["shell"]}px; }}
+    QFrame#glassBar {{ background: {gradient}; border: 1px solid {border}; border-radius: {RADIUS["shell"]}px; }}
     QFrame#editorPanel {{ background: {panel}; border: 1px solid {border}; border-radius: {RADIUS["panel"]}px; }}
-    QFrame#editorPanel[workspacePane="true"] {{ background: {editor_glass}; border-radius: {RADIUS["panel"]}px; }}
+    QFrame#studioHeader {{ border-bottom: 1px solid {border}; }}
+    QFrame#studioHero {{ background: {gradient}; border: 1px solid {border}; border-radius: 8px; }}
+    QLabel#studioTitle {{ font-size: 23px; font-weight: 700; }}
+    QLabel#studioContext {{ color: {accent}; font-size: 13px; font-weight: 600; }}
+    QFrame#translationPath {{ background: {bg}; border: 1px solid {border}; border-radius: 6px; }}
+    QLabel#pathStage {{ font-size: 16px; font-weight: 700; color: {accent}; }}
+    QLabel#pathArrow {{ font-size: 18px; color: {muted}; }}
+    QFrame#editorPanel[workspacePane="true"] {{ background: {panel}; }}
+    QFrame#studioToolbar QPushButton[studioQuiet="true"] {{ background: transparent; border-color: transparent; }}
+    QFrame#studioToolbar QPushButton[studioQuiet="true"]:hover,
+    QFrame#studioToolbar QPushButton[studioQuiet="true"]:focus {{ background: {panel}; border-color: {accent}; }}
+    QTabWidget#studioTools::pane {{ border: 0; background: transparent; }}
+    QTabWidget#studioTools QTabBar::tab {{ margin-top: 0; padding: 5px 11px; }}
     QLabel {{ background: transparent; }}
     QLabel#workspaceHeading {{ font-size: {TYPE["section"]}px; font-weight: 600; color: {fg}; padding: 3px 2px; }}
     QLabel#versionChip {{ background: {raised}; color: {accent}; border: 1px solid {border}; border-radius: 7px; padding: 2px 7px; font-size: {TYPE["caption"]}px; font-weight: 600; }}
@@ -72,6 +82,8 @@ def stylesheet(theme, glass_enabled=True):
     QLabel#learningTask {{ font-size: {TYPE["section"]}px; color: {fg}; }}
     QLabel#subtitle, QLabel#muted {{ color: {muted}; }}
     QLabel#section {{ font-weight: bold; color: {fg}; padding: 3px 2px; }}
+    QLabel#aboutSectionTitle {{ font-size: 16px; font-weight: 700; color: {fg}; padding: 3px 2px; }}
+    QLabel#aboutBody {{ font-size: 15px; color: {fg}; padding: 2px 0; }}
     QLabel[state="success"] {{ color: {good}; }}
     QLabel[state="error"] {{ color: {bad}; }}
     QLabel[state="neutral"] {{ color: {muted}; }}
@@ -79,11 +91,11 @@ def stylesheet(theme, glass_enabled=True):
         background: {panel}; border: 1px solid {border}; border-radius: {RADIUS["control"]}px;
         selection-background-color: {accent}; selection-color: {on_accent}; padding: 5px;
     }}
-    QPlainTextEdit#workspaceCode {{ border: 1px solid transparent; border-radius: 6px; padding: 2px; }}
+    QPlainTextEdit#workspaceCode {{ background: {bg}; border: 1px solid {border}; border-radius: 5px; padding: 5px; }}
     QPlainTextEdit#workspaceCode:focus {{ border-color: {accent}; }}
     QComboBox, QPushButton {{
         background: {panel}; border: 1px solid {border};
-        border-radius: 8px; padding: 7px 12px; min-height: 18px;
+        border-radius: 7px; padding: 5px 8px; min-height: 18px;
     }}
     QComboBox {{ padding-right: 18px; }}
     QPushButton:hover, QComboBox:hover {{ background: {raised}; border-color: {accent}; }}
@@ -94,7 +106,7 @@ def stylesheet(theme, glass_enabled=True):
     QPushButton#primary:hover {{ border-color: {fg}; }}
     QPushButton#primary:disabled {{ background: {raised}; color: {muted}; border-color: {border}; }}
     QPushButton#learnAction {{ color: {accent}; border-color: {accent}; font-weight: 600; }}
-    QFrame#navigationRail {{ background: {gradient}; border: 1px solid {rim}; border-radius: {RADIUS["shell"]}px; }}
+    QFrame#navigationRail {{ background: {gradient}; border: 1px solid {border}; border-radius: {RADIUS["shell"]}px; }}
     QListWidget#navigationList {{ background: transparent; border: 1px solid transparent; padding: 2px; outline: none; }}
     QListWidget#navigationList::item {{ padding: 10px 7px; border: 1px solid transparent; border-radius: {RADIUS["control"]}px; }}
     QListWidget#navigationList::item:hover {{ background: {raised}; }}
@@ -120,7 +132,7 @@ def stylesheet(theme, glass_enabled=True):
     QMenu {{ border: 1px solid {border}; padding: 5px; }}
     QMenu::item {{ padding: 7px 18px; border-radius: 5px; }}
     QMenu::item:selected {{ background: {raised}; color: {fg}; }}
-    QSplitter::handle {{ background: transparent; }}
+    QSplitter::handle {{ background: {bg}; }}
     QSplitter::handle:hover {{ background: {border}; }}
     QToolTip {{ background: {panel}; color: {fg}; border: 1px solid {border}; }}
     QStatusBar {{ color: {muted}; background: transparent; }}

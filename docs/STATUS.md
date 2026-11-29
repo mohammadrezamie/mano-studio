@@ -1,3 +1,7 @@
+# Classroom presentation polish — 2026-11-29
+
+User reported that the existing UI is distracting and buggy. Prioritize a compact, calm RTL workbench: cool slate palettes, smaller header, no dotted backdrop, reduced motion by default (preferences remain available), scrollable symbol/builder tabs and responsive diagnostics. Guard malformed persisted input mode and oversized saves. Add bilingual compact-window and recovery tests. No change to the standalone RTL translator or curriculum engines. Exact UI evidence and full package/upgrade verification required before release; do not claim independent physical display acceptance.
+
 # Stable full regression checkpoint — 2026-11-27
 
 Parent #26 Windows 45910546581: 1517 passed, one failure in the old ZIP fixture (Windows zipfile normalizes backslash), 13614.84s. Ubuntu 1518 passed. Child #38 already has corrected raw ZIP fixture and passing 84 focused contracts on each OS plus successful installer. Beta #43 exact-head benchmark 45923174371: same 17 tests passed baseline vs cleanup, Ubuntu 71.63s -> 5.56s, Windows 137.64s -> 8.01s; root/child/timer destruction test passed on both. Port only the tested fixture lifecycle edits to Stable, preserve all old assertions and add destruction regression. Enable full exact-head unfiltered Windows/Ubuntu regression on #38 with pinned Windows environment and actual visual capture; preflight fixed ZIP and destruction before full suite. No product or translator source changed; not a release approval. All latest exact-head checks still required; prior artifact remains development evidence only.
@@ -505,3 +509,19 @@ Internal #26 Windows diagnostic switches only its own PR builds to Python 3.14.1
 
 ## Exact-head regression and upstream security checkpoint — 2026-11-26
 Previous full regression run 45851712083: Ubuntu 1,490 passed / 1 failed because the old update fixture omitted explicit GitHub `prerelease` metadata; product release-channel code correctly fails closed. Fixture fixed only (commit 697b13e2c01e9ff1cc0711a45581ba18f54c116d). Fresh full regression 45862218582 and Windows installer 45862218587 are queued; do not call the old run a pass. Current candidate still has OpenSSL 3.5.9 and PySide6 6.12.0; official OpenSSL 3.5.10 is scheduled 1 Dec, and PySide6 6.12.1 is still being prepared as of 26 Nov despite Qt 6.12.1 itself being available. Qt6Core and Qt6Network are present in the verified candidate binary set. Security gate details and official advisories are in docs/REDISTRIBUTION_PREFLIGHT.md. No DLL mixing, unsupported replacement, publication or Stable approval.
+
+## Classroom delivery checkpoint — issue #102
+
+Stable classroom work starts from `127007ac907b3d50cb4756c9480130223802e310`, which contains the corrected Persian credit. The default workspace now makes file input, examples, conversion and export the primary controls. Learning Center remains available under Help and via Ctrl+K. Empty editor guidance and file filters follow the selected language. [The Persian demo guide](CLASSROOM_DEMO_FA.md) covers three bundled examples, file round-trip, diagnostics and the standalone translator. The old draft installer was rejected and remains superseded. The new build must pass exact Windows checks and independent Windows and redistribution acceptance before publication.
+
+## Classroom visual redesign
+
+The new RTL Workbench includes a redesigned bilingual shell, shared dark/light/night visual identity, translation path, program launch from a valid conversion, direct output copy, and full-screen presentation with code zoom. File reads are bounded during I/O, saves and exports commit atomically, and editor synchronization indexes source lines once per successful conversion. Windows review builds use the existing exact native TLS and notice pipeline. The standalone translator stays byte-identical.
+
+## Native TLS Setup replacement
+
+Windows run 46222467018 reproduced seven obsolete OpenSSL and Python SSL files remaining after exact Stable Setup replacement from the earlier OpenSSL candidate. The native-TLS installer now removes these explicit app-private paths. The build enables removal only for a verified pruned payload. Exact replacement verification is pending for the corrected Setup.
+
+## Classroom layout at compact window sizes
+
+Recompute the Workbench editor toolbar height after applying the active theme and icons. The previous startup measurement could clip undo, reference and zoom controls. The regression exercises the five editor controls at 1024×720 in English and Persian across the three themes.
