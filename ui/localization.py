@@ -28,6 +28,7 @@ EXACT = {
     "Schematic export dimensions too large.":"ابعاد خروجی شماتیک بیش از حد بزرگ است.",
     "Cannot create SVG file.":"ساخت فایل SVG ممکن نیست.",
     "Input file too large":"فایل ورودی بیش از حد بزرگ است.",
+    "Document file too large":"حجم فایل بیش از حد مجاز است.",
 }
 PREFIX = {
     "Duplicate or reserved label: ":"برچسب تکراری یا رزروشده: ",
