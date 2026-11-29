@@ -1,0 +1,117 @@
+name: Build patched Qt bindings from retained Windows prefix
+on:
+  push:
+    branches: [release/qt-source-runtime]
+    paths: ['scripts/qt-windows-prefix-input.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bindings:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/release/qt-source-runtime'
+    runs-on: windows-2022
+    timeout-minutes: 85
+    env:
+      QT_BUILD_RUN: '46221633427'
+      WORKBENCH_SOURCE: d4488635b662048b51b74ec721f48e3f418d76b6
+      LIBCLANG_ARCHIVE: libclang-release_22.1.8-based-windows-vs2022_64.7z
+      LIBCLANG_SHA256: 8e977c6aca11ec2309d9a075693dca87541fe10f0d276dd444a1db74b7d000f9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.WORKBENCH_SOURCE }}
+          path: workbench
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Read the independently verified Qt artifact pin
+        id: verified-prefix
+        shell: pwsh
+        run: |
+          $pin = Get-Content -Raw -LiteralPath scripts/qt-windows-prefix-input.json | ConvertFrom-Json
+          if ($pin.artifact_id -notmatch '^\d+$' -or $pin.prefix_sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid exact artifact input' }
+          "artifact_id=$($pin.artifact_id)" >> $env:GITHUB_OUTPUT
+          "EXPECTED_PREFIX_HASH=$($pin.prefix_sha256)" >> $env:GITHUB_ENV
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.QT_BUILD_RUN }}
+          artifact-ids: ${{ steps.verified-prefix.outputs.artifact_id }}
+          github-token: ${{ github.token }}
+          path: qt-evidence
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.QT_BUILD_RUN }}
+          artifact-ids: '15294356327'
+          github-token: ${{ github.token }}
+          path: upstream
+      - name: Reuse the hash-pinned Qt prefix and verified binding source
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'mano-qt-runtime'
+          $archives = Join-Path $root 'archives'
+          $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          New-Item -ItemType Directory -Force -Path evidence, $archives | Out-Null
+          $prefix = Get-Item -LiteralPath qt-evidence/qt-6.12.1-windows-x64-prefix.7z
+          if ((Get-FileHash -LiteralPath $prefix.FullName).Hash.ToLowerInvariant() -cne $env:EXPECTED_PREFIX_HASH) { throw 'Qt prefix checksum mismatch' }
+          & $seven x -y "-o$root" $prefix.FullName
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $root 'prefix/bin/qtpaths.exe'))) { throw 'Invalid Qt prefix archive' }
+          Copy-Item upstream/sources/archives/*.tar.xz $archives/
+          python scripts/acquire_qt_runtime_sources.py $root evidence/upstream-sources.json --verify-only
+          if ($LASTEXITCODE -ne 0) { throw 'Upstream source verification failed' }
+
+          "MANO_QT_ROOT=$root" >> $env:GITHUB_ENV
+          "QT_PREFIX_SHA256=$env:EXPECTED_PREFIX_HASH" | Set-Content -Encoding ascii evidence/qt-prefix.sha256
+      - name: Download verified Qt project libclang for MSVC
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $root = $env:MANO_QT_ROOT
+          $archive = Join-Path $root $env:LIBCLANG_ARCHIVE
+          $url = "https://download.qt.io/development_releases/prebuilt/libclang/$env:LIBCLANG_ARCHIVE"
+          curl.exe --fail --silent --show-error --location --retry 2 --max-time 780 $url --output $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+          if ((Get-FileHash -LiteralPath $archive).Hash.ToLowerInvariant() -cne $env:LIBCLANG_SHA256) { throw 'libclang checksum mismatch' }
+          $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          & $seven x -y "-o$root" $archive
+          $clang = Join-Path $root 'libclang'
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $clang 'bin/libclang.dll'))) { throw 'Invalid libclang archive' }
+          "LLVM_INSTALL_DIR=$clang" >> $env:GITHUB_ENV
+          "$env:LIBCLANG_SHA256  $env:LIBCLANG_ARCHIVE" | Set-Content -Encoding ascii evidence/libclang.sha256
+      - name: Build and install matching Python bindings
+        shell: cmd
+        timeout-minutes: 55
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set "PATH=%LLVM_INSTALL_DIR%\bin;%MANO_QT_ROOT%\prefix\bin;%PATH%"
+          cd /d "%MANO_QT_ROOT%\pyside-setup-everywhere-src-6.12.0"
+          python -m pip install -r requirements.txt > "%GITHUB_WORKSPACE%\evidence\pyside-dependencies.log" 2>&1
+          if errorlevel 1 exit /b 1
+          python setup.py install --ignore-git --make-spec=ninja --jobs=4 --no-qt-tools --qtpaths="%MANO_QT_ROOT%\prefix\bin\qtpaths.exe" --module-subset=Core,Gui,Widgets,Svg,Network,Test > "%GITHUB_WORKSPACE%\evidence\pyside-build.log" 2>&1
+          if errorlevel 1 exit /b 1
+      - name: Validate the Workbench with the rebuilt runtime
+        working-directory: workbench
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $env:PATH = "$(Join-Path $env:MANO_QT_ROOT 'prefix/bin');$env:PATH"
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          python -c "from PySide6.QtCore import qVersion; assert qVersion() == '6.12.1', qVersion(); from PySide6.QtSvg import QSvgRenderer; from PySide6.QtNetwork import QNetworkAccessManager; print(qVersion())"
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected loaded Qt runtime' }
+          python -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Test dependency installation failed' }
+          python -m pytest -q tests/test_workspace.py tests/test_translator_isolation.py tests/test_release_channel.py --junitxml=../evidence/workbench-regression.xml
+          if ($LASTEXITCODE -ne 0) { throw 'Workbench test failed on source runtime' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qt-6.12.1-windows-matching-bindings-review
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
