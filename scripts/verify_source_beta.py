@@ -181,7 +181,7 @@ def main():
                 and summary["skipped"] == 0 and summary["public_release_approved"] is False,
                 "Beta full regression summary mismatch")
     release = metadata(f"releases/{DRAFT_ID}")
-    require(release["draft"] is True, "Refusing to verify a public Beta release")
+    require(release["draft"] is True and release["prerelease"] is True, "Refusing to verify a public or non-prerelease Beta release")
     source_asset = next((a for a in release["assets"] if a["name"] == SOURCE_BUNDLE_NAME), None)
     require(source_asset and source_asset["digest"] == "sha256:" + SOURCE_BUNDLE_SHA,
             "Pinned corresponding-source bundle is not staged on Beta draft")
