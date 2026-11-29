@@ -14,6 +14,8 @@ def read_document(path):
 
 def save_document(path, text):
     data = text.encode("utf-8")
+    if len(data) > MAX_INPUT_BYTES:
+        raise ValueError("Input file too large")
     output = QSaveFile(str(path))
     if not output.open(QIODevice.OpenModeFlag.WriteOnly):
         raise OSError(output.errorString())

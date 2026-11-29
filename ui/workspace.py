@@ -81,12 +81,12 @@ class Workspace(QMainWindow):
         self.labels = []
         self.icon_buttons = []
         self.setWindowTitle("Mano Studio")
-        self.resize(1320, 840)
+        self.resize(1200, 800)
         root = GlassRoot(self.theme, settings.value("glass_enabled", True, type=bool))
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(22, 14, 22, 12)
-        layout.setSpacing(12)
+        layout.setContentsMargins(14, 10, 14, 8)
+        layout.setSpacing(8)
 
         header_frame = QFrame()
         header_frame.setObjectName("studioHeader")
@@ -119,10 +119,10 @@ class Workspace(QMainWindow):
         hero = QFrame()
         hero.setObjectName("studioHero")
         banner = QHBoxLayout(hero)
-        banner.setContentsMargins(20, 14, 20, 14)
-        banner.setSpacing(20)
+        banner.setContentsMargins(12, 6, 12, 6)
+        banner.setSpacing(12)
         heading = QVBoxLayout()
-        heading.setSpacing(3)
+        heading.setSpacing(0)
         heading.addWidget(self.label("Morris Mano Basic Computer", "studioContext"))
         heading.addWidget(self.label("RTL Workbench", "studioTitle"))
         banner.addLayout(heading, 1)
@@ -178,7 +178,12 @@ class Workspace(QMainWindow):
         layout.addWidget(toolbar_frame)
         split = QSplitter(Qt.Orientation.Vertical)
         self.workspace_split = split
+        split.setChildrenCollapsible(False)
+        split.setHandleWidth(7)
         editors = QSplitter(Qt.Orientation.Horizontal)
+        editors.setChildrenCollapsible(False)
+        editors.setHandleWidth(7)
+        self.editor_split = editors
         self.editor, self.output = code_editor(), code_editor(True)
         self.code_size = 12
         self.copy_button = self.button("Copy", self.copy_output)
@@ -190,7 +195,7 @@ class Workspace(QMainWindow):
             pane.setObjectName("editorPanel")
             pane.setProperty("workspacePane", True)
             box = QVBoxLayout(pane)
-            box.setContentsMargins(12, 9, 12, 10)
+            box.setContentsMargins(9, 7, 9, 8)
             box.setSpacing(5)
             heading = QHBoxLayout()
             title_label=QLabel(self.t(title))
@@ -243,9 +248,17 @@ class Workspace(QMainWindow):
         row.addWidget(self.button("Larger code", lambda: self.zoom_code(1)))
         row.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.tabs.addTab(page, self.t("Editor"))
-        self.tabs.addTab(self.pad(), self.t("Symbol pad"))
-        self.tabs.addTab(self.builder(), self.t("Builder"))
-        self.tabs.setCurrentIndex(max(0, min(2, int(settings.value("input_mode", 0)))))
+        for page, title in ((self.pad(), "Symbol pad"), (self.builder(), "Builder")):
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setWidget(page)
+            self.tabs.addTab(scroll, self.t(title))
+        try:
+            input_mode = int(settings.value("input_mode", 0))
+        except (ValueError, TypeError):
+            input_mode = 0
+        self.tabs.setCurrentIndex(max(0, min(2, input_mode)))
         self.tabs.currentChanged.connect(self.input_mode_changed)
         split.addWidget(self.tabs)
         diagnostics = QWidget()
@@ -253,6 +266,8 @@ class Workspace(QMainWindow):
         dl = QVBoxLayout(diagnostics)
         dl.addWidget(self.label("Diagnostics", "section"))
         self.table = QTableWidget(0, 4)
+        self.table.setWordWrap(True)
+        self.table.setAlternatingRowColors(True)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
@@ -295,6 +310,8 @@ class Workspace(QMainWindow):
         geometry = settings.value("geometry")
         if geometry:
             self.restoreGeometry(geometry)
+        self.editor.setFocus()
+        QTimer.singleShot(0, self.refresh_tool_space)
 
     def source_lines(self):
         return self.output_lines
@@ -349,13 +366,25 @@ class Workspace(QMainWindow):
 
     def input_mode_changed(self, index):
         self.settings.setValue("input_mode", index)
-        total = max(self.workspace_split.height(), 520)
-        diagnostic = 145 if not self.diagnostics_panel.isHidden() else 0
-        tools = self.tabs.tabBar().sizeHint().height() + self.tabs.widget(0).sizeHint().height()
-        if index != 0:
-            tools = 260
-        self.tabs.setMaximumHeight(tools if index == 0 else 360)
-        self.workspace_split.setSizes([max(180, total-tools-diagnostic), tools, diagnostic])
+        self.refresh_tool_space()
+
+    def refresh_tool_space(self):
+        index = self.tabs.currentIndex()
+        total = max(self.workspace_split.height(), 320)
+        diagnostic = min(170, max(100, total // 4)) if not self.diagnostics_panel.isHidden() else 0
+        bar = self.tabs.tabBar().sizeHint().height()
+        if index == 0:
+            tools = bar + self.tabs.widget(0).sizeHint().height() + 8
+        else:
+            page = self.tabs.widget(index).widget()
+            tools = min(bar + page.sizeHint().height() + 10, max(bar + 80, total // 2))
+        self.tabs.setMaximumHeight(tools)
+        self.workspace_split.setSizes([max(120, total-tools-diagnostic), tools, diagnostic])
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "diagnostics_panel") and hasattr(self, "tabs"):
+            self.refresh_tool_space()
 
     def toggle_presentation(self):
         presenting = not self.isFullScreen()
@@ -595,7 +624,10 @@ class Workspace(QMainWindow):
         self.update_output_state()
         self.table.setRowCount(0)
         self.editor.mark_errors(())
+        had_diagnostics = not self.diagnostics_panel.isHidden()
         self.diagnostics_panel.hide()
+        if had_diagnostics:
+            self.refresh_tool_space()
         self.statusBar().showMessage(self.t("Input changed — translate again"))
 
     def run_translation(self):
@@ -667,9 +699,10 @@ class Workspace(QMainWindow):
     def render_errors(self):
         errors = self.result.diagnostics if self.result else ()
         self.table.setRowCount(len(errors))
+        changed = self.diagnostics_panel.isHidden() == bool(errors)
         self.diagnostics_panel.setVisible(bool(errors))
-        if errors:
-            self.input_mode_changed(self.tabs.currentIndex())
+        if changed:
+            self.refresh_tool_space()
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
@@ -732,9 +765,9 @@ class Workspace(QMainWindow):
     def apply_appearance(self):
         enabled = self.settings.value("glass_enabled", True, type=bool)
         apply_theme(QApplication.instance(), self.theme, enabled)
-        set_reduced_motion(QApplication.instance(), self.settings.value("reduced_motion", False, type=bool))
+        set_reduced_motion(QApplication.instance(), self.settings.value("reduced_motion", True, type=bool))
         bg, panel, raised, fg, muted, accent, border = PALETTES[self.theme]
-        self.brand_mark.set_appearance(self.theme,enabled,self.settings.value("reduced_motion",False,type=bool))
+        self.brand_mark.set_appearance(self.theme,enabled,self.settings.value("reduced_motion",True,type=bool))
         self.setWindowIcon(brand_icon(self.theme,enabled))
         for button,name in self.icon_buttons:
             color = ("#ffffff" if self.theme=="light" else bg) if button.objectName()=="primary" else fg
@@ -829,7 +862,7 @@ class Workspace(QMainWindow):
     def write_document(self, path):
         try:
             save_document(path, self.editor.toPlainText())
-        except (OSError, UnicodeError) as exc:
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return False
         self.path = path
@@ -868,7 +901,7 @@ class Workspace(QMainWindow):
                 raise OSError(self.t("Input and output must be different files"))
             output=self.output.toPlainText()
             save_document(path, output + ("\n" if output else ""))
-        except (OSError, UnicodeError) as exc:
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
         self.statusBar().showMessage(self.t("Output exported"))

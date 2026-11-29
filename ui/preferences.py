@@ -32,7 +32,7 @@ class Preferences(QDialog):
         layout.addWidget(title)
         for key, en, fa, default in [
             ("glass_enabled", "Glass effects", "جلوه‌های شیشه‌ای", True),
-            ("reduced_motion", "Reduce motion", "کاهش حرکت و انیمیشن", False),
+            ("reduced_motion", "Reduce motion", "کاهش حرکت و انیمیشن", True),
             ("lab_motion", "Animate lab signals", "انیمیشن سیگنال‌های آزمایشگاه", True),
         ]:
             toggle = QCheckBox(self.text(en, fa))
