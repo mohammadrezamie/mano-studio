@@ -10,15 +10,15 @@ from zipfile import ZipFile
 
 import verify_source_stable as common
 
-SOURCE = "59dcaff586c2e459de0b5c0ec3f210b3014a83c9"
+SOURCE = "9a76f5ad419eb72994d8fa58d53039f67506ce2f"
 VERSION = "1.1.0-beta.2"
-RUN = 46245722588
-JOB = 141292294384
-WORKFLOW = "bd60462f03f1172fadeb7ed7d8b2db6a99a6ed14"
-PACKAGE = (15303704103, "762d63644fb86ee199e47e8f343e7c6fd1a8e6d4fc12397b656cab5409cf17f8")
-EVIDENCE = (15304071250, "9e9afd9ee6cdd2b01db5c1b97bbb51a3118364c48e0b6eb9444d8f01afb39eda")
-FULL_REGRESSION_RUN = 46242426978
-FULL_REGRESSION = (15302413082, "7b56ffe9e9a92ae3eb6b1131c6b9092d66a7688e5c03022945d892626b0e9116")
+RUN = 46260948717
+JOB = 141340261815
+WORKFLOW = "46080a92f0e7f04c0eeb20905fcae0402fcb881e"
+PACKAGE = (15309733884, "04e5d55dc8fdde9e06189814cfbe056945e0f77295016b6478fae751a2dc13fc")
+EVIDENCE = (15309863316, "000942a709f59742b8c4b5d176c62e28c0e50028ed233d5030f139a8b30824a5")
+FULL_REGRESSION_RUN = 46261183887
+FULL_REGRESSION = (15309709056, "337490debe4ce3ef79ff644747afeb374d22d79719306a7bf332fc7aca8d5a01")
 DRAFT_ID = 460607136
 SOURCE_BUNDLE_NAME = "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-REVIEW-ONLY.zip"
 SOURCE_BUNDLE_SHA = "04c2204621380d2eb97be909dd50267251ef50e53b3a3d692f66de0ac5b4b55f"
@@ -208,7 +208,7 @@ def main():
             require(len(summary_name) == 1, "Missing reconciled Beta full-suite summary")
             summary = json.loads(regression_artifact.read(summary_name[0]))
         require(summary["source_sha"] == SOURCE and summary["qt_runtime"] == "6.12.1"
-                and summary["tests"] == 2246 and summary["shards"] == 8
+                and summary["tests"] == 2252 and summary["shards"] == 8
                 and summary["skipped"] == 0 and summary["public_release_approved"] is False,
                 "Beta full regression summary mismatch")
     output = Path("verified-beta")
@@ -223,7 +223,7 @@ def main():
         "core_source_blobs": source_blobs, "visual_evidence": visual,
         "installed_inventory": installed_inventory, "installer_cleanup": cleanup,
         "native_update_probe": update_probe,
-        "full_regression_run": FULL_REGRESSION_RUN, "full_regression_tests": 2246,
+        "full_regression_run": FULL_REGRESSION_RUN, "full_regression_tests": 2252,
         "full_regression_shards": 8, "source_bundle_sha256": SOURCE_BUNDLE_SHA,
         "public_release_approved": False,
         "redistribution_approved": False,
