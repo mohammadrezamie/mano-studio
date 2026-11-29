@@ -240,7 +240,7 @@ jobs:
             python installer/collect_notices.py dist/ManoStudio/third-party-notices
             if ($LASTEXITCODE -ne 0) { throw 'Runtime notice inventory failed' }
           } finally { Pop-Location }
-          python ../scripts/collect_python_runtime_licenses.py dist/ManoStudio/third-party-notices
+          python scripts/collect_python_runtime_licenses.py app/dist/ManoStudio/third-party-notices
           if ($LASTEXITCODE -ne 0) { throw 'Pinned Python/libffi license verification failed' }
       - name: Package the exact verified frozen payload
         working-directory: app
