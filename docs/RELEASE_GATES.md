@@ -1,5 +1,7 @@
 # Public release gates
 
+**Latest override (2026-11-29):** the host-DLL-pruned build succeeded in both channels, but the strict upgrade checks found leftover host DLLs. The new generated cleanup and the Beta WinHTTP restoration in PR #125 must pass exact build and upgrade verification before any publication. Earlier checkmarks are historical evidence only. See the latest `docs/STATUS.md` checkpoint.
+
 This document is the release-control checklist for Mano Studio. A green build is necessary but is not, by itself, authorization to publish. Stable and Beta are evaluated independently.
 
 ## Track A — Stable 1.0.0
