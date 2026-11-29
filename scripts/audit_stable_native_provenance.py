@@ -107,6 +107,10 @@ def main():
             category = classify(name, [(Path(m["path"]), m["origin"]) for m in matches])
             record = {"payload_path": member, "sha256": expected, "category": category, "exact_matches": matches, "same_name_candidates": named_candidates}
             if not matches:
+                extracted = out / "unmatched" / f"{len(unknown):03d}-{name}"
+                extracted.parent.mkdir(parents=True, exist_ok=True)
+                extracted.write_bytes(blob)
+                record["extracted_path"] = extracted.as_posix()
                 unknown.append(record)
             if name.lower().startswith("api-ms-win-"):
                 api_set.append(record)
@@ -118,6 +122,38 @@ def main():
         expected_python_license = audit["python_license"]["sha256"]
         if python_license_hash != expected_python_license:
             raise ValueError("CPython license hash mismatch")
+    signatures = {}
+    if unknown:
+        inputs = [{"payload_path": item["payload_path"], "path": item["extracted_path"]} for item in unknown]
+        input_path = out / "signature-input.json"
+        input_path.write_text(json.dumps(inputs, indent=2), encoding="utf-8")
+        ps_path = out / "inspect-signatures.ps1"
+        ps_path.write_text(r"""
+param([string]$ManifestPath)
+$items = Get-Content -Raw -LiteralPath $ManifestPath | ConvertFrom-Json
+$results = foreach ($item in $items) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $item.path
+    $version = (Get-Item -LiteralPath $item.path).VersionInfo
+    [pscustomobject]@{
+        payload_path = $item.payload_path
+        status = $signature.Status.ToString()
+        signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { $null }
+        issuer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Issuer } else { $null }
+        thumbprint = if ($signature.SignerCertificate) { $signature.SignerCertificate.Thumbprint } else { $null }
+        company_name = $version.CompanyName
+        product_name = $version.ProductName
+        file_description = $version.FileDescription
+        file_version = $version.FileVersion
+        original_filename = $version.OriginalFilename
+    }
+}
+ConvertTo-Json -InputObject @($results) -Depth 5 -Compress
+""", encoding="utf-8")
+        raw = subprocess.check_output(["pwsh", "-NoProfile", "-File", str(ps_path), "-ManifestPath", str(input_path)], text=True)
+        parsed = json.loads(raw)
+        signatures = {item["payload_path"]: item for item in parsed}
+        for item in unknown:
+            item["authenticode"] = signatures.get(item["payload_path"])
     result = {
         "kind": "non-Qt native binary provenance",
         "source_sha": stable.SOURCE,
@@ -128,7 +164,7 @@ def main():
         "api_set_contract_count": len(api_set),
         "api_set_contracts": api_set,
         "classifications": report,
-        "unmatched_native_files": unknown,
+        "unmatched_native_files": unknown,\n        "authenticode_review_count": len(signatures),
         "all_native_files_have_exact_origin": not unknown,
         "source_license_review": "pending Microsoft VC/UCRT redist terms and Python/libffi notices",
         "redistribution_approved": False,
