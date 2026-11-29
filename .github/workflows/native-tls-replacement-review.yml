@@ -20,19 +20,19 @@ jobs:
             previous-artifact: '15221272367'
             previous-setup-hash: 3525135132eaabe6039e3c543911ac6429e71e453b53792968e91fb1a142ef9c
             previous-app-hash: a552447bc7a78ad20be50e52562c49640eebe8507a6f6a1b32e93ab473b069d7
-            current-run: '46192154445'
-            current-artifact: '15282396123'
-            current-setup-hash: cddd38ef8599201d8635bb1addfb2a048b5b3ec35a79cbf1db78e223d8a61f15
-            current-app-hash: f2ef7fc2c800112dc2c85422577063d548c09b8d7d599d5b99f7ed9b065bcebb
+            current-run: '46222594138'
+            current-artifact: '15293649238'
+            current-setup-hash: f2ee29fc45e1991b757cc657ab59dda5afb9eefa8695a066ed88d7ace655a35a
+            current-app-hash: 57c8b67554dc5a23f8e1ba3b2e60a2533e2450160e710a82ce16547e24252c41
           - channel: beta
             filename: ManoStudio-Setup-v1.1.0-beta.1-x64.exe
             previous-artifact: '15220751219'
             previous-setup-hash: 8fcd72cc280892de6c76c76d555ab4c6601b9e9753cb13157ca0c01ee127a0bc
-            previous-app-hash: ''
-            current-run: '46197057885'
-            current-artifact: '15284237199'
-            current-setup-hash: 3e77c88bc2fd2ea0e23b16d0a6c0080feab40862eeb7eaecdb5334ae5e1bc543
-            current-app-hash: 960ab9a8f07ffde1bf0dc08b40f22a736801a76dcc910100fd51fe6ebb67c8d9
+            previous-app-hash: aeb6b200eb4e7b569acecf896fd577cbf9d8a4ba5a0ae99abf252dc1fb6bb9c3
+            current-run: '46222593761'
+            current-artifact: '15294706525'
+            current-setup-hash: 8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793
+            current-app-hash: 5c9e7523ebcf522d749fb37b9c1be838e4372ee93409423dad0369c67bb5373a
     if: github.repository == 'mohammadrezamie/mano-studio'
     runs-on: windows-latest
     timeout-minutes: 12
