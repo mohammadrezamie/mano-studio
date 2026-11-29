@@ -33,12 +33,18 @@ jobs:
           python-version: '3.12'
       - name: Install pinned audit tool
         run: python -m pip install --disable-pip-version-check pip-audit==2.9.0
+      - name: Fetch the shared exact Windows dependency constraints for Beta
+        if: matrix.track == 'beta'
+        run: |
+          git fetch --no-tags origin 69d39a478513b69fe444276653876ba88619b14d
+          git show 69d39a478513b69fe444276653876ba88619b14d:installer/windows-candidate-constraints.txt > installer/windows-candidate-constraints.txt
       - name: Install exact constrained runtime, development and build dependencies
         run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt -r requirements-dev.txt -r requirements-build.txt -c installer/windows-candidate-constraints.txt
       - name: Audit the installed constrained dependency set
         run: |
-          python -m pip_audit --strict --format json --output security-audit.json
+          python -m pip_audit --strict -f json > security-audit.json
+          python -m json.tool security-audit.json > /dev/null
       - name: Record audited source and tool versions
         if: always()
         run: |
