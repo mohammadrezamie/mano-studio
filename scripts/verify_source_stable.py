@@ -111,6 +111,9 @@ def main():
             require(evidence.read(name).decode("utf-8-sig").strip() == "PASS", "Smoke missing: " + name)
         installed = read_json(evidence, "mano-installed-payload.json")
         require(installed["result"] == "PASS", "Installed payload mismatch")
+        host_pruned = read_json(evidence, "pruned-windows-host-dlls.json")
+        require(host_pruned["target"] == "Windows 10/11 x64" and host_pruned["removed_count"] >= 40
+                and not host_pruned["remaining"], "Windows host-provided API-set/UCRT pruning evidence missing")
         visual = verify_visual_evidence(evidence, SOURCE, "1.0.0")
         regression = ElementTree.fromstring(evidence.read("full-regression.xml"))
         suites = [regression] if regression.tag == "testsuite" else list(regression.findall("testsuite"))
@@ -129,8 +132,8 @@ def main():
             require(payload.testzip() is None, "Invalid Portable ZIP")
             members = payload.namelist()
             require(len(set(n.casefold() for n in members)) == len(members), "Duplicate portable paths")
-            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll")
-            require(not any(PurePosixPath(n).name.lower().startswith(forbidden) for n in members), "Unexpected TLS payload")
+            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "api-ms-win-", "ucrtbase.dll")
+            require(not any(PurePosixPath(n).name.lower().startswith(forbidden) for n in members), "Unexpected TLS or Windows host DLL payload")
             notices = read_json(evidence, "source-notices.json")
             require(notices["review_complete"] is False and notices["notices"], "Missing source notices")
             for record in notices["notices"]:
