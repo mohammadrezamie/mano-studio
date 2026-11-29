@@ -11,8 +11,10 @@ from zipfile import ZipFile
 
 REPOSITORY = "mohammadrezamie/mano-studio"
 API = f"repos/{REPOSITORY}"
-DRAFTS = {"stable": (460598745, "1.0.0"), "beta": (460607136, "1.1.0-beta.1")}
-PREFIX = "TLS-UPGRADE-REVIEW-ONLY"
+DRAFTS = {
+    "stable": (460598745, "1.0.0", "WORKBENCH-COMPACT-REVIEW-ONLY"),
+    "beta": (460607136, "1.1.0-beta.1", "TLS-UPGRADE-REVIEW-ONLY"),
+}
 
 
 def gh_api(path, *options):
@@ -66,7 +68,7 @@ def verify_replacement(args, setup_hash, application_hash):
             )), "Replacement review does not match the candidate")
 
 
-def reviewed_files(args, setup, portable):
+def reviewed_files(args, setup, portable, prefix):
     run = metadata(f"{API}/actions/runs/{args.run}")
     require(run["conclusion"] == "success" and run["head_sha"] == args.source,
             "Build run did not complete successfully for the expected source")
@@ -92,12 +94,12 @@ def reviewed_files(args, setup, portable):
             actual = digest(content)
             checksum = archive.read(name + ".sha256").decode("utf-8-sig").split()[0]
             require(actual == checksum, f"Digest mismatch: {name}")
-            staged_name = f"{PREFIX}-{name}"
+            staged_name = f"{prefix}-{name}"
             files[staged_name] = content
             files[staged_name + ".sha256"] = f"{actual}  {staged_name}\n".encode()
-        setup_bytes = files[f"{PREFIX}-{setup}"]
+        setup_bytes = files[f"{prefix}-{setup}"]
         require(setup_bytes.startswith(b"MZ"), "Expected a Windows Setup PE")
-        with ZipFile(io.BytesIO(files[f"{PREFIX}-{portable}"])) as payload:
+        with ZipFile(io.BytesIO(files[f"{prefix}-{portable}"])) as payload:
             require(payload.testzip() is None, "Portable failed ZIP validation")
             removed = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "opengl32sw.dll")
             require(not any(PurePosixPath(name).name.lower().startswith(removed)
@@ -119,10 +121,10 @@ def main():
     parser.add_argument("replacement_sha256")
     parser.add_argument("--attest-dir", type=Path)
     args = parser.parse_args()
-    release_id, version = DRAFTS[args.track]
+    release_id, version, prefix = DRAFTS[args.track]
     setup = f"ManoStudio-Setup-v{version}-x64.exe"
     portable = f"ManoStudio-v{version}-Windows-x64.zip"
-    files = reviewed_files(args, setup, portable)
+    files = reviewed_files(args, setup, portable, prefix)
     is_beta = args.track == "beta"
     if args.attest_dir is not None:
         # This read-only job follows the successful stage job and independently
@@ -130,7 +132,7 @@ def main():
         args.attest_dir.mkdir(exist_ok=False)
         subjects = {}
         for original in (setup, portable):
-            name = f"{PREFIX}-{original}"
+            name = f"{prefix}-{original}"
             content = files[name]
             actual = "sha256:" + digest(content)
             (args.attest_dir / original).write_bytes(content)

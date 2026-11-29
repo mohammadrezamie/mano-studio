@@ -18,19 +18,19 @@ jobs:
       matrix:
         include: &candidates
           - track: stable
-            run: '46222594138'
-            artifact: '15293649238'
-            source: bf82e993c3d84dc40a395634541c3cda81ce7258
-            outer: 1eb658376287819a8a51c46cad0cb5b8b440b22392a20f438506989c2c9e9c8c
-            replacement: '15294394484'
-            replacement-outer: 1fbd06d4f5808ec07d3a3c163171d0d0a8b58bf1e389141b5f54bf7de450f04d
+            run: '46224121343'
+            artifact: '15294948660'
+            source: f084554b1353304f6ccfcdbdf375df5732c56c25
+            outer: ab88e803777c80e59aed8999e9ea122398884b0664578bfe54db6ed7590e2c7a
+            replacement: '15295640679'
+            replacement-outer: ca35860b5b887f1fe57f0f8f1aec98e7f6dc1cfcc3b93ff7564d053f03ad85bf
           - track: beta
             run: '46222593761'
             artifact: '15294706525'
             source: 0c84a445f2f7450feb8856cc58a0370333ff8734
             outer: fae11de03ab1766481cafffbfff5aae5e17cb3e07f9c59c13e103d8c3d120491
-            replacement: '15293519688'
-            replacement-outer: 4a384114d833f53e94aa517f7599b00f8226dd8484fdc91a7d31dd48d3576ad8
+            replacement: '15294849468'
+            replacement-outer: 1f7181fd9d4383c25cbf9257cab52625d51bf05015709bc491e5218461ef7b99
     concurrency:
       group: release-draft-${{ matrix.track }}
       cancel-in-progress: false
@@ -46,7 +46,7 @@ jobs:
           ARTIFACT_ID: ${{ matrix.artifact }}
           SOURCE: ${{ matrix.source }}
           OUTER_SHA: ${{ matrix.outer }}
-          REPLACEMENT_RUN: '46222882143'
+          REPLACEMENT_RUN: '46224517032'
           REPLACEMENT_ARTIFACT: ${{ matrix.replacement }}
           REPLACEMENT_SHA: ${{ matrix.replacement-outer }}
         run: >-
@@ -78,7 +78,7 @@ jobs:
           ARTIFACT_ID: ${{ matrix.artifact }}
           SOURCE: ${{ matrix.source }}
           OUTER_SHA: ${{ matrix.outer }}
-          REPLACEMENT_RUN: '46222882143'
+          REPLACEMENT_RUN: '46224517032'
           REPLACEMENT_ARTIFACT: ${{ matrix.replacement }}
           REPLACEMENT_SHA: ${{ matrix.replacement-outer }}
         run: >-
