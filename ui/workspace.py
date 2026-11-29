@@ -305,7 +305,6 @@ class Workspace(QMainWindow):
             shortcut.activated.connect(handler)
             self.file_shortcuts.append(shortcut)
         self.relabel()
-        self.input_mode_changed(self.tabs.currentIndex())
         self.offline_label = self.label("Offline", "muted")
         self.statusBar().addPermanentWidget(self.offline_label)
         from ui.update_notice import UpdateNotice
@@ -754,6 +753,7 @@ class Workspace(QMainWindow):
         self.centralWidget().enabled = enabled
         self.centralWidget().snap()
         self.centralWidget().update()
+        self.input_mode_changed(self.tabs.currentIndex())
 
     def start_product_tour(self):
         from ui.product_tour import ProductTour

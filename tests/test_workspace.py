@@ -2155,3 +2155,19 @@ def test_workbench_failed_save_keeps_the_open_document(workspace, tmp_path, monk
     assert workspace.editor.document().isModified()
     assert source.read_text(encoding="utf-8") == "AC ← 0"
     assert len(warnings) == 1
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_workbench_editor_controls_fit_the_styled_tools_panel(workspace, app, language):
+    from PySide6.QtWidgets import QPushButton
+
+    workspace.languages.setCurrentIndex(workspace.languages.findData(language))
+    workspace.resize(1024, 720)
+    workspace.show()
+    for theme in (workspace.theme, "light", "dark", "night"):
+        workspace.themes.setCurrentIndex(workspace.themes.findData(theme))
+        app.processEvents()
+        page = workspace.tabs.widget(0)
+        controls = page.findChildren(QPushButton)
+        assert len(controls) == 5
+        assert all(page.rect().contains(button.geometry()) for button in controls)
