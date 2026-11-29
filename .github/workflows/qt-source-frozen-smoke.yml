@@ -1,4 +1,4 @@
-name: Freeze latest Beta with a verified source-built Qt runtime
+name: Freeze latest Stable and Beta with a verified source-built Qt runtime
 on:
   push:
     branches: [release/qt-source-runtime]
@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - track: stable
-            source: f084554b1353304f6ccfcdbdf375df5732c56c25
+            source: 194169c81eb0b99f577af96e41fd2d8e9b965912
           - track: beta
             source: e434471c37753da53e182b61c126e36e5e3f9886
     steps:
