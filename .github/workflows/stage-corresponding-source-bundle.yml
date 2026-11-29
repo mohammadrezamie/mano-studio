@@ -1,0 +1,35 @@
+name: Stage corresponding-source bundle on Stable and Beta drafts
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['scripts/stage_corresponding_source_bundle.py', '.github/workflows/stage-corresponding-source-bundle.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stage:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: corresponding-source-draft-assets
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/stage_corresponding_source_bundle.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corresponding-source-both-drafts-stage-evidence
+          path: source-bundle-stage-evidence.json
+          if-no-files-found: error
+          retention-days: 30
