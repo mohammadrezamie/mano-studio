@@ -80,6 +80,8 @@ def stylesheet(theme, glass_enabled=True):
     QLabel#learningTask {{ font-size: {TYPE["section"]}px; color: {fg}; }}
     QLabel#subtitle, QLabel#muted {{ color: {muted}; }}
     QLabel#section {{ font-weight: bold; color: {fg}; padding: 3px 2px; }}
+    QLabel#aboutSectionTitle {{ font-size: 16px; font-weight: 700; color: {fg}; padding: 3px 2px; }}
+    QLabel#aboutBody {{ font-size: 15px; color: {fg}; padding: 2px 0; }}
     QLabel[state="success"] {{ color: {good}; }}
     QLabel[state="error"] {{ color: {bad}; }}
     QLabel[state="neutral"] {{ color: {muted}; }}
