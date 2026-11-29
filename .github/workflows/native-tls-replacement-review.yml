@@ -32,7 +32,7 @@ jobs:
             current-run: '46197057885'
             current-artifact: '15284237199'
             current-setup-hash: 3e77c88bc2fd2ea0e23b16d0a6c0080feab40862eeb7eaecdb5334ae5e1bc543
-            current-app-hash: 884c6a6cb95e3ec0a40eac9d38509b09c631d8c402dfeb2e457870d78b2777a2
+            current-app-hash: 960ab9a8f07ffde1bf0dc08b40f22a736801a76dcc910100fd51fe6ebb67c8d9
     if: github.repository == 'mohammadrezamie/mano-studio'
     runs-on: windows-latest
     timeout-minutes: 12
