@@ -38,11 +38,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $required = [version]'14.51.36247.0'
           $installer = Join-Path $env:RUNNER_TEMP 'vc_redist.x64.exe'
-          Invoke-WebRequest -Uri 'https://aka.ms/vc14/vc_redist.x64.exe' -OutFile $installer
+          Invoke-WebRequest -Uri 'https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe' -OutFile $installer
           $sig = Get-AuthenticodeSignature -LiteralPath $installer
           $version = [version](Get-Item -LiteralPath $installer).VersionInfo.FileVersion
-          if ($sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'Microsoft' -or $version -lt $required) {
-            throw 'Official Microsoft VC runtime package failed signature/version validation'
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "VC redist package version=$version sha256=$hash signature=$($sig.Status) signer=$($sig.SignerCertificate.Subject)"
+          if ($hash -ne '9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9' -or $sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'Microsoft' -or $version -lt $required) {
+            throw 'Pinned official Microsoft VC runtime package failed SHA-256/signature/version validation'
           }
           $key = 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
           $installed = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
