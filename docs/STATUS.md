@@ -517,3 +517,7 @@ The new RTL Workbench includes a redesigned bilingual shell, shared dark/light/n
 ## Native TLS Setup replacement
 
 Windows run 46222467018 reproduced seven obsolete OpenSSL and Python SSL files remaining after exact Stable Setup replacement from the earlier OpenSSL candidate. The native-TLS installer now removes these explicit app-private paths. The build enables removal only for a verified pruned payload. Exact replacement verification is pending for the corrected Setup.
+
+## Classroom layout at compact window sizes
+
+Recompute the Workbench editor toolbar height after applying the active theme and icons. The previous startup measurement could clip undo, reference and zoom controls. The regression exercises the five editor controls at 1024×720 in English and Persian across the three themes.

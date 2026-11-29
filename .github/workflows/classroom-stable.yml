@@ -1,7 +1,7 @@
 name: Classroom Stable Windows candidate
 on:
   push:
-    branches: [fix/classroom-stable, design/classroom-studio, fix/stable-native-tls-upgrade]
+    branches: [fix/classroom-stable, design/classroom-studio, fix/stable-native-tls-upgrade, fix/stable-workbench-tool-height]
 permissions:
   contents: read
   actions: read
