@@ -104,7 +104,8 @@ def verify_cleanup_evidence(evidence, source):
     expected = sorted(paths | tls | crt)
     require(cleanup["kind"] == "exact-app-private-installer-cleanup"
             and cleanup["paths"] == expected and cleanup["host_count"] == 43
-            and cleanup["tls_count"] == 7 and cleanup["crt_count"] == 5\n            and cleanup["public_release_approved"] is False,
+            and cleanup["tls_count"] == 7 and cleanup["crt_count"] == 5
+            and cleanup["public_release_approved"] is False,
             "Installer cleanup does not match exact host and TLS inventory")
     raw = evidence.read("generated-mano-studio.iss")
     require(sha(raw) == cleanup["generated_iss_sha256"], "Generated installer recipe hash mismatch")
