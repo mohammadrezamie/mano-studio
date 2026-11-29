@@ -43,6 +43,19 @@ def png_dimensions(data):
     return common.png_dimensions(data)
 
 
+def artifact_for(run_id, pin):
+    import io
+    aid, expected = pin
+    info = metadata(f"actions/artifacts/{aid}")
+    require(info["workflow_run"]["id"] == run_id and not info["expired"]
+            and info["digest"] == "sha256:" + expected, "Cross-run artifact identity mismatch")
+    raw = api(f"actions/artifacts/{aid}/zip")
+    require(common.sha(raw) == expected, "Cross-run artifact archive digest mismatch")
+    archive = ZipFile(io.BytesIO(raw))
+    require(archive.testzip() is None, "Cross-run artifact ZIP integrity failed")
+    return archive
+
+
 def verify_visuals(evidence):
     base = "beta-visuals/"
     route = common.read_json(evidence, base + "route-manifest.json")
@@ -179,7 +192,7 @@ def main():
                 data = payload.read(path)
                 require(common.sha(data) == record["sha256"] and len(data) == record["bytes"],
                         "Beta supplemental license mismatch: " + record["component"])
-        with common.artifact(FULL_REGRESSION) as regression_artifact:
+        with artifact_for(FULL_REGRESSION_RUN, FULL_REGRESSION) as regression_artifact:
             summary_name = [n for n in regression_artifact.namelist()
                             if n.endswith("source-beta-regression-summary.json")]
             require(len(summary_name) == 1, "Missing reconciled Beta full-suite summary")
