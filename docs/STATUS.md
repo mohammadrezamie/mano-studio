@@ -1,3 +1,13 @@
+# Verified source-built runtime checkpoint — 2026-11-29
+
+- Stable 1.0.0: exact app source `f084554b1353304f6ccfcdbdf375df5732c56c25` and workflow `84b5ab4745234094de9e618d3c80eb01ed0d87fe`; [build job 141231180955](https://github.com/mohammadrezamie/mano-studio/actions/runs/46226029190/job/141231180955) passed 150 focused and 1,584 full tests, native frozen smoke, Setup/Portable build, installed payload identity and uninstall. Package artifact 15296281832 and evidence 15295779285 are pinned and reverified by [#124](https://github.com/mohammadrezamie/mano-studio/pull/124).
+- [Replacement run 46236608203](https://github.com/mohammadrezamie/mano-studio/actions/runs/46236608203) passed both isolated-path and pre-equipped hosted Windows profiles with exact source, notice and package hash checks, legacy TLS cleanup, settings and document preservation, runtime smoke and uninstall. Not a clean physical Windows OS or independent interactive visual acceptance.
+- Source review bundle [run 46236726592](https://github.com/mohammadrezamie/mano-studio/actions/runs/46236726592) in progress: five hash-pinned upstream source archives, actual build recipes and patch, build configuration and evidence. Four runtime notice warnings remain for accountable review; no redistribution approval implied.
+- Beta 1.1.0-beta.1 first source-built run passed packaging and install/uninstall, then timed out during full regression with Qt theme-related stacks. Retried only the cancelled job in [run 46226029190](https://github.com/mohammadrezamie/mano-studio/actions/runs/46226029190), attempt 2. Do not infer a pass from uploaded review assets.
+- Stable 1.0.1 transactional document reliability [run 46226094967](https://github.com/mohammadrezamie/mano-studio/actions/runs/46226094967) passed both OS suites and Windows candidate. Beta 1.1.0-beta.2 [#123](https://github.com/mohammadrezamie/mano-studio/pull/123) passed both OS suites and candidate in run 46225822363, merged at `e434471c37753da53e182b61c126e36e5e3f9886`; post-merge verification 46236478705 underway.
+
+Both public releases remain drafts. Next: review precise notice warnings, source completeness and compatible replacement/relink, independent interactive Windows acceptance, and final exact-byte approvals; stage and promote only the individually qualified package. No arbitrary calendar dependency. No automated install without trusted publisher identity.
+
 # Development status — 2026-11-29
 
 ## Current checkpoint — 28–29 November 2026
