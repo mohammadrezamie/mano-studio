@@ -1,7 +1,7 @@
 import random
 import pytest
-from associative_memory import AssociativeMemory,masked_match
-from virtual_memory import VirtualMemory
+from mano.memory.associative_memory import AssociativeMemory,masked_match
+from mano.memory.virtual_memory import VirtualMemory
 
 
 def test_cam_mask_truth():

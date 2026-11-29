@@ -1,6 +1,6 @@
 import itertools
 import pytest
-from serial_io import Format,SerialLink,encode,decode
+from mano.architecture.serial_io import Format,SerialLink,encode,decode
 
 
 @pytest.mark.parametrize("width,parity,stops",list(itertools.product(range(5,9),("none","even","odd"),(1,2))))

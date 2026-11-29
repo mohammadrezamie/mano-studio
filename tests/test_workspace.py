@@ -4,7 +4,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 pytest.importorskip("PySide6")
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 from ui.workspace import Workspace
 
@@ -14,13 +14,44 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
+def dispose_test_window(window):
+    """Destroy the owned test widget tree after normal close handling."""
+    from shiboken6 import isValid
+    if isValid(window):
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+    assert not isValid(window), "Qt test window survived deferred deletion"
+
+
 @pytest.fixture
 def workspace(app, tmp_path):
     settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
     window = Workspace(settings)
-    yield window
-    window.editor.document().setModified(False)
-    window.close()
+    try:
+        yield window
+    finally:
+        try:
+            window.editor.document().setModified(False)
+            window.close()
+        finally:
+            dispose_test_window(window)
+
+
+def test_workspace_disposal_releases_owned_widgets_and_timers(app, tmp_path):
+    from shiboken6 import isValid
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QWidget
+    window = Workspace(QSettings(str(tmp_path / "lifecycle.ini"), QSettings.Format.IniFormat))
+    child = QWidget(window)
+    timer = QTimer(child)
+    timer.start(1000)
+    try:
+        assert isValid(child) and timer.isActive()
+        window.editor.document().setModified(False)
+        window.close()
+    finally:
+        dispose_test_window(window)
+    assert not isValid(child) and not isValid(timer)
 
 
 def test_translation_and_stale_output(workspace):
@@ -54,10 +85,15 @@ def test_settings(workspace):
     assert workspace.settings.value("theme") == "night"
     assert int(workspace.settings.value("input_mode")) == 2
     restored = Workspace(workspace.settings)
-    assert restored.language == "fa"
-    assert restored.theme == "night"
-    assert restored.tabs.currentIndex() == 2
-    restored.close()
+    try:
+        assert restored.language == "fa"
+        assert restored.theme == "night"
+        assert restored.tabs.currentIndex() == 2
+    finally:
+        try:
+            restored.close()
+        finally:
+            dispose_test_window(restored)
 
 
 def test_error_marker_and_cursor_navigation(workspace):
@@ -209,7 +245,7 @@ def test_computer_single_state(workspace):
 
 
 def test_example_workflow(workspace, tmp_path, monkeypatch):
-    from example_catalog import EXAMPLES
+    from mano.catalog.example_catalog import EXAMPLES
     from PySide6.QtWidgets import QFileDialog
     workspace.load_example(EXAMPLES[0])
     assert workspace.path is None and workspace.result.ok
@@ -226,7 +262,7 @@ def test_example_workflow(workspace, tmp_path, monkeypatch):
 
 
 def test_example_cancel_preserves_document(workspace, monkeypatch):
-    from example_catalog import EXAMPLES
+    from mano.catalog.example_catalog import EXAMPLES
     workspace.editor.setPlainText("S ← 0")
     monkeypatch.setattr(workspace,"confirm_discard",lambda:False)
     workspace.load_example(EXAMPLES[0])
@@ -971,7 +1007,7 @@ def test_learning_center_search_progress_and_routes(workspace):
     from ui.learning_center import LearningCenter
     from ui.program_lab import ProgramLab
     from ui.logic_lab import LogicLab
-    from learning_catalog import TOOLS
+    from mano.catalog.learning_catalog import TOOLS
     workspace.editor.setPlainText("AC ← M[100]")
     workspace.run_translation()
     source=workspace.editor.toPlainText()
@@ -1039,7 +1075,7 @@ def test_shared_motion_policy(workspace,app):
     from ui.preferences import Preferences
     from PySide6.QtCore import QAbstractAnimation
     from PySide6.QtWidgets import QWidget
-    tabs=MotionTabs()
+    tabs=MotionTabs(workspace)
     tabs.addTab(QWidget(),"First")
     tabs.addTab(QWidget(),"Second")
     tabs.resize(400,220);tabs.show();app.processEvents()
@@ -1316,7 +1352,7 @@ def test_gate_symbol_functional_geometry(app,style):
     from PySide6.QtWidgets import QGraphicsScene
     from ui.gate_symbols import draw_gate,pin_offsets,WIDTH,CENTER
     from ui.theme import PALETTES
-    from logic_engine import gate_value
+    from mano.logic.logic_engine import gate_value
     for op in ("NOT","AND","OR","NAND","NOR","XOR","XNOR"):
         for count in ((1,) if op=="NOT" else (2,3,4)):
             bits=tuple(i%2 for i in range(count))
@@ -1341,7 +1377,7 @@ def test_all_learning_routes_locale_and_document_integrity(workspace,language):
     from ui.learning_center import LearningCenter
     from ui.logic_lab import LogicLab
     from ui.program_lab import ProgramLab
-    from learning_catalog import TOOLS
+    from mano.catalog.learning_catalog import TOOLS
     workspace.languages.setCurrentIndex(workspace.languages.findData(language))
     workspace.editor.setPlainText("AC ← M[100]")
     workspace.run_translation()
@@ -1627,7 +1663,7 @@ def test_reduced_binary_encoding_preview(workspace,language):
 def test_exercise_file_actions(workspace,language,tmp_path,monkeypatch):
     from PySide6.QtWidgets import QFileDialog,QMessageBox
     from ui.logic_lab import LogicLab
-    from logic_exercise import KarnaughExercise,StateExercise,read_exercise,write_exercise
+    from mano.logic.logic_exercise import KarnaughExercise,StateExercise,read_exercise,write_exercise
     workspace.languages.setCurrentIndex(workspace.languages.findData(language))
     lab=LogicLab(workspace)
     circuit=lab.document

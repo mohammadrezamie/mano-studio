@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QAbstractItemView, QSplitter, QSpinBox, QLineEdit, QTabWidget, QFileDialog, QMessageBox, QWidget)
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
-from execution_history import ExecutionHistory
+from mano.architecture.execution_history import ExecutionHistory
 from ui.arithmetic_view import ArithmeticView
 from ui.data_codes_view import DataCodesView
 from ui.cycle_view import CycleView
@@ -25,8 +25,8 @@ from ui.multiprocessor_view import MultiprocessorView
 from ui.crossbar_view import CrossbarView
 from ui.synchronization_view import SynchronizationView
 from ui.localization import error_text
-from assembler import assemble
-from simulator import CPU
+from mano.architecture.assembler import assemble
+from mano.architecture.simulator import CPU
 from ui.workspace import code_editor
 from ui.datapath_view import DatapathView
 

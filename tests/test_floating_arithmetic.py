@@ -3,7 +3,7 @@ import random
 import struct
 from fractions import Fraction
 import pytest
-from floating_arithmetic import decode_half, encode_half, float_alu
+from mano.arithmetic.floating_arithmetic import decode_half, encode_half, float_alu
 
 
 def test_all_binary16_encodings():

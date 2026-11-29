@@ -1,10 +1,10 @@
 import json
 from itertools import product
 import pytest
-import logic_exercise as files
-from logic_exercise import KarnaughExercise, StateExercise, dumps, loads, read_exercise, write_exercise
-from state_synthesis import design_state_machine
-from boolean_minimizer import minimize
+from mano.logic import logic_exercise as files
+from mano.logic.logic_exercise import KarnaughExercise, StateExercise, dumps, loads, read_exercise, write_exercise
+from mano.logic.state_synthesis import design_state_machine
+from mano.logic.boolean_minimizer import minimize
 
 
 @pytest.mark.parametrize('form', ['SOP','POS'])

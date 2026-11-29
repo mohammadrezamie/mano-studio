@@ -1,7 +1,7 @@
 import pytest
-from simulator import CPU
-from mano_isa import FIXED,MEMORY
-from execution_history import ExecutionHistory
+from mano.architecture.simulator import CPU
+from mano.architecture.mano_isa import FIXED,MEMORY
+from mano.architecture.execution_history import ExecutionHistory
 
 
 @pytest.mark.parametrize("word",list(FIXED.values())+[(code<<12)|0x100 for code in MEMORY.values()]+[0x8000|(code<<12)|0x100 for code in MEMORY.values()])

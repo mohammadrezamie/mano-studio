@@ -4,7 +4,7 @@ from ui.theme import SPACING
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QLineEdit,
     QListWidget,QListWidgetItem,QPushButton,QCheckBox,QSplitter,QWidget,QProgressBar,QFrame)
-from learning_catalog import CHAPTERS,TOOLS,BY_ID,BY_CHAPTER,search_tools,clean_progress
+from mano.catalog.learning_catalog import CHAPTERS,TOOLS,BY_ID,BY_CHAPTER,search_tools,clean_progress
 
 
 class LearningCenter(QDialog):

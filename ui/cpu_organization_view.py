@@ -2,9 +2,9 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,
     QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QPushButton,QTabWidget,QPlainTextEdit)
-from cpu_organization import RegisterFile,RegisterControl,RegisterStack,MemoryStack,OPR,ADDRESS_MODES,resolve_address
+from mano.architecture.cpu_organization import RegisterFile,RegisterControl,RegisterStack,MemoryStack,OPR,ADDRESS_MODES,resolve_address
 from ui.motion import MotionTabs
-from microprogram import parse_image
+from mano.architecture.microprogram import parse_image
 from ui.expression_view import ExpressionView
 
 

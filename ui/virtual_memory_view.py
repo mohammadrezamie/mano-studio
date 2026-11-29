@@ -5,8 +5,8 @@ from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QSplitter)
 from ui.motion import MotionTabs
 from ui.theme import PALETTES
-from associative_memory import AssociativeMemory
-from virtual_memory import VirtualMemory
+from mano.memory.associative_memory import AssociativeMemory
+from mano.memory.virtual_memory import VirtualMemory
 
 
 def spin(maximum):

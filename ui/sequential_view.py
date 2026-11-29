@@ -2,9 +2,9 @@
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal, QSignalBlocker
 from PySide6.QtGui import QColor,QPainter,QPen,QFont,QPainterPath
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QComboBox,QLabel,QPushButton,QSlider,QCheckBox,QFileDialog
-from sequential_logic import ClockedCircuit, MODELS, RULES
+from mano.logic.sequential_logic import ClockedCircuit, MODELS, RULES
 from ui.theme import PALETTES
-from waveform_analysis import recorded,window,write_csv
+from mano.logic.waveform_analysis import recorded,window,write_csv
 
 TITLES={
     "D":("D flip-flop","فلیپ‌فلاپ D"),

@@ -1,6 +1,6 @@
 import pytest
-from microassembler import assemble_micro, DEMO_SOURCE, full_demo
-from microprogram import MicroComputer, Microinstruction
+from mano.architecture.microassembler import assemble_micro, DEMO_SOURCE, full_demo
+from mano.architecture.microprogram import MicroComputer, Microinstruction
 
 
 def test_forward_labels_and_fields():

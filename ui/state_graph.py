@@ -3,7 +3,7 @@ import math
 from PySide6.QtCore import Qt, QPointF, QRectF, QSize
 from PySide6.QtGui import QPainter, QPainterPath, QPen, QBrush, QPolygonF, QPalette
 from PySide6.QtWidgets import QWidget
-from state_synthesis import outgoing_edges
+from mano.logic.state_synthesis import outgoing_edges
 
 
 class StateGraph(QWidget):

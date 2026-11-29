@@ -1,8 +1,8 @@
 from itertools import product
 from random import Random
 import pytest
-from state_analysis import analyze_machine
-from state_synthesis import design_state_machine
+from mano.logic.state_analysis import analyze_machine
+from mano.logic.state_synthesis import design_state_machine
 
 
 def outputs(model,q,word):

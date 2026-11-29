@@ -1,6 +1,6 @@
 import random
 import pytest
-from cache_model import Cache
+from mano.memory.cache_model import Cache
 
 
 @pytest.mark.parametrize("ways",[1,2,4,8])

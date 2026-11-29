@@ -1,6 +1,6 @@
-from simulator import CPU
-from assembler import assemble
-from execution_history import ExecutionHistory
+from mano.architecture.simulator import CPU
+from mano.architecture.assembler import assemble
+from mano.architecture.execution_history import ExecutionHistory
 
 def test_reverse_store_and_halt():
     p=assemble("LDA 100\nSTA 101\nHLT\nORG 100\nDEC 5\nDEC 9")

@@ -276,3 +276,8 @@ Contributors: read [AGENTS.md](AGENTS.md) and [CONTINUE.md](docs/CONTINUE.md). K
 An independent educational project for the computer architecture course, inspired by M. Morris Mano's *Computer System Architecture*. Academic acknowledgment and institutional details remain subject to verification; no official endorsement is implied.
 
 Mano Studio source is available under the [MIT License](LICENSE). Third-party components retain their own licenses. See [technical references](docs/REFERENCES.md).
+
+
+## Repository layout
+
+See the [repository layout guide](docs/REPOSITORY_LAYOUT.md). Application engines are under mano/, presentation under ui/, and developer tools under scripts/. The [standalone academic converter](rtl_translator.py) remains at the root.

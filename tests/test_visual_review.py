@@ -5,8 +5,8 @@ import zlib
 
 import pytest
 
-from learning_catalog import TOOLS
-from visual_review import (ACTIVE_STATES,BASE_CAPTURES,THEMES,build_gallery,image_info,
+from mano.catalog.learning_catalog import TOOLS
+from scripts.visual_review import (ACTIVE_STATES,BASE_CAPTURES,THEMES,build_gallery,image_info,
                            validate_active,validate_base_captures,validate_routes)
 
 

@@ -2,11 +2,11 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import pytest
 pytest.importorskip("PySide6")
-from render_preflight import configure_offscreen_fonts
+from scripts.render_preflight import configure_offscreen_fonts
 configure_offscreen_fonts()
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QFont
-from render_preflight import check_fonts,probe_text
+from scripts.render_preflight import check_fonts,probe_text
 
 
 def test_required_shaped_glyphs():

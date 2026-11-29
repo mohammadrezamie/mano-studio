@@ -1,4 +1,4 @@
-from schematic_routing import wire_route, segment_hits
+from mano.logic.schematic_routing import wire_route, segment_hits
 
 
 def test_obstacle_route():

@@ -2,8 +2,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPlainTextEdit,QComboBox,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from vector_pipeline import parse_matrix,build_pipeline
-from word_arithmetic import signed
+from mano.architecture.vector_pipeline import parse_matrix,build_pipeline
+from mano.arithmetic.word_arithmetic import signed
 
 
 class VectorPipelineView(QWidget):

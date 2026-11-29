@@ -1,7 +1,7 @@
 """Field-based control word editor; validation uses the real microassembler."""
 from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QSpinBox,QPushButton
-from microprogram import FIELDS,CONDITIONS,BRANCHES
-from microassembler import assemble_micro
+from mano.architecture.microprogram import FIELDS,CONDITIONS,BRANCHES
+from mano.architecture.microassembler import assemble_micro
 
 
 class MicroinstructionBuilder(QWidget):

@@ -1,6 +1,6 @@
 import pytest
-from circuit_document import CircuitDocument
-from logic_engine import CIRCUITS, Gate
+from mano.logic.circuit_document import CircuitDocument
+from mano.logic.logic_engine import CIRCUITS, Gate
 
 
 def test_roundtrip_all_presets():

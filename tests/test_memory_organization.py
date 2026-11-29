@@ -1,6 +1,6 @@
 import pytest
-from memory_organization import MemoryArray
-from bus_model import resolve_bus,RegisterBus
+from mano.memory.memory_organization import MemoryArray
+from mano.architecture.bus_model import resolve_bus,RegisterBus
 
 @pytest.mark.parametrize("banks",[1,2,4])
 @pytest.mark.parametrize("lanes",[1,2,4])

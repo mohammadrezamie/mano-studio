@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPlainTextEdit,
     QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView)
-from floating_pipeline import FloatPipeline,parse_jobs,EXAMPLE
+from mano.architecture.floating_pipeline import FloatPipeline,parse_jobs,EXAMPLE
 
 
 class FloatPipelineView(QWidget):

@@ -1,5 +1,5 @@
 import pytest
-from cpu_organization import MemoryStack,resolve_address
+from mano.architecture.cpu_organization import MemoryStack,resolve_address
 
 
 def test_memory_stack_bounds_and_retained_words():
