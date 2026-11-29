@@ -1,3 +1,8 @@
+## Classroom input and export acceptance — owner clarification
+
+- Mandatory P0: import ordinary UTF-8 `.txt` and `.rtl` files, direct physical keyboard entry, on-screen RTL keyboard including `←`, register/address/operator keys, shared editable text and real `.asm` export to a chosen local path. Both input methods must work together; ASCII `<-` is an alternative, not a replacement for the visible arrow. No network required.
+- Existing Workspace implementation was inspected; it has the file picker, physical editor, Symbol pad, translation and export controls. Added two locale-specific end-to-end widget regressions exercising actual buttons, `.txt` BOM/CRLF import, physical key events plus arrow button, on-screen instruction entry, stale output invalidation and extension completion. File dialogs are mocked; independent Windows interaction and exact-head test results remain pending.
+
 ## Classroom core safety follow-up — 2026-11-29
 
 - Stable maintenance follow-up prevents standalone CLI export from overwriting an RTL input through a hard-linked output name. Existing path equality check retained; standard-library-only academic contract preserved. Added isolated hard-link regression and 65 literal acceptance cases (32 documented direct/indirect templates in Unicode and ASCII, plus complete UTF-8 BOM/CRLF file round trip and invalid-input preservation). Expected assembly strings are not generated from the UI catalog.
