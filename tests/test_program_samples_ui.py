@@ -22,18 +22,18 @@ def make_lab(tmp_path, language):
 
 
 @pytest.mark.parametrize("language", ["en", "fa"])
+@pytest.mark.parametrize("key", ["addition", "multiply-loop"])
 def test_bilingual_examples_menu_opens_validated_sample_without_running(
-        tmp_path, monkeypatch, language):
+        tmp_path, monkeypatch, language, key):
     app, workspace, lab = make_lab(tmp_path, language)
     try:
         actions = lab.examples_button.menu().actions()
         assert [action.text() for action in actions] == [
             sample.title[0 if language == "en" else 1] for sample in SAMPLES]
-        assert len(actions) == 5
-        sample, source = load_sample("addition")
+        sample, source = load_sample(key)
         monkeypatch.setattr(QMessageBox, "question",
                             lambda *a, **k: QMessageBox.StandardButton.Yes)
-        actions[0].trigger()
+        actions[SAMPLES.index(sample)].trigger()
         assert lab.source.toPlainText() == source
         assert lab.program.ok and lab.cpu is not None
         assert lab.cpu.pc == lab.program.entry

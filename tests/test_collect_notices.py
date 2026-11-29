@@ -1,4 +1,5 @@
 from pathlib import Path
+from importlib.metadata import Distribution as InstalledDistribution
 import json
 import pytest
 from installer.collect_notices import collect, notice_path, sha256
@@ -13,6 +14,25 @@ class Distribution:
 
     def locate_file(self, file):
         return self.root / file
+
+    def read_text(self, filename):
+        if filename == "METADATA":
+            return f"Name: {self.metadata['Name']}\nVersion: {self.version}\n"
+
+
+def test_preserves_unusual_vendor_metadata_verbatim(tmp_path):
+    metadata = "Name: PyInstaller\nVersion: 6.0\n\nFirst line.\n:Documentation: https://pyinstaller.org/\n"
+
+    class Wheel(InstalledDistribution):
+        def read_text(self, filename):
+            return metadata if filename == "METADATA" else None
+
+        def locate_file(self, filename):
+            return tmp_path / filename
+
+    target = tmp_path / "notices"
+    collect(target, [Wheel()], tmp_path, tmp_path)
+    assert (target / "PyInstaller" / "METADATA.txt").read_bytes() == metadata.encode()
 
 
 def test_inventory_preserves_relative_notices_and_hashes(tmp_path):

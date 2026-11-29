@@ -16,7 +16,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   regression:
-    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/beta-ci-workspace-lifecycle')
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.head.ref == 'feature/beta-runnable-lessons')
     strategy:
       fail-fast: false
       matrix:
@@ -74,7 +77,6 @@ jobs:
 
   windows-candidate:
     needs: regression
-    if: github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -82,6 +84,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Record exact source revision
         shell: pwsh
