@@ -11,6 +11,11 @@ TLS = (
     "_internal/_hashlib.pyd", "_internal/_ssl.pyd",
     "_internal/PySide6/plugins/tls/qopensslbackend.dll",
 )
+CRT = (
+    "_internal/MSVCP140.dll", "_internal/MSVCP140_1.dll",
+    "_internal/MSVCP140_2.dll", "_internal/VCRUNTIME140.dll",
+    "_internal/VCRUNTIME140_1.dll",
+)
 
 
 def cleanup_paths(report):
@@ -24,7 +29,7 @@ def cleanup_paths(report):
             raise ValueError("Unexpected app-private cleanup path: " + path)
     if "_internal/ucrtbase.dll" not in paths:
         raise ValueError("UCRT cleanup evidence missing")
-    return sorted(set(paths) | set(TLS))
+    return sorted(set(paths) | set(TLS) | set(CRT))
 
 
 def patch(text, paths):
@@ -62,6 +67,7 @@ def main():
         "paths": paths,
         "host_count": len(report["removed"]),
         "tls_count": len(TLS),
+        "crt_count": len(CRT),
         "original_iss_sha256": hashlib.sha256(before.encode()).hexdigest(),
         "generated_iss_sha256": hashlib.sha256(iss.read_bytes()).hexdigest(),
         "public_release_approved": False,
