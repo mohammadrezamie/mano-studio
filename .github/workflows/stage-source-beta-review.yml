@@ -1,0 +1,36 @@
+name: Stage verified Beta2 packages and cross-version proof
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['scripts/stage_source_beta_review.py', '.github/workflows/stage-source-beta-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stage:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: beta-release-draft
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/stage_source_beta_review.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta2-release-draft-stage-evidence
+          path: verified-beta/
+          if-no-files-found: warn
+          retention-days: 30
