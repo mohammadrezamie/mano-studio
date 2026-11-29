@@ -24,7 +24,7 @@ def candidates(root, name):
     if not root.exists():
         return []
     try:
-        return [p for p in root.rglob(name) if p.is_file()]
+        return [p for p in root.rglob("*") if p.is_file() and p.name.casefold() == name.casefold()]
     except OSError:
         return []
 
@@ -70,6 +70,7 @@ def main():
             blob = portable.read(member)
             expected = digest(blob)
             matches = []
+            named_candidates = []
             for label, root in (
                 ("python-3.14.10", Path(sys.base_prefix)),
                 ("windows-system32", Path(os.environ["WINDIR"]) / "System32"),
@@ -77,10 +78,11 @@ def main():
             ):
                 for candidate in candidates(root, name):
                     actual = file_digest(candidate)
+                    named_candidates.append({"origin": label, "path": str(candidate), "sha256": actual, "exact": actual == expected})
                     if actual == expected:
                         matches.append({"origin": label, "path": str(candidate), "sha256": actual})
             category = classify(name, [(Path(m["path"]), m["origin"]) for m in matches])
-            record = {"payload_path": member, "sha256": expected, "category": category, "exact_matches": matches}
+            record = {"payload_path": member, "sha256": expected, "category": category, "exact_matches": matches, "same_name_candidates": named_candidates}
             if not matches:
                 unknown.append(record)
             if name.lower().startswith("api-ms-win-"):
