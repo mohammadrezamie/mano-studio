@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 API = "repos/mohammadrezamie/mano-studio"
 QT_RECIPE = "fdffbfa4d00a325eab332d450c42ac45d545a743"
 BINDING_RECIPE = "c3d5934ee717889163598c5f3b9ab7ea290f6050"
-FREEZE_RECIPE = "46080a92f0e7f04c0eeb20905fcae0402fcb881e"
+FREEZE_RECIPE = "b52806e80a11b4a5240a3fe73718c2c5d50d1bf1"
 ARTIFACTS = {
     "upstream": (46221633427, 15294356327, "9b631934dbc79f41a083ae74bbada81efa75d7f135e59ce4ec3c8f5dd397df99"),
     "qt-build": (46221633427, 15293959942, "df68987817ce407ba2c4de29651ac0b8b2bedaaa34c3484b01c74946d91cbba2"),
@@ -27,7 +27,7 @@ SOURCES = {
 RECIPES = {
     "qt-build": (QT_RECIPE, [".github/workflows/qt-source-runtime-pilot.yml", "scripts/acquire_qt_runtime_sources.py"]),
     "bindings": (BINDING_RECIPE, [".github/workflows/qt-bindings-from-prefix.yml", "scripts/pyside6-optional-designer.patch", "scripts/qt-windows-prefix-input.json"]),
-    "freeze": (FREEZE_RECIPE, [".github/workflows/qt-source-frozen-smoke.yml", "scripts/qt-pyside-windows-input.json", "scripts/qt-windows-prefix-input.json", "scripts/windows-candidate-constraints.txt", "scripts/prune_windows_host_dlls.py", "scripts/prepare_host_cleanup.py", "scripts/collect_python_runtime_licenses.py", "scripts/capture_stable_about.py"]),
+    "freeze": (FREEZE_RECIPE, [".github/workflows/qt-source-frozen-smoke.yml", "scripts/qt-pyside-windows-input.json", "scripts/qt-windows-prefix-input.json", "scripts/windows-candidate-constraints.txt", "scripts/prune_windows_host_dlls.py", "scripts/prepare_host_cleanup.py", "scripts/test_prepare_host_cleanup.py", "scripts/collect_python_runtime_licenses.py", "scripts/capture_stable_about.py"]),
 }
 
 
@@ -109,6 +109,7 @@ def main():
         "sources": SOURCES,
         "artifacts": ARTIFACTS,
         "recipe_commits": {k: v[0] for k, v in RECIPES.items()},
+        "application_sources": {"stable": "ba26193243312dc9f6c8871de85d953b7b6a6490", "beta": "449deb0edcee94e0434c85f41bbb72a71afea34c"},
         "runtime_license_sources": runtime_sources,
         "files": {name: sha(data) for name, data in sorted(files.items())},
         "remaining": ["review completeness against exact retained binaries and notices", "verify compatible replacement/relink", "review license obligations and durable public source availability"],
