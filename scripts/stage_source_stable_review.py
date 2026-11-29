@@ -22,7 +22,7 @@ SOURCE_ASSET_NAME = "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses
 SETUP_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-x64.exe"
 PORTABLE_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070.zip"
 EVIDENCE_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070.zip"
-MANIFEST_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070.json"
+MANIFEST_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-visual-v2.json"
 API = stable.API
 
 
@@ -132,7 +132,7 @@ def main():
     manifest_data = json.dumps({
         "source_pin": pin,
         "notice_review": notice,
-        "visual_evidence": pin.get("visual_evidence"),
+        "visual_evidence": pin["visual_evidence"],
         "replacement_run": REPLACEMENT_RUN,
         "replacement_profiles": replacement_summaries,
         "source_review_run": SOURCE_RUN,
