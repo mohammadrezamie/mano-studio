@@ -40,8 +40,8 @@ jobs:
               $artifact.digest -cne 'sha256:fae11de03ab1766481cafffbfff5aae5e17cb3e07f9c59c13e103d8c3d120491') {
             throw 'Beta1 baseline artifact identity mismatch'
           }
-          $previous = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter 'TLS-UPGRADE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe')
-          if ($previous.Count -ne 1) { throw 'Expected one exact Beta1 native-TLS Setup' }
+          $previous = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter '*.exe')
+          if ($previous.Count -ne 1) { Get-ChildItem -LiteralPath baseline -Recurse -Force | Format-Table FullName; throw 'Expected one exact Beta1 Setup executable in the pinned artifact' }
           if ((Get-FileHash -LiteralPath $previous[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne
               '8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793') {
             throw 'Beta1 Setup hash mismatch'
