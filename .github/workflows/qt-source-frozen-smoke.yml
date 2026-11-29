@@ -18,7 +18,7 @@ jobs:
           - track: stable
             source: ba26193243312dc9f6c8871de85d953b7b6a6490
           - track: beta
-            source: 9a76f5ad419eb72994d8fa58d53039f67506ce2f
+            source: 449deb0edcee94e0434c85f41bbb72a71afea34c
     steps:
       - uses: actions/checkout@v4
         with:
