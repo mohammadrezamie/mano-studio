@@ -121,3 +121,31 @@ def test_timeout_after_read_cleans_partial(tmp_path, monkeypatch):
         download(asset_from_release(TAG, metadata()), tmp_path/NAME,
                  explicit=True, opener=lambda *a, **k: SlowResponse(DATA))
     assert not list(tmp_path.iterdir())
+
+
+def test_frozen_windows_download_uses_winhttp_allowlist(tmp_path, monkeypatch):
+    import update_download
+    monkeypatch.setattr(update_download, "use_windows_transport", lambda: True)
+    def native(request, *, timeout, allowed, max_redirects):
+        assert request.full_url == URL and timeout == 15 and max_redirects == 4
+        assert allowed("https://release-assets.githubusercontent.com/file")
+        assert not allowed("https://evil.example/file")
+        assert not allowed("http://github.com/file")
+        return Response(DATA, "https://release-assets.githubusercontent.com/file")
+    monkeypatch.setattr(update_download, "open_https", native)
+    monkeypatch.setattr(update_download, "build_opener", lambda *a: pytest.fail("urllib used on frozen Windows"))
+    path = tmp_path / NAME
+    assert download(asset_from_release(TAG, metadata()), path, explicit=True) == path
+    assert path.read_bytes() == DATA
+
+
+def test_frozen_windows_download_failure_preserves_destination(tmp_path, monkeypatch):
+    import update_download
+    monkeypatch.setattr(update_download, "use_windows_transport", lambda: True)
+    def unavailable(*a, **k):
+        raise OSError("TLS failure")
+    monkeypatch.setattr(update_download, "open_https", unavailable)
+    monkeypatch.setattr(update_download, "build_opener", lambda *a: pytest.fail("unsafe fallback"))
+    with pytest.raises(OSError, match="TLS failure"):
+        download(asset_from_release(TAG, metadata()), tmp_path / NAME, explicit=True)
+    assert not list(tmp_path.iterdir())

@@ -1,3 +1,9 @@
+# Forward Beta — native update transport regression fix (2026-11-29)
+
+The exact Beta2 source `59dcaff586c2e459de0b5c0ec3f210b3014a83c9` reused urllib HTTPS even though the source-built Windows package pruned OpenSSL and Python SSL extensions. Offline smoke was green but did not exercise the Update Center. The native WinHTTP implementation from the earlier Beta1 source `6d072e9b4ae9423e1e93d3863f6cdd4a787667e6` is restored for frozen Windows metadata and explicit downloads, with system-directory DLL loading. The existing Beta2 bounded metadata parser, asset type validation, redirect allowlist, cancellation, SHA-256 integrity and no-overwrite behavior remain intact. No automatic installer execution is introduced.
+
+Regression coverage checks frozen Windows routing, consent, no unsafe fallback, allowed URLs, and failed-transfer cleanup. The restored runtime probe and separate explicit network QA command must be run on the next exact frozen candidate. No network request is performed by either new unit-test module. The frozen Beta2 release is not approved pending this fix and exact replacement/retest; Stable source and the standalone converter are unchanged.
+
 # Development status — 2026-11-29
 
 ## Forward Beta document reliability

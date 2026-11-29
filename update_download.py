@@ -12,6 +12,7 @@ import tempfile
 from time import monotonic
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
+from windows_https import open_https, use_windows_transport
 
 REPO = "mohammadrezamie/mano-studio"
 MAX_SIZE = 512 * 1024 * 1024
@@ -94,10 +95,14 @@ def download(asset, destination, *, explicit=False, opener=None, cancelled=None,
             raise TimeoutError("Download time budget exhausted")
 
     check()
-    opener=opener or build_opener(SafeRedirect()).open
+    request = Request(asset.url, headers={"User-Agent": "ManoStudio-UpdateDownload"})
+    if opener is None and use_windows_transport():
+        response_context = open_https(request, timeout=15, allowed=allowed_url, max_redirects=4)
+    else:
+        response_context = (opener or build_opener(SafeRedirect()).open)(request, timeout=15)
     temp=None
     try:
-        with opener(Request(asset.url,headers={"User-Agent":"ManoStudio-UpdateDownload"}),timeout=15) as response:
+        with response_context as response:
             check()
             if not allowed_url(response.geturl()):
                 raise ValueError("Untrusted download response")

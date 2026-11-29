@@ -80,3 +80,28 @@ def test_default_opener_uses_no_redirect_policy(monkeypatch):
         return FakeOpener()
     monkeypatch.setattr(update_service, "build_opener", fake_build)
     assert release_info(explicit=True) is None
+
+
+def test_frozen_windows_metadata_uses_winhttp_and_no_redirect(monkeypatch):
+    monkeypatch.setattr(update_service, "use_windows_transport", lambda: True)
+    def native(request, *, timeout, allowed):
+        assert request.full_url == RELEASES_URL and timeout == 6
+        assert allowed(RELEASES_URL)
+        assert not allowed("https://api.github.com/repos/other/repo/releases")
+        assert not allowed("http://api.github.com/repos/mohammadrezamie/mano-studio/releases")
+        return io.BytesIO(b"[]")
+    monkeypatch.setattr(update_service, "open_https", native)
+    monkeypatch.setattr(update_service, "build_opener", lambda *a: pytest.fail("urllib used on frozen Windows"))
+    assert release_info(explicit=True) is None
+    with pytest.raises(PermissionError):
+        release_info()
+
+
+def test_native_metadata_failure_is_not_retried_with_urllib(monkeypatch):
+    monkeypatch.setattr(update_service, "use_windows_transport", lambda: True)
+    def unavailable(*a, **k):
+        raise OSError("TLS failure")
+    monkeypatch.setattr(update_service, "open_https", unavailable)
+    monkeypatch.setattr(update_service, "build_opener", lambda *a: pytest.fail("unsafe fallback"))
+    with pytest.raises(OSError, match="TLS failure"):
+        release_info(explicit=True)
