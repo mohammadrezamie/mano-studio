@@ -38,7 +38,7 @@ jobs:
           $previous = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter ManoStudio-Setup-v1.0.0-x64.exe)
           if ($previous.Count -ne 1) { throw 'Expected exactly one baseline Setup' }
           $pin = Get-Content -Raw verified-stable/pin.json | ConvertFrom-Json
-          ./installer/workbench_install_acceptance.ps1 -Setup verified-stable/QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe -ExpectedHash $pin.setup_sha256 -ExpectedApplicationHash $pin.application_sha256 -PreviousSetup $previous[0].FullName -PreviousHash '3525135132eaabe6039e3c543911ac6429e71e453b53792968e91fb1a142ef9c' -PreviousApplicationHash 'a552447bc7a78ad20be50e52562c49640eebe8507a6f6a1b32e93ab473b069d7' -ExpectedPreviousVersion '1.0.0' -ExpectedVersion '1.0.0' -Profile '${{ matrix.profile }}' -RequireNativeTlsCleanup
+          ./installer/workbench_install_acceptance.ps1 -Setup verified-stable/QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe -ExpectedHash $pin.setup_sha256 -ExpectedApplicationHash $pin.application_sha256 -PreviousSetup $previous[0].FullName -PreviousHash '3525135132eaabe6039e3c543911ac6429e71e453b53792968e91fb1a142ef9c' -PreviousApplicationHash 'a552447bc7a78ad20be50e52562c49640eebe8507a6f6a1b32e93ab473b069d7' -ExpectedPreviousVersion '1.0.0' -ExpectedVersion '1.0.0' -Profile '${{ matrix.profile }}' -RequireNativeTlsCleanup -CheckHostDllCleanup
           Copy-Item -LiteralPath verified-stable/pin.json -Destination native-evidence/
       - uses: actions/upload-artifact@v4
         if: always()

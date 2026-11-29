@@ -9,7 +9,8 @@ param(
   [string]$ExpectedVersion,
   [Parameter(Mandatory)][ValidateSet('isolated-path','pre-equipped')][string]$Profile,
   [switch]$RequireNativeTlsCleanup,
-  [switch]$RequireCrossVersionUpgrade
+  [switch]$RequireCrossVersionUpgrade,
+  [switch]$CheckHostDllCleanup
 )
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or !$env:RUNNER_TEMP) {throw 'Disposable Windows Actions runner required'}
@@ -66,6 +67,12 @@ function Smoke($phase) {
   Run-Checked (Join-Path $target 'ManoStudio.exe') ('--smoke-test "'+$report+'"')
   if(!(Test-Path $report) -or (Get-Content -LiteralPath $report -Raw).Trim() -ne 'PASS'){throw "Smoke failed: $phase"}
 }
+function Find-HostDllFiles {
+  if(!(Test-Path -LiteralPath $target)){return}
+  Get-ChildItem -LiteralPath $target -Recurse -File | Where-Object {
+    $_.Name -like 'api-ms-win-*.dll' -or $_.Name -ieq 'ucrtbase.dll'
+  } | ForEach-Object { [System.IO.Path]::GetRelativePath($target, $_.FullName).Replace('\','/') }
+}
 function Find-LegacyTlsFiles {
   $legacyTlsFiles | Where-Object { Test-Path -LiteralPath (Join-Path $target $_) -PathType Leaf }
 }
@@ -79,6 +86,7 @@ try {
   $baselineVersion=Get-InstalledVersion
   if($ExpectedPreviousVersion -and $baselineVersion -ne $ExpectedPreviousVersion){throw "Unexpected baseline version: $baselineVersion"}
   $legacyBefore=@(Find-LegacyTlsFiles)
+  $hostBefore=@(Find-HostDllFiles)
   if($RequireNativeTlsCleanup){
     if($legacyBefore.Count -ne $legacyTlsFiles.Count){throw 'Expected all seven legacy OpenSSL paths in the baseline installation'}
   }else{
@@ -95,8 +103,9 @@ try {
   $crossVersionUpgrade=($baselineVersion -ne $replacementVersion)
   if($RequireCrossVersionUpgrade -and !$crossVersionUpgrade){throw 'Expected a real cross-version upgrade'}
   $legacyAfter=@(Find-LegacyTlsFiles)
+  $hostAfter=@(Find-HostDllFiles)
   # Never launch an upgraded installation if it still contains obsolete TLS runtime files.
-  if(!$legacyAfter.Count){Smoke 'workbench-replacement'}
+  if(!$legacyAfter.Count -and (!$CheckHostDllCleanup -or !$hostAfter.Count)){Smoke 'workbench-replacement'}
   if((Get-ItemProperty -Path $reg -Name language).language -ne 'fa'){throw 'Settings not preserved'}
   if((Get-FileHash -LiteralPath $userFile -Algorithm SHA256).Hash -ne $userHash){throw 'Document changed'}
   $uninstallAttempted=$true
@@ -121,10 +130,14 @@ try {
     interactive_visual_verified=$false
     legacy_tls_files_before=$legacyBefore
     legacy_tls_files_after=$legacyAfter
-    replacement_runtime_smoke=if($legacyAfter.Count){'skipped due to leftover libraries'}else{'pass'}
+    host_dll_files_before=$hostBefore
+    host_dll_files_after=$hostAfter
+    host_dll_cleanup_verified=($CheckHostDllCleanup.IsPresent -and !$hostAfter.Count)
+    replacement_runtime_smoke=if($legacyAfter.Count -or ($CheckHostDllCleanup -and $hostAfter.Count)){'skipped due to leftover libraries'}else{'pass'}
   }
   $summary | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $reportDir 'summary.json')
   if($legacyAfter.Count){throw "Replacement left obsolete app-private TLS files: $($legacyAfter -join ', ')"}
+  if($CheckHostDllCleanup -and $hostAfter.Count){throw "Replacement left Windows host DLL copies: $($hostAfter -join ', ')"}
 } finally {
   foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$saved[$name],'Process')}
   if(!$uninstallAttempted -and (Test-Path (Join-Path $target 'unins000.exe'))){
