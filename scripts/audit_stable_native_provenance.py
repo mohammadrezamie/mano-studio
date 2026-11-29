@@ -197,7 +197,7 @@ ConvertTo-Json -InputObject @($results) -Depth 5 -Compress
         "binding_artifact": {"run_id": source_review.ARTIFACTS["bindings"][0], "artifact_id": source_review.ARTIFACTS["bindings"][1]},
         "authenticode_review_count": len(signatures),
         "all_native_files_have_exact_hash_match": not unknown,
-        "source_license_review": "pending Microsoft VC redistributable terms; Python/libffi source notices are separately recorded",
+        "source_license_review": "Microsoft VC runtime is not bundled; Qt/PySide corresponding-source, notice and relinking review remains pending",
         "redistribution_approved": False,
         "public_release_approved": False,
     }
