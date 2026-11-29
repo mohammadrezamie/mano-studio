@@ -86,13 +86,23 @@ jobs:
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
+          TRACK: ${{ matrix.track }}
         run: |
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
-          New-Item -ItemType Directory -Force ../evidence/instructor | Out-Null
-          python capture_instructor.py ../evidence/instructor
-          if ($LASTEXITCODE -ne 0) { throw '36-image instructor capture failed' }
-          python ../scripts/capture_stable_about.py ../evidence/instructor
-          if ($LASTEXITCODE -ne 0) { throw 'Bilingual About/credits capture failed' }
+          if ($env:TRACK -eq 'stable') {
+            New-Item -ItemType Directory -Force ../evidence/instructor | Out-Null
+            python capture_instructor.py ../evidence/instructor
+            if ($LASTEXITCODE -ne 0) { throw '36-image instructor capture failed' }
+            python ../scripts/capture_stable_about.py ../evidence/instructor
+            if ($LASTEXITCODE -ne 0) { throw 'Bilingual About/credits capture failed' }
+          } else {
+            python capture_workspace.py
+            if ($LASTEXITCODE -ne 0) { throw 'Forward Beta visual capture failed' }
+            New-Item -ItemType Directory -Force ../evidence/beta-visuals | Out-Null
+            Copy-Item -LiteralPath screenshots/* -Destination ../evidence/beta-visuals/
+            python ../scripts/capture_stable_about.py ../evidence/beta-visuals
+            if ($LASTEXITCODE -ne 0) { throw 'Forward Beta About/credits capture failed' }
+          }
       - name: Freeze the app and verify that its Qt libraries match the installed bindings
         working-directory: app
         shell: pwsh
