@@ -30,3 +30,16 @@ The exact Workbench Portable contains Qt6Core, Qt6Gui, Qt6Network, Qt6OpenGL, Qt
 Record the exact SHA-256, physical system or independent VM details, Windows version, DPI and verdict. Exercise standard-user installation, offline bilingual import and conversion, diagnostics, output, sample simulation, retained settings and document files during replacement or upgrade, and uninstall. The classroom guide for the current review build is bundled in the exact source. [Classroom guide](https://github.com/mohammadrezamie/mano-studio/blob/d4488635b662048b51b74ec721f48e3f418d76b6/docs/CLASSROOM_DEMO_FA.md)
 
 The promotion contract passed 12 local tests, including mismatched digests and incomplete approvals. The public workflow requires an independent evidence record bound to both exact asset digests, the matching draft source and asset allowlist, durable corresponding source, and accurate release notes. Its mock tests are synthetic publication evidence. The current Workbench is unsigned, and in-app installer launch remains disabled. [Promotion workflow](../.github/workflows/promote-approved-release.yml) · [Release policy](RELEASE_POLICY.md)
+
+## Current test packages staged and attested
+
+Both existing drafts now contain distinct review-only copies of the latest test packages. [Run 46221800023](https://github.com/mohammadrezamie/mano-studio/actions/runs/46221800023) checked the exact source, archive, smoke reports and checksums before staging each Setup and Portable. Separate read-only jobs independently verified the source artifacts and signed the post-build statements for all four files. The signed statements establish the observed asset bytes and workflow identity. Windows Authenticode remains absent.
+
+| Draft | Current test package | Setup SHA-256 |
+| --- | --- | --- |
+| Stable 1.0.0, 460598745 | [Workbench Windows CI artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445/artifacts/15282396123) | `cddd38ef8599201d8635bb1addfb2a048b5b3ec35a79cbf1db78e223d8a61f15` |
+| Beta 1.1.0-beta.1, 460607136 | [Windows native TLS CI artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46197057885/artifacts/15284237199) | `3e77c88bc2fd2ea0e23b16d0a6c0080feab40862eeb7eaecdb5334ae5e1bc543` |
+
+The Beta installer above uses WinHTTP with Windows TLS for explicit frozen release metadata and approved asset downloads. The Windows run passed 68 tests, live TLS metadata and allowed redirects, both Portable smoke modes, exact installed payload verification and uninstall. Its Qt inventory and 236 notice records were reconciled before packaging. The installer contains the corrected Persian academic credit and the exact academic translator. Qt security, corresponding-source and redistribution review, and independent interactive Windows acceptance remain pending for both tracks. [Beta #109](https://github.com/mohammadrezamie/mano-studio/pull/109)
+
+The Windows source-build pilot verifies the published Qt 6.12.1 and PySide6 source archives, then builds Qt and bindings together. Its Native Qt build is in progress. It is a separate path from the public wheel watcher. [Qt source pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46221633427)

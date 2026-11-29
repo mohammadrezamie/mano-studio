@@ -1,6 +1,8 @@
 # Development status — 2026-11-28
 
-## Current checkpoint — 28 November 2026
+## Current checkpoint — 28–29 November 2026
+
+- Current Stable and Beta test packages are staged and post-build attested. The new Beta test installer uses native Windows TLS, verifies exact academic source and Qt notice bytes, and passes Windows packaging and installed checks. Both public releases remain private drafts while acceptance and dependency reviews continue. [Exact release evidence](WORKBENCH_RELEASE_EVIDENCE.md)
 
 - Workbench full source regression passed on Windows and Ubuntu with 1,582 tests per platform. Both hosted Windows replacement profiles passed, with exact installer/executable verification and user settings/document retention. The aligned published Windows PySide6 wheel set at or above 6.12.1 was unavailable at the time of review. [Exact package and open gates](WORKBENCH_RELEASE_EVIDENCE.md)
 
