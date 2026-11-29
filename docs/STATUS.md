@@ -1,3 +1,8 @@
+## Classroom core safety follow-up — 2026-11-29
+
+- Stable maintenance follow-up prevents standalone CLI export from overwriting an RTL input through a hard-linked output name. Existing path equality check retained; standard-library-only academic contract preserved. Added isolated hard-link regression and 65 literal acceptance cases (32 documented direct/indirect templates in Unicode and ASCII, plus complete UTF-8 BOM/CRLF file round trip and invalid-input preservation). Expected assembly strings are not generated from the UI catalog.
+- Changes are on a separate maintenance follow-up branch; exact-head CI and real Windows visual acceptance remain pending. The frozen classroom installers and Beta remain unchanged. After verification, forward-port compatible core safety changes to Beta. Instructor-specific RTL grammar is still unconfirmed; no claim of universal RTL or zero bugs.
+
 # Stable maintenance — native HTTPS backport (2026-11-29)
 
 Backport the frozen Windows WinHTTP metadata/download transport and six offline contract tests from Beta PR #125, preserving version 1.0.1, explicit consent, validation, integrity and the no-overwrite contract. Source files before the backport were identical to the Beta baseline apart from the channel/version. Frozen Stable 1.0.0 and academic converter unchanged. Maintenance CI must independently pass; not a public release approval.
