@@ -10,7 +10,7 @@ jobs:
   native-provenance:
     if: github.repository == 'mohammadrezamie/mano-studio'
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
