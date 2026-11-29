@@ -1,3 +1,25 @@
+# Live continuation checkpoint — 2026-11-29
+
+## Authoritative source revisions
+- Stable 1.0.0 classroom candidate source is now `release/stable-native-tls` at `194169c81eb0b99f577af96e41fd2d8e9b965912`, including the latest PR #120 control-visibility fix. Do not substitute older frozen source `f084554b1353304f6ccfcdbdf375df5732c56c25`.
+- Forward Beta 1.1.0-beta.2 source is `develop/next-beta` at `e434471c37753da53e182b61c126e36e5e3f9886`.
+- Academic core files are byte-identical between the latest Stable and Beta2 source: `rtl_translator.py` blob `dc495ca2bf2484a28fa9aa440e7868ea6932254c`; `mano_isa.py` blob `119106c85971bfb38cd913d7c4f46f5e0453af2d`; `assembler.py` blob `d0b72d8d9ddcd03281baf2c54d8d7cc36c4eae9c`.
+
+## Verified development evidence
+- Stable 1.0.1 transactional UTF-8 save/export maintenance: full Windows/Linux tests passed in run [46226094967](https://github.com/mohammadrezamie/mano-studio/actions/runs/46226094967); frozen Stable 1.0.0 source was not modified.
+- Beta 1.1.0-beta.2 merged and exact-head full verification passed in [46236478705](https://github.com/mohammadrezamie/mano-studio/actions/runs/46236478705).
+- Exact source-built Qt 6.12.1 Beta2 full regression: eight isolated Windows shards and reconciliation passed in [46240404226](https://github.com/mohammadrezamie/mano-studio/actions/runs/46240404226): 2,246 collected, 2,246 passed, zero skipped. Compared with Beta1's 2,302 IDs, Beta2 has 2,123 common, 179 removed and 123 added IDs; this is a branch-divergence comparison, not a claim of monotonic test growth. The core translator/ISA/assembler files remain byte-identical.
+- Stable 1.0.0 older source-built Qt candidate passed 1,584 full tests, exact Setup/Portable, installed identity and uninstall, and two replacement profiles. This is historical evidence only; latest PR #120 source needs fresh exact-head rebuild.
+- The corresponding-source review bundle now includes five pinned Qt/PySide source archives, recorded build recipes, CPython 3.14.10 license and libffi 3.4.4 license. Bundle workflow [46240518117](https://github.com/mohammadrezamie/mano-studio/actions/runs/46240518117) passed. It remains REVIEW-ONLY.
+- The latest combined Stable/Beta source-built candidate workflow [46241578522](https://github.com/mohammadrezamie/mano-studio/actions/runs/46241578522) is in progress after correcting the About capture import path and restricting Beta's Windows-only CLI smoke to the supported `--smoke-test` (Stable additionally supports `--runtime-probe`). It now captures Stable's 36 bilingual classroom views and About/credits, and Beta's route gallery plus About/credits.
+
+## Remaining release gates
+- Latest Stable exact-source Qt build, supplemental license evidence, installed smoke, replacement acceptance and native Windows visual review are not yet complete.
+- Native Qt/PySide correspondence audit verified 32 runtime files and 68 upstream license/notice files against pinned source. A further 59 non-Qt native files (Windows API-set/UCRT, MSVC and CPython/libffi runtime) still need exact provenance/license reconciliation. Do not infer redistribution clearance from signatures or passing smoke tests.
+- Capture evidence is offscreen Qt output; it does not replace native Windows DPI/display scaling, interactive usability or owner acceptance.
+- Existing release drafts contain historical candidate assets. Do not publish or point users at them as final. Replace/clean stale assets only after the newest exact bytes pass all gates.
+- Public Stable and Beta remain drafts. No release tag or public promotion has been performed.
+
 # Verified source-built runtime checkpoint — 2026-11-29
 
 - Stable 1.0.0: exact app source `f084554b1353304f6ccfcdbdf375df5732c56c25` and workflow `84b5ab4745234094de9e618d3c80eb01ed0d87fe`; [build job 141231180955](https://github.com/mohammadrezamie/mano-studio/actions/runs/46226029190/job/141231180955) passed 150 focused and 1,584 full tests, native frozen smoke, Setup/Portable build, installed payload identity and uninstall. Package artifact 15296281832 and evidence 15295779285 are pinned and reverified by [#124](https://github.com/mohammadrezamie/mano-studio/pull/124).
