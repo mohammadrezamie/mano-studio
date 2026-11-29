@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 import json
 from release_channel import version_key, channel, eligible_release
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from update_download import Asset, asset_from_release
+from windows_https import open_https, use_windows_transport
 
 RELEASES_URL = "https://api.github.com/repos/mohammadrezamie/mano-studio/releases"
 RELEASES_PAGE = "https://github.com/mohammadrezamie/mano-studio/releases"
@@ -19,11 +20,20 @@ class ReleaseInfo:
     asset: Asset | None = None
 
 
-def release_info(*, explicit=False, opener=urlopen):
+class NoMetadataRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Unexpected release metadata redirect")
+
+
+def release_info(*, explicit=False, opener=None):
     if not explicit:
         raise PermissionError("Network access requires an explicit update check")
     request = Request(RELEASES_URL, headers={"Accept": "application/vnd.github+json", "User-Agent": "ManoStudio-UpdateCheck"})
-    with opener(request, timeout=6) as response:
+    if opener is None and use_windows_transport():
+        response_context = open_https(request, timeout=6, allowed=lambda url: url == RELEASES_URL)
+    else:
+        response_context = (opener or build_opener(NoMetadataRedirect()).open)(request, timeout=6)
+    with response_context as response:
         payload = response.read(2_000_001)
     if len(payload) > 2_000_000:
         raise ValueError("Release response too large")
@@ -57,7 +67,7 @@ def release_info(*, explicit=False, opener=urlopen):
     return max(candidates, key=lambda candidate: candidate[0])[1] if candidates else None
 
 
-def check_updates(*, explicit=False, opener=urlopen):
+def check_updates(*, explicit=False, opener=None):
     """Compatibility API for callers needing only the version tag."""
     release = release_info(explicit=explicit, opener=opener)
     return release.tag if release else None

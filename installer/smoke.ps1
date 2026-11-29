@@ -18,13 +18,13 @@ function Run-Checked($file, $arguments) {
 }
 Run-Checked $setup.FullName "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$target`""
 try {
-    python installer/verify_installed.py --frozen (Join-Path $PWD 'dist\ManoStudio') --installed $target --report $payloadReport
+    python -m installer.verify_installed --frozen (Join-Path $PWD 'dist\ManoStudio') --installed $target --report $payloadReport
     if ($LASTEXITCODE -ne 0 -or !(Test-Path $payloadReport)) { throw 'Installed payload verification failed.' }
     $source = @(Get-ChildItem -LiteralPath $target -Recurse -File -Filter 'rtl_translator.py')
     if ($source.Count -ne 1) { throw 'Expected exactly one installed academic source.' }
     $expected = (Get-FileHash -LiteralPath (Join-Path $PWD 'rtl_translator.py') -Algorithm SHA256).Hash
     if ((Get-FileHash -LiteralPath $source[0].FullName -Algorithm SHA256).Hash -ne $expected) { throw 'Installed academic source does not match checkout.' }
-    # Launch the installed app without developer Python, Qt or virtual-environment paths.
+    # Remove developer tool paths for the installed application launch only.
     $savedEnvironment = @{}
     $names = @('PATH','PYTHONHOME','PYTHONPATH','QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','QT_QPA_FONTDIR','QML_IMPORT_PATH','QML2_IMPORT_PATH','VIRTUAL_ENV','CONDA_PREFIX')
     foreach ($name in $names) {
@@ -35,13 +35,20 @@ try {
         foreach ($name in $names) {
             if ($name -ne 'PATH') { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
         }
-        Run-Checked (Join-Path $target 'ManoStudio.exe') "--smoke-test `"$report`""
-        if (!(Test-Path $report) -or (Get-Content $report -Raw).Trim() -ne 'PASS') { throw 'Frozen app smoke test failed.' }
+        Push-Location $target
+        try {
+            Run-Checked (Join-Path $target 'ManoStudio.exe') "--smoke-test `"$report`""
+            $probe = Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json'
+            if (Test-Path $probe) { Remove-Item $probe -Force }
+            Run-Checked (Join-Path $target 'ManoStudio.exe') "--runtime-probe `"$probe`""
+            if (!(Test-Path $probe)) { throw 'Missing standalone runtime report.' }
+        } finally { Pop-Location }
     } finally {
         foreach ($name in $names) {
             [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process')
         }
     }
+    if (!(Test-Path $report) -or (Get-Content $report -Raw).Trim() -ne 'PASS') { throw 'Frozen app smoke test failed.' }
 } finally {
     Run-Checked (Join-Path $target 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 }
