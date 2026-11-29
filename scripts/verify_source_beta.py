@@ -126,6 +126,9 @@ def main():
         installed = common.read_json(evidence, "mano-installed-payload.json")
         require(installed["result"] == "PASS" and installed["files"] >= 400,
                 "Beta installed payload acceptance failed")
+        host_pruned = common.read_json(evidence, "pruned-windows-host-dlls.json")
+        require(host_pruned["target"] == "Windows 10/11 x64" and host_pruned["removed_count"] >= 40
+                and not host_pruned["remaining"], "Beta Windows host API-set/UCRT pruning evidence missing")
         pruned = common.read_json(evidence, "pruned-openssl.json")
         require(len(pruned["removed"]) == 4, "Expected exact OpenSSL prune evidence")
         focused = ElementTree.fromstring(evidence.read("regression.xml"))
@@ -164,9 +167,9 @@ def main():
             members = payload.namelist()
             require(len({x.casefold() for x in members}) == len(members),
                     "Duplicate Beta Portable paths")
-            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll")
+            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "api-ms-win-", "ucrtbase.dll")
             require(not any(x.rsplit("/", 1)[-1].lower().startswith(forbidden) for x in members),
-                    "Obsolete OpenSSL runtime remains in Beta Portable")
+                    "Obsolete TLS or Windows host DLL remains in Beta Portable")
             app_hash = common.sha(payload.read("ManoStudio/ManoStudio.exe"))
             source_blobs = {}
             translator_source = None
