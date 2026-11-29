@@ -89,6 +89,20 @@ def main():
             runtime = read_json(evidence, "runtime-notices.json")
             for binary in runtime["binaries"]:
                 require(sha(payload.read("ManoStudio/" + binary["path"])) == binary["sha256"], "Runtime binary mismatch")
+            supplemental = read_json(evidence, "supplemental-runtime-licenses.json")
+            require(supplemental["review_complete"] is False and supplemental["redistribution_approved"] is False,
+                    "Supplemental license review must remain explicitly pending")
+            expected_runtime_sources = {
+                "CPython-3.14.10": ("python/cpython", "b703b2c5e704341d61e367b9b940b77ed11dded0"),
+                "libffi-3.4.4": ("python/cpython-source-deps", "73b247f34ef3ae1859b8c2c34d321d34ebc5db15"),
+            }
+            require({x["component"]: (x["repository"], x["commit"]) for x in supplemental["files"]} == expected_runtime_sources,
+                    "Supplemental runtime license source pins mismatch")
+            for record in supplemental["files"]:
+                path = "ManoStudio/third-party-notices/" + record["bundled_path"]
+                data = payload.read(path)
+                require(sha(data) == record["sha256"] and len(data) == record["bytes"],
+                        "Supplemental runtime license bytes mismatch")
             apphash = sha(payload.read("ManoStudio/ManoStudio.exe"))
             core = [n for n in members if n.endswith("/rtl_translator.py")]
             require(len(core) == 1, "Expected exactly one standalone translator")
@@ -101,7 +115,7 @@ def main():
             "portable_sha256": sha(blobs[PORTABLE]), "application_sha256": apphash,
             "public_release_approved": False}, indent=2), encoding="utf-8")
         (target / "notice-review.json").write_text(json.dumps({"source_notice_count": len(notices["notices"]),
-            "runtime_binary_count": len(runtime["binaries"]), "warnings": runtime["warnings"],
+            "runtime_binary_count": len(runtime["binaries"]), "supplemental_license_count": len(supplemental["files"]), "warnings": runtime["warnings"],
             "redistribution_approved": False}, indent=2), encoding="utf-8")
 
 
