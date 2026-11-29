@@ -1,0 +1,128 @@
+name: Freeze Stable and Beta with a verified source-built Qt runtime
+on:
+  push:
+    branches: [release/qt-source-runtime]
+    paths: ['scripts/qt-pyside-windows-input.json']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - track: stable
+            source: f084554b1353304f6ccfcdbdf375df5732c56c25
+          - track: beta
+            source: 0c84a445f2f7450feb8856cc58a0370333ff8734
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Read the verified matching bindings pin
+        id: bindings
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pin = Get-Content -Raw -LiteralPath scripts/qt-pyside-windows-input.json | ConvertFrom-Json
+          if ($pin.run_id -notmatch '^\d+$' -or $pin.artifact_id -notmatch '^\d+$' -or
+              $pin.packages_sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid binding artifact pin' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$($pin.run_id)" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $run.conclusion -ne 'success' -or
+              $run.path -ne '.github/workflows/qt-bindings-from-prefix.yml') { throw 'Unexpected binding build' }
+          "run_id=$($pin.run_id)" >> $env:GITHUB_OUTPUT
+          "artifact_id=$($pin.artifact_id)" >> $env:GITHUB_OUTPUT
+          "EXPECTED_BINDING_HASH=$($pin.packages_sha256)" >> $env:GITHUB_ENV
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.bindings.outputs.run_id }}
+          artifact-ids: ${{ steps.bindings.outputs.artifact_id }}
+          github-token: ${{ github.token }}
+          path: binding-evidence
+      - name: Reuse exact source-built bindings on the release Python interpreter
+        shell: pwsh
+        run: |
+          $archives = @(Get-ChildItem -LiteralPath binding-evidence -Recurse -File -Filter 'qt-pyside-windows-x64-site-packages.7z')
+          if ($archives.Count -ne 1) { throw 'Expected exactly one binding snapshot' }
+          if ((Get-FileHash -LiteralPath $archives[0].FullName).Hash.ToLowerInvariant() -cne $env:EXPECTED_BINDING_HASH) {
+            throw 'Binding snapshot checksum mismatch'
+          }
+          $site = (python -c "import sysconfig; print(sysconfig.get_path('platlib'))").Trim()
+          if ($LASTEXITCODE -ne 0 -or (Test-Path (Join-Path $site 'PySide6'))) { throw 'Expected fresh Python site-packages' }
+          $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          & $seven x -y "-o$site" $archives[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the verified binding snapshot' }
+          python -c "from PySide6.QtCore import qVersion; assert qVersion() == '6.12.1', qVersion()"
+          if ($LASTEXITCODE -ne 0) { throw 'Incorrect Qt runtime' }
+      - name: Test the exact app source with the verified runtime
+        working-directory: app
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          python -m pip --isolated install --only-binary=:all: -c installer/windows-candidate-constraints.txt -r requirements-dev.txt -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot install pinned test and freeze dependencies' }
+          New-Item -ItemType Directory -Force ../evidence | Out-Null
+          git rev-parse HEAD | Set-Content ../evidence/commit.txt
+          python -m pytest -q -o faulthandler_timeout=80 tests/test_workspace.py tests/test_translator_isolation.py tests/test_release_channel.py --junitxml=../evidence/regression.xml
+          if ($LASTEXITCODE -ne 0) { throw 'Source regression failed' }
+      - name: Freeze the app and verify that its Qt libraries match the installed bindings
+        working-directory: app
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          python -m installer.build_icon build/mano-studio.ico
+          if ($LASTEXITCODE -ne 0) { throw 'Brand icon generation failed' }
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --icon build/mano-studio.ico --name ManoStudio --add-data 'rtl_translator.py;.' --add-data 'LICENSE;.' --add-data 'examples;examples' --add-data 'docs;docs' main.py
+          if ($LASTEXITCODE -ne 0) { throw 'Source-built runtime freeze failed' }
+          python -m installer.prune_openssl dist/ManoStudio ../evidence/pruned-openssl.json
+          if ($LASTEXITCODE -ne 0) { throw 'OpenSSL pruning failed' }
+          $binding = (python -c "from pathlib import Path; import PySide6; print(Path(PySide6.__file__).parent)").Trim()
+          $libs = @(Get-ChildItem -LiteralPath dist/ManoStudio -Recurse -File -Filter 'Qt6*.dll')
+          if ($LASTEXITCODE -ne 0 -or $libs.Count -lt 3) { throw 'Missing frozen Qt libraries' }
+          $hashes = foreach ($dll in $libs) {
+            $expected = Get-Item -LiteralPath (Join-Path $binding $dll.Name)
+            $sha = (Get-FileHash -LiteralPath $dll.FullName).Hash
+            if ($sha -cne (Get-FileHash -LiteralPath $expected.FullName).Hash) { throw "Frozen Qt library mismatch: $($dll.Name)" }
+            "$sha  $($dll.Name)"
+          }
+          $hashes | Set-Content ../evidence/frozen-qt.sha256
+      - name: Verify the frozen app with a Windows-only search path
+        working-directory: app
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $env:QT_QPA_PLATFORM = 'windows'
+          $binary = (Resolve-Path dist/ManoStudio/ManoStudio.exe).Path
+          $directory = (Resolve-Path ../evidence).Path
+          foreach ($probe in @('--smoke-test', '--runtime-probe')) {
+            $report = Join-Path $directory ($probe.TrimStart('-') + '.txt')
+            $p = Start-Process $binary -ArgumentList ($probe + ' "' + $report + '"') -PassThru
+            if (!$p.WaitForExit(120000)) { $p.Kill(); throw "$probe timed out" }
+            if ($p.ExitCode -ne 0 -or !(Test-Path $report)) { throw "$probe failed" }
+          }
+          if ((Get-Content -Raw -LiteralPath ../evidence/smoke-test.txt).Trim() -ne 'PASS') { throw 'Frozen smoke failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qt-6.12.1-frozen-${{ matrix.track }}-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
