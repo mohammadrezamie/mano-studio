@@ -1,4 +1,4 @@
-name: Freeze Stable and Beta with a verified source-built Qt runtime
+name: Freeze latest Beta with a verified source-built Qt runtime
 on:
   push:
     branches: [release/qt-source-runtime]
@@ -15,10 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - track: stable
-            source: f084554b1353304f6ccfcdbdf375df5732c56c25
           - track: beta
-            source: 0c84a445f2f7450feb8856cc58a0370333ff8734
+            source: e434471c37753da53e182b61c126e36e5e3f9886
     steps:
       - uses: actions/checkout@v4
         with:
@@ -249,7 +247,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = (python -c "from update_service import VERSION; print(VERSION)").Trim()
           if ($LASTEXITCODE -ne 0) { throw 'Cannot identify app version' }
-          $expected = if ($env:TRACK -eq 'stable') { '1.0.0' } else { '1.1.0-beta.1' }
+          $expected = if ($env:TRACK -eq 'stable') { '1.0.0' } else { '1.1.0-beta.2' }
           if ($version -cne $expected) { throw 'Candidate version does not match channel' }
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           if (!(Test-Path $compiler)) {
