@@ -509,3 +509,7 @@ Previous full regression run 45851712083: Ubuntu 1,490 passed / 1 failed because
 ## Academic credit correction — classroom handoff
 
 The splash and About card now use the confirmed Persian spelling **سیاوش اسحقی**. The English working transliteration is Siavash Eshaghi. This supersedes earlier spelling in historical entries.
+
+## Stable maintenance installer preflight
+
+Carry the Windows timestamp-view correction from Next Beta #113 into Stable maintenance. Compare timestamps over time within each path or handle view, and still require a matching digest, a common regular file identity and a trusted signature. Focused tests exercise both timestamp views and same-content file replacement. No publisher pins are provisioned.

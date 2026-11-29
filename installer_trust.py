@@ -45,26 +45,35 @@ if ($null -ne $s.SignerCertificate) {
     data = json.loads(result.stdout)
     return SignatureEvidence(data["status"], data["certificate_sha256"])
 
-def _identity(path, asset):
-    st = path.lstat()
-    if not stat.S_ISREG(st.st_mode) or getattr(st, "st_file_attributes", 0) & 0x400:
+def _file_key(info):
+    if not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
         raise ValueError("Installer must be a regular non-reparse file")
-    if st.st_size != asset.size:
+    return info.st_dev, info.st_ino, info.st_size
+
+
+def _timestamps(info):
+    return info.st_mtime_ns, info.st_ctime_ns
+
+
+def _identity(path, asset):
+    first_path = path.lstat()
+    key = _file_key(first_path)
+    if first_path.st_size != asset.size:
         raise ValueError("Installer length mismatch")
     with path.open("rb") as stream:
         before = os.fstat(stream.fileno())
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
         after = os.fstat(stream.fileno())
-    def identity(s):
-        return (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
-    # Report content corruption first, including on Windows where file
-    # metadata can be refreshed after a recent write. All identity checks
-    # remain mandatory for files with a matching digest.
     if digest != asset.digest:
         raise ValueError("Installer digest mismatch")
-    if not identity(st) == identity(before) == identity(after) == identity(path.lstat()):
+    last_path = path.lstat()
+    if not key == _file_key(before) == _file_key(after) == _file_key(last_path):
         raise ValueError("Installer changed during verification")
-    return identity(st)
+    # Windows can report different cached timestamps through a pathname and
+    # an open handle. Compare timestamps within each view of the same file.
+    if _timestamps(first_path) != _timestamps(last_path) or _timestamps(before) != _timestamps(after):
+        raise ValueError("Installer changed during verification")
+    return key, _timestamps(last_path), _timestamps(after)
 
 def verify_installer(path, asset, *, tag, current, prerelease, trusted_signers=TRUSTED_SIGNERS,
                      signature_reader=windows_signature):

@@ -1,5 +1,7 @@
 """Offline installer preflight contracts; no execution, real signing, or network."""
 import hashlib
+import os
+from types import SimpleNamespace
 import pytest
 from update_download import Asset
 from installer_trust import SignatureEvidence, verify_installer
@@ -23,6 +25,33 @@ def verify(path, asset, **kw):
 def test_valid_contract(tmp_path):
     p,a=candidate(tmp_path)
     assert verify(p,a).certificate_sha256 == PIN
+
+def test_stable_timestamps_can_differ_between_path_and_handle(tmp_path, monkeypatch):
+    p, a = candidate(tmp_path)
+    original_fstat = os.fstat
+
+    def handle_stat(fd):
+        info = original_fstat(fd)
+        return SimpleNamespace(
+            st_dev=info.st_dev, st_ino=info.st_ino, st_size=info.st_size,
+            st_mode=info.st_mode, st_mtime_ns=info.st_mtime_ns + 100,
+            st_ctime_ns=info.st_ctime_ns,
+        )
+
+    monkeypatch.setattr(os, "fstat", handle_stat)
+    assert verify(p, a).certificate_sha256 == PIN
+
+def test_replaced_file_with_same_digest_is_rejected(tmp_path):
+    p, a = candidate(tmp_path)
+    replacement = p.with_suffix(".replacement")
+    replacement.write_bytes(p.read_bytes())
+
+    def reader(path):
+        replacement.replace(path)
+        return SignatureEvidence("Valid", PIN)
+
+    with pytest.raises(ValueError, match="changed during signature"):
+        verify(p, a, signature_reader=reader)
 
 def test_no_trust_is_fail_closed(tmp_path):
     p,a=candidate(tmp_path)
