@@ -49,7 +49,8 @@ def main():
     stable.main()
     out = Path("native-provenance")
     out.mkdir(exist_ok=False)
-    audit = stable.read_json(stable.artifact(stable.EVIDENCE), "runtime-notices.json")
+    with stable.artifact(stable.EVIDENCE) as evidence:
+        audit = stable.read_json(evidence, "runtime-notices.json")
     require_python = audit.get("python_version") == "3.14.10" and audit.get("python_license")
     if not require_python:
         raise ValueError("Missing exact CPython version/license evidence")
@@ -58,7 +59,8 @@ def main():
     with ZipFile(io.BytesIO(portable_data)) as portable:
         members = set(portable.namelist())
         paths = [p for p in sorted(members) if p.endswith((".dll", ".pyd", ".exe"))]
-        other = [p for p in paths if not any(x in p.split("/") for x in ("PySide6", "shiboken6")) and
+        other = [p for p in paths if PurePosixPath(p).name.lower() != "manostudio.exe" and
+                 not any(x in p.split("/") for x in ("PySide6", "shiboken6")) and
                  not PurePosixPath(p).name.lower().startswith(("qt6", "pyside6", "shiboken6"))]
         report = []
         unknown = []
