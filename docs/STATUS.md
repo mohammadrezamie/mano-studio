@@ -1,6 +1,8 @@
-# Development status — 2026-11-28
+# Development status — 2026-11-29
 
 ## Current checkpoint — 28–29 November 2026
+
+- Both release tracks now remove the seven obsolete app-private TLS paths when replacing their earlier OpenSSL installers. Hosted Windows run 46222882143 passed settings and document preservation, executable identity, cleanup, launch, and uninstall for both corrected review packages. [Exact replacement evidence](WORKBENCH_RELEASE_EVIDENCE.md#installer-replacement-from-the-openssl-review-builds)
 
 - Current Stable and Beta test packages are staged and post-build attested. The new Beta test installer uses native Windows TLS, verifies exact academic source and Qt notice bytes, and passes Windows packaging and installed checks. Both public releases remain private drafts while acceptance and dependency reviews continue. [Exact release evidence](WORKBENCH_RELEASE_EVIDENCE.md)
 

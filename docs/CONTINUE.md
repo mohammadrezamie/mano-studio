@@ -1,6 +1,12 @@
 # Start here — continuation checkpoint
 
-## Current operative checkpoint — 2026-11-28
+## Current operative checkpoint — 2026-11-29
+
+Read the [current release evidence](WORKBENCH_RELEASE_EVIDENCE.md), [release policy](RELEASE_POLICY.md) and [status](STATUS.md). Both Windows review tracks use native TLS. The corrected Stable and Beta installers passed same-version replacement from the exact older OpenSSL packages. See the current artifact table for their SHA-256 and source commits. The GitHub releases are private drafts.
+
+Continue the [Qt 6.12.1 source-build pilot](https://github.com/mohammadrezamie/mano-studio/pull/112) and repeat packaging and exact release verification on the resulting runtime, pending completion and review. Preserve independent Windows acceptance and redistribution gates. [Next Beta PR #113](https://github.com/mohammadrezamie/mano-studio/pull/113) carries the thirteen lessons and fixes the forward Windows candidate’s real build failures.
+
+## Historical operative checkpoint — 2026-11-28
 
 Read RELEASE_POLICY.md and STATUS.md first. The owner requires four active lanes: Stable public release, Beta public release, Stable update, and forward Beta update. No public release exists yet; Stable and Beta are private review drafts.
 

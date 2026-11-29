@@ -43,3 +43,14 @@ Both existing drafts now contain distinct review-only copies of the latest test 
 The Beta installer above uses WinHTTP with Windows TLS for explicit frozen release metadata and approved asset downloads. The Windows run passed 68 tests, live TLS metadata and allowed redirects, both Portable smoke modes, exact installed payload verification and uninstall. Its Qt inventory and 236 notice records were reconciled before packaging. The installer contains the corrected Persian academic credit and the exact academic translator. Qt security, corresponding-source and redistribution review, and independent interactive Windows acceptance remain pending for both tracks. [Beta #109](https://github.com/mohammadrezamie/mano-studio/pull/109)
 
 The Windows source-build pilot verifies the published Qt 6.12.1 and PySide6 source archives, then builds Qt and bindings together. Its Native Qt build is in progress. It is a separate path from the public wheel watcher. [Qt source pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46221633427)
+
+## Installer replacement from the OpenSSL review builds
+
+With both earlier Setup files pinned by SHA-256, [Windows run 46222688886](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222688886) found seven obsolete app-private OpenSSL-related files after both replacements. The corrected Inno Setup scripts remove those seven literal paths only when built from a pruned native-TLS payload. The previous packages staged on the two drafts remain historical review packages.
+
+| Channel | Corrected source | Windows build | Setup SHA-256 | Portable SHA-256 |
+| --- | --- | --- | --- | --- |
+| Stable Workbench 1.0.0 | `bf82e993c3d84dc40a395634541c3cda81ce7258` | [Artifact 15293649238](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222594138/artifacts/15293649238) | `f2ee29fc45e1991b757cc657ab59dda5afb9eefa8695a066ed88d7ace655a35a` | `bbb41ad6ae2b83df4e25b1cca4863bdb45b65a4b8e16a708830d545d480fbcec` |
+| Beta 1.1.0-beta.1 | `0c84a445f2f7450feb8856cc58a0370333ff8734` | [Artifact 15294706525](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222593761/artifacts/15294706525) | `8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793` | `1ba4cf69e10fe4436427784668d45ed89389b95110638b531a8405bd808d2acd` |
+
+[Windows replacement run 46222882143](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222882143) passed both channels. It verified both Setup and executable hashes, all seven targeted paths present before replacement and gone after it, application smoke, persisted Persian settings, the original RTL document and uninstall. This is a hosted same-version replacement from earlier review builds. The corrected review packages still contain Qt 6.12.0 and are unsigned. Independent interactive Windows acceptance and exact runtime security and redistribution review remain open.
