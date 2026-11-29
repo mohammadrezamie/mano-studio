@@ -88,6 +88,11 @@ def verify_cleanup_evidence(evidence, source):
         "_internal/_hashlib.pyd", "_internal/_ssl.pyd",
         "_internal/PySide6/plugins/tls/qopensslbackend.dll",
     }
+    crt = {
+        "_internal/MSVCP140.dll", "_internal/MSVCP140_1.dll",
+        "_internal/MSVCP140_2.dll", "_internal/VCRUNTIME140.dll",
+        "_internal/VCRUNTIME140_1.dll",
+    }
     removed = host["removed"]
     paths = {r["path"] for r in removed}
     require(host["target"] == "Windows 10/11 x64" and host["removed_count"] == 43
@@ -96,10 +101,10 @@ def verify_cleanup_evidence(evidence, source):
     require(all(re.fullmatch(r"_internal/(?:api-ms-win-(?:core|crt)-[a-z0-9-]+\.dll|ucrtbase\.dll)", r["path"])
                 and re.fullmatch(r"[a-f0-9]{64}", r["sha256"]) and r["bytes"] > 0
                 for r in removed), "Unexpected host DLL deletion record")
-    expected = sorted(paths | tls)
+    expected = sorted(paths | tls | crt)
     require(cleanup["kind"] == "exact-app-private-installer-cleanup"
             and cleanup["paths"] == expected and cleanup["host_count"] == 43
-            and cleanup["tls_count"] == 7 and cleanup["public_release_approved"] is False,
+            and cleanup["tls_count"] == 7 and cleanup["crt_count"] == 5\n            and cleanup["public_release_approved"] is False,
             "Installer cleanup does not match exact host and TLS inventory")
     raw = evidence.read("generated-mano-studio.iss")
     require(sha(raw) == cleanup["generated_iss_sha256"], "Generated installer recipe hash mismatch")
