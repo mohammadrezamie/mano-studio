@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
+        include: &candidates
           - track: stable
             run: '46192154445'
             artifact: '15282396123'
@@ -43,3 +43,46 @@ jobs:
           SOURCE: ${{ matrix.source }}
           OUTER_SHA: ${{ matrix.outer }}
         run: python3 scripts/stage_current_review.py "$TRACK" "$BUILD_RUN" "$ARTIFACT_ID" "$SOURCE" "$OUTER_SHA"
+  attest:
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: *candidates
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recompute staged asset hashes and prepare attestation subjects
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACK: ${{ matrix.track }}
+          BUILD_RUN: ${{ matrix.run }}
+          ARTIFACT_ID: ${{ matrix.artifact }}
+          SOURCE: ${{ matrix.source }}
+          OUTER_SHA: ${{ matrix.outer }}
+        run: python3 scripts/stage_current_review.py "$TRACK" "$BUILD_RUN" "$ARTIFACT_ID" "$SOURCE" "$OUTER_SHA" --attest-dir subjects
+      - name: Attest post-build verification
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: subjects/*
+          predicate-type: https://github.com/mohammadrezamie/mano-studio/attestations/reviewed-asset/v1
+          predicate-path: subjects.json
+      - name: Independently verify both attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for file in subjects/*; do
+            gh attestation verify "$file" --repo "$REPO" \
+              --predicate-type "https://github.com/$REPO/attestations/reviewed-asset/v1" \
+              --signer-workflow "$REPO/.github/workflows/stage-current-review.yml"
+          done

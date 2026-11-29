@@ -89,12 +89,33 @@ def main():
     parser.add_argument("artifact", type=int)
     parser.add_argument("source")
     parser.add_argument("outer_sha256")
+    parser.add_argument("--attest-dir", type=Path)
     args = parser.parse_args()
     release_id, version, prefix = DRAFTS[args.track]
     setup = f"ManoStudio-Setup-v{version}-x64.exe"
     portable = f"ManoStudio-v{version}-Windows-x64.zip"
     files = reviewed_files(args, setup, portable, prefix)
     is_beta = args.track == "beta"
+    if args.attest_dir is not None:
+        staged = check_draft(release_id, is_beta)
+        args.attest_dir.mkdir(exist_ok=False)
+        subjects = {}
+        for original in (setup, portable):
+            name = f"{prefix}-{original}"
+            content = files[name]
+            actual = "sha256:" + digest(content)
+            require(staged[name]["digest"] == actual, f"Staged digest mismatch: {name}")
+            (args.attest_dir / original).write_bytes(content)
+            subjects[original] = actual
+        predicate = {"kind": "post-build exact review asset verification",
+                     "repository": REPOSITORY, "track": args.track, "source_sha": args.source,
+                     "build_run": args.run, "artifact_id": args.artifact, "assets": subjects,
+                     "draft_id": release_id, "authenticode_verified": False,
+                     "public_release_approved": False}
+        args.attest_dir.with_suffix(".json").write_text(
+            json.dumps(predicate, indent=2) + "\n", encoding="utf-8"
+        )
+        return
     existing = check_draft(release_id, is_beta)
     with tempfile.TemporaryDirectory() as temp:
         for name, content in files.items():
