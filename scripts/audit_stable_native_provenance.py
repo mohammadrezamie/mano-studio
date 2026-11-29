@@ -9,6 +9,7 @@ import sys
 from zipfile import ZipFile
 
 import verify_source_stable as stable
+import prepare_qt_source_review as source_review
 
 
 def digest(data):
@@ -83,13 +84,31 @@ def main():
             ("windows-kits-bin", Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits" / "10" / "bin"),
         ]
         vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+        vs_installations = []
         if vswhere.is_file():
             try:
-                vsroot = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-property", "installationPath"], text=True).strip())
-                roots.append(("visual-studio-vc-redist", vsroot / "VC" / "Redist" / "MSVC"))
-                roots.append(("visual-studio-vc-tools", vsroot / "VC" / "Tools" / "MSVC"))
+                paths = subprocess.check_output([str(vswhere), "-all", "-products", "*", "-property", "installationPath"], text=True).splitlines()
+                vs_installations = sorted({p.strip() for p in paths if p.strip()})
+                for index, installation in enumerate(vs_installations):
+                    vsroot = Path(installation)
+                    roots.append((f"visual-studio-{index}-vc-redist", vsroot / "VC" / "Redist" / "MSVC"))
+                    roots.append((f"visual-studio-{index}-vc-tools", vsroot / "VC" / "Tools" / "MSVC"))
             except (OSError, subprocess.CalledProcessError):
                 pass
+        binding_dir = out / "binding-site"
+        binding_dir.mkdir(parents=True, exist_ok=True)
+        with source_review.artifact("bindings") as binding_artifact:
+            archives = [n for n in binding_artifact.namelist() if n.endswith("qt-pyside-windows-x64-site-packages.7z")]
+            if len(archives) != 1:
+                raise ValueError("Missing exact source-built PySide binding artifact")
+            binding_archive = out / "qt-pyside-windows-x64-site-packages.7z"
+            binding_archive.write_bytes(binding_artifact.read(archives[0]))
+        seven = Path(os.environ["ProgramFiles"]) / "7-Zip" / "7z.exe"
+        if not seven.is_file():
+            raise ValueError("7-Zip is required to inspect the exact PySide binding artifact")
+        subprocess.run([str(seven), "x", "-y", f"-o{binding_dir}", str(binding_archive)],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        roots.append(("qt-pyside-source-built-bindings", binding_dir))
         wanted = {PurePosixPath(member).name.casefold() for member in other}
         indexes = [(label, index_root(root, wanted)) for label, root in roots]
         for member in other:
@@ -154,6 +173,8 @@ ConvertTo-Json -InputObject @($results) -Depth 5 -Compress
         signatures = {item["payload_path"]: item for item in parsed}
         for item in unknown:
             item["authenticode"] = signatures.get(item["payload_path"])
+    microsoft_vc_runtime = [item for item in report
+                             if item["category"].startswith("Microsoft Visual C++ runtime")]
     result = {
         "kind": "non-Qt native binary provenance",
         "source_sha": stable.SOURCE,
@@ -164,10 +185,10 @@ ConvertTo-Json -InputObject @($results) -Depth 5 -Compress
         "api_set_contract_count": len(api_set),
         "api_set_contracts": api_set,
         "classifications": report,
-        "unmatched_native_files": unknown,
+        "unmatched_native_files": unknown,\n        "microsoft_vc_runtime_review_required": microsoft_vc_runtime,\n        "visual_studio_installations": vs_installations,\n        "binding_artifact": {"run_id": source_review.ARTIFACTS["bindings"][0], "artifact_id": source_review.ARTIFACTS["bindings"][1]},
         "authenticode_review_count": len(signatures),
-        "all_native_files_have_exact_origin": not unknown,
-        "source_license_review": "pending Microsoft VC/UCRT redist terms and Python/libffi notices",
+        "all_native_files_have_exact_hash_match": not unknown,
+        "source_license_review": "pending Microsoft VC redistributable terms; Python/libffi source notices are separately recorded",
         "redistribution_approved": False,
         "public_release_approved": False,
     }
