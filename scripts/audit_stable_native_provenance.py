@@ -24,7 +24,7 @@ def candidates(root, name):
     if not root.exists():
         return []
     try:
-        return [p for p in root.rglob(name) if p.is_file() and not p.is_symlink()]
+        return [p for p in root.rglob(name) if p.is_file()]
     except OSError:
         return []
 
