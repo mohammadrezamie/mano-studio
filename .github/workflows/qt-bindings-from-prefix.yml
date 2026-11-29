@@ -1,15 +1,8 @@
 name: Build patched Qt bindings from retained Windows prefix
 on:
-  workflow_dispatch:
-    inputs:
-      qt_artifact_id:
-        description: "Exact Qt source-build artifact ID from run 46221633427"
-        required: true
-        type: string
-      qt_prefix_sha256:
-        description: "SHA-256 of the verified Qt prefix archive"
-        required: true
-        type: string
+  push:
+    branches: [release/qt-source-runtime]
+    paths: ['scripts/qt-windows-prefix-input.json']
 permissions:
   contents: read
   actions: read
@@ -21,16 +14,9 @@ jobs:
     env:
       QT_BUILD_RUN: '46221633427'
       WORKBENCH_SOURCE: d4488635b662048b51b74ec721f48e3f418d76b6
-      EXPECTED_PREFIX_HASH: ${{ inputs.qt_prefix_sha256 }}
       LIBCLANG_ARCHIVE: libclang-release_22.1.8-based-windows-vs2022_64.7z
       LIBCLANG_SHA256: 8e977c6aca11ec2309d9a075693dca87541fe10f0d276dd444a1db74b7d000f9
     steps:
-      - name: Validate exact artifact identifiers
-        shell: pwsh
-        env:
-          QT_ARTIFACT_ID: ${{ inputs.qt_artifact_id }}
-        run: |
-          if ($env:QT_ARTIFACT_ID -notmatch '^\d+$' -or $env:EXPECTED_PREFIX_HASH -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid exact artifact input' }
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -43,10 +29,18 @@ jobs:
         with:
           python-version: '3.14.10'
           architecture: x64
+      - name: Read the independently verified Qt artifact pin
+        id: verified-prefix
+        shell: pwsh
+        run: |
+          $pin = Get-Content -Raw -LiteralPath scripts/qt-windows-prefix-input.json | ConvertFrom-Json
+          if ($pin.artifact_id -notmatch '^\d+$' -or $pin.prefix_sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid exact artifact input' }
+          "artifact_id=$($pin.artifact_id)" >> $env:GITHUB_OUTPUT
+          "EXPECTED_PREFIX_HASH=$($pin.prefix_sha256)" >> $env:GITHUB_ENV
       - uses: actions/download-artifact@v4
         with:
           run-id: ${{ env.QT_BUILD_RUN }}
-          artifact-ids: ${{ inputs.qt_artifact_id }}
+          artifact-ids: ${{ steps.verified-prefix.outputs.artifact_id }}
           github-token: ${{ github.token }}
           path: qt-evidence
       - uses: actions/download-artifact@v4
