@@ -15,7 +15,11 @@ permissions:
   contents: read
 jobs:
   focused:
-    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'fix/beta-native-document-integrity' || github.event.pull_request.head.ref == 'feature/cpu-sample-ui-acceptance' || github.event.pull_request.head.ref == 'develop/visual-polish'))
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(fromJSON('["fix/beta-native-document-integrity","feature/cpu-sample-ui-acceptance","develop/visual-polish","feature/beta-runnable-lessons"]'),
+                github.event.pull_request.head.ref))
     strategy:
       fail-fast: false
       matrix:

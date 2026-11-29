@@ -11,7 +11,7 @@ For each component/algorithm record: mathematical model, valid inputs and domain
 | 3 Data representation | Four bases, signed/unsigned words, BCD, Gray, ASCII, Hamming(7,4), binary16 extension | Historical floating formats, other complements and error-detection exercises |
 | 4 Register transfer and microoperations | Canonical RTL, shared ALU, tri-state register bus, memory transfer | Electrical timing and full arithmetic-logic-shift hardware |
 | 5 Basic computer design | Instruction and T-state CPU, control trace, common bus, interrupt latch, reversible execution | Combined control bits, gate-level implementation |
-| 6 Programming | Two-pass assembler, reversible debugger, integrated examples | Additional worked programs, subroutines and I/O exercises |
+| 6 Programming | Two-pass assembler, reversible debugger, thirteen runnable bilingual Basic Computer lessons | Additional worked subroutines and I/O exercises |
 | 7 Microprogrammed control | Separate control store, symbolic microassembler, microsequencer and builder, reverse trace | More opcode mapping and control-store examples |
 | 8 CPU | General registers, register and memory stacks, addressing, address-count instruction formats and postfix | Full RISC/CISC comparison, instruction encodings |
 | 9 Pipeline and vector | Five-stage instruction pipeline, RAW/structural/branch handling, prediction, integer and binary16 arithmetic pipeline, vector/matrix | Variable latency, other array processor models |
