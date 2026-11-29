@@ -2,7 +2,7 @@ name: Freeze Stable and Beta with a verified source-built Qt runtime
 on:
   push:
     branches: [release/qt-source-runtime]
-    paths: ['scripts/qt-pyside-windows-input.json']
+    paths: ['scripts/qt-pyside-windows-input.json', '.github/workflows/qt-source-frozen-smoke.yml']
 permissions:
   actions: read
   contents: read
@@ -92,8 +92,64 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Brand icon generation failed' }
           python -m PyInstaller --noconfirm --clean --onedir --windowed --icon build/mano-studio.ico --name ManoStudio --add-data 'rtl_translator.py;.' --add-data 'LICENSE;.' --add-data 'examples;examples' --add-data 'docs;docs' main.py
           if ($LASTEXITCODE -ne 0) { throw 'Source-built runtime freeze failed' }
-          python -m installer.prune_openssl dist/ManoStudio ../evidence/pruned-openssl.json
-          if ($LASTEXITCODE -ne 0) { throw 'OpenSSL pruning failed' }
+          # The source-built Qt has no OpenSSL backend. CPython may still supply
+          # its own optional TLS pair; check its provenance and the retained PE graph.
+          @'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+          import pefile
+
+          root = Path(sys.argv[1])
+          report = Path(sys.argv[2])
+          binaries = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in {".dll", ".pyd", ".exe"})
+          def digest(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          def tls(p):
+              return p.suffix.lower() == ".dll" and p.name.lower().startswith(("libssl", "libcrypto"))
+          def relative(p):
+              return p.relative_to(root).as_posix()
+          candidates = [p for p in binaries if tls(p) or p.name.lower() in {"_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll"}]
+          report.write_text(json.dumps({"before": [{"path": relative(p), "sha256": digest(p)} for p in candidates], "public_release_approved": False}, indent=2), encoding="utf-8")
+          libraries = [p for p in candidates if tls(p)]
+          names = {p.name.lower() for p in libraries}
+          allowed = (set(), {"libssl-3.dll", "libcrypto-3.dll"}, {"libssl-3-x64.dll", "libcrypto-3-x64.dll"})
+          if names not in allowed or len(libraries) != len(names):
+              raise ValueError(f"Unexpected source-built TLS inventory: {[relative(p) for p in libraries]}")
+          if any(p.name.lower() == "qopensslbackend.dll" for p in candidates):
+              raise ValueError("Source-built Qt unexpectedly contains the OpenSSL backend")
+          python_root = Path(sys.base_prefix)
+          for p in candidates:
+              if p.parent != root / "_internal":
+                  raise ValueError(f"Unexpected optional CPython binary path: {relative(p)}")
+              originals = [python_root / p.name, python_root / "DLLs" / p.name]
+              if not any(q.is_file() and digest(q) == digest(p) for q in originals):
+                  raise ValueError(f"Optional CPython binary does not match interpreter: {relative(p)}")
+          if len({p.name.lower() for p in candidates}) != len(candidates):
+              raise ValueError("Duplicate optional CPython binaries")
+          removed_names = {p.name.lower() for p in candidates}
+          # Even absent TLS libraries must not be required by a retained binary.
+          forbidden = removed_names | set().union(*allowed) | {"_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll"}
+          for p in binaries:
+              if p in candidates:
+                  continue
+              pe = pefile.PE(str(p), fast_load=True)
+              try:
+                  pe.parse_data_directories(directories=[1, 13])
+                  imports = {e.dll.decode("ascii").lower() for attr in ("DIRECTORY_ENTRY_IMPORT", "DIRECTORY_ENTRY_DELAY_IMPORT") for e in getattr(pe, attr, [])}
+              finally:
+                  pe.close()
+              if imports & forbidden:
+                  raise ValueError(f"Retained dependency {relative(p)}: {imports & forbidden}")
+          evidence = [{"path": relative(p), "sha256": digest(p)} for p in candidates]
+          for p in candidates:
+              p.unlink()
+          if any(p.is_file() and (tls(p) or p.name.lower() in forbidden) for p in root.rglob("*")):
+              raise ValueError("Optional TLS binaries remain after pruning")
+          report.write_text(json.dumps({"removed": evidence, "public_release_approved": False}, indent=2), encoding="utf-8")
+          '@ | python - dist/ManoStudio ../evidence/pruned-openssl.json
+          if ($LASTEXITCODE -ne 0) { throw 'Source-built runtime TLS inventory or PE graph verification failed' }
           $binding = (python -c "from pathlib import Path; import PySide6; print(Path(PySide6.__file__).parent)").Trim()
           $libs = @(Get-ChildItem -LiteralPath dist/ManoStudio -Recurse -File -Filter 'Qt6*.dll')
           if ($LASTEXITCODE -ne 0 -or $libs.Count -lt 3) { throw 'Missing frozen Qt libraries' }
