@@ -115,6 +115,7 @@ def main():
         regression = ElementTree.fromstring(evidence.read("full-regression.xml"))
         suites = [regression] if regression.tag == "testsuite" else list(regression.findall("testsuite"))
         require(suites and sum(int(s.attrib["tests"]) for s in suites) >= 1584
+                and sum(int(s.attrib.get("skipped", 0)) for s in suites) == 0
                 and all(int(s.attrib["failures"]) == 0 and int(s.attrib["errors"]) == 0 for s in suites),
                 "Full regression evidence incomplete")
         blobs = {}
