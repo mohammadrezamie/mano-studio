@@ -3,7 +3,22 @@ $reports = @(Get-ChildItem -LiteralPath audit -Recurse -File -Filter 'native-pro
 if ($reports.Count -ne 1) { Get-ChildItem -LiteralPath audit -Recurse -File | Select-Object FullName; throw 'Expected one native provenance report' }
 $report = Get-Content -Raw -LiteralPath $reports[0].FullName | ConvertFrom-Json
 $vc = @($report.microsoft_vc_runtime_review_required)
-if ($vc.Count -ne 5 -or $report.api_set_contract_count -ne 0) { throw 'Unexpected exact native inventory' }
+if ($report.api_set_contract_count -ne 0) { throw 'Windows API-set DLLs must not be bundled' }
+if ($vc.Count -eq 0) {
+  $summary = [ordered]@{
+    kind = 'Microsoft VC runtime non-redistribution review'
+    audited_source = $report.source_sha
+    audited_portable_sha256 = $report.portable_sha256
+    bundled_runtime_file_count = 0
+    redistribution_required = $false
+    runtime_strategy = 'Use the centrally installed Microsoft VC x64 runtime; Setup checks the minimum version and links to the official Microsoft download when absent'
+    public_release_approved = $false
+  }
+  $summary | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 -LiteralPath 'vc-redist-review.json'
+  $summary | ConvertTo-Json -Depth 8
+  return
+}
+if ($vc.Count -ne 5) { throw "Unexpected number of bundled Microsoft runtime files: $($vc.Count)" }
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $instances = @(& $vswhere -all -products '*' -format json | ConvertFrom-Json)
 if ($LASTEXITCODE -ne 0 -or !$instances.Count) { throw 'No Visual Studio instances' }
