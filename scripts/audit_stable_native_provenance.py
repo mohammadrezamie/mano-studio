@@ -20,14 +20,22 @@ def file_digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def candidates(root, name):
+def index_root(root, wanted):
+    index = {}
     if not root.exists():
-        return []
-    try:
-        return [p for p in root.rglob("*") if p.is_file() and p.name.casefold() == name.casefold()]
-    except OSError:
-        return []
-
+        return index
+    for directory, subdirs, filenames in os.walk(root):
+        subdirs[:] = [d for d in subdirs if d not in {"node_modules", ".git"}]
+        for filename in filenames:
+            key = filename.casefold()
+            if key in wanted:
+                path = Path(directory) / filename
+                try:
+                    if path.is_file():
+                        index.setdefault(key, []).append(path)
+                except OSError:
+                    continue
+    return index
 
 def classify(name, matches):
     low = name.lower()
@@ -65,27 +73,31 @@ def main():
         report = []
         unknown = []
         api_set = []
+        roots = [
+            ("python-3.14.10", Path(sys.base_prefix)),
+            ("python-toolcache-parent", Path(sys.base_prefix).parent),
+            ("windows-system32", Path(os.environ["WINDIR"]) / "System32"),
+            ("windows-syswow64", Path(os.environ["WINDIR"]) / "SysWOW64"),
+            ("windows-winsxs", Path(os.environ["WINDIR"]) / "WinSxS"),
+            ("windows-kits-redist", Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits" / "10" / "Redist"),
+        ]
+        vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+        if vswhere.is_file():
+            try:
+                vsroot = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-property", "installationPath"], text=True).strip())
+                roots.append(("visual-studio-vc-redist", vsroot / "VC" / "Redist" / "MSVC"))
+            except (OSError, subprocess.CalledProcessError):
+                pass
+        wanted = {PurePosixPath(member).name.casefold() for member in other}
+        indexes = [(label, index_root(root, wanted)) for label, root in roots]
         for member in other:
             name = PurePosixPath(member).name
             blob = portable.read(member)
             expected = digest(blob)
             matches = []
             named_candidates = []
-            roots = [
-                ("python-3.14.10", Path(sys.base_prefix)),
-                ("windows-system32", Path(os.environ["WINDIR"]) / "System32"),
-                ("windows-syswow64", Path(os.environ["WINDIR"]) / "SysWOW64"),
-                ("windows-kits-redist", Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits" / "10" / "Redist"),
-            ]
-            vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
-            if vswhere.is_file():
-                try:
-                    vsroot = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-property", "installationPath"], text=True).strip())
-                    roots.append(("visual-studio-vc-redist", vsroot / "VC" / "Redist" / "MSVC"))
-                except (OSError, subprocess.CalledProcessError):
-                    pass
-            for label, root in roots:
-                for candidate in candidates(root, name):
+            for label, index in indexes:
+                for candidate in index.get(name.casefold(), []):
                     actual = file_digest(candidate)
                     named_candidates.append({"origin": label, "path": str(candidate), "sha256": actual, "exact": actual == expected})
                     if actual == expected:
