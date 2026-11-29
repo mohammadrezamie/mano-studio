@@ -513,3 +513,7 @@ Stable classroom work starts from `127007ac907b3d50cb4756c9480130223802e310`, wh
 ## Classroom visual redesign
 
 The new RTL Workbench includes a redesigned bilingual shell, shared dark/light/night visual identity, translation path, program launch from a valid conversion, direct output copy, and full-screen presentation with code zoom. File reads are bounded during I/O, saves and exports commit atomically, and editor synchronization indexes source lines once per successful conversion. Windows review builds use the existing exact native TLS and notice pipeline. The standalone translator stays byte-identical.
+
+## Native TLS Setup replacement
+
+Windows run 46222467018 reproduced seven obsolete OpenSSL and Python SSL files remaining after exact Stable Setup replacement from the earlier OpenSSL candidate. The native-TLS installer now removes these explicit app-private paths. The build enables removal only for a verified pruned payload. Exact replacement verification is pending for the corrected Setup.

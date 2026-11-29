@@ -1,4 +1,4 @@
-param([switch]$PortableOnly, [switch]$ReuseFrozen, [switch]$LeanPdf)
+param([switch]$PortableOnly, [switch]$ReuseFrozen, [switch]$LeanPdf, [switch]$NativeWindowsTls)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 if (-not [Environment]::Is64BitProcess) { throw 'Use 64-bit Python and PowerShell.' }
@@ -50,5 +50,13 @@ if (-not (Test-Path $compiler)) {
 if (Test-Path 'installer\output') {
     Get-ChildItem 'installer\output' -Filter 'ManoStudio-Setup-*-x64.exe*' | Remove-Item -Force
 }
-& $compiler "/DBuildVersion=$version" 'installer\mano-studio.iss'
+$defines = @("/DBuildVersion=$version")
+if ($NativeWindowsTls) {
+    $obsoleteFiles = Get-ChildItem -LiteralPath 'dist\ManoStudio' -Recurse -File | Where-Object {
+        $_.Name -match '^(?:lib(?:crypto|ssl).*\.dll|_hashlib\.pyd|_ssl\.pyd|qopensslbackend\.dll)$'
+    }
+    if ($obsoleteFiles) { throw 'Native Windows TLS Setup requires a pruned frozen payload.' }
+    $defines += '/DNativeWindowsTls=1'
+}
+& $compiler @defines 'installer\mano-studio.iss'
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }

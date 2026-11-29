@@ -26,6 +26,16 @@ LicenseFile=..\LICENSE
 Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+#ifdef NativeWindowsTls
+[InstallDelete]
+Type: files; Name: "{app}\_internal\libcrypto-3-x64.dll"
+Type: files; Name: "{app}\_internal\libcrypto-3.dll"
+Type: files; Name: "{app}\_internal\libssl-3-x64.dll"
+Type: files; Name: "{app}\_internal\libssl-3.dll"
+Type: files; Name: "{app}\_internal\_hashlib.pyd"
+Type: files; Name: "{app}\_internal\_ssl.pyd"
+Type: files; Name: "{app}\_internal\PySide6\plugins\tls\qopensslbackend.dll"
+#endif
 [Files]
 Source: "..\dist\ManoStudio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
