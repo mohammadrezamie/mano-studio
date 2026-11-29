@@ -164,11 +164,18 @@ def main():
             require(len(core) == 1, "Expected exactly one standalone translator")
             source_bytes = api(f"contents/rtl_translator.py?ref={SOURCE}")
             import base64
-            require(payload.read(core[0]) == base64.b64decode(json.loads(source_bytes)["content"]), "Academic source mismatch")
+            translator_source = base64.b64decode(json.loads(source_bytes)["content"])
+            require(payload.read(core[0]) == translator_source, "Academic source mismatch")
+            core_source_blobs = {}
+            for source_path in ("mano_isa.py", "assembler.py"):
+                source_item = json.loads(api(f"contents/{source_path}?ref={SOURCE}"))
+                core_source_blobs[source_path] = source_item["sha"]
         (target / SETUP).write_bytes(blobs[SETUP])
+        (target / "rtl_translator.py").write_bytes(translator_source)
         (target / "pin.json").write_text(json.dumps({"source_sha": SOURCE, "workflow_sha": WORKFLOW,
             "build_run": RUN, "job": JOB, "setup_sha256": sha(blobs[SETUP]),
             "portable_sha256": sha(blobs[PORTABLE]), "application_sha256": apphash,
+            "rtl_translator_sha256": sha(translator_source), "core_source_blobs": core_source_blobs,
             "visual_evidence": visual, "public_release_approved": False}, indent=2), encoding="utf-8")
         (target / "notice-review.json").write_text(json.dumps({"source_notice_count": len(notices["notices"]),
             "runtime_binary_count": len(runtime["binaries"]), "supplemental_license_count": len(supplemental["files"]), "warnings": runtime["warnings"],
