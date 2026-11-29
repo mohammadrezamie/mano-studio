@@ -1,3 +1,7 @@
+# Stable maintenance — native HTTPS backport (2026-11-29)
+
+Backport the frozen Windows WinHTTP metadata/download transport and six offline contract tests from Beta PR #125, preserving version 1.0.1, explicit consent, validation, integrity and the no-overwrite contract. Source files before the backport were identical to the Beta baseline apart from the channel/version. Frozen Stable 1.0.0 and academic converter unchanged. Maintenance CI must independently pass; not a public release approval.
+
 # Stable maintenance file reliability — 2026-11-29
 
 Baseline `6c95fc46a4a4342d8a50f5d14c8e1517d7487297` passed [full verification 46223427757](https://github.com/mohammadrezamie/mano-studio/actions/runs/46223427757). Backport bounded UTF-8 reading and transactional QSaveFile writing to prevent oversized saves, partial writes and hard-link alias overwrites. Add bilingual diagnostics and three regression tests. Exact-head CI pending. No frozen Stable 1.0.0 bytes or academic converter changed.

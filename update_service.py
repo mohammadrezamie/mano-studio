@@ -4,6 +4,7 @@ import json
 from release_channel import version_key, channel, eligible_release
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 from update_download import Asset, asset_from_release
+from windows_https import open_https, use_windows_transport
 
 RELEASES_URL = "https://api.github.com/repos/mohammadrezamie/mano-studio/releases"
 RELEASES_PAGE = "https://github.com/mohammadrezamie/mano-studio/releases"
@@ -29,8 +30,11 @@ def release_info(*, explicit=False, opener=None):
     if not explicit:
         raise PermissionError("Network access requires an explicit update check")
     request = Request(RELEASES_URL, headers={"Accept": "application/vnd.github+json", "User-Agent": "ManoStudio-UpdateCheck"})
-    opener = opener if opener is not None else build_opener(NoMetadataRedirect()).open
-    with opener(request, timeout=6) as response:
+    if opener is None and use_windows_transport():
+        response_context = open_https(request, timeout=6, allowed=lambda url: url == RELEASES_URL)
+    else:
+        response_context = (opener or build_opener(NoMetadataRedirect()).open)(request, timeout=6)
+    with response_context as response:
         payload = response.read(2_000_001)
     return parse_release_payload(payload)
 
