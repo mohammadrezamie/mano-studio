@@ -16,9 +16,9 @@ jobs:
       matrix:
         include:
           - track: stable
-            source: 194169c81eb0b99f577af96e41fd2d8e9b965912
+            source: 31f070833d7b4c7907434e25b03ab29f34be61ec
           - track: beta
-            source: e434471c37753da53e182b61c126e36e5e3f9886
+            source: 59dcaff586c2e459de0b5c0ec3f210b3014a83c9
     steps:
       - uses: actions/checkout@v4
         with:
