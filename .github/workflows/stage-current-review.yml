@@ -18,15 +18,19 @@ jobs:
       matrix:
         include: &candidates
           - track: stable
-            run: '46192154445'
-            artifact: '15282396123'
-            source: d4488635b662048b51b74ec721f48e3f418d76b6
-            outer: 19d42e72662193ea3a8d4ef25b51e4c01f332847e5fc15a56468c5dafe230eb7
+            run: '46222594138'
+            artifact: '15293649238'
+            source: bf82e993c3d84dc40a395634541c3cda81ce7258
+            outer: 1eb658376287819a8a51c46cad0cb5b8b440b22392a20f438506989c2c9e9c8c
+            replacement: '15294394484'
+            replacement-outer: 1fbd06d4f5808ec07d3a3c163171d0d0a8b58bf1e389141b5f54bf7de450f04d
           - track: beta
-            run: '46197057885'
-            artifact: '15284237199'
-            source: 6d072e9b4ae9423e1e93d3863f6cdd4a787667e6
-            outer: f842cecb2216953b878aba225df2056a0c96d63c416f10296da99684ae5c4e3c
+            run: '46222593761'
+            artifact: '15294706525'
+            source: 0c84a445f2f7450feb8856cc58a0370333ff8734
+            outer: fae11de03ab1766481cafffbfff5aae5e17cb3e07f9c59c13e103d8c3d120491
+            replacement: '15293519688'
+            replacement-outer: 4a384114d833f53e94aa517f7599b00f8226dd8484fdc91a7d31dd48d3576ad8
     concurrency:
       group: release-draft-${{ matrix.track }}
       cancel-in-progress: false
@@ -42,7 +46,12 @@ jobs:
           ARTIFACT_ID: ${{ matrix.artifact }}
           SOURCE: ${{ matrix.source }}
           OUTER_SHA: ${{ matrix.outer }}
-        run: python3 scripts/stage_current_review.py "$TRACK" "$BUILD_RUN" "$ARTIFACT_ID" "$SOURCE" "$OUTER_SHA"
+          REPLACEMENT_RUN: '46222882143'
+          REPLACEMENT_ARTIFACT: ${{ matrix.replacement }}
+          REPLACEMENT_SHA: ${{ matrix.replacement-outer }}
+        run: >-
+          python3 scripts/stage_current_review.py "$TRACK" "$BUILD_RUN" "$ARTIFACT_ID" "$SOURCE" "$OUTER_SHA"
+          "$REPLACEMENT_RUN" "$REPLACEMENT_ARTIFACT" "$REPLACEMENT_SHA"
   attest:
     needs: stage
     runs-on: ubuntu-latest
@@ -69,7 +78,12 @@ jobs:
           ARTIFACT_ID: ${{ matrix.artifact }}
           SOURCE: ${{ matrix.source }}
           OUTER_SHA: ${{ matrix.outer }}
-        run: python3 scripts/stage_current_review.py "$TRACK" "$BUILD_RUN" "$ARTIFACT_ID" "$SOURCE" "$OUTER_SHA" --attest-dir subjects
+          REPLACEMENT_RUN: '46222882143'
+          REPLACEMENT_ARTIFACT: ${{ matrix.replacement }}
+          REPLACEMENT_SHA: ${{ matrix.replacement-outer }}
+        run: >-
+          python3 scripts/stage_current_review.py "$TRACK" "$BUILD_RUN" "$ARTIFACT_ID" "$SOURCE" "$OUTER_SHA"
+          "$REPLACEMENT_RUN" "$REPLACEMENT_ARTIFACT" "$REPLACEMENT_SHA" --attest-dir subjects
       - name: Attest post-build verification
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
