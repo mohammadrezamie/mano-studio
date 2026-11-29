@@ -13,10 +13,11 @@ class CleanupTests(unittest.TestCase):
 
     def test_exact_files_only(self):
         paths = cleanup_paths(self.manifest())
-        self.assertEqual(len(paths), 55)
+        self.assertEqual(len(paths), 63)
+        self.assertEqual(len(CRT), 13)
         result = patch("[Setup]\nAppName=Mano Studio\n[Files]\n", paths)
         self.assertIn("MinVersion=10.0", result)
-        self.assertEqual(result.count("Type: files;"), 55)
+        self.assertEqual(result.count("Type: files;"), 63)
         self.assertNotIn("*", result)
         self.assertNotIn("filesandordirs", result)
 
