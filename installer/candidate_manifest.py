@@ -8,6 +8,11 @@ import re
 import struct
 import zipfile
 
+if __package__:
+    from .windows_zip_paths import validate_windows_paths
+else:
+    from windows_zip_paths import validate_windows_paths
+
 
 def digest(path):
     result = hashlib.sha256()
@@ -195,18 +200,9 @@ def validate(root, sha):
     exe = setup / f"ManoStudio-Setup-v{version}-x64.exe"
     assets = [asset(z), asset(exe)]
     with zipfile.ZipFile(z) as archive:
+        validate_windows_paths(archive, "ManoStudio/")
         if archive.testzip() is not None:
             raise ValueError("Corrupt portable archive")
-        seen_paths = set()
-        for name in archive.namelist():
-            raw = name.rstrip("/")
-            normalized = safe_relative(raw)
-            if raw != normalized or not (raw == "ManoStudio" or raw.startswith("ManoStudio/")):
-                raise ValueError("Unsafe or noncanonical portable archive path")
-            key = raw.casefold()
-            if key in seen_paths:
-                raise ValueError("Duplicate or case-colliding portable entries")
-            seen_paths.add(key)
         app = packaged_member(set(archive.namelist()), "ManoStudio.exe")
         with archive.open(app) as program:
             if machine(program) != 0x8664:

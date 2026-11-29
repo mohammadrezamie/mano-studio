@@ -108,9 +108,6 @@ class Workspace(QMainWindow):
         identity.addWidget(self.label("Build. Translate. Learn.", "subtitle"))
         header.addLayout(identity)
         header.addStretch()
-        self.academic_button = self.button("Translator source", self.open_academic_source)
-        self.academic_button.setObjectName("academicAction")
-        header.addWidget(self.academic_button)
         # Internal compatibility adapter for existing tests and capture scripts.
         # The only visible language selector is in Preferences.
         self.languages = QComboBox(self)
@@ -341,7 +338,7 @@ class Workspace(QMainWindow):
         widget.clicked.connect(lambda checked=False: action())
         self.labels.append((widget, key))
         names = {"Open RTL":"open","Choose file":"open","Translate":"translate","Export ASM":"export",
-                 "Settings":"settings","Undo":"undo","Redo":"redo","Instruction reference":"search","Translator source":"codes"}
+                 "Settings":"settings","Undo":"undo","Redo":"redo","Instruction reference":"search"}
         if key in names:
             self.icon_buttons.append((widget,names[key]))
         return widget
@@ -663,21 +660,6 @@ class Workspace(QMainWindow):
         self.centralWidget().enabled = enabled
         self.centralWidget().snap()
         self.centralWidget().update()
-
-    def academic_dialog(self):
-        from ui.academic_view import AcademicSourceDialog
-        return AcademicSourceDialog(self,self.theme,self.language=="fa")
-
-    def open_academic_source(self):
-        try:
-            dialog=self.academic_dialog()
-        except (OSError,UnicodeError,ValueError):
-            QMessageBox.warning(self,self.t("File error"),self.t("Translator source unavailable"))
-            return
-        try:
-            dialog.exec()
-        finally:
-            dialog.deleteLater()
 
     def start_product_tour(self):
         from ui.product_tour import ProductTour

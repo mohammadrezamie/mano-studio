@@ -6,24 +6,29 @@ on:
       - 'docs/**'
       - '**/*.md'
       - '*.md'
+  pull_request:
+    branches: [develop/next-beta]
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
 concurrency:
-  group: next-beta-full-verification
+  group: next-beta-full-verification-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   regression:
+    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/beta-ci-workspace-lifecycle')
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 300
+    timeout-minutes: 35
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -51,7 +56,7 @@ jobs:
           python --version > regression-python.txt
           python -m pip freeze > regression-dependencies.txt
       - name: Run complete Beta regression suite
-        run: python -m pytest -q --durations=25 --junitxml=beta-next-regression.xml
+        run: python -m pytest -q -o faulthandler_timeout=90 --durations=25 --junitxml=beta-next-regression.xml
       - name: Capture actual desktop previews
         run: python capture_workspace.py
       - uses: actions/upload-artifact@v4
@@ -69,6 +74,7 @@ jobs:
 
   windows-candidate:
     needs: regression
+    if: github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 150
     env:
