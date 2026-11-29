@@ -182,6 +182,12 @@ jobs:
             "$sha  $($dll.Name)"
           }
           $hashes | Set-Content ../evidence/frozen-qt.sha256
+      - name: Remove Windows host-provided API-set and UCRT files
+        working-directory: app
+        shell: pwsh
+        run: |
+          python ../scripts/prune_windows_host_dlls.py dist/ManoStudio ../evidence/pruned-windows-host-dlls.json
+          if ($LASTEXITCODE -ne 0) { throw 'Windows host-provided DLL pruning failed' }
       - name: Verify the frozen app with a Windows-only search path
         working-directory: app
         shell: pwsh
