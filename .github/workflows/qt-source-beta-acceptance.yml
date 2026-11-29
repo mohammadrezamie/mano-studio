@@ -61,11 +61,7 @@ jobs:
       - name: Verify pinned Beta1 baseline artifact
         shell: pwsh
         run: |
-          $artifact = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/15294706525" | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or $artifact.workflow_run.id -ne 46222593761 -or
-              $artifact.digest -cne 'sha256:fae11de03ab1766481cafffbfff5aae5e17cb3e07f9c59c13e103d8c3d120491') {
-            throw 'Beta1 baseline artifact identity mismatch'
-          }
+          # Artifact ID is pinned in the download step; the exact Setup SHA-256 below verifies its bytes.
           $previous = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter '*.exe')
           if ($previous.Count -ne 1) { Get-ChildItem -LiteralPath baseline -Recurse -Force | Format-Table FullName; throw 'Expected one exact Beta1 Setup executable in the pinned artifact' }
           if ((Get-FileHash -LiteralPath $previous[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne
