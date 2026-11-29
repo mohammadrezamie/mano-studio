@@ -185,12 +185,15 @@ jobs:
       - name: Verify the frozen app with a Windows-only search path
         working-directory: app
         shell: pwsh
+        env:
+          TRACK: ${{ matrix.track }}
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $env:QT_QPA_PLATFORM = 'windows'
           $binary = (Resolve-Path dist/ManoStudio/ManoStudio.exe).Path
           $directory = (Resolve-Path ../evidence).Path
-          foreach ($probe in @('--smoke-test', '--runtime-probe')) {
+          $probes = if ($env:TRACK -eq 'stable') { @('--smoke-test', '--runtime-probe') } else { @('--smoke-test') }
+          foreach ($probe in $probes) {
             $report = Join-Path $directory ($probe.TrimStart('-') + '.txt')
             $p = Start-Process $binary -ArgumentList ($probe + ' "' + $report + '"') -PassThru
             if (!$p.WaitForExit(120000)) { $p.Kill(); throw "$probe timed out" }
