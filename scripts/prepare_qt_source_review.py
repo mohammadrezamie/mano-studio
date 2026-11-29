@@ -110,7 +110,7 @@ def main():
         "sources": SOURCES,
         "artifacts": ARTIFACTS,
         "recipe_commits": {k: v[0] for k, v in RECIPES.items()},
-        "application_sources": {"stable": "ba26193243312dc9f6c8871de85d953b7b6a6490", "beta": "449deb0edcee94e0434c85f41bbb72a71afea34c"},
+        "application_sources": {"stable": "69d39a478513b69fe444276653876ba88619b14d", "beta": "f743afafe8a0281659ebdf8f783085a7c32f6b28"},
         "runtime_license_sources": runtime_sources,
         "files": {name: sha(data) for name, data in sorted(files.items())},
         "remaining": ["review completeness against exact retained binaries and notices", "verify compatible replacement/relink", "review license obligations and durable public source availability"],
