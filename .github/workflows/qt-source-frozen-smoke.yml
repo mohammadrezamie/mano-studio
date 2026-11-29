@@ -295,7 +295,9 @@ jobs:
           Copy-Item -LiteralPath $setups[0].FullName -Destination "../review-packages/QT-SOURCE-REVIEW-ONLY-$($setups[0].Name)"
           python -c "import shutil,sys; shutil.make_archive('../review-packages/QT-SOURCE-REVIEW-ONLY-ManoStudio-v'+sys.argv[1]+'-Windows-x64','zip',root_dir='dist',base_dir='ManoStudio')" $version
           if ($LASTEXITCODE -ne 0) { throw 'Portable archive failed' }
-          Copy-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt'),(Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json'),(Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json') -Destination ../evidence/
+          $evidenceFiles = @((Join-Path $env:RUNNER_TEMP 'mano-smoke.txt'), (Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json'))
+          if ($env:TRACK -eq 'stable') { $evidenceFiles += (Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json') }
+          Copy-Item -LiteralPath $evidenceFiles -Destination ../evidence/
           Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/inventory.json -Destination ../evidence/runtime-notices.json
           Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/source-runtime/notice-inventory.json -Destination ../evidence/source-notices.json
           Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/supplemental-runtime-licenses.json -Destination ../evidence/supplemental-runtime-licenses.json
