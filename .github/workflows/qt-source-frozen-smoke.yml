@@ -99,7 +99,7 @@ jobs:
             python capture_workspace.py
             if ($LASTEXITCODE -ne 0) { throw 'Forward Beta visual capture failed' }
             New-Item -ItemType Directory -Force ../evidence/beta-visuals | Out-Null
-            Copy-Item -LiteralPath screenshots/* -Destination ../evidence/beta-visuals/
+            Copy-Item -Path screenshots/* -Destination ../evidence/beta-visuals/ -Recurse
             python ../scripts/capture_stable_about.py ../evidence/beta-visuals
             if ($LASTEXITCODE -ne 0) { throw 'Forward Beta About/credits capture failed' }
           }
