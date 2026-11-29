@@ -124,7 +124,7 @@ def main():
             require(evidence.read(name).decode("utf-8-sig").strip() == "PASS",
                     "Beta smoke evidence missing: " + name)
         installed = common.read_json(evidence, "mano-installed-payload.json")
-        require(installed["result"] == "PASS" and installed["files"] >= 400,
+        require(installed["result"] == "PASS",
                 "Beta installed payload acceptance failed")
         host_pruned = common.read_json(evidence, "pruned-windows-host-dlls.json")
         require(host_pruned["target"] == "Windows 10/11 x64" and host_pruned["removed_count"] >= 40
@@ -164,6 +164,7 @@ def main():
         require(setup_blob.startswith(b"MZ"), "Beta Setup is not a PE executable")
         with ZipFile(io.BytesIO(portable_blob)) as payload:
             require(payload.testzip() is None, "Beta Portable ZIP is invalid")
+            installed_inventory = common.verify_installed_inventory(payload, installed)
             members = payload.namelist()
             require(len({x.casefold() for x in members}) == len(members),
                     "Duplicate Beta Portable paths")
@@ -214,6 +215,7 @@ def main():
         "setup_sha256": common.sha(setup_blob), "portable_sha256": common.sha(portable_blob),
         "application_sha256": app_hash, "rtl_translator_sha256": common.sha(translator_source),
         "core_source_blobs": source_blobs, "visual_evidence": visual,
+        "installed_inventory": installed_inventory,
         "full_regression_run": FULL_REGRESSION_RUN, "full_regression_tests": 2246,
         "full_regression_shards": 8, "source_bundle_sha256": SOURCE_BUNDLE_SHA,
         "public_release_approved": False,

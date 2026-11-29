@@ -52,6 +52,30 @@ def read_json(archive, name):
     return json.loads(archive.read(name).decode("utf-8-sig"))
 
 
+def verify_installed_inventory(payload, report):
+    """Match the exact canonical installed-payload comparison, not a minimum file count."""
+    inventory = {}
+    seen = set()
+    for entry in payload.infolist():
+        name = entry.filename
+        if entry.is_dir():
+            continue
+        require(name.startswith("ManoStudio/"), "File outside the portable application root")
+        relative = name.removeprefix("ManoStudio/")
+        require(relative and not any(p in {"", ".", ".."} for p in relative.split("/"))
+                and "\\" not in relative and relative.casefold() not in seen,
+                "Invalid or duplicate portable file path")
+        seen.add(relative.casefold())
+        data = payload.read(entry)
+        inventory[relative] = {"size": len(data), "sha256": sha(data)}
+    require("ManoStudio.exe" in inventory, "Missing application executable")
+    canonical = json.dumps(inventory, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    require(report["result"] == "PASS" and report["files"] == len(inventory)
+            and report["payload_sha256"] == sha(canonical.encode("utf-8")),
+            "Installed file inventory differs from the exact Portable bytes")
+    return {"files": len(inventory), "payload_sha256": report["payload_sha256"]}
+
+
 def png_dimensions(data):
     if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
         raise ValueError("Invalid instructor PNG")
@@ -130,6 +154,7 @@ def main():
         require(blobs[SETUP].startswith(b"MZ"), "Not a Setup PE")
         with ZipFile(io.BytesIO(blobs[PORTABLE])) as payload:
             require(payload.testzip() is None, "Invalid Portable ZIP")
+            installed_inventory = verify_installed_inventory(payload, installed)
             members = payload.namelist()
             require(len(set(n.casefold() for n in members)) == len(members), "Duplicate portable paths")
             forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "api-ms-win-", "ucrtbase.dll")
@@ -179,7 +204,7 @@ def main():
             "build_run": RUN, "job": JOB, "setup_sha256": sha(blobs[SETUP]),
             "portable_sha256": sha(blobs[PORTABLE]), "application_sha256": apphash,
             "rtl_translator_sha256": sha(translator_source), "core_source_blobs": core_source_blobs,
-            "visual_evidence": visual, "public_release_approved": False}, indent=2), encoding="utf-8")
+            "visual_evidence": visual, "installed_inventory": installed_inventory, "public_release_approved": False}, indent=2), encoding="utf-8")
         (target / "notice-review.json").write_text(json.dumps({"source_notice_count": len(notices["notices"]),
             "runtime_binary_count": len(runtime["binaries"]), "supplemental_license_count": len(supplemental["files"]), "warnings": runtime["warnings"],
             "redistribution_approved": False}, indent=2), encoding="utf-8")
