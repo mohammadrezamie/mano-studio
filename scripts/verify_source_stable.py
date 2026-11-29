@@ -9,12 +9,12 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 API = "repos/mohammadrezamie/mano-studio"
-RUN = 46260948717
-JOB = 141340261939
-SOURCE = "31f070833d7b4c7907434e25b03ab29f34be61ec"
-WORKFLOW = "46080a92f0e7f04c0eeb20905fcae0402fcb881e"
-PACKAGE = (15309958206, "d6158325353b6975852941da5a85bc82217583f251882b359cf52901bf832c44")
-EVIDENCE = (15309928419, "4631d86356dac84dcb4ef030e4284d7a5e1a8b52ef03887c603d6d9ffba89198")
+RUN = 46294767231
+JOB = 141446120995
+SOURCE = "a21c4b258d15da7681ec129dfba29a5f9b43b831"
+WORKFLOW = "9eb860b7b6bc28863cdff99a4f37638de44caeb0"
+PACKAGE = (15323606371, "5cb8fd9aaedfdaf39dcb11833db62aaabe291b17fe6b7a68594effb7bc6ccba7")
+EVIDENCE = (15323606373, "9399a8b8dcb31afc282820a2f2f283a5270336130e508e92753fb2ee145182c6")
 SETUP = "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe"
 PORTABLE = "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip"
 
@@ -191,7 +191,7 @@ def main():
         visual = verify_visual_evidence(evidence, SOURCE, "1.0.0")
         regression = ElementTree.fromstring(evidence.read("full-regression.xml"))
         suites = [regression] if regression.tag == "testsuite" else list(regression.findall("testsuite"))
-        require(suites and sum(int(s.attrib["tests"]) for s in suites) >= 1584
+        require(suites and sum(int(s.attrib["tests"]) for s in suites) >= 1588
                 and sum(int(s.attrib.get("skipped", 0)) for s in suites) == 0
                 and all(int(s.attrib["failures"]) == 0 and int(s.attrib["errors"]) == 0 for s in suites),
                 "Full regression evidence incomplete")
