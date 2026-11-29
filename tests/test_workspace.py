@@ -2200,3 +2200,57 @@ def test_oversized_export_keeps_existing_file(workspace, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
     workspace.export_file()
     assert warnings and path.read_text(encoding="utf-8") == "previous"
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_classroom_txt_import_physical_and_symbol_keyboard_export(workspace, tmp_path, monkeypatch, language):
+    """Use actual workspace controls, not direct calls to the translator."""
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QFileDialog, QPushButton
+
+    workspace.languages.setCurrentIndex(1 if language == "fa" else 0)
+    source = tmp_path / "classroom.txt"
+    original = "AC <- M[100]\r\nS <- 0\r\n".encode("utf-8-sig")
+    source.write_bytes(original)
+    destination = tmp_path / "classroom-result"
+    opened, saved = [], []
+
+    def choose(*args):
+        opened.append(args[-1])
+        return str(source), ""
+
+    def save(*args):
+        saved.append(args[-1])
+        return str(destination), ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", choose)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", save)
+    buttons = workspace.findChildren(QPushButton)
+    next(button for button in buttons if button.text() == workspace.t("Choose file")).click()
+    assert opened and "*.txt" in opened[-1]
+    assert workspace.output.toPlainText() == "LDA 100\nHLT"
+    workspace.export_button.click()
+    output = destination.with_suffix(".asm")
+    assert saved and "*.asm" in saved[-1]
+    assert output.read_text(encoding="utf-8") == "LDA 100\nHLT\n"
+
+    workspace.editor.clear()
+    workspace.tabs.setCurrentIndex(1)
+    pad = workspace.tabs.widget(1)
+    keys = {button.text(): button for button in pad.findChildren(QPushButton)}
+    # Type part of a statement physically, then insert the unavailable RTL arrow.
+    QTest.keyClicks(workspace.editor, "AC ")
+    keys["←"].click()
+    QTest.keyClicks(workspace.editor, " M[100]")
+    keys[workspace.t("Enter")].click()
+    # Finish a second instruction using only the on-screen controls.
+    for token in ("S", "←", "0"):
+        keys[token].click()
+    assert workspace.editor.toPlainText() == "AC ← M[100]\nS←0"
+    assert not workspace.export_button.isEnabled()
+    next(button for button in buttons if button.text() == workspace.t("Translate")).click()
+    assert workspace.output.toPlainText() == "LDA 100\nHLT"
+    assert workspace.export_button.isEnabled()
+    workspace.export_button.click()
+    assert output.read_text(encoding="utf-8") == "LDA 100\nHLT\n"
+    assert source.read_bytes() == original
