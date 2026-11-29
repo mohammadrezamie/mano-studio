@@ -71,7 +71,7 @@ def upload(release_id, name, data):
 
 def main():
     with artifact() as outer:
-        candidates = [n for n in outer.namelist() if n.endswith(".zip") and "corresponding-source" in n]
+        candidates = [n for n in outer.namelist() if n.endswith(".zip") and n.endswith("Qt-6.12.1-PySide-6.12.0-source-REVIEW-ONLY.zip")]
         require(len(candidates) == 1, "Expected one corresponding-source archive")
         nested = outer.read(candidates[0])
         checksum_name = candidates[0] + ".sha256"
