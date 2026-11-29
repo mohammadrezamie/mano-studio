@@ -286,7 +286,6 @@ class Workspace(QMainWindow):
             shortcut.activated.connect(handler)
             self.file_shortcuts.append(shortcut)
         self.relabel()
-        self.input_mode_changed(self.tabs.currentIndex())
         self.offline_label = self.label("Offline", "muted")
         self.statusBar().addPermanentWidget(self.offline_label)
         self.update_output_state()
@@ -749,6 +748,7 @@ class Workspace(QMainWindow):
         self.centralWidget().enabled = enabled
         self.centralWidget().snap()
         self.centralWidget().update()
+        self.input_mode_changed(self.tabs.currentIndex())
 
     def open_preferences(self):
         from ui.preferences import Preferences
