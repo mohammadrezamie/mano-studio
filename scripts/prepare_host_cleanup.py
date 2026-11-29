@@ -15,6 +15,11 @@ CRT = (
     "_internal/MSVCP140.dll", "_internal/MSVCP140_1.dll",
     "_internal/MSVCP140_2.dll", "_internal/VCRUNTIME140.dll",
     "_internal/VCRUNTIME140_1.dll",
+    "_internal/PySide6/MSVCP140.dll", "_internal/PySide6/MSVCP140_1.dll",
+    "_internal/PySide6/MSVCP140_2.dll", "_internal/PySide6/VCRUNTIME140.dll",
+    "_internal/PySide6/VCRUNTIME140_1.dll",
+    "_internal/shiboken6/MSVCP140.dll", "_internal/shiboken6/VCRUNTIME140.dll",
+    "_internal/shiboken6/VCRUNTIME140_1.dll",
 )
 
 
