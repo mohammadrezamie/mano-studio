@@ -33,9 +33,12 @@ jobs:
           python-version: '3.12'
       - name: Install pinned audit tool
         run: python -m pip install --disable-pip-version-check pip-audit==2.9.0
-      - name: Audit exact runtime, development and build dependency constraints
+      - name: Install exact constrained runtime, development and build dependencies
         run: |
-          python -m pip_audit -r requirements.txt -r requirements-dev.txt -r requirements-build.txt -c installer/windows-candidate-constraints.txt --strict --format json --output security-audit.json
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements.txt -r requirements-dev.txt -r requirements-build.txt -c installer/windows-candidate-constraints.txt
+      - name: Audit the installed constrained dependency set
+        run: |
+          python -m pip_audit --strict --format json --output security-audit.json
       - name: Record audited source and tool versions
         if: always()
         run: |
