@@ -29,7 +29,11 @@ New-Item -ItemType Directory -Force $outer,$admin | Out-Null
 & $seven x -y "-o$outer" $officialExe | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect the official Microsoft VC Redist package' }
 $msis = @(Get-ChildItem -LiteralPath $outer -Recurse -File -Filter 'vc_runtimeMinimum_x64.msi')
-if ($msis.Count -ne 1) { throw "Expected one official x64 minimum runtime MSI; found $($msis.Count)" }
+if ($msis.Count -ne 1) {
+  Get-ChildItem -LiteralPath $outer -Recurse -File | ForEach-Object { Write-Host ("Extracted: " + $_.FullName) }
+  & $seven l $officialExe
+  throw "Expected one official x64 minimum runtime MSI; found $($msis.Count)"
+}
 $adminTarget = Join-Path $admin 'payload'
 $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/a', ('"' + $msis[0].FullName + '"'), ('TARGETDIR="' + $adminTarget + '"'), '/qn') -Wait -PassThru
 if ($p.ExitCode -notin @(0,3010)) { throw "Official runtime administrative extraction failed: $($p.ExitCode)" }
