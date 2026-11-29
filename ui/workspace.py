@@ -371,6 +371,10 @@ class Workspace(QMainWindow):
 
     def input_mode_changed(self, index):
         self.settings.setValue("input_mode", index)
+        self.update_tools_layout()
+
+    def update_tools_layout(self):
+        index = self.tabs.currentIndex()
         total = max(self.workspace_split.height(), 520)
         diagnostic = 145 if not self.diagnostics_panel.isHidden() else 0
         tools = self.tabs.tabBar().sizeHint().height() + self.tabs.widget(0).sizeHint().height()
@@ -726,7 +730,8 @@ class Workspace(QMainWindow):
         self.relabel()
         self.update_notice.relabel()
         self.update_document_title()
-        self.input_mode_changed(self.tabs.currentIndex())
+        # A language change can finish polishing Qt font metrics on the next turn.
+        QTimer.singleShot(0, self, self.update_tools_layout)
         self.statusBar().showMessage(self.t("Ready"))
 
     def change_theme(self):
