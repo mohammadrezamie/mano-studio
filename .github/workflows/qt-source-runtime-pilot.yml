@@ -57,7 +57,7 @@ jobs:
           name: verified-qt-and-pyside-upstream-sources
           path: upstream
       - name: Verify and extract published Qt and binding sources
-        timeout-minutes: 10
+        timeout-minutes: 14
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
@@ -95,14 +95,23 @@ jobs:
             if errorlevel 1 exit /b 1
           )
           "%MANO_QT_ROOT%\prefix\bin\qtpaths.exe" --qt-version
+      - name: Preserve the built Qt prefix for the next packaging pass
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:MANO_QT_ROOT 'prefix'
+          $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          & $seven a -mx1 -bso0 evidence/qt-6.12.1-windows-x64-prefix.7z $prefix
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot archive the built Qt prefix' }
+          (Get-FileHash evidence/qt-6.12.1-windows-x64-prefix.7z -Algorithm SHA256).Hash |
+            Set-Content -Encoding ascii evidence/qt-prefix.sha256
       - name: Build Python bindings against the same Qt prefix
         shell: cmd
         timeout-minutes: 45
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
           if errorlevel 1 exit /b 1
-          set "CLANG_INSTALL_DIR=C:\Program Files\LLVM"
-          set "PATH=%CLANG_INSTALL_DIR%\bin;%MANO_QT_ROOT%\prefix\bin;%PATH%"
+          set "LLVM_INSTALL_DIR=C:\Program Files\LLVM"
+          set "PATH=%LLVM_INSTALL_DIR%\bin;%MANO_QT_ROOT%\prefix\bin;%PATH%"
           python -m pip install -q setuptools wheel packaging
           if errorlevel 1 exit /b 1
           cd /d "%MANO_QT_ROOT%\pyside-setup-everywhere-src-6.12.0"

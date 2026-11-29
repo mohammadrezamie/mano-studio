@@ -2,9 +2,11 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 from shutil import copyfileobj
 import subprocess
+import tempfile
 from urllib.request import urlopen
 
 
@@ -17,6 +19,22 @@ ARCHIVES = {
     "qttranslations-everywhere-src-6.12.1": (QT_BASE, "5d537a0b849df9a0586fb20435ce232bc3e21e95025134f6ea8f5cc19622158a"),
     "pyside-setup-everywhere-src-6.12.0": (PYSIDE_BASE, "099c1a597cf33c1b000e11cf68a0b82d216fb802bf81726efc720394f10c7751"),
 }
+
+
+def extract(archive, destination):
+    if os.name != "nt":
+        subprocess.run(["tar", "-xf", str(archive), "-C", str(destination)],
+                       check=True, timeout=180)
+        return
+    # Git for Windows may provide a tar that interprets a drive letter
+    # as a remote archive. Use the Windows runner's configured 7-Zip.
+    seven_zip = Path(os.environ["ProgramFiles"]) / "7-Zip" / "7z.exe"
+    with tempfile.TemporaryDirectory(dir=destination) as temporary:
+        subprocess.run([str(seven_zip), "x", "-y", "-bso0", f"-o{temporary}", str(archive)],
+                       check=True, timeout=120)
+        tar = Path(temporary) / archive.stem
+        subprocess.run([str(seven_zip), "x", "-y", "-bso0", f"-o{destination}", str(tar)],
+                       check=True, timeout=180)
 
 
 def acquire(destination, evidence, *, download_only=False, verify_only=False):
@@ -34,14 +52,13 @@ def acquire(destination, evidence, *, download_only=False, verify_only=False):
             actual = hashlib.file_digest(stream, "sha256").hexdigest()
         if actual != expected:
             raise ValueError(f"Upstream source hash mismatch: {filename}")
+        print(f"Verified {filename} {actual}", flush=True)
         if not download_only and not name.startswith("qttranslations-"):
-            subprocess.run(
-                ["tar", "-xf", str(archive), "-C", str(destination)], check=True
-            )
+            extract(archive, destination)
+            print(f"Extracted {name}", flush=True)
             if not (destination / name).is_dir():
                 raise ValueError(f"Source tree missing after extraction: {name}")
         records.append({"filename": filename, "url": url, "sha256": actual})
-        print(f"Verified {filename} {actual}", flush=True)
     evidence.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
 
 
