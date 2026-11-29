@@ -190,8 +190,16 @@ def test_reject_other_unlisted_binary(candidate, path):
 @pytest.mark.parametrize("path", ["ManoStudio/manostudio.EXE", "ManoStudio/../escape.txt", "outside.txt", "ManoStudio\\extra.txt"])
 def test_reject_ambiguous_archive_path(candidate, path):
     root, z, _ = candidate
+    canonical = path.replace(chr(92), "/")
     with zipfile.ZipFile(z, "a") as archive:
-        archive.writestr(path, b"unexpected")
+        archive.writestr(canonical, b"unexpected")
+    if canonical != path:
+        # Inject the raw filename into both ZIP headers after writing.
+        # zipfile normalizes the Windows separator in its writer.
+        raw = z.read_bytes()
+        canonical_bytes = canonical.encode("utf-8")
+        assert raw.count(canonical_bytes) == 2
+        z.write_bytes(raw.replace(canonical_bytes, path.encode("utf-8")))
     checksum(z)
     with pytest.raises(ValueError, match="[Uu]nsafe|case-colliding"):
         validate(root, SHA)
