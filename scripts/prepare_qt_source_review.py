@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 API = "repos/mohammadrezamie/mano-studio"
 QT_RECIPE = "fdffbfa4d00a325eab332d450c42ac45d545a743"
 BINDING_RECIPE = "c3d5934ee717889163598c5f3b9ab7ea290f6050"
-FREEZE_RECIPE = "84b5ab4745234094de9e618d3c80eb01ed0d87fe"
+FREEZE_RECIPE = "46080a92f0e7f04c0eeb20905fcae0402fcb881e"
 ARTIFACTS = {
     "upstream": (46221633427, 15294356327, "9b631934dbc79f41a083ae74bbada81efa75d7f135e59ce4ec3c8f5dd397df99"),
     "qt-build": (46221633427, 15293959942, "df68987817ce407ba2c4de29651ac0b8b2bedaaa34c3484b01c74946d91cbba2"),
@@ -27,7 +27,7 @@ SOURCES = {
 RECIPES = {
     "qt-build": (QT_RECIPE, [".github/workflows/qt-source-runtime-pilot.yml", "scripts/acquire_qt_runtime_sources.py"]),
     "bindings": (BINDING_RECIPE, [".github/workflows/qt-bindings-from-prefix.yml", "scripts/pyside6-optional-designer.patch", "scripts/qt-windows-prefix-input.json"]),
-    "freeze": (FREEZE_RECIPE, [".github/workflows/qt-source-frozen-smoke.yml", "scripts/qt-pyside-windows-input.json"]),
+    "freeze": (FREEZE_RECIPE, [".github/workflows/qt-source-frozen-smoke.yml", "scripts/qt-pyside-windows-input.json", "scripts/qt-windows-prefix-input.json", "scripts/windows-candidate-constraints.txt", "scripts/prune_windows_host_dlls.py", "scripts/prepare_host_cleanup.py", "scripts/collect_python_runtime_licenses.py", "scripts/capture_stable_about.py"]),
 }
 
 
