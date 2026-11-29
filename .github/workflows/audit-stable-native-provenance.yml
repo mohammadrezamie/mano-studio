@@ -2,7 +2,7 @@ name: Classify every non-Qt native file in Stable
 on:
   push:
     branches: [release/qt-source-stable-acceptance]
-    paths: ['.github/workflows/audit-stable-native-provenance.yml', 'scripts/audit_stable_native_provenance.py']
+    paths: ['.github/workflows/audit-stable-native-provenance.yml', 'scripts/audit_stable_native_provenance.py', 'scripts/verify_source_stable.py']
 permissions:
   contents: read
   actions: read
