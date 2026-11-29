@@ -2,7 +2,7 @@ name: Prepare exact source runtime redistribution review bundle
 on:
   push:
     branches: [release/qt-source-stable-acceptance]
-    paths: ['.github/workflows/qt-source-review-bundle.yml', 'scripts/prepare_qt_source_review.py']
+    paths: ['.github/workflows/qt-source-review-bundle.yml', 'scripts/prepare_qt_source_review.py', 'docs/RELINKING.md']
 permissions:
   contents: read
   actions: read
