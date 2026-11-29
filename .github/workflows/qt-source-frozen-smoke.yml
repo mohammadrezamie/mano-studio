@@ -10,7 +10,7 @@ jobs:
   smoke:
     if: github.repository == 'mohammadrezamie/mano-studio'
     runs-on: windows-2022
-    timeout-minutes: 35
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -175,6 +175,122 @@ jobs:
             if ($p.ExitCode -ne 0 -or !(Test-Path $report)) { throw "$probe failed" }
           }
           if ((Get-Content -Raw -LiteralPath ../evidence/smoke-test.txt).Trim() -ne 'PASS') { throw 'Frozen smoke failed' }
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46221633427'
+          artifact-ids: '15294356327'
+          github-token: ${{ github.token }}
+          path: upstream
+      - name: Collect corresponding upstream notice evidence for the source-built runtime
+        shell: pwsh
+        run: |
+          @'
+          import hashlib
+          import json
+          import sys
+          import tarfile
+          from pathlib import Path, PurePosixPath
+          sys.path.insert(0, str(Path.cwd() / "scripts"))
+          from acquire_qt_runtime_sources import ARCHIVES
+
+          root = Path("app/dist/ManoStudio")
+          target = root / "third-party-notices" / "source-runtime"
+          target.mkdir(parents=True, exist_ok=True)
+          records = []
+          for name, (_, expected) in ARCHIVES.items():
+              paths = list(Path("upstream").rglob(name + ".tar.xz"))
+              if len(paths) != 1:
+                  raise ValueError(f"Expected one source archive: {name}")
+              with paths[0].open("rb") as stream:
+                  actual = hashlib.file_digest(stream, "sha256").hexdigest()
+              if actual != expected:
+                  raise ValueError(f"Source hash mismatch: {name}")
+              count = 0
+              with tarfile.open(paths[0], "r:xz") as archive:
+                  for member in archive:
+                      parts = PurePosixPath(member.name).parts
+                      if not member.isfile() or len(parts) < 2:
+                          continue
+                      rel = PurePosixPath(*parts[1:])
+                      if rel.is_absolute() or ".." in rel.parts or any(":" in p or chr(92) in p for p in rel.parts):
+                          raise ValueError(f"Unsafe archive entry: {member.name}")
+                      upper = rel.name.upper()
+                      if not (upper.startswith(("LICENSE", "COPYING", "NOTICE", "COPYRIGHT")) or "LICENSES" in rel.parts or upper == "QT_ATTRIBUTION.JSON"):
+                          continue
+                      if member.size > 4_000_000:
+                          raise ValueError(f"Unexpected notice size: {member.name}")
+                      dest = target.joinpath(name, *rel.parts)
+                      if dest.exists():
+                          raise ValueError(f"Duplicate notice: {member.name}")
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      with archive.extractfile(member) as stream:
+                          data = stream.read()
+                      dest.write_bytes(data)
+                      records.append({"path": dest.relative_to(root).as_posix(), "sha256": hashlib.sha256(data).hexdigest(), "source_archive_sha256": actual})
+                      count += 1
+              if not count:
+                  raise ValueError(f"No notices found in {name}")
+          (target / "notice-inventory.json").write_text(json.dumps({"review_complete": False, "notices": records}, indent=2), encoding="utf-8")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Source notice collection failed' }
+          Copy-Item -LiteralPath scripts/pyside6-optional-designer.patch -Destination app/dist/ManoStudio/third-party-notices/source-runtime/
+          Copy-Item -LiteralPath scripts/qt-pyside-windows-input.json,scripts/qt-windows-prefix-input.json -Destination app/dist/ManoStudio/third-party-notices/source-runtime/
+          Push-Location app
+          try {
+            python installer/collect_notices.py dist/ManoStudio/third-party-notices
+            if ($LASTEXITCODE -ne 0) { throw 'Runtime notice inventory failed' }
+          } finally { Pop-Location }
+      - name: Package the exact verified frozen payload
+        working-directory: app
+        shell: pwsh
+        env:
+          TRACK: ${{ matrix.track }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (python -c "from update_service import VERSION; print(VERSION)").Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify app version' }
+          $expected = if ($env:TRACK -eq 'stable') { '1.0.0' } else { '1.1.0-beta.1' }
+          if ($version -cne $expected) { throw 'Candidate version does not match channel' }
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $compiler)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          ./installer/build.ps1 -ReuseFrozen -NativeWindowsTls
+          if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
+          $setups = @(Get-ChildItem installer/output/ManoStudio-Setup-*-x64.exe)
+          if ($setups.Count -ne 1) { throw 'Expected one installer' }
+          ./installer/smoke.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Installed payload smoke failed' }
+          $report = (Get-Content -Raw -LiteralPath (Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json') | ConvertFrom-Json)
+          if ($report.result -ne 'PASS') { throw 'Exact installed payload verification failed' }
+          New-Item -ItemType Directory -Force ../review-packages | Out-Null
+          Copy-Item -LiteralPath $setups[0].FullName -Destination "../review-packages/QT-SOURCE-REVIEW-ONLY-$($setups[0].Name)"
+          python -c "import shutil,sys; shutil.make_archive('../review-packages/QT-SOURCE-REVIEW-ONLY-ManoStudio-v'+sys.argv[1]+'-Windows-x64','zip',root_dir='dist',base_dir='ManoStudio')" $version
+          if ($LASTEXITCODE -ne 0) { throw 'Portable archive failed' }
+          Copy-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt'),(Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json'),(Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json') -Destination ../evidence/
+          Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/inventory.json -Destination ../evidence/runtime-notices.json
+          Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/source-runtime/notice-inventory.json -Destination ../evidence/source-notices.json
+          Get-ChildItem ../review-packages -File | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)" | Set-Content -Encoding ascii "$($_.FullName).sha256"
+          }
+      - name: Full regression on the exact source-built runtime
+        working-directory: app
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
+          python -m pytest -q -o faulthandler_timeout=90 --junitxml=../evidence/full-regression.xml
+          if ($LASTEXITCODE -ne 0) { throw 'Full source-built runtime regression failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qt-6.12.1-${{ matrix.track }}-packages-REVIEW-ONLY
+          path: review-packages/
+          if-no-files-found: warn
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
