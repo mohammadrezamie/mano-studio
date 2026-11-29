@@ -53,7 +53,7 @@ def read_json(archive, name):
 
 
 def png_dimensions(data):
-    if len(data) < 24 or data[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or data[12:16] != b"IHDR":
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
         raise ValueError("Invalid instructor PNG")
     return struct.unpack(">II", data[16:24])
 
