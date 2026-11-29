@@ -20,10 +20,10 @@ jobs:
             previous-artifact: '15221272367'
             previous-setup-hash: 3525135132eaabe6039e3c543911ac6429e71e453b53792968e91fb1a142ef9c
             previous-app-hash: a552447bc7a78ad20be50e52562c49640eebe8507a6f6a1b32e93ab473b069d7
-            current-run: '46222594138'
-            current-artifact: '15293649238'
-            current-setup-hash: f2ee29fc45e1991b757cc657ab59dda5afb9eefa8695a066ed88d7ace655a35a
-            current-app-hash: 57c8b67554dc5a23f8e1ba3b2e60a2533e2450160e710a82ce16547e24252c41
+            current-run: '46224121343'
+            current-artifact: '15294948660'
+            current-setup-hash: 2b5d7af321e69bcce1f9d0fbdeb525e83f8d2b00df63f55129db22bec8e84db5
+            current-app-hash: f802e77016efeb11baf2a0c1715dcd94dba24ae365556d1087cfd39c0638cb92
           - channel: beta
             filename: ManoStudio-Setup-v1.1.0-beta.1-x64.exe
             previous-artifact: '15220751219'
