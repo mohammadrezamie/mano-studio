@@ -4,6 +4,7 @@ on:
     branches: [release/qt-source-runtime]
     paths:
       - 'scripts/qt-windows-prefix-input.json'
+      - 'scripts/pyside6-optional-designer.patch'
       - '.github/workflows/qt-bindings-from-prefix.yml'
 permissions:
   contents: read
@@ -88,6 +89,18 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $clang 'bin/libclang.dll'))) { throw 'Invalid libclang archive' }
           "LLVM_INSTALL_DIR=$clang" >> $env:GITHUB_ENV
           "$env:LIBCLANG_SHA256  $env:LIBCLANG_ARCHIVE" | Set-Content -Encoding ascii evidence/libclang.sha256
+      - name: Apply the recorded minimal-module packaging patch
+        shell: pwsh
+        run: |
+          $patch = (Resolve-Path scripts/pyside6-optional-designer.patch).Path
+          Push-Location (Join-Path $env:MANO_QT_ROOT 'pyside-setup-everywhere-src-6.12.0')
+          try {
+            git apply --check $patch
+            if ($LASTEXITCODE -ne 0) { throw 'Packaging patch does not match the pinned binding source' }
+            git apply $patch
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot apply the packaging patch' }
+          } finally { Pop-Location }
+          Copy-Item -LiteralPath $patch evidence/
       - name: Build and install matching Python bindings
         shell: cmd
         timeout-minutes: 55
@@ -106,7 +119,6 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          $env:PATH = "$(Join-Path $env:MANO_QT_ROOT 'prefix/bin');$env:PATH"
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
           python -c "from PySide6.QtCore import qVersion; assert qVersion() == '6.12.1', qVersion(); from PySide6.QtSvg import QSvgRenderer; from PySide6.QtNetwork import QNetworkAccessManager; print(qVersion())"
           if ($LASTEXITCODE -ne 0) { throw 'Unexpected loaded Qt runtime' }
@@ -114,6 +126,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Test dependency installation failed' }
           python -m pytest -q tests/test_workspace.py tests/test_translator_isolation.py tests/test_release_channel.py --junitxml=../evidence/workbench-regression.xml
           if ($LASTEXITCODE -ne 0) { throw 'Workbench test failed on source runtime' }
+      - name: Preserve the exact tested Python packages for freezing
+        shell: pwsh
+        run: |
+          $site = (python -c "import sysconfig; print(sysconfig.get_path('platlib'))").Trim()
+          $items = @(Get-ChildItem -LiteralPath $site | Where-Object { $_.Name -match '^(PySide6|shiboken6)($|[-.])' })
+          if ($LASTEXITCODE -ne 0 -or $items.Count -lt 2) { throw 'Missing installed binding packages' }
+          $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          & $seven a -mx1 -bso0 evidence/qt-pyside-windows-x64-site-packages.7z @($items.FullName)
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot archive the tested binding packages' }
+          (Get-FileHash -LiteralPath evidence/qt-pyside-windows-x64-site-packages.7z).Hash.ToLowerInvariant() |
+            Set-Content -Encoding ascii evidence/qt-pyside-site-packages.sha256
       - uses: actions/upload-artifact@v4
         if: always()
         with:

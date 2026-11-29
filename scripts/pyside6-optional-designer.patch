@@ -1,0 +1,10 @@
+diff --git a/build_scripts/platforms/windows_desktop.py b/build_scripts/platforms/windows_desktop.py
+--- a/build_scripts/platforms/windows_desktop.py
++++ b/build_scripts/platforms/windows_desktop.py
+@@ -381,5 +381,6 @@ def copy_qt_artifacts(pyside_build, destination_qt_dir, copy_pdbs, _vars):
+             copydir("{install_dir}/plugins/designer",
+                     f"{plugins_target}/designer",
+                     _filter=["*.dll"],
++                    force=False,
+                     recursive=False,
+                     _vars=_vars)
