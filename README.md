@@ -19,9 +19,9 @@ and explore digital logic through interactive educational tools.
 
 [**Download**](#download) · [Explore the workspace](#explore-the-workspace) · [Academic core](#academic-core) · [Quick start](#quick-start) · [Documentation](#documentation)
 
-<a href="docs/assets/screenshots/editor.png"><img src="docs/assets/screenshots/editor.png" width="940" alt="Mano Studio Stable candidate: dark RTL editor and translated assembly"></a>
+<a href="docs/assets/workbench/en-dark.png"><img src="docs/assets/workbench/en-dark.png" width="940" alt="Mano Studio Stable candidate: dark RTL editor and translated assembly"></a>
 
-<sub>Actual Mano Studio 1.0.0 candidate screenshot · Windows CI, dark theme</sub>
+<sub>Stable 1.0.0 RTL Workbench · actual desktop capture, dark theme</sub>
 
 </div>
 
@@ -138,8 +138,8 @@ The Mano Glass interface combines a restrained glass-inspired visual identity wi
 English and Persian are built into the interface, including right-to-left layout. Core application functions work offline; an explicit update check is the only planned network-facing product interaction in the current candidate.
 
 <div align="center">
-<a href="docs/assets/screenshots/persian.png"><img src="docs/assets/screenshots/persian.png" width="820" alt="Actual Persian right-to-left RTL editor in dark theme"></a>
-<br><sub>Persian interface · Stable 1.0.0 candidate · RTL layout</sub>
+<a href="docs/assets/workbench/fa-dark.png"><img src="docs/assets/workbench/fa-dark.png" width="820" alt="Actual Persian right-to-left RTL editor in dark theme"></a>
+<br><sub>Persian RTL Workbench · Stable 1.0.0 candidate</sub>
 </div>
 
 ## Looking ahead — Beta
@@ -166,7 +166,7 @@ These images come from the tested **1.1.0-beta.1 candidate**. Beta is not a guar
 <details>
 <summary>Screenshot provenance and additional previews</summary>
 
-All ten PNG files are original Windows offscreen Qt captures. Their exact SHA-256 hashes, source revisions and artifact identities are recorded in [the screenshot provenance manifest](docs/assets/screenshots/provenance.json).
+The two Workbench previews are actual local Linux Qt captures. Their source revision and SHA-256 hashes are recorded with [the Workbench evidence](docs/WORKBENCH_RELEASE_EVIDENCE.md#workbench-preview-captures). The teaching-view gallery uses Windows offscreen captures with separate [artifact provenance](docs/assets/screenshots/provenance.json).
 
 - [Stable regression and desktop capture run](https://github.com/mohammadrezamie/mano-studio/actions/runs/45961164536)
 - [Beta parallel regression and visual run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46000977462)
@@ -249,7 +249,7 @@ Two independent release tracks, one application. Stable focuses on reliability a
 | Stable `1.0.0` | [RTL Workbench Windows CI](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222594138) · [Setup replacement fix](https://github.com/mohammadrezamie/mano-studio/pull/115) | Classroom review package. Public draft still targets an earlier source revision. |
 | Beta `1.1.0-beta.1` | [Native TLS Windows CI](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222593761) · [Setup replacement fix](https://github.com/mohammadrezamie/mano-studio/pull/114) | Private draft. Select and review a supported runtime before public promotion. |
 | Stable `1.0.1` maintenance | [Windows and Ubuntu regression and Windows candidate](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188706528) | Independent maintenance line. |
-| Beta `1.1.0-beta.2` development | [Onboarding integration](https://github.com/mohammadrezamie/mano-studio/pull/91) · [full regression](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222133919) | 2,204 tests per OS passed. Packaging fixes and thirteen CPU lessons are in [PR #113](https://github.com/mohammadrezamie/mano-studio/pull/113). |
+| Beta `1.1.0-beta.2` development | [Onboarding integration](https://github.com/mohammadrezamie/mano-studio/pull/91) · [full regression and Windows build](https://github.com/mohammadrezamie/mano-studio/actions/runs/46223447121) | 2,238 tests per OS passed. [PR #113](https://github.com/mohammadrezamie/mano-studio/pull/113) added thirteen runnable CPU lessons and repaired Windows packaging. |
 
 Hosted Windows checks cover the classroom package but independent Windows acceptance, exact runtime security and Qt/PySide corresponding-source and relink review remain open. The classroom Setup is unsigned. Automated in-app installation requires a trusted publisher identity and verified upgrade recovery. [Release policy](docs/RELEASE_POLICY.md) · [Delivery plan](docs/PROJECT_DELIVERY_PLAN_FA.md)
 

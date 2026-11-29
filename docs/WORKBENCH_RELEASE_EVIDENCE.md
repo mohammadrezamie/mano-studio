@@ -56,3 +56,12 @@ With both earlier Setup files pinned by SHA-256, [Windows run 46222688886](https
 [Windows replacement run 46222882143](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222882143) passed both channels. It verified both Setup and executable hashes, all seven targeted paths present before replacement and gone after it, application smoke, persisted Persian settings, the original RTL document and uninstall. This is a hosted same-version replacement from earlier review builds. The corrected review packages still contain Qt 6.12.0 and are unsigned. Independent interactive Windows acceptance and exact runtime security and redistribution review remain open.
 
 [Staging and attestation run 46223266074](https://github.com/mohammadrezamie/mano-studio/actions/runs/46223266074) independently verified the corrected packages and the exact Windows replacement records. It staged Setup, Portable and their checksum files under the `TLS-UPGRADE-REVIEW-ONLY` prefix on both private drafts and verified all four post-build attestations. Stable Setup and Portable asset IDs are 807038520 and 807038630. Beta Setup and Portable asset IDs are 807038234 and 807038306.
+
+## Workbench preview captures
+
+The README shows two local Linux offscreen Qt captures from the compact-layout revision [f084554](https://github.com/mohammadrezamie/mano-studio/pull/120). The capture loaded and translated the addition example, asserted the four expected assembly instructions, then captured the application with zoomed code in both locales. Each image is 1320×840.
+
+| Preview | SHA-256 |
+| --- | --- |
+| [English](assets/workbench/en-dark.png) | `40ee05a51da7c2a7d3d81089daaa5bb5fa6e94c3361b900137128d777803f40c` |
+| [Persian](assets/workbench/fa-dark.png) | `2f598292b72d9ffbdebeba9f434f681f6a69684372967803230bd71c74e184eb` |
