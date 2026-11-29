@@ -20,12 +20,12 @@ jobs:
       - name: Validate exact provenance artifact
         shell: pwsh
         run: |
-          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/15310675578" | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0 -or $a.workflow_run.id -ne 46261539446 -or $a.digest -cne 'sha256:529ea0c4eab7461f99781d1934a68b73e4b479ebc6fb9459ff975d2739bf37b4') { throw 'Wrong audit artifact' }
+          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/15323397796" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $a.workflow_run.id -ne 46295354173 -or $a.digest -cne 'sha256:7e936aae23193850b8a4d00ec3e62f9dc2f476c7158d9e6b27b75a63707040a9') { throw 'Wrong audit artifact' }
       - uses: actions/download-artifact@v4
         with:
-          run-id: '46261539446'
-          artifact-ids: '15310675578'
+          run-id: '46295354173'
+          artifact-ids: '15323397796'
           github-token: ${{ github.token }}
           path: audit
       - name: Compare current binaries with complete official Redist directories
