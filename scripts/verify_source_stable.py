@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path, PurePosixPath
 import subprocess
+import struct
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -51,6 +52,52 @@ def read_json(archive, name):
     return json.loads(archive.read(name).decode("utf-8-sig"))
 
 
+def png_dimensions(data):
+    if len(data) < 24 or data[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or data[12:16] != b"IHDR":
+        raise ValueError("Invalid instructor PNG")
+    return struct.unpack(">II", data[16:24])
+
+
+def verify_visual_evidence(evidence, source, version):
+    base = "instructor/"
+    manifest = read_json(evidence, base + "manifest.json")
+    about = read_json(evidence, base + "about-manifest.json")
+    require(manifest["version"] == version and len(manifest["captures"]) == 36,
+            "Stable classroom capture matrix is incomplete")
+    require(manifest["evidence"] == "actual Qt offscreen; native visual acceptance pending",
+            "Classroom capture evidence label mismatch")
+    seen = set()
+    for record in manifest["captures"]:
+        name = record["image"]
+        if name in seen:
+            raise ValueError("Duplicate classroom screenshot: " + name)
+        seen.add(name)
+        data = evidence.read(base + name)
+        require(sha(data) == record["sha256"] and png_dimensions(data) == (record["width"], record["height"]),
+                "Classroom screenshot integrity mismatch: " + name)
+    require(about["source_sha"] == source and about["version"] == version
+            and about["instructor_credit"] == "سیاوش اسحقی"
+            and len(about["captures"]) == 2,
+            "Bilingual About/credits evidence mismatch")
+    for record in about["captures"]:
+        name = record["image"]
+        if name in seen or record["language"] not in ("en", "fa"):
+            raise ValueError("Duplicate or invalid About screenshot: " + name)
+        seen.add(name)
+        require(record["persian_instructor_credit_verified"] is True,
+                "Instructor credit was not verified")
+        data = evidence.read(base + name)
+        require(sha(data) == record["sha256"] and png_dimensions(data) == (record["width"], record["height"]),
+                "About screenshot integrity mismatch: " + name)
+    require({x["language"] for x in about["captures"]} == {"en", "fa"} and len(seen) == 38,
+            "Expected 36 classroom and two About screenshots")
+    for name in ("index.html", "about-gallery.html"):
+        html = evidence.read(base + name).decode("utf-8")
+        require("https://" not in html and "<script" not in html.lower(),
+                "Visual gallery must be offline and script-free")
+    return {"classroom_images": 36, "about_images": 2, "source_sha": source}
+
+
 def main():
     run = metadata(f"actions/runs/{RUN}")
     job = metadata(f"actions/jobs/{JOB}")
@@ -64,6 +111,7 @@ def main():
             require(evidence.read(name).decode("utf-8-sig").strip() == "PASS", "Smoke missing: " + name)
         installed = read_json(evidence, "mano-installed-payload.json")
         require(installed["result"] == "PASS", "Installed payload mismatch")
+        visual = verify_visual_evidence(evidence, SOURCE, "1.0.0")
         regression = ElementTree.fromstring(evidence.read("full-regression.xml"))
         suites = [regression] if regression.tag == "testsuite" else list(regression.findall("testsuite"))
         require(suites and sum(int(s.attrib["tests"]) for s in suites) >= 1584
