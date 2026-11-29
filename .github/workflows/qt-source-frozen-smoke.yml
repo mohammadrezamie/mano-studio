@@ -73,7 +73,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
-          python -m pip --isolated install --only-binary=:all: -c ../installer/windows-candidate-constraints.txt -r requirements-dev.txt -r requirements-build.txt
+          python -m pip --isolated install --only-binary=:all: -c ../scripts/windows-candidate-constraints.txt -r requirements-dev.txt -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { throw 'Cannot install pinned test and freeze dependencies' }
           New-Item -ItemType Directory -Force ../evidence | Out-Null
           git rev-parse HEAD | Set-Content ../evidence/commit.txt
