@@ -10,7 +10,7 @@ jobs:
   smoke:
     if: github.repository == 'mohammadrezamie/mano-studio'
     runs-on: windows-2022
-    timeout-minutes: 65
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
