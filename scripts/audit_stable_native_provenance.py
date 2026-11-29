@@ -131,6 +131,11 @@ def main():
                 extracted.write_bytes(blob)
                 record["extracted_path"] = extracted.as_posix()
                 unknown.append(record)
+            elif category.startswith("Microsoft Visual C++ runtime"):
+                extracted = out / "vc-runtime" / f"{len([x for x in report if x['category'].startswith('Microsoft Visual C++ runtime')]):03d}-{name}"
+                extracted.parent.mkdir(parents=True, exist_ok=True)
+                extracted.write_bytes(blob)
+                record["extracted_path"] = extracted.as_posix()
             if name.lower().startswith("api-ms-win-"):
                 api_set.append(record)
             report.append(record)
@@ -142,8 +147,9 @@ def main():
         if python_license_hash != expected_python_license:
             raise ValueError("CPython license hash mismatch")
     signatures = {}
-    if unknown:
-        inputs = [{"payload_path": item["payload_path"], "path": item["extracted_path"]} for item in unknown]
+    signature_targets = [item for item in report if item.get("extracted_path")]
+    if signature_targets:
+        inputs = [{"payload_path": item["payload_path"], "path": item["extracted_path"]} for item in signature_targets]
         input_path = out / "signature-input.json"
         input_path.write_text(json.dumps(inputs, indent=2), encoding="utf-8")
         ps_path = out / "inspect-signatures.ps1"
@@ -171,7 +177,7 @@ ConvertTo-Json -InputObject @($results) -Depth 5 -Compress
         raw = subprocess.check_output(["pwsh", "-NoProfile", "-File", str(ps_path), "-ManifestPath", str(input_path)], text=True)
         parsed = json.loads(raw)
         signatures = {item["payload_path"]: item for item in parsed}
-        for item in unknown:
+        for item in signature_targets:
             item["authenticode"] = signatures.get(item["payload_path"])
     microsoft_vc_runtime = [item for item in report
                              if item["category"].startswith("Microsoft Visual C++ runtime")]
