@@ -77,7 +77,6 @@ jobs:
 
   windows-candidate:
     needs: regression
-    if: github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -85,6 +84,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Record exact source revision
         shell: pwsh

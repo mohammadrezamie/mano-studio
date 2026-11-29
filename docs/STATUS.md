@@ -615,3 +615,5 @@ The exact lifecycle branch completed full regression and visual captures on both
 ## Runnable Basic Computer lessons
 
 The Beta lesson catalogue expands from five to thirteen bilingual .mano programs. It adds byte masking, signed negation and absolute value, rotation through carry, block copy, repeated-addition multiplication, indirect array sum, and De Morgan OR. Each example runs through the existing assembler and CPU and records observable program steps, accumulator, carry, and memory results. The focused local model and bilingual menu suite passed 57 tests. This adds teaching examples on the forward Beta line.
+
+The first post-merge Beta 2 candidate passed full Windows and Ubuntu regression, then stopped at vendor notice export. PyInstaller’s metadata description cannot be round-tripped through Python’s email serializer. The collector now saves the installed metadata text directly. The exact PR head will produce the Windows candidate after both regressions. The academic source is checked out with canonical LF on Windows.
