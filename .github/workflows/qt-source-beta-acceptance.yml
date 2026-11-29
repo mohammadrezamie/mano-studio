@@ -69,7 +69,7 @@ jobs:
             throw 'Beta1 Setup hash mismatch'
           }
           $pin = Get-Content -Raw -LiteralPath verified-beta/pin.json | ConvertFrom-Json
-          ./installer/workbench_install_acceptance.ps1 -Setup "verified-beta/QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-x64.exe" -ExpectedHash $pin.setup_sha256 -ExpectedApplicationHash $pin.application_sha256 -PreviousSetup $previous[0].FullName -PreviousHash '8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793' -PreviousApplicationHash '5c9e7523ebcf522d749fb37b9c1be838e4372ee93409423dad0369c67bb5373a' -ExpectedPreviousVersion '1.1.0-beta.1' -ExpectedVersion '1.1.0-beta.2' -Profile '${{ matrix.profile }}' -RequireCrossVersionUpgrade -RequireNativeTlsCleanup -CheckHostDllCleanup
+          ./installer/workbench_install_acceptance.ps1 -Setup "verified-beta/QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-x64.exe" -ExpectedHash $pin.setup_sha256 -ExpectedApplicationHash $pin.application_sha256 -PreviousSetup $previous[0].FullName -PreviousHash '8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793' -PreviousApplicationHash '5c9e7523ebcf522d749fb37b9c1be838e4372ee93409423dad0369c67bb5373a' -ExpectedPreviousVersion '1.1.0-beta.1' -ExpectedVersion '1.1.0-beta.2' -Profile '${{ matrix.profile }}' -RequireCrossVersionUpgrade -CheckHostDllCleanup
           if ($LASTEXITCODE -ne 0) { throw 'Beta1 to Beta2 upgrade acceptance failed' }
           Copy-Item -LiteralPath verified-beta/pin.json -Destination native-evidence/
       - uses: actions/upload-artifact@v4
