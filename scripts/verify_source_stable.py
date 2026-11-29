@@ -169,7 +169,7 @@ def main():
         (target / "pin.json").write_text(json.dumps({"source_sha": SOURCE, "workflow_sha": WORKFLOW,
             "build_run": RUN, "job": JOB, "setup_sha256": sha(blobs[SETUP]),
             "portable_sha256": sha(blobs[PORTABLE]), "application_sha256": apphash,
-            "public_release_approved": False}, indent=2), encoding="utf-8")
+            "visual_evidence": visual, "public_release_approved": False}, indent=2), encoding="utf-8")
         (target / "notice-review.json").write_text(json.dumps({"source_notice_count": len(notices["notices"]),
             "runtime_binary_count": len(runtime["binaries"]), "supplemental_license_count": len(supplemental["files"]), "warnings": runtime["warnings"],
             "redistribution_approved": False}, indent=2), encoding="utf-8")
