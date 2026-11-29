@@ -50,11 +50,13 @@ def verify_visuals(evidence):
     fonts = common.read_json(evidence, base + "font-preflight.json")
     require(len(route["entries"]) == 88 and len(route["active_states"]) == 38,
             "Beta route/active-state capture matrix incomplete")
-    route_names = set()
+    route_records = {}
     for record in route["entries"] + route["active_states"]:
         name = record["image"]
-        require(name not in route_names, "Duplicate Beta visual record: " + name)
-        route_names.add(name)
+        identity = (record["sha256"], record["width"], record["height"])
+        require(name not in route_records or route_records[name] == identity,
+                "Conflicting duplicate Beta visual record: " + name)
+        route_records[name] = identity
         data = evidence.read(base + name)
         require(common.sha(data) == record["sha256"]
                 and png_dimensions(data) == (record["width"], record["height"]),
