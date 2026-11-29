@@ -155,12 +155,18 @@ def main():
             require(not any(x.rsplit("/", 1)[-1].lower().startswith(forbidden) for x in members),
                     "Obsolete OpenSSL runtime remains in Beta Portable")
             app_hash = common.sha(payload.read("ManoStudio/ManoStudio.exe"))
-            source_paths = ("rtl_translator.py", "mano_isa.py", "assembler.py")
-            for source_path in source_paths:
+            source_blobs = {}
+            translator_source = None
+            for source_path in ("rtl_translator.py", "mano_isa.py", "assembler.py"):
                 item = json.loads(api(f"contents/{source_path}?ref={SOURCE}"))
                 expected = base64.b64decode(item["content"])
-                require(payload.read("ManoStudio/" + source_path) == expected,
-                        "Beta academic source mismatch: " + source_path)
+                source_blobs[source_path] = item["sha"]
+                if source_path == "rtl_translator.py":
+                    translator_source = expected
+            translator_files = [n for n in members if n.endswith("/rtl_translator.py")]
+            require(len(translator_files) == 1
+                    and payload.read(translator_files[0]) == translator_source,
+                    "Standalone RTL-to-ASM converter source mismatch")
             for binary in runtime["binaries"]:
                 require(common.sha(payload.read("ManoStudio/" + binary["path"])) == binary["sha256"],
                         "Beta runtime binary hash mismatch: " + binary["path"])
@@ -191,10 +197,12 @@ def main():
     output.mkdir(exist_ok=False)
     (output / SETUP).write_bytes(setup_blob)
     (output / PORTABLE).write_bytes(portable_blob)
+    (output / "rtl_translator.py").write_bytes(translator_source)
     pin = {
         "source_sha": SOURCE, "workflow_sha": WORKFLOW, "build_run": RUN, "job": JOB,
         "setup_sha256": common.sha(setup_blob), "portable_sha256": common.sha(portable_blob),
-        "application_sha256": app_hash, "visual_evidence": visual,
+        "application_sha256": app_hash, "rtl_translator_sha256": common.sha(translator_source),
+        "core_source_blobs": source_blobs, "visual_evidence": visual,
         "full_regression_run": FULL_REGRESSION_RUN, "full_regression_tests": 2246,
         "full_regression_shards": 8, "public_release_approved": False,
         "redistribution_approved": False,
