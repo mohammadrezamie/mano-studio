@@ -102,6 +102,7 @@ def main():
                     need(key not in files, "Duplicate build evidence")
                     files[key] = z.read(name)
     need(any(n.endswith("qtbase-CMakeCache.txt") for n in files), "Missing actual Qt build configuration")
+    files["documentation/RELINKING.md"] = Path("docs/RELINKING.md").read_bytes()
     manifest = {
         "kind": "corresponding-source review candidate",
         "redistribution_approved": False,
