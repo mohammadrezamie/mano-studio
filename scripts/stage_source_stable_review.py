@@ -22,7 +22,7 @@ SOURCE_ASSET_NAME = "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses
 SETUP_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-build46242854811-x64.exe"
 PORTABLE_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070-build46242854811.zip"
 EVIDENCE_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070-build46242854811.zip"
-MANIFEST_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-visual-v2.json"
+MANIFEST_ASSET_NAME = "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-build46242854811-visual.json"
 API = stable.API
 
 
