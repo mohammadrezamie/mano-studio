@@ -26,6 +26,6 @@ jobs:
         if: always()
         with:
           name: stable-non-Qt-native-provenance
-          path: native-provenance/
+          path: native-provenance/native-provenance.json
           if-no-files-found: error
           retention-days: 30
