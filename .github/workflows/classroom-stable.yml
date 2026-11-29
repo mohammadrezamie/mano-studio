@@ -1,7 +1,7 @@
 name: Classroom Stable Windows candidate
 on:
   push:
-    branches: [fix/classroom-stable, design/classroom-studio]
+    branches: [fix/classroom-stable, design/classroom-studio, fix/stable-native-tls-upgrade]
 permissions:
   contents: read
   actions: read
@@ -82,7 +82,7 @@ jobs:
         run: |
           $compiler=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           if(!(Test-Path $compiler)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Compiler installation failed'}}
-          ./installer/build.ps1 -ReuseFrozen
+          ./installer/build.ps1 -ReuseFrozen -NativeWindowsTls
           ./installer/smoke.ps1
           Copy-Item installer/output/ManoStudio-Setup-v1.0.0-x64.exe evidence/
           Copy-Item wheel-evidence.json,build-wheel-report.json,new/pruned-openssl.json evidence/
