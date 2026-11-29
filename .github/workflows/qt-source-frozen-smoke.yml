@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - track: stable
-            source: a21c4b258d15da7681ec129dfba29a5f9b43b831
+            source: ba26193243312dc9f6c8871de85d953b7b6a6490
           - track: beta
             source: 9a76f5ad419eb72994d8fa58d53039f67506ce2f
     steps:
@@ -188,6 +188,81 @@ jobs:
         run: |
           python ../scripts/prune_windows_host_dlls.py dist/ManoStudio ../evidence/pruned-windows-host-dlls.json
           if ($LASTEXITCODE -ne 0) { throw 'Windows host-provided DLL pruning failed' }
+      - name: Install official Microsoft VC runtime and remove app-local copies
+        working-directory: app
+        shell: pwsh
+        env:
+          TRACK: \${{ matrix.track }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $required = [version]'14.51.36247.0'
+          $installer = Join-Path $env:RUNNER_TEMP 'vc_redist.x64.exe'
+          Invoke-WebRequest -Uri 'https://aka.ms/vc14/vc_redist.x64.exe' -OutFile $installer
+          $packageSignature = Get-AuthenticodeSignature -LiteralPath $installer
+          $packageVersion = [version](Get-Item -LiteralPath $installer).VersionInfo.FileVersion
+          if ($packageSignature.Status -ne 'Valid' -or !$packageSignature.SignerCertificate -or
+              $packageSignature.SignerCertificate.Subject -notmatch 'Microsoft') {
+            throw 'Microsoft VC runtime installer signature is invalid'
+          }
+          if ($packageVersion -lt $required) { throw "Microsoft VC runtime package is too old: $packageVersion" }
+          $key = 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+          $installed = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+          $installedVersion = if ($installed.Version) { [version](([string]$installed.Version).TrimStart('v')) } else { [version]'0.0.0.0' }
+          if ($installedVersion -lt $required) {
+            $p = Start-Process -FilePath $installer -ArgumentList '/install /quiet /norestart' -Wait -PassThru
+            if ($p.ExitCode -notin @(0,3010,1638)) { throw "Microsoft VC runtime installation failed: $($p.ExitCode)" }
+            $installed = Get-ItemProperty -LiteralPath $key -ErrorAction Stop
+            $installedVersion = [version](([string]$installed.Version).TrimStart('v'))
+          }
+          if ($installedVersion -lt $required) { throw "System VC runtime is too old: $installedVersion" }
+          $names = @('MSVCP140.dll','MSVCP140_1.dll','MSVCP140_2.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll')
+          $records = @()
+          foreach ($name in $names) {
+            $path = Join-Path (Join-Path (Resolve-Path 'dist/ManoStudio').Path '_internal') $name
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Expected bundled runtime file missing: $name" }
+            $sig = Get-AuthenticodeSignature -LiteralPath $path
+            if ($sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') {
+              throw "Bundled runtime file is not Microsoft-signed: $name"
+            }
+            $v = (Get-Item -LiteralPath $path).VersionInfo
+            $records += [ordered]@{
+              name = $name
+              sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+              file_version = $v.FileVersion
+              signer = $sig.SignerCertificate.Subject
+            }
+            Remove-Item -LiteralPath $path -Force
+          }
+          $system = Join-Path $env:WINDIR 'System32'
+          $systemFiles = @()
+          foreach ($name in $names) {
+            $path = Join-Path $system $name
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "System VC runtime file missing: $name" }
+            $sig = Get-AuthenticodeSignature -LiteralPath $path
+            $v = (Get-Item -LiteralPath $path).VersionInfo
+            $version = [version]$v.FileVersion
+            if ($sig.Status -ne 'Valid' -or !$sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch 'Microsoft' -or $version -lt $required) {
+              throw "System VC runtime file is invalid or too old: $name ($version)"
+            }
+            $systemFiles += [ordered]@{ name = $name; file_version = $v.FileVersion; sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+          }
+          $root = (Resolve-Path 'dist/ManoStudio').Path
+          $remaining = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Name -in $names })
+          if ($remaining.Count) { throw 'App-local Microsoft VC runtime files remain after pruning' }
+          $report = [ordered]@{
+            source_sha = (git rev-parse HEAD).Trim()
+            track = $env:TRACK
+            minimum_runtime = $required.ToString()
+            official_package_version = $packageVersion.ToString()
+            official_package_sha256 = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+            official_package_signer = $packageSignature.SignerCertificate.Subject
+            installed_runtime_version = $installedVersion.ToString()
+            removed_app_local_files = $records
+            verified_system_files = $systemFiles
+            app_local_runtime_files_remaining = @()
+            redistribution_of_microsoft_crt_required = $false
+          }
+          $report | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 ../evidence/pruned-vc-runtime.json
       - name: Verify the frozen app with a Windows-only search path
         working-directory: app
         shell: pwsh
