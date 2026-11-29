@@ -273,6 +273,7 @@ jobs:
           Copy-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'mano-smoke.txt'),(Join-Path $env:RUNNER_TEMP 'mano-standalone-runtime.json'),(Join-Path $env:RUNNER_TEMP 'mano-installed-payload.json') -Destination ../evidence/
           Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/inventory.json -Destination ../evidence/runtime-notices.json
           Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/source-runtime/notice-inventory.json -Destination ../evidence/source-notices.json
+          Copy-Item -LiteralPath dist/ManoStudio/third-party-notices/supplemental-runtime-licenses.json -Destination ../evidence/supplemental-runtime-licenses.json
           Get-ChildItem ../review-packages -File | ForEach-Object {
             $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($_.Name)" | Set-Content -Encoding ascii "$($_.FullName).sha256"
