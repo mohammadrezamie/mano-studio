@@ -11,12 +11,8 @@ def paint_backdrop(painter, rect, theme, enabled=True, pulse=0.0):
     painter.fillRect(rect, QColor(bg))
     if not enabled:
         return
-    dot = QColor(border)
-    dot.setAlpha(90)
-    painter.setPen(dot)
-    for y in range(rect.top() + 12, rect.bottom(), 24):
-        for x in range(rect.left() + 12, rect.right(), 24):
-            painter.drawPoint(x, y)
+    # Keep the work surface calm; panel gradients provide the glass treatment.
+    # No repeated background pattern competing with the code or text.
     if pulse:
         line = QColor(accent)
         line.setAlpha(round(110 * pulse))

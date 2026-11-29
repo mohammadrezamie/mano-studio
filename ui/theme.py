@@ -1,13 +1,13 @@
 """Shared studio typography, surfaces and native Qt palette."""
 PALETTES = {
-    "dark": ("#141514", "#1d1f1c", "#2a2d27", "#f4f3e8", "#b8bbae", "#ffc477", "#41463e"),
-    "light": ("#eae9e0", "#fbfaf3", "#e2e2d7", "#22271f", "#4e594e", "#874018", "#bcbfb0"),
-    "night": ("#1d1714", "#27201b", "#362a23", "#f6e7d6", "#cbbaa8", "#f7b458", "#594338"),
+    "dark": ("#111822", "#19232f", "#233141", "#eef4fa", "#b2c0cf", "#91c5ff", "#354658"),
+    "light": ("#e8edf3", "#f8fafc", "#e1e8f0", "#202e3d", "#47596d", "#245da5", "#b9c9d9"),
+    "night": ("#141620", "#202331", "#2d3245", "#eceef7", "#b4b8ce", "#b5baff", "#41475e"),
 }
 SYNTAX = {
-    "dark": ("#9ad8b9", "#ffc477", "#aeb3a7"),
-    "light": ("#1b654b", "#874018", "#536252"),
-    "night": ("#add4aa", "#f7b458", "#bdab98"),
+    "dark": ("#9fd8b5", "#a9ceff", "#a9b5c5"),
+    "light": ("#1b654b", "#245da5", "#526479"),
+    "night": ("#a6dbb5", "#b5baff", "#b4b8ce"),
 }
 SPACING = (4, 8, 12, 16, 24, 32)
 RADIUS = {"small":3,"control":5,"panel":8,"shell":11}
@@ -59,11 +59,11 @@ def stylesheet(theme, glass_enabled=True):
     QFrame#editorPanel {{ background: {panel}; border: 1px solid {border}; border-radius: {RADIUS["panel"]}px; }}
     QFrame#studioHeader {{ border-bottom: 1px solid {border}; }}
     QFrame#studioHero {{ background: {gradient}; border: 1px solid {border}; border-radius: 8px; }}
-    QLabel#studioTitle {{ font-size: 35px; font-weight: 700; }}
+    QLabel#studioTitle {{ font-size: 23px; font-weight: 700; }}
     QLabel#studioContext {{ color: {accent}; font-size: 13px; font-weight: 600; }}
     QFrame#translationPath {{ background: {bg}; border: 1px solid {border}; border-radius: 6px; }}
-    QLabel#pathStage {{ font-size: 21px; font-weight: 700; color: {accent}; }}
-    QLabel#pathArrow {{ font-size: 24px; color: {muted}; }}
+    QLabel#pathStage {{ font-size: 16px; font-weight: 700; color: {accent}; }}
+    QLabel#pathArrow {{ font-size: 18px; color: {muted}; }}
     QFrame#editorPanel[workspacePane="true"] {{ background: {panel}; }}
     QFrame#studioToolbar QPushButton[studioQuiet="true"] {{ background: transparent; border-color: transparent; }}
     QFrame#studioToolbar QPushButton[studioQuiet="true"]:hover,
@@ -95,7 +95,7 @@ def stylesheet(theme, glass_enabled=True):
     QPlainTextEdit#workspaceCode:focus {{ border-color: {accent}; }}
     QComboBox, QPushButton {{
         background: {panel}; border: 1px solid {border};
-        border-radius: 5px; padding: 6px 10px; min-height: 18px;
+        border-radius: 7px; padding: 5px 8px; min-height: 18px;
     }}
     QComboBox {{ padding-right: 18px; }}
     QPushButton:hover, QComboBox:hover {{ background: {raised}; border-color: {accent}; }}
@@ -132,7 +132,7 @@ def stylesheet(theme, glass_enabled=True):
     QMenu {{ border: 1px solid {border}; padding: 5px; }}
     QMenu::item {{ padding: 7px 18px; border-radius: 5px; }}
     QMenu::item:selected {{ background: {raised}; color: {fg}; }}
-    QSplitter::handle {{ background: transparent; }}
+    QSplitter::handle {{ background: {bg}; }}
     QSplitter::handle:hover {{ background: {border}; }}
     QToolTip {{ background: {panel}; color: {fg}; border: 1px solid {border}; }}
     QStatusBar {{ color: {muted}; background: transparent; }}

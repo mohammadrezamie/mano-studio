@@ -1877,3 +1877,56 @@ def test_workbench_editor_controls_fit_the_styled_tools_panel(workspace, app, la
         controls = page.findChildren(QPushButton)
         assert len(controls) == 5
         assert all(page.rect().contains(button.geometry()) for button in controls)
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_classroom_compact_tools_remain_accessible(workspace, app, language):
+    from PySide6.QtWidgets import QPushButton, QScrollArea
+    workspace.languages.setCurrentIndex(workspace.languages.findData(language))
+    workspace.resize(1024, 720)
+    workspace.show()
+    app.processEvents()
+    assert workspace.width() <= 1024
+    assert workspace.editor_split.childrenCollapsible() is False
+    assert workspace.editor.height() > 150
+    assert workspace.export_button.parentWidget().objectName() == "editorPanel"
+    for index in (1, 2):
+        workspace.tabs.setCurrentIndex(index)
+        app.processEvents()
+        scroll = workspace.tabs.widget(index)
+        assert isinstance(scroll, QScrollArea)
+        assert scroll.widget().findChildren(QPushButton)
+        assert scroll.viewport().height() > 0
+    workspace.tabs.setCurrentIndex(0)
+    workspace.editor.setPlainText("AR ← PC")
+    workspace.run_translation()
+    assert not workspace.result.ok and not workspace.diagnostics_panel.isHidden()
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    app.processEvents()
+    assert workspace.result.ok and workspace.diagnostics_panel.isHidden()
+    assert workspace.output.toPlainText() == "CLA"
+
+
+def test_classroom_invalid_saved_input_mode_recovers(app, tmp_path):
+    from PySide6.QtCore import QSettings
+    from ui.workspace import Workspace
+    settings = QSettings(str(tmp_path / "invalid-mode.ini"), QSettings.Format.IniFormat)
+    settings.setValue("input_mode", "invalid")
+    window = Workspace(settings)
+    try:
+        assert window.tabs.currentIndex() == 0
+    finally:
+        dispose_test_window(window)
+
+
+def test_classroom_oversized_save_preserves_previous_file(workspace, tmp_path, monkeypatch):
+    from ui import document_io
+    from PySide6.QtWidgets import QMessageBox
+    path = tmp_path / "existing.rtl"
+    path.write_text("AC ← 0", encoding="utf-8")
+    workspace.editor.setPlainText("AC ← AC + M[100]")
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", 8)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    assert not workspace.write_document(path)
+    assert path.read_text(encoding="utf-8") == "AC ← 0"
