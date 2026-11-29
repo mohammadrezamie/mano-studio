@@ -1,0 +1,62 @@
+name: Verify Beta1 to Beta2 exact installer upgrade
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['.github/workflows/qt-source-beta-acceptance.yml', 'installer/workbench_install_acceptance.ps1', 'scripts/verify_source_beta.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [isolated-path, pre-equipped]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact Beta2 package and all source-built evidence
+        run: python scripts/verify_source_beta.py
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46222593761'
+          artifact-ids: '15294706525'
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Verify pinned Beta1 baseline artifact
+        shell: pwsh
+        run: |
+          $artifact = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/15294706525" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $artifact.workflow_run.id -ne 46222593761 -or
+              $artifact.digest -cne 'sha256:fae11de03ab1766481cafffbfff5aae5e17cb3e07f9c59c13e103d8c3d120491') {
+            throw 'Beta1 baseline artifact identity mismatch'
+          }
+          $previous = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter 'TLS-UPGRADE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe')
+          if ($previous.Count -ne 1) { throw 'Expected one exact Beta1 native-TLS Setup' }
+          if ((Get-FileHash -LiteralPath $previous[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne
+              '8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793') {
+            throw 'Beta1 Setup hash mismatch'
+          }
+          $pin = Get-Content -Raw -LiteralPath verified-beta/pin.json | ConvertFrom-Json
+          ./installer/workbench_install_acceptance.ps1 -Setup "verified-beta/QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-x64.exe" -ExpectedHash $pin.setup_sha256 -ExpectedApplicationHash $pin.application_sha256 -PreviousSetup $previous[0].FullName -PreviousHash '8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793' -PreviousApplicationHash '5c9e7523ebcf522d749fb37b9c1be838e4372ee93409423dad0369c67bb5373a' -ExpectedPreviousVersion '1.1.0-beta.1' -ExpectedVersion '1.1.0-beta.2' -Profile '${{ matrix.profile }}' -RequireCrossVersionUpgrade
+          if ($LASTEXITCODE -ne 0) { throw 'Beta1 to Beta2 upgrade acceptance failed' }
+          Copy-Item -LiteralPath verified-beta/pin.json -Destination native-evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta1-to-beta2-upgrade-${{ matrix.profile }}
+          path: |
+            native-evidence/
+            verified-beta/pin.json
+            verified-beta/notice-review.json
+          if-no-files-found: warn
+          retention-days: 30
