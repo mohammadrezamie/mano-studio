@@ -2,7 +2,9 @@ name: Build patched Qt bindings from retained Windows prefix
 on:
   push:
     branches: [release/qt-source-runtime]
-    paths: ['scripts/qt-windows-prefix-input.json']
+    paths:
+      - 'scripts/qt-windows-prefix-input.json'
+      - '.github/workflows/qt-bindings-from-prefix.yml'
 permissions:
   contents: read
   actions: read
@@ -56,11 +58,15 @@ jobs:
           $archives = Join-Path $root 'archives'
           $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
           New-Item -ItemType Directory -Force -Path evidence, $archives | Out-Null
-          $prefix = Get-Item -LiteralPath qt-evidence/qt-6.12.1-windows-x64-prefix.7z
+          $prefixes = @(Get-ChildItem -LiteralPath qt-evidence -Recurse -File -Filter 'qt-6.12.1-windows-x64-prefix.7z')
+          if ($prefixes.Count -ne 1) { throw 'Expected exactly one Qt prefix archive' }
+          $prefix = $prefixes[0]
           if ((Get-FileHash -LiteralPath $prefix.FullName).Hash.ToLowerInvariant() -cne $env:EXPECTED_PREFIX_HASH) { throw 'Qt prefix checksum mismatch' }
           & $seven x -y "-o$root" $prefix.FullName
           if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $root 'prefix/bin/qtpaths.exe'))) { throw 'Invalid Qt prefix archive' }
-          Copy-Item upstream/sources/archives/*.tar.xz $archives/
+          $sources = @(Get-ChildItem -LiteralPath upstream -Recurse -File -Filter '*.tar.xz')
+          if ($sources.Count -ne 5) { throw 'Expected five pinned upstream source archives' }
+          $sources | Copy-Item -Destination $archives
           python scripts/acquire_qt_runtime_sources.py $root evidence/upstream-sources.json --verify-only
           if ($LASTEXITCODE -ne 0) { throw 'Upstream source verification failed' }
 
