@@ -27,6 +27,7 @@ New-Item -ItemType Directory -Force $reportDir | Out-Null
 $reg='HKCU:\Software\ManoStudio\ManoStudio'
 $uninstallReg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ManoStudio.Desktop_is1'
 $uninstallAttempted=$false
+$vcRuntimeFiles=@('MSVCP140.dll','MSVCP140_1.dll','MSVCP140_2.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll')
 $legacyTlsFiles=@(
   '_internal\libcrypto-3-x64.dll'
   '_internal\libcrypto-3.dll'
@@ -76,6 +77,12 @@ function Find-HostDllFiles {
 function Find-LegacyTlsFiles {
   $legacyTlsFiles | Where-Object { Test-Path -LiteralPath (Join-Path $target $_) -PathType Leaf }
 }
+function Find-AppLocalVCRuntimeFiles {
+  if(!(Test-Path -LiteralPath $target)){return}
+  Get-ChildItem -LiteralPath $target -Recurse -File | Where-Object {
+    $_.Name -in $vcRuntimeFiles
+  } | ForEach-Object { [System.IO.Path]::GetRelativePath($target, $_.FullName).Replace('\','/') }
+}
 try {
   if($Profile -eq 'isolated-path'){
     $env:PATH="$env:SystemRoot\System32;$env:SystemRoot"
@@ -104,6 +111,12 @@ try {
   if($RequireCrossVersionUpgrade -and !$crossVersionUpgrade){throw 'Expected a real cross-version upgrade'}
   $legacyAfter=@(Find-LegacyTlsFiles)
   $hostAfter=@(Find-HostDllFiles)
+  $vcRuntimeAfter=@(Find-AppLocalVCRuntimeFiles)
+  $vcKey='HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+  $vcInstalled=Get-ItemProperty -LiteralPath $vcKey -ErrorAction Stop
+  $vcRuntimeVersion=[version](([string]$vcInstalled.Version).TrimStart('v'))
+  if($vcRuntimeVersion -lt [version]'14.51.36247.0'){throw "Required Microsoft VC runtime missing or too old: $vcRuntimeVersion"}
+  if($vcRuntimeAfter.Count){throw "New installation bundled Microsoft CRT files instead of using the system prerequisite: $($vcRuntimeAfter -join ', ')"}
   # Never launch an upgraded installation if it still contains obsolete TLS runtime files.
   if(!$legacyAfter.Count -and (!$CheckHostDllCleanup -or !$hostAfter.Count)){Smoke 'workbench-replacement'}
   if((Get-ItemProperty -Path $reg -Name language).language -ne 'fa'){throw 'Settings not preserved'}
@@ -130,6 +143,8 @@ try {
     interactive_visual_verified=$false
     legacy_tls_files_before=$legacyBefore
     legacy_tls_files_after=$legacyAfter
+    vc_runtime_version=$vcRuntimeVersion.ToString()
+    app_local_vc_runtime_files_after=$vcRuntimeAfter
     host_dll_files_before=$hostBefore
     host_dll_files_after=$hostAfter
     host_dll_cleanup_verified=($CheckHostDllCleanup.IsPresent -and !$hostAfter.Count)
