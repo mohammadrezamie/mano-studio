@@ -9,10 +9,10 @@ from urllib.parse import urlencode
 from zipfile import ZipFile
 
 REPO = "mohammadrezamie/mano-studio"
-SOURCE_RUN = 46240518117
-SOURCE_ARTIFACT = (15301444065, "ac83df95efe05677c4e9d4ca0949561deda3147c4e3d801724fd351dd32a5fb3")
+SOURCE_RUN = 46261562205
+SOURCE_ARTIFACT = (15310306430, "4063ca7e97e897b166730744b12d4add2a78d3ab41a5c70aeacfd8d2ae50e1bc")
 DRAFTS = (460598745, 460607136)
-SOURCE_NAME = "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-REVIEW-ONLY.zip"
+SOURCE_NAME = "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-build46260948717-REVIEW-ONLY.zip"
 EXPECTED_SOURCES = {
     "qtbase-everywhere-src-6.12.1.tar.xz": "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53",
     "qtsvg-everywhere-src-6.12.1.tar.xz": "6a7157a9a0556a129ae6582c7fbe57a0d6c0b83083cfcbd38d5d4a93b30c46e1",
@@ -102,8 +102,8 @@ def main():
         staged[str(release_id)] = {
             SOURCE_NAME: upload(release_id, SOURCE_NAME, nested),
             SOURCE_NAME + ".sha256": upload(release_id, SOURCE_NAME + ".sha256", checksum),
-            "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest.json": upload(
-                release_id, "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest.json", evidence),
+            "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest-build46260948717.json": upload(
+                release_id, "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest-build46260948717.json", evidence),
         }
     Path("source-bundle-stage-evidence.json").write_text(json.dumps({
         "staged": staged, "source_bundle_sha256": sha(nested),
