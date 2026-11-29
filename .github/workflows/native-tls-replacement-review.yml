@@ -1,0 +1,77 @@
+name: Check native TLS replacement of legacy installers
+on:
+  push:
+    branches: [release/native-tls-replacement]
+    paths:
+      - '.github/workflows/native-tls-replacement-review.yml'
+      - 'installer/workbench_install_acceptance.ps1'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: stable
+            filename: ManoStudio-Setup-v1.0.0-x64.exe
+            previous-artifact: '15221272367'
+            previous-setup-hash: 3525135132eaabe6039e3c543911ac6429e71e453b53792968e91fb1a142ef9c
+            previous-app-hash: a552447bc7a78ad20be50e52562c49640eebe8507a6f6a1b32e93ab473b069d7
+            current-run: '46222594138'
+            current-artifact: '15293649238'
+            current-setup-hash: f2ee29fc45e1991b757cc657ab59dda5afb9eefa8695a066ed88d7ace655a35a
+            current-app-hash: 57c8b67554dc5a23f8e1ba3b2e60a2533e2450160e710a82ce16547e24252c41
+          - channel: beta
+            filename: ManoStudio-Setup-v1.1.0-beta.1-x64.exe
+            previous-artifact: '15220751219'
+            previous-setup-hash: 8fcd72cc280892de6c76c76d555ab4c6601b9e9753cb13157ca0c01ee127a0bc
+            previous-app-hash: aeb6b200eb4e7b569acecf896fd577cbf9d8a4ba5a0ae99abf252dc1fb6bb9c3
+            current-run: '46222593761'
+            current-artifact: '15294706525'
+            current-setup-hash: 8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793
+            current-app-hash: 5c9e7523ebcf522d749fb37b9c1be838e4372ee93409423dad0369c67bb5373a
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46041711466'
+          artifact-ids: ${{ matrix.previous-artifact }}
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.current-run }}
+          artifact-ids: ${{ matrix.current-artifact }}
+          github-token: ${{ github.token }}
+          path: current
+      - name: Check for leftover app-private TLS files after exact replacement
+        shell: pwsh
+        run: |
+          $name = '${{ matrix.filename }}'
+          $previous = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter $name)
+          $current = @(Get-ChildItem -LiteralPath current -Recurse -File -Filter $name)
+          if ($previous.Count -ne 1 -or $current.Count -ne 1) { throw 'Expected exactly one Setup per archive' }
+          ./installer/workbench_install_acceptance.ps1 `
+            -Setup $current[0].FullName `
+            -ExpectedHash '${{ matrix.current-setup-hash }}' `
+            -ExpectedApplicationHash '${{ matrix.current-app-hash }}' `
+            -PreviousSetup $previous[0].FullName `
+            -PreviousHash '${{ matrix.previous-setup-hash }}' `
+            -PreviousApplicationHash '${{ matrix.previous-app-hash }}' `
+            -Profile isolated-path `
+            -RequireNativeTlsCleanup
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-tls-replacement-${{ matrix.channel }}
+          path: native-evidence/
+          if-no-files-found: warn
+          retention-days: 30

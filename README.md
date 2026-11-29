@@ -33,14 +33,14 @@ and explore digital logic through interactive educational tools.
 
 Choose **Setup** for a normal installation or **Portable** to run without installing. Both contain the same application for their respective version, with the required Python and Qt runtime bundled.
 
-> **Classroom and release review, 28 November 2026.** The Windows x64 RTL Workbench classroom package passed installation, launch and uninstall in Windows CI. It uses Windows TLS and ships without bundled OpenSSL. Both public releases remain private drafts. Independent Windows acceptance, exact-runtime security review and Qt redistribution review remain open. [Classroom evidence](https://github.com/mohammadrezamie/mano-studio/issues/102#issuecomment-7246143742) · [Delivery plan and open issues](docs/PROJECT_DELIVERY_PLAN_FA.md)
+> **Classroom and release review, 29 November 2026.** Both native-TLS Windows x64 review installers passed fresh installation, launch, uninstall and same-version replacement from their earlier OpenSSL packages in Windows CI. Both releases remain private drafts. Independent Windows acceptance, exact-runtime security review and Qt redistribution review remain open. [Release evidence](docs/WORKBENCH_RELEASE_EVIDENCE.md) · [Delivery plan and open issues](docs/PROJECT_DELIVERY_PLAN_FA.md)
 
 ### Download table
 
 | Version | Architecture | Setup — recommended | Portable | Release status |
 | :--- | :---: | :---: | :---: | :--- |
-| **1.0.0 Stable** | Windows x64 | Not publicly available | Not publicly available | Private draft · [classroom Workbench verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445) |
-| **1.1.0-beta.1 Beta** | Windows x64 | Not publicly available | Not publicly available | Private prerelease draft · [candidate evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796) |
+| **1.0.0 Stable** | Windows x64 | Not publicly available | Not publicly available | Private draft · [classroom Workbench verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222594138) |
+| **1.1.0-beta.1 Beta** | Windows x64 | Not publicly available | Not publicly available | Private prerelease draft · [candidate evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222593761) |
 
 <sub>These are release targets, not download links. Permanent installers and Portable ZIPs will be listed only after the exact replacement artifacts pass full regression, packaging, installation, provenance, security and redistribution review.</sub>
 
@@ -246,10 +246,10 @@ Two independent release tracks, one application. Stable focuses on reliability a
 
 | Track | Verified checkpoint | Current decision |
 | --- | --- | --- |
-| Stable `1.0.0` | [RTL Workbench Windows CI](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445) · [merged source](https://github.com/mohammadrezamie/mano-studio/pull/106) | Classroom review package. Public draft still targets an earlier source revision. |
-| Beta `1.1.0-beta.1` | [Remediation pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796) | Private draft. Select and review a supported runtime before public promotion. |
+| Stable `1.0.0` | [RTL Workbench Windows CI](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222594138) · [Setup replacement fix](https://github.com/mohammadrezamie/mano-studio/pull/115) | Classroom review package. Public draft still targets an earlier source revision. |
+| Beta `1.1.0-beta.1` | [Native TLS Windows CI](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222593761) · [Setup replacement fix](https://github.com/mohammadrezamie/mano-studio/pull/114) | Private draft. Select and review a supported runtime before public promotion. |
 | Stable `1.0.1` maintenance | [Windows and Ubuntu regression and Windows candidate](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188706528) | Independent maintenance line. |
-| Beta `1.1.0-beta.2` development | [Onboarding integration](https://github.com/mohammadrezamie/mano-studio/pull/91) · [full verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188707332) | Regression in progress at audit. |
+| Beta `1.1.0-beta.2` development | [Onboarding integration](https://github.com/mohammadrezamie/mano-studio/pull/91) · [full regression](https://github.com/mohammadrezamie/mano-studio/actions/runs/46222133919) | 2,204 tests per OS passed. Packaging fixes and thirteen CPU lessons are in [PR #113](https://github.com/mohammadrezamie/mano-studio/pull/113). |
 
 Hosted Windows checks cover the classroom package but independent Windows acceptance, exact runtime security and Qt/PySide corresponding-source and relink review remain open. The classroom Setup is unsigned. Automated in-app installation requires a trusted publisher identity and verified upgrade recovery. [Release policy](docs/RELEASE_POLICY.md) · [Delivery plan](docs/PROJECT_DELIVERY_PLAN_FA.md)
 

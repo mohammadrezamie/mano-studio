@@ -4,11 +4,13 @@ param(
   [Parameter(Mandatory)][string]$ExpectedApplicationHash,
   [Parameter(Mandatory)][string]$PreviousSetup,
   [Parameter(Mandatory)][string]$PreviousHash,
-  [Parameter(Mandatory)][string]$PreviousApplicationHash,
-  [Parameter(Mandatory)][ValidateSet('isolated-path','pre-equipped')][string]$Profile
+  [string]$PreviousApplicationHash,
+  [Parameter(Mandatory)][ValidateSet('isolated-path','pre-equipped')][string]$Profile,
+  [switch]$RequireNativeTlsCleanup
 )
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or !$env:RUNNER_TEMP) {throw 'Disposable Windows Actions runner required'}
+if (!$PreviousApplicationHash -and !$RequireNativeTlsCleanup) {throw 'An exact baseline application hash is required'}
 $setupPath=(Resolve-Path -LiteralPath $Setup).Path
 if ((Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $ExpectedHash) {throw 'Wrong exact installer'}
 $previousPath=(Resolve-Path -LiteralPath $PreviousSetup).Path
@@ -19,6 +21,15 @@ $reportDir=Join-Path $PWD 'native-evidence'
 New-Item -ItemType Directory -Force $reportDir | Out-Null
 $reg='HKCU:\Software\ManoStudio\ManoStudio'
 $uninstallAttempted=$false
+$legacyTlsFiles=@(
+  '_internal\libcrypto-3-x64.dll'
+  '_internal\libcrypto-3.dll'
+  '_internal\libssl-3-x64.dll'
+  '_internal\libssl-3.dll'
+  '_internal\_hashlib.pyd'
+  '_internal\_ssl.pyd'
+  '_internal\PySide6\plugins\tls\qopensslbackend.dll'
+)
 if (Test-Path $reg) {throw 'Expected a fresh application settings profile'}
 if (Test-Path $target) {throw 'Unexpected installation target'}
 $names=@('PATH','PYTHONHOME','PYTHONPATH','QT_PLUGIN_PATH','QT_QPA_PLATFORM_PLUGIN_PATH','QT_QPA_FONTDIR','QML_IMPORT_PATH','QML2_IMPORT_PATH','VIRTUAL_ENV','CONDA_PREFIX','QT_QPA_PLATFORM')
@@ -29,18 +40,23 @@ function Run-Checked($file,$argsText) {
   if(!$p.WaitForExit(120000)){$p.Kill();throw "Process timed out: $file"}
   if($p.ExitCode -ne 0){throw "Process failed ($($p.ExitCode)): $file"}
 }
-function Install-Exact($installerPath, $applicationHash) {
+function Install-Exact($installerPath, $applicationHash, $phase) {
   $argsText='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="'+$target+'" /TASKS=""'
   Run-Checked $installerPath $argsText
   $app = Join-Path $target 'ManoStudio.exe'
-  if ((Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant() -ne $applicationHash) {
-    throw 'Installed executable differs from the expected build'
+  $actualHash=(Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($applicationHash -and $actualHash -ne $applicationHash) {
+    throw "$phase installed executable hash $actualHash differs from expected $applicationHash"
   }
+  $actualHash
 }
 function Smoke($phase) {
   $report=Join-Path $reportDir ($phase+'.txt')
   Run-Checked (Join-Path $target 'ManoStudio.exe') ('--smoke-test "'+$report+'"')
   if(!(Test-Path $report) -or (Get-Content -LiteralPath $report -Raw).Trim() -ne 'PASS'){throw "Smoke failed: $phase"}
+}
+function Find-LegacyTlsFiles {
+  $legacyTlsFiles | Where-Object { Test-Path -LiteralPath (Join-Path $target $_) -PathType Leaf }
 }
 try {
   if($Profile -eq 'isolated-path'){
@@ -48,23 +64,34 @@ try {
     foreach($name in $names){if($name -ne 'PATH'){[Environment]::SetEnvironmentVariable($name,$null,'Process')}}
   }
   $env:QT_QPA_PLATFORM='offscreen'
-  Install-Exact $previousPath $PreviousApplicationHash
-  Smoke 'baseline-install'
+  $previousInstalledHash=Install-Exact $previousPath $PreviousApplicationHash 'Baseline'
+  $legacyBefore=@()
+  if($RequireNativeTlsCleanup){
+    $legacyBefore=@(Find-LegacyTlsFiles)
+    if($legacyBefore.Count -ne $legacyTlsFiles.Count){throw 'Expected all seven legacy OpenSSL paths in the baseline installation'}
+  }else{
+    Smoke 'baseline-install'
+  }
   New-Item -Path $reg -Force | Out-Null
   New-ItemProperty -Path $reg -Name 'language' -Value 'fa' -PropertyType String -Force | Out-Null
   Set-Content -LiteralPath $userFile -Value 'AC <- M[100]' -Encoding ascii
   $userHash=(Get-FileHash -LiteralPath $userFile -Algorithm SHA256).Hash
-  Install-Exact $setupPath $ExpectedApplicationHash
-  Smoke 'workbench-replacement'
+  $null=Install-Exact $setupPath $ExpectedApplicationHash 'Replacement'
+  $legacyAfter=@()
+  if($RequireNativeTlsCleanup){$legacyAfter=@(Find-LegacyTlsFiles)}
+  # A fresh frozen run already supplies smoke evidence; never launch an upgraded
+  # installation if it still contains the old runtime being audited.
+  if(!$legacyAfter.Count){Smoke 'workbench-replacement'}
   if((Get-ItemProperty -Path $reg -Name language).language -ne 'fa'){throw 'Settings not preserved'}
   if((Get-FileHash -LiteralPath $userFile -Algorithm SHA256).Hash -ne $userHash){throw 'Document changed'}
   $uninstallAttempted=$true
   Run-Checked (Join-Path $target 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
   if(Test-Path (Join-Path $target 'ManoStudio.exe')){throw 'Uninstall left executable'}
   if((Get-FileHash -LiteralPath $userFile -Algorithm SHA256).Hash -ne $userHash){throw 'Uninstall changed document'}
-  @{
+  $summary=@{
     installer_sha256=$ExpectedHash
     baseline_installer_sha256=$PreviousHash
+    baseline_application_sha256=$previousInstalledHash
     application_sha256=$ExpectedApplicationHash
     profile=$Profile
     baseline_install='pass'
@@ -75,7 +102,14 @@ try {
     bare_os_verified=$false
     cross_version_upgrade_verified=$false
     interactive_visual_verified=$false
-  } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $reportDir 'summary.json')
+  }
+  if($RequireNativeTlsCleanup){
+    $summary.legacy_tls_files_before=$legacyBefore
+    $summary.legacy_tls_files_after=$legacyAfter
+    $summary.replacement_runtime_smoke=if($legacyAfter.Count){'skipped due to leftover libraries'}else{'pass'}
+  }
+  $summary | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $reportDir 'summary.json')
+  if($legacyAfter.Count){throw "Replacement left obsolete app-private TLS files: $($legacyAfter -join ', ')"}
 } finally {
   foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$saved[$name],'Process')}
   if(!$uninstallAttempted -and (Test-Path (Join-Path $target 'unins000.exe'))){
