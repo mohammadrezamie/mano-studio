@@ -1,5 +1,29 @@
 # Live continuation checkpoint — 2026-11-29
 
+## Latest exact product sources
+- Stable 1.0.0 candidate: `release/stable-native-tls` commit `31f070833d7b4c7907434e25b03ab29f34be61ec` (PR #120 visibility fix plus larger, more readable About/credits dialog).
+- Forward Beta 1.1.0-beta.2 candidate: `develop/next-beta` commit `59dcaff586c2e459de0b5c0ec3f210b3014a83c9` (same About/credits readability improvement).
+- Core academic files remain byte-identical across Stable/Beta2: translator `dc495ca2bf2484a28fa9aa440e7868ea6932254c`; ISA `119106c85971bfb38cd913d7c4f46f5e0453af2d`; assembler `d0b72d8d9ddcd03281baf2c54d8d7cc36c4eae9c`.
+
+## Visual QA findings and fixes
+- Exact Stable source `194169c...` produced and validated 36 real Qt classroom screenshots plus English/Persian About captures; the Persian instructor spelling was verified as `سیاوش اسحقی`.
+- Human inspection found About body copy too small at 580×540. Increased dialog to 720×620, body to 15 px and section headings to 16 px in both tracks. This is now part of the latest source commits above; new screenshot capture is pending.
+- Beta route capture script writes to `screenshots/`; workflow copy now uses wildcard expansion (`-Path`, not `-LiteralPath`). Earlier Beta capture failure was CI path handling, not a product test failure.
+- The Python.org/toolcache license file is not byte-identical to CPython's source-tree `LICENSE`; do not conflate them. Packaging now retains the existing Python distribution license separately and adds the pinned CPython 3.14.10 source license and libffi 3.4.4 license with independent hashes.
+
+## Current verification
+- Beta2 previous exact source-built Qt 6.12.1 full suite passed 8/8 shards: 2,246 tests, zero skipped [46240404226](https://github.com/mohammadrezamie/mano-studio/actions/runs/46240404226). After About readability changes, a fresh eight-shard run is queued [46242426978](https://github.com/mohammadrezamie/mano-studio/actions/runs/46242426978).
+- Latest combined Stable/Beta2 source-built Qt package run [46242423499](https://github.com/mohammadrezamie/mano-studio/actions/runs/46242423499) is in progress using the latest source commits, separate Python/libffi license records, and bilingual screenshot capture.
+- Stable 1.0.1 transactional document I/O tests passed [46226094967](https://github.com/mohammadrezamie/mano-studio/actions/runs/46226094967). Beta2 previous exact-head verification passed [46236478705](https://github.com/mohammadrezamie/mano-studio/actions/runs/46236478705).
+- Corresponding-source bundle with pinned Qt/PySide source and CPython/libffi license texts passed [46240518117](https://github.com/mohammadrezamie/mano-studio/actions/runs/46240518117).
+
+## Release gates still open
+- Latest exact-source Stable and Beta2 package builds, installed payload identity, and replacement verification.
+- Exact origin and redistribution terms for the remaining non-Qt Windows native runtime files; earlier audit matched 32 Qt/PySide files and 68 upstream notice files but did not clear the remaining Windows API-set/UCRT/MSVC/CPython files.
+- Native interactive Windows visual acceptance (DPI/scaling, both locales, About, workspace and resizing). Offscreen screenshots are evidence, not a substitute.
+- Both public releases remain drafts. Do not use historical package assets as final; replace/clean only after newest exact bytes pass all gates.
+# Live continuation checkpoint — 2026-11-29
+
 ## Authoritative source revisions
 - Stable 1.0.0 classroom candidate source is now `release/stable-native-tls` at `194169c81eb0b99f577af96e41fd2d8e9b965912`, including the latest PR #120 control-visibility fix. Do not substitute older frozen source `f084554b1353304f6ccfcdbdf375df5732c56c25`.
 - Forward Beta 1.1.0-beta.2 source is `develop/next-beta` at `e434471c37753da53e182b61c126e36e5e3f9886`.
