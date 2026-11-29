@@ -212,7 +212,8 @@ def main():
         "application_sha256": app_hash, "rtl_translator_sha256": common.sha(translator_source),
         "core_source_blobs": source_blobs, "visual_evidence": visual,
         "full_regression_run": FULL_REGRESSION_RUN, "full_regression_tests": 2246,
-        "full_regression_shards": 8, "source_bundle_sha256": SOURCE_BUNDLE_SHA,\n        "public_release_approved": False,
+        "full_regression_shards": 8, "source_bundle_sha256": SOURCE_BUNDLE_SHA,
+        "public_release_approved": False,
         "redistribution_approved": False,
     }
     (output / "pin.json").write_text(json.dumps(pin, indent=2), encoding="utf-8")
