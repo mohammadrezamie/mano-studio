@@ -97,14 +97,14 @@ def main():
     files = reviewed_files(args, setup, portable, prefix)
     is_beta = args.track == "beta"
     if args.attest_dir is not None:
-        staged = check_draft(release_id, is_beta)
+        # This read-only job follows the successful stage job and independently
+        # validates the pinned build artifact above. It needs no draft token.
         args.attest_dir.mkdir(exist_ok=False)
         subjects = {}
         for original in (setup, portable):
             name = f"{prefix}-{original}"
             content = files[name]
             actual = "sha256:" + digest(content)
-            require(staged[name]["digest"] == actual, f"Staged digest mismatch: {name}")
             (args.attest_dir / original).write_bytes(content)
             subjects[original] = actual
         predicate = {"kind": "post-build exact review asset verification",

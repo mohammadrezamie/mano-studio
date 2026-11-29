@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Recompute staged asset hashes and prepare attestation subjects
+      - name: Recompute the pinned build artifact hashes for attestation
         env:
           GH_TOKEN: ${{ github.token }}
           TRACK: ${{ matrix.track }}
