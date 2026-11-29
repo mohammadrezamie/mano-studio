@@ -1,0 +1,52 @@
+name: Verify exact source-built Stable replacement
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['.github/workflows/qt-source-stable-acceptance.yml', 'scripts/verify_source_stable.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-replacement:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [isolated-path, pre-equipped]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact package and evidence artifact bytes
+        run: python scripts/verify_source_stable.py
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46041711466'
+          artifact-ids: '15221272367'
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Verify replacement and preservation
+        shell: pwsh
+        run: |
+          $previous = @(Get-ChildItem -LiteralPath baseline -Recurse -File -Filter ManoStudio-Setup-v1.0.0-x64.exe)
+          if ($previous.Count -ne 1) { throw 'Expected exactly one baseline Setup' }
+          $pin = Get-Content -Raw verified-stable/pin.json | ConvertFrom-Json
+          ./installer/workbench_install_acceptance.ps1 -Setup verified-stable/QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe -ExpectedHash $pin.setup_sha256 -ExpectedApplicationHash $pin.application_sha256 -PreviousSetup $previous[0].FullName -PreviousHash '3525135132eaabe6039e3c543911ac6429e71e453b53792968e91fb1a142ef9c' -PreviousApplicationHash 'a552447bc7a78ad20be50e52562c49640eebe8507a6f6a1b32e93ab473b069d7' -Profile '${{ matrix.profile }}' -RequireNativeTlsCleanup
+          Copy-Item -LiteralPath verified-stable/pin.json -Destination native-evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qt-source-stable-replacement-${{ matrix.profile }}
+          path: |
+            native-evidence/
+            verified-stable/pin.json
+            verified-stable/notice-review.json
+          if-no-files-found: warn
+          retention-days: 30

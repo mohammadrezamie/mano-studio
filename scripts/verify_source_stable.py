@@ -1,0 +1,109 @@
+"""Validate the exact successful Stable job, review-only packages and evidence."""
+import hashlib
+import io
+import json
+from pathlib import Path, PurePosixPath
+import subprocess
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+API = "repos/mohammadrezamie/mano-studio"
+RUN = 46226029190
+JOB = 141231180955
+SOURCE = "f084554b1353304f6ccfcdbdf375df5732c56c25"
+WORKFLOW = "84b5ab4745234094de9e618d3c80eb01ed0d87fe"
+PACKAGE = (15296281832, "4cf62d414310e3451b0558eb58b057b05fc74f1145f734fb5c88fa3d58833a43")
+EVIDENCE = (15295779285, "e04f867d6c004b33268f5957a80ea6b896dc142804fa60b33ee677a24a793af2")
+SETUP = "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe"
+PORTABLE = "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def api(path):
+    return subprocess.check_output(["gh", "api", f"{API}/{path}"])
+
+
+def metadata(path):
+    return json.loads(api(path))
+
+
+def artifact(pin):
+    aid, expected = pin
+    info = metadata(f"actions/artifacts/{aid}")
+    require(info["workflow_run"]["id"] == RUN and not info["expired"]
+            and info["digest"] == "sha256:" + expected, "Artifact identity mismatch")
+    raw = api(f"actions/artifacts/{aid}/zip")
+    require(sha(raw) == expected, "Artifact archive hash mismatch")
+    archive = ZipFile(io.BytesIO(raw))
+    require(archive.testzip() is None and len(set(archive.namelist())) == len(archive.namelist()), "Invalid artifact ZIP")
+    return archive
+
+
+def read_json(archive, name):
+    return json.loads(archive.read(name).decode("utf-8-sig"))
+
+
+def main():
+    run = metadata(f"actions/runs/{RUN}")
+    job = metadata(f"actions/jobs/{JOB}")
+    require(run["head_sha"] == WORKFLOW and job["run_id"] == RUN and job["conclusion"] == "success",
+            "Exact Stable job did not pass")
+    target = Path("verified-stable")
+    target.mkdir(exist_ok=False)
+    with artifact(PACKAGE) as packages, artifact(EVIDENCE) as evidence:
+        require(evidence.read("commit.txt").decode("utf-8-sig").strip() == SOURCE, "App source mismatch")
+        for name in ("smoke-test.txt", "mano-smoke.txt"):
+            require(evidence.read(name).decode("utf-8-sig").strip() == "PASS", "Smoke missing: " + name)
+        installed = read_json(evidence, "mano-installed-payload.json")
+        require(installed["result"] == "PASS", "Installed payload mismatch")
+        regression = ElementTree.fromstring(evidence.read("full-regression.xml"))
+        suites = [regression] if regression.tag == "testsuite" else list(regression.findall("testsuite"))
+        require(suites and sum(int(s.attrib["tests"]) for s in suites) >= 1584
+                and all(int(s.attrib["failures"]) == 0 and int(s.attrib["errors"]) == 0 for s in suites),
+                "Full regression evidence incomplete")
+        blobs = {}
+        for name in (SETUP, PORTABLE):
+            blob = packages.read(name)
+            require(sha(blob) == packages.read(name + ".sha256").decode("utf-8-sig").split()[0],
+                    "Inner package digest mismatch: " + name)
+            blobs[name] = blob
+        require(blobs[SETUP].startswith(b"MZ"), "Not a Setup PE")
+        with ZipFile(io.BytesIO(blobs[PORTABLE])) as payload:
+            require(payload.testzip() is None, "Invalid Portable ZIP")
+            members = payload.namelist()
+            require(len(set(n.casefold() for n in members)) == len(members), "Duplicate portable paths")
+            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll")
+            require(not any(PurePosixPath(n).name.lower().startswith(forbidden) for n in members), "Unexpected TLS payload")
+            notices = read_json(evidence, "source-notices.json")
+            require(notices["review_complete"] is False and notices["notices"], "Missing source notices")
+            for record in notices["notices"]:
+                require(sha(payload.read("ManoStudio/" + record["path"])) == record["sha256"], "Source notice mismatch")
+            runtime = read_json(evidence, "runtime-notices.json")
+            for binary in runtime["binaries"]:
+                require(sha(payload.read("ManoStudio/" + binary["path"])) == binary["sha256"], "Runtime binary mismatch")
+            apphash = sha(payload.read("ManoStudio/ManoStudio.exe"))
+            core = [n for n in members if n.endswith("/rtl_translator.py")]
+            require(len(core) == 1, "Expected exactly one standalone translator")
+            source_bytes = api(f"contents/rtl_translator.py?ref={SOURCE}")
+            import base64
+            require(payload.read(core[0]) == base64.b64decode(json.loads(source_bytes)["content"]), "Academic source mismatch")
+        (target / SETUP).write_bytes(blobs[SETUP])
+        (target / "pin.json").write_text(json.dumps({"source_sha": SOURCE, "workflow_sha": WORKFLOW,
+            "build_run": RUN, "job": JOB, "setup_sha256": sha(blobs[SETUP]),
+            "portable_sha256": sha(blobs[PORTABLE]), "application_sha256": apphash,
+            "public_release_approved": False}, indent=2), encoding="utf-8")
+        (target / "notice-review.json").write_text(json.dumps({"source_notice_count": len(notices["notices"]),
+            "runtime_binary_count": len(runtime["binaries"]), "warnings": runtime["warnings"],
+            "redistribution_approved": False}, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
