@@ -23,6 +23,9 @@ SOURCE_BUNDLE_SHA = "8d823e9af17b762bdeaf9a5bcc89e242f299e4ff718d6ca217fdb9962a4
 SETUP = "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-x64.exe"
 PORTABLE = "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.2-Windows-x64.zip"
 
+# Reuse Stable's evidence helpers while binding artifact checks to the Beta build run.
+common.RUN = RUN
+
 
 def require(ok, reason):
     if not ok:
