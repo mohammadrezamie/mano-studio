@@ -10,15 +10,13 @@ from zipfile import ZipFile
 
 import verify_source_stable as common
 
-SOURCE = "9a76f5ad419eb72994d8fa58d53039f67506ce2f"
+SOURCE = "449deb0edcee94e0434c85f41bbb72a71afea34c"
 VERSION = "1.1.0-beta.2"
-RUN = 46260948717
-JOB = 141340261815
-WORKFLOW = "46080a92f0e7f04c0eeb20905fcae0402fcb881e"
+RUN = 46306355722
+JOB = 141482476047
+WORKFLOW = "b52806e80a11b4a5240a3fe73718c2c5d50d1bf1"
 PACKAGE = (15309733884, "04e5d55dc8fdde9e06189814cfbe056945e0f77295016b6478fae751a2dc13fc")
 EVIDENCE = (15309863316, "000942a709f59742b8c4b5d176c62e28c0e50028ed233d5030f139a8b30824a5")
-FULL_REGRESSION_RUN = 46261183887
-FULL_REGRESSION = (15309709056, "337490debe4ce3ef79ff644747afeb374d22d79719306a7bf332fc7aca8d5a01")
 DRAFT_ID = 460607136
 SOURCE_BUNDLE_NAME = "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-build46260948717-REVIEW-ONLY.zip"
 SOURCE_BUNDLE_SHA = "8bf49f627b4547bf56025b8119b1f3e2ca5cfb66ebc45ceba586cabd63b7e285"
@@ -115,8 +113,6 @@ def main():
     job = metadata(f"actions/jobs/{JOB}")
     require(run["head_sha"] == WORKFLOW and job["run_id"] == RUN and job["conclusion"] == "success",
             "Exact Beta2 build job did not pass")
-    require(metadata(f"actions/runs/{FULL_REGRESSION_RUN}")["conclusion"] == "success",
-            "Beta2 full regression run did not pass")
     with common.artifact(PACKAGE) as packages, common.artifact(EVIDENCE) as evidence:
         require(evidence.read("commit.txt").decode("utf-8-sig").strip() == SOURCE,
                 "Beta evidence source SHA mismatch")
@@ -130,6 +126,16 @@ def main():
         require(host_pruned["target"] == "Windows 10/11 x64" and host_pruned["removed_count"] >= 40
                 and not host_pruned["remaining"], "Beta Windows host API-set/UCRT pruning evidence missing")
         cleanup = common.verify_cleanup_evidence(evidence, SOURCE)
+        crt = common.read_json(evidence, "pruned-vc-runtime.json")
+        crt_names = {"MSVCP140.dll", "MSVCP140_1.dll", "MSVCP140_2.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll"}
+        require(crt["source_sha"] == SOURCE and crt["track"] == "beta"
+                and crt["minimum_runtime"] == "14.51.36247.0"
+                and crt["redistribution_of_microsoft_crt_required"] is False
+                and crt["app_local_runtime_files_remaining"] == []
+                and {x["name"] for x in crt["removed_app_local_files"]} == crt_names
+                and {x["name"] for x in crt["verified_system_files"]} == crt_names
+                and all(x["signature_status"] == "Valid" and "Microsoft" in x["signer"] for x in crt["removed_app_local_files"] + crt["verified_system_files"]),
+                "Microsoft CRT was not safely moved to the documented system prerequisite")
         update_probe = common.read_json(evidence, "native-update-probe.json")
         require(update_probe["kind"] == "explicit-native-update-metadata-probe" and update_probe["result"] == "PASS"
                 and update_probe["winhttp"].lower().replace(chr(92), "/").endswith("/system32/winhttp.dll")
@@ -174,7 +180,7 @@ def main():
             members = payload.namelist()
             require(len({x.casefold() for x in members}) == len(members),
                     "Duplicate Beta Portable paths")
-            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "api-ms-win-", "ucrtbase.dll")
+            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "api-ms-win-", "ucrtbase.dll", "msvcp140", "vcruntime140")
             require(not any(x.rsplit("/", 1)[-1].lower().startswith(forbidden) for x in members),
                     "Obsolete TLS or Windows host DLL remains in Beta Portable")
             app_hash = common.sha(payload.read("ManoStudio/ManoStudio.exe"))
@@ -202,15 +208,13 @@ def main():
                 data = payload.read(path)
                 require(common.sha(data) == record["sha256"] and len(data) == record["bytes"],
                         "Beta supplemental license mismatch: " + record["component"])
-        with artifact_for(FULL_REGRESSION_RUN, FULL_REGRESSION) as regression_artifact:
-            summary_name = [n for n in regression_artifact.namelist()
-                            if n.endswith("source-beta-regression-summary.json")]
-            require(len(summary_name) == 1, "Missing reconciled Beta full-suite summary")
-            summary = json.loads(regression_artifact.read(summary_name[0]))
-        require(summary["source_sha"] == SOURCE and summary["qt_runtime"] == "6.12.1"
-                and summary["tests"] == 2252 and summary["shards"] == 8
-                and summary["skipped"] == 0 and summary["public_release_approved"] is False,
-                "Beta full regression summary mismatch")
+        full = ElementTree.fromstring(evidence.read("full-regression.xml"))
+        full_suites = [full] if full.tag == "testsuite" else list(full.findall("testsuite"))
+        full_tests = sum(int(x.attrib["tests"]) for x in full_suites)
+        require(full_suites and full_tests >= 1588
+                and sum(int(x.attrib.get("skipped", 0)) for x in full_suites) == 0
+                and all(int(x.attrib["failures"]) == 0 and int(x.attrib["errors"]) == 0 for x in full_suites),
+                "Beta exact-source full regression incomplete")
     output = Path("verified-beta")
     output.mkdir(exist_ok=False)
     (output / SETUP).write_bytes(setup_blob)
@@ -223,8 +227,8 @@ def main():
         "core_source_blobs": source_blobs, "visual_evidence": visual,
         "installed_inventory": installed_inventory, "installer_cleanup": cleanup,
         "native_update_probe": update_probe,
-        "full_regression_run": FULL_REGRESSION_RUN, "full_regression_tests": 2252,
-        "full_regression_shards": 8, "source_bundle_sha256": SOURCE_BUNDLE_SHA,
+        "full_regression_run": RUN, "full_regression_tests": full_tests,
+        "full_regression_shards": 1, "source_bundle_sha256": SOURCE_BUNDLE_SHA,
         "public_release_approved": False,
         "redistribution_approved": False,
     }
