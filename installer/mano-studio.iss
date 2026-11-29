@@ -33,6 +33,16 @@ Root: HKCU; Subkey: "Software\Classes\.mano\OpenWithProgids"; ValueType: string;
 Root: HKCU; Subkey: "Software\Classes\ManoStudio.Document"; ValueType: string; ValueData: "Mano Studio document"; Flags: uninsdeletekey; Tasks: associate
 Root: HKCU; Subkey: "Software\Classes\ManoStudio.Document\DefaultIcon"; ValueType: string; ValueData: "{app}\ManoStudio.exe,0"; Tasks: associate
 Root: HKCU; Subkey: "Software\Classes\ManoStudio.Document\shell\open\command"; ValueType: string; ValueData: """{app}\ManoStudio.exe"" ""%1"""; Tasks: associate
+#ifdef NativeWindowsTls
+[InstallDelete]
+Type: files; Name: "{app}\_internal\libcrypto-3-x64.dll"
+Type: files; Name: "{app}\_internal\libcrypto-3.dll"
+Type: files; Name: "{app}\_internal\libssl-3-x64.dll"
+Type: files; Name: "{app}\_internal\libssl-3.dll"
+Type: files; Name: "{app}\_internal\_hashlib.pyd"
+Type: files; Name: "{app}\_internal\_ssl.pyd"
+Type: files; Name: "{app}\_internal\PySide6\plugins\tls\qopensslbackend.dll"
+#endif
 [Files]
 Source: "..\dist\ManoStudio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
