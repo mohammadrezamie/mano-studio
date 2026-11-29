@@ -2,7 +2,7 @@ name: Exact source-built Beta parallel full regression
 on:
   push:
     branches: [release/qt-source-runtime]
-    paths: ['.github/workflows/qt-source-beta-shards.yml']
+    paths: ['.github/workflows/qt-source-beta-shards.yml', 'ci_shard.py', 'ci_junit.py', 'ci_shard_plan.py', 'ci_baseline.py', 'scripts/windows-candidate-constraints.txt']
 permissions:
   contents: read
   actions: read
