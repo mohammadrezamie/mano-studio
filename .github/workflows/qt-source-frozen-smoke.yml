@@ -15,6 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - track: stable
+            source: f084554b1353304f6ccfcdbdf375df5732c56c25
           - track: beta
             source: e434471c37753da53e182b61c126e36e5e3f9886
     steps:
@@ -238,6 +240,8 @@ jobs:
             python installer/collect_notices.py dist/ManoStudio/third-party-notices
             if ($LASTEXITCODE -ne 0) { throw 'Runtime notice inventory failed' }
           } finally { Pop-Location }
+          python ../scripts/collect_python_runtime_licenses.py dist/ManoStudio/third-party-notices
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned Python/libffi license verification failed' }
       - name: Package the exact verified frozen payload
         working-directory: app
         shell: pwsh
