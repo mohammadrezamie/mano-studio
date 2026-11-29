@@ -6,6 +6,7 @@ import json
 from pathlib import Path, PurePosixPath
 import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
+from urllib.request import Request, urlopen
 
 API = "repos/mohammadrezamie/mano-studio"
 QT_RECIPE = "fdffbfa4d00a325eab332d450c42ac45d545a743"
@@ -69,6 +70,28 @@ def main():
         for path in paths:
             item = json.loads(api(f"contents/{path}?ref={ref}"))
             files[f"recipes/{label}/{path}"] = base64.b64decode(item["content"])
+    runtime_sources = {
+        "CPython-3.14.10": {
+            "repository": "python/cpython",
+            "commit": "b703b2c5e704341d61e367b9b940b77ed11dded0",
+            "path": "LICENSE",
+        },
+        "libffi-3.4.4": {
+            "repository": "python/cpython-source-deps",
+            "commit": "73b247f34ef3ae1859b8c2c34d321d34ebc5db15",
+            "path": "LICENSE",
+        },
+    }
+    for component, source in runtime_sources.items():
+        url = "https://raw.githubusercontent.com/" + source["repository"] + "/" + source["commit"] + "/" + source["path"]
+        request = Request(url, headers={"User-Agent": "ManoStudio-source-review/1.0"})
+        with urlopen(request, timeout=30) as response:
+            if response.status != 200:
+                raise ValueError("Runtime license source unavailable: " + component)
+            data = response.read(1_000_001)
+        if not data or len(data) > 1_000_000:
+            raise ValueError("Unexpected runtime license size: " + component)
+        files["third-party-licenses/" + component + "-LICENSE.txt"] = data
     # Include only actual non-binary build metadata; never republish compiled prefixes here.
     for label in ("qt-build", "bindings"):
         with artifact(label) as z:
@@ -86,6 +109,7 @@ def main():
         "sources": SOURCES,
         "artifacts": ARTIFACTS,
         "recipe_commits": {k: v[0] for k, v in RECIPES.items()},
+        "runtime_license_sources": runtime_sources,
         "files": {name: sha(data) for name, data in sorted(files.items())},
         "remaining": ["review completeness against exact retained binaries and notices", "verify compatible replacement/relink", "review license obligations and durable public source availability"],
     }
