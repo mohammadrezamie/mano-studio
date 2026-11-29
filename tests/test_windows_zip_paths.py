@@ -67,5 +67,3 @@ def test_valid_archive_with_explicit_and_implicit_parents():
             archive.writestr(path, b'')
     with zipfile.ZipFile(b) as archive:
         validate_windows_paths(archive, 'ManoStudio/')
-
-
