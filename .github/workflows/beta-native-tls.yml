@@ -1,7 +1,7 @@
 name: Beta native Windows TLS candidate
 on:
   push:
-    branches: [release/beta-native-tls]
+    branches: [release/beta-native-tls, fix/beta-native-tls-upgrade]
 permissions:
   contents: read
   actions: read
@@ -92,7 +92,7 @@ jobs:
         run: |
           $compiler=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           if(!(Test-Path $compiler)){choco install innosetup -y --no-progress; if($LASTEXITCODE -ne 0){throw 'Compiler installation failed'}}
-          ./installer/build.ps1 -ReuseFrozen
+          ./installer/build.ps1 -ReuseFrozen -NativeWindowsTls
           ./installer/smoke.ps1
           Copy-Item installer/output/ManoStudio-Setup-v1.1.0-beta.1-x64.exe evidence/
           Copy-Item wheel-evidence.json,build-wheel-report.json,new/pruned-openssl.json evidence/
