@@ -1,5 +1,7 @@
 $ErrorActionPreference = 'Stop'
-$report = Get-Content -Raw -LiteralPath 'audit/native-provenance.json' | ConvertFrom-Json
+$reports = @(Get-ChildItem -LiteralPath audit -Recurse -File -Filter 'native-provenance.json')
+if ($reports.Count -ne 1) { Get-ChildItem -LiteralPath audit -Recurse -File | Select-Object FullName; throw 'Expected one native provenance report' }
+$report = Get-Content -Raw -LiteralPath $reports[0].FullName | ConvertFrom-Json
 $vc = @($report.microsoft_vc_runtime_review_required)
 if ($vc.Count -ne 5 -or $report.api_set_contract_count -ne 0) { throw 'Unexpected exact native inventory' }
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
