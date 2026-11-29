@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - track: stable
-            source: 31f070833d7b4c7907434e25b03ab29f34be61ec
+            source: a21c4b258d15da7681ec129dfba29a5f9b43b831
           - track: beta
             source: 9a76f5ad419eb72994d8fa58d53039f67506ce2f
     steps:
