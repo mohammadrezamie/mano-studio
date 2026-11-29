@@ -43,8 +43,9 @@ def test_glass_pulse_respects_preferences():
 
 
 def test_vivid_gradient_is_optional():
-    assert "stop:1 #d2b1ff" in stylesheet("dark", True)
-    assert "stop:1 #d2b1ff" not in stylesheet("dark", False)
+    surface = lambda enabled: stylesheet("dark", enabled).split("QFrame#studioHero", 1)[1].split("}", 1)[0]
+    assert "qlineargradient" in surface(True)
+    assert "qlineargradient" not in surface(False)
 
 
 @pytest.mark.parametrize("language", ["fa", "en"])
