@@ -619,3 +619,9 @@ The Beta lesson catalogue expands from five to thirteen bilingual .mano programs
 The first post-merge Beta 2 candidate passed full Windows and Ubuntu regression, then stopped at vendor notice export. PyInstaller’s metadata description cannot be round-tripped through Python’s email serializer. The collector now saves the installed metadata text directly. The exact PR head will produce the Windows candidate after both regressions. The academic source is checked out with canonical LF on Windows.
 
 Next Beta's exact Windows rerun identified an intermittent false rejection in installer preflight. It compared the timestamps returned by the open handle with those obtained by a path lookup. These timestamps are now compared across repeated readings from the same view. The preflight still binds both views to the same regular file and rechecks the digest and file identity around signing verification. Local tests cover mismatched timestamp views and replacement by another file with identical bytes.
+
+## Classroom Workbench in Next Beta
+
+Port the Stable Workbench to the forward Beta workspace. The top-level layout, three themes, live RTL/ASM direction panel, diagnostics, copy and simulate actions, code zoom and presentation mode now use the same design. The Beta onboarding tour still targets the same controls. The assembler keypad, .mano routing and established lab entry points remain part of the integrated workspace. Plain-text input is bounded and saved transactionally. The exact academic source is preserved. Local regression and bilingual previews and the branch's Windows build provide separate evidence.
+
+The complete local Qt regression passed 2,242 tests, and the gallery generator produced 230 PNG captures. Persian dark and English light editor captures were inspected. This is local Qt rendering evidence.

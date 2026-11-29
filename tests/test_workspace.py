@@ -2092,3 +2092,82 @@ def test_state_session_close_guard(workspace, tmp_path, monkeypatch, language):
     finally:
         monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Discard)
         lab.close()
+
+
+def test_classroom_workspace_keeps_persian_shell_and_ltr_code(workspace):
+    from PySide6.QtCore import Qt
+
+    workspace.languages.setCurrentIndex(workspace.languages.findData("fa"))
+    assert workspace.layoutDirection() == Qt.LayoutDirection.RightToLeft
+    assert workspace.editor.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert workspace.output.layoutDirection() == Qt.LayoutDirection.LeftToRight
+    assert "مثال" in workspace.input_hint.text()
+    assert not workspace.input_hint.isHidden()
+    workspace.editor.setPlainText("AC ← 0")
+    assert workspace.input_hint.isHidden()
+    workspace.editor.clear()
+    assert not workspace.input_hint.isHidden()
+    assert "همهٔ فایل‌ها" in workspace.input_filter()
+    assert any(key == "Learning Center" for _, key in workspace.labels)
+    workspace.set_direction("reverse")
+    assert "اسمبلی" in workspace.input_hint.text()
+    assert workspace.input_filter().split(";;")[:2] == ["Mano Studio (*.mano)", "اسمبلی (*.asm *.txt)"]
+
+
+def test_workbench_copy_zoom_and_live_path(workspace, app):
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    workspace.copy_button.click()
+    assert app.clipboard().text() == "CLA"
+    assert workspace.simulate_button.isEnabled()
+    workspace.zoom_code(2)
+    assert workspace.editor.font().pointSize() == workspace.output.font().pointSize() == 14
+    workspace.editor.insertPlainText("BAD")
+    assert not workspace.copy_button.isEnabled()
+    assert not workspace.simulate_button.isEnabled()
+    workspace.set_direction("reverse")
+    assert workspace.translation_path.source[0].text() == "ASM"
+    assert workspace.translation_path.target[0].text() == "RTL"
+
+
+def test_workbench_presentation_round_trip(workspace):
+    workspace.show()
+    workspace.showMaximized()
+    workspace.toggle_presentation()
+    assert workspace.isFullScreen()
+    assert workspace.presentation_exit.isEnabled()
+    workspace.toggle_presentation()
+    assert workspace.isMaximized()
+    assert not workspace.presentation_exit.isEnabled()
+
+
+def test_workbench_failed_save_keeps_the_open_document(workspace, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    source = tmp_path / "source.rtl"
+    source.write_text("AC ← 0", encoding="utf-8")
+    workspace.replace_document(source.read_text(encoding="utf-8"), path=source)
+    workspace.editor.insertPlainText(" ")
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    assert not workspace.write_document(tmp_path / "missing-folder" / "other.rtl")
+    assert workspace.path == source
+    assert workspace.editor.document().isModified()
+    assert source.read_text(encoding="utf-8") == "AC ← 0"
+    assert len(warnings) == 1
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_workbench_editor_controls_fit_the_styled_tools_panel(workspace, app, language):
+    from PySide6.QtWidgets import QPushButton
+
+    workspace.languages.setCurrentIndex(workspace.languages.findData(language))
+    workspace.resize(1024, 720)
+    workspace.show()
+    for theme in (workspace.theme, "light", "dark", "night"):
+        workspace.themes.setCurrentIndex(workspace.themes.findData(theme))
+        app.processEvents()
+        page = workspace.tabs.widget(0)
+        controls = page.findChildren(QPushButton)
+        assert len(controls) == 5
+        assert all(page.rect().contains(button.geometry()) for button in controls)
