@@ -201,7 +201,7 @@ def test_reject_ambiguous_archive_path(candidate, path):
         assert raw.count(canonical_bytes) == 2
         z.write_bytes(raw.replace(canonical_bytes, path.encode("utf-8")))
     checksum(z)
-    with pytest.raises(ValueError, match="[Uu]nsafe|case-colliding"):
+    with pytest.raises(ValueError, match="Unsafe Windows|Ambiguous Windows|Unexpected archive path"):
         validate(root, SHA)
 
 
