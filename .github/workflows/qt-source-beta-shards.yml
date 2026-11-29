@@ -72,7 +72,7 @@ jobs:
         run: |
           $env:PYTHONPATH = (Resolve-Path ..).Path
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
-          python -m pip --isolated install --only-binary=:all: -c ../installer/windows-candidate-constraints.txt -r requirements-dev.txt -r requirements-build.txt
+          python -m pip --isolated install --only-binary=:all: -c ../scripts/windows-candidate-constraints.txt -r requirements-dev.txt -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { throw 'Pinned dependencies failed' }
           python -c "from PySide6.QtCore import qVersion; assert qVersion() == '6.12.1'"
           if ($LASTEXITCODE -ne 0) { throw 'Incorrect runtime' }
