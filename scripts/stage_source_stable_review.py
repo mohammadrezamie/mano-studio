@@ -123,11 +123,15 @@ def main():
         portable_blob = z.read(stable.PORTABLE)
     evidence_blob = stable.api(f"actions/artifacts/{stable.EVIDENCE[0]}/zip")
     require(stable.sha(evidence_blob) == stable.EVIDENCE[1], "Stable evidence archive digest mismatch")
+    translator_blob = (target / "rtl_translator.py").read_bytes()
+    require(stable.sha(translator_blob) == pin["rtl_translator_sha256"],
+            "Standalone converter file hash mismatch")
     assets = {
         SETUP_ASSET_NAME: setup_blob,
         PORTABLE_ASSET_NAME: portable_blob,
         SOURCE_ASSET_NAME: source,
         EVIDENCE_ASSET_NAME: evidence_blob,
+        "rtl_translator.py": translator_blob,
     }
     manifest_data = json.dumps({
         "source_pin": pin,
