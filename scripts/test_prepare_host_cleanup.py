@@ -26,7 +26,7 @@ class CleanupTests(unittest.TestCase):
         text = "[Setup]\n#ifdef NativeWindowsTls\n[InstallDelete]\n" + entries + "\n#endif\n[Files]\n"
         result = patch(text, cleanup_paths(self.manifest()))
         self.assertEqual(result.count("[InstallDelete]"), 1)
-        self.assertEqual(result.count("Type: files;"), 55)
+        self.assertEqual(result.count("Type: files;"), 63)
 
     def test_reject_outside_or_wildcard(self):
         for bad in ["../ucrtbase.dll", "_internal/*", "_internal/api-ms-win-core-*.dll", "_internal/../ucrtbase.dll", "C:/Windows/ucrtbase.dll"]:
