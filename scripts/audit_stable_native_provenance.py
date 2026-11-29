@@ -80,12 +80,14 @@ def main():
             ("windows-syswow64", Path(os.environ["WINDIR"]) / "SysWOW64"),
             ("windows-winsxs", Path(os.environ["WINDIR"]) / "WinSxS"),
             ("windows-kits-redist", Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits" / "10" / "Redist"),
+            ("windows-kits-bin", Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits" / "10" / "bin"),
         ]
         vswhere = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
         if vswhere.is_file():
             try:
                 vsroot = Path(subprocess.check_output([str(vswhere), "-latest", "-products", "*", "-property", "installationPath"], text=True).strip())
                 roots.append(("visual-studio-vc-redist", vsroot / "VC" / "Redist" / "MSVC"))
+                roots.append(("visual-studio-vc-tools", vsroot / "VC" / "Tools" / "MSVC"))
             except (OSError, subprocess.CalledProcessError):
                 pass
         wanted = {PurePosixPath(member).name.casefold() for member in other}
