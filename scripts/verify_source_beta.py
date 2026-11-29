@@ -163,7 +163,7 @@ def main():
                 require(common.sha(payload.read("ManoStudio/" + binary["path"])) == binary["sha256"],
                         "Beta runtime binary hash mismatch: " + binary["path"])
             for notice in notices["notices"]:
-                path = "ManoStudio/third-party-notices/" + notice["path"]
+                path = "ManoStudio/" + notice["path"]
                 require(common.sha(payload.read(path)) == notice["sha256"],
                         "Beta source notice hash mismatch: " + notice["path"])
             for record in supplemental["files"]:
