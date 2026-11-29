@@ -1,3 +1,7 @@
+# Qt source runtime packaging checkpoint — 2026-11-29
+
+Both channels passed exact focused regression, source-built Qt DLL hash comparison, and native frozen smoke/runtime probes in [run 46225746134](https://github.com/mohammadrezamie/mano-studio/actions/runs/46225746134), on workflow revision `da502f31639517292ff8a7dd3db579b95cb6a0c3`. The next workflow revision `84b5ab4745234094de9e618d3c80eb01ed0d87fe` adds hash-verified upstream notice collection, Setup/Portable from one frozen payload, installed identity/academic source verification and uninstall, and full source-built Windows regression. [Run 46226029190](https://github.com/mohammadrezamie/mano-studio/actions/runs/46226029190) in progress. Packages remain REVIEW-ONLY; no release approval, redistribution clearance, independent native acceptance or upgrade verification inferred. Frozen app source pins unchanged. Next: inspect exact package evidence, source/notice mapping and same-version replacement before independent review/public promotion.
+
 # Development status — 2026-11-28
 
 ## Current checkpoint — 28 November 2026
