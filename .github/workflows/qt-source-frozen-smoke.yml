@@ -18,7 +18,7 @@ jobs:
           - track: stable
             source: 31f070833d7b4c7907434e25b03ab29f34be61ec
           - track: beta
-            source: 59dcaff586c2e459de0b5c0ec3f210b3014a83c9
+            source: 9a76f5ad419eb72994d8fa58d53039f67506ce2f
     steps:
       - uses: actions/checkout@v4
         with:
@@ -198,7 +198,7 @@ jobs:
           $env:QT_QPA_PLATFORM = 'windows'
           $binary = (Resolve-Path dist/ManoStudio/ManoStudio.exe).Path
           $directory = (Resolve-Path ../evidence).Path
-          $probes = if ($env:TRACK -eq 'stable') { @('--smoke-test', '--runtime-probe') } else { @('--smoke-test') }
+          $probes = @('--smoke-test', '--runtime-probe')
           foreach ($probe in $probes) {
             $report = Join-Path $directory ($probe.TrimStart('-') + '.txt')
             $p = Start-Process $binary -ArgumentList ($probe + ' "' + $report + '"') -PassThru
@@ -273,6 +273,17 @@ jobs:
           } finally { Pop-Location }
           python scripts/collect_python_runtime_licenses.py app/dist/ManoStudio/third-party-notices
           if ($LASTEXITCODE -ne 0) { throw 'Pinned Python/libffi license verification failed' }
+      - name: Explicit Beta frozen WinHTTP metadata QA
+        if: matrix.track == 'beta'
+        working-directory: app
+        shell: pwsh
+        run: |
+          $binary = (Resolve-Path dist/ManoStudio/ManoStudio.exe).Path
+          $report = Join-Path (Resolve-Path ../evidence).Path 'native-update-probe.json'
+          $p = Start-Process $binary -ArgumentList ('--update-transport-probe "' + $report + '"') -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Native update probe timed out' }
+          if ($p.ExitCode -ne 0 -or !(Test-Path $report)) { throw 'Native update metadata probe failed' }
+          if ((Get-Content -Raw -LiteralPath $report | ConvertFrom-Json).result -ne 'PASS') { throw 'Native update metadata probe did not pass' }
       - name: Package the exact verified frozen payload
         working-directory: app
         shell: pwsh
@@ -289,6 +300,11 @@ jobs:
             choco install innosetup -y --no-progress
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
+          python -m unittest discover -s ../scripts -p test_prepare_host_cleanup.py
+          if ($LASTEXITCODE -ne 0) { throw 'Installer cleanup generator tests failed' }
+          python ../scripts/prepare_host_cleanup.py installer/mano-studio.iss ../evidence/pruned-windows-host-dlls.json dist/ManoStudio ../evidence/installer-cleanup.json
+          if ($LASTEXITCODE -ne 0) { throw 'Exact installer cleanup generation failed' }
+          Copy-Item -LiteralPath installer/mano-studio.iss -Destination ../evidence/generated-mano-studio.iss
           ./installer/build.ps1 -ReuseFrozen -NativeWindowsTls
           if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
           $setups = @(Get-ChildItem installer/output/ManoStudio-Setup-*-x64.exe)
