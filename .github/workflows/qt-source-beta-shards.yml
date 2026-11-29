@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 0c84a445f2f7450feb8856cc58a0370333ff8734
+          ref: e434471c37753da53e182b61c126e36e5e3f9886
           path: app
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -70,6 +70,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
+          $env:PYTHONPATH = (Resolve-Path ..).Path
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR 'Fonts'
           python -m pip --isolated install --only-binary=:all: -c installer/windows-candidate-constraints.txt -r requirements-dev.txt -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { throw 'Pinned dependencies failed' }
@@ -92,7 +93,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0c84a445f2f7450feb8856cc58a0370333ff8734
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -114,10 +114,10 @@ jobs:
               report = json.loads(path.read_text(encoding="utf-8"))
               verify_junit(path.with_name("regression.xml"), report)
               reports.append(report)
-          result = verify(reports, 8, "0c84a445f2f7450feb8856cc58a0370333ff8734", "win32")
+          result = verify(reports, 8, "e434471c37753da53e182b61c126e36e5e3f9886", "win32")
           if result["skipped"]:
               raise ValueError("Unexpected skipped tests")
-          result["source_sha"] = "0c84a445f2f7450feb8856cc58a0370333ff8734"
+          result["source_sha"] = "e434471c37753da53e182b61c126e36e5e3f9886"
           result["qt_runtime"] = "6.12.1"
           result["public_release_approved"] = False
           Path("source-beta-regression-summary.json").write_text(json.dumps(result, indent=2))
