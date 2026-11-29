@@ -1,6 +1,6 @@
 """Regression checks for narrow generated installer cleanup."""
 import unittest
-from prepare_host_cleanup import cleanup_paths, patch, TLS
+from prepare_host_cleanup import cleanup_paths, patch, TLS, CRT
 
 
 class CleanupTests(unittest.TestCase):
@@ -13,10 +13,10 @@ class CleanupTests(unittest.TestCase):
 
     def test_exact_files_only(self):
         paths = cleanup_paths(self.manifest())
-        self.assertEqual(len(paths), 50)
+        self.assertEqual(len(paths), 55)
         result = patch("[Setup]\nAppName=Mano Studio\n[Files]\n", paths)
         self.assertIn("MinVersion=10.0", result)
-        self.assertEqual(result.count("Type: files;"), 50)
+        self.assertEqual(result.count("Type: files;"), 55)
         self.assertNotIn("*", result)
         self.assertNotIn("filesandordirs", result)
 
@@ -25,7 +25,7 @@ class CleanupTests(unittest.TestCase):
         text = "[Setup]\n#ifdef NativeWindowsTls\n[InstallDelete]\n" + entries + "\n#endif\n[Files]\n"
         result = patch(text, cleanup_paths(self.manifest()))
         self.assertEqual(result.count("[InstallDelete]"), 1)
-        self.assertEqual(result.count("Type: files;"), 50)
+        self.assertEqual(result.count("Type: files;"), 55)
 
     def test_reject_outside_or_wildcard(self):
         for bad in ["../ucrtbase.dll", "_internal/*", "_internal/api-ms-win-core-*.dll", "_internal/../ucrtbase.dll", "C:/Windows/ucrtbase.dll"]:
