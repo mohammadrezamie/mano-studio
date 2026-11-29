@@ -96,8 +96,15 @@ def main():
                 "CPython-3.14.10": ("python/cpython", "b703b2c5e704341d61e367b9b940b77ed11dded0"),
                 "libffi-3.4.4": ("python/cpython-source-deps", "73b247f34ef3ae1859b8c2c34d321d34ebc5db15"),
             }
-            require({x["component"]: (x["repository"], x["commit"]) for x in supplemental["files"]} == expected_runtime_sources,
-                    "Supplemental runtime license source pins mismatch")
+            source_records = {x["component"]: (x["repository"], x["commit"]) for x in supplemental["files"]
+                              if x["component"] in expected_runtime_sources}
+            require(source_records == expected_runtime_sources, "Supplemental runtime source pins mismatch")
+            distribution_record = next((x for x in supplemental["files"]
+                                        if x["component"] == "CPython-3.14.10-toolcache-distribution"), None)
+            require(distribution_record is not None and distribution_record["commit"] is None
+                    and distribution_record["repository"] == "actions/setup-python hosted toolcache"
+                    and distribution_record["sha256"] == runtime["python_license"]["sha256"],
+                    "Python toolcache distribution license evidence mismatch")
             for record in supplemental["files"]:
                 path = "ManoStudio/third-party-notices/" + record["bundled_path"]
                 data = payload.read(path)
