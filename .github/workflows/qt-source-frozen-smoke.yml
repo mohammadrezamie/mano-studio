@@ -192,7 +192,7 @@ jobs:
         working-directory: app
         shell: pwsh
         env:
-          TRACK: \${{ matrix.track }}
+          TRACK: ${{ matrix.track }}
         run: |
           $ErrorActionPreference = 'Stop'
           $required = [version]'14.51.36247.0'
