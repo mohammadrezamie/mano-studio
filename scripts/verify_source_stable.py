@@ -92,6 +92,11 @@ def verify_cleanup_evidence(evidence, source):
         "_internal/MSVCP140.dll", "_internal/MSVCP140_1.dll",
         "_internal/MSVCP140_2.dll", "_internal/VCRUNTIME140.dll",
         "_internal/VCRUNTIME140_1.dll",
+        "_internal/PySide6/MSVCP140.dll", "_internal/PySide6/MSVCP140_1.dll",
+        "_internal/PySide6/MSVCP140_2.dll", "_internal/PySide6/VCRUNTIME140.dll",
+        "_internal/PySide6/VCRUNTIME140_1.dll",
+        "_internal/shiboken6/MSVCP140.dll", "_internal/shiboken6/VCRUNTIME140.dll",
+        "_internal/shiboken6/VCRUNTIME140_1.dll",
     }
     removed = host["removed"]
     paths = {r["path"] for r in removed}
@@ -104,7 +109,7 @@ def verify_cleanup_evidence(evidence, source):
     expected = sorted(paths | tls | crt)
     require(cleanup["kind"] == "exact-app-private-installer-cleanup"
             and cleanup["paths"] == expected and cleanup["host_count"] == 43
-            and cleanup["tls_count"] == 7 and cleanup["crt_count"] == 5
+            and cleanup["tls_count"] == 7 and cleanup["crt_count"] == 13
             and cleanup["public_release_approved"] is False,
             "Installer cleanup does not match exact host and TLS inventory")
     raw = evidence.read("generated-mano-studio.iss")
