@@ -188,6 +188,16 @@ def main():
         require(host_pruned["target"] == "Windows 10/11 x64" and host_pruned["removed_count"] >= 40
                 and not host_pruned["remaining"], "Windows host-provided API-set/UCRT pruning evidence missing")
         cleanup = verify_cleanup_evidence(evidence, SOURCE)
+        crt = read_json(evidence, "pruned-vc-runtime.json")
+        crt_names = {"MSVCP140.dll", "MSVCP140_1.dll", "MSVCP140_2.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll"}
+        require(crt["source_sha"] == SOURCE and crt["track"] == "stable"
+                and crt["minimum_runtime"] == "14.51.36247.0"
+                and crt["redistribution_of_microsoft_crt_required"] is False
+                and crt["app_local_runtime_files_remaining"] == []
+                and {x["name"] for x in crt["removed_app_local_files"]} == crt_names
+                and {x["name"] for x in crt["verified_system_files"]} == crt_names
+                and all(x["signature_status"] == "Valid" and "Microsoft" in x["signer"] for x in crt["removed_app_local_files"] + crt["verified_system_files"]),
+                "Microsoft CRT was not safely moved to the documented system prerequisite")
         visual = verify_visual_evidence(evidence, SOURCE, "1.0.0")
         regression = ElementTree.fromstring(evidence.read("full-regression.xml"))
         suites = [regression] if regression.tag == "testsuite" else list(regression.findall("testsuite"))
@@ -207,7 +217,7 @@ def main():
             installed_inventory = verify_installed_inventory(payload, installed)
             members = payload.namelist()
             require(len(set(n.casefold() for n in members)) == len(members), "Duplicate portable paths")
-            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "api-ms-win-", "ucrtbase.dll")
+            forbidden = ("libssl", "libcrypto", "_ssl.pyd", "_hashlib.pyd", "qopensslbackend.dll", "api-ms-win-", "ucrtbase.dll", "msvcp140", "vcruntime140")
             require(not any(PurePosixPath(n).name.lower().startswith(forbidden) for n in members), "Unexpected TLS or Windows host DLL payload")
             notices = read_json(evidence, "source-notices.json")
             require(notices["review_complete"] is False and notices["notices"], "Missing source notices")
