@@ -42,7 +42,7 @@ Both existing drafts now contain distinct review-only copies of the latest test 
 
 The Beta installer above uses WinHTTP with Windows TLS for explicit frozen release metadata and approved asset downloads. The Windows run passed 68 tests, live TLS metadata and allowed redirects, both Portable smoke modes, exact installed payload verification and uninstall. Its Qt inventory and 236 notice records were reconciled before packaging. The installer contains the corrected Persian academic credit and the exact academic translator. Qt security, corresponding-source and redistribution review, and independent interactive Windows acceptance remain pending for both tracks. [Beta #109](https://github.com/mohammadrezamie/mano-studio/pull/109)
 
-The Windows source-build pilot verifies the published Qt 6.12.1 and PySide6 source archives, then builds Qt and bindings together. Its Native Qt build is in progress. It is a separate path from the public wheel watcher. [Qt source pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46221633427)
+The Windows source-build pilot compiled Qt 6.12.1 without OpenSSL. Its verified prefix is retained as artifact 15293959942 with SHA-256 `66fba9832fecea213f0ab3dc7f2bcf2a1b3a1af35a589e9cce06b2a6bf53d41f`. Inspection found the Windows platform and Schannel plugins, Qt Core and SVG, TIFF and WebP, and no OpenSSL TLS plugin. The binding rebuild compiled all six selected PySide modules after acquiring Qt’s pinned Clang development kit. One vendor packaging assumption about an optional Designer plugin blocked installation. The retry applies the recorded one-line fix and verifies its checkout before rebuilding. [Qt prefix artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46221633427/artifacts/15293959942) · [Binding build #112](https://github.com/mohammadrezamie/mano-studio/pull/112)
 
 ## Installer replacement from the OpenSSL review builds
 
@@ -65,3 +65,16 @@ The README shows two local Linux offscreen Qt captures from the compact-layout r
 | --- | --- |
 | [English](assets/workbench/en-dark.png) | `40ee05a51da7c2a7d3d81089daaa5bb5fa6e94c3361b900137128d777803f40c` |
 | [Persian](assets/workbench/fa-dark.png) | `2f598292b72d9ffbdebeba9f434f681f6a69684372967803230bd71c74e184eb` |
+
+## Compact Stable Workbench installer
+
+The compact layout corrects clipped controls in the editor tool panel. The exact revision `f084554b1353304f6ccfcdbdf375df5732c56c25` passed 1,584 local tests and 165 focused Windows tests. The Windows build passed fresh install, launch, installed payload and uninstall. The replacement check then passed from the earlier OpenSSL setup, including all seven removals, persisted settings and the external RTL file.
+
+| Asset | SHA-256 |
+| --- | --- |
+| Setup | `2b5d7af321e69bcce1f9d0fbdeb525e83f8d2b00df63f55129db22bec8e84db5` |
+| Portable | `9afd1ff218f7e8a7c607eaa131a8fe4d77d0fc9716b7234617ae4187a2dc02fc` |
+
+[Exact Windows build](https://github.com/mohammadrezamie/mano-studio/actions/runs/46224121343/artifacts/15294948660) · [Fresh replacement check](https://github.com/mohammadrezamie/mano-studio/actions/runs/46224517032) · [Merged layout correction](https://github.com/mohammadrezamie/mano-studio/pull/120)
+
+The compact Setup and Portable are now in the Stable draft under the `WORKBENCH-COMPACT-REVIEW-ONLY` prefix as assets 807077641 and 807077781. [Staging and attestation 46224602886](https://github.com/mohammadrezamie/mano-studio/actions/runs/46224602886) passed for both tracks and confirmed the drafts are private.
