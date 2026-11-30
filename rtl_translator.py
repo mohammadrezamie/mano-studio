@@ -480,16 +480,17 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
 
     # Multiple labels for distinct transfers at one time are valid. Conflicting
     # writes to the same destination at the same time are ambiguous.
-    writes: dict[tuple[int, str], str] = {}
+    writes: dict[tuple[str, int, str], str] = {}
     for operation in operations:
-        if operation.timing is None:
-            continue
-        key = (operation.timing, operation.lhs)
+        group_kind = "T" if operation.timing is not None else "L"
+        group_value = operation.timing if operation.timing is not None else operation.line
+        key = (group_kind, group_value, operation.lhs)
         previous = writes.get(key)
         if previous is not None and previous != operation.rhs:
+            group_label = f"T{group_value}" if group_kind == "T" else f"line {group_value}"
             diagnostics.append(Diagnostic(
                 operation.line, 1, "MICROOP_CONFLICTING_ASSIGNMENT",
-                f"Timing T{operation.timing} assigns {operation.lhs} both '{previous}' and '{operation.rhs}'.",
+                f"{group_label} assigns {operation.lhs} both '{previous}' and '{operation.rhs}'.",
             ))
         writes[key] = operation.rhs
 
@@ -540,8 +541,11 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
     handled_conditions: set[int] = set()
 
     def add(line: int, mnemonic: str, operand: str | None = None, indirect: bool = False):
-        suffix = " I" if indirect else ""
-        text = mnemonic if operand is None else f"{mnemonic} {_address_text(operand)}{suffix}"
+        address_text = _address_text(operand) if operand is not None else None
+        text = mnemonic if operand is None else (
+            f"{mnemonic} I {address_text}" if indirect
+            else f"{mnemonic} {address_text}"
+        )
         instructions.append(Instruction(line, text))
 
     # BSA is a paired store/branch template. The return address is stored at
@@ -711,25 +715,43 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
 # Timed/untimed microoperation semantic analysis.
 # ---------------------------------------------------------------------------
 
+def _first_operation(block: ParsedBlock, lhs: str, rhs: str) -> MicroOperation | None:
+    return next(
+        (item for item in block.operations if item.lhs == lhs and item.rhs == rhs),
+        None,
+    )
+
+
 def _is_fetch_context(block: ParsedBlock) -> bool:
-    pairs = {(item.lhs, item.rhs) for item in block.operations}
-    return (
-        ("AR", "PC") in pairs
-        and ("IR", "M[AR]") in pairs
-        and ("PC", "PC+1") in pairs
-        and ("AR", "IR[0:11]") in pairs
+    """Recognize a correctly ordered Mano fetch/address-decode prefix."""
+    fetch_ar = _first_operation(block, "AR", "PC")
+    instruction_read = _first_operation(block, "IR", "M[AR]")
+    pc_increment = _first_operation(block, "PC", "PC+1")
+    address_load = _first_operation(block, "AR", "IR[0:11]")
+    return bool(
+        fetch_ar and instruction_read and pc_increment and address_load
+        and _step_precedes(fetch_ar, instruction_read)
+        and _same_group(instruction_read, pc_increment)
+        and _step_precedes(instruction_read, address_load)
     )
 
 
 def _is_register_fetch_context(block: ParsedBlock) -> bool:
-    """Register-reference fetch/decode does not need to load AR with an address."""
-    pairs = {(item.lhs, item.rhs) for item in block.operations}
-    has_decoder = bool(block.decoders) or ("D0...D7", "DECODE IR[12:14]") in pairs
-    return (
-        ("AR", "PC") in pairs
-        and ("IR", "M[AR]") in pairs
-        and ("PC", "PC+1") in pairs
-        and has_decoder
+    """Recognize ordered fetch and decode without requiring an address-field load."""
+    fetch_ar = _first_operation(block, "AR", "PC")
+    instruction_read = _first_operation(block, "IR", "M[AR]")
+    pc_increment = _first_operation(block, "PC", "PC+1")
+    decoder_items = list(block.decoders)
+    decoder_items.extend(
+        item for item in block.operations
+        if item.lhs == "D0...D7" and item.rhs == "DECODE IR[12:14]"
+    )
+    decoder = min(decoder_items, key=lambda item: item.order, default=None)
+    return bool(
+        fetch_ar and instruction_read and pc_increment and decoder
+        and _step_precedes(fetch_ar, instruction_read)
+        and _same_group(instruction_read, pc_increment)
+        and _step_precedes(instruction_read, decoder)
     )
 
 
@@ -746,22 +768,41 @@ def _block_operand(block: ParsedBlock) -> str:
     return "X"
 
 
-def _has_indirect_pointer(block: ParsedBlock) -> bool:
-    address_load = next((
-        item.order for item in block.operations
-        if item.lhs == "AR" and item.rhs == "IR[0:11]"
-    ), None)
-    pointer = next((
-        item.order for item in block.operations
-        if item.lhs == "AR" and item.rhs == "M[AR]"
-    ), None)
-    return pointer is not None and (address_load is None or pointer > address_load)
-
-
 def _same_group(first, second) -> bool:
     if first.timing is not None and second.timing is not None:
         return first.timing == second.timing
     return first.line == second.line
+
+
+def _step_precedes(first, second) -> bool:
+    """True only when the first transfer completes in an earlier microstep."""
+    return first.order < second.order and not _same_group(first, second)
+
+
+def _address_field_load(block: ParsedBlock) -> MicroOperation | None:
+    return _first_operation(block, "AR", "IR[0:11]")
+
+
+def _indirect_pointer(block: ParsedBlock) -> MicroOperation | None:
+    address_load = _address_field_load(block)
+    if address_load is None:
+        return None
+    return next((
+        item for item in block.operations
+        if item.lhs == "AR" and item.rhs == "M[AR]"
+        and _step_precedes(address_load, item)
+    ), None)
+
+
+def _has_indirect_pointer(block: ParsedBlock) -> bool:
+    return _indirect_pointer(block) is not None
+
+
+def _effective_address_ready(block: ParsedBlock) -> MicroOperation | None:
+    address_load = _address_field_load(block)
+    if address_load is None:
+        return None
+    return _indirect_pointer(block) or address_load
 
 
 def _same_microstep(items: list[MicroOperation]) -> bool:
@@ -788,10 +829,14 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         item.lhs == "DR" and (_memory_operand(item.rhs) or (None, False))[1]
         for item in operations
     )
-    suffix = " I" if indirect else ""
+    address_ready = _effective_address_ready(block)
 
     def add(line: int, mnemonic: str, with_operand: bool = False):
-        text = f"{mnemonic} {address}{suffix}" if with_operand else mnemonic
+        text = (
+            f"{mnemonic} I {address}" if with_operand and indirect
+            else f"{mnemonic} {address}" if with_operand
+            else mnemonic
+        )
         instructions.append(Instruction(line, text))
 
     # A timed instruction-level shorthand remains supported, e.g.
@@ -832,10 +877,13 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
             continue
         # A symbolic AR read requires the fetch/decode address context. A
         # literal M[address] read is self-contained and can be lowered alone.
-        if operations[dr_read].rhs == "M[AR]" and not fetch_context:
+        if operations[dr_read].rhs == "M[AR]" and (
+            not fetch_context or address_ready is None
+            or not _step_precedes(address_ready, operations[dr_read])
+        ):
             continue
-        # The memory read must finish before the ALU/load step; same-step
-        # transfers would consume the old DR value under Mano's parallel RTL.
+        # The memory read must finish after effective-address resolution and
+        # before the ALU/load step. Parallel transfers consume old register values.
         if _same_group(operations[dr_read], operation):
             continue
         if operation.rhs == "AC+DR":
@@ -857,16 +905,22 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
             handled.update((index, dr_read))
 
     # Store and branch memory-reference instructions need a decoded AR.
-    if fetch_context:
+    if fetch_context and address_ready is not None:
         has_bsa_shape = (
             any(item.lhs == "M[AR]" and item.rhs == "PC" for item in operations)
             and any(item.lhs == "AR" and item.rhs == "AR+1" for item in operations)
         )
         for index, operation in enumerate(operations):
-            if operation.lhs == "M[AR]" and operation.rhs == "AC":
+            if (
+                operation.lhs == "M[AR]" and operation.rhs == "AC"
+                and _step_precedes(address_ready, operation)
+            ):
                 add(operation.line, "STA", True)
                 handled.add(index)
-            elif operation.lhs == "PC" and operation.rhs == "AR" and not has_bsa_shape:
+            elif (
+                operation.lhs == "PC" and operation.rhs == "AR" and not has_bsa_shape
+                and _step_precedes(address_ready, operation)
+            ):
                 add(operation.line, "BUN", True)
                 handled.add(index)
 
@@ -875,21 +929,27 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     store_index = next((
         i for i, item in enumerate(operations)
         if item.lhs == "M[AR]" and item.rhs == "PC"
-    ), None)
-    if store_index is not None:
+    ), None) if fetch_context else None
+    if store_index is not None and address_ready is not None:
         increment_index = next((
             i for i, item in enumerate(operations)
             if item.lhs == "AR" and item.rhs == "AR+1"
-            and (item.timing == operations[store_index].timing
-                 if item.timing is not None and operations[store_index].timing is not None
-                 else item.line == operations[store_index].line)
+            and _same_group(item, operations[store_index])
         ), None)
         branch_index = next((
             i for i, item in enumerate(operations)
             if item.lhs == "PC" and item.rhs == "AR"
-            and i > store_index and (increment_index is None or i > increment_index)
+            and i > max(store_index, increment_index if increment_index is not None else store_index)
+            and _step_precedes(
+                operations[increment_index] if increment_index is not None else operations[store_index],
+                item,
+            )
         ), None)
-        if increment_index is not None and branch_index is not None:
+        if (
+            increment_index is not None
+            and _step_precedes(address_ready, operations[store_index])
+            and branch_index is not None
+        ):
             add(operations[store_index].line, "BSA", True)
             handled.update((store_index, increment_index, branch_index))
 
@@ -897,24 +957,26 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     read_index = next((
         i for i, item in enumerate(operations)
         if item.lhs == "DR" and item.rhs == "M[AR]"
-    ), None)
+    ), None) if fetch_context else None
     increment_index = next((
         i for i, item in enumerate(operations)
         if item.lhs == "DR" and item.rhs == "DR+1"
-    ), None)
+    ), None) if fetch_context else None
     write_index = next((
         i for i, item in enumerate(operations)
         if item.lhs == "M[AR]" and item.rhs == "DR"
-    ), None)
+    ), None) if fetch_context else None
     zero_condition_index = next((
         i for i, item in enumerate(conditions)
         if item.subject == "DR" and item.value == 0
-    ), None)
+    ), None) if fetch_context else None
     if (
         read_index is not None and increment_index is not None and write_index is not None
-        and zero_condition_index is not None
+        and zero_condition_index is not None and address_ready is not None
         and read_index < increment_index < write_index
-        and operations[write_index].order < conditions[zero_condition_index].order
+        and _step_precedes(address_ready, operations[read_index])
+        and _step_precedes(operations[read_index], operations[increment_index])
+        and _step_precedes(operations[increment_index], operations[write_index])
         and _same_group(operations[write_index], conditions[zero_condition_index])
     ):
         add(operations[increment_index].line, "ISZ", True)
@@ -948,11 +1010,24 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         and not fetch_context
     )
 
+    fetch_boundary_items = [
+        item for item in operations
+        if item.order in fetch_orders
+    ] + list(block.decoders)
+
     def is_execution_step(item) -> bool:
         if item.timing is not None:
-            return item.timing == 3
+            if item.timing != 3:
+                return False
+            if fetch_context or register_fetch_context:
+                return item.order > fetch_end_order and not any(
+                    _same_group(item, boundary) for boundary in fetch_boundary_items
+                )
+            return True
         if fetch_context or register_fetch_context:
-            return item.order > fetch_end_order
+            return item.order > fetch_end_order and not any(
+                _same_group(item, boundary) for boundary in fetch_boundary_items
+            )
         return implicit_single_execution
 
     register_context = (
