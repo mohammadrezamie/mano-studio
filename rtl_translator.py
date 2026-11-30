@@ -239,7 +239,7 @@ def _validate_slices(expression: str, line: int) -> Diagnostic | None:
             positions.append(int(second))
         if max(positions) >= width:
             return Diagnostic(
-                line, 1, "MICROOP_INVALID_SLICE",
+                line, match.start() + 1, "MICROOP_INVALID_SLICE",
                 f"{register} has {width} bits; slice {match.group(0)} is out of range.",
             )
     return None
@@ -250,7 +250,7 @@ def _validate_memory_addresses(expression: str, line: int) -> Diagnostic | None:
         address = match.group(1)
         if len(address) > 3:
             return Diagnostic(
-                line, 1, "ADDRESS_RANGE",
+                line, match.start(1) + 1, "ADDRESS_RANGE",
                 f"Mano effective addresses are 12-bit hexadecimal values (000–FFF); got {address}.",
             )
     return None
@@ -375,6 +375,19 @@ def _parse_condition(
     return ConditionalSkip(line, timing, subject, value, statement, order), None
 
 
+def _relocate_diagnostic(error: Diagnostic, raw_line: str, part: str, expression: str | None = None) -> Diagnostic:
+    part_offset = raw_line.find(part)
+    if part_offset < 0:
+        part_offset = len(raw_line) - len(raw_line.lstrip())
+    expression_offset = part.find(expression) if expression else 0
+    if expression_offset < 0:
+        expression_offset = 0
+    return Diagnostic(
+        error.line, part_offset + expression_offset + error.column,
+        error.code, error.message,
+    )
+
+
 def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
     operations: list[MicroOperation] = []
     conditions: list[ConditionalSkip] = []
@@ -435,17 +448,17 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
             if re.match(r"^IF\b", part, re.IGNORECASE):
                 condition, error = _parse_condition(part, line_number, timing, order)
                 if error:
-                    diagnostics.append(error)
+                    diagnostics.append(_relocate_diagnostic(error, raw, part))
                 elif condition:
                     conditions.append(condition)
                 continue
 
             assignment = _ASSIGNMENT.match(part)
             if not assignment:
-                diagnostics.append(Diagnostic(
+                diagnostics.append(_relocate_diagnostic(Diagnostic(
                     line_number, 1, "MICROOP_SYNTAX",
                     f"Cannot parse '{part}'. Use DESTINATION ← EXPRESSION.",
-                ))
+                ), raw, part))
                 continue
 
             lhs = _normalize_expression(assignment.group(1))
@@ -453,9 +466,13 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
             lvalue_error = _validate_lvalue(lhs, line_number)
             rhs_error = _validate_rhs(rhs, line_number)
             if lvalue_error:
-                diagnostics.append(lvalue_error)
+                diagnostics.append(_relocate_diagnostic(
+                    lvalue_error, raw, part, assignment.group(1)
+                ))
             elif rhs_error:
-                diagnostics.append(rhs_error)
+                diagnostics.append(_relocate_diagnostic(
+                    rhs_error, raw, part, assignment.group(3)
+                ))
             else:
                 operations.append(MicroOperation(
                     line_number, timing, lhs, rhs, part, order
@@ -540,7 +557,6 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
             if i != index and item.lhs == "PC" and item.rhs == expected_target
         ), None)
         if branch:
-            branch_index, branch_op = branch
             branch_index, branch_op = branch
             if _same_group(operation, branch_op):
                 add(operation.line, "BSA", address, indirect)
@@ -930,7 +946,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     def is_execution_step(item) -> bool:
         if item.timing is not None:
             return item.timing == 3
-        if fetch_context:
+        if fetch_context or register_fetch_context:
             return item.order > fetch_end_order
         return implicit_single_execution
 
