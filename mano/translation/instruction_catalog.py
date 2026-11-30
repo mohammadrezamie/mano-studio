@@ -29,7 +29,7 @@ TEMPLATES = {
 }
 
 
-def build_rtl(mnemonic: str, address: str = "", indirect: bool = False) -> str:
+def build_rtl(mnemonic: str, address: str = "", indirect: bool = False, allow_symbolic: bool = False) -> str:
     """Render a template; translator remains the authority on syntax."""
     import re
     template = TEMPLATES[mnemonic.upper()]
@@ -39,7 +39,7 @@ def build_rtl(mnemonic: str, address: str = "", indirect: bool = False) -> str:
         return template
     if re.fullmatch(r"[0-9a-fA-F]{1,3}", address):
         address = address.upper().zfill(3)
-    elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", address):
+    elif allow_symbolic and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", address) and not re.fullmatch(r"[0-9A-Fa-f]+", address):
         # Keep symbolic operands such as X or LOOP for later assembler resolution.
         address = address.upper()
     else:
