@@ -27,6 +27,11 @@ TEMPLATES = {
     "ION": "IEN ← 1",
     "IOF": "IEN ← 0",
 }
+RESERVED_OPERANDS = frozenset({
+    "AC", "AR", "DR", "IR", "TR", "PC", "E", "SC", "I", "S",
+    "IEN", "FGI", "FGO", "INPR", "OUTR", "COUT",
+    *(f"D{index}" for index in range(8)),
+})
 
 
 def build_rtl(mnemonic: str, address: str = "", indirect: bool = False, allow_symbolic: bool = False) -> str:
@@ -39,7 +44,7 @@ def build_rtl(mnemonic: str, address: str = "", indirect: bool = False, allow_sy
         return template
     if re.fullmatch(r"[0-9a-fA-F]{1,3}", address):
         address = address.upper().zfill(3)
-    elif allow_symbolic and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", address) and not re.fullmatch(r"[0-9A-Fa-f]+", address):
+    elif allow_symbolic and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", address) and not re.fullmatch(r"[0-9A-Fa-f]+", address) and address.upper() not in RESERVED_OPERANDS:
         # Preserve unambiguous symbols for reverse conversion; the assembler resolves them.
         address = address.upper()
     else:
