@@ -461,7 +461,9 @@ def test_persian_credits_and_optional_labs(workspace,monkeypatch):
     messages=[]
     monkeypatch.setattr(QMessageBox,"about",lambda *args:messages.append(args[-1]))
     workspace.about()
-    assert "به درخواست استاد سیاوش اسحقی، عضو هیئت علمی دانشگاه آزاد اسلامی، واحد علوم و تحقیقات" in messages[0]
+    assert "به درخواست دکتر سیاوش اسحقی، استادیار و عضو هیئت علمی دانشگاه آزاد اسلامی، واحد علوم و تحقیقات" in messages[0]
+    for name in ("سید محمدرضا میرعمادی", "رادین ضمیری", "عارف علی‌پور", "حمیدرضا صداقی"):
+        assert name in messages[0]
     assert "Copyright (c) 2026" in messages[0]
     lab=ProgramLab(workspace,"UNKNOWN")
     assert "ناشناخته" in lab.machine.toPlainText()
