@@ -28,7 +28,7 @@ def brand_svg(theme="dark",glass=True,progress=None,state="neutral",compact=Fals
     theme=theme if theme in PALETTES else "dark"
     bg,panel,raised,fg,muted,accent,border=PALETTES[theme]
     good,bad=STATUS[theme]
-    signal={"neutral":accent,"success":good,"error":bad}.get(state,accent)
+    signal={"neutral":accent,"success":good,"error":bad,"warning":accent}.get(state,accent)
     parts=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">']
     parts.append(f'<rect x="3" y="3" width="58" height="58" rx="12" fill="{panel}" stroke="{border}" stroke-width="2"/>')
     if not compact:
@@ -87,7 +87,7 @@ class BrandMark(QWidget):
         self.update()
 
     def feedback(self,ok):
-        self.snap();self.state="success" if ok else "error"
+        self.snap();self.state=ok if ok in ("success","error","warning") else ("success" if ok else "error")
         if not self.reduced and motion_allowed() and self.isVisible():
             self.progress=0.0;self.animation.start()
         self.update()
