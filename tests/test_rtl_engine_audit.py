@@ -543,3 +543,34 @@ def test_indirect_assembly_operand_uses_prefix_I_convention():
     result = translate("AC ← M[M[100]]")
     assert result.ok
     assert result.assembly == "LDA I 100"
+
+
+def test_untimed_semicolon_creates_a_sequential_group_not_parallel_assignments():
+    result = translate("AC ← 0 ; AC ← 1")
+    assert not result.ok
+    assert all(item.code != "MICROOP_CONFLICTING_ASSIGNMENT" for item in result.diagnostics)
+
+
+def test_semicolon_comment_containing_SC_does_not_end_a_microprogram():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: AR ← IR(0-11)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR ; explanatory comment: SC ← 0",
+        "T6: SC ← 0",
+    ])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "LDA X"
+
+
+def test_time_label_overrides_semicolon_groups_for_parallel_microoperations():
+    source = _with_fetch(
+        "T4: DR ← M[AR]",
+        "T5: DR ← DR + 1",
+        "T6: if (DR = 0) then PC ← PC + 1 ; M[AR] ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "ISZ X"
