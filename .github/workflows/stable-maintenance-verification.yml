@@ -19,7 +19,7 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-       (github.head_ref == 'fix/stable-rtl-audit-port' || (github.head_ref == 'fix/stable-cli-empty-export-guard' || (github.head_ref == 'test/stable-classroom-literal-parity' || github.head_ref == 'docs/stable-persian-translator-parity'))))
+       (github.head_ref == 'fix/stable-rtl-audit-port' || (github.head_ref == 'fix/stable-cli-empty-export-guard' || (github.head_ref == 'test/stable-classroom-literal-parity' || (github.head_ref == 'docs/stable-persian-translator-parity' || github.head_ref == 'fix/stable-credits-and-rtl-workbench')))))
     strategy:
       fail-fast: false
       matrix:
@@ -96,7 +96,7 @@ jobs:
             regression-wheel-evidence.json
             screenshots/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 90
 
   windows-candidate:
     needs: regression
@@ -180,7 +180,7 @@ jobs:
           name: Stable-1.0.1-Windows-x64-portable-review
           path: portable-output/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Ensure Inno Setup is installed
         shell: pwsh
         run: |
@@ -219,4 +219,4 @@ jobs:
           name: Stable-1.0.1-Windows-x64-setup-review
           path: installer/output/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90

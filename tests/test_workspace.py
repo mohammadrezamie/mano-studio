@@ -482,8 +482,8 @@ def test_reverse_builder_and_mapping(workspace):
 
 
 @pytest.mark.parametrize(("language", "required"), [
-    ("en", ("Prof. Siavash Eshaghi", "faculty member", "Science & Research Branch")),
-    ("fa", ("سیاوش اسحقی", "عضو هیئت علمی", "واحد علوم و تحقیقات")),
+    ("en", ("Dr. Siavash Eshaghi", "Assistant Professor", "faculty member", "Radin Zamiri", "Aref Alipour", "Hamidreza Sedaghi", "Seyed Mohammadreza Miremadi", "Science & Research Branch")),
+    ("fa", ("سیاوش اسحقی", "استادیار", "عضو هیئت علمی", "واحد علوم و تحقیقات", "سید محمدرضا میرعمادی", "رادین ضمیری", "عارف علی‌پور", "حمیدرضا صداقی")),
 ])
 def test_about_academic_attribution_is_exact_in_both_languages(workspace, language, required):
     from PySide6.QtWidgets import QLabel
@@ -1874,3 +1874,43 @@ def test_stable_export_cannot_overwrite_input_hardlink(workspace, tmp_path, monk
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
     workspace.export_file()
     assert warnings and path.read_text(encoding="utf-8") == "AC ← 0"
+
+
+@pytest.mark.parametrize("direction", [0, 1])
+def test_workbench_recovers_after_unexpected_conversion_fault(workspace, monkeypatch, direction):
+    import ui.workspace as module
+    workspace.direction_box.setCurrentIndex(direction)
+    source = "AC ← 0" if direction == 0 else "CLA"
+    workspace.editor.setPlainText(source)
+    workspace.run_translation()
+    assert workspace.result.ok and workspace.export_button.isEnabled()
+    def fail(_source):
+        raise RuntimeError("synthetic converter failure")
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "translate" if direction == 0 else "reverse_translate", fail)
+        workspace.run_translation()
+        assert workspace.editor.toPlainText() == source
+        assert workspace.output.toPlainText() == ""
+        assert not workspace.result.ok and not workspace.export_button.isEnabled()
+        assert workspace.result.diagnostics[0].code == "INTERNAL_TRANSLATION_ERROR"
+    workspace.run_translation()
+    assert workspace.result.ok and workspace.export_button.isEnabled()
+
+
+def test_full_textbook_file_through_actual_workbench(workspace, tmp_path, monkeypatch):
+    from pathlib import Path
+    from PySide6.QtWidgets import QFileDialog
+    root = Path(__file__).resolve().parents[1]
+    source = tmp_path / "textbook.txt"
+    text = (root / "examples/textbook_decoder_qualified.rtl").read_text(encoding="utf-8")
+    source.write_bytes(text.replace("\n", "\r\n").encode("utf-8-sig"))
+    expected = (root / "examples/textbook_decoder_qualified.asm").read_text(encoding="utf-8").rstrip("\n")
+    destination = tmp_path / "result.asm"
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(source), ""))
+    workspace.open_file()
+    workspace.run_translation()
+    assert workspace.result.ok, workspace.result.diagnostics
+    assert workspace.output.toPlainText() == expected
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    workspace.export_file()
+    assert destination.read_text(encoding="utf-8").rstrip("\n") == expected

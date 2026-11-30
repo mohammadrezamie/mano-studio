@@ -11,8 +11,9 @@ from PySide6.QtWidgets import (
     QFileDialog, QMessageBox, QAbstractItemView, QScrollArea, QFrame, QMenu, QDialog, QDialogButtonBox,
 )
 import re
-from rtl_translator import translate
-from asm_to_rtl import reverse_translate
+import logging
+from rtl_translator import translate, TranslationResult, Diagnostic
+from asm_to_rtl import reverse_translate, ReverseResult, ReverseError
 from update_service import VERSION
 from instruction_catalog import TEMPLATES, build_rtl
 from example_catalog import EXAMPLES, computer_source
@@ -20,7 +21,7 @@ from ui.strings import FA, HELP, NAMES, EN_NAMES
 from ui.theme import PALETTES, SYNTAX, apply_theme
 from ui.icons import icon
 from ui.brand import BrandMark, brand_icon
-from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT, COURSE, INSTITUTION, REFERENCE
+from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT, COURSE, INSTITUTION, REFERENCE, PROJECT_TEAM
 from ui.localization import RTL_DIAGNOSTICS_FA, error_text
 from ui.code_editor import CodeEditor
 from ui.glass import GlassRoot
@@ -524,7 +525,15 @@ class Workspace(QMainWindow):
 
     def run_translation(self):
         source = self.editor.toPlainText()
-        self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        try:
+            self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected conversion-engine failure")
+            message = "An unexpected internal conversion error occurred. No output was generated or exported; retry or report this diagnostic."
+            if self.direction == "forward":
+                self.result = TranslationResult((), (Diagnostic(1, 1, "INTERNAL_TRANSLATION_ERROR", message),))
+            else:
+                self.result = ReverseResult("", (ReverseError(1, message, 1, "INTERNAL_TRANSLATION_ERROR"),))
         self.translated_source = source
         self.mapping_active = True
         try:
@@ -877,6 +886,7 @@ class Workspace(QMainWindow):
 
         section("تقدیر و تشکر" if fa else "Academic acknowledgment", [ACADEMIC_ACKNOWLEDGMENT[fa]])
         section("درباره پروژه و درس" if fa else "Project and course", [PURPOSE[fa], COURSE[fa], INSTITUTION[fa], REFERENCE[fa]])
+        section("تیم دانشجویی توسعه" if fa else "Student development team", PROJECT_TEAM[fa])
         section("مجوز و مخزن" if fa else "License and repository", [COPYRIGHT, LICENSE_NOTE[fa], REPOSITORY])
         body.addStretch()
         scroll.setWidget(content)
