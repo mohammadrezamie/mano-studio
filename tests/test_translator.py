@@ -367,3 +367,22 @@ def test_single_unicode_prime_timing_label_on_instruction_shorthand():
     result = translate("R′T₀: AC ← AC + M[100]")
     assert result.ok
     assert result.assembly == "ADD 100"
+
+
+@pytest.mark.parametrize("prefix,assignment", [
+    ("", "←"),
+    ("T0: ", "←"),
+])
+def test_zero_state_microoperations_lower_to_cla_with_or_without_timing(prefix, assignment):
+    source = "\\n".join([
+        f"{prefix}AC {assignment} 0",
+        f"DR {assignment} AC",
+        f"AC {assignment} AC + DR",
+        f"AC {assignment} AC AND DR",
+        f"PC {assignment} PC + 1",
+        f"AR {assignment} IR(0-11)",
+        f"E {assignment} AC(15)",
+    ])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "CLA"
