@@ -44,3 +44,14 @@ The engine splits input into lines, removes comments, matches each full statemen
 ابتدا یک فایل RTL با LDA، ADD، STA و HLT بنویسید و خروجی را با دست پیش‌بینی کنید. سپس اجرای CLI، حالت غیرمستقیم، آدرس کوتاه، توضیحات، و ورودی نامعتبر را تمرین کنید. در پایان تابع translate را خط‌به‌خط دنبال کنید و یک دستور ثباتی و یک دستور حافظه‌ای را از روی الگوهای واقعی توضیح دهید. قواعد ورودی استاد هنوز تأیید نشده؛ راهنما باید با نسخه نهایی قواعد و نمونه‌های استاد به‌روز بماند.
 
 تست قرارداد استقلال: `python -m pytest -q tests/test_translator_isolation.py`. این تست کپی تنها فایل مترجم را با Python -I -S اجرا می‌کند و عدم وابستگی و عدم بازنویسی خروجی هنگام خطا را بررسی می‌کند.
+
+
+## Bidirectional CLI
+
+Forward: \`python rtl_translator.py input.rtl -o output.asm\`
+
+Reverse: \`python -m mano.translation.asm_to_rtl input.asm -o output.rtl\`
+
+The reverse engine covers all 25 canonical Mano Basic Computer mnemonics. Memory-reference instructions accept direct or indirect addressing and hexadecimal addresses from 000 through FFF. It intentionally rejects symbolic labels, origin/data directives and non-canonical assembler syntax because the original symbol table and source formatting cannot be reconstructed from machine-independent text alone. The generated RTL is passed back through the forward translator before it is accepted. Both directions write output only after successful validation.
+
+Round-trip regression: \`python -m pytest -q tests/test_translator.py tests/test_reverse_translation.py\`.
