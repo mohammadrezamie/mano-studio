@@ -69,7 +69,9 @@ REGISTER_NAMES = frozenset(REGISTER_WIDTHS)
 ASSIGNMENT_OPERATORS = ("←", "<-", ":=", "<=", "=")
 _SUBSCRIPT_TRANSLATION = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 _TIMING_PREFIX = re.compile(
-    r"^(?:(?:D\s*[0-7]\s*'?|R\s*'?|I\s*'?)\s*)?T\s*(\d+)\s*(?::\s*|\s+)(.*)$",
+    r"^(?:(?P<decoder>D\s*[0-7]\s*'?)\s*)?"
+    r"(?:(?P<mode>[IR]\s*'?)\s*)?"
+    r"T\s*(?P<timing>\d+)\s*(?::\s*|\s+)(?P<body>.*)$",
     re.IGNORECASE,
 )
 _ASSIGNMENT = re.compile(r"^(.+?)\s*(←|<-|:=|<=|=)\s*(.*)$", re.IGNORECASE)
@@ -134,7 +136,9 @@ def _normalize_expression(value: str) -> str:
 
 
 def _remove_hash_comment(raw: str) -> str:
-    return raw.split("#", 1)[0]
+    # Both comment styles are ignored; semicolons remain statement separators.
+    raw = raw.split("#", 1)[0]
+    return raw.split("//", 1)[0]
 
 
 def _statement_line(raw: str) -> str:
@@ -145,7 +149,7 @@ def _statement_line(raw: str) -> str:
 
 
 def _timing_value(prefix: re.Match[str]) -> int | None:
-    significant_digits = prefix.group(1).lstrip("0") or "0"
+    significant_digits = prefix.group("timing").lstrip("0") or "0"
     if len(significant_digits) > 2:
         return None
     value = int(significant_digits)
@@ -225,6 +229,53 @@ def _split_statements(value: str) -> list[tuple[str, int]]:
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
+class ControlQualifier:
+    """Decoded control-function prefix attached to each RTL statement.
+
+    decoder_index is D0..D7; decoder_complement preserves D7' separately.
+    mode is the optional I/R control term and mode_complement preserves I'.
+    control_group is a semantic classification, not a replacement for source
+    spelling: memory, register, io, indirect, or None when unclassified.
+    """
+    decoder_index: int | None = None
+    decoder_complement: bool = False
+    mode: str | None = None
+    mode_complement: bool = False
+    control_group: str | None = None
+    source: str = ""
+
+
+def _control_qualifier(prefix: re.Match[str] | None) -> ControlQualifier | None:
+    """Convert a timing-prefix match into an explicit Mano control qualifier."""
+    if prefix is None:
+        return None
+    decoder_text = prefix.group("decoder")
+    mode_text = prefix.group("mode")
+    decoder_match = re.fullmatch(r"D\s*([0-7])\s*('?)", decoder_text or "", re.IGNORECASE)
+    mode_match = re.fullmatch(r"([IR])\s*('?)", mode_text or "", re.IGNORECASE)
+    decoder_index = int(decoder_match.group(1)) if decoder_match else None
+    decoder_complement = bool(decoder_match and decoder_match.group(2))
+    mode = mode_match.group(1).upper() if mode_match else None
+    mode_complement = bool(mode_match and mode_match.group(2))
+    group = None
+    if decoder_index is not None and decoder_index < 7 and not decoder_complement and mode is None:
+        group = "memory"
+    elif decoder_index == 7 and not decoder_complement and mode == "I" and mode_complement:
+        group = "register"
+    elif decoder_index == 7 and not decoder_complement and mode == "I" and not mode_complement:
+        group = "io"
+    elif decoder_index == 7 and decoder_complement and mode == "I" and not mode_complement:
+        group = "indirect"
+    elif decoder_index is None and mode == "R" and not mode_complement:
+        # Legacy shorthand accepted by earlier Mano Studio versions.
+        group = "register"
+    return ControlQualifier(
+        decoder_index, decoder_complement, mode, mode_complement, group,
+        " ".join(part for part in (decoder_text, mode_text) if part) or "",
+    )
+
+
+@dataclass(frozen=True)
 class MicroOperation:
     line: int
     timing: int | None
@@ -235,6 +286,7 @@ class MicroOperation:
     order: int
     condition_subject: str | None = None
     condition_value: int | None = None
+    qualifier: ControlQualifier | None = None
 
 
 @dataclass(frozen=True)
@@ -246,6 +298,7 @@ class ConditionalSkip:
     source: str
     group: int
     order: int
+    qualifier: ControlQualifier | None = None
 
 
 @dataclass(frozen=True)
@@ -255,6 +308,7 @@ class DecodeMarker:
     source: str
     group: int
     order: int
+    qualifier: ControlQualifier | None = None
 
 
 @dataclass(frozen=True)
@@ -364,7 +418,8 @@ def _strip_outer_parentheses(value: str) -> str:
 
 
 def _parse_condition(
-    statement: str, line: int, timing: int | None, group: int, order: int
+    statement: str, line: int, timing: int | None, group: int, order: int,
+    qualifier: ControlQualifier | None = None,
 ) -> tuple[ConditionalSkip | None, Diagnostic | None]:
     match = re.match(r"^IF\s+(.+?)\s+THEN\s+(.+)$", statement, re.IGNORECASE)
     if not match:
@@ -408,11 +463,12 @@ def _parse_condition(
     address_error = _validate_memory_addresses(subject, line)
     if address_error:
         return None, address_error
-    return ConditionalSkip(line, timing, subject, value, statement, group, order), None
+    return ConditionalSkip(line, timing, subject, value, statement, group, order, qualifier), None
 
 
 def _parse_guarded_indirect_fetch(
-    statement: str, line: int, timing: int | None, group: int, order: int
+    statement: str, line: int, timing: int | None, group: int, order: int,
+    qualifier: ControlQualifier | None = None,
 ) -> tuple[MicroOperation | None, Diagnostic | None]:
     """Parse Mano's conditional T3 pointer fetch: if I=1 then AR <- M[AR]."""
     match = re.match(r"^IF\s+(.+?)\s+THEN\s+(.+)$", statement, re.IGNORECASE)
@@ -433,7 +489,7 @@ def _parse_guarded_indirect_fetch(
     if lvalue_error or rhs_error:
         return None, lvalue_error or rhs_error
     return MicroOperation(
-        line, timing, lhs, rhs, statement, group, order, subject, value
+        line, timing, lhs, rhs, statement, group, order, subject, value, qualifier
     ), None
 
 
@@ -467,6 +523,7 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
 
         timing = None
         prefix = _TIMING_PREFIX.match(statement_line)
+        qualifier = _control_qualifier(prefix)
         if prefix:
             has_timing = True
             timing = _timing_value(prefix)
@@ -483,7 +540,7 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
                 ))
                 continue
             previous_timing = timing
-            statement_line = prefix.group(2).strip()
+            statement_line = prefix.group("body").strip()
             if not statement_line:
                 diagnostics.append(Diagnostic(
                     line_number, 1, "MICROOP_INCOMPLETE_STEP",
@@ -509,21 +566,21 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
             order += 1
             canonical_part = _normalize_expression(part)
             if re.fullmatch(r"DECODE\s+IR", canonical_part, re.IGNORECASE):
-                decoders.append(DecodeMarker(line_number, timing, part, group, order))
+                decoders.append(DecodeMarker(line_number, timing, part, group, order, qualifier))
                 continue
             if _DECODER_ASSIGNMENT.fullmatch(canonical_part):
                 decoders.append(DecodeMarker(line_number, timing, part, group, order))
                 continue
             if re.match(r"^IF\b", part, re.IGNORECASE):
                 guarded, guarded_error = _parse_guarded_indirect_fetch(
-                    part, line_number, timing, group, order
+                    part, line_number, timing, group, order, qualifier
                 )
                 if guarded:
                     operations.append(guarded)
                 elif guarded_error:
                     diagnostics.append(_relocate_diagnostic(guarded_error, raw, part))
                 else:
-                    condition, error = _parse_condition(part, line_number, timing, group, order)
+                    condition, error = _parse_condition(part, line_number, timing, group, order, qualifier)
                     if error:
                         diagnostics.append(_relocate_diagnostic(error, raw, part))
                     elif condition:
@@ -552,7 +609,8 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
                 ))
             else:
                 operations.append(MicroOperation(
-                    line_number, timing, lhs, rhs, part, group, order
+                    line_number, timing, lhs, rhs, part, group, order,
+                    qualifier=qualifier,
                 ))
 
     # Multiple labels for distinct transfers at one time are valid. Conflicting
@@ -917,12 +975,21 @@ def _indirect_pointer(block: ParsedBlock) -> MicroOperation | None:
         if item.lhs == "AR" and item.rhs == "M[AR]"
         and _step_precedes(address_load, item)
         and (
-            item.condition_subject is None
+            (
+                item.qualifier is not None
+                and item.qualifier.control_group == "indirect"
+                and item.timing == 3
+                and i_bit_load is not None
+                and _step_precedes(i_bit_load, item)
+            )
             or (
                 item.condition_subject == "I" and item.condition_value == 1
                 and i_bit_load is not None
                 and _step_precedes(i_bit_load, item)
             )
+            # Backward-compatible explicit pointer-fetch trace. This legacy
+            # form is accepted only when it carries no decoder qualifier.
+            or (item.qualifier is None and item.condition_subject is None)
         )
     ), None)
 
@@ -944,9 +1011,232 @@ def _same_microstep(items: list[MicroOperation]) -> bool:
     return all(_same_group(items[0], item) for item in items[1:])
 
 
+_MEMORY_DECODER_MNEMONICS = {
+    0: "AND", 1: "ADD", 2: "LDA", 3: "STA",
+    4: "BUN", 5: "BSA", 6: "ISZ",
+}
+
+
+def _qualified_memory_fragment(
+    block: ParsedBlock,
+) -> tuple[list[Instruction], list[Diagnostic]] | None:
+    """Recognize D0..D6 execution fragments without requiring fetch/decode text.
+
+    The decoder output itself proves the opcode. This path is deliberately
+    strict about T4/T5/T6 transfers and SC termination, and never guesses the
+    instruction from an unqualified datapath operation.
+    """
+    qualified = [
+        item for item in block.operations
+        if item.qualifier is not None and item.qualifier.control_group == "memory"
+    ]
+    qualified_conditions = [
+        item for item in block.conditions
+        if item.qualifier is not None and item.qualifier.control_group == "memory"
+    ]
+    if not qualified and not qualified_conditions:
+        return None
+    if _is_fetch_context(block):
+        return None
+
+    decoder_indices = {
+        item.qualifier.decoder_index for item in qualified + qualified_conditions
+    }
+    if len(decoder_indices) != 1 or None in decoder_indices:
+        line = min((item.line for item in qualified + qualified_conditions), default=1)
+        return [], [Diagnostic(
+            line, 1, "MICROOP_DECODER_MISMATCH",
+            "A decoder-qualified memory fragment must use exactly one consistent D0-D6 selector.",
+        )]
+    decoder = next(iter(decoder_indices))
+    mnemonic = _MEMORY_DECODER_MNEMONICS[decoder]
+
+    expected: dict[int, set[tuple[str, str]]] = {
+        0: {("DR", "M[AR]"), ("AC", "AC AND DR"), ("SC", "0")},
+        1: {("DR", "M[AR]"), ("AC", "AC+DR"), ("E", "COUT"), ("SC", "0")},
+        2: {("DR", "M[AR]"), ("AC", "DR"), ("SC", "0")},
+        3: {("M[AR]", "AC"), ("SC", "0")},
+        4: {("PC", "AR"), ("SC", "0")},
+        5: {("M[AR]", "PC"), ("AR", "AR+1"), ("PC", "AR"), ("SC", "0")},
+        6: {("DR", "M[AR]"), ("DR", "DR+1"), ("M[AR]", "DR"), ("SC", "0")},
+    }
+    required_steps: dict[int, dict[tuple[str, str], int]] = {
+        0: {("DR", "M[AR]"): 4, ("AC", "AC AND DR"): 5, ("SC", "0"): 5},
+        1: {("DR", "M[AR]"): 4, ("AC", "AC+DR"): 5, ("E", "COUT"): 5, ("SC", "0"): 5},
+        2: {("DR", "M[AR]"): 4, ("AC", "DR"): 5, ("SC", "0"): 5},
+        3: {("M[AR]", "AC"): 4, ("SC", "0"): 4},
+        4: {("PC", "AR"): 4, ("SC", "0"): 4},
+        5: {("M[AR]", "PC"): 4, ("AR", "AR+1"): 4, ("PC", "AR"): 5, ("SC", "0"): 5},
+        6: {("DR", "M[AR]"): 4, ("DR", "DR+1"): 5, ("M[AR]", "DR"): 6, ("SC", "0"): 6},
+    }
+    expected_conditions = 1 if decoder == 6 else 0
+    errors: list[Diagnostic] = []
+    seen: set[tuple[str, str]] = set()
+    matched: list[MicroOperation] = []
+
+    for operation in block.operations:
+        pair = (operation.lhs, operation.rhs)
+        required_timing = required_steps[decoder].get(pair)
+        if required_timing is None:
+            errors.append(Diagnostic(
+                operation.line, 1, "MICROOP_DECODER_MISMATCH",
+                f"{operation.source!r} does not belong to the D{decoder} ({mnemonic}) microprogram.",
+            ))
+            continue
+        if operation.timing != required_timing:
+            errors.append(Diagnostic(
+                operation.line, 1, "MICROOP_DECODER_TIMING",
+                f"D{decoder} {mnemonic} requires {operation.lhs} ← {operation.rhs} at T{required_timing}, not T{operation.timing}.",
+            ))
+            continue
+        if operation.qualifier is not None and (
+            operation.qualifier.control_group != "memory"
+            or operation.qualifier.decoder_index != decoder
+            or operation.qualifier.decoder_complement
+        ):
+            errors.append(Diagnostic(
+                operation.line, 1, "MICROOP_DECODER_MISMATCH",
+                "The decoder/control qualifier conflicts with the selected memory-reference instruction.",
+            ))
+            continue
+        if pair in seen:
+            errors.append(Diagnostic(
+                operation.line, 1, "MICROOP_DUPLICATE_TRANSFER",
+                f"{operation.lhs} ← {operation.rhs} is repeated in the D{decoder} microprogram.",
+            ))
+            continue
+        seen.add(pair)
+        matched.append(operation)
+
+    for pair, timing in required_steps[decoder].items():
+        if pair not in seen:
+            line = min((item.line for item in qualified), default=1)
+            errors.append(Diagnostic(
+                line, 1, "MICROOP_PARTIAL_SEQUENCE",
+                f"D{decoder} ({mnemonic}) is incomplete: missing {pair[0]} ← {pair[1]} at T{timing}.",
+            ))
+
+    if decoder == 6:
+        if len(block.conditions) != expected_conditions:
+            line = min((item.line for item in qualified), default=1)
+            errors.append(Diagnostic(
+                line, 1, "MICROOP_PARTIAL_SEQUENCE",
+                "D6 ISZ requires exactly one IF DR = 0 THEN PC ← PC + 1 condition at T6.",
+            ))
+        else:
+            condition = block.conditions[0]
+            if (
+                condition.subject != "DR" or condition.value != 0
+                or condition.timing != 6
+                or (
+                    condition.qualifier is not None
+                    and (
+                        condition.qualifier.control_group != "memory"
+                        or condition.qualifier.decoder_index != 6
+                    )
+                )
+            ):
+                errors.append(Diagnostic(
+                    condition.line, 1, "MICROOP_DECODER_MISMATCH",
+                    "D6 ISZ requires IF DR = 0 THEN PC ← PC + 1 at T6, after DR is incremented.",
+                ))
+    elif block.conditions:
+        errors.append(Diagnostic(
+            block.conditions[0].line, 1, "MICROOP_DECODER_MISMATCH",
+            f"D{decoder} ({mnemonic}) does not use a conditional skip operation.",
+        ))
+
+    # A qualified fragment must terminate the instruction by clearing SC.
+    if not errors:
+        terminal_timing = max(required_steps[decoder].values())
+        if not any(
+            item.lhs == "SC" and item.rhs == "0" and item.timing == terminal_timing
+            for item in block.operations
+        ):
+            errors.append(Diagnostic(
+                min(item.line for item in matched), 1, "MICROOP_MISSING_TERMINATOR",
+                f"D{decoder} ({mnemonic}) must clear SC at the end of T{terminal_timing}.",
+            ))
+
+    # Every assignment in this standalone fragment must be part of the
+    # decoder's exact textbook template. This prevents silent extra effects.
+    if not errors:
+        for operation in block.operations:
+            if (operation.lhs, operation.rhs) not in expected[decoder]:
+                errors.append(Diagnostic(
+                    operation.line, 1, "MICROOP_DECODER_MISMATCH",
+                    f"Unexpected transfer {operation.lhs} ← {operation.rhs} in D{decoder} ({mnemonic}).",
+                ))
+    if errors:
+        return [], errors
+
+    instruction_line = min(item.line for item in matched if item.lhs != "SC")
+    return [Instruction(instruction_line, f"{mnemonic} X")], []
+
+
+def _validate_control_qualifiers(
+    block: ParsedBlock, instructions: list[Instruction]
+) -> list[Diagnostic]:
+    """Reject a recognized opcode whose D/I control group proves another class."""
+    qualified_items = [
+        item for item in (*block.operations, *block.conditions)
+        if item.qualifier is not None
+    ]
+    if not qualified_items:
+        return []
+    mnemonics = {item.assembly.split()[0] for item in instructions}
+    errors: list[Diagnostic] = []
+    for item in qualified_items:
+        qualifier = item.qualifier
+        group = qualifier.control_group
+        if group == "memory":
+            expected = _MEMORY_DECODER_MNEMONICS.get(qualifier.decoder_index)
+            if expected is None or (mnemonics and expected not in mnemonics):
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_DECODER_MISMATCH",
+                    f"D{qualifier.decoder_index} qualifies {expected or 'no memory instruction'}, but the RTL operations do not prove that opcode.",
+                ))
+        elif group == "register":
+            allowed = {"CLA", "CLE", "CMA", "CME", "CIR", "CIL", "INC",
+                       "SPA", "SNA", "SZA", "SZE", "HLT"}
+            if mnemonics and not mnemonics.issubset(allowed):
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
+                    "D7 I' T3 is the register-reference control group; an I/O or memory opcode is not valid here.",
+                ))
+        elif group == "io":
+            allowed = {"INP", "OUT", "SKI", "SKO", "ION", "IOF"}
+            if mnemonics and not mnemonics.issubset(allowed):
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
+                    "D7 I T3 is the input/output control group; a register-reference opcode is not valid here.",
+                ))
+        elif group == "indirect":
+            if not (
+                item.lhs == "AR" and item.rhs == "M[AR]" and item.timing == 3
+                and mnemonics and mnemonics.issubset(set(_MEMORY_DECODER_MNEMONICS.values()))
+            ):
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
+                    "D7' I T3 is only the indirect-address pointer-fetch cycle of a memory-reference instruction.",
+                ))
+        else:
+            errors.append(Diagnostic(
+                item.line, 1, "MICROOP_UNKNOWN_CONTROL_QUALIFIER",
+                f"Unsupported or incomplete Mano control qualifier '{qualifier.source}' before T{item.timing}.",
+            ))
+    return errors
+
+
 def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[Diagnostic]]:
     if block.diagnostics:
         return [], list(block.diagnostics)
+
+    # Decoder-qualified execution fragments are self-identifying: D0..D6
+    # determines the memory opcode even when fetch/decode text is omitted.
+    qualified_fragment = _qualified_memory_fragment(block)
+    if qualified_fragment is not None:
+        return qualified_fragment
 
     operations = list(block.operations)
     conditions = list(block.conditions)
@@ -1407,6 +1697,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         ))
         return [], diagnostics
 
+    diagnostics.extend(_validate_control_qualifiers(block, instructions))
     instructions.sort(key=lambda item: item.line)
     return instructions, diagnostics
 
