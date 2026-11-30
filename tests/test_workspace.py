@@ -1723,3 +1723,18 @@ E ← AC(15)
     assert workspace.output_state.property("state") == "warning"
     assert not workspace.export_button.isEnabled()
     assert "no exact" in workspace.statusBar().currentMessage().lower()
+
+
+def test_unexpected_engine_exception_becomes_a_visible_error_not_a_gui_crash(
+    workspace, monkeypatch
+):
+    def explode(_source):
+        raise RuntimeError("synthetic engine fault")
+
+    monkeypatch.setattr("ui.workspace.translate", explode)
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    assert not workspace.result.ok
+    assert workspace.output.toPlainText() == ""
+    assert not workspace.export_button.isEnabled()
+    assert workspace.result.diagnostics[0].code == "INTERNAL_TRANSLATION_ERROR"
