@@ -105,11 +105,12 @@ possible RTL program is convertible.
 ### Direct and indirect addressing
 
 For instruction-level memory templates, one nested memory reference denotes
-indirect addressing:
+indirect addressing for all seven memory-reference instructions:
 
     AC ← M[100]             -> LDA 100
     AC ← M[M[100]]          -> LDA 100 I
     AC ← AC + M[M[100]]     -> ADD 100 I
+    AC ← AC AND M[M[100]]   -> AND 100 I
     M[M[100]] ← AC          -> STA 100 I
     PC ← 100                -> BUN 100
     PC ← M[100]             -> BUN 100 I
@@ -134,8 +135,8 @@ instructions.
 
 | Instruction | Required execution pattern after address decode |
 |---|---|
-| AND | DR ← M[AR]; then AC ← AC AND DR |
-| ADD | DR ← M[AR]; then AC ← AC + DR; E ← Cout is accepted as the carry side effect |
+| AND | DR ← M[AR]; in a later microstep AC ← AC AND DR |
+| ADD | DR ← M[AR]; in a later microstep AC ← AC + DR and E ← Cout in that same ALU microstep are both required |
 | LDA | DR ← M[AR]; then AC ← DR |
 | STA | M[AR] ← AC |
 | BUN | PC ← AR |
@@ -192,6 +193,7 @@ from comments or instruction position.
 | MICROOP_UNKNOWN_REGISTER | Unknown destination register |
 | MICROOP_INVALID_SLICE | Bit index/range exceeds the width of its register |
 | MICROOP_INCOMPLETE_EXPRESSION | Missing RHS or expression ending in an operator |
+| MICROOP_UNSUPPORTED_OPERATOR | OR, XOR or another unsupported logical operator |
 | MICROOP_INVALID_CONDITION | Unsupported IF condition or branch action |
 | MICROOP_CONFLICTING_ASSIGNMENT | Different values assigned to one destination at the same T step |
 | MICRO_TIMING_ORDER | Timing labels move backwards within one instruction |
