@@ -249,3 +249,12 @@ must not export a partial or guessed program.
   outside the forward translator's scope.
 - The optional reverse converter is separate and has its own restrictions;
   reverse conversion does not make arbitrary RTL reversible.
+
+
+## Decoder-qualified Mano control functions
+
+The parser retains the complete control prefix on each parsed microoperation. It recognizes D0T4 through D6T6 memory-reference execution, D7 I' T3 register-reference execution, D7 I T3 input/output execution, and D7' I T3 indirect pointer fetch. A D0-D7 decode assignment is a separate decode marker and is never mistaken for an active decoder output.
+
+D0-D6 execution fragments can be translated without repeating the fetch cycle because the decoder output proves the opcode. The required T-step transfers, same-step parallel effects, and final SC ← 0 are still checked. Incomplete or mismatched decoder-qualified fragments produce diagnostics and cannot export partial Assembly.
+
+See `examples/textbook_decoder_qualified.rtl` and its expected Assembly fixture for the full 25-instruction matrix, including both direct and indirect memory paths.

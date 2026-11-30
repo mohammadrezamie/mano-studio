@@ -122,3 +122,10 @@ path is a separate component and does not broaden the forward RTL grammar.
 Indirect memory-reference instructions are emitted with the indirect marker immediately after the mnemonic: `LDA I 100`, `ADD I 100`, `BUN I 100`. The assembler and reverse translator also accept the historical trailing form (`LDA 100 I`) for backward compatibility, but newly generated Assembly always uses the prefix form.
 
 The semantic recognizer requires each effective-address stage to finish before the next stage consumes it. Fetch address load, indirect pointer dereference, memory read, ALU operation, write-back and branch must not be collapsed into a single microstep when Mano's simultaneous-transfer semantics would read an old register value. ISZ read/increment/write stages and BSA increment/branch stages are explicitly checked.
+
+
+## Decoder-qualified control functions
+
+Every timing-prefix match preserves its decoder index, decoder complement, I/R qualifier and qualifier complement, source spelling, timing number, source location and statement order in the parsed intermediate representation. Semantic groups are classified as memory (D0-D6), register-reference (D7 I'), input/output (D7 I), or indirect pointer fetch (D7' I T3). The decoded qualifier is validated against the recognized operation; it is never discarded after parsing.
+
+Decoder-qualified D0-D6 execution fragments are independently recognized using the exact Mano T4/T5/T6 templates. The recognizer requires ADD carry-out in T5, BSA's simultaneous store/increment at T4 followed by the PC transfer at T5, ISZ's read/increment/write ordering and zero skip at T6, and SC termination. Incomplete or decoder-mismatched fragments are rejected.
