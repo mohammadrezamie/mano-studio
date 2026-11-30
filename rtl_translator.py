@@ -1353,16 +1353,29 @@ def _looks_like_microprogram(text: str) -> bool:
 
 
 def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
-    """A block ends at a parsed SC ← 0 transfer, never at comment text."""
+    """End at SC ← 0, but keep following lines with the same explicit T label."""
     blocks: list[tuple[int, str]] = []
     current: list[str] = []
     start_line = 1
+    pending_end_timing: int | None = None
+
     for line_number, raw in enumerate(text.splitlines(), 1):
-        current.append(raw)
         visible = _remove_hash_comment(raw).strip()
         prefix = _TIMING_PREFIX.match(visible)
+        timing = int(prefix.group(1)) if prefix else None
         if prefix:
             visible = prefix.group(2).strip()
+
+        # An explicit repeated T label denotes the same parallel microstep,
+        # even when SC ← 0 appeared earlier on another physical source line.
+        if pending_end_timing is not None and timing != pending_end_timing:
+            if any(item.strip() for item in current):
+                blocks.append((start_line, "\n".join(current)))
+            current = []
+            start_line = line_number
+            pending_end_timing = None
+
+        current.append(raw)
         terminates = False
         for part, _group in _split_statements(visible):
             assignment = _ASSIGNMENT.match(part)
@@ -1372,11 +1385,16 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
             ):
                 terminates = True
                 break
+
         if terminates:
-            if any(item.strip() for item in current):
-                blocks.append((start_line, "\n".join(current)))
-            current = []
-            start_line = line_number + 1
+            if timing is not None:
+                pending_end_timing = timing
+            else:
+                if any(item.strip() for item in current):
+                    blocks.append((start_line, "\n".join(current)))
+                current = []
+                start_line = line_number + 1
+
     if any(item.strip() for item in current):
         blocks.append((start_line, "\n".join(current)))
     return blocks
