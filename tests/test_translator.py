@@ -56,3 +56,131 @@ def test_cli(tmp_path):
     assert subprocess.run(command, capture_output=True).returncode == 1
     assert output.read_text() == expected
     assert subprocess.run([sys.executable, str(script), str(source), "-o", str(source)], capture_output=True).returncode == 1
+
+
+def test_timed_microoperation_sequence_lowers_to_add_and_sta():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: DR ← M[AR]
+T4: AC ← AC + DR
+T5: M[AR] ← AC
+T6: SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X\nSTA X"
+    assert [item.line for item in result.instructions] == [5, 6]
+
+
+def test_untimed_microoperation_sequence_has_same_translation():
+    source = """AR <- PC
+IR = M [ AR ], PC = PC + 1
+AR ← IR ( 0 - 11 )
+DR ← M[AR]
+AC ← AC + DR
+M [ AR ] ← AC
+SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X\nSTA X"
+
+
+def test_timing_prefix_without_colon_and_textual_and_are_accepted():
+    source = """T0 AR = PC
+T1 IR = M[AR], PC = PC+1
+T2 AR = IR(0-11)
+T3 DR = M[AR]
+T4 AC = AC AND DR
+T5 M[AR] = AC
+T6 SC = 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "AND X\nSTA X"
+
+
+def test_indirect_microoperation_sequence_lowers_with_indirect_suffix():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11), I ← IR(15)
+T3: AR ← M[AR]
+T4: DR ← M[AR]
+T5: AC ← AC + DR
+T6: SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X I"
+
+
+def test_microoperation_isz_sequence():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: DR ← M[AR]
+T4: DR ← DR + 1
+T5: M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1
+T6: SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ISZ X"
+
+
+def test_microoperation_bsa_sequence():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: M[AR] ← PC, AR ← AR + 1
+T4: PC ← AR
+T5: SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "BSA X"
+
+
+def test_valid_microoperations_without_isa_equivalent_are_explained_not_misparsed():
+    source = """AC ← 0
+DR ← AC
+AC ← AC + DR
+AC ← AC AND DR
+PC ← PC + 1
+AR ← IR(0-11)
+E ← AC(15)
+"""
+    result = translate(source)
+    assert not result.ok
+    assert result.diagnostics
+    assert all(item.code == "MICROOP_NO_EQUIVALENT" for item in result.diagnostics)
+    assert not any(item.code == "UNSUPPORTED_RTL" for item in result.diagnostics)
+    assert any("no standalone Mano Basic Computer assembly instruction" in item.message
+               for item in result.diagnostics)
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+def test_microoperation_syntax_error_has_specific_diagnostic():
+    result = translate("T0: DR ← UNKNOWN_REGISTER")
+    assert not result.ok
+    assert result.diagnostics[0].code == "MICROOP_SYNTAX"
+
+
+def test_microoperation_timing_must_not_go_backwards():
+    result = translate("T2: AR ← PC\nT1: IR ← M[AR]")
+    assert not result.ok
+    assert result.diagnostics[0].code == "MICRO_TIMING_ORDER"
+
+
+def test_timed_instruction_level_shorthand_still_works():
+    result = translate("T0: AC ← AC + M[100]")
+    assert result.ok
+    assert result.assembly == "ADD 100"
+
+
+def test_single_instruction_level_cla_still_works_without_timing():
+    result = translate("AC ← 0")
+    assert result.ok
+    assert result.assembly == "CLA"
