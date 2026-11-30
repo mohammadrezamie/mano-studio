@@ -189,3 +189,16 @@ def test_internal_microoperations_get_specific_diagnostic(rtl):
     assert not result.ok
     assert result.diagnostics[0].code == "UNSUPPORTED_MICROOP"
     assert "not a standalone" in result.diagnostics[0].message
+
+
+@pytest.mark.parametrize("rtl,assembly", [
+    ("AC ← M[X]", "LDA X"),
+    ("AC ← AC + M[LOOP]", "ADD LOOP"),
+    ("M[VALUE] ← AC", "STA VALUE"),
+    ("PC ← START", "BUN START"),
+    ("M[COUNT] ← M[COUNT] + 1, IF M[COUNT] = 0 THEN PC ← PC + 1", "ISZ COUNT"),
+])
+def test_symbolic_rtl_operands(rtl, assembly):
+    result = translate(rtl)
+    assert result.ok
+    assert result.assembly == assembly
