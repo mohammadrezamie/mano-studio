@@ -727,3 +727,16 @@ def test_same_time_operations_after_SC_on_another_line_remain_one_instruction_bl
     assert not result.ok
     assert result.instructions == ()
     assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "E ← AC(0); AC ← shr AC; AC(15) ← E; SC ← 0",
+        "E ← AC(15); AC ← shl AC; AC(0) ← E; SC ← 0",
+    ],
+)
+def test_circular_shift_transfers_must_be_one_parallel_group(source):
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
