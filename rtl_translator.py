@@ -176,7 +176,7 @@ def _translate_instruction_level(text: str) -> TranslationResult:
 
 _SUBSCRIPT_TRANSLATION = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 _TIMING_PREFIX = re.compile(
-    r"^(?:(?:D\\s*[0-7]\\s*'?|R\\s*'?|I\\s*'?)\\s*)*T\\s*(\\d+)\\s*(?::\\s*|\\s+)",
+    r"^(?:(?:D\s*[0-7]\s*'?|R\s*'?|I\s*'?)\s*)*T\s*(\d+)\s*(?::\s*|\s+)",
     re.IGNORECASE,
 )
 
@@ -270,12 +270,12 @@ def _split_micro_statements(value: str) -> list[str]:
 def _looks_like_microoperation_program(text: str) -> bool:
     """Keep instruction-level RTL unchanged unless timing/internal transfers appear."""
     for raw in text.splitlines():
-        statement = re.split(r"[#;]", raw, maxsplit=1)[0]
-        if re.match(r"^\s*T\s*\d+\s*(?::|\s+)", statement, re.IGNORECASE):
+        statement = re.split(r"[#;]", raw, maxsplit=1)[0].translate(_SUBSCRIPT_TRANSLATION)
+        if _TIMING_PREFIX.match(statement.strip()):
             return True
-        if re.search(r"\b(?:DR|IR|TR|SC|FGI|FGO|IEN)\s*(?:←|<-|=)", statement, re.IGNORECASE):
+        if re.search(r"\b(?:DR|IR|TR|SC|FGI|FGO|IEN|I)\s*(?:←|<-|=)", statement, re.IGNORECASE):
             return True
-        if re.search(r"\bAR\s*(?:←|<-|=)\s*(?:PC|IR\s*[\[(])", statement, re.IGNORECASE):
+        if re.search(r"\bAR\s*(?:←|<-|=)\s*(?:PC|IR\s*[\[(]|M\s*\[\s*AR)", statement, re.IGNORECASE):
             return True
         if re.search(r"\bPC\s*(?:←|<-|=)\s*PC\s*\+\s*1", statement, re.IGNORECASE):
             return True
