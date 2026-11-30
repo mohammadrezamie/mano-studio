@@ -285,7 +285,7 @@ def _looks_like_microoperation_program(text: str) -> bool:
     return False
 
 
-def _translate_microoperation_program(text: str) -> TranslationResult:
+def _translate_microoperation_program(text: str, line_offset: int = 0) -> TranslationResult:
     """Parse timed or untimed Mano transfers and lower known sequences to ISA."""
     operations: list[MicroOperation] = []
     instructions: list[Instruction] = []
@@ -295,7 +295,7 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
     def error(line: int, code: str, message: str) -> None:
         diagnostics.append(Diagnostic(line, 1, code, message))
 
-    for line_number, raw in enumerate(text.splitlines(), 1):
+    for line_number, raw in enumerate(text.splitlines(), line_offset + 1):
         statement = re.split(r"[#;]", raw, maxsplit=1)[0].strip()
         if not statement:
             continue
@@ -318,7 +318,7 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
         candidate = re.sub(r"\bAND\b", "∧", statement, flags=re.IGNORECASE)
         direct = _translate_instruction_level(candidate)
         if direct.ok:
-            instructions.extend(direct.instructions)
+            instructions.extend(Instruction(line_number, item.assembly) for item in direct.instructions)
             continue
 
         for part in _split_micro_statements(statement):
@@ -326,7 +326,7 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
             part_candidate = re.sub(r"\bAND\b", "∧", part, flags=re.IGNORECASE)
             part_direct = _translate_instruction_level(part_candidate)
             if part_direct.ok:
-                instructions.extend(part_direct.instructions)
+                instructions.extend(Instruction(line_number, item.assembly) for item in part_direct.instructions)
                 continue
 
             # The ISZ zero test is a control condition, not an assignment.
@@ -499,7 +499,9 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
         if (op.lhs, op.rhs) in fetch_ops and has_fetch:
             handled.add(index)
             continue
-        if op.lhs == "DR" and op.rhs == "M[AR]":
+        if op.lhs == "DR" and (
+            op.rhs == "M[AR]" or re.fullmatch(r"M\[(?:0X)?[0-9A-F]+\]", op.rhs)
+        ):
             handled.add(index)
             continue
         if op.lhs == "M[AR]" and op.rhs == "AC":
@@ -531,11 +533,41 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
     return TranslationResult(tuple(sorted(instructions, key=lambda item: item.line)), ())
 
 
+def _split_microoperation_blocks(text: str) -> list[tuple[int, str]]:
+    """Split complete microprograms at SC reset so repeated T0..Tn cycles are valid."""
+    blocks: list[tuple[int, str]] = []
+    current: list[str] = []
+    start_line = 1
+    for line_number, raw in enumerate(text.splitlines(), 1):
+        current.append(raw)
+        statement = re.split(r"[#;]", raw, maxsplit=1)[0]
+        if re.search(r"\bSC\s*(?:←|<-|=)\s*0\b", statement, re.IGNORECASE):
+            if any(item.strip() for item in current):
+                blocks.append((start_line, "\n".join(current)))
+            current = []
+            start_line = line_number + 1
+    if any(item.strip() for item in current):
+        blocks.append((start_line, "\n".join(current)))
+    return blocks
+
+
 def translate(text: str) -> TranslationResult:
     """Translate instruction-level RTL or recognized timed/untimed microoperations."""
-    if _looks_like_microoperation_program(text):
+    if not _looks_like_microoperation_program(text):
+        return _translate_instruction_level(text)
+    blocks = _split_microoperation_blocks(text)
+    if len(blocks) <= 1:
         return _translate_microoperation_program(text)
-    return _translate_instruction_level(text)
+    instructions: list[Instruction] = []
+    diagnostics: list[Diagnostic] = []
+    for line_offset, block in blocks:
+        result = _translate_microoperation_program(block, line_offset=line_offset - 1)
+        instructions.extend(result.instructions)
+        diagnostics.extend(result.diagnostics)
+    return TranslationResult(
+        tuple(sorted(instructions, key=lambda item: item.line)),
+        tuple(diagnostics),
+    )
 
 
 
