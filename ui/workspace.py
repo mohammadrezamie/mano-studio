@@ -31,7 +31,7 @@ class CodeHighlighter(QSyntaxHighlighter):
     theme = "dark"
 
     def highlightBlock(self, text):
-        for pattern, color in [(r"\b(?:AC|PC|AR|DR|IR|TR|E|INPR|OUTR|IEN|FGI|FGO|S|M|IF|THEN|AND|ADD|LDA|STA|BUN|BSA|ISZ|CLA|CLE|CMA|CME|CIR|CIL|INC|SPA|SNA|SZA|SZE|HLT|INP|OUT|SKI|SKO|ION|IOF)\b", SYNTAX[self.theme][0]),
+        for pattern, color in [(r"\b(?:AC|PC|AR|DR|IR|TR|E|SC|INPR|OUTR|IEN|FGI|FGO|S|M|IF|THEN|AND|ADD|LDA|STA|BUN|BSA|ISZ|CLA|CLE|CMA|CME|CIR|CIL|INC|SPA|SNA|SZA|SZE|HLT|INP|OUT|SKI|SKO|ION|IOF)\b", SYNTAX[self.theme][0]),
                                (r"←|<-|=|∧|¬|\+", SYNTAX[self.theme][1]),
                                (r"[#;].*$", SYNTAX[self.theme][2])]:
             fmt = QTextCharFormat()
@@ -576,6 +576,8 @@ class Workspace(QMainWindow):
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
+            if error.code.startswith("MICROOP") or error.code == "MICRO_TIMING_ORDER":
+                help_text = error.message + "\n" + help_text
             for column, value in enumerate((error.line, error.column, error.code, help_text)):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))
