@@ -1,7 +1,7 @@
 name: Tests
 on:
   push:
-    branches: [main]
+    branches: [main, develop/next-beta]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -46,7 +46,10 @@ jobs:
           "QT_QPA_FONTDIR=$fonts" >> $env:GITHUB_ENV
       - name: Reject missing Latin, Persian and technical glyphs
         run: python render_preflight.py
-      - run: python -m pytest -q --durations=25
+      - name: Run targeted Mano RTL engine tests
+        run: python -m pytest -q tests/test_rtl_engine_audit.py tests/test_decoder_qualified_microoperations.py
+      - name: Run complete repository regression suite
+        run: python -m pytest -q --durations=25
       - name: Capture actual desktop previews
         run: python capture_workspace.py
       - uses: actions/upload-artifact@v4

@@ -2,7 +2,7 @@ name: Windows development installer
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, develop/next-beta]
     types: [opened, synchronize, reopened]
     paths-ignore:
       - 'docs/**'
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   installer:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/first-beta-candidate' || github.head_ref == 'release/beta-integrated'))
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/first-beta-candidate' || github.head_ref == 'release/beta-integrated' || github.head_ref == 'fix/beta-mano-decoder-qualifiers'))
     runs-on: windows-latest
     timeout-minutes: 120
     env:
