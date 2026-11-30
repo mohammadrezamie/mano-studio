@@ -132,7 +132,7 @@ RULES = tuple(
 )
 
 # 6. Timing labels and microprogram recognition / برچسب زمان و ریزبرنامه
-TIMING_LABEL = re.compile(r"^\\s*T\\s*([0-9]+)\\s*:\\s*(.*)$", re.IGNORECASE)
+TIMING_LABEL = re.compile(r"^\s*T\s*([0-9]+)\s*:\s*(.*)$", re.IGNORECASE)
 
 
 def _clean_micro_line(raw: str) -> str:
@@ -144,7 +144,7 @@ def _clean_micro_line(raw: str) -> str:
 
 def _recognized_add_store(lines):
     """Recognize the documented fetch + ADD + STA microoperation sequence."""
-    normalized = [re.sub(r"\\s+", "", _clean_micro_line(line)).upper()
+    normalized = [re.sub(r"\s+", "", _clean_micro_line(line)).upper()
                   for line in lines if _clean_micro_line(line)]
     aliases = {
         "AR←PC": "AR<-PC", "AR=PC": "AR<-PC",
