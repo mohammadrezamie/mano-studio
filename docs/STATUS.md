@@ -1,3 +1,7 @@
+# RTL audit integration candidate — 2026-11-30
+
+Refs #138. Selective standalone RTL engine, fixtures and regression backport from main 081b6c9f; root-module adapters retain legacy indirect input and accept canonical prefix I. Existing product and packaging preserved. Existing specialized CI jobs skipped the initial PR head; dedicated read-only Windows/Ubuntu full regression added. Exact branch results, packaging, localization review and release acceptance remain pending. No public release or merge claimed.
+
 # Stable maintenance — native HTTPS backport (2026-11-29)
 
 Backport the frozen Windows WinHTTP metadata/download transport and six offline contract tests from Beta PR #125, preserving version 1.0.1, explicit consent, validation, integrity and the no-overwrite contract. Source files before the backport were identical to the Beta baseline apart from the channel/version. Frozen Stable 1.0.0 and academic converter unchanged. Maintenance CI must independently pass; not a public release approval.
