@@ -21,3 +21,38 @@ def test_case_comments_and_line_error():
     assert result.ok and translate(result.rtl).assembly=="LDA 00A I\nHLT"
     result=reverse_translate("CLA\n\nBUN FFFF")
     assert not result.ok and result.errors[0].line==3
+
+
+def test_reverse_cli_file_roundtrip_and_invalid_output_preservation(tmp_path):
+    import subprocess
+    import sys
+
+    source = tmp_path / "program.asm"
+    rtl = tmp_path / "program.rtl"
+    source.write_text("LDA 000\nADD ABC I\nSTA FFF\nCLA\nHLT\n", encoding="utf-8-sig")
+    command = [sys.executable, "-m", "mano.translation.asm_to_rtl", str(source), "-o", str(rtl)]
+    completed = subprocess.run(command, capture_output=True, text=True)
+    assert completed.returncode == 0, completed.stderr
+    generated = rtl.read_text(encoding="utf-8")
+    forward = translate(generated)
+    assert forward.ok
+    assert forward.assembly == "LDA 000\nADD ABC I\nSTA FFF\nCLA\nHLT"
+
+    source.write_text("CLA\nLDA 1000\nHLT\n", encoding="utf-8")
+    completed = subprocess.run(command, capture_output=True, text=True)
+    assert completed.returncode == 1
+    assert rtl.read_text(encoding="utf-8") == generated
+
+
+def test_reverse_cli_rejects_same_input_and_output(tmp_path):
+    import subprocess
+    import sys
+
+    source = tmp_path / "same.asm"
+    source.write_text("CLA\n", encoding="utf-8")
+    completed = subprocess.run(
+        [sys.executable, "-m", "mano.translation.asm_to_rtl", str(source), "-o", str(source)],
+        capture_output=True, text=True,
+    )
+    assert completed.returncode == 1
+    assert source.read_text(encoding="utf-8") == "CLA\n"
