@@ -56,7 +56,9 @@ eval. A syntactically valid operation is not automatically an instruction.
 - The I bit alone does not imply indirect addressing; the actual pointer fetch
   AR ← M[AR] is required.
 - ADD recognizes AC ← AC + DR only after the corresponding memory read and
-  accounts for E ← Cout.
+  requires E ← Cout in the same microstep, independent of source ordering.
+  A same-step DR read and consume is rejected because parallel RTL would use
+  the previous DR value.
 - ISZ tests the incremented DR value, not the original memory value.
 - BSA stores the old PC at the old effective address, increments AR in that
   microstep, then branches using the incremented AR.
