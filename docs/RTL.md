@@ -69,7 +69,10 @@ microstep.
 - Repeated labels are allowed for separate transfers in the same microstep.
   Conflicting writes to the same destination at the same T value are errors.
 - SC ← 0 terminates the current microprogram block. The next block is a new
-  instruction and may restart at T0.
+  instruction and may restart at T0. If the reset carries an explicit T label,
+  additional physical lines with that same T label remain in the same block and
+  microstep; the next different T label starts the following block. For untimed
+  RTL, the reset closes the block at the end of its source line.
 - A timing label with no following transfer is incomplete.
 - T labels are timing metadata, not Assembly symbols or instruction labels.
 
