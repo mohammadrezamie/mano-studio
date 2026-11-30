@@ -82,3 +82,8 @@ Reverse conversion is canonical: it accepts named instructions, literal hexadeci
 The test suite checks all 25 mnemonics, direct and indirect forms for all seven memory-reference instructions, address boundaries 000/001/ABC/FFF, mixed multi-instruction programs, comments, malformed input, and forward → reverse → forward equivalence. This proves round-trip correctness for the documented canonical subset, not arbitrary assembly dialects or arbitrary hardware microcode.
 
 Timing labels \`T0:\`, \`T1:\` ... are optional metadata. The recognized seven-step fetch + ADD + store microprogram is converted as a complete known pattern. Arbitrary internal transfers such as \`DR ← AC\`, \`PC ← PC + 1\`, \`AR ← IR(0-11)\` and \`E ← AC(15)\` are not independent Mano Basic Computer instructions. If no complete instruction pattern matches, they must be reported as unsupported; never guess a mnemonic.
+
+
+### Internal microoperation diagnostics
+
+A standalone register-transfer statement such as \`DR ← AC\`, \`AC ← AC + DR\`, \`AC ← AC AND DR\`, \`PC ← PC + 1\`, \`AR ← IR(0-11)\` or \`E ← AC(15)\` is classified as \`UNSUPPORTED_MICROOP\`, not as malformed syntax. These are datapath/control steps, not independent Basic Computer ISA instructions. The translator must see a complete known sequence or a canonical instruction-level expression before it can emit assembly.
