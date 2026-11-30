@@ -63,14 +63,14 @@ Multiple transfers on one timing step may be separated by commas, for example
 
 The sequence recognizer currently lowers complete, unambiguous patterns:
 - Fetch/decode transfers (`AR ← PC`, `IR ← M[AR]`, `PC ← PC + 1`,
-  `AR ← IR(0-11)`) are treated as control plumbing, not emitted as opcodes.
-- `DR ← M[AR]` followed by `AC ← AC + DR` becomes `ADD X`.
+  `D0...D7 ← Decode IR(12-14)`, `AR ← IR(0-11)`, `I ← IR(15)`) are treated as control plumbing, not emitted as opcodes.
+- `DR ← M[AR]` followed by `AC ← AC + DR` becomes `ADD X`; the accompanying `E ← Cout` and `SC ← 0` control transfers are recognized.
 - The same memory read followed by `AC ← AC AND DR` becomes `AND X`.
 - The same memory read followed by `AC ← DR` becomes `LDA X`.
 - `M[AR] ← AC` becomes `STA X`; combined with the preceding ADD pattern,
   the example sequence emits `ADD X` then `STA X`.
 - Recognized complete BSA and ISZ microoperation patterns emit `BSA X` and `ISZ X`.
-- `I ← IR(15)` / indirect address fetch is preserved as the `I` operand suffix.
+- `I ← IR(15)` loads the mode bit but does not by itself imply indirect addressing; only the actual pointer fetch `AR ← M[AR]` adds the `I` operand suffix.
 
 `X` is a symbolic effective-address placeholder when the source only provides
 `IR(0-11)` / `AR` and contains no literal address. Define `X` in the consuming
