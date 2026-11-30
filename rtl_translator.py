@@ -1773,7 +1773,7 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
         prefix = _TIMING_PREFIX.match(visible)
         timing = _timing_value(prefix) if prefix else None
         if prefix:
-            visible = prefix.group(2).strip()
+            visible = prefix.group("body").strip()
 
         # A blank line after SC ← 0 separates adjacent instruction blocks.
         # Without the blank line, another physical line with the same T label
