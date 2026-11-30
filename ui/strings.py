@@ -88,6 +88,9 @@ HELP = {
     "INTERNAL_TRANSLATION_ERROR": (
         "An unexpected internal conversion error occurred. No output was generated or exported; retry or report this diagnostic.",
         "خطای داخلی پیش‌بینی‌نشده هنگام تبدیل رخ داد. هیچ خروجی‌ای تولید یا صادر نشد؛ دوباره تلاش کنید یا این خطا را گزارش دهید."),
+    "MICROOP_AMBIGUOUS_SEQUENCE": (
+        "One SC-terminated microprogram block matches multiple independent instructions. Separate the instructions into their own blocks.",
+        "یک بلوک ریزبرنامه به چند دستور مستقل شباهت دارد. هر دستور را در بلوک جداگانه قرار دهید."),
 }
 NAMES = dict(zip(
     "AND ADD LDA STA BUN BSA ISZ CLA CLE CMA CME CIR CIL INC SPA SNA SZA SZE HLT INP OUT SKI SKO ION IOF".split(),
