@@ -3,6 +3,6 @@ AR ← PC
 IR ← M[AR], PC ← PC + 1
 AR ← IR(0-11)
 DR ← M[AR]
-AC ← AC + DR
+AC ← AC + DR, E ← Cout
 M[AR] ← AC
 SC ← 0

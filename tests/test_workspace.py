@@ -1699,7 +1699,7 @@ def test_timed_microoperations_and_semantic_warning_state(workspace):
 T1: IR ← M[AR], PC ← PC + 1
 T2: AR ← IR(0-11)
 T3: DR ← M[AR]
-T4: AC ← AC + DR
+T4: AC ← AC + DR, E ← Cout
 T5: M[AR] ← AC
 T6: SC ← 0
 """

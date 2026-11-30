@@ -27,3 +27,20 @@ New branch quality/beta-visual-review starts from verified main. Removed the ite
 
 ## Real Windows artifact review — blocking typography defect
 Downloaded Windows artifact 14978228331 from verified main run 45511520586 (143 entries). Inspected actual en-dark-editor.png and fa-dark-route-logic-cache.png at native dimensions: all text is rendered as missing-glyph boxes, including English, Persian, digits and code. Therefore prior successful CI and screenshot upload do NOT establish visual readability. This is an offscreen capture defect observed on Windows; installed native UI has not been checked, so do not claim it is affected or fixed. Qt source shows Windows offscreen uses QFreeTypeFontDatabase and scans fontDir; QT_QPA_FONTDIR overrides it. References: https://codebrowser.dev/qt6/qtbase/src/plugins/platforms/offscreen/qoffscreenintegration.cpp.html ; https://codebrowser.dev/qt6/qtbase/src/gui/text/freetype/qfreetypefontdatabase.cpp.html ; https://codebrowser.dev/qt6/qtbase/src/gui/text/qplatformfontdatabase.cpp.html . Set Windows offscreen CI font directory to installed %WINDIR%/Fonts before QApplication; Linux CI explicitly installs Noto/DejaVu system fonts. Developer-only preflight validates actual shaped glyph runs for Latin, Persian and RTL/ASM operators with UI/monospace fonts, rejects glyph zero and empty runs, records font-preflight.json before capture. Added regression. No font redistribution, new runtime dependency, translator or native startup change. New exact-head verification and inspection of regenerated PNGs required before any visual gate is closed. Main remains untouched; PR #14 only.
+
+
+## 2026-11-30 RTL engine audit build — verified Windows x64 candidate
+
+PR #135 contains the standalone RTL compiler repairs, the comprehensive acceptance suite and the syntax/error reference. Final exact-head test workflow 46339209311 on commit `ee31b375aefbfd1f11c4a3ae3beb76832abea575` passed on both Ubuntu and Windows: 1,406 passed, 0 failed, 0 skipped per OS; desktop preview capture succeeded in both jobs.
+
+Windows development package workflow 46339200254 on the same commit passed its own 1,406-test regression, built the portable candidate and Setup installer, ran the portable smoke test, installed the generated Setup, ran the installed smoke test and uninstalled the application. Both smoke reports contain `PASS`; uninstall verified the executable was removed.
+
+- Setup: `ManoStudio-Setup-v0.3.0-dev.1-x64.exe`
+- Setup SHA-256: `02df3c64dcca48ccddac25ba204427a9b7cb6d362574434828c51f5de09baca2`
+- Portable: `ManoStudio-v0.3.0-dev.1-Windows-x64.zip`
+- Portable SHA-256: `555edb370e7f2ff9f0b86d1a21a1556b940c8a1ed8fa35566fd59277aa645050`
+- Setup artifact: https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341570886
+- Portable artifact: https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341114329
+- Smoke reports: https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341351768
+
+The workflow artifacts have 14-day retention. These are unsigned development candidates, not public Releases or Stable builds. No 32-bit, macOS or Linux installer was produced. See [RTL_ENGINE_AUDIT.md](RTL_ENGINE_AUDIT.md) for the detailed root-cause report, test matrix, language aliases and limitations.

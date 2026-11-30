@@ -1,0 +1,439 @@
+"""Comprehensive acceptance tests for the standalone Mano RTL compiler.
+
+These expectations are literal and independent of the GUI instruction catalog.
+"""
+from __future__ import annotations
+
+import itertools
+from pathlib import Path
+
+import pytest
+
+from rtl_translator import translate
+
+
+FETCH = (
+    "AR ← PC",
+    "IR ← M[AR], PC ← PC + 1",
+    "D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+)
+
+
+def _label(step: int, timed: bool) -> str:
+    return f"T{step}: " if timed else ""
+
+
+def _memory_program(kind: str, indirect: bool, timed: bool) -> str:
+    lines = [
+        _label(0, timed) + FETCH[0],
+        _label(1, timed) + FETCH[1],
+        _label(2, timed) + FETCH[2],
+    ]
+    if indirect:
+        lines.append(_label(3, timed) + "AR ← M[AR]")
+
+    if kind == "AND":
+        lines += [
+            _label(4, timed) + "DR ← M[AR]",
+            _label(5, timed) + "AC ← AC AND DR, SC ← 0",
+        ]
+    elif kind == "ADD":
+        lines += [
+            _label(4, timed) + "DR ← M[AR]",
+            _label(5, timed) + "AC ← AC + DR, E ← Cout, SC ← 0",
+        ]
+    elif kind == "LDA":
+        lines += [
+            _label(4, timed) + "DR ← M[AR]",
+            _label(5, timed) + "AC ← DR, SC ← 0",
+        ]
+    elif kind == "STA":
+        lines.append(_label(4, timed) + "M[AR] ← AC, SC ← 0")
+    elif kind == "BUN":
+        lines.append(_label(4, timed) + "PC ← AR, SC ← 0")
+    elif kind == "BSA":
+        lines += [
+            _label(4, timed) + "M[AR] ← PC, AR ← AR + 1",
+            _label(5, timed) + "PC ← AR, SC ← 0",
+        ]
+    elif kind == "ISZ":
+        lines += [
+            _label(4, timed) + "DR ← M[AR]",
+            _label(5, timed) + "DR ← DR + 1",
+            _label(6, timed) + "M[AR] ← DR, if (DR = 0) then PC ← PC + 1, SC ← 0",
+        ]
+    else:
+        raise AssertionError(kind)
+    return "\n".join(lines)
+
+
+MEMORY_CASES = [
+    pytest.param("AND", False, "AND X", id="TEST-001-direct-AND"),
+    pytest.param("ADD", False, "ADD X", id="TEST-002-direct-ADD"),
+    pytest.param("LDA", False, "LDA X", id="TEST-003-direct-LDA"),
+    pytest.param("STA", False, "STA X", id="TEST-004-direct-STA"),
+    pytest.param("BUN", False, "BUN X", id="TEST-005-direct-BUN"),
+    pytest.param("BSA", False, "BSA X", id="TEST-006-direct-BSA"),
+    pytest.param("ISZ", False, "ISZ X", id="TEST-007-direct-ISZ"),
+    pytest.param("AND", True, "AND X I", id="TEST-001B-indirect-AND"),
+    pytest.param("LDA", True, "LDA X I", id="TEST-008-indirect-LDA"),
+    pytest.param("ADD", True, "ADD X I", id="TEST-009-indirect-ADD"),
+    pytest.param("STA", True, "STA X I", id="TEST-010-indirect-STA"),
+    pytest.param("BUN", True, "BUN X I", id="TEST-011-indirect-BUN"),
+    pytest.param("BSA", True, "BSA X I", id="TEST-012-indirect-BSA"),
+    pytest.param("ISZ", True, "ISZ X I", id="TEST-013-indirect-ISZ"),
+]
+
+
+@pytest.mark.parametrize("kind,indirect,expected", MEMORY_CASES)
+@pytest.mark.parametrize("timed", [True, False], ids=["T-labeled", "untimed"])
+def test_mano_memory_reference_microprograms(kind, indirect, expected, timed):
+    result = translate(_memory_program(kind, indirect, timed))
+    assert result.ok, result.diagnostics
+    assert result.assembly == expected
+
+
+REGISTER_CASES = [
+    pytest.param("AC ← 0, SC ← 0", "CLA", id="TEST-014-CLA"),
+    pytest.param("E ← 0, SC ← 0", "CLE", id="TEST-015-CLE"),
+    pytest.param("AC ← AC', SC ← 0", "CMA", id="TEST-016-CMA"),
+    pytest.param("E ← E', SC ← 0", "CME", id="TEST-017-CME"),
+    pytest.param("E ← AC(0), AC ← shr AC, AC(15) ← E, SC ← 0", "CIR", id="TEST-018-CIR"),
+    pytest.param("E ← AC(15), AC ← shl AC, AC(0) ← E, SC ← 0", "CIL", id="TEST-019-CIL"),
+    pytest.param("AC ← AC + 1, SC ← 0", "INC", id="TEST-020-INC"),
+    pytest.param("if (AC(15) = 0) then PC ← PC + 1, SC ← 0", "SPA", id="TEST-021-SPA"),
+    pytest.param("if (AC(15) = 1) then PC ← PC + 1, SC ← 0", "SNA", id="TEST-022-SNA"),
+    pytest.param("if (AC = 0) then PC ← PC + 1, SC ← 0", "SZA", id="TEST-023-SZA"),
+    pytest.param("if (E = 0) then PC ← PC + 1, SC ← 0", "SZE", id="TEST-024-SZE"),
+    pytest.param("S ← 0, SC ← 0", "HLT", id="TEST-025-HLT"),
+]
+
+
+def _register_program(operation: str, timed: bool) -> str:
+    return "\n".join(
+        [
+            _label(0, timed) + FETCH[0],
+            _label(1, timed) + FETCH[1],
+            _label(2, timed) + FETCH[2],
+            _label(3, timed) + operation,
+        ]
+    )
+
+
+@pytest.mark.parametrize("operation,expected", REGISTER_CASES)
+@pytest.mark.parametrize("timed", [True, False], ids=["T-labeled", "untimed"])
+def test_mano_register_reference_microprograms(operation, expected, timed):
+    result = translate(_register_program(operation, timed))
+    assert result.ok, result.diagnostics
+    assert result.assembly == expected
+
+
+IO_CASES = [
+    pytest.param("AC(0-7) ← INPR, FGI ← 0, SC ← 0", "INP", id="TEST-026-INP"),
+    pytest.param("OUTR ← AC(0-7), FGO ← 0, SC ← 0", "OUT", id="TEST-027-OUT"),
+    pytest.param("if (FGI = 1) then PC ← PC + 1, SC ← 0", "SKI", id="TEST-028-SKI"),
+    pytest.param("if (FGO = 1) then PC ← PC + 1, SC ← 0", "SKO", id="TEST-029-SKO"),
+    pytest.param("IEN ← 1, SC ← 0", "ION", id="TEST-030-ION"),
+    pytest.param("IEN ← 0, SC ← 0", "IOF", id="TEST-031-IOF"),
+]
+
+
+@pytest.mark.parametrize("operation,expected", IO_CASES)
+@pytest.mark.parametrize("timed", [True, False], ids=["T-labeled", "untimed"])
+def test_mano_input_output_microprograms(operation, expected, timed):
+    result = translate(_register_program(operation, timed))
+    assert result.ok, result.diagnostics
+    assert result.assembly == expected
+
+
+@pytest.mark.parametrize("timed", [True, False], ids=["T-labeled", "untimed"])
+def test_multiline_program_keeps_three_instruction_boundaries(timed):
+    blocks = []
+    for kind, execution in [
+        ("LDA", ["DR ← M[AR]", "AC ← DR, SC ← 0"]),
+        ("ADD", ["DR ← M[AR]", "AC ← AC + DR, E ← Cout, SC ← 0"]),
+        ("STA", ["M[AR] ← AC, SC ← 0"]),
+    ]:
+        block = [
+            _label(0, timed) + FETCH[0],
+            _label(1, timed) + FETCH[1],
+            _label(2, timed) + FETCH[2],
+        ]
+        block.extend(_label(4 + i, timed) + item for i, item in enumerate(execution))
+        blocks.append("\n".join(block))
+    result = translate("\n".join(blocks))
+    assert result.ok, result.diagnostics
+    # IR(0-11) carries no distinct symbol in the supplied source. X is the
+    # documented placeholder; inventing Y and Z from instruction order is invalid.
+    assert result.assembly == "LDA X\nADD X\nSTA X"
+
+
+@pytest.mark.parametrize("timed", [True, False], ids=["T-labeled", "untimed"])
+def test_multiline_register_sequence_is_not_merged(timed):
+    first = _register_program("AC ← 0, SC ← 0", timed)
+    second = _register_program("AC ← AC + 1, SC ← 0", timed)
+    result = translate(first + "\n" + second)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "CLA\nINC"
+
+
+def test_TEST_033_accepts_decode_ir_shorthand_and_preserves_order():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: Decode IR
+T3: AC ← 0, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: Decode IR
+T3: AC ← AC + 1, SC ← 0
+"""
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "CLA\nINC"
+
+
+def test_TEST_034_reverse_reference_fixture_round_trips_numeric_operands():
+    from mano.translation.asm_to_rtl import reverse_translate
+
+    assembly = "LDA 100\nADD 101\nCMA\nINC\nSTA 102\nHLT\n"
+    reverse = reverse_translate(assembly)
+    assert reverse.ok, reverse.diagnostics
+    forward = translate(reverse.rtl)
+    assert forward.ok, forward.diagnostics
+    assert forward.assembly.splitlines() == assembly.strip().splitlines()
+
+
+CLA_FORMATS = [
+    pytest.param("AC ← 0", id="01-spaced-unicode-arrow"),
+    pytest.param("AC←0", id="02-no-spaces"),
+    pytest.param("AC    ←    0", id="03-many-spaces"),
+    pytest.param("AC\t←\t0", id="04-tabs"),
+    pytest.param("T3: AC ← 0", id="05-t-label"),
+    pytest.param("T 3 : AC ← 0", id="06-spaced-label"),
+    pytest.param("T3 :AC←0", id="07-spaced-colon"),
+    pytest.param("T3:AC    ←0", id="08-mixed-spacing"),
+    pytest.param("t3: ac <- 0", id="09-lowercase-ascii-arrow"),
+    pytest.param("T3: AC := 0", id="10-colon-equals"),
+    pytest.param("T3: AC <= 0", id="11-less-equals-alias"),
+    pytest.param("T3 : AC    ←    0  , SC ← 0", id="12-spaced-parallel-control"),
+    pytest.param("T3: AC ← 0\nT3: SC ← 0", id="13-duplicate-time-step"),
+    pytest.param("AC ← 0 ; SC ← 0", id="14-semicolon-separator"),
+    pytest.param("AC ← 0    ,    SC ← 0", id="15-spaced-comma"),
+]
+
+
+@pytest.mark.parametrize("source", CLA_FORMATS)
+def test_CLA_formatting_aliases_and_separators(source):
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "CLA"
+
+
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        ("AC ← AC + 1", "INC"),
+        ("AC←AC+1", "INC"),
+        ("AC    ←    AC    +    1", "INC"),
+        ("AC\t←\tAC\t+\t1", "INC"),
+        ("ac <- ac + 1", "INC"),
+        ("AC := AC + 1", "INC"),
+        ("AC <= AC + 1", "INC"),
+        ("AC ← AC'", "CMA"),
+        ("AC ← AC′", "CMA"),
+        ("E ← 0", "CLE"),
+        ("E←0", "CLE"),
+        ("E := 0", "CLE"),
+    ],
+)
+def test_instruction_shorthand_spacing_and_alias_matrix(source, expected):
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == expected
+
+
+@pytest.mark.parametrize("source", ["AC => 0", "AC -> 0", "AC ⟵ 0", 'AC ← AC"'])
+def test_unsupported_arrow_and_quotation_forms_are_rejected(source):
+    result = translate(source)
+    assert not result.ok
+    assert result.diagnostics
+
+
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        ("AC ← M[100]", "LDA 100"),
+        ("AC←M [ 100 ]", "LDA 100"),
+        ("AC ← M [ M [ 100 ] ]", "LDA 100 I"),
+        ("AC ← AC AND M[100]", "AND 100"),
+        ("AC ← AC AND M[M[100]]", "AND 100 I"),
+        ("AC ← AC ∧ M[M[100]]", "AND 100 I"),
+        ("AC ← AC ∧ M[100]", "AND 100"),
+        ("AC ← AC & M[100]", "AND 100"),
+        ("PC ← M [ 100 ]", "BUN 100 I"),
+    ],
+)
+def test_memory_symbol_and_operator_spacing(source, expected):
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == expected
+
+
+@pytest.mark.parametrize("line_ending", ["\n", "\r\n"])
+def test_line_endings_blank_lines_and_trailing_whitespace(line_ending):
+    source = line_ending.join(
+        [
+            "  AC ← M [ 100 ]   ",
+            "",
+            "\tAC ← AC + M [ 101 ]\t",
+            "  M [ 102 ] ← AC  ",
+            "S ← 0",
+            "",
+        ]
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "LDA 100\nADD 101\nSTA 102\nHLT"
+
+
+def test_deterministic_whitespace_fuzz_for_CLA():
+    spaces = ["", " ", "  ", "\t"]
+    arrows = ["←", "<-", ":=", "<=", "="]
+    cases = (
+        f"{left}AC{middle}{arrow}{right}0{tail}"
+        for left, middle, arrow, right, tail in itertools.product(
+            spaces, spaces, arrows, spaces, spaces
+        )
+    )
+    for source in cases:
+        result = translate(source)
+        assert result.ok, (source, result.diagnostics)
+        assert result.assembly == "CLA"
+
+
+@pytest.mark.parametrize(
+    "source,code",
+    [
+        ("AC ← UNKNOWN", "MICROOP_SYNTAX"),
+        ("AC ← AC +", "MICROOP_INCOMPLETE_EXPRESSION"),
+        ("AR ← IR(0-20)", "MICROOP_INVALID_SLICE"),
+        ("XYZ ← PC", "MICROOP_UNKNOWN_REGISTER"),
+        ("AC ← AC OR DR", "MICROOP_UNSUPPORTED_OPERATOR"),
+        ("DR ←", "MICROOP_INCOMPLETE_EXPRESSION"),
+        ("M[AR] ←", "MICROOP_INCOMPLETE_EXPRESSION"),
+        ("if AC then PC ← PC + 1", "MICROOP_INVALID_CONDITION"),
+        ("T3:", "MICROOP_INCOMPLETE_STEP"),
+    ],
+)
+def test_invalid_and_incomplete_rtl_has_specific_diagnostics(source, code):
+    result = translate(source)
+    assert not result.ok
+    assert any(item.code == code for item in result.diagnostics), result.diagnostics
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "AR ← PC",
+        "PC ← PC + 1",
+        "AR ← IR(0-11)",
+        "DR ← M[AR]",
+        "AC ← AC + DR",
+        "AC ← AC AND DR",
+        "M[AR] ← AC",
+    ],
+)
+def test_isolated_microoperations_do_not_become_fabricated_assembly(source):
+    result = translate(source)
+    assert not result.ok
+    assert result.diagnostics
+    assert not result.instructions or result.assembly == ""
+
+
+def test_isolated_AC_clear_inside_incomplete_microprogram_is_not_assumed_to_be_CLA():
+    source = """AC ← 0
+DR ← AC
+AC ← AC + DR
+AC ← AC AND DR
+PC ← PC + 1
+AR ← IR(0-11)
+E ← AC(15)
+"""
+    result = translate(source)
+    assert not result.ok
+    assert any(item.code in {"MICROOP_PARTIAL_SEQUENCE", "MICROOP_NO_EQUIVALENT"} for item in result.diagnostics)
+
+
+def test_out_of_order_timing_is_reported_but_gaps_are_allowed():
+    valid = translate("T0: AR ← PC\nT2: IR ← M[AR]\nT10: PC ← PC + 1")
+    assert not valid.ok  # Partial fetch/control sequence, not a syntax failure.
+    assert all(item.code != "MICRO_TIMING_ORDER" for item in valid.diagnostics)
+
+    invalid = translate("T2: AR ← PC\nT1: IR ← M[AR]")
+    assert not invalid.ok
+    assert any(item.code == "MICRO_TIMING_ORDER" for item in invalid.diagnostics)
+
+
+def test_decoder_group_variants_and_spaces_are_accepted():
+    variants = [
+        "D0-D7 ← Decode IR(12-14)",
+        "D0...D7 ← Decode IR(12-14)",
+        "D0, ..., D7 ← Decode IR(12-14)",
+        "D₀, ..., D₇ ← Decode IR(12–14)",
+    ]
+    for decoder in variants:
+        source = "\n".join(
+            [
+                "T0: AR ← PC",
+                "T1: IR ← M[AR], PC ← PC + 1",
+                f"T2: {decoder}, AR ← IR ( 0 - 11 ), I ← IR(15)",
+                "T4: DR ← M [ AR ]",
+                "T5: AC ← AC + DR, E ← Cout, SC ← 0",
+            ]
+        )
+        result = translate(source)
+        assert result.ok, (decoder, result.diagnostics)
+        assert result.assembly == "ADD X"
+
+
+def test_CIR_and_CIL_are_recognized_as_simultaneous_old_value_rotates():
+    cir = translate("T3: E ← AC(0), AC ← SHR AC, AC(15) ← E, SC ← 0")
+    cil = translate("T3: E ← AC(15), AC ← SHL AC, AC(0) ← E, SC ← 0")
+    assert cir.ok and cir.assembly == "CIR"
+    assert cil.ok and cil.assembly == "CIL"
+
+
+@pytest.mark.parametrize("language", ["en", "fa"])
+def test_workspace_uses_same_engine_for_bilingual_import_translate_export(
+    language, tmp_path, monkeypatch
+):
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import QCoreApplication, QEvent, QSettings
+    from PySide6.QtWidgets import QApplication, QFileDialog
+    from shiboken6 import isValid
+    from ui.workspace import Workspace
+
+    app = QApplication.instance() or QApplication([])
+    settings = QSettings(str(tmp_path / f"{language}.ini"), QSettings.Format.IniFormat)
+    window = Workspace(settings)
+    try:
+        window.languages.setCurrentIndex(1 if language == "fa" else 0)
+        source = tmp_path / f"{language}.rtl"
+        output = tmp_path / f"{language}.asm"
+        source.write_text("T0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: AR ← IR(0-11)\nT4: DR ← M[AR]\nT5: AC ← AC + DR, E ← Cout, SC ← 0\n", encoding="utf-8-sig")
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(source), ""))
+        window.open_file()
+        window.run_translation()
+        assert window.output.toPlainText() == "ADD X"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(output), ""))
+        window.export_file()
+        assert output.read_text(encoding="utf-8") == "ADD X\n"
+    finally:
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+        assert not isValid(window)
+        app.processEvents()

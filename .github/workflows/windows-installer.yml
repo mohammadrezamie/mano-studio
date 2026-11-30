@@ -1,6 +1,9 @@
 name: Windows development installer
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - qa/rtl-engine-audit-2026-11-30
 
 permissions:
   contents: read

@@ -1,7 +1,9 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
-$setup = Get-ChildItem 'installer\output\ManoStudio-Setup-*-x64.exe' | Select-Object -First 1
-if (-not $setup) { throw 'Installer not found.' }
+$version = (python -c "from mano.services.update_service import VERSION; print(VERSION)").Trim()
+$setupPath = Join-Path (Get-Location) "installer\output\ManoStudio-Setup-v$version-x64.exe"
+if (-not (Test-Path $setupPath)) { throw "Installer not found for build version $version." }
+$setup = Get-Item $setupPath
 $target = Join-Path $env:RUNNER_TEMP 'Mano Studio Smoke'
 $report = Join-Path $env:RUNNER_TEMP 'mano-smoke.txt'
 $env:QT_QPA_PLATFORM = 'offscreen'

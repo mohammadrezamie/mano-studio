@@ -1,36 +1,39 @@
-"""Mano Studio — standalone RTL-to-Assembly translator.
+"""Mano Studio — standalone Mano Basic Computer RTL-to-Assembly compiler.
 
-Academic core: this file alone runs with Python 3.10+ and the standard library.
-It translates the documented instruction-level RTL dialect of Mano's Basic
-Computer. It does not assemble binary machine code or execute microoperations.
+Academic core: this file alone runs on Python 3.10+ and the standard library.
+It accepts documented instruction-level RTL shorthand and conservative,
+recognizable Basic Computer microoperation sequences. It is not a compiler for
+arbitrary hardware microcode.
 
-مسیر اصلی برنامه برای دفاع:
-۱. متن RTL از فایل خوانده می‌شود.
-۲. خطوط خالی و توضیحات کنار گذاشته می‌شوند.
-۳. هر عبارت با الگوهای دستورات مانو تطبیق داده می‌شود.
-۴. آدرس حافظه اعتبارسنجی و دستور اسمبلی ساخته می‌شود.
-۵. فقط در صورت نبود خطا، خروجی اسمبلی در فایل نوشته می‌شود.
+Pipeline:
+  source normalization -> timing/statement tokenization -> parsed RTL IR
+  -> structural and semantic analysis -> Mano opcode recognition
+  -> validated Assembly + source-mapped diagnostics.
 
-Example: AC ← M[100]  ->  LDA 100
-Command: python rtl_translator.py input.rtl -o output.asm
+The parser never evaluates input and never invents an effective address.
+When the source exposes only IR(0-11), X is used as a documented placeholder.
+
+CLI:
+  python rtl_translator.py input.rtl -o output.asm
 """
-from dataclasses import dataclass  # Lightweight structured result records.
-import re  # Regular expressions for syntax matching; never executes input.
+from __future__ import annotations
 
-# 1. Result types / ساختار نتیجه و خطا
+from dataclasses import dataclass
+import re
 
+
+# ---------------------------------------------------------------------------
+# Public result records — kept stable for the GUI and the instructor.
+# ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Instruction:
-    # Keep the original line number so the UI can link RTL and ASM.
-    # شماره خط اصلی حتی در حضور توضیحات و خطوط خالی حفظ می‌شود.
     line: int
     assembly: str
 
 
 @dataclass(frozen=True)
 class Diagnostic:
-    # A stable error code plus a position and a readable message.
     line: int
     column: int
     code: str
@@ -39,7 +42,6 @@ class Diagnostic:
 
 @dataclass(frozen=True)
 class TranslationResult:
-    # Collect all matching instructions and all detected errors.
     instructions: tuple[Instruction, ...]
     diagnostics: tuple[Diagnostic, ...]
 
@@ -49,206 +51,110 @@ class TranslationResult:
 
     @property
     def assembly(self) -> str:
-        # Never export a partially translated program.
         if not self.ok:
             raise ValueError("Translation contains errors")
-        return "\n".join(i.assembly for i in self.instructions)
+        return "\n".join(item.assembly for item in self.instructions)
 
 
-# 2. Reusable syntax patterns / الگوهای مشترک زبان
-# Match full statements, with whitespace only between tokens.
-# ASSIGN accepts three equivalent assignment spellings; ADDRESS captures
-# hexadecimal digits, and REPEAT requires the same captured spelling.
-# فاصله‌ها فقط بین اجزای عبارت مجازند، نه درون نام ثبات یا آدرس.
-ASSIGN = r"\s*(?:←|<-|=)\s*"
-ADDRESS = r"(?P<address>[0-9A-F]+)"
-REPEAT = r"(?P=address)"
-PLUS = r"\s*\+\s*"
-COMMA = r"\s*,\s*"
+# ---------------------------------------------------------------------------
+# Language definition and normalization.
+# ---------------------------------------------------------------------------
 
-
-def mem(address):
-    # Wrap an address pattern in M[...]; nesting models indirect addressing.
-    return r"M\s*\[\s*" + address + r"\s*\]"
-
-
-def skip(condition):
-    # Shared IF condition THEN PC ← PC + 1 syntax.
-    return r"IF\s+" + condition + r"\s+THEN\s+PC" + ASSIGN + r"PC" + PLUS + "1"
-
-
-def memory_rules(indirect):
-    # 3. Seven memory-reference instructions / هفت دستور حافظه‌ای
-    # Example direct M[100], indirect M[M[100]]. The suffix I is emitted later.
-    # BSA and ISZ use a backreference to keep repeated addresses consistent.
-    target = mem(ADDRESS) if indirect else ADDRESS
-    repeated = mem(REPEAT) if indirect else REPEAT
-    word = mem(target)
-    same_word = mem(repeated)
-    return [
-        (r"AC" + ASSIGN + word, "LDA"),
-        (r"AC" + ASSIGN + r"AC" + PLUS + word, "ADD"),
-        (word + ASSIGN + r"AC", "STA"),
-        (r"AC" + ASSIGN + r"AC\s*(?:∧|&|AND)\s*" + word, "AND"),
-        (r"PC" + ASSIGN + target, "BUN"),
-        (word + ASSIGN + "PC" + COMMA + "PC" + ASSIGN + repeated + PLUS + "1", "BSA"),
-        (word + ASSIGN + same_word + PLUS + "1" + COMMA + skip(same_word + r"\s*=\s*0"), "ISZ"),
-    ]
-
-
-# 4. Fixed instructions / دستورات ثباتی و ورودی‌ـ‌خروجی
-# 12 register-reference + 6 I/O instructions, no address operand.
-# The catalog includes all 25 named instructions. Compound statements are
-# instruction-level shorthand, not independently scheduled microoperations.
-FIXED_RULES = [
-    (r"AC" + ASSIGN + "0", "CLA"),
-    (r"E" + ASSIGN + "0", "CLE"),
-    (r"AC" + ASSIGN + r"(?:¬|~)\s*AC", "CMA"),
-    (r"E" + ASSIGN + r"(?:¬|~)\s*E", "CME"),
-    (r"E\s*:\s*AC" + ASSIGN + r"CIR\s*\(\s*E\s*:\s*AC\s*\)", "CIR"),
-    (r"E\s*:\s*AC" + ASSIGN + r"CIL\s*\(\s*E\s*:\s*AC\s*\)", "CIL"),
-    (r"AC" + ASSIGN + "AC" + PLUS + "1", "INC"),
-    (skip(r"AC\s*\[\s*15\s*\]\s*=\s*0"), "SPA"),
-    (skip(r"AC\s*\[\s*15\s*\]\s*=\s*1"), "SNA"),
-    (skip(r"AC\s*=\s*0"), "SZA"),
-    (skip(r"E\s*=\s*0"), "SZE"),
-    (r"S" + ASSIGN + "0", "HLT"),
-    (r"AC\s*\[\s*7\s*:\s*0\s*\]" + ASSIGN + "INPR" + COMMA + "FGI" + ASSIGN + "0", "INP"),
-    (r"OUTR" + ASSIGN + r"AC\s*\[\s*7\s*:\s*0\s*\]" + COMMA + "FGO" + ASSIGN + "0", "OUT"),
-    (skip(r"FGI\s*=\s*1"), "SKI"),
-    (skip(r"FGO\s*=\s*1"), "SKO"),
-    (r"IEN" + ASSIGN + "1", "ION"),
-    (r"IEN" + ASSIGN + "0", "IOF"),
-]
-# 5. Compile rules once / آماده‌سازی الگوها
-# 7 direct + 7 indirect + 18 fixed = 32 patterns for 25 mnemonics.
-# re.ASCII and IGNORECASE keep English tokens case-insensitive and predictable.
-RULES = tuple(
-    (re.compile(pattern, re.IGNORECASE | re.ASCII), mnemonic, indirect)
-    for indirect, entries in [(False, memory_rules(False)),
-                              (True, memory_rules(True)),
-                              (False, FIXED_RULES)]
-    for pattern, mnemonic in entries
-)
-
-# 6. Main translation algorithm / الگوریتم اصلی تبدیل
-def _translate_instruction_level(text: str) -> TranslationResult:
-    """Translate each non-comment line, preserving its original line number."""
-    instructions, diagnostics = [], []
-    for number, raw in enumerate(text.splitlines(), 1):
-        # Strip inline comments, then preserve indentation for diagnostics.
-        statement = re.split(r"[#;]", raw, maxsplit=1)[0]
-        offset = len(statement) - len(statement.lstrip())
-        statement = statement.strip().replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
-        if not statement:
-            continue
-        # Accept Mano's parenthesized bit notation and apostrophe complement.
-        statement = re.sub(r"\b(AC|E)\s*'", lambda m: "¬" + m.group(1), statement, flags=re.IGNORECASE)
-        statement = re.sub(r"\bAC\s*\(\s*15\s*\)", "AC[15]", statement, flags=re.IGNORECASE)
-        statement = re.sub(r"\bAC\s*\(\s*0\s*-\s*7\s*\)", "AC[7:0]", statement, flags=re.IGNORECASE)
-        statement = re.sub(r"\bAND\b", "∧", statement, flags=re.IGNORECASE)
-        # fullmatch means the whole statement must match, not just a substring.
-        for pattern, mnemonic, indirect in RULES:
-            match = pattern.fullmatch(statement)
-            if match is None:
-                continue
-            # Fixed instructions have no captured address; memory instructions do.
-            address = match.groupdict().get("address")
-            if address is None:
-                instructions.append(Instruction(number, mnemonic))
-            # A 12-bit address is at most three hexadecimal digits (000–FFF).
-            elif len(address) > 3:
-                diagnostics.append(Diagnostic(number, offset + match.start("address") + 1,
-                    "ADDRESS_RANGE", "Expected a hexadecimal address (000–FFF)."))
-            else:
-                # Standard assembly notation appends I for indirect addressing.
-                suffix = " I" if indirect else ""
-                instructions.append(Instruction(number, f"{mnemonic} {address.upper().zfill(3)}{suffix}"))
-            break
-        else:
-            # Python for/else runs here only if no rule matched (no break).
-            diagnostics.append(Diagnostic(number, offset + 1, "UNSUPPORTED_RTL",
-                "Unsupported RTL or invalid syntax; expected e.g. AC <- M[100]."))
-    return TranslationResult(tuple(instructions), tuple(diagnostics))
-
-
-
-
+REGISTER_WIDTHS = {
+    "AC": 16, "AR": 12, "DR": 16, "IR": 16, "TR": 16,
+    "PC": 12, "E": 1, "SC": 4, "I": 1, "S": 1,
+    "IEN": 1, "FGI": 1, "FGO": 1, "INPR": 8, "OUTR": 8,
+}
+REGISTER_NAMES = frozenset(REGISTER_WIDTHS)
+ASSIGNMENT_OPERATORS = ("←", "<-", ":=", "<=", "=")
 _SUBSCRIPT_TRANSLATION = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 _TIMING_PREFIX = re.compile(
-    r"^(?:(?:D\s*[0-7]\s*'?|R\s*'?|I\s*'?)\s*)*T\s*(\d+)\s*(?::\s*|\s+)",
+    r"^(?:(?:D\s*[0-7]\s*'?|R\s*'?|I\s*'?)\s*)?T\s*(\d+)\s*(?::\s*|\s+)(.*)$",
+    re.IGNORECASE,
+)
+_ASSIGNMENT = re.compile(r"^(.+?)\s*(←|<-|:=|<=|=)\s*(.*)$", re.IGNORECASE)
+_HEX = re.compile(r"^[0-9A-F]+$", re.IGNORECASE)
+_MEMORY_DIRECT = re.compile(r"^M\[([0-9A-F]+)\]$", re.IGNORECASE)
+_MEMORY_INDIRECT = re.compile(r"^M\[M\[([0-9A-F]+)\]\]$", re.IGNORECASE)
+_MEMORY_AR = re.compile(r"^M\[AR\]$", re.IGNORECASE)
+_MEMORY_LVALUE = re.compile(
+    r"^M\[(?:AR|[0-9A-F]+|M\[[0-9A-F]+\])\]$", re.IGNORECASE
+)
+_DECODER_ASSIGNMENT = re.compile(
+    r"^D0\.\.\.D7\s*(?:←|<-|:=|<=|=)\s*DECODE\s+IR(?:\[12:14\]|\(12-14\))$",
     re.IGNORECASE,
 )
 
 
-# 7. Mano microoperation input / ورودی ریزعملیات زمان‌بندی‌شده
-# This parser accepts textbook-style T0: ... and the same transfers without
-# timing labels. It deliberately emits only instruction sequences whose
-# architectural meaning is known; arbitrary datapath transfers are not
-# silently guessed as Basic Computer opcodes.
+def _normalize_decoder_spelling(value: str) -> str:
+    """Keep the textbook D0, ..., D7 group intact while splitting commas."""
+    value = value.replace("′", "'").replace("–", "-").translate(_SUBSCRIPT_TRANSLATION)
+    value = re.sub(
+        r"\bD\s*0\s*,\s*(?:\.{2,3}|…)\s*,\s*D\s*7\b",
+        "D0...D7", value, flags=re.IGNORECASE,
+    )
+    value = re.sub(r"\bD\s*0\s*-\s*D\s*7\b", "D0...D7", value, flags=re.IGNORECASE)
+    return value
 
 
-@dataclass(frozen=True)
-class MicroOperation:
-    line: int
-    timing: int | None
-    lhs: str
-    rhs: str
-    source: str
+def _normalize_expression(value: str) -> str:
+    """Normalize harmless layout/symbol aliases without deleting token content."""
+    value = value.replace("′", "'").replace("–", "-").replace("—", "-")
+    value = value.translate(_SUBSCRIPT_TRANSLATION).upper().strip()
+
+    # Parenthesized Mano bit ranges and bit indices become a canonical slice.
+    value = re.sub(
+        r"\b([A-Z][A-Z0-9_]*)\s*\(\s*(\d+)\s*-\s*(\d+)\s*\)",
+        r"\1[\2:\3]", value,
+    )
+    value = re.sub(
+        r"\b([A-Z][A-Z0-9_]*)\s*\(\s*(\d+)\s*\)",
+        r"\1[\2]", value,
+    )
+
+    # Remove whitespace around structural punctuation only. Spaces between
+    # identifiers remain significant, so "A C" never becomes "AC".
+    value = re.sub(r"\s*\[\s*", "[", value)
+    value = re.sub(r"\s*\]\s*", "]", value)
+    value = re.sub(r"\s*\(\s*", "(", value)
+    value = re.sub(r"\s*\)\s*", ")", value)
+    value = re.sub(r"\s*:\s*", ":", value)
+    value = re.sub(r"\s*\+\s*", "+", value)
+    value = re.sub(r"\s*-\s*", "-", value)
+    value = re.sub(r"\bM\s*\[", "M[", value)
+
+    # Supported logical and complement aliases.
+    value = value.replace("∧", " AND ").replace("&", " AND ")
+    value = re.sub(r"\b(AC|E)\s*'", r"NOT(\1)", value)
+    value = re.sub(r"[¬~]\s*(AC|E)\b", r"NOT(\1)", value)
+    value = re.sub(r"\bSHR\s+AC\b", "SHR(AC)", value)
+    value = re.sub(r"\bSHL\s+AC\b", "SHL(AC)", value)
+    value = re.sub(r"\s+", " ", value).strip()
+    return value
 
 
-_MICRO_REGISTERS = {
-    "AC", "AR", "DR", "IR", "TR", "PC", "E", "SC", "I", "S",
-    "IEN", "FGI", "FGO", "INPR", "OUTR", "M", "CIR", "CIL", "COUT", "DECODE", "D",
-    "AND", "OR", "XOR", "NOT", "SHL", "SHR", "X",
-}
-_MICRO_LVALUE = re.compile(
-    r"(?:E:AC|D0\.{2,3}D7|"
-    r"(?:AC|AR|DR|IR|TR|PC|E|SC|I|S|IEN|FGI|FGO|INPR|OUTR)"
-    r"(?:\(\d+(?:-\d+)?\)|\[\d+(?::\d+)?\])?|"
-    r"M\[(?:AR|(?:0X)?[0-9A-F]+)\])",
-    re.ASCII,
-)
+def _remove_hash_comment(raw: str) -> str:
+    return raw.split("#", 1)[0]
 
 
-def _compact_micro_expression(value: str) -> str:
-    """Canonicalize spacing and common textual/symbolic ALU operators."""
-    result = re.sub(r"\s+", "", value.replace("′", "'").translate(_SUBSCRIPT_TRANSLATION).upper()).replace("–", "-").replace("—", "-")
-    for old, new in (
-        ("'", "NOT"),
-        ("∧", "AND"), ("&", "AND"),
-        ("∨", "OR"), ("|", "OR"),
-        ("⊕", "XOR"), ("^", "XOR"),
-        ("¬", "NOT"), ("~", "NOT"),
-    ):
-        result = result.replace(old, new)
-    return result
+def _looks_like_statement(value: str) -> bool:
+    value = value.strip()
+    return bool(
+        _ASSIGNMENT.match(value)
+        or re.match(r"^IF\b", value, re.IGNORECASE)
+        or re.fullmatch(r"DECODE\s+IR", value, re.IGNORECASE)
+    )
 
 
-def _valid_micro_rhs(value: str) -> bool:
-    """Accept only the small, safe RTL expression alphabet; never eval input."""
-    value = value.replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
-    words = re.findall(r"[A-Z_]+", value.upper(), re.ASCII)
-    compact = re.sub(r"\s+", "", value.upper())
-    if not compact or not re.fullmatch(r"[A-Z0-9_()+\-\[\]:*/&|^~¬∧∨'–—]+", compact, re.ASCII):
-        return False
-    stack = []
-    pairs = {")": "(", "]": "["}
-    for char in value:
-        if char in "([":
-            stack.append(char)
-        elif char in ")]":
-            if not stack or stack.pop() != pairs[char]:
-                return False
-    if stack:
-        return False
-    return all(word in _MICRO_REGISTERS for word in words)
-
-
-def _split_micro_statements(value: str) -> list[str]:
-    """Split simultaneous transfers on commas outside register slices/brackets."""
-    parts, start, square, round_depth = [], 0, 0, 0
-    for index, char in enumerate(value):
+def _split_statements(value: str) -> list[str]:
+    """Split top-level commas and semicolon separators; trailing '; text' is a comment."""
+    value = _normalize_decoder_spelling(value)
+    parts: list[str] = []
+    start = 0
+    square = round_depth = 0
+    index = 0
+    while index < len(value):
+        char = value[index]
         if char == "[":
             square += 1
         elif char == "]":
@@ -257,317 +163,1050 @@ def _split_micro_statements(value: str) -> list[str]:
             round_depth += 1
         elif char == ")":
             round_depth -= 1
-        elif char == "," and square == 0 and round_depth == 0:
-            parts.append(value[start:index].strip())
-            start = index + 1
+
         if square < 0 or round_depth < 0:
-            return [value]
+            return [value.strip()]
+        if square == 0 and round_depth == 0 and char in ",;":
+            remainder = value[index + 1:].strip()
+            if char == ";" and not _looks_like_statement(remainder):
+                head = value[start:index].strip()
+                if head:
+                    parts.append(head)
+                return parts
+            head = value[start:index].strip()
+            if head:
+                parts.append(head)
+            start = index + 1
+        index += 1
+
     if square or round_depth:
-        return [value]
-    parts.append(value[start:].strip())
-    return [part for part in parts if part]
+        return [value.strip()]
+    tail = value[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
 
 
-def _looks_like_microoperation_program(text: str) -> bool:
-    """Keep instruction-level RTL unchanged unless timing/internal transfers appear."""
+# ---------------------------------------------------------------------------
+# Parsed RTL intermediate representation.
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class MicroOperation:
+    line: int
+    timing: int | None
+    lhs: str
+    rhs: str
+    source: str
+    order: int
+
+
+@dataclass(frozen=True)
+class ConditionalSkip:
+    line: int
+    timing: int | None
+    subject: str
+    value: int
+    source: str
+    order: int
+
+
+@dataclass(frozen=True)
+class DecodeMarker:
+    line: int
+    timing: int | None
+    source: str
+    order: int
+
+
+@dataclass(frozen=True)
+class ParsedBlock:
+    operations: tuple[MicroOperation, ...]
+    conditions: tuple[ConditionalSkip, ...]
+    decoders: tuple[DecodeMarker, ...]
+    diagnostics: tuple[Diagnostic, ...]
+    has_timing: bool
+
+
+def _validate_slices(expression: str, line: int) -> Diagnostic | None:
+    for match in re.finditer(r"\b([A-Z]+)\[(\d+)(?::(\d+))?\]", expression):
+        register, first, second = match.groups()
+        if register not in REGISTER_WIDTHS:
+            continue
+        width = REGISTER_WIDTHS[register]
+        positions = [int(first)]
+        if second is not None:
+            positions.append(int(second))
+        if max(positions) >= width:
+            return Diagnostic(
+                line, match.start() + 1, "MICROOP_INVALID_SLICE",
+                f"{register} has {width} bits; slice {match.group(0)} is out of range.",
+            )
+    return None
+
+
+def _validate_memory_addresses(expression: str, line: int) -> Diagnostic | None:
+    for match in re.finditer(r"M\[([0-9A-F]+)\]", expression):
+        address = match.group(1)
+        if len(address) > 3:
+            return Diagnostic(
+                line, match.start(1) + 1, "ADDRESS_RANGE",
+                f"Mano effective addresses are 12-bit hexadecimal values (000–FFF); got {address}.",
+            )
+    return None
+
+
+def _validate_rhs(rhs: str, line: int) -> Diagnostic | None:
+    if not rhs:
+        return Diagnostic(line, 1, "MICROOP_INCOMPLETE_EXPRESSION",
+                          "The assignment has no right-hand expression.")
+    if rhs.endswith(("+", "-", "*", "/", "AND", "OR", "XOR")):
+        return Diagnostic(line, 1, "MICROOP_INCOMPLETE_EXPRESSION",
+                          f"The expression '{rhs}' ends with an incomplete operator.")
+    if '"' in rhs:
+        return Diagnostic(line, 1, "MICROOP_SYNTAX",
+                          "Double quotation marks are not complement operators; use AC' or AC′.")
+    if re.search(r"\bOR\b|\bXOR\b|\|", rhs):
+        return Diagnostic(line, 1, "MICROOP_UNSUPPORTED_OPERATOR",
+                          "OR/XOR is not an operation in Mano's Basic Computer instruction set.")
+    if not re.fullmatch(r"[A-Z0-9_+\-*/\[\]():. ]+", rhs, re.IGNORECASE):
+        return Diagnostic(line, 1, "MICROOP_SYNTAX",
+                          f"Unsupported character or operator in expression '{rhs}'.")
+    for opening, closing in (("[", "]"), ("(", ")")):
+        if rhs.count(opening) != rhs.count(closing):
+            return Diagnostic(line, 1, "MICROOP_SYNTAX",
+                              f"Unbalanced {opening}{closing} delimiters in '{rhs}'.")
+    slice_error = _validate_slices(rhs, line)
+    if slice_error:
+        return slice_error
+    address_error = _validate_memory_addresses(rhs, line)
+    if address_error:
+        return address_error
+
+    allowed = REGISTER_NAMES | {
+        "M", "AND", "NOT", "SHR", "SHL", "CIR", "CIL", "DECODE", "COUT",
+    }
+    for word in re.findall(r"\b[A-Z_][A-Z0-9_]*\b", rhs):
+        if word in allowed or _HEX.fullmatch(word):
+            continue
+        return Diagnostic(
+            line, 1, "MICROOP_SYNTAX",
+            f"Unknown register or function '{word}' in expression '{rhs}'.",
+        )
+    return None
+
+
+def _validate_lvalue(lhs: str, line: int) -> Diagnostic | None:
+    if lhs in {"E:AC", "D0...D7"}:
+        return None
+    if _MEMORY_LVALUE.fullmatch(lhs):
+        return _validate_memory_addresses(lhs, line)
+    match = re.fullmatch(r"([A-Z][A-Z0-9_]*)(?:\[(\d+)(?::(\d+))?\])?", lhs)
+    if not match:
+        return Diagnostic(line, 1, "MICROOP_SYNTAX",
+                          f"Invalid destination register or memory reference '{lhs}'.")
+    register = match.group(1)
+    if register not in REGISTER_NAMES:
+        return Diagnostic(line, 1, "MICROOP_UNKNOWN_REGISTER",
+                          f"Unknown destination register '{register}'.")
+    return _validate_slices(lhs, line)
+
+
+def _strip_outer_parentheses(value: str) -> str:
+    value = value.strip()
+    if not (value.startswith("(") and value.endswith(")")):
+        return value
+    depth = 0
+    for index, char in enumerate(value):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0 and index != len(value) - 1:
+                return value
+    return value[1:-1].strip() if depth == 0 else value
+
+
+def _parse_condition(
+    statement: str, line: int, timing: int | None, order: int
+) -> tuple[ConditionalSkip | None, Diagnostic | None]:
+    match = re.match(r"^IF\s+(.+?)\s+THEN\s+(.+)$", statement, re.IGNORECASE)
+    if not match:
+        return None, Diagnostic(
+            line, 1, "MICROOP_INVALID_CONDITION",
+            "Expected IF (condition) THEN PC ← PC + 1.",
+        )
+    condition_text = _normalize_expression(_strip_outer_parentheses(match.group(1)))
+    branch_text = match.group(2).strip()
+    branch = _ASSIGNMENT.match(branch_text)
+    if not branch:
+        return None, Diagnostic(line, 1, "MICROOP_INVALID_CONDITION",
+                                "The IF branch must be a PC ← PC + 1 transfer.")
+    branch_lhs = _normalize_expression(branch.group(1))
+    branch_rhs = _normalize_expression(branch.group(3))
+    if branch_lhs != "PC" or branch_rhs != "PC+1":
+        return None, Diagnostic(line, 1, "MICROOP_INVALID_CONDITION",
+                                "The only Basic Computer skip action is PC ← PC + 1.")
+
+    condition_match = re.fullmatch(r"(.+?)\s*=\s*([01])", condition_text)
+    if not condition_match:
+        return None, Diagnostic(
+            line, 1, "MICROOP_INVALID_CONDITION",
+            f"Unsupported condition '{condition_text}'; expected a register or memory value equal to 0 or 1.",
+        )
+    subject = _normalize_expression(condition_match.group(1))
+    value = int(condition_match.group(2))
+    valid_subject = (
+        subject in {"AC", "E", "FGI", "FGO", "DR"}
+        or re.fullmatch(r"AC\[(?:\d+)(?::\d+)?\]", subject)
+        or _MEMORY_LVALUE.fullmatch(subject)
+    )
+    if not valid_subject:
+        return None, Diagnostic(
+            line, 1, "MICROOP_INVALID_CONDITION",
+            f"'{subject}' is not a supported Mano skip-condition source.",
+        )
+    slice_error = _validate_slices(subject, line)
+    if slice_error:
+        return None, slice_error
+    address_error = _validate_memory_addresses(subject, line)
+    if address_error:
+        return None, address_error
+    return ConditionalSkip(line, timing, subject, value, statement, order), None
+
+
+def _relocate_diagnostic(error: Diagnostic, raw_line: str, part: str, expression: str | None = None) -> Diagnostic:
+    part_offset = raw_line.find(part)
+    if part_offset < 0:
+        part_offset = len(raw_line) - len(raw_line.lstrip())
+    expression_offset = part.find(expression) if expression else 0
+    if expression_offset < 0:
+        expression_offset = 0
+    return Diagnostic(
+        error.line, part_offset + expression_offset + error.column,
+        error.code, error.message,
+    )
+
+
+def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
+    operations: list[MicroOperation] = []
+    conditions: list[ConditionalSkip] = []
+    decoders: list[DecodeMarker] = []
+    diagnostics: list[Diagnostic] = []
+    previous_timing = -1
+    has_timing = False
+    order = 0
+
+    for line_number, raw in enumerate(source.splitlines(), line_offset + 1):
+        statement_line = (
+            _remove_hash_comment(raw)
+            .replace("′", "'").replace("–", "-")
+            .translate(_SUBSCRIPT_TRANSLATION).strip()
+        )
+        if not statement_line:
+            continue
+
+        timing = None
+        prefix = _TIMING_PREFIX.match(statement_line)
+        if prefix:
+            has_timing = True
+            timing = int(prefix.group(1))
+            if timing < previous_timing:
+                diagnostics.append(Diagnostic(
+                    line_number, 1, "MICRO_TIMING_ORDER",
+                    f"T{timing} appears after T{previous_timing}; timing labels must be nondecreasing within an instruction.",
+                ))
+                continue
+            previous_timing = timing
+            statement_line = prefix.group(2).strip()
+            if not statement_line:
+                diagnostics.append(Diagnostic(
+                    line_number, 1, "MICROOP_INCOMPLETE_STEP",
+                    "A timing label must be followed by a microoperation.",
+                ))
+                continue
+
+        statement_line = _normalize_decoder_spelling(statement_line)
+        parts = _split_statements(statement_line)
+        if not parts:
+            if timing is not None:
+                diagnostics.append(Diagnostic(
+                    line_number, 1, "MICROOP_INCOMPLETE_STEP",
+                    "A timing label must be followed by a microoperation.",
+                ))
+            continue
+
+        for part in parts:
+            order += 1
+            canonical_part = _normalize_expression(part)
+            if re.fullmatch(r"DECODE\s+IR", canonical_part, re.IGNORECASE):
+                decoders.append(DecodeMarker(line_number, timing, part, order))
+                continue
+            if _DECODER_ASSIGNMENT.fullmatch(canonical_part):
+                decoders.append(DecodeMarker(line_number, timing, part, order))
+                continue
+            if re.match(r"^IF\b", part, re.IGNORECASE):
+                condition, error = _parse_condition(part, line_number, timing, order)
+                if error:
+                    diagnostics.append(_relocate_diagnostic(error, raw, part))
+                elif condition:
+                    conditions.append(condition)
+                continue
+
+            assignment = _ASSIGNMENT.match(part)
+            if not assignment:
+                diagnostics.append(_relocate_diagnostic(Diagnostic(
+                    line_number, 1, "MICROOP_SYNTAX",
+                    f"Cannot parse '{part}'. Use DESTINATION ← EXPRESSION.",
+                ), raw, part))
+                continue
+
+            lhs = _normalize_expression(assignment.group(1))
+            rhs = _normalize_expression(assignment.group(3))
+            lvalue_error = _validate_lvalue(lhs, line_number)
+            rhs_error = _validate_rhs(rhs, line_number)
+            if lvalue_error:
+                diagnostics.append(_relocate_diagnostic(
+                    lvalue_error, raw, part, assignment.group(1)
+                ))
+            elif rhs_error:
+                diagnostics.append(_relocate_diagnostic(
+                    rhs_error, raw, part, assignment.group(3)
+                ))
+            else:
+                operations.append(MicroOperation(
+                    line_number, timing, lhs, rhs, part, order
+                ))
+
+    # Multiple labels for distinct transfers at one time are valid. Conflicting
+    # writes to the same destination at the same time are ambiguous.
+    writes: dict[tuple[int, str], str] = {}
+    for operation in operations:
+        if operation.timing is None:
+            continue
+        key = (operation.timing, operation.lhs)
+        previous = writes.get(key)
+        if previous is not None and previous != operation.rhs:
+            diagnostics.append(Diagnostic(
+                operation.line, 1, "MICROOP_CONFLICTING_ASSIGNMENT",
+                f"Timing T{operation.timing} assigns {operation.lhs} both '{previous}' and '{operation.rhs}'.",
+            ))
+        writes[key] = operation.rhs
+
+    return ParsedBlock(
+        tuple(operations), tuple(conditions), tuple(decoders),
+        tuple(diagnostics), has_timing,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Instruction-level shorthand lowering.
+# ---------------------------------------------------------------------------
+
+def _address_text(address: str) -> str:
+    return address.upper().zfill(3)
+
+
+def _memory_operand(expression: str) -> tuple[str, bool] | None:
+    indirect = _MEMORY_INDIRECT.fullmatch(expression)
+    if indirect:
+        return indirect.group(1), True
+    direct = _MEMORY_DIRECT.fullmatch(expression)
+    if direct:
+        return direct.group(1), False
+    return None
+
+
+def _memory_destination(expression: str) -> tuple[str, bool] | None:
+    return _memory_operand(expression)
+
+
+def _valid_address(address: str, line: int) -> Diagnostic | None:
+    if not _HEX.fullmatch(address):
+        return Diagnostic(line, 1, "MICROOP_SYNTAX",
+                          f"Expected a hexadecimal address, got '{address}'.")
+    if len(address) > 3:
+        return Diagnostic(line, 1, "ADDRESS_RANGE",
+                          f"Mano effective addresses are 12-bit hexadecimal values (000–FFF); got {address}.")
+    return None
+
+
+def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Diagnostic]]:
+    operations = list(block.operations)
+    conditions = list(block.conditions)
+    instructions: list[Instruction] = []
+    diagnostics: list[Diagnostic] = []
+    handled: set[int] = set()
+    handled_conditions: set[int] = set()
+
+    def add(line: int, mnemonic: str, operand: str | None = None, indirect: bool = False):
+        suffix = " I" if indirect else ""
+        text = mnemonic if operand is None else f"{mnemonic} {_address_text(operand)}{suffix}"
+        instructions.append(Instruction(line, text))
+
+    # BSA is a paired store/branch template. The return address is stored at
+    # the old effective address before the branch target is advanced.
+    for index, operation in enumerate(operations):
+        destination = _memory_destination(operation.lhs)
+        if not destination or operation.rhs != "PC":
+            continue
+        address, indirect = destination
+        expected_target = f"M[{address}]+1" if indirect else f"{address}+1"
+        branch = next((
+            (i, item) for i, item in enumerate(operations)
+            if i != index and item.lhs == "PC" and item.rhs == expected_target
+        ), None)
+        if branch:
+            branch_index, branch_op = branch
+            if _same_group(operation, branch_op):
+                add(operation.line, "BSA", address, indirect)
+                handled.update((index, branch_index))
+
+    # ISZ tests the incremented memory word, not the original value.
+    for index, operation in enumerate(operations):
+        destination = _memory_destination(operation.lhs)
+        if not destination or not operation.rhs.endswith("+1"):
+            continue
+        address, indirect = destination
+        expected_word = f"M[M[{address}]]" if indirect else f"M[{address}]"
+        if operation.rhs != expected_word + "+1":
+            continue
+        condition_index = next((
+            i for i, condition in enumerate(conditions)
+            if condition.subject == expected_word and condition.value == 0
+        ), None)
+        if condition_index is not None and _same_group(
+            operation, conditions[condition_index]
+        ):
+            add(operation.line, "ISZ", address, indirect)
+            handled.add(index)
+            handled_conditions.add(condition_index)
+
+    # Input and output are two-transfer instructions with flag side effects.
+    for index, operation in enumerate(operations):
+        if operation.lhs in {"AC[0:7]", "AC[7:0]"} and operation.rhs == "INPR":
+            flag_index = next((
+                i for i, item in enumerate(operations)
+                if item.lhs == "FGI" and item.rhs == "0"
+                and _same_group(operation, item)
+            ), None)
+            if flag_index is not None:
+                add(operation.line, "INP")
+                handled.update((index, flag_index))
+        elif operation.lhs == "OUTR" and operation.rhs in {"AC[0:7]", "AC[7:0]"}:
+            flag_index = next((
+                i for i, item in enumerate(operations)
+                if item.lhs == "FGO" and item.rhs == "0"
+                and _same_group(operation, item)
+            ), None)
+            if flag_index is not None:
+                add(operation.line, "OUT")
+                handled.update((index, flag_index))
+
+    # A direct 17-bit rotate shorthand is also a single named instruction.
+    for index, operation in enumerate(operations):
+        if operation.lhs == "E:AC" and operation.rhs in {"CIR(E:AC)", "CIL(E:AC)"}:
+            add(operation.line, operation.rhs.split("(", 1)[0])
+            handled.add(index)
+
+    # Ordinary one-transfer instruction templates.
+    for index, operation in enumerate(operations):
+        if index in handled:
+            continue
+        lhs, rhs = operation.lhs, operation.rhs
+
+        if lhs == "AC" and rhs == "0":
+            add(operation.line, "CLA")
+        elif lhs == "E" and rhs == "0":
+            add(operation.line, "CLE")
+        elif lhs == "AC" and rhs == "NOT(AC)":
+            add(operation.line, "CMA")
+        elif lhs == "E" and rhs == "NOT(E)":
+            add(operation.line, "CME")
+        elif lhs == "AC" and rhs == "AC+1":
+            add(operation.line, "INC")
+        elif lhs == "S" and rhs == "0":
+            add(operation.line, "HLT")
+        elif lhs == "IEN" and rhs == "1":
+            add(operation.line, "ION")
+        elif lhs == "IEN" and rhs == "0":
+            add(operation.line, "IOF")
+        elif lhs == "AC":
+            memory = _memory_operand(rhs)
+            if memory:
+                address, indirect = memory
+                add(operation.line, "LDA", address, indirect)
+            else:
+                match = re.fullmatch(r"AC\+(M\[.*\])", rhs)
+                and_match = re.fullmatch(r"AC AND (M\[.*\])", rhs)
+                if match and _memory_operand(match.group(1)):
+                    address, indirect = _memory_operand(match.group(1))
+                    add(operation.line, "ADD", address, indirect)
+                elif and_match and _memory_operand(and_match.group(1)):
+                    address, indirect = _memory_operand(and_match.group(1))
+                    add(operation.line, "AND", address, indirect)
+                else:
+                    diagnostics.append(Diagnostic(
+                        operation.line, 1, "MICROOP_NO_EQUIVALENT",
+                        f"'{operation.source}' is not a complete instruction-level Mano RTL template.",
+                    ))
+        elif lhs == "PC":
+            memory = _memory_operand(rhs)
+            if memory:
+                address, _nested_indirect = memory
+                # PC ← M[address] reads the branch target from memory: indirect BUN.
+                add(operation.line, "BUN", address, True)
+            elif _HEX.fullmatch(rhs):
+                error = _valid_address(rhs, operation.line)
+                if error:
+                    diagnostics.append(error)
+                else:
+                    add(operation.line, "BUN", rhs)
+            else:
+                diagnostics.append(Diagnostic(
+                    operation.line, 1, "MICROOP_NO_EQUIVALENT",
+                    f"'{operation.source}' is an internal PC transfer, not a standalone branch instruction.",
+                ))
+        else:
+            destination = _memory_destination(lhs)
+            if destination and rhs == "AC":
+                address, indirect = destination
+                error = _valid_address(address, operation.line)
+                if error:
+                    diagnostics.append(error)
+                else:
+                    add(operation.line, "STA", address, indirect)
+            elif lhs == "SC" and rhs == "0":
+                # SC is a microprogram control register, not an ISA opcode.
+                handled.add(index)
+            else:
+                diagnostics.append(Diagnostic(
+                    operation.line, 1, "MICROOP_NO_EQUIVALENT",
+                    f"'{operation.source}' is valid RTL syntax but has no standalone Mano Basic Computer instruction.",
+                ))
+
+    for index, condition in enumerate(conditions):
+        if index in handled_conditions:
+            continue
+        mapping = {
+            ("AC[15]", 0): "SPA", ("AC[15]", 1): "SNA",
+            ("AC", 0): "SZA", ("E", 0): "SZE",
+            ("FGI", 1): "SKI", ("FGO", 1): "SKO",
+        }
+        mnemonic = mapping.get((condition.subject, condition.value))
+        if mnemonic:
+            add(condition.line, mnemonic)
+        else:
+            diagnostics.append(Diagnostic(
+                condition.line, 1, "MICROOP_NO_EQUIVALENT",
+                f"Condition '{condition.source}' is not a standalone Mano skip instruction.",
+            ))
+
+    # Keep source order stable when multiple shorthand statements share a line.
+    instructions.sort(key=lambda item: item.line)
+    return instructions, diagnostics
+
+
+# ---------------------------------------------------------------------------
+# Timed/untimed microoperation semantic analysis.
+# ---------------------------------------------------------------------------
+
+def _is_fetch_context(block: ParsedBlock) -> bool:
+    pairs = {(item.lhs, item.rhs) for item in block.operations}
+    return (
+        ("AR", "PC") in pairs
+        and ("IR", "M[AR]") in pairs
+        and ("PC", "PC+1") in pairs
+        and ("AR", "IR[0:11]") in pairs
+    )
+
+
+def _is_register_fetch_context(block: ParsedBlock) -> bool:
+    """Register-reference fetch/decode does not need to load AR with an address."""
+    pairs = {(item.lhs, item.rhs) for item in block.operations}
+    has_decoder = bool(block.decoders) or ("D0...D7", "DECODE IR[12:14]") in pairs
+    return (
+        ("AR", "PC") in pairs
+        and ("IR", "M[AR]") in pairs
+        and ("PC", "PC+1") in pairs
+        and has_decoder
+    )
+
+
+def _block_operand(block: ParsedBlock) -> str:
+    for operation in block.operations:
+        if operation.lhs == "AR" and operation.rhs == "IR[0:11]":
+            return "X"
+        if operation.lhs == "AR" and _HEX.fullmatch(operation.rhs):
+            return operation.rhs
+        if operation.lhs == "DR":
+            memory = _memory_operand(operation.rhs)
+            if memory:
+                return memory[0]
+    return "X"
+
+
+def _has_indirect_pointer(block: ParsedBlock) -> bool:
+    address_load = next((
+        item.order for item in block.operations
+        if item.lhs == "AR" and item.rhs == "IR[0:11]"
+    ), None)
+    pointer = next((
+        item.order for item in block.operations
+        if item.lhs == "AR" and item.rhs == "M[AR]"
+    ), None)
+    return pointer is not None and (address_load is None or pointer > address_load)
+
+
+def _same_group(first, second) -> bool:
+    if first.timing is not None and second.timing is not None:
+        return first.timing == second.timing
+    return first.line == second.line
+
+
+def _same_microstep(items: list[MicroOperation]) -> bool:
+    if not items:
+        return False
+    return all(_same_group(items[0], item) for item in items[1:])
+
+
+def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[Diagnostic]]:
+    if block.diagnostics:
+        return [], list(block.diagnostics)
+
+    operations = list(block.operations)
+    conditions = list(block.conditions)
+    instructions: list[Instruction] = []
+    diagnostics: list[Diagnostic] = []
+    handled: set[int] = set()
+    handled_conditions: set[int] = set()
+
+    fetch_context = _is_fetch_context(block)
+    register_fetch_context = _is_register_fetch_context(block)
+    address = _block_operand(block)
+    indirect = _has_indirect_pointer(block) or any(
+        item.lhs == "DR" and (_memory_operand(item.rhs) or (None, False))[1]
+        for item in operations
+    )
+    suffix = " I" if indirect else ""
+
+    def add(line: int, mnemonic: str, with_operand: bool = False):
+        text = f"{mnemonic} {address}{suffix}" if with_operand else mnemonic
+        instructions.append(Instruction(line, text))
+
+    # A timed instruction-level shorthand remains supported, e.g.
+    # T0: AC ← AC + M[100]. Do not use this escape hatch for isolated
+    # datapath transfers such as DR ← AC or PC ← PC + 1.
+    if len(operations) == 1 and not conditions:
+        only = operations[0]
+        direct_candidate = ParsedBlock((only,), (), (), (), block.has_timing)
+        direct, direct_errors = _recognize_shorthand(direct_candidate)
+        memory_lvalue = _memory_destination(only.lhs)
+        literal_memory_lvalue = bool(memory_lvalue and memory_lvalue[0] != "AR")
+        literal_memory_rhs = bool(
+            _memory_operand(only.rhs)
+            or re.search(r"M\[(?:M\[[0-9A-F]{1,3}\]|[0-9A-F]{1,3})\]", only.rhs)
+        )
+        register_shorthand = (
+            only.lhs in {"AC", "E", "S", "IEN"}
+            and only.rhs in {"0", "1", "NOT(AC)", "NOT(E)", "AC+1"}
+        )
+        direct_branch = only.lhs == "PC" and (
+            _HEX.fullmatch(only.rhs) or bool(_memory_operand(only.rhs))
+        )
+        if direct and not direct_errors and (
+            literal_memory_lvalue or literal_memory_rhs or direct_branch
+            or (register_shorthand and (only.timing is None or only.timing == 3))
+        ):
+            return direct, []
+
+    # Find operand reads and arithmetic operations in source order.
+    dr_reads = [
+        i for i, item in enumerate(operations)
+        if item.lhs == "DR" and (item.rhs == "M[AR]" or _memory_operand(item.rhs))
+    ]
+    dr_read = dr_reads[0] if dr_reads else None
+
+    for index, operation in enumerate(operations):
+        if operation.lhs != "AC" or dr_read is None or dr_read >= index:
+            continue
+        # A symbolic AR read requires the fetch/decode address context. A
+        # literal M[address] read is self-contained and can be lowered alone.
+        if operations[dr_read].rhs == "M[AR]" and not fetch_context:
+            continue
+        # The memory read must finish before the ALU/load step; same-step
+        # transfers would consume the old DR value under Mano's parallel RTL.
+        if _same_group(operations[dr_read], operation):
+            continue
+        if operation.rhs == "AC+DR":
+            # Mano ADD updates E with the carry-out in the same microstep.
+            # Without that side effect the sequence is incomplete, not ADD.
+            carry_index = next((
+                i for i, item in enumerate(operations)
+                if item.lhs == "E" and item.rhs == "COUT"
+                and _same_group(operation, item)
+            ), None)
+            if carry_index is not None:
+                add(operation.line, "ADD", True)
+                handled.update((index, dr_read, carry_index))
+        elif operation.rhs == "AC AND DR":
+            add(operation.line, "AND", True)
+            handled.update((index, dr_read))
+        elif operation.rhs == "DR":
+            add(operation.line, "LDA", True)
+            handled.update((index, dr_read))
+
+    # Store and branch memory-reference instructions need a decoded AR.
+    if fetch_context:
+        has_bsa_shape = (
+            any(item.lhs == "M[AR]" and item.rhs == "PC" for item in operations)
+            and any(item.lhs == "AR" and item.rhs == "AR+1" for item in operations)
+        )
+        for index, operation in enumerate(operations):
+            if operation.lhs == "M[AR]" and operation.rhs == "AC":
+                add(operation.line, "STA", True)
+                handled.add(index)
+            elif operation.lhs == "PC" and operation.rhs == "AR" and not has_bsa_shape:
+                add(operation.line, "BUN", True)
+                handled.add(index)
+
+    # BSA: store the old PC at the old AR, increment AR in that same step,
+    # then load the incremented AR into PC in a later step.
+    store_index = next((
+        i for i, item in enumerate(operations)
+        if item.lhs == "M[AR]" and item.rhs == "PC"
+    ), None)
+    if store_index is not None:
+        increment_index = next((
+            i for i, item in enumerate(operations)
+            if item.lhs == "AR" and item.rhs == "AR+1"
+            and (item.timing == operations[store_index].timing
+                 if item.timing is not None and operations[store_index].timing is not None
+                 else item.line == operations[store_index].line)
+        ), None)
+        branch_index = next((
+            i for i, item in enumerate(operations)
+            if item.lhs == "PC" and item.rhs == "AR"
+            and i > store_index and (increment_index is None or i > increment_index)
+        ), None)
+        if increment_index is not None and branch_index is not None:
+            add(operations[store_index].line, "BSA", True)
+            handled.update((store_index, increment_index, branch_index))
+
+    # ISZ: DR must be read, incremented, written back, then tested for zero.
+    read_index = next((
+        i for i, item in enumerate(operations)
+        if item.lhs == "DR" and item.rhs == "M[AR]"
+    ), None)
+    increment_index = next((
+        i for i, item in enumerate(operations)
+        if item.lhs == "DR" and item.rhs == "DR+1"
+    ), None)
+    write_index = next((
+        i for i, item in enumerate(operations)
+        if item.lhs == "M[AR]" and item.rhs == "DR"
+    ), None)
+    zero_condition_index = next((
+        i for i, item in enumerate(conditions)
+        if item.subject == "DR" and item.value == 0
+    ), None)
+    if (
+        read_index is not None and increment_index is not None and write_index is not None
+        and zero_condition_index is not None
+        and read_index < increment_index < write_index
+        and operations[write_index].order < conditions[zero_condition_index].order
+        and _same_group(operations[write_index], conditions[zero_condition_index])
+    ):
+        add(operations[increment_index].line, "ISZ", True)
+        handled.update((read_index, increment_index, write_index))
+        handled_conditions.add(zero_condition_index)
+
+    # Register-reference and I/O execution is valid at T3, or after a complete
+    # fetch/decode prefix when labels have been omitted. A lone T3 operation is
+    # also a valid partial instruction-level shorthand used in the editor.
+    non_control = [
+        (i, item) for i, item in enumerate(operations)
+        if (item.lhs, item.rhs) not in {
+            ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+            ("AR", "IR[0:11]"), ("I", "IR[15]"),
+            ("D0...D7", "DECODE IR[12:14]"), ("SC", "0"),
+            ("AR", "M[AR]"),
+        }
+    ]
+    fetch_orders = [
+        item.order for item in operations
+        if (item.lhs, item.rhs) in {
+            ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+            ("AR", "IR[0:11]"), ("I", "IR[15]"),
+            ("D0...D7", "DECODE IR[12:14]"),
+        }
+    ] + [item.order for item in block.decoders]
+    fetch_end_order = max(fetch_orders, default=0)
+    implicit_single_execution = (
+        any(item.lhs == "SC" and item.rhs == "0" for item in operations)
+        and len(non_control) + len(conditions) == 1
+        and not fetch_context
+    )
+
+    def is_execution_step(item) -> bool:
+        if item.timing is not None:
+            return item.timing == 3
+        if fetch_context or register_fetch_context:
+            return item.order > fetch_end_order
+        return implicit_single_execution
+
+    register_context = (
+        fetch_context or register_fetch_context
+        or any(is_execution_step(item) for _, item in non_control)
+        or any(is_execution_step(item) for item in conditions)
+    )
+
+    # CIR/CIL are simultaneous transfers. The shift and both carry-bit writes
+    # must be one microstep (old AC/E values are sampled together).
+    if register_context:
+        for index, operation in enumerate(operations):
+            if (
+                operation.lhs != "AC" or operation.rhs not in {"SHR(AC)", "SHL(AC)"}
+                or not is_execution_step(operation)
+            ):
+                continue
+            if operation.rhs == "SHR(AC)":
+                required = [
+                    (i, item) for i, item in enumerate(operations)
+                    if (item.lhs, item.rhs) in {("E", "AC[0]"), ("AC[15]", "E")}
+                ]
+                mnemonic = "CIR"
+            else:
+                required = [
+                    (i, item) for i, item in enumerate(operations)
+                    if (item.lhs, item.rhs) in {("E", "AC[15]"), ("AC[0]", "E")}
+                ]
+                mnemonic = "CIL"
+            if (
+                len(required) == 2
+                and all(is_execution_step(item) for _, item in required)
+                and _same_microstep([operation] + [item for _, item in required])
+            ):
+                add(operation.line, mnemonic)
+                handled.add(index)
+                handled.update(i for i, _ in required)
+
+    if register_context:
+        for index, operation in enumerate(operations):
+            if index in handled:
+                continue
+            mapping = {
+                ("AC", "0"): "CLA",
+                ("E", "0"): "CLE",
+                ("AC", "NOT(AC)"): "CMA",
+                ("E", "NOT(E)"): "CME",
+                ("AC", "AC+1"): "INC",
+                ("S", "0"): "HLT",
+                ("IEN", "1"): "ION",
+                ("IEN", "0"): "IOF",
+            }
+            mnemonic = mapping.get((operation.lhs, operation.rhs))
+            if mnemonic and is_execution_step(operation):
+                add(operation.line, mnemonic)
+                handled.add(index)
+
+        # INP and OUT require their paired flag clear.
+        for index, operation in enumerate(operations):
+            if index in handled:
+                continue
+            if (
+                operation.lhs in {"AC[0:7]", "AC[7:0]"} and operation.rhs == "INPR"
+                and is_execution_step(operation)
+            ):
+                flag_index = next((
+                    i for i, item in enumerate(operations)
+                    if item.lhs == "FGI" and item.rhs == "0"
+                    and is_execution_step(item) and _same_group(operation, item)
+                ), None)
+                if flag_index is not None:
+                    add(operation.line, "INP")
+                    handled.update((index, flag_index))
+            elif (
+                operation.lhs == "OUTR" and operation.rhs in {"AC[0:7]", "AC[7:0]"}
+                and is_execution_step(operation)
+            ):
+                flag_index = next((
+                    i for i, item in enumerate(operations)
+                    if item.lhs == "FGO" and item.rhs == "0"
+                    and is_execution_step(item) and _same_group(operation, item)
+                ), None)
+                if flag_index is not None:
+                    add(operation.line, "OUT")
+                    handled.update((index, flag_index))
+
+        skip_map = {
+            ("AC[15]", 0): "SPA", ("AC[15]", 1): "SNA",
+            ("AC", 0): "SZA", ("E", 0): "SZE",
+            ("FGI", 1): "SKI", ("FGO", 1): "SKO",
+        }
+        for index, condition in enumerate(conditions):
+            mnemonic = skip_map.get((condition.subject, condition.value))
+            if mnemonic and is_execution_step(condition):
+                add(condition.line, mnemonic)
+                handled_conditions.add(index)
+
+    # Control plumbing is ignored only as part of a recognizable instruction
+    # block. The I bit alone does not imply indirect addressing.
+    if fetch_context or register_fetch_context:
+        for index, operation in enumerate(operations):
+            if (operation.lhs, operation.rhs) in {
+                ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+                ("AR", "IR[0:11]"), ("I", "IR[15]"),
+                ("D0...D7", "DECODE IR[12:14]"),
+            }:
+                handled.add(index)
+            elif operation.lhs == "AR" and operation.rhs == "M[AR]":
+                handled.add(index)
+            elif operation.lhs == "SC" and operation.rhs == "0":
+                handled.add(index)
+            elif operation.lhs == "DR" and operation.rhs == "M[AR]":
+                # A DR read is meaningful only if consumed by ADD/AND/LDA/ISZ.
+                if index in handled:
+                    continue
+            elif operation.lhs == "E" and operation.rhs == "COUT" and index in handled:
+                continue
+        for index, condition in enumerate(conditions):
+            if index in handled_conditions:
+                continue
+            if condition.subject == "DR" and condition.value == 0 and index in handled_conditions:
+                continue
+
+    if not instructions and not diagnostics:
+        control_only = {
+            ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+            ("AR", "IR[0:11]"), ("I", "IR[15]"),
+            ("D0...D7", "DECODE IR[12:14]"), ("SC", "0"),
+        }
+        pairs = {(item.lhs, item.rhs) for item in operations}
+        is_fetch_prefix = (
+            ("AR", "PC") in pairs and ("IR", "M[AR]") in pairs
+            and ("PC", "PC+1") in pairs
+        )
+        is_single_fetch_setup = (
+            len(operations) == 1 and operations[0].lhs == "AR"
+            and operations[0].rhs == "PC"
+        )
+        if (
+            operations and all((item.lhs, item.rhs) in control_only for item in operations)
+            and (is_fetch_prefix or is_single_fetch_setup)
+        ):
+            diagnostics.append(Diagnostic(
+                operations[0].line, 1, "MICROOP_NO_INSTRUCTION",
+                "This is an internal fetch/control transfer, not an executable Mano instruction.",
+            ))
+        else:
+            for marker in block.decoders:
+                diagnostics.append(Diagnostic(
+                    marker.line, 1, "MICROOP_NO_EQUIVALENT",
+                    f"'{marker.source}' is a valid decode operation but not a standalone Mano instruction.",
+                ))
+            for index, operation in enumerate(operations):
+                if index not in handled:
+                    diagnostics.append(Diagnostic(
+                        operation.line, 1, "MICROOP_NO_EQUIVALENT",
+                        f"'{operation.source}' is valid RTL, but has no standalone Mano Basic Computer assembly instruction; no complete Mano instruction equivalent is proven for this transfer.",
+                    ))
+            for index, condition in enumerate(conditions):
+                if index not in handled_conditions:
+                    diagnostics.append(Diagnostic(
+                        condition.line, 1, "MICROOP_NO_EQUIVALENT",
+                        f"'{condition.source}' is not part of a complete recognized Mano instruction sequence.",
+                    ))
+    else:
+        # Do not discard an otherwise valid but unconsumed transfer.
+        for index, operation in enumerate(operations):
+            if index in handled:
+                continue
+            if operation.lhs == "SC" and operation.rhs == "0":
+                continue
+            if operation.lhs == "DR" and operation.rhs == "M[AR]" and fetch_context:
+                diagnostics.append(Diagnostic(
+                    operation.line, 1, "MICROOP_PARTIAL_SEQUENCE",
+                    "The memory word is read into DR but no matching Mano instruction consumes it.",
+                ))
+            else:
+                diagnostics.append(Diagnostic(
+                    operation.line, 1, "MICROOP_NO_EQUIVALENT",
+                    f"'{operation.source}' is not consumed by a complete recognized Mano instruction sequence.",
+                ))
+        for index, condition in enumerate(conditions):
+            if index not in handled_conditions:
+                diagnostics.append(Diagnostic(
+                    condition.line, 1, "MICROOP_NO_EQUIVALENT",
+                    f"'{condition.source}' is not part of a complete recognized Mano instruction sequence.",
+                ))
+
+    instructions.sort(key=lambda item: item.line)
+    return instructions, diagnostics
+
+
+# ---------------------------------------------------------------------------
+# Mode detection, block boundaries and public entry point.
+# ---------------------------------------------------------------------------
+
+def _looks_like_microprogram(text: str) -> bool:
+    """Distinguish timing/datapath RTL from complete instruction templates."""
     for raw in text.splitlines():
-        statement = re.split(r"[#;]", raw, maxsplit=1)[0].replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
-        if _TIMING_PREFIX.match(statement.strip()):
+        statement = (
+            _remove_hash_comment(raw).replace("′", "'")
+            .replace("–", "-").translate(_SUBSCRIPT_TRANSLATION).strip()
+        )
+        if not statement:
+            continue
+        if _TIMING_PREFIX.match(statement):
             return True
-        if re.search(r"\b(?:DR|IR|TR|SC|FGI|FGO|IEN|I)\s*(?:←|<-|=)", statement, re.IGNORECASE):
+        upper = statement.upper()
+
+        # An IF/THEN PC increment is a named skip instruction unless its
+        # condition explicitly depends on an internal DR value.
+        if re.search(r"\bIF\s*\(?\s*DR\s*=", upper):
             return True
-        if re.search(r"\bAR\s*(?:←|<-|=)\s*(?:PC|IR\s*[\[(]|M\s*\[\s*AR)", statement, re.IGNORECASE):
+        non_condition = re.split(r"\bIF\b", upper, maxsplit=1)[0]
+        if re.match(r"^IF\b", upper):
+            continue
+
+        if re.search(r"\b(?:AR|DR|IR|TR|SC|I)\s*(?:←|<-|:=|<=|=)", upper):
             return True
-        if re.search(r"\bPC\s*(?:←|<-|=)\s*PC\s*\+\s*1", statement, re.IGNORECASE):
+        if re.search(r"\bPC\s*(?:←|<-|:=|<=|=)\s*(?:PC\s*\+\s*1|AR)\b", non_condition):
             return True
-        if re.search(r"\bE\s*(?:←|<-|=)\s*AC\s*[\[(]", statement, re.IGNORECASE):
+        if re.search(r"\bM\s*\[\s*AR\s*\]", upper):
             return True
-        if re.search(r"\bD0\s*,\s*(?:\.{2,3}|…)\s*,\s*D7\s*(?:←|<-|=)", statement, re.IGNORECASE):
+        if re.search(r"\bD\s*0\s*(?:-|\.{2,3}|,)", upper):
             return True
-        if re.search(r"\bD0\.{2,3}D7\s*(?:←|<-|=)", statement, re.IGNORECASE):
+        if re.search(r"\bDECODE\s+IR\b", upper):
             return True
-        if re.search(r"\b(?:AC|IR)\s*[\[(]\s*\d", statement, re.IGNORECASE):
+        if re.search(r"\bAC\s*(?:←|<-|:=|<=|=)\s*AC\s*(?:AND|∧|&)\s*DR\b", upper):
             return True
-        if re.search(r"\b(?:AC|E)\s*'", statement, re.IGNORECASE):
+        if re.search(r"\bAC\s*(?:←|<-|:=|<=|=)\s*AC\s*\+\s*DR\b", upper):
             return True
-        if re.search(r"\b(?:SHR|SHL)\b", statement, re.IGNORECASE):
+        if re.search(r"\bE\s*(?:←|<-|:=|<=|=)\s*AC\s*[\[(]", upper):
             return True
-        if re.search(r"\bE\s*(?:←|<-|=)\s*COUT\b", statement, re.IGNORECASE):
+        if re.search(r"\bAC\s*[\[(]\s*\d+\s*\]\s*(?:←|<-|:=|<=|=)", upper):
+            if not re.search(r"\bAC\s*[\[(]\s*0\s*[-:]\s*7\s*[\])]\s*(?:←|<-|:=|<=|=)\s*INPR\b", upper):
+                return True
+        if re.search(r"\bAR\s*(?:←|<-|:=|<=|=)\s*IR\s*[\[(]", upper):
             return True
-        if re.search(r"\bM\s*\[\s*AR\s*\]\s*(?:←|<-|=)", statement, re.IGNORECASE):
+        if re.search(r"\b(?:SHR|SHL)\b", upper):
             return True
-        if re.search(r"\bAC\s*(?:←|<-|=)\s*AC\s*(?:AND|∧|&)\s*DR\b", statement, re.IGNORECASE):
-            return True
-        if re.search(r"\bAC\s*(?:←|<-|=)\s*AC\s*\+\s*DR\b", statement, re.IGNORECASE):
-            return True
-        if "," in statement and len(_split_micro_statements(statement)) > 1:
+        if re.search(r"\bE\s*(?:←|<-|:=|<=|=)\s*COUT\b", upper):
             return True
     return False
 
 
-def _translate_microoperation_program(text: str, line_offset: int = 0) -> TranslationResult:
-    """Parse timed or untimed Mano transfers and lower known sequences to ISA."""
-    operations: list[MicroOperation] = []
-    instructions: list[Instruction] = []
-    diagnostics: list[Diagnostic] = []
-    previous_timing = -1
-
-    def error(line: int, code: str, message: str) -> None:
-        diagnostics.append(Diagnostic(line, 1, code, message))
-
-    for line_number, raw in enumerate(text.splitlines(), line_offset + 1):
-        statement = re.split(r"[#;]", raw, maxsplit=1)[0].strip().replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
-        if not statement:
-            continue
-        timing = None
-        prefix = _TIMING_PREFIX.match(statement)
-        if prefix:
-            timing = int(prefix.group(1))
-            if timing < previous_timing:
-                error(line_number, "MICRO_TIMING_ORDER",
-                      f"T{timing} appears after T{previous_timing}; timing labels must be nondecreasing.")
-                continue
-            previous_timing = timing
-            statement = statement[prefix.end():].strip()
-            if not statement:
-                error(line_number, "MICROOP_SYNTAX", "A timing label must be followed by one or more register transfers.")
-                continue
-
-        # Mano prints the decoder outputs as D0, ..., D7. Normalize that
-        # grouped destination before splitting simultaneous transfers.
-        statement = re.sub(
-            r"\bD\s*0\s*,\s*(?:\.{2,3}|…)\s*,\s*D\s*7\s*(←|<-|=)",
-            r"D0...D7 \1", statement, flags=re.IGNORECASE,
-        )
-        # Keep canonical instruction-level forms working, including compound
-        # BSA/ISZ/INP/OUT statements. The textual AND spelling is normalized.
-        candidate = re.sub(r"\bAND\b", "∧", statement, flags=re.IGNORECASE)
-        direct = _translate_instruction_level(candidate)
-        if direct.ok:
-            instructions.extend(Instruction(line_number, item.assembly) for item in direct.instructions)
-            continue
-
-        for part in _split_micro_statements(statement):
-            # Simultaneous transfers may each be an ordinary ISA template.
-            part_candidate = re.sub(r"\bAND\b", "∧", part, flags=re.IGNORECASE)
-            part_direct = _translate_instruction_level(part_candidate)
-            if part_direct.ok:
-                instructions.extend(Instruction(line_number, item.assembly) for item in part_direct.instructions)
-                continue
-
-            # The ISZ zero test is a control condition, not an assignment.
-            if re.fullmatch(
-                r"IF\s+DR\s*=\s*0\s+THEN\s+PC\s*(?:←|<-|=)\s*PC\s*\+\s*1",
-                part, re.IGNORECASE,
-            ):
-                operations.append(MicroOperation(line_number, timing, "IFDR0", "PC+1", part))
-                continue
-
-            match = re.fullmatch(r"(.+?)\s*(?:←|<-|=)\s*(.+)", part)
-            if not match:
-                error(line_number, "MICROOP_SYNTAX",
-                      f"Cannot parse microoperation '{part}'. Use DESTINATION ← EXPRESSION, optionally after T0:.")
-                continue
-            lhs_raw, rhs_raw = match.groups()
-            lhs = _compact_micro_expression(lhs_raw)
-            rhs = _compact_micro_expression(rhs_raw)
-            if not _MICRO_LVALUE.fullmatch(lhs) or not _valid_micro_rhs(rhs_raw):
-                error(line_number, "MICROOP_SYNTAX",
-                      f"Invalid register or expression in '{part}'. Check register names, brackets and operators.")
-                continue
-            operations.append(MicroOperation(line_number, timing, lhs, rhs, part))
-
-    if diagnostics:
-        return TranslationResult(tuple(instructions), tuple(diagnostics))
-    if not operations:
-        if instructions:
-            return TranslationResult(tuple(instructions), ())
-        # This function is selected only when timing/internal syntax exists.
-        return TranslationResult((), (Diagnostic(
-            1, 1, "MICROOP_NO_INSTRUCTION",
-            "No complete Mano instruction or supported microoperation sequence was found.",
-        ),))
-
-    def has(lhs: str, rhs: str) -> bool:
-        return any(op.lhs == lhs and op.rhs == rhs for op in operations)
-
-    def latest_dr_source(index: int) -> str | None:
-        for previous in reversed(operations[:index]):
-            if previous.lhs == "DR":
-                return previous.rhs
-        return None
-
-    def operand_for(line: int) -> str:
-        operand = "X"
-        for op in operations:
-            if op.lhs == "AR" and op.rhs in ("IR(0-11)", "IR[0:11]", "IR[0-11]"):
-                operand = "X"
-            elif op.lhs == "AR" and re.fullmatch(r"(?:0X)?[0-9A-F]+", op.rhs):
-                operand = op.rhs[2:] if op.rhs.startswith("0X") else op.rhs
-            elif op.lhs == "DR" and re.fullmatch(r"M\[(?:0X)?[0-9A-F]+\]", op.rhs):
-                operand = op.rhs[2:-1] if op.rhs.startswith("M[0X") else op.rhs[2:-1]
-        if operand != "X":
-            operand = operand.upper()
-            if len(operand) > 3:
-                error(line, "ADDRESS_RANGE", "The Mano effective address must be 000–FFF (hexadecimal).")
-                return operand
-            operand = operand.zfill(3)
-        return operand
-
-    has_fetch = (
-        has("AR", "PC") or has("IR", "M[AR]") or
-        has("AR", "IR(0-11)") or has("AR", "IR[0:11]")
-    )
-    # Loading I from IR(15) alone does not prove an indirect access.
-    # The pointer fetch AR <- M[AR] is the observable indirect-address path.
-    indirect = has("AR", "M[AR]")
-    operand = operand_for(operations[0].line)
-    suffix = " I" if indirect else ""
-    handled: set[int] = set()
-
-    # The memory read into DR is the operand fetch for ADD/AND/LDA/ISZ.
-    # Lower only if DR still contains that memory word at the point of use.
-    # Mano's three-transfer rotate forms are simultaneous register-reference operations.
-    for index, op in enumerate(operations):
-        if op.lhs != "AC" or op.rhs not in ("SHRAC", "SHLAC"):
-            continue
-        if op.rhs == "SHRAC":
-            companion_a = next((i for i, item in enumerate(operations)
-                                if item.lhs == "AC(15)" and item.rhs == "E"), None)
-            companion_e = next((i for i, item in enumerate(operations)
-                                if item.lhs == "E" and item.rhs == "AC(0)"), None)
-            mnemonic = "CIR"
-        else:
-            companion_a = next((i for i, item in enumerate(operations)
-                                if item.lhs == "AC(0)" and item.rhs == "E"), None)
-            companion_e = next((i for i, item in enumerate(operations)
-                                if item.lhs == "E" and item.rhs == "AC(15)"), None)
-            mnemonic = "CIL"
-        if companion_a is not None and companion_e is not None:
-            instructions.append(Instruction(op.line, mnemonic))
-            handled.update((index, companion_a, companion_e))
-
-    # Input/output register-reference operations are paired transfers.
-    for index, op in enumerate(operations):
-        if op.lhs in ("AC[7:0]", "AC(0-7)") and op.rhs == "INPR":
-            flag = next((i for i, item in enumerate(operations)
-                         if item.lhs == "FGI" and item.rhs == "0"), None)
-            if flag is not None:
-                instructions.append(Instruction(op.line, "INP"))
-                handled.update((index, flag))
-        elif op.lhs == "OUTR" and op.rhs in ("AC[7:0]", "AC(0-7)"):
-            flag = next((i for i, item in enumerate(operations)
-                         if item.lhs == "FGO" and item.rhs == "0"), None)
-            if flag is not None:
-                instructions.append(Instruction(op.line, "OUT"))
-                handled.update((index, flag))
-
-    for index, op in enumerate(operations):
-        if op.lhs == "AC" and op.rhs in ("AC+DR", "ACANDDR", "DR"):
-            if latest_dr_source(index) in ("M[AR]",) or (
-                latest_dr_source(index) and re.fullmatch(r"M\[(?:0X)?[0-9A-F]+\]", latest_dr_source(index))
-            ):
-                mnemonic = {"AC+DR": "ADD", "ACANDDR": "AND", "DR": "LDA"}[op.rhs]
-                instructions.append(Instruction(op.line, f"{mnemonic} {operand}{suffix}"))
-                handled.add(index)
-
-    # BSA is a three-transfer operation; do not mistake its store for STA.
-    bsa_store = next((i for i, op in enumerate(operations)
-                      if op.lhs == "M[AR]" and op.rhs == "PC"), None)
-    if bsa_store is not None:
-        inc_ar = next((i for i, op in enumerate(operations)
-                       if i > bsa_store and op.lhs == "AR" and op.rhs == "AR+1"), None)
-        branch_ar = next((i for i, op in enumerate(operations)
-                          if i > bsa_store and op.lhs == "PC" and op.rhs == "AR"), None)
-        if inc_ar is not None and branch_ar is not None:
-            instructions.append(Instruction(operations[bsa_store].line, f"BSA {operand}{suffix}"))
-            handled.update((bsa_store, inc_ar, branch_ar))
-
-    # ISZ increments the fetched word, writes it back, then skips if zero.
-    dr_read = next((i for i, op in enumerate(operations)
-                    if op.lhs == "DR" and op.rhs == "M[AR]"), None)
-    dr_inc = next((i for i, op in enumerate(operations)
-                   if op.lhs == "DR" and op.rhs == "DR+1"), None)
-    dr_write = next((i for i, op in enumerate(operations)
-                     if op.lhs == "M[AR]" and op.rhs == "DR"), None)
-    dr_skip = next((i for i, op in enumerate(operations) if op.lhs == "IFDR0"), None)
-    if dr_read is not None and dr_inc is not None and dr_write is not None and (
-        dr_read < dr_inc < dr_write and (dr_skip is None or dr_write < dr_skip)
-    ):
-        instructions.append(Instruction(operations[dr_inc].line, f"ISZ {operand}{suffix}"))
-        handled.update((dr_read, dr_inc, dr_write))
-        if dr_skip is not None:
-            handled.add(dr_skip)
-
-    # Remaining directly expressible transfers and fetch/control plumbing.
-    fetch_ops = {
-        ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
-        ("AR", "IR(0-11)"), ("AR", "IR[0:11]"),
-        ("I", "IR(15)"), ("I", "IR[15]"), ("SC", "0"),
-        ("AR", "M[AR]"),
-    }
-    for index, op in enumerate(operations):
-        if index in handled:
-            continue
-        if op.lhs == "SC" and op.rhs == "0":
-            handled.add(index)
-            continue
-        if op.lhs == "E" and op.rhs == "COUT" and any(
-            prior.lhs == "AC" and prior.rhs == "AC+DR"
-            and latest_dr_source(i) == "M[AR]"
-            for i, prior in enumerate(operations) if i < index
-        ):
-            handled.add(index)
-            continue
-        if op.lhs == "D0...D7" and op.rhs == "DECODEIR(12-14)" and has_fetch:
-            handled.add(index)
-            continue
-        if (op.lhs, op.rhs) in fetch_ops and has_fetch:
-            handled.add(index)
-            continue
-        if op.lhs == "DR" and (
-            op.rhs == "M[AR]" or re.fullmatch(r"M\[(?:0X)?[0-9A-F]+\]", op.rhs)
-        ):
-            handled.add(index)
-            continue
-        if op.lhs == "M[AR]" and op.rhs == "AC":
-            instructions.append(Instruction(op.line, f"STA {operand}{suffix}"))
-            handled.add(index)
-            continue
-        if op.lhs == "PC" and op.rhs == "AR":
-            instructions.append(Instruction(op.line, f"BUN {operand}{suffix}"))
-            handled.add(index)
-            continue
-
-    # Report every transfer that was parsed but has no proven ISA lowering.
-    for index, op in enumerate(operations):
-        if index in handled:
-            continue
-        if op.lhs == "IFDR0":
-            error(op.line, "MICROOP_NO_EQUIVALENT",
-                  "The DR=0 skip condition is only representable as part of the complete ISZ microoperation sequence.")
-        else:
-            error(op.line, "MICROOP_NO_EQUIVALENT",
-                  f"'{op.source}' is valid RTL microoperation syntax, but it has no standalone Mano Basic Computer assembly instruction. It must be part of a recognized complete instruction sequence.")
-    if diagnostics:
-        return TranslationResult(tuple(instructions), tuple(diagnostics))
-    if not instructions:
-        return TranslationResult((), (Diagnostic(
-            operations[0].line, 1, "MICROOP_NO_INSTRUCTION",
-            "The transfers are valid and recognized, but they describe only internal fetch/control activity, not an executable Mano instruction.",
-        ),))
-    return TranslationResult(tuple(sorted(instructions, key=lambda item: item.line)), ())
-
-
-def _split_microoperation_blocks(text: str) -> list[tuple[int, str]]:
-    """Split complete microprograms at SC reset so repeated T0..Tn cycles are valid."""
+def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
+    """A block ends at SC ← 0; each subsequent block is a new instruction."""
     blocks: list[tuple[int, str]] = []
     current: list[str] = []
     start_line = 1
     for line_number, raw in enumerate(text.splitlines(), 1):
         current.append(raw)
-        statement = re.split(r"[#;]", raw, maxsplit=1)[0]
-        if re.search(r"\bSC\s*(?:←|<-|=)\s*0\b", statement, re.IGNORECASE):
+        visible = _remove_hash_comment(raw)
+        if re.search(r"\bSC\s*(?:←|<-|:=|<=|=)\s*0\b", visible, re.IGNORECASE):
             if any(item.strip() for item in current):
                 blocks.append((start_line, "\n".join(current)))
             current = []
@@ -577,29 +1216,54 @@ def _split_microoperation_blocks(text: str) -> list[tuple[int, str]]:
     return blocks
 
 
+def _translate_instruction_level(text: str) -> TranslationResult:
+    parsed = _parse_block(text)
+    instructions, diagnostics = _recognize_shorthand(parsed)
+    if parsed.diagnostics:
+        return TranslationResult(
+            tuple(instructions), tuple(parsed.diagnostics) + tuple(diagnostics)
+        )
+    if diagnostics:
+        return TranslationResult(tuple(instructions), tuple(diagnostics))
+    if not instructions and (parsed.operations or parsed.conditions):
+        first_line = parsed.operations[0].line if parsed.operations else parsed.conditions[0].line
+        return TranslationResult((), (Diagnostic(
+            first_line, 1, "UNSUPPORTED_RTL",
+            "No complete instruction-level Mano RTL template was recognized.",
+        ),))
+    return TranslationResult(tuple(instructions), ())
+
+
 def translate(text: str) -> TranslationResult:
-    """Translate instruction-level RTL or recognized timed/untimed microoperations."""
-    if not _looks_like_microoperation_program(text):
+    """Compile instruction-level RTL or conservative timed/untimed microprograms."""
+    if not isinstance(text, str):
+        return TranslationResult((), (Diagnostic(
+            1, 1, "INPUT_TYPE", "RTL input must be a text string.",
+        ),))
+    if not text.strip():
+        return TranslationResult((), ())
+
+    if not _looks_like_microprogram(text):
         return _translate_instruction_level(text)
-    blocks = _split_microoperation_blocks(text)
-    if len(blocks) <= 1:
-        return _translate_microoperation_program(text)
-    instructions: list[Instruction] = []
+
+    results: list[Instruction] = []
     diagnostics: list[Diagnostic] = []
-    for line_offset, block in blocks:
-        result = _translate_microoperation_program(block, line_offset=line_offset - 1)
-        instructions.extend(result.instructions)
-        diagnostics.extend(result.diagnostics)
-    return TranslationResult(
-        tuple(sorted(instructions, key=lambda item: item.line)),
-        tuple(diagnostics),
-    )
+    for line_offset, block_source in _split_micro_blocks(text):
+        parsed = _parse_block(block_source, line_offset - 1)
+        block_instructions, block_diagnostics = _recognize_micro_block(parsed)
+        results.extend(block_instructions)
+        diagnostics.extend(block_diagnostics)
+
+    results.sort(key=lambda item: item.line)
+    return TranslationResult(tuple(results), tuple(diagnostics))
 
 
+# ---------------------------------------------------------------------------
+# Standalone file interface — no GUI, simulator or project imports.
+# ---------------------------------------------------------------------------
 
-# 8. Standalone file input/output / اجرای مستقل از رابط گرافیکی
 def main() -> int:
-    """Command line: python rtl_translator.py input.rtl -o output.asm."""
+    """CLI: python rtl_translator.py input.rtl -o output.asm."""
     import argparse
     from pathlib import Path
     import sys
@@ -609,20 +1273,28 @@ def main() -> int:
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        if args.input.resolve() == args.output.resolve():
+        if (
+            args.input.resolve() == args.output.resolve()
+            or (args.output.exists() and args.input.samefile(args.output))
+        ):
             raise ValueError("Input and output must be different files")
         result = translate(args.input.read_text(encoding="utf-8-sig"))
         if not result.ok:
             for error in result.diagnostics:
-                print(f"{error.line}:{error.column}: {error.code}: {error.message}", file=sys.stderr)
+                print(
+                    f"{error.line}:{error.column}: {error.code}: {error.message}",
+                    file=sys.stderr,
+                )
             return 1
-        args.output.write_text(result.assembly + ("\n" if result.instructions else ""), encoding="utf-8")
+        args.output.write_text(
+            result.assembly + ("\n" if result.instructions else ""),
+            encoding="utf-8",
+        )
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
     return 0
 
 
-# Importing this module from the GUI does not run its command-line interface.
 if __name__ == "__main__":
     raise SystemExit(main())

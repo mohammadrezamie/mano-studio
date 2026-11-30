@@ -1,46 +1,114 @@
-# Translator / راهنمای دفاع
+# RTL-to-Assembly translator — engineering guide
 
-**فایل تکلیف استاد: [rtl_translator.py](../rtl_translator.py).** فقط همین فایل شامل الگوریتم موردنیاز دفاع است؛ سایر ماژول‌ها امکانات اختیاری نرم‌افزار هستند. برای دفاع فایل را مستقیماً از سورس پروژه باز کنید؛ نیازی به نمایش سورس داخل نرم‌افزار نیست.
-Run `python rtl_translator.py examples/add.rtl -o result.asm` with Python 3.10+. No runtime dependencies. Run `python -m pip install -r requirements-dev.txt` then `python -m pytest -q`.
+## Academic core
 
-The engine splits input into lines, removes comments, matches each full statement against 32 regular-expression rules (25 mnemonics plus seven indirect variants), validates and pads hexadecimal addresses, then returns instructions with their source line and diagnostics. `TranslationResult.assembly` refuses export if any diagnostic exists. The CLI reads UTF-8 (including BOM), writes ASM only on success and returns nonzero on error. Existing output is left unchanged on invalid input. GUI must call `translate()` rather than implement duplicate rules.
+rtl_translator.py is the standalone academic deliverable. It uses only the
+Python standard library, imports no GUI/simulator/project modules, and can be
+copied and executed independently:
 
-فارسی: ابتدا متن به خطوط جدا می‌شود؛ توضیحات حذف می‌شوند؛ هر خط با الگوی کامل دستورات مقایسه می‌شود؛ آدرس حافظه بررسی شده و دستور اسمبلی ساخته می‌شود. در صورت وجود خطا خروجی جدید تولید نمی‌شود. فایل اصلی مستقل `rtl_translator.py` است. عبارت‌های RTL در این نسخه خلاصه رفتار دستور هستند، نه تمام ریزعملیات سخت‌افزاری. پشتیبانی فعلی ۲۵ دستور نام‌دار است؛ ورودی استاد هنوز تأیید نشده است.
+    python rtl_translator.py input.rtl -o output.asm
+    python -m pytest -q tests/test_translator.py tests/test_translator_isolation.py
 
-`instruction_catalog.py` provides canonical templates for guided input, separate from the translator. Each template is tested against the same engine.
+The desktop workspace calls the public translate(text) function. GUI code
+does not contain a second copy of the conversion rules.
 
-## دفاع از فایل اصلی — مسیر پیشنهادی مطالعه
+## Compiler pipeline
 
-تمام تبدیل واقعی در `rtl_translator.py` انجام می‌شود. این فایل به Qt، اسمبلر، شبیه‌ساز، اینترنت یا فایل دیگری از پروژه وابسته نیست. فقط کتابخانه استاندارد پایتون لازم است. فایل را با Python 3.10 یا بالاتر اجرا کنید.
+The engine is organized as a conservative compiler, not a static collection of
+sample-input lookups:
 
-### هفت بخش کد
-1. کلاس‌های Instruction، Diagnostic و TranslationResult: نگهداری نتیجه و شماره خط و خطاها.
-2. الگوهای مشترک: ASSIGN علامت انتساب، ADDRESS ارقام هگز، REPEAT تکرار دقیق همان آدرس، PLUS و COMMA عملگر و جداکننده. توابع mem و skip قطعات الگو را می‌سازند.
-3. memory_rules: هفت دستور حافظه‌ای، مستقیم و غیرمستقیم؛ مجموعاً ۱۴ الگو.
-4. FIXED_RULES: دوازده دستور ثباتی و شش دستور ورودی/خروجی، بدون عملوند آدرس.
-5. RULES: ترکیب و کامپایل ۳۲ الگو برای ۲۵ دستور نام‌دار.
-6. translate(text): پیمایش خطوط، حذف توضیحات، تطبیق کامل عبارت، اعتبارسنجی آدرس و تولید نتیجه.
-7. main(): خواندن فایل UTF-8، فراخوانی translate، بررسی خطا و نوشتن فایل ASM در صورت موفقیت. شرط __name__ باعث می‌شود هنگام import از رابط کاربری CLI اجرا نشود.
+1. **Input normalization** — normalize Unicode subscripts, prime marks, dashes,
+   case, arrow aliases, bit-range notation and insignificant spacing.
+2. **Tokenization** — identify optional T/control labels, split top-level
+   comma/semicolon statements, preserve source line numbers and keep decoder
+   ellipses intact.
+3. **Parsing** — build typed intermediate records for transfers,
+   conditional skips and decoder markers. Parse assignments and IF/THEN
+   conditions separately.
+4. **Structural validation** — validate registers, slices, memory addresses,
+   delimiters, timing order and conflicting simultaneous writes.
+5. **Semantic analysis** — identify instruction boundaries at SC ← 0,
+   distinguish fetch/decode plumbing from execution, and validate operation
+   order and same-step requirements.
+6. **Instruction recognition** — lower only complete, proven Mano patterns.
+   Direct/indirect addressing and the architectural side effects are preserved.
+7. **Assembly generation** — emit ordered instructions with source-line
+   mapping. Any diagnostic prevents successful export.
 
-### مثال مرحله‌به‌مرحله
-ورودی: `AC ← AC + M[101]`.
-پس از حذف فاصله ابتدا و انتها، الگوی ADD با fullmatch تطبیق پیدا می‌کند. گروه address مقدار 101 را دریافت می‌کند. سه رقم هگز معتبر است. دستور تولیدشده ADD 101 و شماره خط اصلی در Instruction ثبت می‌شود.
-ورودی `AC ← M[M[100]]` از الگوی غیرمستقیم استفاده می‌کند و LDA 100 I تولید می‌کند.
-ورودی `AC ← M[1000]` با شکل دستور حافظه‌ای تطبیق دارد اما طول آدرس از سه رقم بیشتر است؛ ADDRESS_RANGE ثبت می‌شود.
-ورودی `AR ← PC` با هیچ الگوی دستور مستقل تطبیق ندارد؛ UNSUPPORTED_RTL ثبت می‌شود.
+## Intermediate representation
 
-### سوال‌های تمرینی استاد
-- چرا fullmatch و نه search؟ چون کل عبارت باید معتبر باشد؛ وجود یک بخش درست در عبارت نامعتبر کافی نیست.
-- چرا ۳۲ الگو برای ۲۵ دستور؟ هفت دستور حافظه‌ای دو حالت مستقیم و غیرمستقیم دارند؛ ۱۸ دستور دیگر فقط یک حالت دارند.
-- چرا re.compile خارج از حلقه است؟ الگوها یک‌بار آماده می‌شوند و برای همه خطوط قابل استفاده هستند.
-- چرا enumerate از ۱ شروع شده؟ شماره خط برای گزارش خطا و ارتباط با خروجی حفظ می‌شود.
-- چرا zfill(3)؟ برای نمایش آدرس ۱۲ بیتی با سه رقم هگز.
-- چرا break و for/else؟ پس از نخستین تطبیق از حلقه خارج می‌شویم؛ اگر هیچ تطبیقی وجود نداشته باشد else خطا را ثبت می‌کند.
-- آیا هر RTL قابل تبدیل است؟ خیر؛ این نسخه رفتار سطح دستور را با دستورهای نام‌دار مانو تطبیق می‌دهد؛ ریزعملیات دلخواه لزوماً دستور اسمبلی متناظر ندارند.
-- تفاوت مترجم و اسمبلر چیست؟ این فایل فقط RTL به ASM می‌دهد؛ تبدیل ASM به کد ماشین در assembler.py انجام می‌شود.
-- آیا با وجود خطا فایل خروجی نیمه‌کاره تولید می‌شود؟ خیر؛ CLI و GUI خروجی جدید را نمی‌پذیرند. فایل خروجی قدیمی دست‌نخورده می‌ماند.
+- **MicroOperation**: source line, optional timing value, destination,
+  normalized expression, original statement and source order.
+- **ConditionalSkip**: source line, optional timing value, condition subject,
+  tested bit value and source order.
+- **DecodeMarker**: source line, optional timing value and source order.
+- **ParsedBlock**: ordered operations, conditions, decoder markers, diagnostics
+  and whether timing labels were present.
+- **Instruction**, **Diagnostic** and **TranslationResult** form the stable
+  public result API consumed by the GUI and CLI.
 
-### تمرین عملی یک‌روزه
-ابتدا یک فایل RTL با LDA، ADD، STA و HLT بنویسید و خروجی را با دست پیش‌بینی کنید. سپس اجرای CLI، حالت غیرمستقیم، آدرس کوتاه، توضیحات، و ورودی نامعتبر را تمرین کنید. در پایان تابع translate را خط‌به‌خط دنبال کنید و یک دستور ثباتی و یک دستور حافظه‌ای را از روی الگوهای واقعی توضیح دهید. قواعد ورودی استاد هنوز تأیید نشده؛ راهنما باید با نسخه نهایی قواعد و نمونه‌های استاد به‌روز بماند.
+The parser does not execute Python expressions, evaluate user code, or use
+eval. A syntactically valid operation is not automatically an instruction.
 
-تست قرارداد استقلال: `python -m pytest -q tests/test_translator_isolation.py`. این تست کپی تنها فایل مترجم را با Python -I -S اجرا می‌کند و عدم وابستگی و عدم بازنویسی خروجی هنگام خطا را بررسی می‌کند.
+## Important semantic checks
+
+- Fetch/decode transfers are not emitted as opcodes.
+- The I bit alone does not imply indirect addressing; the actual pointer fetch
+  AR ← M[AR] is required.
+- ADD recognizes AC ← AC + DR only after the corresponding memory read and
+  requires E ← Cout in the same microstep, independent of source ordering.
+  A same-step DR read and consume is rejected because parallel RTL would use
+  the previous DR value.
+- ISZ tests the incremented DR value, not the original memory value.
+- BSA stores the old PC at the old effective address, increments AR in that
+  microstep, then branches using the incremented AR.
+- CIR/CIL require the shift and both carry-bit transfers in the same microstep;
+  the old AC/E values are sampled simultaneously.
+- A sequence containing only internal fetch/control or datapath transfers
+  returns a diagnostic instead of fabricated Assembly.
+- X is used only when the source contains an instruction address field
+  (IR(0-11)) but no literal address or symbol table. Distinct X/Y/Z names
+  cannot be inferred from identical address-field transfers.
+
+## CLI and file safety
+
+The CLI reads UTF-8/UTF-8-BOM input and writes UTF-8 Assembly only if
+TranslationResult.ok is true. It rejects input/output path identity,
+including hard-linked paths, and leaves an existing output untouched on
+invalid input or file errors.
+
+## Diagnostics
+
+See the [RTL syntax and error reference](RTL.md#diagnostics-and-error-reference) and the [comprehensive engine audit report](RTL_ENGINE_AUDIT.md).
+Important codes include MICROOP_SYNTAX, MICROOP_UNKNOWN_REGISTER,
+MICROOP_INVALID_SLICE, MICROOP_INCOMPLETE_EXPRESSION,
+MICROOP_INVALID_CONDITION, MICRO_TIMING_ORDER,
+MICROOP_NO_INSTRUCTION, MICROOP_NO_EQUIVALENT, ADDRESS_RANGE and
+UNSUPPORTED_RTL. Every diagnostic includes a source line and column.
+
+## Regression and GUI verification
+
+The regression suite is parameterized and keeps literal expected Assembly
+strings independent of the GUI catalog. It covers the 25 named instructions,
+direct/indirect addressing, timed/untimed microoperations, formatting aliases,
+multi-instruction boundaries, malformed/ambiguous inputs, file CLI isolation
+and actual workspace import/translate/export in Persian and English.
+
+Run the full cross-platform suite with:
+
+    python -m pip install -r requirements.txt -r requirements-dev.txt
+    python -m pytest -q
+
+The GitHub Tests workflow runs on Ubuntu and Windows, including Qt offscreen
+smoke and desktop preview capture. A passing converter unit suite is not by
+itself proof that a newly packaged installer was built or installed; package,
+installed smoke, offline behavior and owner visual acceptance are reported
+separately.
+
+## Scope boundary
+
+The engine recognizes complete, documented Basic Computer instruction
+semantics. It is not a universal microcode-to-ISA compiler. Unsupported
+operations and incomplete sequences remain diagnostics; they are never
+silently ignored or replaced with guessed opcodes. The optional Assembly-to-RTL
+path is a separate component and does not broaden the forward RTL grammar.
