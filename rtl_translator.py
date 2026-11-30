@@ -771,12 +771,36 @@ def _is_fetch_context(block: ParsedBlock) -> bool:
     instruction_read = _first_operation(block, "IR", "M[AR]")
     pc_increment = _first_operation(block, "PC", "PC+1")
     address_load = _first_operation(block, "AR", "IR[0:11]")
-    return bool(
+    if not (
         fetch_ar and instruction_read and pc_increment and address_load
         and _step_precedes(fetch_ar, instruction_read)
         and _same_group(instruction_read, pc_increment)
         and _step_precedes(instruction_read, address_load)
-    )
+    ):
+        return False
+
+    decoder_markers = list(block.decoders) + [
+        item for item in block.operations
+        if item.lhs == "D0...D7" and item.rhs == "DECODE IR[12:14]"
+    ]
+    if any(
+        not _step_precedes(instruction_read, marker)
+        or not _same_group(marker, address_load)
+        for marker in decoder_markers
+    ):
+        return False
+
+    i_bit_loads = [
+        item for item in block.operations
+        if item.lhs == "I" and item.rhs == "IR[15]"
+    ]
+    if any(
+        not _step_precedes(instruction_read, item)
+        or not _same_group(item, address_load)
+        for item in i_bit_loads
+    ):
+        return False
+    return True
 
 
 def _is_register_fetch_context(block: ParsedBlock) -> bool:
