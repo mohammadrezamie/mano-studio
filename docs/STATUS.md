@@ -1,6 +1,6 @@
 ## Classroom RTL backport gate
 
-The **Stable** backport keeps the independent exhaustive address test. Every address and addressing mode is translated and assembled, including verification of the indirect bit and full 12-bit address. Workbench output uses the documented prefix `I`; reverse conversion continues to accept legacy suffix `I`. Audited parser and semantic diagnostics display Persian help with source positions. The lane's full verification workflow now checks both operating systems and builds and exercises a Windows candidate from the exact PR head. Public publication remains gated.
+The **Stable** backport keeps the independent exhaustive address test. Every address and addressing mode is translated and assembled, including verification of the indirect bit and full 12-bit address. Workbench output uses the documented prefix `I`; reverse conversion continues to accept legacy suffix `I`. Audited parser and semantic diagnostics display Persian help with source positions. The lane's full verification workflow now checks both operating systems and builds and exercises a Windows candidate from the exact PR head.  Semantic fixes from the classroom audit reject extra transfers and unsupported pointer depth and preserve same-line instruction order. Empty or comments-only translations cannot export or replace an existing file. Public publication remains gated.
 
 # RTL audit integration candidate — 2026-11-30
 

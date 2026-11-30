@@ -533,7 +533,8 @@ class Workspace(QMainWindow):
         finally:
             self.mapping_active = False
         self.follow_source()
-        self.export_button.setEnabled(self.result.ok)
+        has_output = bool(target.strip())
+        self.export_button.setEnabled(has_output)
         self.update_output_state()
         self.render_errors()
         self.statusBar().showMessage(self.t("Translation successful" if self.result.ok else "Translation failed"))
@@ -762,7 +763,9 @@ class Workspace(QMainWindow):
         return True
 
     def export_file(self):
-        if self.result is None or not self.result.ok or self.translated_source != self.editor.toPlainText():
+        output = self.output.toPlainText()
+        if (self.result is None or not self.result.ok
+                or self.translated_source != self.editor.toPlainText() or not output.strip()):
             QMessageBox.warning(self, self.t("No valid output"), self.t("Translate the input successfully before exporting."))
             return
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
@@ -778,8 +781,7 @@ class Workspace(QMainWindow):
             if self.path and (path.resolve() == self.path.resolve()
                               or (path.exists() and self.path.exists() and path.samefile(self.path))):
                 raise OSError(self.t("Input and output must be different files"))
-            output=self.output.toPlainText()
-            save_document(path, output + ("\n" if output else ""))
+            save_document(path, output + "\n")
         except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
