@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from assembler import assemble
 from rtl_translator import translate
 
 
@@ -20,6 +21,7 @@ MEMORY = (
     ('BSA', 'M[{a}] ← PC, PC ← {a} + 1'),
     ('ISZ', 'M[{a}] ← M[{a}] + 1, IF M[{a}] = 0 THEN PC ← PC + 1'),
 )
+MEMORY_OPCODE = dict(AND=0, ADD=1, LDA=2, STA=3, BUN=4, BSA=5, ISZ=6)
 FIXED = (
     ('CLA', 'AC ← 0'), ('CLE', 'E ← 0'), ('CMA', 'AC ← ¬AC'),
     ('CME', 'E ← ¬E'), ('CIR', 'E:AC ← CIR(E:AC)'),
@@ -53,11 +55,15 @@ def test_all_12bit_addresses(mnemonic, template, indirect):
         if indirect:
             token = f'M[{token}]'
         lines.append(variant(template.format(a=token), address % 3))
-        expected.append(f'{mnemonic} {address:03X}' + (' I' if indirect else ''))
+        expected.append(f'{mnemonic} I {address:03X}' if indirect else f'{mnemonic} {address:03X}')
     result = translate('\r\n'.join(lines))
     assert result.ok, result.diagnostics[:3]
     assert result.assembly.splitlines() == expected
     assert tuple(i.line for i in result.instructions) == tuple(range(1, 4097))
+    assembly = assemble(result.assembly)
+    assert assembly.ok, assembly.errors[:3]
+    mode_and_opcode = (0x8000 if indirect else 0) | (MEMORY_OPCODE[mnemonic] << 12)
+    assert assembly.words == {address: mode_and_opcode | address for address in range(4096)}
 
 
 @pytest.mark.parametrize('style', range(3))
@@ -99,5 +105,5 @@ def test_cli_isolated(tmp_path):
     src.write_text('AC ← M[100]\nAR ← PC\nS ← 0', encoding='utf-8')
     completed = subprocess.run(args, capture_output=True, timeout=20)
     assert completed.returncode != 0
-    assert b'2:1: UNSUPPORTED_RTL' in completed.stderr
+    assert b'2:1: MICROOP_NO_EQUIVALENT' in completed.stderr
     assert dest.read_bytes() == old

@@ -14,7 +14,7 @@ def test_catalog_complete():
 @pytest.mark.parametrize("indirect", [False, True])
 def test_memory(mnemonic, indirect):
     result = translate(build_rtl(mnemonic, "1a", indirect))
-    assert result.assembly == mnemonic + " 01A" + (" I" if indirect else "")
+    assert result.assembly == mnemonic + (" I " if indirect else " ") + "01A"
 
 
 @pytest.mark.parametrize("mnemonic", FIXED)

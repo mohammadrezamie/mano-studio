@@ -9,7 +9,8 @@ EXACT = {
     "END takes no operands or label":"END عملوند یا برچسب نمی‌پذیرد.",
     "Address outside 000–FFF":"آدرس خارج از محدوده 000 تا FFF است.",
     "Overlapping memory address":"این آدرس حافظه قبلاً اشغال شده است.",
-    "Expected address or label, optionally followed by I":"آدرس یا برچسب و در صورت نیاز I وارد کنید.",
+    "Expected an address, optionally written as I address or address I":
+        "آدرس یا برچسب وارد کنید. برای آدرس‌دهی غیرمستقیم I را پیش یا پس از آن بنویسید.",
     "Constant outside 16-bit range":"ثابت خارج از محدوده ۱۶ بیتی است.",
     "Input must be an 8-bit value":"ورودی باید مقدار ۸ بیتی باشد.",
     "Input register already contains unread data":"ثبات ورودی هنوز داده خوانده‌نشده دارد.",
@@ -71,3 +72,21 @@ def error_text(error, fa=False):
     if isinstance(error,OSError):
         return "خواندن یا نوشتن فایل ممکن نیست. مسیر و مجوز دسترسی را بررسی کنید."
     return "عملیات ناموفق بود؛ داده‌ها و قالب ورودی را بررسی کنید."
+
+
+RTL_DIAGNOSTICS_FA = {
+    "MICROOP_SYNTAX": "ساختار ریزعملیات نادرست است. نوشتن برچسب زمان‌بندی اختیاری است.",
+    "MICRO_TIMING_ORDER": "ترتیب برچسب‌های زمان‌بندی باید صعودی یا ثابت باشد. توالی T0، T1 و T2 را بررسی کنید.",
+    "MICROOP_NO_EQUIVALENT": "این ریزعملیات معادل یک دستور مستقل اسمبلی مانو نیست. توالی کامل دستور را بررسی کنید.",
+    "MICROOP_NO_INSTRUCTION": "این انتقال‌ها فقط مراحل داخلی واکشی یا کنترل را توصیف می‌کنند و دستور اجرایی شناسایی نشد.",
+    "MICROOP_AMBIGUOUS_SEQUENCE": "این بلوک با چند دستور مستقل سازگار است. دستورها را در بلوک‌های جداگانه بنویسید.",
+    "MICROOP_CONFLICTING_ASSIGNMENT": "در یک مرحلهٔ زمان‌بندی، چند مقدار متفاوت به مقصد یکسان داده شده است.",
+    "MICROOP_INCOMPLETE_EXPRESSION": "عبارت ریزعملیات ناقص است. عملوندها و پرانتزها را بررسی کنید.",
+    "MICROOP_INCOMPLETE_STEP": "پس از برچسب زمان‌بندی باید یک ریزعملیات نوشته شود.",
+    "MICROOP_INVALID_CONDITION": "شرط پرش نامعتبر است. مقدار ۰ یا ۱ و عمل PC ← PC + 1 را بررسی کنید.",
+    "MICROOP_INVALID_SLICE": "بازهٔ بیت‌ها با پهنای ثبات سازگار نیست.",
+    "MICROOP_PARTIAL_SEQUENCE": "توالی ریزعملیات کامل نیست. مرحلهٔ تعیین آدرس و دستور مصرف‌کنندهٔ داده را بررسی کنید.",
+    "MICROOP_UNKNOWN_REGISTER": "نام ثبات مقصد ناشناخته است. املای نام ثبات را بررسی کنید.",
+    "MICROOP_UNSUPPORTED_OPERATOR": "این عملگر در مجموعه‌دستورهای کامپیوتر پایهٔ مانو پشتیبانی نمی‌شود.",
+    "INPUT_TYPE": "ورودی RTL باید یک رشتهٔ متنی باشد.",
+}
