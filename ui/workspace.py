@@ -21,7 +21,7 @@ from ui.theme import PALETTES, SYNTAX, apply_theme
 from ui.icons import icon
 from ui.brand import BrandMark, brand_icon
 from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT, COURSE, INSTITUTION, REFERENCE
-from ui.localization import error_text
+from ui.localization import RTL_DIAGNOSTICS_FA, error_text
 from ui.code_editor import CodeEditor
 from ui.glass import GlassRoot
 from ui.typography import apply_ui_font
@@ -594,6 +594,8 @@ class Workspace(QMainWindow):
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
+            if self.language == "fa":
+                help_text = RTL_DIAGNOSTICS_FA.get(error.code, help_text)
             for column, value in enumerate((error.line, error.column, error.code, help_text)):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))

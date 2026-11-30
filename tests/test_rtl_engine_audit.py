@@ -432,7 +432,25 @@ def test_workspace_uses_same_engine_for_bilingual_import_translate_export(
         monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(output), ""))
         window.export_file()
         assert output.read_text(encoding="utf-8") == "ADD X\n"
+
+        invalid = Path(__file__).resolve().parents[1] / "examples/non_equivalent_microoperations.rtl"
+        window.editor.setPlainText(invalid.read_text(encoding="utf-8"))
+        assert window.output.toPlainText() == ""
+        assert not window.export_button.isEnabled()
+        window.run_translation()
+        assert not window.result.ok and window.result.instructions == ()
+        assert window.table.rowCount() == len(window.result.diagnostics)
+        row = next(index for index, error in enumerate(window.result.diagnostics) if error.line == 8)
+        assert window.table.item(row, 0).text() == "8"
+        assert int(window.table.item(row, 1).text()) >= 1
+        assert window.table.item(row, 2).text() == "MICROOP_NO_EQUIVALENT"
+        help_text = window.table.item(row, 3).text()
+        if language == "fa":
+            assert "ریزعملیات" in help_text
+        else:
+            assert help_text == window.result.diagnostics[row].message
     finally:
+        window.editor.document().setModified(False)
         window.close()
         window.deleteLater()
         QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)

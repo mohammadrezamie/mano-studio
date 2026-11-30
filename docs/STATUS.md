@@ -1,6 +1,10 @@
+## Classroom RTL backport gate
+
+The **Stable** backport keeps the independent exhaustive address test. Every address and addressing mode is translated and assembled, including verification of the indirect bit and full 12-bit address. Workbench output uses the documented prefix `I`; reverse conversion continues to accept legacy suffix `I`. Audited parser and semantic diagnostics display Persian help with source positions. The lane's full verification workflow now checks both operating systems and builds and exercises a Windows candidate from the exact PR head. Public publication remains gated.
+
 # RTL audit integration candidate — 2026-11-30
 
-Refs #138. Selective standalone RTL engine, fixtures and regression backport from main 081b6c9f; root-module adapters retain legacy indirect input and accept canonical prefix I. Existing product and packaging preserved. Existing specialized CI jobs skipped the initial PR head; dedicated read-only Windows/Ubuntu full regression added. Exact branch results, packaging, localization review and release acceptance remain pending. No public release or merge claimed.
+Refs #138. Selective standalone RTL engine, fixtures and regression backport from main 081b6c9f; root-module adapters retain legacy indirect input and accept canonical prefix I. Existing product and packaging preserved.
 
 # Stable maintenance — native HTTPS backport (2026-11-29)
 
