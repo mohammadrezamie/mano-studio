@@ -175,7 +175,7 @@ At the register-reference/I/O execution step (normally T3), the engine recognize
 
 CIR and CIL are simultaneous 17-bit rotations of E:AC. The recognizer requires
 the shift and both carry-bit transfers to belong to the same microstep (or the
-same untimed source line). It does not model them as sequential assignments
+same untimed comma-separated group). It does not model them as sequential assignments
 using already-updated values.
 
 A complete fetch/decode context may be supplied with or without T labels. A
@@ -214,6 +214,7 @@ from comments or instruction position.
 | ADDRESS_RANGE | Effective address is outside the 12-bit hexadecimal range |
 | UNSUPPORTED_RTL | No complete instruction-level template was recognized |
 | INPUT_TYPE | API input was not a text string |
+| INTERNAL_TRANSLATION_ERROR | The GUI caught an unexpected internal engine exception and withheld output |
 
 A failed translation never exposes a successful Assembly result. The CLI and GUI
 must not export a partial or guessed program.
