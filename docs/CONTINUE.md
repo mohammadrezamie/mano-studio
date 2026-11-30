@@ -1,6 +1,18 @@
 # Start here — continuation checkpoint
 
-## Current operative checkpoint — 2026-11-29
+## Current operative checkpoint — 2026-11-30
+
+Main merge commit is `991f1f6f920f73eb2d37f933a24cde76dae2660d`; comprehensive RTL audit PR #135 is merged. Its exact Windows x64 development Setup and Portable build, smoke, install, installed smoke and uninstall passed in [run 46339648910](https://github.com/mohammadrezamie/mano-studio/actions/runs/46339648910). These artifacts are not public releases and must not be confused with a signed/accepted Stable installer.
+
+Continue draft PR [#136](https://github.com/mohammadrezamie/mano-studio/pull/136) for second-pass microstep semantics. Its previous exact code head passed 1,469 tests on both Ubuntu and Windows in [run 46345089292](https://github.com/mohammadrezamie/mano-studio/actions/runs/46345089292). The workflow-only update at head `882190bbaa247ba831d183f31c89580c6c8f8b9d` triggers fresh exact-head tests [46346630288](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346630288) and Windows Portable/Setup/install validation [46346623969](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346623969). Inspect all jobs and artifacts before declaring the build ready; do not merge while these gates are pending.
+
+Do not merge PR #134's proposed zero-state-to-CLA reduction. The sample includes `E ← AC(15)`, which changes E; CLA alone does not preserve that side effect. The existing test `test_isolated_AC_clear_inside_incomplete_microprogram_is_not_assumed_to_be_CLA` correctly requires a semantic diagnostic rather than fabricated Assembly.
+
+The authoritative Persian instructor spelling is **سیاوش اسحقی**. The full acknowledgment text is now being aligned on main; active Stable/Beta native-TLS sources and forward maintenance branches already have the correct Persian name and full acknowledgment. Historical release branches with «اسحقیه» are superseded and must not be used.
+
+No public Stable or Beta promotion is verified. Continue both release lanes independently, but keep publication blocked until the exact candidate passes independent Windows acceptance, native dependency provenance/redistribution and corresponding-source notice review. Read [RELEASE_POLICY.md](RELEASE_POLICY.md), [STATUS.md](STATUS.md), and [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md) before further release action.
+
+## Historical operative checkpoint — 2026-11-29
 
 Read the [current release evidence](WORKBENCH_RELEASE_EVIDENCE.md), [release policy](RELEASE_POLICY.md) and [status](STATUS.md). Both Windows review tracks use native TLS. The corrected Stable and Beta installers passed same-version replacement from the exact older OpenSSL packages. See the current artifact table for their SHA-256 and source commits. The GitHub releases are private drafts.
 
