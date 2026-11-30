@@ -5,7 +5,8 @@ on:
     branches:
       - qa/rtl-engine-audit-2026-11-30
       - qa/rtl-semantic-hardening-2026-11-30
-      - qa/rtl-semantic-hardening-2026-11-30
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -14,18 +15,26 @@ concurrency:
   cancel-in-progress: true
 jobs:
   installer:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/classroom-safe-export')
     runs-on: windows-latest
     timeout-minutes: 30
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           architecture: x64
       - name: Install dependencies
         run: python -m pip install -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
+      - name: Use installed Windows fonts in offscreen Qt
+        shell: pwsh
+        run: |
+          "QT_QPA_FONTDIR=$env:WINDIR\Fonts" >> $env:GITHUB_ENV
       - name: Run regression and Qt tests
         run: python -m pytest -q
       - name: Build portable development application
@@ -47,7 +56,7 @@ jobs:
           $zip = "portable-output/ManoStudio-v$version-Windows-x64.zip"
           Compress-Archive -Path dist/ManoStudio -DestinationPath $zip -Force
           python -m pip freeze | Set-Content -Encoding utf8 portable-output/build-dependencies.txt
-          "SHA=$env:GITHUB_SHA" | Set-Content -Encoding ascii portable-output/commit.txt
+          "SHA=$(git rev-parse HEAD)" | Set-Content -Encoding ascii portable-output/commit.txt
           (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii "$zip.sha256"
       - uses: actions/upload-artifact@v4
         with:

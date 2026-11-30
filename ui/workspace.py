@@ -774,7 +774,9 @@ class Workspace(QMainWindow):
         return True
 
     def export_file(self, target_path=None):
-        if self.result is None or not self.result.ok or self.translated_source != self.editor.toPlainText():
+        if (self.result is None or not self.result.ok
+                or self.translated_source != self.editor.toPlainText()
+                or not self.output.toPlainText().strip()):
             QMessageBox.warning(self, self.t("No valid output"), self.t("Translate the input successfully before exporting."))
             return False
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
@@ -790,7 +792,8 @@ class Workspace(QMainWindow):
         if not path.suffix:
             path = path.with_suffix(self.output_suffix())
         try:
-            if self.path and path.resolve() == self.path.resolve():
+            if self.path and (path.resolve() == self.path.resolve()
+                              or (path.exists() and self.path.exists() and path.samefile(self.path))):
                 raise OSError(self.t("Input and output must be different files"))
             output=self.output.toPlainText()
             path.write_text(output + ("\n" if output else ""), encoding="utf-8")
