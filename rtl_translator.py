@@ -423,13 +423,13 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
 
     # Input/output register-reference operations are paired transfers.
     for index, op in enumerate(operations):
-        if op.lhs == "AC[7:0]" and op.rhs == "INPR":
+        if op.lhs in ("AC[7:0]", "AC(0-7)") and op.rhs == "INPR":
             flag = next((i for i, item in enumerate(operations)
                          if item.lhs == "FGI" and item.rhs == "0"), None)
             if flag is not None:
                 instructions.append(Instruction(op.line, "INP"))
                 handled.update((index, flag))
-        elif op.lhs == "OUTR" and op.rhs == "AC[7:0]":
+        elif op.lhs == "OUTR" and op.rhs in ("AC[7:0]", "AC(0-7)"):
             flag = next((i for i, item in enumerate(operations)
                          if item.lhs == "FGO" and item.rhs == "0"), None)
             if flag is not None:
