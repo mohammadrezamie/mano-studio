@@ -141,9 +141,9 @@ PR #136 is merged into main at `946cab8a402201909ec647ddbec8433a262f1245`. The f
 
 - Tests workflow [46347659064](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347659064): **1,469 passed on Ubuntu and 1,469 passed on Windows; 0 failed, 0 skipped, 0 pytest warnings**.
 - Windows development package workflow [46347653309](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309): Portable build, frozen smoke, Setup build, install, offline launch smoke and uninstall all passed.
-- Setup: [artifact ZIP](`https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344364273`), containing `ManoStudio-Setup-v0.3.0-dev.1-x64.exe`; ZIP SHA-256 `cf651f2e9b1bab8d9cb41810f364e7e5cee40f451d2a4beebf68085b0d35d251`.
-- Portable: [artifact ZIP](`https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344931846`); SHA-256 `651afba2c3e6c9c53eda3537f0b3cbb42b12e3d6af421a45b85b2f2d336ba453`.
-- Installed smoke evidence: [report artifact](`https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344903179`).
+- Setup: [artifact ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344364273), containing `ManoStudio-Setup-v0.3.0-dev.1-x64.exe`; ZIP SHA-256 `cf651f2e9b1bab8d9cb41810f364e7e5cee40f451d2a4beebf68085b0d35d251`.
+- Portable: [artifact ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344931846); SHA-256 `651afba2c3e6c9c53eda3537f0b3cbb42b12e3d6af421a45b85b2f2d336ba453`.
+- Installed smoke evidence: [report artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344903179).
 - The pytest warning from the test-only `Distribution` fixture was removed by implementing `locate_file`. Remaining Node deprecation notices originate from GitHub Actions runtime dependencies, not pytest or the Mano application.
 
 ### Semantic safeguards
