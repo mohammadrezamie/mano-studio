@@ -21,6 +21,8 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 ## Download
 
+**Permanent entry point:** [Download center](docs/DOWNLOADS.md). It tracks the latest verified builds and source fallback. Official binary releases will be linked here once the release gates pass; current Actions ZIP links are temporary.
+
 **Latest verified review builds — 30 November 2026**
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
@@ -122,20 +124,22 @@ python -m pytest -q
 
 [Repository layout](docs/REPOSITORY_LAYOUT.md) · [Current status](docs/STATUS.md) · [Developer checkpoint](docs/CONTINUE.md)
 
-## Release status
+## Quality and release status
+
+The project is in active development. Reports of RTL conversion failures in installed builds and visual/usability defects remain open even when automated tests pass. Reliability is the first gate, followed by task-based visual and interaction acceptance; see [known limitations and quality gates](docs/QUALITY_GATES.md).
 
 Stable and forward Beta are maintained independently. The exact latest candidates passed 359 targeted RTL tests plus their respective full suites on each OS, and hosted Windows build/install/launch/uninstall checks. Public release drafts remain unpromoted. Runtime security and Qt redistribution ([#149](https://github.com/mohammadrezamie/mano-studio/issues/149)), signing and independent native Windows acceptance remain open. [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
 
 ## Team and acknowledgments
 
-**Project team**
+**Student development team**
 
-- سید محمدرضا میرعمادی
-- رادین ضمیری
-- عارف علی‌پور
-- حمیدرضا صداقی
+- Seyed Mohammadreza Miremadi
+- Radin Zamiri
+- Aref Alipour
+- Hamidreza Sedaghi
 
-**Academic guidance:** Dr. Siavash Eshaghi (دکتر سیاوش اسحقی). The project originated in the Computer Architecture and Microcontroller course at Islamic Azad University — Science & Research Branch and is developed as an independent engineering and education project. No institutional endorsement is implied. [Team credits](CONTRIBUTORS.md).
+**Academic guidance:** Dr. Siavash Eshaghi, Assistant Professor and faculty member. The project originated in the Computer Architecture and Microcontroller course at Islamic Azad University — Science & Research Branch and is developed as an independent engineering and education project. No institutional endorsement is implied. [Team credits](CONTRIBUTORS.md).
 
 Reference: M. Morris Mano, *Computer System Architecture*, third edition (1993), the provisional curriculum baseline. [References](docs/REFERENCES.md).
 
