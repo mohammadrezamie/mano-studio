@@ -871,20 +871,20 @@ def test_unicode_timing_labels_share_boundaries_and_utf8_bom_is_accepted():
 @pytest.mark.parametrize("address", ["000", "a2f", "FFF"])
 @pytest.mark.parametrize("indirect", [False, True])
 def test_memory_templates_assemble_to_literal_mano_words(operand_rtl, expected_word, address, indirect):
-    from mano.architecture.assembler import assemble
+    from assembler import assemble
 
     operand = f"M[{address}]" if indirect else address
     source = operand_rtl.format(mem=operand, target=operand)
     result = translate(source)
     assert result.ok, result.diagnostics
     assembled = assemble(result.assembly)
-    assert assembled.ok, assembled.diagnostics
+    assert assembled.ok, assembled.errors
     assert assembled.words == {0: expected_word | int(address, 16) | (0x8000 if indirect else 0)}
     assert (" I " in result.assembly) == indirect
 
 
 def test_documented_opcodes_encode_and_explicit_label_resolves_the_placeholder():
-    from mano.architecture.assembler import assemble
+    from assembler import assemble
 
     root = Path(__file__).resolve().parents[1]
     source = (root / "examples" / "full_isa.rtl").read_text(encoding="utf-8")
