@@ -719,3 +719,11 @@ def test_partial_fetch_prefix_without_T0_is_not_promoted_to_an_instruction():
     assert not result.ok
     assert result.instructions == ()
     assert any(item.code == "MICROOP_PARTIAL_SEQUENCE" for item in result.diagnostics)
+
+
+def test_same_time_operations_after_SC_on_another_line_remain_one_instruction_block():
+    source = "T3: AC ← 0, SC ← 0\n\n# still the same T3 microstep\nT3: E ← 0"
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
