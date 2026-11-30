@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   installer:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/first-beta-candidate' || github.head_ref == 'release/beta-integrated' || github.head_ref == 'release/beta-final-prep' || github.head_ref == 'release/v1-candidate' || (github.head_ref == 'quality/redistribution-gate' && github.base_ref == 'release/v1-candidate') || ((github.head_ref == 'quality/stable-installed-payload' || github.head_ref == 'quality/recomputed-release-evidence') && github.base_ref == 'quality/redistribution-gate') || github.head_ref == 'fix/stable-mano-decoder-qualifiers')
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/first-beta-candidate' || github.head_ref == 'release/beta-integrated' || github.head_ref == 'release/beta-final-prep' || github.head_ref == 'release/v1-candidate' || (github.head_ref == 'quality/redistribution-gate' && github.base_ref == 'release/v1-candidate') || ((github.head_ref == 'quality/stable-installed-payload' || github.head_ref == 'quality/recomputed-release-evidence') && github.base_ref == 'quality/redistribution-gate') || github.head_ref == 'fix/stable-mano-decoder-qualifiers'))
     runs-on: windows-latest
     timeout-minutes: 120
     env:
