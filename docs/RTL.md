@@ -49,3 +49,22 @@ For all seven memory instructions, use `M[100]` in place of effective address `1
 
 ## Optional reverse import (not the assignment)
 The optional ASM → RTL direction in the shared main editor reconstructs canonical RTL for named instructions and direct/indirect literal hex operands using instruction_catalog; verifies each generated line with the standalone forward translator. Labels, ORG/END/DEC/HEX, arbitrary combined bits and empty input are rejected rather than silently losing address/data information. Comments/formatting are not reconstructed. Choose file opens the input file and converts immediately; Export RTL writes a separate output file. Direct text input and the same guided instruction builder work in either direction. Switching direction requires confirmation for modified input and starts a fresh document. The RTL symbol pad is forward-only. Original ASM is not modified by conversion or export; explicit Save input can update it. No change to rtl_translator.py. Errors preserve existing document; message details currently English. Tests authored, CI pending.
+
+
+## Timing-labelled microoperation input (classroom compatibility)
+
+An optional timing label is accepted at the beginning of a line: `T0: `, `T1: `, ...; whitespace and letter case do not matter. The same source is accepted without labels. Labels are metadata and are not emitted into assembly.
+
+The translator recognizes the exact seven-line Mano fetch + ADD + STA microprogram below, with or without timing labels, and emits the symbolic assembly `ADD X` / `STA X`:
+
+```text
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: DR ← M[AR]
+T4: AC ← AC + DR
+T5: M[AR] ← AC
+T6: SC ← 0
+```
+
+This is a named, verified pattern—not a claim that arbitrary hardware microcode can be converted to the Mano Basic Computer ISA. In particular, standalone internal-register transfers such as `DR ← AC`, `AC ← AC + DR`, `AR ← IR(0-11)` or `E ← AC(15)` do not each have a one-to-one Basic Computer assembly instruction. Such sequences must be recognized as a complete known instruction/microprogram or reported as unsupported; the translator must never invent an approximate assembly result. The seven-line sequence in the classroom report (`AC ← 0`, `DR ← AC`, ...) is therefore not equivalent to the ADD/STA pattern and cannot honestly be assigned an assembly output without its intended semantics and operand/address source.
