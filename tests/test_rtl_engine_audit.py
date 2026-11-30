@@ -985,7 +985,8 @@ def test_conditional_indirect_fetch_requires_instruction_i_bit_load():
     ])
     result = translate(source)
     assert not result.ok
-    assert result.instructions == ()
+    with pytest.raises(ValueError):
+        _ = result.assembly
 
 
 @pytest.mark.parametrize("condition", ["I = 0", "I = 1"])
@@ -1017,4 +1018,5 @@ def test_guarded_indirect_pointer_fetch_must_follow_address_and_i_loads():
     ])
     result = translate(source)
     assert not result.ok
-    assert result.instructions == ()
+    with pytest.raises(ValueError):
+        _ = result.assembly
