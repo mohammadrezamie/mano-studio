@@ -88,6 +88,7 @@ _DECODER_ASSIGNMENT = re.compile(
 
 def _normalize_decoder_spelling(value: str) -> str:
     """Keep the textbook D0, ..., D7 group intact while splitting commas."""
+    value = value.replace("′", "'").replace("–", "-").translate(_SUBSCRIPT_TRANSLATION)
     value = re.sub(
         r"\bD\s*0\s*,\s*(?:\.{2,3}|…)\s*,\s*D\s*7\b",
         "D0...D7", value, flags=re.IGNORECASE,
@@ -384,7 +385,11 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
     order = 0
 
     for line_number, raw in enumerate(source.splitlines(), line_offset + 1):
-        statement_line = _remove_hash_comment(raw).strip()
+        statement_line = (
+            _remove_hash_comment(raw)
+            .replace("′", "'").replace("–", "-")
+            .translate(_SUBSCRIPT_TRANSLATION).strip()
+        )
         if not statement_line:
             continue
 
