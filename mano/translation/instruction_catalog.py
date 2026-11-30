@@ -37,7 +37,11 @@ def build_rtl(mnemonic: str, address: str = "", indirect: bool = False) -> str:
         if address or indirect:
             raise ValueError("This instruction takes no address")
         return template
-    if not re.fullmatch(r"[0-9a-fA-F]{1,3}", address):
-        raise ValueError("Expected hexadecimal address 000–FFF")
-    address = address.upper().zfill(3)
+    if re.fullmatch(r"[0-9a-fA-F]{1,3}", address):
+        address = address.upper().zfill(3)
+    elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", address):
+        # Keep symbolic operands such as X or LOOP for later assembler resolution.
+        address = address.upper()
+    else:
+        raise ValueError("Expected hexadecimal address 000–FFF or a symbolic label")
     return template.format(a=f"M[{address}]" if indirect else address)
