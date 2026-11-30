@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   installer:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/classroom-engine-final-audit' || github.head_ref == 'fix/mano-conditional-indirect'))
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'fix/classroom-engine-final-audit' || github.head_ref == 'fix/mano-conditional-indirect' || github.head_ref == 'fix/classroom-cli-output-safety'))
     runs-on: windows-latest
     timeout-minutes: 45
     env:
