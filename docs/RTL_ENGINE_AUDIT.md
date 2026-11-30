@@ -156,7 +156,7 @@ The seven-transfer fixture in `examples/non_equivalent_microoperations.rtl` rema
 
 The generated Setup/Portable artifacts are development candidates, not public Stable or Beta releases. They are Windows x64 only and unsigned. Independent physical-Windows acceptance and native dependency provenance, redistribution, corresponding-source notice and signing review remain separate release gates.
 
-Stable and Beta are divergent branches and must receive separate backports: [Stable issue #138](https://github.com/mohammadrezamie/mano-studio/issues/138), [Beta issue #139](https://github.com/mohammadrezamie/mano-studio/issues/139). Do not merge main wholesale into either branch.
+Stable and Beta are divergent branches and received separate, scoped backports: [Stable PR #146](https://github.com/mohammadrezamie/mano-studio/pull/146) merged as `17ab5b1b572c018f4f86c08cfaeeb97080538862`; [Beta PR #147](https://github.com/mohammadrezamie/mano-studio/pull/147) merged as `705802580ab30792e158b2f50642ff3f8369af0d`. Track-specific application code, dependencies and installer steps were preserved.
 
 
 ## Decoder qualifier preservation follow-up
@@ -164,3 +164,43 @@ Stable and Beta are divergent branches and must receive separate backports: [Sta
 The timing prefix is parsed into an explicit `ControlQualifier` record rather than reduced to a timing integer. This retains D0-D7 identity, decoder complement, I/R mode and mode complement. D7 I' T3 and D7 I T3 are distinct instruction classes; D7' I T3 is the indirect pointer-fetch control function. D0-D6 execution fragments are independently recognized only when their exact decoder-specific transfer sequence and SC terminator are present.
 
 Dedicated regression coverage lives in `tests/test_decoder_qualified_microoperations.py`. It exercises all 25 instruction families, direct/indirect fetch cycles, decoder-only fragments, control-group mismatch rejection, timing and parallel-transfer constraints, formatting aliases and reproducible example fixtures.
+
+
+## Full decoder-qualified Mano engine integration — 2026-11-30
+
+### Merged source checkpoints
+
+| Track | Pull request | Merge commit |
+|---|---|---|
+| Main | [#145](https://github.com/mohammadrezamie/mano-studio/pull/145) | `61afbb42672cf0fd53fa9d7c48f4926ce7940d1a` |
+| Stable | [#146](https://github.com/mohammadrezamie/mano-studio/pull/146) | `17ab5b1b572c018f4f86c08cfaeeb97080538862` |
+| Beta | [#147](https://github.com/mohammadrezamie/mano-studio/pull/147) | `705802580ab30792e158b2f50642ff3f8369af0d` |
+
+### Exact-head regression results
+
+| Track | Targeted RTL tests | Full Windows suite | Full Ubuntu suite |
+|---|---:|---:|---:|
+| Main | 359 | 1,641 | 1,641 |
+| Stable | 326 | 2,064 | 2,064 |
+| Beta | Included in full verification | 2,636 | 2,636 |
+
+All listed test runs completed with zero failed tests.
+
+- Main tests: [run 46379512697](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512697)
+- Main Windows Setup: [run 46379512694](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512694)
+- Stable tests: [run 46381039848](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039848)
+- Stable Windows candidate: [run 46381039761](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761)
+- Beta full verification: [run 46381055470](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381055470)
+- Beta development installer: [run 46381055418](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381055418)
+
+### Deliverables and classroom support
+
+- The standalone `rtl_translator.py` remains the only RTL-to-Assembly engine and uses only Python's standard library.
+- Persian comments were added to the engine's classes and functions.
+- `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` provides a Persian explanation of the pipeline, control qualifiers and textbook semantic rules.
+- `examples/textbook_decoder_qualified.rtl` and `.asm` are reproducible fixtures covering all 25 instruction families, direct/indirect memory paths and the register/I/O groups.
+- CI runs focused RTL tests before the complete repository suite on Main and Stable.
+
+### Release boundary and known limitations
+
+The three tracks now contain the verified engine correction. The Windows x64 Setup/Portable artifacts are CI candidates, not public GitHub Releases. They are unsigned and retained as workflow artifacts; they are not a substitute for independent physical-Windows acceptance, signing, dependency redistribution and source/notice review. No 32-bit Windows, macOS or Linux installer was produced. Unknown operands remain `X` unless literal addresses or a symbol-resolution stage are supplied. Unsupported or ambiguous microcode is rejected rather than guessed.
