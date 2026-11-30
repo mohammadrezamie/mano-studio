@@ -1759,4 +1759,4 @@ def test_indirect_prefix_I_output_is_preserved_by_assembly_file_export(workspace
     assert workspace.result.ok
     assert workspace.output.toPlainText() == "LDA I 100"
     assert workspace.export_file(str(target))
-    assert target.read_text(encoding="utf-8") == "LDA I 100"
+    assert target.read_text(encoding="utf-8") == "LDA I 100\n"
