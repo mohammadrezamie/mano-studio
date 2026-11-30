@@ -214,10 +214,10 @@ def _compact_micro_expression(value: str) -> str:
 
 def _valid_micro_rhs(value: str) -> bool:
     """Accept only the small, safe RTL expression alphabet; never eval input."""
+    words = re.findall(r"[A-Z_]+", value.upper(), re.ASCII)
     compact = re.sub(r"\s+", "", value.upper())
     if not compact or not re.fullmatch(r"[A-Z0-9_()+\-\[\]:*/&|^~¬∧∨]+", compact, re.ASCII):
         return False
-    value = compact
     stack = []
     pairs = {")": "(", "]": "["}
     for char in value:
@@ -228,7 +228,6 @@ def _valid_micro_rhs(value: str) -> bool:
                 return False
     if stack:
         return False
-    words = re.findall(r"[A-Z_]+", value.upper(), re.ASCII)
     return all(word in _MICRO_REGISTERS for word in words)
 
 
