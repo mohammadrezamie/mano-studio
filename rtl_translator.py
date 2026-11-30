@@ -203,7 +203,7 @@ def translate(text: str) -> TranslationResult:
                 instructions.append(Instruction(number, mnemonic))
             # Numeric addresses are 12-bit hexadecimal. Symbolic labels are
             # preserved for the user's assembler to resolve later.
-            elif address[0].isdigit() and len(address) > 3:
+            elif len(address) > 3 and all(char in "0123456789ABCDEF" for char in address.upper()):
                 diagnostics.append(Diagnostic(number, offset + match.start("address") + 1,
                     "ADDRESS_RANGE", "Expected a hexadecimal address (000–FFF) or a symbolic label."))
             else:
