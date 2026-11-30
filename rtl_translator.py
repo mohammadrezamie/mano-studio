@@ -146,12 +146,13 @@ def _looks_like_statement(value: str) -> bool:
     )
 
 
-def _split_statements(value: str) -> list[str]:
-    """Split top-level commas and semicolon separators; trailing '; text' is a comment."""
+def _split_statements(value: str) -> list[tuple[str, int]]:
+    """Return (statement, untimed group); commas are parallel, semicolons sequential."""
     value = _normalize_decoder_spelling(value)
-    parts: list[str] = []
+    parts: list[tuple[str, int]] = []
     start = 0
     square = round_depth = 0
+    group = 0
     index = 0
     while index < len(value):
         char = value[index]
@@ -165,25 +166,27 @@ def _split_statements(value: str) -> list[str]:
             round_depth -= 1
 
         if square < 0 or round_depth < 0:
-            return [value.strip()]
+            return [(value.strip(), 0)]
         if square == 0 and round_depth == 0 and char in ",;":
             remainder = value[index + 1:].strip()
             if char == ";" and not _looks_like_statement(remainder):
                 head = value[start:index].strip()
                 if head:
-                    parts.append(head)
+                    parts.append((head, group))
                 return parts
             head = value[start:index].strip()
             if head:
-                parts.append(head)
+                parts.append((head, group))
+            if char == ";":
+                group += 1
             start = index + 1
         index += 1
 
     if square or round_depth:
-        return [value.strip()]
+        return [(value.strip(), 0)]
     tail = value[start:].strip()
     if tail:
-        parts.append(tail)
+        parts.append((tail, group))
     return parts
 
 
@@ -198,6 +201,7 @@ class MicroOperation:
     lhs: str
     rhs: str
     source: str
+    group: int
     order: int
 
 
@@ -208,6 +212,7 @@ class ConditionalSkip:
     subject: str
     value: int
     source: str
+    group: int
     order: int
 
 
@@ -216,6 +221,7 @@ class DecodeMarker:
     line: int
     timing: int | None
     source: str
+    group: int
     order: int
 
 
@@ -328,7 +334,7 @@ def _strip_outer_parentheses(value: str) -> str:
 
 
 def _parse_condition(
-    statement: str, line: int, timing: int | None, order: int
+    statement: str, line: int, timing: int | None, group: int, order: int
 ) -> tuple[ConditionalSkip | None, Diagnostic | None]:
     match = re.match(r"^IF\s+(.+?)\s+THEN\s+(.+)$", statement, re.IGNORECASE)
     if not match:
@@ -372,7 +378,7 @@ def _parse_condition(
     address_error = _validate_memory_addresses(subject, line)
     if address_error:
         return None, address_error
-    return ConditionalSkip(line, timing, subject, value, statement, order), None
+    return ConditionalSkip(line, timing, subject, value, statement, group, order), None
 
 
 def _relocate_diagnostic(error: Diagnostic, raw_line: str, part: str, expression: str | None = None) -> Diagnostic:
@@ -396,6 +402,7 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
     previous_timing = -1
     has_timing = False
     order = 0
+    next_untimed_group = 0
 
     for line_number, raw in enumerate(source.splitlines(), line_offset + 1):
         statement_line = (
@@ -434,19 +441,23 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
                     line_number, 1, "MICROOP_INCOMPLETE_STEP",
                     "A timing label must be followed by a microoperation.",
                 ))
+            next_untimed_group += 1
             continue
 
-        for part in parts:
+        line_group_base = next_untimed_group
+        next_untimed_group += 1 + max(group for _, group in parts)
+        for part, local_group in parts:
+            group = line_group_base + local_group
             order += 1
             canonical_part = _normalize_expression(part)
             if re.fullmatch(r"DECODE\s+IR", canonical_part, re.IGNORECASE):
-                decoders.append(DecodeMarker(line_number, timing, part, order))
+                decoders.append(DecodeMarker(line_number, timing, part, group, order))
                 continue
             if _DECODER_ASSIGNMENT.fullmatch(canonical_part):
-                decoders.append(DecodeMarker(line_number, timing, part, order))
+                decoders.append(DecodeMarker(line_number, timing, part, group, order))
                 continue
             if re.match(r"^IF\b", part, re.IGNORECASE):
-                condition, error = _parse_condition(part, line_number, timing, order)
+                condition, error = _parse_condition(part, line_number, timing, group, order)
                 if error:
                     diagnostics.append(_relocate_diagnostic(error, raw, part))
                 elif condition:
@@ -475,19 +486,19 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
                 ))
             else:
                 operations.append(MicroOperation(
-                    line_number, timing, lhs, rhs, part, order
+                    line_number, timing, lhs, rhs, part, group, order
                 ))
 
     # Multiple labels for distinct transfers at one time are valid. Conflicting
     # writes to the same destination at the same time are ambiguous.
     writes: dict[tuple[str, int, str], str] = {}
     for operation in operations:
-        group_kind = "T" if operation.timing is not None else "L"
-        group_value = operation.timing if operation.timing is not None else operation.line
+        group_kind = "T" if operation.timing is not None else "G"
+        group_value = operation.timing if operation.timing is not None else operation.group
         key = (group_kind, group_value, operation.lhs)
         previous = writes.get(key)
         if previous is not None and previous != operation.rhs:
-            group_label = f"T{group_value}" if group_kind == "T" else f"line {group_value}"
+            group_label = f"T{group_value}" if group_kind == "T" else f"untimed group {group_value}"
             diagnostics.append(Diagnostic(
                 operation.line, 1, "MICROOP_CONFLICTING_ASSIGNMENT",
                 f"{group_label} assigns {operation.lhs} both '{previous}' and '{operation.rhs}'.",
@@ -769,9 +780,13 @@ def _block_operand(block: ParsedBlock) -> str:
 
 
 def _same_group(first, second) -> bool:
-    if first.timing is not None and second.timing is not None:
-        return first.timing == second.timing
-    return first.line == second.line
+    if first.timing is not None or second.timing is not None:
+        return (
+            first.timing is not None
+            and second.timing is not None
+            and first.timing == second.timing
+        )
+    return first.group == second.group
 
 
 def _step_precedes(first, second) -> bool:
