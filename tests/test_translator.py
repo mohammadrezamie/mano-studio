@@ -184,3 +184,28 @@ def test_single_instruction_level_cla_still_works_without_timing():
     result = translate("AC ← 0")
     assert result.ok
     assert result.assembly == "CLA"
+
+
+def test_full_isa_example_still_translates_all_25_mnemonics():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "full_isa.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    assert result.ok
+    assert result.assembly.splitlines() == [
+        "AND 100", "ADD 100", "LDA 100", "STA 100", "BUN 100",
+        "BSA 100", "ISZ 100", "CLA", "CLE", "CMA", "CME", "CIR",
+        "CIL", "INC", "SPA", "SNA", "SZA", "SZE", "HLT", "INP",
+        "OUT", "SKI", "SKO", "ION", "IOF",
+    ]
+
+
+def test_untimed_parallel_register_clears_are_accepted():
+    result = translate("AC ← 0, E ← 0")
+    assert result.ok
+    assert result.assembly == "CLA\nCLE"
+
+
+def test_textual_and_in_instruction_level_rtl_is_accepted():
+    result = translate("AC ← AC AND M[100]")
+    assert result.ok
+    assert result.assembly == "AND 100"
