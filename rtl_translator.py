@@ -271,7 +271,7 @@ def _split_micro_statements(value: str) -> list[str]:
 def _looks_like_microoperation_program(text: str) -> bool:
     """Keep instruction-level RTL unchanged unless timing/internal transfers appear."""
     for raw in text.splitlines():
-        statement = re.split(r"[#;]", raw, maxsplit=1)[0].translate(_SUBSCRIPT_TRANSLATION)
+        statement = re.split(r"[#;]", raw, maxsplit=1)[0].replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
         if _TIMING_PREFIX.match(statement.strip()):
             return True
         if re.search(r"\b(?:DR|IR|TR|SC|FGI|FGO|IEN|I)\s*(?:←|<-|=)", statement, re.IGNORECASE):
@@ -283,6 +283,8 @@ def _looks_like_microoperation_program(text: str) -> bool:
         if re.search(r"\bE\s*(?:←|<-|=)\s*AC\s*[\[(]", statement, re.IGNORECASE):
             return True
         if re.search(r"\bD0\s*,\s*(?:\.{2,3}|…)\s*,\s*D7\s*(?:←|<-|=)", statement, re.IGNORECASE):
+            return True
+        if re.search(r"\bD0\.{2,3}D7\s*(?:←|<-|=)", statement, re.IGNORECASE):
             return True
         if re.search(r"\b(?:AC|IR)\s*[\[(]\s*\d", statement, re.IGNORECASE):
             return True
