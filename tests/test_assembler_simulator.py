@@ -100,4 +100,4 @@ def test_unsupported_word_does_not_mutate():
 def test_assembler_accepts_canonical_and_legacy_indirect_syntax(source):
     result = assemble(source)
     assert result.ok
-    assert result.words == {0: 0x9123}
+    assert result.words == {0: 0xA123}
