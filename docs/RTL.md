@@ -68,3 +68,17 @@ T6: SC ← 0
 ```
 
 This is a named, verified pattern—not a claim that arbitrary hardware microcode can be converted to the Mano Basic Computer ISA. In particular, standalone internal-register transfers such as `DR ← AC`, `AC ← AC + DR`, `AR ← IR(0-11)` or `E ← AC(15)` do not each have a one-to-one Basic Computer assembly instruction. Such sequences must be recognized as a complete known instruction/microprogram or reported as unsupported; the translator must never invent an approximate assembly result. The seven-line sequence in the classroom report (`AC ← 0`, `DR ← AC`, ...) is therefore not equivalent to the ADD/STA pattern and cannot honestly be assigned an assembly output without its intended semantics and operand/address source.
+
+
+## Bidirectional conversion and verification scope
+
+The application supports both directions for Mano Basic Computer's 25 named instructions:
+
+- RTL → Assembly: \`python rtl_translator.py input.rtl -o output.asm\`
+- Assembly → RTL: \`python -m mano.translation.asm_to_rtl input.asm -o output.rtl\`
+
+Reverse conversion is canonical: it accepts named instructions, literal hexadecimal addresses (000–FFF), and optional indirect suffix \`I\`. It rejects labels, ORG/END, data directives, unresolved symbols, malformed operands and unsupported syntax rather than silently dropping information. The reverse output is checked by running it through the forward translator before it is returned. Both CLI directions preserve an existing output file on invalid input and reject using the same path for input and output.
+
+The test suite checks all 25 mnemonics, direct and indirect forms for all seven memory-reference instructions, address boundaries 000/001/ABC/FFF, mixed multi-instruction programs, comments, malformed input, and forward → reverse → forward equivalence. This proves round-trip correctness for the documented canonical subset, not arbitrary assembly dialects or arbitrary hardware microcode.
+
+Timing labels \`T0:\`, \`T1:\` ... are optional metadata. The recognized seven-step fetch + ADD + store microprogram is converted as a complete known pattern. Arbitrary internal transfers such as \`DR ← AC\`, \`PC ← PC + 1\`, \`AR ← IR(0-11)\` and \`E ← AC(15)\` are not independent Mano Basic Computer instructions. If no complete instruction pattern matches, they must be reported as unsupported; never guess a mnemonic.
