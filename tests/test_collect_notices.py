@@ -12,6 +12,9 @@ def test_read_vendor_metadata_without_serializing_email_headers(tmp_path, monkey
         def read_text(self, filename):
             return metadata if filename == "METADATA" else None
 
+        def locate_file(self, path):
+            return tmp_path / path
+
     monkeypatch.setattr(collect_notices, "distributions", lambda: [InstalledWheel()])
     monkeypatch.setattr(sys, "argv", ["collect_notices.py", str(tmp_path)])
     collect_notices.main()
