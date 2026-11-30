@@ -675,3 +675,19 @@ def test_I_bit_load_must_share_address_decode_microstep():
     result = translate(source)
     assert not result.ok
     assert result.instructions == ()
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "PC ← PC + 1", "pc<-pc+1", "PC := PC+1", "PC\t<=\tPC\t+\t1",
+        "AR ← IR(0-11)", "ar<-ir ( 0 - 11 )", "AR := IR[0:11]", "AR\t<=\tIR\t[\t0:11\t]",
+        "DR ← M[AR]", "dr<-m [ ar ]", "DR := M [ AR ]", "DR\t<=\tM\t[\tAR\t]",
+        "AC ← AC AND DR", "ac<-ac and dr", "AC := AC ∧ DR", "AC\t<=\tAC\t&\tDR",
+        "M[AR] ← AC", "M [ AR ] <- AC", "M[AR] := AC", "M\t[\tAR\t]\t<=\tAC",
+    ],
+)
+def test_internal_transfer_format_variants_are_never_promoted_to_opcodes(source):
+    result = translate(source)
+    assert not result.ok, (source, result.assembly if result.ok else result.diagnostics)
+    assert result.instructions == ()
