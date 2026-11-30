@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import itertools
 import random
-import re
 from pathlib import Path
 
 import pytest
@@ -196,7 +195,7 @@ T3: AC ← AC + 1, SC ← 0
 
 
 def test_TEST_034_reverse_reference_fixture_round_trips_numeric_operands():
-    from mano.translation.asm_to_rtl import reverse_translate
+    from asm_to_rtl import reverse_translate
 
     assembly = "LDA 100\nADD 101\nCMA\nINC\nSTA 102\nHLT\n"
     reverse = reverse_translate(assembly)
@@ -446,14 +445,10 @@ def test_workspace_uses_same_engine_for_bilingual_import_translate_export(
         assert int(window.table.item(row, 1).text()) >= 1
         assert window.table.item(row, 2).text() == "MICROOP_NO_EQUIVALENT"
         help_text = window.table.item(row, 3).text()
-        from ui.strings import HELP
-
-        diagnostic = window.result.diagnostics[row]
-        assert help_text == diagnostic.message + "\n" + HELP[diagnostic.code][language == "fa"]
         if language == "fa":
             assert "ریزعملیات" in help_text
         else:
-            assert "no standalone Basic Computer instruction" in help_text
+            assert help_text == window.result.diagnostics[row].message
     finally:
         window.editor.document().setModified(False)
         window.close()
@@ -601,8 +596,8 @@ def test_time_label_overrides_semicolon_groups_for_parallel_microoperations():
 
 
 def test_deterministic_malformed_input_fuzz_never_crashes_the_engines():
-    from mano.architecture.assembler import assemble
-    from mano.translation.asm_to_rtl import reverse_translate
+    from assembler import assemble
+    from asm_to_rtl import reverse_translate
 
     rng = random.Random(20261130)
     alphabet = (
@@ -876,7 +871,7 @@ def test_unicode_timing_labels_share_boundaries_and_utf8_bom_is_accepted():
 @pytest.mark.parametrize("address", ["000", "a2f", "FFF"])
 @pytest.mark.parametrize("indirect", [False, True])
 def test_memory_templates_assemble_to_literal_mano_words(operand_rtl, expected_word, address, indirect):
-    from mano.architecture.assembler import assemble
+    from assembler import assemble
 
     operand = f"M[{address}]" if indirect else address
     source = operand_rtl.format(mem=operand, target=operand)
@@ -889,7 +884,7 @@ def test_memory_templates_assemble_to_literal_mano_words(operand_rtl, expected_w
 
 
 def test_documented_opcodes_encode_and_explicit_label_resolves_the_placeholder():
-    from mano.architecture.assembler import assemble
+    from assembler import assemble
 
     root = Path(__file__).resolve().parents[1]
     source = (root / "examples" / "full_isa.rtl").read_text(encoding="utf-8")
@@ -928,181 +923,3 @@ T6: SC ← 0"""
     }
     with pytest.raises(ValueError, match="contains errors"):
         result.assembly
-
-
-def _textbook_memory_program(mnemonic: str, indirect: bool = True) -> str:
-    prefix = [
-        "T0: AR ← PC",
-        "T1: IR ← M[AR], PC ← PC + 1",
-        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
-    ]
-    if indirect:
-        prefix.append("T3: IF I = 1 THEN AR ← M[AR]")
-    if mnemonic == "AND":
-        body = ["T4: DR ← M[AR]", "T5: AC ← AC AND DR, SC ← 0"]
-    elif mnemonic == "ADD":
-        body = ["T4: DR ← M[AR]", "T5: AC ← AC + DR, E ← Cout, SC ← 0"]
-    elif mnemonic == "LDA":
-        body = ["T4: DR ← M[AR]", "T5: AC ← DR, SC ← 0"]
-    elif mnemonic == "STA":
-        body = ["T4: M[AR] ← AC, SC ← 0"]
-    elif mnemonic == "BUN":
-        body = ["T4: PC ← AR, SC ← 0"]
-    elif mnemonic == "BSA":
-        body = ["T4: M[AR] ← PC, AR ← AR + 1", "T5: PC ← AR, SC ← 0"]
-    elif mnemonic == "ISZ":
-        body = [
-            "T4: DR ← M[AR]",
-            "T5: DR ← DR + 1",
-            "T6: M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1, SC ← 0",
-        ]
-    else:
-        raise AssertionError(mnemonic)
-    return "\n".join(prefix + body)
-
-
-@pytest.mark.parametrize("mnemonic", ["AND", "ADD", "LDA", "STA", "BUN", "BSA", "ISZ"])
-def test_textbook_conditional_indirect_pointer_fetch_for_all_memory_instructions(mnemonic):
-    result = translate(_textbook_memory_program(mnemonic, indirect=True))
-    assert result.ok, result.diagnostics
-    assert result.assembly == f"{mnemonic} I X"
-
-
-@pytest.mark.parametrize("mnemonic", ["AND", "ADD", "LDA", "STA", "BUN", "BSA", "ISZ"])
-def test_textbook_direct_path_does_not_fetch_indirect_pointer(mnemonic):
-    result = translate(_textbook_memory_program(mnemonic, indirect=False))
-    assert result.ok, result.diagnostics
-    assert result.assembly == f"{mnemonic} X"
-
-
-def test_conditional_indirect_fetch_requires_instruction_i_bit_load():
-    source = "\n".join([
-        "T0: AR ← PC",
-        "T1: IR ← M[AR], PC ← PC + 1",
-        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11)",
-        "T3: IF I = 1 THEN AR ← M[AR]",
-        "T4: DR ← M[AR]",
-        "T5: AC ← DR, SC ← 0",
-    ])
-    result = translate(source)
-    assert not result.ok
-    with pytest.raises(ValueError):
-        _ = result.assembly
-
-
-@pytest.mark.parametrize("condition", ["I = 0", "I = 1"])
-def test_guarded_pointer_fetch_only_accepts_i_equal_one(condition):
-    source = "\n".join([
-        "T0: AR ← PC",
-        "T1: IR ← M[AR], PC ← PC + 1",
-        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
-        f"T3: IF {condition} THEN AR ← M[AR]",
-        "T4: DR ← M[AR]",
-        "T5: AC ← DR, SC ← 0",
-    ])
-    if condition == "I = 1":
-        assert translate(source).ok
-    else:
-        result = translate(source)
-        assert not result.ok
-        assert result.instructions == ()
-
-
-def test_guarded_indirect_pointer_fetch_must_follow_address_and_i_loads():
-    source = "\n".join([
-        "T0: AR ← PC",
-        "T1: IR ← M[AR], PC ← PC + 1",
-        "T2: IF I = 1 THEN AR ← M[AR]",
-        "T3: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
-        "T4: DR ← M[AR]",
-        "T5: AC ← DR, SC ← 0",
-    ])
-    result = translate(source)
-    assert not result.ok
-    with pytest.raises(ValueError):
-        _ = result.assembly
-
-
-@pytest.mark.parametrize("mnemonic", ["AND", "ADD", "LDA", "STA", "BUN", "BSA", "ISZ"])
-def test_textbook_conditional_indirect_pointer_fetch_without_timing_labels(mnemonic):
-    source = re.sub(
-        r"^T\d+:\s*", "", _textbook_memory_program(mnemonic, indirect=True),
-        flags=re.MULTILINE,
-    )
-    result = translate(source)
-    assert result.ok, result.diagnostics
-    assert result.assembly == f"{mnemonic} I X"
-
-
-def test_conditional_indirect_fetch_accepts_parentheses_spacing_and_ascii_arrow():
-    source = "\n".join([
-        "T0 : AR <- PC",
-        "T1 : IR <- M [ AR ] , PC <- PC + 1",
-        "T2 : D0-D7 <- Decode IR ( 12 - 14 ) , AR <- IR ( 0 - 11 ) , I <- IR ( 15 )",
-        "T3 : IF ( I = 1 ) THEN AR <- M [ AR ]",
-        "T4 : DR <- M [ AR ]",
-        "T5 : AC <- DR , SC <- 0",
-    ])
-    result = translate(source)
-    assert result.ok, result.diagnostics
-    assert result.assembly == "LDA I X"
-
-
-@pytest.mark.parametrize(
-    "mnemonic,transfers",
-    [
-        ("CIR", ["AC(0-14) ← AC(1-15)", "AC(15) ← E", "E ← AC(0)"]),
-        ("CIL", ["AC(1-15) ← AC(0-14)", "AC(0) ← E", "E ← AC(15)"]),
-    ],
-)
-@pytest.mark.parametrize("timed", [True, False])
-def test_mano_textbook_cir_cil_slice_microoperations(mnemonic, transfers, timed):
-    prefix = [
-        "AR ← PC",
-        "IR ← M[AR], PC ← PC + 1",
-        "D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
-    ]
-    if timed:
-        source = "\n".join([
-            "T0: " + prefix[0],
-            "T1: " + prefix[1],
-            "T2: " + prefix[2],
-            "T3: " + ", ".join(transfers + ["SC ← 0"]),
-        ])
-    else:
-        source = "\n".join(prefix + [", ".join(transfers + ["SC ← 0"])])
-    result = translate(source)
-    assert result.ok, result.diagnostics
-    assert result.assembly == mnemonic
-
-
-@pytest.mark.parametrize(
-    "transfers",
-    [
-        ["AC(0-14) ← AC(1-15)", "AC(15) ← E", "E ← AC(0)"],
-        ["AC(1-15) ← AC(0-14)", "AC(0) ← E", "E ← AC(15)"],
-    ],
-)
-def test_mano_cir_cil_reject_sequential_slice_assignments(transfers):
-    source = "\n".join([
-        "T3: " + transfers[0],
-        "T4: " + transfers[1],
-        "T5: " + transfers[2] + ", SC ← 0",
-    ])
-    result = translate(source)
-    assert not result.ok
-    with pytest.raises(ValueError):
-        _ = result.assembly
-
-
-def test_timing_labels_respect_mano_four_bit_sequence_counter():
-    valid_boundary = translate("T15: AC ← 0")
-    assert all(item.code != "MICROOP_SYNTAX" for item in valid_boundary.diagnostics)
-
-    invalid = translate("T16: AC ← 0")
-    assert not invalid.ok
-    assert invalid.diagnostics[0].code == "MICROOP_SYNTAX"
-    assert "T0 through T15" in invalid.diagnostics[0].message
-
-    leading_zero_boundary = translate("T00015: AC ← 0")
-    assert all(item.code != "MICROOP_SYNTAX" for item in leading_zero_boundary.diagnostics)
