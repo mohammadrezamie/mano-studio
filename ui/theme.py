@@ -84,6 +84,7 @@ def stylesheet(theme, glass_enabled=True):
     QLabel#aboutBody {{ font-size: 15px; color: {fg}; padding: 2px 0; }}
     QLabel[state="success"] {{ color: {good}; }}
     QLabel[state="error"] {{ color: {bad}; }}
+    QLabel[state="warning"] {{ color: {accent}; }}
     QLabel[state="neutral"] {{ color: {muted}; }}
     QPlainTextEdit, QLineEdit, QTableWidget, QListWidget, QSpinBox {{
         background: {panel}; border: 1px solid {border}; border-radius: {RADIUS["control"]}px;
