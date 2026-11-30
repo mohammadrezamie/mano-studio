@@ -1,8 +1,18 @@
 # Microoperation examples
 
-- `add_store_timed.rtl` and `add_store_untimed.rtl` both translate to `add_store.asm`.
-- `non_equivalent_microoperations.rtl` is syntactically valid. The translator reports that its internal DR transfer and E-from-AC-sign operation have no standalone Basic Computer instruction; it does not invent an assembly output.
+The complete reproducible decoder-qualified fixture is `textbook_decoder_qualified.rtl`.
+It includes all seven D0-D6 memory-reference patterns, direct and indirect fetch/decode
+paths, all twelve D7 I' register-reference instructions, and all six D7 I I/O
+instructions, each with its own complete fetch/decode prefix. The expected Assembly is stored in `textbook_decoder_qualified.asm`
+and checked automatically.
 
-A symbolic `X` is used when the effective address is not present in the input. Replace it with a concrete hexadecimal address or define the symbol in the consuming assembly program.
+Run the standalone engine from the repository root:
 
-A microprogram block represents one fetched Mano instruction. The ADD and STA examples therefore repeat the fetch/decode sequence and end the first block with `SC ← 0`; combining both execution patterns under one fetch cycle is ambiguous and is rejected.
+```bash
+python rtl_translator.py examples/textbook_decoder_qualified.rtl -o output.asm
+```
+
+Execution-only D0-D6 fragments are also tested independently. Their decoder
+selector proves the opcode; their unknown effective address remains X. A
+D7' I T3 pointer fetch is required to mark an instruction indirect. Loading
+the I bit alone never adds the Assembly I marker.

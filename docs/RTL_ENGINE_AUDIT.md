@@ -157,3 +157,10 @@ The seven-transfer fixture in `examples/non_equivalent_microoperations.rtl` rema
 The generated Setup/Portable artifacts are development candidates, not public Stable or Beta releases. They are Windows x64 only and unsigned. Independent physical-Windows acceptance and native dependency provenance, redistribution, corresponding-source notice and signing review remain separate release gates.
 
 Stable and Beta are divergent branches and must receive separate backports: [Stable issue #138](https://github.com/mohammadrezamie/mano-studio/issues/138), [Beta issue #139](https://github.com/mohammadrezamie/mano-studio/issues/139). Do not merge main wholesale into either branch.
+
+
+## Decoder qualifier preservation follow-up
+
+The timing prefix is parsed into an explicit `ControlQualifier` record rather than reduced to a timing integer. This retains D0-D7 identity, decoder complement, I/R mode and mode complement. D7 I' T3 and D7 I T3 are distinct instruction classes; D7' I T3 is the indirect pointer-fetch control function. D0-D6 execution fragments are independently recognized only when their exact decoder-specific transfer sequence and SC terminator are present.
+
+Dedicated regression coverage lives in `tests/test_decoder_qualified_microoperations.py`. It exercises all 25 instruction families, direct/indirect fetch cycles, decoder-only fragments, control-group mismatch rejection, timing and parallel-transfer constraints, formatting aliases and reproducible example fixtures.
