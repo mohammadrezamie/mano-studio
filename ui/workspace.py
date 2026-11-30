@@ -773,16 +773,19 @@ class Workspace(QMainWindow):
         self.statusBar().showMessage(self.t("Input saved"))
         return True
 
-    def export_file(self):
+    def export_file(self, target_path=None):
         if self.result is None or not self.result.ok or self.translated_source != self.editor.toPlainText():
             QMessageBox.warning(self, self.t("No valid output"), self.t("Translate the input successfully before exporting."))
-            return
+            return False
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
         if self.path and Path(suggested)==self.path:
             suggested=str(self.path.with_name(self.path.stem+"-converted"+self.output_suffix()))
-        name, _ = QFileDialog.getSaveFileName(self, self.t("Export ASM" if self.direction=="forward" else "Export RTL"), suggested, "Assembly (*.asm)" if self.direction=="forward" else "RTL (*.rtl)")
+        if target_path is None:
+            name, _ = QFileDialog.getSaveFileName(self, self.t("Export ASM" if self.direction=="forward" else "Export RTL"), suggested, "Assembly (*.asm)" if self.direction=="forward" else "RTL (*.rtl)")
+        else:
+            name = str(target_path)
         if not name:
-            return
+            return False
         path = Path(name)
         if not path.suffix:
             path = path.with_suffix(self.output_suffix())
@@ -793,8 +796,9 @@ class Workspace(QMainWindow):
             path.write_text(output + ("\n" if output else ""), encoding="utf-8")
         except (OSError, UnicodeError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
-            return
+            return False
         self.statusBar().showMessage(self.t("Output exported"))
+        return True
 
     def open_instruction_reference(self):
         self.tabs.setCurrentIndex(2)
