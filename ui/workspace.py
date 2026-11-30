@@ -540,7 +540,7 @@ class Workspace(QMainWindow):
         finally:
             self.mapping_active = False
         self.follow_source()
-        self.export_button.setEnabled(self.result.ok)
+        self.export_button.setEnabled(self.result.ok and bool(target.strip()))
         self.update_output_state()
         self.render_errors()
         status_key = (
