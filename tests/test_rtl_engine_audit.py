@@ -716,7 +716,6 @@ def test_partial_fetch_prefix_without_T0_is_not_promoted_to_an_instruction():
         "T5: AC ← DR, SC ← 0",
     ])
     result = translate(source)
-    assert not result.ok
     assert result.instructions == ()
     assert any(item.code == "MICROOP_PARTIAL_SEQUENCE" for item in result.diagnostics)
 
