@@ -1,6 +1,15 @@
-# Development status — 2026-11-29
+# Development status — 2026-11-30
 
-## Current checkpoint — 28–29 November 2026
+## Latest verified checkpoint — 30 November 2026
+
+- Main is at merge commit `991f1f6f920f73eb2d37f933a24cde76dae2660d`; comprehensive RTL audit PR [#135](https://github.com/mohammadrezamie/mano-studio/pull/135) is merged. Its exact head `dbb428d1fe4e3ed63fba5d14a03bb30827b578a2` passed 1,406 tests on Ubuntu and Windows (0 failed, 0 skipped); Windows x64 Portable and Setup builds, frozen smoke, install, installed smoke and uninstall passed in [run 46339648910](https://github.com/mohammadrezamie/mano-studio/actions/runs/46339648910). These are retained development artifacts, not public releases.
+- Second-pass semantic hardening is in draft PR [#136](https://github.com/mohammadrezamie/mano-studio/pull/136). Exact prior code head `6d64499c9459f9623a75e96f7f375175111f2b2b` passed 1,469 tests on both Ubuntu and Windows (0 failed, 0 skipped, one deprecation warning) in [run 46345089292](https://github.com/mohammadrezamie/mano-studio/actions/runs/46345089292). A workflow-only follow-up commit `882190bbaa247ba831d183f31c89580c6c8f8b9d` adds this branch to the Windows installer workflow; exact-head Tests run [46346630288](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346630288) and Windows Portable/Setup/install workflow [46346623969](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346623969) were in progress at this checkpoint. Do not count the package as passed until the exact run completes successfully.
+- PR #136 hardens fetch ordering, effective-address readiness, pointer dereference order, ISZ/BSA microstep separation, simultaneous write conflicts and canonical indirect output. It remains a draft until exact-head cross-platform tests and Windows package/install smoke pass.
+- The sample in `examples/non_equivalent_microoperations.rtl` is intentionally a semantic negative case. `E ← AC(15)` is an architectural side effect not represented by `CLA`; the proposed reduction in PR #134 would lose that effect. Keep the regression `test_isolated_AC_clear_inside_incomplete_microprogram_is_not_assumed_to_be_CLA`; do not merge PR #134's unsafe `CLA` output.
+- Correct academic credit uses the authoritative Persian spelling **سیاوش اسحقی**. The compact splash thanks and full About acknowledgment are being aligned in this branch; Stable/Beta native-TLS release sources and both forward maintenance branches already contain the corrected full text. Historical reviewed-base branches with the old spelling are superseded and must not be used to build candidates.
+- No public Stable or Beta release has been verified. Public promotion remains blocked by exact-candidate acceptance, independent interactive Windows review, native dependency provenance/redistribution and corresponding-source notice review. Hosted CI is not owner acceptance on a physical Windows machine.
+
+## Historical checkpoint — 28–29 November 2026
 
 - Both release tracks now remove the seven obsolete app-private TLS paths when replacing their earlier OpenSSL installers. Hosted Windows run 46222882143 passed settings and document preservation, executable identity, cleanup, launch, and uninstall for both corrected review packages. [Exact replacement evidence](WORKBENCH_RELEASE_EVIDENCE.md#installer-replacement-from-the-openssl-review-builds)
 
