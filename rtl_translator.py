@@ -1289,14 +1289,26 @@ def _looks_like_microprogram(text: str) -> bool:
 
 
 def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
-    """A block ends at SC ← 0; each subsequent block is a new instruction."""
+    """A block ends at a parsed SC ← 0 transfer, never at comment text."""
     blocks: list[tuple[int, str]] = []
     current: list[str] = []
     start_line = 1
     for line_number, raw in enumerate(text.splitlines(), 1):
         current.append(raw)
-        visible = _remove_hash_comment(raw)
-        if re.search(r"\bSC\s*(?:←|<-|:=|<=|=)\s*0\b", visible, re.IGNORECASE):
+        visible = _remove_hash_comment(raw).strip()
+        prefix = _TIMING_PREFIX.match(visible)
+        if prefix:
+            visible = prefix.group(2).strip()
+        terminates = False
+        for part, _group in _split_statements(visible):
+            assignment = _ASSIGNMENT.match(part)
+            if assignment and (
+                _normalize_expression(assignment.group(1)) == "SC"
+                and _normalize_expression(assignment.group(3)) == "0"
+            ):
+                terminates = True
+                break
+        if terminates:
             if any(item.strip() for item in current):
                 blocks.append((start_line, "\n".join(current)))
             current = []
