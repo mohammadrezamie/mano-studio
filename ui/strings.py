@@ -70,6 +70,18 @@ HELP = {
     "UNSUPPORTED_RTL": (
         "Syntax is invalid or this transfer has no supported Mano instruction. Try AC ← M[100] or use Builder. Internal transfers such as AR ← PC are not standalone assembly instructions.",
         "نحو نامعتبر است یا این انتقال دستور اسمبلی پشتیبانی‌شده ندارد. از AC ← M[100] یا سازنده بصری استفاده کنید. انتقال داخلی مانند AR ← PC دستور مستقل اسمبلی نیست."),
+    "MICROOP_SYNTAX": (
+        "The timed microoperation syntax is malformed. Use a valid register transfer such as T0: AR ← PC; timing labels are optional.",
+        "ساختار ریزعملیات نادرست است. از انتقال معتبری مانند T0: AR ← PC استفاده کنید؛ نوشتن برچسب زمان‌بندی اختیاری است."),
+    "MICRO_TIMING_ORDER": (
+        "Timing labels must stay in nondecreasing order. Check the T0, T1, T2… sequence.",
+        "ترتیب برچسب‌های زمان‌بندی باید صعودی یا ثابت باشد. توالی T0 و T1 و T2 و ... را بررسی کنید."),
+    "MICROOP_NO_EQUIVALENT": (
+        "This is valid microoperation syntax, but the transfer has no standalone Basic Computer instruction. It must be part of a recognized complete instruction sequence.",
+        "این عبارت از نظر ریزعملیات معتبر است، اما دستور مستقل اسمبلی کامپیوتر پایه مانو ندارد. باید بخشی از یک توالی کامل و قابل‌شناسایی باشد."),
+    "MICROOP_NO_INSTRUCTION": (
+        "The transfers describe internal fetch/control activity only; no executable Basic Computer instruction was identified.",
+        "این انتقال‌ها فقط فعالیت داخلی واکشی/کنترل را توصیف می‌کنند و دستور اجرایی کامپیوتر پایه از آن‌ها شناسایی نشد."),
 }
 NAMES = dict(zip(
     "AND ADD LDA STA BUN BSA ISZ CLA CLE CMA CME CIR CIL INC SPA SNA SZA SZE HLT INP OUT SKI SKO ION IOF".split(),
