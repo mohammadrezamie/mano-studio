@@ -691,3 +691,31 @@ def test_internal_transfer_format_variants_are_never_promoted_to_opcodes(source)
     result = translate(source)
     assert not result.ok, (source, result.assembly if result.ok else result.diagnostics)
     assert result.instructions == ()
+
+
+def test_out_of_order_time_labels_are_reported_without_guessing_assembly():
+    result = translate("T3: AC ← 0\nT2: SC ← 0")
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICRO_TIMING_ORDER" for item in result.diagnostics)
+
+
+@pytest.mark.parametrize("label", ["T10", "T 10", "t10", "T 0", "T1"])
+def test_noncanonical_time_label_spellings_are_parsed_not_misread_as_syntax(label):
+    result = translate(f"{label}: AR ← PC")
+    assert not result.ok
+    assert result.instructions == ()
+    assert all(item.code != "MICROOP_SYNTAX" for item in result.diagnostics)
+
+
+def test_partial_fetch_prefix_without_T0_is_not_promoted_to_an_instruction():
+    source = "\n".join([
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: AR ← IR(0-11)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_PARTIAL_SEQUENCE" for item in result.diagnostics)
