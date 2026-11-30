@@ -1,29 +1,23 @@
-## Classroom checkpoint — 30 November 2026
+## Latest verified classroom and all-track checkpoint — 30 November 2026
 
-PR #143 merged at main 068e777fd5a8921b4308206f8b8382101f8a3380. Exact source 8a594e225f4782d0fc66c67661e334b22379abb0 passed 1,471 tests on each OS ([run 46369785235](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785235)). Windows packaging, frozen smoke, install/launch/uninstall succeeded ([run 46369785342](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342)). Current verified development [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342/artifacts/15353284787), archive SHA-256 37433b947543c50361c3678942539468aa059a2f0c02391e7f76cb37db3ea45d; [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342/artifacts/15353319438). These are expiring review artifacts, not official releases. Native classroom acceptance and public release gates remain open.
+The Mano RTL-to-Assembly semantic engine is integrated on all three tracks. Main PR #145, Stable PR #146 and Beta PR #147 are merged. All three tracks use the exact same standalone translator blob `ca7ac135023e57645aad398078579db3cad46255`.
 
-This follow-up selectively ports the subsequent common engine semantic fixes and opcode tests from Stable/Beta backports, adapting imports to main's package layout. Exact new head regression and packaging remain pending; do not substitute the earlier artifact's results. Stable #141 and Beta #142 remain independent, with corrected test imports and fresh verification.
+| Track | Merge commit | Targeted RTL tests | Full Windows tests | Full Ubuntu tests |
+|---|---|---:|---:|---:|
+| Main (#145) | `61afbb42672cf0fd53fa9d7c48f4926ce7940d1a` | 359 | 1,641 | 1,641 |
+| Stable (#146) | `17ab5b1b572c018f4f86c08cfaeeb97080538862` | 326 | 2,064 | 2,064 |
+| Beta (#147) | `705802580ab30792e158b2f50642ff3f8369af0d` | Included | 2,636 | 2,636 |
 
-# Classroom export safety — 2026-11-30
+Exact validation:
+- Main tests [46379512697](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512697); Windows Setup/Portable build and install/offline smoke/uninstall [46379512694](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512694).
+- Stable tests [46381039848](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039848); Windows x64 candidate [46381039761](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761).
+- Beta full verification and Windows candidate [46381055470](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381055470); generic Windows development installer [46381055418](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381055418).
 
-Source review found two GUI export gaps: direct export calls could write empty output, and hard-linked output aliases could overwrite the RTL input. A focused patch rejects both and adds bilingual regression tests. New exact-head CI and Windows package are pending; earlier candidate evidence does not cover this patch. Native classroom acceptance remains open.
+Recommended classroom review candidate: Stable 1.0.1 Setup [artifact 15359130039](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15359130039), EXE SHA-256 `51fa5b04a8d64402843dc092f75bc99f0a186cc72320c8a8ecb5d31524d66be4`; Portable [artifact 15358651887](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15358651887). This is an internal unsigned CI candidate, not a public release. Its manifest says native acceptance and license review are incomplete.
 
-# Development status — 2026-11-30
+The engine covers all 25 Mano instruction families, D0-D7 decoder qualifiers, D7 I' register-reference, D7 I I/O, D7' I indirect pointer fetch, direct/indirect addressing, exact timing and SC termination. Persian teaching notes are in `docs/RTL_TRANSLATOR_CLASSROOM_FA.md`; reproducible full fixture is `examples/textbook_decoder_qualified.rtl` with expected output `.asm`.
 
-## Latest verified checkpoint — 30 November 2026 (after PR #136)
-
-- Main is at merge commit `946cab8a402201909ec647ddbec8433a262f1245`. PR [#135](https://github.com/mohammadrezamie/mano-studio/pull/135) (comprehensive RTL audit) and PR [#136](https://github.com/mohammadrezamie/mano-studio/pull/136) (second-pass semantic hardening) are merged.
-- Final PR #136 code head `419f1aadb6f91220fb2a1be34f3dedf67973c11d` passed [run 46347659064](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347659064): **1,469 tests passed on Ubuntu and 1,469 on Windows; 0 failed, 0 skipped, 0 pytest warnings**. The test-fixture `Distribution.locate_file` warning was fixed.
-- Exact-head Windows x64 packaging passed in [run 46347653309](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309): Portable build and frozen smoke; Setup `ManoStudio-Setup-v0.3.0-dev.1-x64.exe`; install, offline launch smoke and uninstall all passed.
-- Artifacts (development candidate; available for 14 days from the run):
-  - [Windows Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344364273) — SHA-256 `cf651f2e9b1bab8d9cb41810f364e7e5cee40f451d2a4beebf68085b0d35d251`.
-  - [Windows Portable ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344931846) — SHA-256 `651afba2c3e6c9c53eda3537f0b3cbb42b12e3d6af421a45b85b2f2d336ba453`.
-  - [Installed smoke report](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344903179).
-- The full bilingual About acknowledgment is integrated with the authoritative Persian spelling **سیاوش اسحقی**. The splash remains intentionally concise. PR #137 was closed as duplicate after its credit changes were transferred to #136.
-- PR #134 was closed unmerged: mapping the seven-transfer fixture to `CLA` loses the `E ← AC(15)` side effect. The fixture remains a semantic no-equivalent regression; no fabricated Assembly is permitted.
-- No public Stable or Beta release has been verified. The artifact above is a **development candidate**, x64 only; it is not a signed or publicly released Stable installer. Independent physical-Windows acceptance and native dependency provenance/redistribution/source-notice review remain release gates.
-- Separate branch integration is tracked by [Stable issue #138](https://github.com/mohammadrezamie/mano-studio/issues/138) and [Beta issue #139](https://github.com/mohammadrezamie/mano-studio/issues/139). Do not merge main wholesale into either divergent track.
-
+Release remains blocked pending exact runtime/security and Qt redistribution review in [issue #149](https://github.com/mohammadrezamie/mano-studio/issues/149), plus owner physical-Windows acceptance. The latest Stable candidate's runtime probe reports OpenSSL 3.0.16, while the earlier candidate referenced in #149 reported 3.5.9; reconcile exact binary provenance and the project's patch baseline before any public promotion. All candidates are Windows x64 only and unsigned. Do not claim 32-bit, macOS or Linux installer support.
 
 ## Historical checkpoint — 28–29 November 2026
 

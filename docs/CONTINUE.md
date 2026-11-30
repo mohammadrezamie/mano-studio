@@ -1,28 +1,22 @@
 # Start here — continuation checkpoint
 
-## Classroom checkpoint — 30 November 2026
+## Latest continuation checkpoint — 30 November 2026
 
-PR #143 merged at main 068e777fd5a8921b4308206f8b8382101f8a3380. Exact source 8a594e225f4782d0fc66c67661e334b22379abb0 passed 1,471 tests on each OS ([run 46369785235](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785235)). Windows packaging, frozen smoke, install/launch/uninstall succeeded ([run 46369785342](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342)). Current verified development [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342/artifacts/15353284787), archive SHA-256 37433b947543c50361c3678942539468aa059a2f0c02391e7f76cb37db3ea45d; [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342/artifacts/15353319438). These are expiring review artifacts, not official releases. Native classroom acceptance and public release gates remain open.
+All three Mano RTL tracks are integrated and regression-tested. Main PR #145, Stable PR #146 and Beta PR #147 are merged; the standalone translator blob is identical on Main, Stable and Beta: `ca7ac135023e57645aad398078579db3cad46255`.
 
-This follow-up selectively ports the subsequent common engine semantic fixes and opcode tests from Stable/Beta backports, adapting imports to main's package layout. Exact new head regression and packaging remain pending; do not substitute the earlier artifact's results. Stable #141 and Beta #142 remain independent, with corrected test imports and fresh verification.
+- Main: 359 targeted / 1,641 full tests on each OS; Windows Setup and Portable built, installed, offline-smoke-tested and uninstalled. Runs [46379512697](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512697) and [46379512694](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512694).
+- Stable 1.0.1: 326 targeted / 2,064 full tests on each OS; Windows Setup and Portable build/install/offline smoke/uninstall passed. Runs [46381039848](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039848) and [46381039761](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761).
+- Beta 1.1.0-beta.2: 2,636 full tests on each OS; Windows candidate build/install/offline smoke/uninstall passed. Run [46381055470](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381055470).
 
+For classroom review, use the Stable 1.0.1 Setup artifact [15359130039](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15359130039) and verify embedded EXE SHA-256 `51fa5b04a8d64402843dc092f75bc99f0a186cc72320c8a8ecb5d31524d66be4`. Portable is artifact [15358651887](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15358651887). This is an unsigned internal candidate, not a public release; its manifest has `native_acceptance: false` and `license_evidence.review_complete: false`.
 
-## Current operative checkpoint — 2026-11-30
+Next priorities:
+1. Owner installs and visually/operationally accepts the candidate on the actual classroom Windows PC; hosted CI is not a substitute.
+2. Resolve runtime and Qt redistribution/source-notice review in [issue #149](https://github.com/mohammadrezamie/mano-studio/issues/149) before public Stable/Beta release. The latest Stable runtime probe reports OpenSSL 3.0.16; reconcile it against the 3.5.10 review baseline and previous 3.5.9 evidence.
+3. Keep Stable and Beta release lanes independent; do not merge main wholesale into either.
+4. Preserve offline core behavior and the explicit-only update check. Use the Persian academic guide `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` and fixture `examples/textbook_decoder_qualified.rtl` for the classroom explanation.
 
-Main is at merge commit `946cab8a402201909ec647ddbec8433a262f1245`; PR #136 is merged. It carries the second-pass RTL semantic hardening and the full bilingual academic acknowledgment with the authoritative Persian spelling **سیاوش اسحقی**.
-
-Exact final code head `419f1aadb6f91220fb2a1be34f3dedf67973c11d` passed [Tests run 46347659064](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347659064): 1,469 passed on Ubuntu and 1,469 on Windows, zero failures, zero skips, and zero pytest warnings. The abstract `Distribution.locate_file` fixture warning was fixed.
-
-Exact-head Windows x64 build/install passed in [run 46347653309](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309): Portable and Setup built; frozen smoke passed; Setup `ManoStudio-Setup-v0.3.0-dev.1-x64.exe` installed, launched in the offline smoke test, and uninstalled successfully. [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344364273) (SHA-256 `cf651f2e9b1bab8d9cb41810f364e7e5cee40f451d2a4beebf68085b0d35d251`) and [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344931846) (SHA-256 `651afba2c3e6c9c53eda3537f0b3cbb42b12e3d6af421a45b85b2f2d336ba453`) are development artifacts, not public releases; they expire after 14 days.
-
-The seven-transfer fixture in `examples/non_equivalent_microoperations.rtl` must remain a semantic negative case: `E ← AC(15)` changes E, and `CLA` alone does not. PR #134 was closed unmerged; retain the no-equivalent regression.
-
-Next, maintain the two release tracks independently:
-- [Stable backport issue #138](https://github.com/mohammadrezamie/mano-studio/issues/138): integrate the audited engine into `maintenance/stable-next` with a branch-specific review and candidate.
-- [Beta integration issue #139](https://github.com/mohammadrezamie/mano-studio/issues/139): integrate it into `develop/next-beta` while preserving Beta-only work.
-
-These branches are highly divergent (Stable 206 ahead / 98 behind main; Beta 487 ahead / 99 behind). Do not merge main wholesale. Keep public promotion blocked until each exact candidate passes independent Windows acceptance and dependency provenance/redistribution/source-notice review. Read [RELEASE_POLICY.md](RELEASE_POLICY.md), [STATUS.md](STATUS.md), and [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md) before release actions.
-
+The correct instructor spelling is **سیاوش اسحقی**. Only Windows x64 installers have been built; no 32-bit or macOS/Linux installer support is claimed.
 
 ## Historical operative checkpoint — 2026-11-29
 
