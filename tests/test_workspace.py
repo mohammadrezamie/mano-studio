@@ -122,6 +122,34 @@ def test_file_roundtrip_and_stale_export(workspace, tmp_path, monkeypatch):
     assert warnings and output.read_text(encoding="utf-8") == "LDA 100\nHLT\n"
 
 
+
+@pytest.mark.parametrize("source", ["", "  # comment only\n\n"])
+def test_empty_translation_cannot_export(workspace, tmp_path, monkeypatch, source):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    destination = tmp_path / "saved.asm"
+    destination.write_text("HLT\n", encoding="utf-8")
+    selected = []
+
+    def choose_destination(*args):
+        selected.append(destination)
+        return str(destination), ""
+
+    warnings = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose_destination)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+
+    workspace.editor.setPlainText(source)
+    workspace.run_translation()
+    assert workspace.output.toPlainText() == ""
+    assert not workspace.export_button.isEnabled()
+    workspace.export_file()
+
+    assert warnings
+    assert not selected
+    assert destination.read_text(encoding="utf-8") == "HLT\n"
+
+
 def test_core_does_not_request_network(workspace, monkeypatch):
     import socket
     from ui.program_lab import ProgramLab
