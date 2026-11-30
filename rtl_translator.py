@@ -1044,6 +1044,12 @@ def _qualified_memory_fragment(
         return None
     if _is_fetch_context(block):
         return None
+    if block.decoders:
+        marker = block.decoders[0]
+        return [], [Diagnostic(
+            marker.line, 1, "MICROOP_PARTIAL_SEQUENCE",
+            "A decoder marker without the complete fetch/decode context cannot be silently ignored in a D0-D6 execution fragment.",
+        )]
 
     decoder_indices = {
         item.qualifier.decoder_index for item in qualified + qualified_conditions
@@ -1198,6 +1204,64 @@ def _validate_control_qualifiers(
         return []
     mnemonics = {item.assembly.split()[0] for item in instructions}
     errors: list[Diagnostic] = []
+    memory_steps = {
+        0: {("DR", "M[AR]"): 4, ("AC", "AC AND DR"): 5, ("SC", "0"): 5},
+        1: {("DR", "M[AR]"): 4, ("AC", "AC+DR"): 5, ("E", "COUT"): 5, ("SC", "0"): 5},
+        2: {("DR", "M[AR]"): 4, ("AC", "DR"): 5, ("SC", "0"): 5},
+        3: {("M[AR]", "AC"): 4, ("SC", "0"): 4},
+        4: {("PC", "AR"): 4, ("SC", "0"): 4},
+        5: {("M[AR]", "PC"): 4, ("AR", "AR+1"): 4, ("PC", "AR"): 5, ("SC", "0"): 5},
+        6: {("DR", "M[AR]"): 4, ("DR", "DR+1"): 5, ("M[AR]", "DR"): 6, ("SC", "0"): 6},
+    }
+    memory_decoders = {
+        item.qualifier.decoder_index for item in qualified_items
+        if item.qualifier.control_group == "memory"
+    }
+    if len(memory_decoders) > 1:
+        errors.append(Diagnostic(
+            min(item.line for item in qualified_items), 1,
+            "MICROOP_DECODER_MISMATCH",
+            "One instruction block cannot mix multiple D0-D6 memory-reference decoder outputs.",
+        ))
+    active_memory_decoder = next(iter(memory_decoders), None)
+
+    # If a complete fetch context is present, every execution transfer must
+    # carry the same D0-D6 selector; fetch and indirect-cycle controls are separate.
+    if active_memory_decoder is not None:
+        fetch_pairs = {
+            ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+            ("AR", "IR[0:11]"), ("I", "IR[15]"),
+        }
+        for operation in block.operations:
+            pair = (operation.lhs, operation.rhs)
+            if pair in fetch_pairs or (operation.lhs == "SC" and operation.qualifier is None):
+                continue
+            if operation.qualifier is None:
+                errors.append(Diagnostic(
+                    operation.line, 1, "MICROOP_DECODER_MISSING",
+                    "A memory execution transfer in a decoder-qualified block is missing its D0-D6 control prefix.",
+                ))
+            elif operation.qualifier.control_group == "indirect" and pair == ("AR", "M[AR]"):
+                continue
+            elif (
+                operation.qualifier.control_group != "memory"
+                or operation.qualifier.decoder_index != active_memory_decoder
+            ):
+                errors.append(Diagnostic(
+                    operation.line, 1, "MICROOP_DECODER_MISMATCH",
+                    "The memory execution sequence mixes incompatible decoder/control qualifiers.",
+                ))
+        for condition in block.conditions:
+            if (
+                condition.qualifier is None
+                or condition.qualifier.control_group != "memory"
+                or condition.qualifier.decoder_index != active_memory_decoder
+            ):
+                errors.append(Diagnostic(
+                    condition.line, 1, "MICROOP_DECODER_MISSING",
+                    "A conditional memory-reference side effect must carry the same D0-D6 selector as its instruction.",
+                ))
+
     for item in qualified_items:
         qualifier = item.qualifier
         group = qualifier.control_group
@@ -1207,6 +1271,20 @@ def _validate_control_qualifiers(
                 errors.append(Diagnostic(
                     item.line, 1, "MICROOP_DECODER_MISMATCH",
                     f"D{qualifier.decoder_index} qualifies {expected or 'no memory instruction'}, but the RTL operations do not prove that opcode.",
+                ))
+            if hasattr(item, "subject"):
+                expected_timing = (
+                    6 if qualifier.decoder_index == 6
+                    and item.subject == "DR" and item.value == 0 else None
+                )
+            else:
+                expected_timing = memory_steps.get(qualifier.decoder_index, {}).get(
+                    (getattr(item, "lhs", None), getattr(item, "rhs", None))
+                )
+            if expected_timing is None or item.timing != expected_timing:
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_DECODER_TIMING",
+                    f"D{qualifier.decoder_index} has an invalid timing qualifier for this transfer; the Mano control step is T{expected_timing if expected_timing is not None else 'unknown'}.",
                 ))
         elif group == "register":
             allowed = {"CLA", "CLE", "CMA", "CME", "CIR", "CIL", "INC",
@@ -1783,11 +1861,19 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
     current: list[str] = []
     start_line = 1
     pending_end_timing: int | None = None
+    pending_end_qualifier: tuple | None = None
 
     for line_number, raw in enumerate(text.splitlines(), 1):
         visible = _statement_line(raw)
         prefix = _TIMING_PREFIX.match(visible)
         timing = _timing_value(prefix) if prefix else None
+        qualifier = _control_qualifier(prefix)
+        qualifier_signature = (
+            None if qualifier is None else (
+                qualifier.decoder_index, qualifier.decoder_complement,
+                qualifier.mode, qualifier.mode_complement,
+            )
+        )
         if prefix:
             visible = prefix.group("body").strip()
 
@@ -1798,12 +1884,16 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
 
         # An explicit repeated T label denotes the same parallel microstep,
         # even when SC ← 0 appeared earlier on another physical source line.
-        if pending_end_timing is not None and timing != pending_end_timing:
+        if pending_end_timing is not None and (
+            timing != pending_end_timing
+            or qualifier_signature != pending_end_qualifier
+        ):
             if any(item.strip() for item in current):
                 blocks.append((start_line, "\n".join(current)))
             current = []
             start_line = line_number
             pending_end_timing = None
+            pending_end_qualifier = None
 
         current.append(raw)
         terminates = False
@@ -1819,11 +1909,14 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
         if terminates:
             if timing is not None:
                 pending_end_timing = timing
+                pending_end_qualifier = qualifier_signature
             else:
                 if any(item.strip() for item in current):
                     blocks.append((start_line, "\n".join(current)))
                 current = []
                 start_line = line_number + 1
+                pending_end_timing = None
+                pending_end_qualifier = None
 
     if any(item.strip() for item in current):
         blocks.append((start_line, "\n".join(current)))
