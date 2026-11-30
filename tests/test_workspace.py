@@ -40,10 +40,10 @@ def test_builder_and_pad(workspace):
     workspace.indirect.setChecked(True)
     workspace.insert_instruction()
     workspace.run_translation()
-    assert workspace.output.toPlainText() == "LDA ABC I"
+    assert workspace.output.toPlainText() == "LDA I ABC"
     workspace.insert("AC ← 0")
     workspace.run_translation()
-    assert workspace.output.toPlainText() == "LDA ABC I\nCLA"
+    assert workspace.output.toPlainText() == "LDA I ABC\nCLA"
 
 
 def test_settings(workspace):
@@ -148,7 +148,7 @@ def test_integrated_reference_lookup(workspace):
     workspace.indirect.setChecked(True)
     assert workspace.operations.currentData()=="LDA"
     assert workspace.template()=="AC ← M[M[ABC]]"
-    assert "LDA ABC I" in workspace.preview.text()
+    assert "LDA I ABC" in workspace.preview.text()
     workspace.insert_instruction()
     assert workspace.editor.toPlainText()=="AC ← M[M[ABC]]\n"
     workspace.instruction_search.setText("no such instruction")
@@ -413,7 +413,7 @@ def test_reverse_builder_and_mapping(workspace):
     workspace.address.setText("100")
     workspace.indirect.setChecked(True)
     workspace.insert_instruction()
-    assert workspace.editor.toPlainText()=="LDA 100 I\n"
+    assert workspace.editor.toPlainText()=="LDA I 100\n"
     workspace.editor.setPlainText("# note\nLDA 100 I\n\nHLT")
     workspace.run_translation()
     workspace.editor.setTextCursor(QTextCursor(workspace.editor.document().findBlockByNumber(3)))
