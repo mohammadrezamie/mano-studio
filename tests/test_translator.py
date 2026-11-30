@@ -387,3 +387,9 @@ def test_symbolic_operands_do_not_mask_oversized_hex_addresses():
         result = translate(f"AC ← M[{token}]")
         assert not result.ok
         assert result.diagnostics[0].code == "ADDRESS_RANGE"
+
+
+def test_reserved_register_names_are_not_symbolic_memory_labels():
+    result = translate("AC ← M[AR]")
+    assert not result.ok
+    assert result.diagnostics
