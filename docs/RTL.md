@@ -123,11 +123,21 @@ indirect addressing for all seven memory-reference instructions:
     PC ← 100                -> BUN 100
     PC ← M[100]             -> BUN I 100
 
-For microoperation sequences, the I bit alone does not prove indirect
-addressing. The pointer fetch AR ← M[AR] after loading the address field is
-required before the indirect marker is emitted. Canonical output places I
-immediately after the mnemonic (for example, LDA I 100). Legacy input with
-I after the address (LDA 100 I) remains accepted for compatibility.
+For textbook-faithful microoperation sequences, the I bit is loaded from
+IR(15) during T2 and the pointer fetch is conditional during T3:
+
+    T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+    T3: IF I = 1 THEN AR ← M[AR]
+
+The conditional pointer fetch must follow both the address-field and I-bit
+loads. When it is present, the emitted memory-reference instruction uses the
+indirect marker. A direct path omits the pointer fetch and emits direct
+addressing. The historical unconditional AR ← M[AR] form remains accepted as
+an explicit indirect-path trace for backward compatibility; it does not model
+the direct/indirect decision by itself. The I bit alone never proves indirect
+addressing. Canonical output places I immediately after the mnemonic (for
+example, LDA I 100). Legacy input with I after the address (LDA 100 I) remains
+accepted for compatibility.
 
 ## Microoperation sequence recognition
 

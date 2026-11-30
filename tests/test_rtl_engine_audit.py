@@ -927,3 +927,94 @@ T6: SC ← 0"""
     }
     with pytest.raises(ValueError, match="contains errors"):
         result.assembly
+
+
+def _textbook_memory_program(mnemonic: str, indirect: bool = True) -> str:
+    prefix = [
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+    ]
+    if indirect:
+        prefix.append("T3: IF I = 1 THEN AR ← M[AR]")
+    if mnemonic == "AND":
+        body = ["T4: DR ← M[AR]", "T5: AC ← AC AND DR, SC ← 0"]
+    elif mnemonic == "ADD":
+        body = ["T4: DR ← M[AR]", "T5: AC ← AC + DR, E ← Cout, SC ← 0"]
+    elif mnemonic == "LDA":
+        body = ["T4: DR ← M[AR]", "T5: AC ← DR, SC ← 0"]
+    elif mnemonic == "STA":
+        body = ["T4: M[AR] ← AC, SC ← 0"]
+    elif mnemonic == "BUN":
+        body = ["T4: PC ← AR, SC ← 0"]
+    elif mnemonic == "BSA":
+        body = ["T4: M[AR] ← PC, AR ← AR + 1", "T5: PC ← AR, SC ← 0"]
+    elif mnemonic == "ISZ":
+        body = [
+            "T4: DR ← M[AR]",
+            "T5: DR ← DR + 1",
+            "T6: M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1, SC ← 0",
+        ]
+    else:
+        raise AssertionError(mnemonic)
+    return "\n".join(prefix + body)
+
+
+@pytest.mark.parametrize("mnemonic", ["AND", "ADD", "LDA", "STA", "BUN", "BSA", "ISZ"])
+def test_textbook_conditional_indirect_pointer_fetch_for_all_memory_instructions(mnemonic):
+    result = translate(_textbook_memory_program(mnemonic, indirect=True))
+    assert result.ok, result.diagnostics
+    assert result.assembly == f"{mnemonic} I X"
+
+
+@pytest.mark.parametrize("mnemonic", ["AND", "ADD", "LDA", "STA", "BUN", "BSA", "ISZ"])
+def test_textbook_direct_path_does_not_fetch_indirect_pointer(mnemonic):
+    result = translate(_textbook_memory_program(mnemonic, indirect=False))
+    assert result.ok, result.diagnostics
+    assert result.assembly == f"{mnemonic} X"
+
+
+def test_conditional_indirect_fetch_requires_instruction_i_bit_load():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11)",
+        "T3: IF I = 1 THEN AR ← M[AR]",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+@pytest.mark.parametrize("condition", ["I = 0", "I = 1"])
+def test_unsupported_guarded_pointer_fetch_condition_is_rejected(condition):
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+        f"T3: IF {condition} THEN AR ← M[AR]",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    if condition == "I = 1":
+        assert translate(source).ok
+    else:
+        result = translate(source)
+        assert not result.ok
+        assert result.instructions == ()
+
+
+def test_guarded_indirect_pointer_fetch_must_follow_address_and_i_loads():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: IF I = 1 THEN AR ← M[AR]",
+        "T3: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()

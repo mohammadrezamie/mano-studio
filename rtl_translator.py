@@ -229,6 +229,8 @@ class MicroOperation:
     source: str
     group: int
     order: int
+    condition_subject: str | None = None
+    condition_value: int | None = None
 
 
 @dataclass(frozen=True)
@@ -405,6 +407,32 @@ def _parse_condition(
     return ConditionalSkip(line, timing, subject, value, statement, group, order), None
 
 
+def _parse_guarded_indirect_fetch(
+    statement: str, line: int, timing: int | None, group: int, order: int
+) -> tuple[MicroOperation | None, Diagnostic | None]:
+    """Parse Mano's conditional T3 pointer fetch: if I=1 then AR <- M[AR]."""
+    match = re.match(r"^IF\s+(.+?)\s+THEN\s+(.+)$", statement, re.IGNORECASE)
+    if not match:
+        return None, None
+    condition_text = _normalize_expression(_strip_outer_parentheses(match.group(1)))
+    condition = re.fullmatch(r"([A-Z][A-Z0-9_]*)\s*=\s*([01])", condition_text)
+    branch = _ASSIGNMENT.match(match.group(2).strip())
+    if not condition or not branch:
+        return None, None
+    subject, value = condition.group(1), int(condition.group(2))
+    lhs = _normalize_expression(branch.group(1))
+    rhs = _normalize_expression(branch.group(3))
+    if (subject, value, lhs, rhs) != ("I", 1, "AR", "M[AR]"):
+        return None, None
+    lvalue_error = _validate_lvalue(lhs, line)
+    rhs_error = _validate_rhs(rhs, line)
+    if lvalue_error or rhs_error:
+        return None, lvalue_error or rhs_error
+    return MicroOperation(
+        line, timing, lhs, rhs, statement, group, order, subject, value
+    ), None
+
+
 def _relocate_diagnostic(error: Diagnostic, raw_line: str, part: str, expression: str | None = None) -> Diagnostic:
     part_offset = raw_line.find(part)
     if part_offset < 0:
@@ -483,11 +511,19 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
                 decoders.append(DecodeMarker(line_number, timing, part, group, order))
                 continue
             if re.match(r"^IF\b", part, re.IGNORECASE):
-                condition, error = _parse_condition(part, line_number, timing, group, order)
-                if error:
-                    diagnostics.append(_relocate_diagnostic(error, raw, part))
-                elif condition:
-                    conditions.append(condition)
+                guarded, guarded_error = _parse_guarded_indirect_fetch(
+                    part, line_number, timing, group, order
+                )
+                if guarded:
+                    operations.append(guarded)
+                elif guarded_error:
+                    diagnostics.append(_relocate_diagnostic(guarded_error, raw, part))
+                else:
+                    condition, error = _parse_condition(part, line_number, timing, group, order)
+                    if error:
+                        diagnostics.append(_relocate_diagnostic(error, raw, part))
+                    elif condition:
+                        conditions.append(condition)
                 continue
 
             assignment = _ASSIGNMENT.match(part)
@@ -871,10 +907,19 @@ def _indirect_pointer(block: ParsedBlock) -> MicroOperation | None:
     address_load = _address_field_load(block)
     if address_load is None:
         return None
+    i_bit_load = _first_operation(block, "I", "IR[15]")
     return next((
         item for item in block.operations
         if item.lhs == "AR" and item.rhs == "M[AR]"
         and _step_precedes(address_load, item)
+        and (
+            item.condition_subject is None
+            or (
+                item.condition_subject == "I" and item.condition_value == 1
+                and i_bit_load is not None
+                and _step_precedes(i_bit_load, item)
+            )
+        )
     ), None)
 
 
