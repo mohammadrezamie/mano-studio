@@ -146,7 +146,11 @@ def _statement_line(raw: str) -> str:
 
 def _timing_value(prefix: re.Match[str]) -> int | None:
     significant_digits = prefix.group(1).lstrip("0") or "0"
-    return int(significant_digits) if len(significant_digits) <= 9 else None
+    if len(significant_digits) > 2:
+        return None
+    value = int(significant_digits)
+    # Mano's sequence counter SC is four bits wide: T0 through T15 only.
+    return value if value <= 15 else None
 
 
 def _looks_like_statement(value: str) -> bool:
@@ -469,7 +473,7 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
             if timing is None:
                 diagnostics.append(Diagnostic(
                     line_number, len(raw) - len(raw.lstrip()) + prefix.start(1) + 1,
-                    "MICROOP_SYNTAX", "Timing labels accept at most nine significant digits.",
+                    "MICROOP_SYNTAX", "Mano's 4-bit sequence counter supports timing labels T0 through T15 only.",
                 ))
                 continue
             if timing < previous_timing:

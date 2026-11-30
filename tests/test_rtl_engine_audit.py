@@ -1093,3 +1093,16 @@ def test_mano_cir_cil_reject_sequential_slice_assignments(transfers):
     assert not result.ok
     with pytest.raises(ValueError):
         _ = result.assembly
+
+
+def test_timing_labels_respect_mano_four_bit_sequence_counter():
+    valid_boundary = translate("T15: AC ← 0")
+    assert all(item.code != "MICROOP_SYNTAX" for item in valid_boundary.diagnostics)
+
+    invalid = translate("T16: AC ← 0")
+    assert not invalid.ok
+    assert invalid.diagnostics[0].code == "MICROOP_SYNTAX"
+    assert "T0 through T15" in invalid.diagnostics[0].message
+
+    leading_zero_boundary = translate("T00015: AC ← 0")
+    assert all(item.code != "MICROOP_SYNTAX" for item in leading_zero_boundary.diagnostics)
