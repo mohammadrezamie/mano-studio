@@ -1,16 +1,16 @@
-# Verified classroom downloads
+# Verified downloads
 
 Updated 30 November 2026. Authoritative current evidence ledger.
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
-| **Stable 1.0.1** (classroom review) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15382734093) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15385152744) | [2,177 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874) |
+| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15382734093) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15385152744) | [2,177 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874) |
 | **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15384233469) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15382454504) | [2,769 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536) |
 
 1. Sign in to GitHub, click the Setup link (or open the corresponding successful Actions run and choose its Setup artifact). [Official GitHub download instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
 2. Extract the outer ZIP. Verify the included checksums/manifest. Setup contains the installer EXE; Portable contains an application ZIP, which must be extracted completely before launching ManoStudio.exe.
 3. Use a suitable Windows x64 test system. No separate Python/Qt installation required. Windows 10/11 x64 targets; no verified 32-bit/ARM64/Linux/macOS/mobile packages.
-4. [Review the academic examples](INSTRUCTOR_REVIEW.md); report reproducible issues with version, OS, DPI, language and steps.
+4. [Run the reproducible examples](INSTRUCTOR_REVIEW.md); report reproducible issues with version, OS, DPI, language and steps.
 
 **Unsigned review artifacts**, not official releases. Security, redistribution and physical/native acceptance are unresolved. Do not bypass Windows security protections. GitHub reports expiry on 30 December 2026; anonymous downloading is not guaranteed.
 

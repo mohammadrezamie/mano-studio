@@ -1,5 +1,7 @@
 # Comparative product research — 30 November 2026
 
+Latest direction: [Generation 2 architecture](NEXTGEN_ARCHITECTURE.md) compares Qt, C++/Qt Quick, Electron, and Rust/Tauri/React/TypeScript using official framework documentation. VS Code-inspired workbench conventions and Proteus-style direct manipulation are design references, not copied interfaces. The new stack remains an evaluation candidate.
+
 Selective review of official documentation and public repositories. No third-party code or assets copied; no claim of exhaustive Internet coverage.
 
 | Reference | Relevant workflow | Decision |

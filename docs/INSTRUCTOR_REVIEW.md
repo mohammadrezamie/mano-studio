@@ -1,9 +1,9 @@
-# Instructor review
+# Quick review and reproducible examples
 
-Thank you for reviewing this independent Computer Architecture and Microcontroller course project.
+Use this guide to understand the software, inspect its conversion engine, and reproduce a result without installing the full desktop application.
 
 1. [Inspect rtl_translator.py](../rtl_translator.py). All RTL-to-Assembly rules, validation, diagnostics and file I/O are inside this readable, standard-library-only file with Persian technical comments.
-2. [Download the current Windows classroom candidate](DOWNLOADS.md). Stable is the conservative review choice. GitHub login is required; review limits are explained there.
+2. [Download the current Windows review candidate](DOWNLOADS.md). Stable is the conservative review choice. GitHub login is required; review limits are explained there.
 3. Reproduce the example below or run the complete textbook-style fixture.
 
 ```text
@@ -25,6 +25,6 @@ Full [RTL fixture](../examples/textbook_decoder_qualified.rtl) and [expected ASM
 python rtl_translator.py examples/textbook_decoder_qualified.rtl -o result.asm
 ```
 
-The fixture covers all 25 named Basic Computer instructions with direct/indirect memory-reference forms. When an actual address cannot be recovered, the documented dialect may use a symbolic X operand. Canonical indirect output is OP I ADDRESS. Unsupported inputs are diagnosed. This is the requested RTL-to-assembly converter, distinct from the optional assembly-to-machine-code assembler.
+The fixture covers all 25 named Basic Computer instructions with direct/indirect memory-reference forms. When an actual address cannot be recovered, the documented dialect may use a symbolic X operand. Canonical indirect output is OP I ADDRESS. Unsupported inputs are diagnosed. This is the standalone RTL-to-assembly converter, distinct from the optional assembly-to-machine-code assembler.
 
-[Notation](RTL.md) · [Technical converter reference](TRANSLATOR.md) · [Verified results](DOWNLOADS.md) · [Planned workbench redesign](FOUNDATION_RESET.md). The full course and native visual acceptance are not complete.
+[Notation](RTL.md) · [Technical converter reference](TRANSLATOR.md) · [Verified results](DOWNLOADS.md) · [Product roadmap](FOUNDATION_RESET.md). The full course and native visual acceptance are not complete.
