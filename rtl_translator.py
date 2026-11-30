@@ -134,6 +134,18 @@ RULES = tuple(
 # 6. Timing labels and microprogram recognition / برچسب زمان و ریزبرنامه
 TIMING_LABEL = re.compile(r"^\s*T\s*([0-9]+)\s*:\s*(.*)$", re.IGNORECASE)
 
+MICROOP_SHAPE = re.compile(
+    r"^\s*(?:AR|PC|DR|AC|IR|TR|E|SC|S|R|I|IEN|FGI|FGO|INPR|OUTR|D[0-7]|M\s*\[[^\]]+\])\s*(?:←|<-|=).+$",
+    re.IGNORECASE,
+)
+
+
+def is_internal_microoperation(statement: str) -> bool:
+    """Recognize register-transfer statements that are not standalone ISA instructions."""
+    return bool(MICROOP_SHAPE.fullmatch(statement) or re.match(r"^\s*IF\b", statement, re.IGNORECASE))
+
+
+
 
 def _clean_micro_line(raw: str) -> str:
     """Remove an optional Mano timing label (T0:, T 0:) without touching RTL."""
@@ -200,8 +212,12 @@ def translate(text: str) -> TranslationResult:
             break
         else:
             # Python for/else runs here only if no rule matched (no break).
-            diagnostics.append(Diagnostic(number, offset + 1, "UNSUPPORTED_RTL",
-                "Unsupported RTL or invalid syntax; expected e.g. AC <- M[100]."))
+            if is_internal_microoperation(statement):
+                diagnostics.append(Diagnostic(number, offset + 1, "UNSUPPORTED_MICROOP",
+                    "Internal microoperation, not a standalone Mano Basic Computer instruction. Provide a complete recognized instruction sequence or instruction-level RTL."))
+            else:
+                diagnostics.append(Diagnostic(number, offset + 1, "UNSUPPORTED_RTL",
+                    "Unsupported RTL or invalid syntax; expected e.g. AC <- M[100]."))
     return TranslationResult(tuple(instructions), tuple(diagnostics))
 
 
