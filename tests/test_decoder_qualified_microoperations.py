@@ -145,3 +145,43 @@ def test_decoder_qualified_fixture_matches_expected_assembly():
     result = translate(source)
     assert result.ok, result.diagnostics
     assert result.assembly == expected
+
+
+def test_adjacent_decoder_execution_fragments_split_on_decoder_change():
+    source = "\n".join([
+        "D3T4: M[AR] ← AC, SC ← 0",
+        "D4T4: PC ← AR, SC ← 0",
+    ])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "STA X\nBUN X"
+
+
+def test_complete_fetch_memory_sequence_rejects_wrong_decoder_identity():
+    source = _full_memory_program(0, False).replace("D0T5: AC", "D1T5: AC")
+    result = translate(source)
+    assert not result.ok
+    assert any(d.code == "MICROOP_DECODER_MISMATCH" for d in result.diagnostics)
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+def test_complete_fetch_memory_sequence_rejects_wrong_decoder_timing():
+    source = _full_memory_program(0, False).replace("D0T5: AC", "D0T4: AC")
+    result = translate(source)
+    assert not result.ok
+    assert any(d.code == "MICROOP_DECODER_TIMING" for d in result.diagnostics)
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+def test_complete_fetch_memory_sequence_rejects_unqualified_execution_transfer():
+    source = _full_memory_program(0, False).replace(
+        "D0T5: AC ← AC ∧ DR, SC ← 0",
+        "T5: AC ← AC ∧ DR, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert any(d.code == "MICROOP_DECODER_MISSING" for d in result.diagnostics)
+    with pytest.raises(ValueError):
+        _ = result.assembly
