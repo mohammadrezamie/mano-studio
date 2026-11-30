@@ -75,13 +75,13 @@ MEMORY_CASES = [
     pytest.param("BUN", False, "BUN X", id="TEST-005-direct-BUN"),
     pytest.param("BSA", False, "BSA X", id="TEST-006-direct-BSA"),
     pytest.param("ISZ", False, "ISZ X", id="TEST-007-direct-ISZ"),
-    pytest.param("AND", True, "AND X I", id="TEST-001B-indirect-AND"),
-    pytest.param("LDA", True, "LDA X I", id="TEST-008-indirect-LDA"),
-    pytest.param("ADD", True, "ADD X I", id="TEST-009-indirect-ADD"),
-    pytest.param("STA", True, "STA X I", id="TEST-010-indirect-STA"),
-    pytest.param("BUN", True, "BUN X I", id="TEST-011-indirect-BUN"),
-    pytest.param("BSA", True, "BSA X I", id="TEST-012-indirect-BSA"),
-    pytest.param("ISZ", True, "ISZ X I", id="TEST-013-indirect-ISZ"),
+    pytest.param("AND", True, "AND I X", id="TEST-001B-indirect-AND"),
+    pytest.param("LDA", True, "LDA I X", id="TEST-008-indirect-LDA"),
+    pytest.param("ADD", True, "ADD I X", id="TEST-009-indirect-ADD"),
+    pytest.param("STA", True, "STA I X", id="TEST-010-indirect-STA"),
+    pytest.param("BUN", True, "BUN I X", id="TEST-011-indirect-BUN"),
+    pytest.param("BSA", True, "BSA I X", id="TEST-012-indirect-BSA"),
+    pytest.param("ISZ", True, "ISZ I X", id="TEST-013-indirect-ISZ"),
 ]
 
 
@@ -265,13 +265,13 @@ def test_unsupported_arrow_and_quotation_forms_are_rejected(source):
     [
         ("AC ← M[100]", "LDA 100"),
         ("AC←M [ 100 ]", "LDA 100"),
-        ("AC ← M [ M [ 100 ] ]", "LDA 100 I"),
+        ("AC ← M [ M [ 100 ] ]", "LDA I 100"),
         ("AC ← AC AND M[100]", "AND 100"),
-        ("AC ← AC AND M[M[100]]", "AND 100 I"),
-        ("AC ← AC ∧ M[M[100]]", "AND 100 I"),
+        ("AC ← AC AND M[M[100]]", "AND I 100"),
+        ("AC ← AC ∧ M[M[100]]", "AND I 100"),
         ("AC ← AC ∧ M[100]", "AND 100"),
         ("AC ← AC & M[100]", "AND 100"),
-        ("PC ← M [ 100 ]", "BUN 100 I"),
+        ("PC ← M [ 100 ]", "BUN I 100"),
     ],
 )
 def test_memory_symbol_and_operator_spacing(source, expected):
@@ -437,3 +437,109 @@ def test_workspace_uses_same_engine_for_bilingual_import_translate_export(
         QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
         assert not isValid(window)
         app.processEvents()
+
+
+def _with_fetch(*execution_lines):
+    return "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+        *execution_lines,
+    ])
+
+
+def test_ISZ_rejects_read_and_increment_in_the_same_microstep():
+    source = _with_fetch(
+        "T4: DR ← M[AR], DR ← DR + 1",
+        "T5: M[AR] ← DR, if (DR = 0) then PC ← PC + 1, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert any(item.code == "MICROOP_CONFLICTING_ASSIGNMENT" for item in result.diagnostics)
+
+
+def test_ISZ_rejects_increment_and_write_in_the_same_microstep():
+    source = _with_fetch(
+        "T4: DR ← M[AR]",
+        "T5: DR ← DR + 1, M[AR] ← DR",
+        "T6: if (DR = 0) then PC ← PC + 1, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_ISZ_accepts_parallel_write_and_zero_test_in_either_text_order():
+    source = _with_fetch(
+        "T4: DR ← M[AR]",
+        "T5: DR ← DR + 1",
+        "T6: if (DR = 0) then PC ← PC + 1, M[AR] ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "ISZ X"
+
+
+def test_BSA_rejects_branch_in_the_same_microstep_as_AR_increment():
+    source = _with_fetch(
+        "T4: M[AR] ← PC, AR ← AR + 1, PC ← AR, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_BSA_requires_a_later_branch_microstep():
+    source = _with_fetch(
+        "T4: M[AR] ← PC, AR ← AR + 1",
+        "T5: PC ← AR, SC ← 0",
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "BSA X"
+
+
+def test_fetch_and_address_decode_must_precede_execution():
+    source = "\n".join([
+        "T0: IR ← M[AR], PC ← PC + 1",
+        "T1: AR ← PC",
+        "T2: AR ← IR(0-11)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_memory_read_cannot_share_the_address_load_microstep():
+    source = _with_fetch(
+        "T2: DR ← M[AR]",
+        "T4: AC ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_indirect_pointer_must_be_resolved_before_memory_read():
+    source = _with_fetch(
+        "T3: DR ← M[AR]",
+        "T4: AR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_untimed_parallel_writes_to_same_destination_are_rejected():
+    result = translate("AC ← 0, AC ← 1")
+    assert not result.ok
+    assert any(item.code == "MICROOP_CONFLICTING_ASSIGNMENT" for item in result.diagnostics)
+
+
+def test_indirect_assembly_operand_uses_prefix_I_convention():
+    result = translate("AC ← M[M[100]]")
+    assert result.ok
+    assert result.assembly == "LDA I 100"
