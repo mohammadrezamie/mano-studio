@@ -272,6 +272,9 @@ def _control_qualifier(prefix: re.Match[str] | None) -> ControlQualifier | None:
     elif decoder_index is None and mode == "R" and not mode_complement:
         # Legacy shorthand accepted by earlier Mano Studio versions.
         group = "register"
+    elif decoder_index is None and mode == "R" and mode_complement:
+        # R' is the legacy fetch/decode qualifier used by existing RTL files.
+        group = "fetch"
     return ControlQualifier(
         decoder_index, decoder_complement, mode, mode_complement, group,
         " ".join(part for part in (decoder_text, mode_text) if part) or "",
@@ -532,7 +535,7 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
             timing = _timing_value(prefix)
             if timing is None:
                 diagnostics.append(Diagnostic(
-                    line_number, len(raw) - len(raw.lstrip()) + prefix.start(1) + 1,
+                    line_number, len(raw) - len(raw.lstrip()) + prefix.start("timing") + 1,
                     "MICROOP_SYNTAX", "Mano's 4-bit sequence counter supports timing labels T0 through T15 only.",
                 ))
                 continue
@@ -1220,6 +1223,16 @@ def _validate_control_qualifiers(
                     item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
                     "D7 I T3 is the input/output control group; a register-reference opcode is not valid here.",
                 ))
+        elif group == "fetch":
+            fetch_pairs = {
+                ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+                ("AR", "IR[0:11]"), ("I", "IR[15]"),
+            }
+            if (getattr(item, "lhs", None), getattr(item, "rhs", None)) not in fetch_pairs:
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
+                    "The legacy R' qualifier is reserved for fetch/decode control transfers.",
+                ))
         elif group == "indirect":
             if not (
                 getattr(item, "lhs", None) == "AR"
@@ -1778,15 +1791,9 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
         if prefix:
             visible = prefix.group("body").strip()
 
-        # A blank line after SC ← 0 separates adjacent instruction blocks.
-        # Without the blank line, another physical line with the same T label
-        # remains part of the just-terminated parallel microstep.
+        # Blank and comment-only lines do not break a pending same-T group.
         if pending_end_timing is not None and not visible:
-            if any(item.strip() for item in current):
-                blocks.append((start_line, "\n".join(current)))
-            current = []
-            start_line = line_number + 1
-            pending_end_timing = None
+            current.append(raw)
             continue
 
         # An explicit repeated T label denotes the same parallel microstep,
