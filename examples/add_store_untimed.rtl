@@ -1,0 +1,16 @@
+# Same two-instruction program without T labels.
+# The SC reset separates the instruction blocks.
+# Instruction 1: ADD X
+AR ← PC
+IR ← M[AR], PC ← PC + 1
+AR ← IR(0-11)
+DR ← M[AR]
+AC ← AC + DR, E ← Cout
+SC ← 0
+
+# Instruction 2: STA X
+AR ← PC
+IR ← M[AR], PC ← PC + 1
+AR ← IR(0-11)
+M[AR] ← AC
+SC ← 0
