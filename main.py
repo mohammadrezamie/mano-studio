@@ -141,6 +141,9 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--runtime-probe":
         from installer.standalone_probe import write_report
         raise SystemExit(write_report(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--runtime-inventory":
+        from installer.standalone_probe import write_inventory_report
+        raise SystemExit(write_inventory_report(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == "--update-transport-probe":
         from installer.standalone_probe import write_update_report
         raise SystemExit(write_update_report(sys.argv[2]))
