@@ -11,7 +11,7 @@ def test_canonical_roundtrip(mnemonic):
         result=reverse_translate(translate(rtl).assembly)
         assert result.ok and result.rtl==rtl+"\n"
 
-@pytest.mark.parametrize("text",["ORG 100\nHLT","LABEL, CLA","DEC 3","LDA 1000","HLT 1","LDA ZZZ","ADD 100 X","END","", "CLA\nHEX 1"])
+@pytest.mark.parametrize("text",["ORG 100\nHLT","LABEL, CLA","DEC 3","LDA 1000","HLT 1","LDA 1G","ADD 100 X","END","", "CLA\nHEX 1"])
 def test_no_lossy_or_partial_import(text):
     result=reverse_translate(text)
     assert not result.ok and not result.rtl
@@ -56,3 +56,27 @@ def test_reverse_cli_rejects_same_input_and_output(tmp_path):
     )
     assert completed.returncode == 1
     assert source.read_text(encoding="utf-8") == "CLA\n"
+
+
+@pytest.mark.parametrize("assembly", ["ADD X", "STA X", "LDA LOOP", "BUN START", "ISZ COUNT"])
+def test_symbolic_operands_roundtrip(assembly):
+    reverse = reverse_translate(assembly)
+    assert reverse.ok
+    forward = translate(reverse.rtl)
+    assert forward.ok
+    assert forward.assembly == assembly
+
+
+def test_symbolic_operand_cli_roundtrip(tmp_path):
+    import subprocess
+    import sys
+
+    source = tmp_path / "symbols.asm"
+    output = tmp_path / "symbols.rtl"
+    source.write_text("ADD X\nSTA X\n", encoding="utf-8")
+    completed = subprocess.run(
+        [sys.executable, "-m", "mano.translation.asm_to_rtl", str(source), "-o", str(output)],
+        capture_output=True, text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert translate(output.read_text(encoding="utf-8")).assembly == "ADD X\nSTA X"
