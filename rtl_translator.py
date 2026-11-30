@@ -138,10 +138,22 @@ def _remove_hash_comment(raw: str) -> str:
 
 
 def _looks_like_statement(value: str) -> bool:
+    """Distinguish a semicolon statement from prose containing an arrow."""
     value = value.strip()
+    assignment = _ASSIGNMENT.match(value)
+    if assignment:
+        lhs = _normalize_expression(assignment.group(1))
+        # Keep unknown-but-well-formed identifiers as statements so the parser
+        # can report them. Reject prose-like LHS text such as "note: SC".
+        valid_shape = (
+            lhs in {"E:AC", "D0...D7"}
+            or _MEMORY_LVALUE.fullmatch(lhs)
+            or re.fullmatch(r"[A-Z][A-Z0-9_]*(?:\[\d+(?::\d+)?\])?", lhs)
+        )
+        if valid_shape:
+            return True
     return bool(
-        _ASSIGNMENT.match(value)
-        or re.match(r"^IF\b", value, re.IGNORECASE)
+        re.match(r"^IF\b", value, re.IGNORECASE)
         or re.fullmatch(r"DECODE\s+IR", value, re.IGNORECASE)
     )
 
