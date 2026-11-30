@@ -31,7 +31,7 @@ and explore digital logic through interactive educational tools.
 
 **Windows desktop & laptop · Intel / AMD 64-bit (x64) · Windows 10/11 target**
 
-Choose **Setup** for a normal installation or **Portable** to run without installing. Both contain the same application for their respective version, with the required Python and Qt runtime bundled.
+Choose **Setup** for a normal installation or **Portable** to run without installing. Both contain the same application for their respective version, with Python and Qt application components bundled. The Microsoft Visual C++ x64 Runtime is a system prerequisite; Setup checks for it and opens Microsoft's official download if it is missing.
 
 > **Classroom and release review, 29 November 2026.** Both native-TLS Windows x64 review installers passed fresh installation, launch, uninstall and same-version replacement from their earlier OpenSSL packages in Windows CI. Both releases remain private drafts. Independent Windows acceptance, exact-runtime security review and Qt redistribution review remain open. [Release evidence](docs/WORKBENCH_RELEASE_EVIDENCE.md) · [Delivery plan and open issues](docs/PROJECT_DELIVERY_PLAN_FA.md)
 
@@ -264,6 +264,7 @@ Follow [Stable #4](https://github.com/mohammadrezamie/mano-studio/issues/4), [Be
 | [Delivery plan and issue review (Persian)](docs/PROJECT_DELIVERY_PLAN_FA.md) | [Logic Lab](docs/LOGIC_LAB.md) |
 | [Historical roadmap](docs/ROADMAP.md) | [Standalone translator and defense guide](docs/TRANSLATOR.md) |
 | [Workbench release evidence](docs/WORKBENCH_RELEASE_EVIDENCE.md) | [Windows readiness](docs/WINDOWS_READINESS.md) |
+| [Qt/PySide source and relinking guide](docs/RELINKING.md) | [Third-party notices](docs/REFERENCES.md) |
 | [Learning Center](docs/LEARNING_CENTER.md) | [Curriculum coverage](docs/CURRICULUM_COVERAGE.md) |
 | [Exercises](docs/EXERCISES.md) | [Release policy](docs/RELEASE_POLICY.md) |
 | [Design system](docs/DESIGN_SYSTEM.md) | [Brand system](docs/BRAND_SYSTEM.md) |

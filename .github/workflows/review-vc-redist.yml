@@ -1,0 +1,40 @@
+name: Review official Microsoft VC x64 redistributable provenance
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['scripts/review_vc_redist.ps1', '.github/workflows/review-vc-redist.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate exact provenance artifact
+        shell: pwsh
+        run: |
+          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/15328799634" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $a.workflow_run.id -ne 46310094744 -or $a.digest -cne 'sha256:7b824d109ceaaf8ab99160a8528940fd454b80729286e8e288bcf0101df3e1c5') { throw 'Wrong audit artifact' }
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: '46310094744'
+          artifact-ids: '15328799634'
+          github-token: ${{ github.token }}
+          path: audit
+      - name: Compare current binaries with complete official Redist directories
+        shell: pwsh
+        run: ./scripts/review_vc_redist.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vc-redist-provenance-review
+          path: vc-redist-review.json
+          if-no-files-found: warn
+          retention-days: 30

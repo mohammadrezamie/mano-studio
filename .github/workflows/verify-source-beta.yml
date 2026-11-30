@@ -1,0 +1,30 @@
+name: Verify exact source-built Beta2 package and full evidence
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['scripts/verify_source_beta.py', '.github/workflows/verify-source-beta.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/verify_source_beta.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-beta2-package-and-visual-evidence
+          path: verified-beta/
+          if-no-files-found: warn
+          retention-days: 30

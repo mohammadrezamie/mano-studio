@@ -1,0 +1,31 @@
+name: Audit source-built Stable runtime correspondence
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['.github/workflows/audit-source-stable-runtime.yml', 'scripts/audit_source_stable_runtime.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - run: python scripts/audit_source_stable_runtime.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-built-stable-correspondence-audit
+          path: audit/
+          if-no-files-found: error
+          retention-days: 30

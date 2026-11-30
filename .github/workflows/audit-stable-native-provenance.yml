@@ -1,0 +1,31 @@
+name: Classify every non-Qt native file in Stable
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['.github/workflows/audit-stable-native-provenance.yml', 'scripts/audit_stable_native_provenance.py', 'scripts/verify_source_stable.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-provenance:
+    if: github.repository == 'mohammadrezamie/mano-studio'
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - run: python scripts/audit_stable_native_provenance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stable-non-Qt-native-provenance
+          path: native-provenance/native-provenance.json
+          if-no-files-found: error
+          retention-days: 30

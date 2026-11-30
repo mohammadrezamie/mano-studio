@@ -1,0 +1,33 @@
+name: Stage verified source-built Stable for final review
+on:
+  push:
+    branches: [release/qt-source-stable-acceptance]
+    paths: ['.github/workflows/stage-source-stable-review.yml', 'scripts/stage_source_stable_review.py']
+permissions: {}
+jobs:
+  stage:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/release/qt-source-stable-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: release-draft-stable
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/stage_source_stable_review.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-source-stable-private-stage-evidence
+          path: verified-stable/
+          if-no-files-found: error
+          retention-days: 30

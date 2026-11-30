@@ -5,12 +5,17 @@ param(
   [Parameter(Mandatory)][string]$PreviousSetup,
   [Parameter(Mandatory)][string]$PreviousHash,
   [string]$PreviousApplicationHash,
+  [string]$ExpectedPreviousVersion,
+  [string]$ExpectedVersion,
   [Parameter(Mandatory)][ValidateSet('isolated-path','pre-equipped')][string]$Profile,
-  [switch]$RequireNativeTlsCleanup
+  [switch]$RequireNativeTlsCleanup,
+  [switch]$RequireCrossVersionUpgrade,
+  [switch]$CheckHostDllCleanup
 )
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or !$env:RUNNER_TEMP) {throw 'Disposable Windows Actions runner required'}
-if (!$PreviousApplicationHash -and !$RequireNativeTlsCleanup) {throw 'An exact baseline application hash is required'}
+if (!$PreviousApplicationHash) {throw 'An exact baseline application hash is required'}
+if ($RequireCrossVersionUpgrade -and (!$ExpectedPreviousVersion -or !$ExpectedVersion)) {throw 'Expected versions are required for a cross-version upgrade test'}
 $setupPath=(Resolve-Path -LiteralPath $Setup).Path
 if ((Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $ExpectedHash) {throw 'Wrong exact installer'}
 $previousPath=(Resolve-Path -LiteralPath $PreviousSetup).Path
@@ -20,7 +25,9 @@ $userFile=Join-Path $env:RUNNER_TEMP ('mano-user-'+[Guid]::NewGuid().ToString('N
 $reportDir=Join-Path $PWD 'native-evidence'
 New-Item -ItemType Directory -Force $reportDir | Out-Null
 $reg='HKCU:\Software\ManoStudio\ManoStudio'
+$uninstallReg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ManoStudio.Desktop_is1'
 $uninstallAttempted=$false
+$vcRuntimeFiles=@('MSVCP140.dll','MSVCP140_1.dll','MSVCP140_2.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll')
 $legacyTlsFiles=@(
   '_internal\libcrypto-3-x64.dll'
   '_internal\libcrypto-3.dll'
@@ -50,13 +57,31 @@ function Install-Exact($installerPath, $applicationHash, $phase) {
   }
   $actualHash
 }
+function Get-InstalledVersion {
+  $entry=Get-ItemProperty -LiteralPath $uninstallReg -ErrorAction Stop
+  $version=[string]$entry.DisplayVersion
+  if(!$version){throw 'Installed DisplayVersion is missing from the Inno Setup uninstall registry entry'}
+  $version
+}
 function Smoke($phase) {
   $report=Join-Path $reportDir ($phase+'.txt')
   Run-Checked (Join-Path $target 'ManoStudio.exe') ('--smoke-test "'+$report+'"')
   if(!(Test-Path $report) -or (Get-Content -LiteralPath $report -Raw).Trim() -ne 'PASS'){throw "Smoke failed: $phase"}
 }
+function Find-HostDllFiles {
+  if(!(Test-Path -LiteralPath $target)){return}
+  Get-ChildItem -LiteralPath $target -Recurse -File | Where-Object {
+    $_.Name -like 'api-ms-win-*.dll' -or $_.Name -ieq 'ucrtbase.dll'
+  } | ForEach-Object { [System.IO.Path]::GetRelativePath($target, $_.FullName).Replace('\','/') }
+}
 function Find-LegacyTlsFiles {
   $legacyTlsFiles | Where-Object { Test-Path -LiteralPath (Join-Path $target $_) -PathType Leaf }
+}
+function Find-AppLocalVCRuntimeFiles {
+  if(!(Test-Path -LiteralPath $target)){return}
+  Get-ChildItem -LiteralPath $target -Recurse -File | Where-Object {
+    $_.Name -in $vcRuntimeFiles
+  } | ForEach-Object { [System.IO.Path]::GetRelativePath($target, $_.FullName).Replace('\','/') }
 }
 try {
   if($Profile -eq 'isolated-path'){
@@ -65,11 +90,14 @@ try {
   }
   $env:QT_QPA_PLATFORM='offscreen'
   $previousInstalledHash=Install-Exact $previousPath $PreviousApplicationHash 'Baseline'
-  $legacyBefore=@()
+  $baselineVersion=Get-InstalledVersion
+  if($ExpectedPreviousVersion -and $baselineVersion -ne $ExpectedPreviousVersion){throw "Unexpected baseline version: $baselineVersion"}
+  $legacyBefore=@(Find-LegacyTlsFiles)
+  $hostBefore=@(Find-HostDllFiles)
   if($RequireNativeTlsCleanup){
-    $legacyBefore=@(Find-LegacyTlsFiles)
     if($legacyBefore.Count -ne $legacyTlsFiles.Count){throw 'Expected all seven legacy OpenSSL paths in the baseline installation'}
   }else{
+    if($legacyBefore.Count){throw 'Baseline native-TLS installation unexpectedly contains legacy OpenSSL files'}
     Smoke 'baseline-install'
   }
   New-Item -Path $reg -Force | Out-Null
@@ -77,11 +105,20 @@ try {
   Set-Content -LiteralPath $userFile -Value 'AC <- M[100]' -Encoding ascii
   $userHash=(Get-FileHash -LiteralPath $userFile -Algorithm SHA256).Hash
   $null=Install-Exact $setupPath $ExpectedApplicationHash 'Replacement'
-  $legacyAfter=@()
-  if($RequireNativeTlsCleanup){$legacyAfter=@(Find-LegacyTlsFiles)}
-  # A fresh frozen run already supplies smoke evidence; never launch an upgraded
-  # installation if it still contains the old runtime being audited.
-  if(!$legacyAfter.Count){Smoke 'workbench-replacement'}
+  $replacementVersion=Get-InstalledVersion
+  if($ExpectedVersion -and $replacementVersion -ne $ExpectedVersion){throw "Unexpected replacement version: $replacementVersion"}
+  $crossVersionUpgrade=($baselineVersion -ne $replacementVersion)
+  if($RequireCrossVersionUpgrade -and !$crossVersionUpgrade){throw 'Expected a real cross-version upgrade'}
+  $legacyAfter=@(Find-LegacyTlsFiles)
+  $hostAfter=@(Find-HostDllFiles)
+  $vcRuntimeAfter=@(Find-AppLocalVCRuntimeFiles)
+  $vcKey='HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
+  $vcInstalled=Get-ItemProperty -LiteralPath $vcKey -ErrorAction Stop
+  $vcRuntimeVersion=[version](([string]$vcInstalled.Version).TrimStart('v'))
+  if($vcRuntimeVersion -lt [version]'14.51.36247.0'){throw "Required Microsoft VC runtime missing or too old: $vcRuntimeVersion"}
+  if($vcRuntimeAfter.Count){throw "New installation bundled Microsoft CRT files instead of using the system prerequisite: $($vcRuntimeAfter -join ', ')"}
+  # Never launch an upgraded installation if it still contains obsolete TLS runtime files.
+  if(!$legacyAfter.Count -and (!$CheckHostDllCleanup -or !$hostAfter.Count)){Smoke 'workbench-replacement'}
   if((Get-ItemProperty -Path $reg -Name language).language -ne 'fa'){throw 'Settings not preserved'}
   if((Get-FileHash -LiteralPath $userFile -Algorithm SHA256).Hash -ne $userHash){throw 'Document changed'}
   $uninstallAttempted=$true
@@ -94,22 +131,28 @@ try {
     baseline_application_sha256=$previousInstalledHash
     application_sha256=$ExpectedApplicationHash
     profile=$Profile
+    baseline_version=$baselineVersion
+    replacement_version=$replacementVersion
     baseline_install='pass'
     replacement_install='pass'
     settings_preserved=$true
     document_preserved=$true
     uninstall='pass'
     bare_os_verified=$false
-    cross_version_upgrade_verified=$false
+    cross_version_upgrade_verified=$crossVersionUpgrade
     interactive_visual_verified=$false
-  }
-  if($RequireNativeTlsCleanup){
-    $summary.legacy_tls_files_before=$legacyBefore
-    $summary.legacy_tls_files_after=$legacyAfter
-    $summary.replacement_runtime_smoke=if($legacyAfter.Count){'skipped due to leftover libraries'}else{'pass'}
+    legacy_tls_files_before=$legacyBefore
+    legacy_tls_files_after=$legacyAfter
+    vc_runtime_version=$vcRuntimeVersion.ToString()
+    app_local_vc_runtime_files_after=$vcRuntimeAfter
+    host_dll_files_before=$hostBefore
+    host_dll_files_after=$hostAfter
+    host_dll_cleanup_verified=($CheckHostDllCleanup.IsPresent -and !$hostAfter.Count)
+    replacement_runtime_smoke=if($legacyAfter.Count -or ($CheckHostDllCleanup -and $hostAfter.Count)){'skipped due to leftover libraries'}else{'pass'}
   }
   $summary | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $reportDir 'summary.json')
   if($legacyAfter.Count){throw "Replacement left obsolete app-private TLS files: $($legacyAfter -join ', ')"}
+  if($CheckHostDllCleanup -and $hostAfter.Count){throw "Replacement left Windows host DLL copies: $($hostAfter -join ', ')"}
 } finally {
   foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$saved[$name],'Process')}
   if(!$uninstallAttempted -and (Test-Path (Join-Path $target 'unins000.exe'))){
