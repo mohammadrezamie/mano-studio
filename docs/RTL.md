@@ -58,6 +58,8 @@ Examples:
 
 ## Timing labels and instruction boundaries
 
+Mano's sequence counter SC is 4 bits wide, so valid timing labels range from T0 through T15. Labels outside this range are rejected rather than treated as arbitrary software line numbers.
+
 Timing labels are optional. A complete sequence with T0 through T6 and the
 same sequence without labels have the same meaning.
 
@@ -123,11 +125,21 @@ indirect addressing for all seven memory-reference instructions:
     PC ← 100                -> BUN 100
     PC ← M[100]             -> BUN I 100
 
-For microoperation sequences, the I bit alone does not prove indirect
-addressing. The pointer fetch AR ← M[AR] after loading the address field is
-required before the indirect marker is emitted. Canonical output places I
-immediately after the mnemonic (for example, LDA I 100). Legacy input with
-I after the address (LDA 100 I) remains accepted for compatibility.
+For textbook-faithful microoperation sequences, the I bit is loaded from
+IR(15) during T2 and the pointer fetch is conditional during T3:
+
+    T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+    T3: IF I = 1 THEN AR ← M[AR]
+
+The conditional pointer fetch must follow both the address-field and I-bit
+loads. When it is present, the emitted memory-reference instruction uses the
+indirect marker. A direct path omits the pointer fetch and emits direct
+addressing. The historical unconditional AR ← M[AR] form remains accepted as
+an explicit indirect-path trace for backward compatibility; it does not model
+the direct/indirect decision by itself. The I bit alone never proves indirect
+addressing. Canonical output places I immediately after the mnemonic (for
+example, LDA I 100). Legacy input with I after the address (LDA 100 I) remains
+accepted for compatibility.
 
 ## Microoperation sequence recognition
 
@@ -176,10 +188,15 @@ At the register-reference/I/O execution step (normally T3), the engine recognize
 - SKI/SKO: FGI/FGO condition and PC ← PC + 1
 - ION/IOF: IEN ← 1 / IEN ← 0
 
-CIR and CIL are simultaneous 17-bit rotations of E:AC. The recognizer requires
-the shift and both carry-bit transfers to belong to the same microstep (or the
-same untimed comma-separated group). It does not model them as sequential assignments
-using already-updated values.
+CIR and CIL are simultaneous 17-bit rotations of E:AC. The canonical
+textbook slice forms are:
+
+    CIR: AC(0-14) ← AC(1-15), AC(15) ← E, E ← AC(0)
+    CIL: AC(1-15) ← AC(0-14), AC(0) ← E, E ← AC(15)
+
+The equivalent compact SHR(AC)/SHL(AC) form is also accepted. The shift and
+both carry-bit transfers must belong to the same microstep (or the same untimed
+comma-separated group), because all assignments sample the old AC/E values.
 
 A complete fetch/decode context may be supplied with or without T labels. A
 single T3 register-reference shorthand is also accepted. An isolated internal
@@ -232,3 +249,17 @@ must not export a partial or guessed program.
   outside the forward translator's scope.
 - The optional reverse converter is separate and has its own restrictions;
   reverse conversion does not make arbitrary RTL reversible.
+
+
+## Decoder-qualified Mano control functions
+
+The parser retains the complete control prefix on each parsed microoperation. It recognizes D0T4 through D6T6 memory-reference execution, D7 I' T3 register-reference execution, D7 I T3 input/output execution, and D7' I T3 indirect pointer fetch. A D0-D7 decode assignment is a separate decode marker and is never mistaken for an active decoder output.
+
+D0-D6 execution fragments can be translated without repeating the fetch cycle because the decoder output proves the opcode. The required T-step transfers, same-step parallel effects, and final SC ← 0 are still checked. Incomplete or mismatched decoder-qualified fragments produce diagnostics and cannot export partial Assembly.
+
+See `examples/textbook_decoder_qualified.rtl` and its expected Assembly fixture for the full 25-instruction matrix, including complete fetch/decode paths, both direct and indirect memory paths, register-reference and I/O groups.
+
+
+## راهنمای فارسی ارائهٔ کلاسی
+
+برای توضیح ساختار فایل مستقل `rtl_translator.py`، ترتیب پردازش، ساختارهای داده، جدول کنترل D/I و قواعد علمی هر دستور، به [راهنمای فارسی ارائه](RTL_TRANSLATOR_CLASSROOM_FA.md) مراجعه کنید. در خود فایل نیز برای هر تابع و بخش اصلی توضیح فارسی درج شده است.
