@@ -445,10 +445,14 @@ def test_workspace_uses_same_engine_for_bilingual_import_translate_export(
         assert int(window.table.item(row, 1).text()) >= 1
         assert window.table.item(row, 2).text() == "MICROOP_NO_EQUIVALENT"
         help_text = window.table.item(row, 3).text()
+        from ui.strings import HELP
+
+        diagnostic = window.result.diagnostics[row]
+        assert help_text == diagnostic.message + "\n" + HELP[diagnostic.code][language == "fa"]
         if language == "fa":
             assert "ریزعملیات" in help_text
         else:
-            assert help_text == window.result.diagnostics[row].message
+            assert "no standalone Basic Computer instruction" in help_text
     finally:
         window.editor.document().setModified(False)
         window.close()
