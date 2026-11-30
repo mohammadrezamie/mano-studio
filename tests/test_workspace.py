@@ -1742,3 +1742,11 @@ def test_unexpected_engine_exception_becomes_a_visible_error_not_a_gui_crash(
     assert workspace.output.toPlainText() == ""
     assert not workspace.export_button.isEnabled()
     assert workspace.result.diagnostics[0].code == "INTERNAL_TRANSLATION_ERROR"
+
+
+def test_empty_or_comment_only_source_does_not_enable_empty_export(workspace):
+    workspace.editor.setPlainText("# no instruction here\n\n")
+    workspace.run_translation()
+    assert workspace.result.ok
+    assert workspace.output.toPlainText() == ""
+    assert not workspace.export_button.isEnabled()
