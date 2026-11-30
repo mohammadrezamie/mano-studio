@@ -1,3 +1,9 @@
+## Current verified checkpoint — 30 November 2026
+
+Main, Stable and Beta decoder/diagnostic changes are merged. Current independently tested PR sources and download evidence: [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md) and [CONTINUE.md](CONTINUE.md). Stable #148: 2,097 tests per OS; Beta #159: 2,673 per OS; both exact candidate packaging workflows successful. Main's Persian technical comments are newer than the tested package sources. The earlier checkpoint below is historical, not the current download recommendation.
+
+Follow-up: CLI now rejects empty exports while retaining the existing `translate()` behavior. Added isolated real-file fixture and alias regression tests; exact new CI results pending. No runtime approval, physical Windows acceptance or public promotion is claimed.
+
 ## Latest verified classroom and all-track checkpoint — 30 November 2026
 
 The Mano RTL-to-Assembly semantic engine is integrated on all three tracks. Main PR #145, Stable PR #146 and Beta PR #147 are merged. All three tracks use the exact same standalone translator blob `ca7ac135023e57645aad398078579db3cad46255`.

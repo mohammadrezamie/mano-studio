@@ -263,3 +263,8 @@ See `examples/textbook_decoder_qualified.rtl` and its expected Assembly fixture 
 ## Persian technical source comments
 
 The standalone [rtl_translator.py](../rtl_translator.py) contains Persian technical docstrings and algorithm comments. The separate classroom guide has been removed; the actual source is the canonical explanation of the converter.
+
+
+### Standalone CLI file safety
+
+The CLI refuses identical or hard-linked input/output paths. Blank or comment-only input is not an exportable program and must not overwrite an existing Assembly file. The public `translate()` API may still represent empty editor input without a diagnostic; the export boundary is stricter. The isolated CLI tests run the real textbook fixture as a UTF-8 BOM/CRLF file and verify that invalid input preserves prior output.
