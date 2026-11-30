@@ -257,4 +257,4 @@ The parser retains the complete control prefix on each parsed microoperation. It
 
 D0-D6 execution fragments can be translated without repeating the fetch cycle because the decoder output proves the opcode. The required T-step transfers, same-step parallel effects, and final SC ← 0 are still checked. Incomplete or mismatched decoder-qualified fragments produce diagnostics and cannot export partial Assembly.
 
-See `examples/textbook_decoder_qualified.rtl` and its expected Assembly fixture for the full 25-instruction matrix, including both direct and indirect memory paths.
+See `examples/textbook_decoder_qualified.rtl` and its expected Assembly fixture for the full 25-instruction matrix, including complete fetch/decode paths, both direct and indirect memory paths, register-reference and I/O groups.

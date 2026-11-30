@@ -3,7 +3,7 @@
 The complete reproducible decoder-qualified fixture is `textbook_decoder_qualified.rtl`.
 It includes all seven D0-D6 memory-reference patterns, direct and indirect fetch/decode
 paths, all twelve D7 I' register-reference instructions, and all six D7 I I/O
-instructions. The expected Assembly is stored in `textbook_decoder_qualified.asm`
+instructions, each with its own complete fetch/decode prefix. The expected Assembly is stored in `textbook_decoder_qualified.asm`
 and checked automatically.
 
 Run the standalone engine from the repository root:
