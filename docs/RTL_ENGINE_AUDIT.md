@@ -4,7 +4,7 @@
 **Reference architecture:** M. Morris Mano, *Computer System Architecture* — Basic Computer  
 **QA branch:** \`qa/rtl-engine-audit-2026-11-30\`  
 **Pull request:** #135  
-**Verified source commit:** \`be37ee1ec3ad7b8d740739c687b6dd58d34d9697\`
+**Verified source commit:** \`ee31b375aefbfd1f11c4a3ae3beb76832abea575\`
 
 ## Executive result
 
@@ -22,8 +22,8 @@ This is a verified **development candidate**, not a public GitHub Release or a S
 | Warnings | 1 | 1 |
 | Desktop preview capture | Passed | Passed |
 
-- Cross-platform PR workflow: run **46338514100**, commit \`be37ee1\`.
-- Windows package workflow: run **46338507652**, same commit; its full regression run also reported **1,406 passed**.
+- Cross-platform PR workflow: run **46339209311**, commit \`be37ee1\`.
+- Windows package workflow: run **46339200254**, same commit; its full regression run also reported **1,406 passed**.
 - Matrix executions: **2,812 passing test executions** across the two operating systems.
 - The single warning is an unrelated \`DeprecationWarning\` in \`tests/test_collect_notices.py\` for an abstract \`locate_file\` method. It did not fail the suite.
 - No skipped or failed tests were reported by these final runs.
@@ -102,7 +102,7 @@ The detailed grammar and error-code reference is in [RTL.md](RTL.md). The standa
 
 ## Windows x64 development build verification
 
-**Build workflow:** run **46338507652**, commit \`be37ee1\`.
+**Build workflow:** run **46339200254**, commit \`be37ee1\`.
 
 | Check | Result |
 |---|---|
@@ -121,13 +121,13 @@ Verified files:
 
 | Artifact | File | SHA-256 |
 |---|---|---|
-| Setup | \`ManoStudio-Setup-v0.3.0-dev.1-x64.exe\` | \`8d268d147d53e28317d1dabbd5d78ebdc058d5d65372d5fa8e6b0c80865ad268\` |
-| Portable | \`ManoStudio-v0.3.0-dev.1-Windows-x64.zip\` | \`b1578635f0bcffb283fe6ab362888b58c4e1d9da5c233fed8c29073b98395e04\` |
+| Setup | \`ManoStudio-Setup-v0.3.0-dev.1-x64.exe\` | \`02df3c64dcca48ccddac25ba204427a9b7cb6d362574434828c51f5de09baca2\` |
+| Portable | \`ManoStudio-v0.3.0-dev.1-Windows-x64.zip\` | \`555edb370e7f2ff9f0b86d1a21a1556b940c8a1ed8fa35566fd59277aa645050\` |
 
 GitHub Actions artifacts (14-day retention):
 
-- Setup and build evidence: [ManoStudio-Windows-x64-development](https://github.com/mohammadrezamie/mano-studio/actions/runs/46338507652/artifacts/15341315925)
-- Portable and build evidence: [ManoStudio-Windows-x64-portable-development](https://github.com/mohammadrezamie/mano-studio/actions/runs/46338507652/artifacts/15340864281)
-- Installed and portable smoke reports: [installed-smoke-report](https://github.com/mohammadrezamie/mano-studio/actions/runs/46338507652/artifacts/15340638372)
+- Setup and build evidence: [ManoStudio-Windows-x64-development](https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341570886)
+- Portable and build evidence: [ManoStudio-Windows-x64-portable-development](https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341114329)
+- Installed and portable smoke reports: [installed-smoke-report](https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341351768)
 
 The Setup and portable artifacts are development candidates, not signed public releases. This audit did not produce a 32-bit Windows, macOS or Linux installer and did not publish a GitHub Release.
