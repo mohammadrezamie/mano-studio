@@ -747,3 +747,16 @@ def test_documented_add_store_examples_use_separate_instruction_blocks():
         result = translate((root / "examples" / name).read_text(encoding="utf-8"))
         assert result.ok, (name, result.diagnostics)
         assert result.assembly == "ADD X\nSTA X"
+
+
+def test_full_isa_documentation_example_translates_all_25_instruction_families():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "full_isa.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly.splitlines() == [
+        "AND 100", "ADD 100", "LDA 100", "STA 100", "BUN 100",
+        "BSA 100", "ISZ 100", "CLA", "CLE", "CMA", "CME", "CIR",
+        "CIL", "INC", "SPA", "SNA", "SZA", "SZE", "HLT", "INP",
+        "OUT", "SKI", "SKO", "ION", "IOF",
+    ]
