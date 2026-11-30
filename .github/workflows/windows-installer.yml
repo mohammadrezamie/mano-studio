@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - qa/rtl-engine-audit-2026-11-30
+      - qa/rtl-semantic-hardening-2026-11-30
+      - qa/rtl-semantic-hardening-2026-11-30
 
 permissions:
   contents: read

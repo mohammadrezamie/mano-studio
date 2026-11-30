@@ -5,6 +5,7 @@ These expectations are literal and independent of the GUI instruction catalog.
 from __future__ import annotations
 
 import itertools
+import random
 from pathlib import Path
 
 import pytest
@@ -75,13 +76,13 @@ MEMORY_CASES = [
     pytest.param("BUN", False, "BUN X", id="TEST-005-direct-BUN"),
     pytest.param("BSA", False, "BSA X", id="TEST-006-direct-BSA"),
     pytest.param("ISZ", False, "ISZ X", id="TEST-007-direct-ISZ"),
-    pytest.param("AND", True, "AND X I", id="TEST-001B-indirect-AND"),
-    pytest.param("LDA", True, "LDA X I", id="TEST-008-indirect-LDA"),
-    pytest.param("ADD", True, "ADD X I", id="TEST-009-indirect-ADD"),
-    pytest.param("STA", True, "STA X I", id="TEST-010-indirect-STA"),
-    pytest.param("BUN", True, "BUN X I", id="TEST-011-indirect-BUN"),
-    pytest.param("BSA", True, "BSA X I", id="TEST-012-indirect-BSA"),
-    pytest.param("ISZ", True, "ISZ X I", id="TEST-013-indirect-ISZ"),
+    pytest.param("AND", True, "AND I X", id="TEST-001B-indirect-AND"),
+    pytest.param("LDA", True, "LDA I X", id="TEST-008-indirect-LDA"),
+    pytest.param("ADD", True, "ADD I X", id="TEST-009-indirect-ADD"),
+    pytest.param("STA", True, "STA I X", id="TEST-010-indirect-STA"),
+    pytest.param("BUN", True, "BUN I X", id="TEST-011-indirect-BUN"),
+    pytest.param("BSA", True, "BSA I X", id="TEST-012-indirect-BSA"),
+    pytest.param("ISZ", True, "ISZ I X", id="TEST-013-indirect-ISZ"),
 ]
 
 
@@ -265,13 +266,13 @@ def test_unsupported_arrow_and_quotation_forms_are_rejected(source):
     [
         ("AC ← M[100]", "LDA 100"),
         ("AC←M [ 100 ]", "LDA 100"),
-        ("AC ← M [ M [ 100 ] ]", "LDA 100 I"),
+        ("AC ← M [ M [ 100 ] ]", "LDA I 100"),
         ("AC ← AC AND M[100]", "AND 100"),
-        ("AC ← AC AND M[M[100]]", "AND 100 I"),
-        ("AC ← AC ∧ M[M[100]]", "AND 100 I"),
+        ("AC ← AC AND M[M[100]]", "AND I 100"),
+        ("AC ← AC ∧ M[M[100]]", "AND I 100"),
         ("AC ← AC ∧ M[100]", "AND 100"),
         ("AC ← AC & M[100]", "AND 100"),
-        ("PC ← M [ 100 ]", "BUN 100 I"),
+        ("PC ← M [ 100 ]", "BUN I 100"),
     ],
 )
 def test_memory_symbol_and_operator_spacing(source, expected):
@@ -437,3 +438,341 @@ def test_workspace_uses_same_engine_for_bilingual_import_translate_export(
         QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
         assert not isValid(window)
         app.processEvents()
+
+
+def _with_fetch(*execution_lines):
+    return "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+        *execution_lines,
+    ])
+
+
+def test_ISZ_rejects_read_and_increment_in_the_same_microstep():
+    source = _with_fetch(
+        "T4: DR ← M[AR], DR ← DR + 1",
+        "T5: M[AR] ← DR, if (DR = 0) then PC ← PC + 1, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert any(item.code == "MICROOP_CONFLICTING_ASSIGNMENT" for item in result.diagnostics)
+
+
+def test_ISZ_rejects_increment_and_write_in_the_same_microstep():
+    source = _with_fetch(
+        "T4: DR ← M[AR]",
+        "T5: DR ← DR + 1, M[AR] ← DR",
+        "T6: if (DR = 0) then PC ← PC + 1, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_ISZ_accepts_parallel_write_and_zero_test_in_either_text_order():
+    source = _with_fetch(
+        "T4: DR ← M[AR]",
+        "T5: DR ← DR + 1",
+        "T6: if (DR = 0) then PC ← PC + 1, M[AR] ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "ISZ X"
+
+
+def test_BSA_rejects_branch_in_the_same_microstep_as_AR_increment():
+    source = _with_fetch(
+        "T4: M[AR] ← PC, AR ← AR + 1, PC ← AR, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_BSA_requires_a_later_branch_microstep():
+    source = _with_fetch(
+        "T4: M[AR] ← PC, AR ← AR + 1",
+        "T5: PC ← AR, SC ← 0",
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "BSA X"
+
+
+def test_fetch_and_address_decode_must_precede_execution():
+    source = "\n".join([
+        "T0: IR ← M[AR], PC ← PC + 1",
+        "T1: AR ← PC",
+        "T2: AR ← IR(0-11)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_memory_read_cannot_share_the_address_load_microstep():
+    source = _with_fetch(
+        "T2: DR ← M[AR]",
+        "T4: AC ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_indirect_pointer_must_be_resolved_before_memory_read():
+    source = _with_fetch(
+        "T3: DR ← M[AR]",
+        "T4: AR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_untimed_parallel_writes_to_same_destination_are_rejected():
+    result = translate("AC ← 0, AC ← 1")
+    assert not result.ok
+    assert any(item.code == "MICROOP_CONFLICTING_ASSIGNMENT" for item in result.diagnostics)
+
+
+def test_indirect_assembly_operand_uses_prefix_I_convention():
+    result = translate("AC ← M[M[100]]")
+    assert result.ok
+    assert result.assembly == "LDA I 100"
+
+
+def test_untimed_semicolon_creates_a_sequential_group_not_parallel_assignments():
+    result = translate("AC ← 0 ; AC ← 1")
+    assert not result.ok
+    assert all(item.code != "MICROOP_CONFLICTING_ASSIGNMENT" for item in result.diagnostics)
+
+
+def test_semicolon_comment_containing_SC_does_not_end_a_microprogram():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: AR ← IR(0-11)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR ; explanatory comment: SC ← 0",
+        "T6: SC ← 0",
+    ])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "LDA X"
+
+
+def test_time_label_overrides_semicolon_groups_for_parallel_microoperations():
+    source = _with_fetch(
+        "T4: DR ← M[AR]",
+        "T5: DR ← DR + 1",
+        "T6: if (DR = 0) then PC ← PC + 1 ; M[AR] ← DR, SC ← 0",
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "ISZ X"
+
+
+def test_deterministic_malformed_input_fuzz_never_crashes_the_engines():
+    from mano.architecture.assembler import assemble
+    from mano.translation.asm_to_rtl import reverse_translate
+
+    rng = random.Random(20261130)
+    alphabet = (
+        "ACDRPIMSEFGT0123456789XYZ_ ←<-:=,;[]()'′∧&+*/-#"
+        " \t\n\rفارسی₀₁₂₃—"
+    )
+    for _ in range(600):
+        source = "".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 120)))
+        result = translate(source)
+        assert isinstance(result.ok, bool)
+        asm_result = assemble(source)
+        assert isinstance(asm_result.ok, bool)
+        reverse_result = reverse_translate(source)
+        assert isinstance(reverse_result.ok, bool)
+
+
+def test_many_instruction_blocks_preserve_order_without_merging():
+    blocks = []
+    expected = []
+    for index in range(40):
+        mnemonic = "CLA" if index % 2 == 0 else "INC"
+        rtl = "AC ← 0" if mnemonic == "CLA" else "AC ← AC + 1"
+        blocks.append("\n".join([
+            "T0: AR ← PC",
+            "T1: IR ← M[AR], PC ← PC + 1",
+            "T2: Decode IR",
+            f"T3: {rtl}, SC ← 0",
+        ]))
+        expected.append(mnemonic)
+    result = translate("\n".join(blocks))
+    assert result.ok, result.diagnostics
+    assert result.assembly.splitlines() == expected
+
+
+def test_one_microprogram_block_cannot_encode_multiple_independent_opcodes():
+    source = "T3: AC ← 0, E ← 0, SC ← 0"
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
+
+
+def test_two_register_reference_instructions_need_two_microprogram_blocks():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: Decode IR",
+        "T3: AC ← 0, SC ← 0",
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: Decode IR",
+        "T3: E ← 0, SC ← 0",
+    ])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "CLA\nCLE"
+
+
+def test_instruction_level_comma_does_not_create_two_parallel_opcodes():
+    parallel = translate("AC ← 0, E ← 0")
+    assert not parallel.ok
+    assert parallel.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in parallel.diagnostics)
+
+    sequential = translate("AC ← 0 ; E ← 0")
+    assert sequential.ok, sequential.diagnostics
+    assert sequential.assembly == "CLA\nCLE"
+
+
+def test_memory_decode_marker_must_share_address_decode_microstep():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: AR ← IR(0-11)",
+        "T3: D0-D7 ← Decode IR(12-14)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_I_bit_load_must_share_address_decode_microstep():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11)",
+        "T3: I ← IR(15)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "PC ← PC + 1", "pc<-pc+1", "PC := PC+1", "PC\t<=\tPC\t+\t1",
+        "AR ← IR(0-11)", "ar<-ir ( 0 - 11 )", "AR := IR[0:11]", "AR\t<=\tIR\t[\t0:11\t]",
+        "DR ← M[AR]", "dr<-m [ ar ]", "DR := M [ AR ]", "DR\t<=\tM\t[\tAR\t]",
+        "AC ← AC AND DR", "ac<-ac and dr", "AC := AC ∧ DR", "AC\t<=\tAC\t&\tDR",
+        "M[AR] ← AC", "M [ AR ] <- AC", "M[AR] := AC", "M\t[\tAR\t]\t<=\tAC",
+    ],
+)
+def test_internal_transfer_format_variants_are_never_promoted_to_opcodes(source):
+    result = translate(source)
+    assert not result.ok, (source, result.assembly if result.ok else result.diagnostics)
+    assert result.instructions == ()
+
+
+def test_out_of_order_time_labels_are_reported_without_guessing_assembly():
+    result = translate("T3: AC ← 0\nT2: SC ← 0")
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICRO_TIMING_ORDER" for item in result.diagnostics)
+
+
+@pytest.mark.parametrize("label", ["T10", "T 10", "t10", "T 0", "T1"])
+def test_noncanonical_time_label_spellings_are_parsed_not_misread_as_syntax(label):
+    result = translate(f"{label}: AR ← PC")
+    assert not result.ok
+    assert result.instructions == ()
+    assert all(item.code != "MICROOP_SYNTAX" for item in result.diagnostics)
+
+
+def test_partial_fetch_prefix_without_T0_is_not_promoted_to_an_instruction():
+    source = "\n".join([
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: AR ← IR(0-11)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_PARTIAL_SEQUENCE" for item in result.diagnostics)
+
+
+def test_same_time_operations_after_SC_on_another_line_remain_one_instruction_block():
+    source = "T3: AC ← 0, SC ← 0\n\n# still the same T3 microstep\nT3: E ← 0"
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "E ← AC(0); AC ← shr AC; AC(15) ← E; SC ← 0",
+        "E ← AC(15); AC ← shl AC; AC(0) ← E; SC ← 0",
+    ],
+)
+def test_circular_shift_transfers_must_be_one_parallel_group(source):
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_documented_add_store_examples_use_separate_instruction_blocks():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("add_store_timed.rtl", "add_store_untimed.rtl"):
+        result = translate((root / "examples" / name).read_text(encoding="utf-8"))
+        assert result.ok, (name, result.diagnostics)
+        assert result.assembly == "ADD X\nSTA X"
+
+
+def test_full_isa_documentation_example_translates_all_25_instruction_families():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "full_isa.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly.splitlines() == [
+        "AND 100", "ADD 100", "LDA 100", "STA 100", "BUN 100",
+        "BSA 100", "ISZ 100", "CLA", "CLE", "CMA", "CME", "CIR",
+        "CIL", "INC", "SPA", "SNA", "SZA", "SZE", "HLT", "INP",
+        "OUT", "SKI", "SKO", "ION", "IOF",
+    ]
+
+
+def test_simple_add_program_example_preserves_instruction_order_and_halt():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "add.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly.splitlines() == ["LDA 100", "ADD 101", "STA 102", "HLT"]
+
+
+def test_non_equivalent_microoperations_example_never_fabricates_opcodes():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "non_equivalent_microoperations.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    assert result.instructions == ()
+    assert result.diagnostics

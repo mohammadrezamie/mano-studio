@@ -10,8 +10,9 @@ from PySide6.QtWidgets import (
     QFileDialog, QMessageBox, QAbstractItemView, QScrollArea, QFrame, QMenu,
 )
 import re
-from rtl_translator import translate
-from mano.translation.asm_to_rtl import reverse_translate
+import logging
+from rtl_translator import translate, TranslationResult, Diagnostic
+from mano.translation.asm_to_rtl import reverse_translate, ReverseResult, ReverseError
 from mano.services.update_service import VERSION
 from mano.translation.instruction_catalog import TEMPLATES, build_rtl
 from mano.catalog.example_catalog import EXAMPLES, computer_source
@@ -19,7 +20,7 @@ from ui.strings import FA, HELP, NAMES, EN_NAMES
 from ui.theme import PALETTES, SYNTAX, apply_theme
 from ui.icons import icon
 from ui.brand import BrandMark, brand_icon
-from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE
+from ui.credits import COPYRIGHT, REPOSITORY, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT
 from ui.localization import error_text
 from ui.code_editor import CodeEditor
 from ui.glass import GlassRoot
@@ -440,6 +441,9 @@ class Workspace(QMainWindow):
             valid = result.ok
         except ValueError:
             self.preview.setText(self.t("No matching instruction") if name is None else self.t("Choose 000–FFF."))
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected error while rendering RTL/Assembly preview")
+            self.preview.setText(self.t("Preview unavailable"))
         self.insert_button.setEnabled(valid)
         self.replace_button.setEnabled(valid)
 
@@ -515,7 +519,19 @@ class Workspace(QMainWindow):
 
     def run_translation(self):
         source = self.editor.toPlainText()
-        self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        try:
+            self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected conversion-engine failure")
+            message = self.t("Unexpected internal conversion error. No output was generated.")
+            if self.direction == "forward":
+                self.result = TranslationResult((), (Diagnostic(
+                    1, 1, "INTERNAL_TRANSLATION_ERROR", message
+                ),))
+            else:
+                self.result = ReverseResult("", (ReverseError(
+                    1, message, 1, "INTERNAL_TRANSLATION_ERROR"
+                ),))
         self.translated_source = source
         self.mapping_active = True
         try:
@@ -524,7 +540,7 @@ class Workspace(QMainWindow):
         finally:
             self.mapping_active = False
         self.follow_source()
-        self.export_button.setEnabled(self.result.ok)
+        self.export_button.setEnabled(self.result.ok and bool(target.strip()))
         self.update_output_state()
         self.render_errors()
         status_key = (
@@ -757,16 +773,19 @@ class Workspace(QMainWindow):
         self.statusBar().showMessage(self.t("Input saved"))
         return True
 
-    def export_file(self):
+    def export_file(self, target_path=None):
         if self.result is None or not self.result.ok or self.translated_source != self.editor.toPlainText():
             QMessageBox.warning(self, self.t("No valid output"), self.t("Translate the input successfully before exporting."))
-            return
+            return False
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
         if self.path and Path(suggested)==self.path:
             suggested=str(self.path.with_name(self.path.stem+"-converted"+self.output_suffix()))
-        name, _ = QFileDialog.getSaveFileName(self, self.t("Export ASM" if self.direction=="forward" else "Export RTL"), suggested, "Assembly (*.asm)" if self.direction=="forward" else "RTL (*.rtl)")
+        if target_path is None:
+            name, _ = QFileDialog.getSaveFileName(self, self.t("Export ASM" if self.direction=="forward" else "Export RTL"), suggested, "Assembly (*.asm)" if self.direction=="forward" else "RTL (*.rtl)")
+        else:
+            name = str(target_path)
         if not name:
-            return
+            return False
         path = Path(name)
         if not path.suffix:
             path = path.with_suffix(self.output_suffix())
@@ -777,8 +796,9 @@ class Workspace(QMainWindow):
             path.write_text(output + ("\n" if output else ""), encoding="utf-8")
         except (OSError, UnicodeError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
-            return
+            return False
         self.statusBar().showMessage(self.t("Output exported"))
+        return True
 
     def open_instruction_reference(self):
         self.tabs.setCurrentIndex(2)
@@ -811,7 +831,13 @@ class Workspace(QMainWindow):
         if self.direction=='reverse':
             assembly=self.editor.toPlainText()
         else:
-            result=translate(self.editor.toPlainText())
+            try:
+                result=translate(self.editor.toPlainText())
+            except Exception:
+                logging.getLogger(__name__).exception("Unexpected conversion-engine failure while opening Program Lab")
+                QMessageBox.warning(self, self.t("Translation failed"),
+                                    self.t("Unexpected internal conversion error. No output was generated."))
+                return
             if result.ok:
                 assembly=result.assembly
                 if self.active_example and self.editor.toPlainText()==self.active_example.rtl:
@@ -822,7 +848,7 @@ class Workspace(QMainWindow):
 
     def about(self):
         fa=self.language=="fa"
-        QMessageBox.about(self, self.t("About")+" — Mano Studio", "\n\n".join((f"Mano Studio · {VERSION}",PURPOSE[fa],THANKS[fa],COPYRIGHT,LICENSE_NOTE[fa],REPOSITORY)))
+        QMessageBox.about(self, self.t("About")+" — Mano Studio", "\n\n".join((f"Mano Studio · {VERSION}",PURPOSE[fa],ACADEMIC_ACKNOWLEDGMENT[fa],COPYRIGHT,LICENSE_NOTE[fa],REPOSITORY)))
 
     def closeEvent(self, event):
         if not self.confirm_discard():

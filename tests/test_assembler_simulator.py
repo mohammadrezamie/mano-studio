@@ -93,3 +93,23 @@ def test_unsupported_word_does_not_mutate():
     with pytest.raises(ValueError):
         cpu.step()
     assert cpu.registers()==before
+
+
+
+@pytest.mark.parametrize("source", ["LDA I 123", "LDA 123 I"])
+def test_assembler_accepts_canonical_and_legacy_indirect_syntax(source):
+    result = assemble(source)
+    assert result.ok
+    assert result.words == {0: 0xA123}
+
+
+
+@pytest.mark.parametrize("op,ac,e,expected", [
+    ("CIR", 0x0001, 0, (0x0000, 1)),
+    ("CIL", 0x8000, 0, (0x0000, 1)),
+])
+def test_circular_shifts_use_old_AC_and_E_values_simultaneously(op, ac, e, expected):
+    cpu = CPU({0: FIXED[op]})
+    cpu.ac, cpu.e = ac, e
+    cpu.step()
+    assert (cpu.ac, cpu.e) == expected

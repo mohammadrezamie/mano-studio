@@ -58,7 +58,7 @@ def test_cli(tmp_path):
     assert subprocess.run([sys.executable, str(script), str(source), "-o", str(source)], capture_output=True).returncode == 1
 
 
-def test_timed_microoperation_sequence_lowers_to_add_and_sta():
+def test_timed_single_fetch_block_cannot_encode_add_and_sta():
     source = """T0: AR ← PC
 T1: IR ← M[AR], PC ← PC + 1
 T2: AR ← IR(0-11)
@@ -68,9 +68,9 @@ T5: M[AR] ← AC
 T6: SC ← 0
 """
     result = translate(source)
-    assert result.ok
-    assert result.assembly == "ADD X\nSTA X"
-    assert [item.line for item in result.instructions] == [5, 6]
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
 
 
 def test_untimed_microoperation_sequence_has_same_translation():
@@ -79,6 +79,10 @@ IR = M [ AR ], PC = PC + 1
 AR ← IR ( 0 - 11 )
 DR ← M[AR]
 AC ← AC + DR, E ← Cout
+SC ← 0
+AR <- PC
+IR = M [ AR ], PC = PC + 1
+AR ← IR ( 0 - 11 )
 M [ AR ] ← AC
 SC ← 0
 """
@@ -93,15 +97,19 @@ T1 IR = M[AR], PC = PC+1
 T2 AR = IR(0-11)
 T3 DR = M[AR]
 T4 AC = AC AND DR
-T5 M[AR] = AC
-T6 SC = 0
+T5 SC = 0
+T0 AR = PC
+T1 IR = M[AR], PC = PC+1
+T2 AR = IR(0-11)
+T4 M[AR] = AC
+T5 SC = 0
 """
     result = translate(source)
     assert result.ok
     assert result.assembly == "AND X\nSTA X"
 
 
-def test_indirect_microoperation_sequence_lowers_with_indirect_suffix():
+def test_indirect_microoperation_sequence_lowers_with_prefix_I_marker():
     source = """T0: AR ← PC
 T1: IR ← M[AR], PC ← PC + 1
 T2: AR ← IR(0-11), I ← IR(15)
@@ -112,7 +120,7 @@ T6: SC ← 0
 """
     result = translate(source)
     assert result.ok
-    assert result.assembly == "ADD X I"
+    assert result.assembly == "ADD I X"
 
 
 def test_microoperation_add_requires_carry_out_in_the_same_microstep():
@@ -237,10 +245,11 @@ def test_full_isa_example_still_translates_all_25_mnemonics():
     ]
 
 
-def test_untimed_parallel_register_clears_are_accepted():
+def test_untimed_parallel_register_clears_are_ambiguous_not_two_instructions():
     result = translate("AC ← 0, E ← 0")
-    assert result.ok
-    assert result.assembly == "CLA\nCLE"
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
 
 
 def test_textual_and_in_instruction_level_rtl_is_accepted():
@@ -265,8 +274,12 @@ def test_cli_translates_timed_microoperation_file(tmp_path):
         "T2: AR ← IR(0-11)\n"
         "T3: DR ← M[AR]\n"
         "T4: AC ← AC + DR, E ← Cout\n"
-        "T5: M[AR] ← AC\n"
-        "T6: SC ← 0\n",
+        "T5: SC ← 0\n"
+        "T0: AR ← PC\n"
+        "T1: IR ← M[AR], PC ← PC + 1\n"
+        "T2: AR ← IR(0-11)\n"
+        "T4: M[AR] ← AC\n"
+        "T5: SC ← 0\n",
         encoding="utf-8",
     )
     command = [sys.executable, str(script), str(source), "-o", str(output)]
