@@ -1366,6 +1366,11 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
         if prefix:
             visible = prefix.group(2).strip()
 
+        # Blank and comment-only lines do not break a pending same-T group.
+        if pending_end_timing is not None and not visible:
+            current.append(raw)
+            continue
+
         # An explicit repeated T label denotes the same parallel microstep,
         # even when SC ← 0 appeared earlier on another physical source line.
         if pending_end_timing is not None and timing != pending_end_timing:
