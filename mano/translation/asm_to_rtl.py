@@ -1,8 +1,8 @@
 """Optional canonical reverse translation; never part of academic RTL core.
 
-A deliberately restricted import: named instructions with literal hexadecimal
-addresses, no labels, data or origin directives. Reconstruction cannot preserve
-original RTL formatting or arbitrary microoperation sequences.
+A deliberately restricted import: named instructions with hexadecimal or
+symbolic operands, no labels/directives/data. Reconstruction cannot preserve
+original formatting or arbitrary microoperation sequences.
 """
 import re
 from dataclasses import dataclass
@@ -48,7 +48,8 @@ def reverse_translate(text):
                 if len(args) not in (1,2) or (len(args)==2 and args[1]!="I"):
                     raise ValueError("Expected a hexadecimal address and optional I.")
                 rtl=build_rtl(mnemonic,args[0],len(args)==2)
-                expected=mnemonic+" "+args[0].zfill(3)+(" I" if len(args)==2 else "")
+                token=args[0].zfill(3) if re.fullmatch(r"[0-9A-F]{1,3}",args[0]) else args[0]
+                expected=mnemonic+" "+token+(" I" if len(args)==2 else "")
             else:
                 if args:
                     raise ValueError("This instruction takes no operands.")
