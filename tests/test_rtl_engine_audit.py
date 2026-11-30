@@ -612,3 +612,27 @@ def test_many_instruction_blocks_preserve_order_without_merging():
     result = translate("\n".join(blocks))
     assert result.ok, result.diagnostics
     assert result.assembly.splitlines() == expected
+
+
+def test_one_microprogram_block_cannot_encode_multiple_independent_opcodes():
+    source = "T3: AC ← 0, E ← 0, SC ← 0"
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
+
+
+def test_two_register_reference_instructions_need_two_microprogram_blocks():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: Decode IR",
+        "T3: AC ← 0, SC ← 0",
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: Decode IR",
+        "T3: E ← 0, SC ← 0",
+    ])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "CLA\nCLE"
