@@ -156,3 +156,21 @@ def test_cli(tmp_path):
     assert subprocess.run(command, capture_output=True).returncode == 1
     assert output.read_text() == expected
     assert subprocess.run([sys.executable, str(script), str(source), "-o", str(source)], capture_output=True).returncode == 1
+
+
+def test_add_store_microprogram_keeps_real_source_line_mapping():
+    source = """# comment
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: DR ← M[AR]
+T4: AC ← AC + DR
+T5: M[AR] ← AC
+T6: SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert [(item.line, item.assembly) for item in result.instructions] == [
+        (7, "ADD X"), (8, "STA X")
+    ]
