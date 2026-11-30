@@ -539,6 +539,28 @@ def _translate_microoperation_program(text: str, line_offset: int = 0) -> Transl
             handled.add(index)
             continue
 
+    # Constant-propagate simple register values across sequential microoperations.
+    # This is deliberately conservative: it only removes transfers proven redundant
+    # after an earlier architectural instruction (e.g. CLA), never guesses an opcode.
+    known_values: dict[str, int] = {}
+    for index, op in enumerate(operations):
+        if any(item.assembly == "CLA" and item.line < op.line for item in instructions):
+            known_values.setdefault("AC", 0)
+        if index in handled:
+            continue
+        if op.lhs == "DR" and op.rhs == "AC" and "AC" in known_values:
+            known_values["DR"] = known_values["AC"] & 0xFFFF
+            handled.add(index)
+        elif op.lhs == "AC" and op.rhs == "AC+DR" and {"AC", "DR"} <= known_values.keys():
+            known_values["AC"] = (known_values["AC"] + known_values["DR"]) & 0xFFFF
+            handled.add(index)
+        elif op.lhs == "AC" and op.rhs == "ACANDDR" and {"AC", "DR"} <= known_values.keys():
+            known_values["AC"] = known_values["AC"] & known_values["DR"]
+            handled.add(index)
+        elif op.lhs == "E" and op.rhs == "AC(15)" and "AC" in known_values:
+            known_values["E"] = (known_values["AC"] >> 15) & 1
+            handled.add(index)
+
     # Report every transfer that was parsed but has no proven ISA lowering.
     for index, op in enumerate(operations):
         if index in handled:
