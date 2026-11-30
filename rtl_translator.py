@@ -421,6 +421,21 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
             instructions.append(Instruction(op.line, mnemonic))
             handled.update((index, companion_a, companion_e))
 
+    # Input/output register-reference operations are paired transfers.
+    for index, op in enumerate(operations):
+        if op.lhs == "AC[7:0]" and op.rhs == "INPR":
+            flag = next((i for i, item in enumerate(operations)
+                         if item.lhs == "FGI" and item.rhs == "0"), None)
+            if flag is not None:
+                instructions.append(Instruction(op.line, "INP"))
+                handled.update((index, flag))
+        elif op.lhs == "OUTR" and op.rhs == "AC[7:0]":
+            flag = next((i for i, item in enumerate(operations)
+                         if item.lhs == "FGO" and item.rhs == "0"), None)
+            if flag is not None:
+                instructions.append(Instruction(op.line, "OUT"))
+                handled.update((index, flag))
+
     for index, op in enumerate(operations):
         if op.lhs == "AC" and op.rhs in ("AC+DR", "ACANDDR", "DR"):
             if latest_dr_source(index) in ("M[AR]",) or (
