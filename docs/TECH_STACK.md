@@ -1,4 +1,7 @@
 # Technology decisions
+
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 ## Current
 Python and standalone standard-library RTL translator; independent scientific engines; PySide6 >=6.8,<7 (existing dependency); Qt 6 Widgets, QPainter, Qt SVG, Qt Model/View, QSettings, native Qt animation framework, pytest and Windows/Ubuntu GitHub Actions. All scientific operations offline. Windows 10/11 x64 is the intended distribution target, not a newly tested installer.
 

@@ -1,5 +1,7 @@
 # Mano curriculum coverage ledger — issue #13
 
+> **Current course goal:** [CURRICULUM_PLAN.md](CURRICULUM_PLAN.md) defines a separate original bilingual course and topic-level acceptance. This ledger retains prior partial model and implementation history; audit each claim at exact source before declaring topic completion.
+
 Provisional chapter sequence: M. Morris Mano, Computer System Architecture, 3rd edition (1993). Bibliographic chapter overview: https://library.nu.edu.eg/cgi-bin/koha/opac-detail.pl?biblionumber=904 ; detailed chapter topics cross-checked against public table-of-contents information: https://www.academia.edu/38425107/Computer_system_architecture_mano . Instructor edition and exercise-specific notation still require confirmation. This is an original implementation checklist, not reproduced textbook content or a claim that every item is already catalogued.
 
 For each component/algorithm record: mathematical model, valid inputs and domain, reference-based symbol or appropriate educational diagram, actual simulation, bilingual explanation, expected-output tests, limitations, and visual verification. A checkmark in one column never implies overall completion. Model ideal functional devices unless a real datasheet and full pinout are explicitly modeled. No decorative simulations.

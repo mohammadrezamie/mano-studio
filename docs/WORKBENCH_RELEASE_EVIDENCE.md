@@ -1,5 +1,7 @@
 # Workbench release evidence
 
+> **Historical evidence:** use [verified downloads](DOWNLOADS.md) for current packages, hashes and release limitations. Older links, test counts and decisions below apply only to their stated revisions.
+
 ## Exact classroom installer
 
 | Field | Value |

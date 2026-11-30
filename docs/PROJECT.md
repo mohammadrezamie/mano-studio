@@ -1,4 +1,7 @@
 # Product specification
+
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 Mano Studio — Build. Translate. Simulate. Learn.
 Free offline-first open-source desktop IDE for Morris Mano, Computer System Architecture, 3rd ed., all 13 chapters as the long-term curriculum goal (verify instructor edition). Academic origin: RTL text input to assembly file output. Standard assembler additionally converts assembly to machine code; do not confuse the two.
 ## Requirements

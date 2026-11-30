@@ -1,4 +1,7 @@
 # Mano Studio design system
+
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 Owner direction: a modern minimal desktop product rather than a dated industrial simulator. Preserve scientifically recognizable schematic symbols, not the look of legacy tools.
 
 ## Implemented foundation

@@ -1,5 +1,9 @@
 # Documentation policy — living README
 
+## Instructor-first current sources
+
+Keep [README](../README.md) concise with current exact artifact links and academic file near the top. [DOWNLOADS.md](DOWNLOADS.md) is the current evidence ledger; [README.md](README.md) is the docs index; [FOUNDATION_RESET.md](FOUNDATION_RESET.md) governs future UX. Refresh README and downloads together after successful exact-head packages. Clearly label sign-in/expiry, unsigned review versus release, historical screenshots and unsupported platforms. Retain evidence and distinguish it from current claims.
+
 Owner decision, 2026-11-25. The README is the current entry point, not a one-time marketing document. This rule applies permanently to both Release and Next-generation tracks.
 
 ## Definition of done

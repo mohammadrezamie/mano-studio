@@ -1,5 +1,7 @@
 # Repository layout
 
+The future shell and route ownership migration are specified in [FOUNDATION_RESET.md](FOUNDATION_RESET.md); the layout below describes existing source, not a completed migration.
+
 The root keeps only the desktop entry point and the instructor's standalone
 standard-library RTL converter, plus project metadata and configuration.
 

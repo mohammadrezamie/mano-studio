@@ -1,4 +1,7 @@
 # Desktop UX specification
+
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 Status: design, not implemented. Priority P0 for three input modes, persistence and helpful errors. Use PySide6/Qt 6 Widgets, QSS design tokens, SVG icons, QSyntaxHighlighter, QSettings, Qt Linguist or centralized translation catalog. Keep Python 3.11/3.12 baseline for packaging; pin tested dependencies for releases, update via reviewed PRs and CI, avoid a second runtime or webview unless justified.
 ## Three interchangeable input modes
 - Expert editor: UTF-8, LTR code in both UI languages; line numbers, highlighting, autocomplete, Ctrl+Space, undo/redo, file open/save, source-to-output mapping, F5 Translate. Accept ASCII alternatives <-, =, & and ~.
