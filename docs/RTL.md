@@ -210,6 +210,7 @@ from comments or instruction position.
 | MICROOP_INCOMPLETE_STEP | Timing label has no following microoperation |
 | MICROOP_NO_INSTRUCTION | Valid control/fetch transfers do not form an executable instruction |
 | MICROOP_NO_EQUIVALENT | Valid microoperation has no proven standalone Mano ISA equivalent |
+| MICROOP_AMBIGUOUS_SEQUENCE | One microprogram block appears to combine multiple independent instructions |
 | MICROOP_PARTIAL_SEQUENCE | A memory read is not consumed by a complete recognized instruction |
 | ADDRESS_RANGE | Effective address is outside the 12-bit hexadecimal range |
 | UNSUPPORTED_RTL | No complete instruction-level template was recognized |
