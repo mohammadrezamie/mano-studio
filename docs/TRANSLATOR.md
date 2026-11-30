@@ -48,10 +48,10 @@ The engine splits input into lines, removes comments, matches each full statemen
 
 ## Bidirectional CLI
 
-Forward: \`python rtl_translator.py input.rtl -o output.asm\`
+Forward: `python rtl_translator.py input.rtl -o output.asm`
 
-Reverse: \`python -m mano.translation.asm_to_rtl input.asm -o output.rtl\`
+Reverse: `python -m mano.translation.asm_to_rtl input.asm -o output.rtl`
 
-The reverse engine covers all 25 canonical Mano Basic Computer mnemonics. Memory-reference instructions accept direct or indirect addressing and hexadecimal addresses from 000 through FFF. It intentionally rejects symbolic labels, origin/data directives and non-canonical assembler syntax because the original symbol table and source formatting cannot be reconstructed from machine-independent text alone. The generated RTL is passed back through the forward translator before it is accepted. Both directions write output only after successful validation.
+The reverse engine covers all 25 canonical Mano Basic Computer mnemonics. Memory-reference instructions accept direct or indirect addressing, hexadecimal addresses from 000 through FFF, and symbolic operands such as X or LOOP. It intentionally rejects label definitions, origin/data directives and non-canonical assembler syntax because label definitions and original source formatting cannot be reconstructed from machine-independent text alone. The generated RTL is passed back through the forward translator before it is accepted. Both directions write output only after successful validation.
 
-Round-trip regression: \`python -m pytest -q tests/test_translator.py tests/test_reverse_translation.py\`.
+Round-trip regression: `python -m pytest -q tests/test_translator.py tests/test_reverse_translation.py`.
