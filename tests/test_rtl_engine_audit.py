@@ -794,3 +794,132 @@ def test_non_equivalent_microoperations_example_never_fabricates_opcodes():
     result = translate(source)
     assert result.instructions == ()
     assert result.diagnostics
+
+
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        ("AC ← 0; M[100] ← PC, PC ← 100 + 1", "CLA\nBSA 100"),
+        ("IF E = 0 THEN PC ← PC+1; AC ← 0", "SZE\nCLA"),
+        ("AC ← 0; M[100] ← M[100]+1, IF M[100]=0 THEN PC←PC+1", "CLA\nISZ 100"),
+        ("AC ← 0; AC(0-7) ← INPR, FGI ← 0", "CLA\nINP"),
+        ("E ← 0; E:AC ← CIR(E:AC)", "CLE\nCIR"),
+    ],
+)
+def test_sequential_shorthand_keeps_physical_order_on_the_same_line(source, expected):
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == expected
+
+
+@pytest.mark.parametrize(
+    "source,error_line",
+    [
+        ("PC ← M[M[123]]", 1),
+        ("T3: PC ← M[M[123]]", 1),
+        (_with_fetch("T3: PC ← PC+1", "T4: DR ← M[AR]", "T5: AC ← DR, SC ← 0"), 4),
+        (_with_fetch("T3: AR ← M[AR]", "T4: AR ← M[AR]", "T5: DR ← M[AR]", "T6: AC ← DR, SC ← 0"), 5),
+        (_with_fetch("T3: AR ← M[AR], AC ← 0, SC ← 0"), 4),
+        (_with_fetch("T4: DR ← M[123]", "T5: AC ← DR, SC ← 0"), 4),
+        ("T0: Decode IR, AC ← M[100]", 1),
+    ],
+)
+def test_extra_machine_side_effects_or_unbound_context_cannot_be_exported(source, error_line):
+    result = translate(source)
+    assert not result.ok
+    assert any(item.line == error_line for item in result.diagnostics)
+    with pytest.raises(ValueError, match="contains errors"):
+        result.assembly
+
+
+@pytest.mark.parametrize("source", ["AC ← 0,", "AC ← 0,,E←0", "AC ← 0, ; trailing comment", "T3: ,AC ← 0"])
+def test_a_comma_must_separate_two_transfers(source):
+    result = translate(source)
+    assert not result.ok
+    assert any(item.code == "MICROOP_SYNTAX" and item.line == 1 for item in result.diagnostics)
+
+
+@pytest.mark.parametrize("source,code", [
+    ("T" + "9" * 5000 + ": AC←0", "MICROOP_SYNTAX"),
+    ("AC(" + "9" * 5000 + ")←0", "MICROOP_INVALID_SLICE"),
+])
+def test_oversized_decimal_tokens_return_a_diagnostic(source, code):
+    result = translate(source)
+    assert not result.ok
+    assert any(item.code == code and item.line == 1 and item.column > 0 for item in result.diagnostics)
+
+
+def test_unicode_timing_labels_share_boundaries_and_utf8_bom_is_accepted():
+    assert translate("\ufeffT₃: AC ← 0").assembly == "CLA"
+    result = translate("T3: AC ← 0, SC ← 0\nT₃: E ← 0")
+    assert not result.ok
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in result.diagnostics)
+
+
+@pytest.mark.parametrize(
+    "operand_rtl,expected_word",
+    [
+        ("AC←AC AND M[{mem}]", 0x0000),
+        ("AC←AC+M[{mem}]", 0x1000),
+        ("AC←M[{mem}]", 0x2000),
+        ("M[{mem}]←AC", 0x3000),
+        ("PC←{target}", 0x4000),
+        ("M[{mem}]←PC,PC←{target}+1", 0x5000),
+        ("M[{mem}]←M[{mem}]+1,IF M[{mem}]=0 THEN PC←PC+1", 0x6000),
+    ],
+)
+@pytest.mark.parametrize("address", ["000", "a2f", "FFF"])
+@pytest.mark.parametrize("indirect", [False, True])
+def test_memory_templates_assemble_to_literal_mano_words(operand_rtl, expected_word, address, indirect):
+    from mano.architecture.assembler import assemble
+
+    operand = f"M[{address}]" if indirect else address
+    source = operand_rtl.format(mem=operand, target=operand)
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assembled = assemble(result.assembly)
+    assert assembled.ok, assembled.diagnostics
+    assert assembled.words == {0: expected_word | int(address, 16) | (0x8000 if indirect else 0)}
+    assert (" I " in result.assembly) == indirect
+
+
+def test_documented_opcodes_encode_and_explicit_label_resolves_the_placeholder():
+    from mano.architecture.assembler import assemble
+
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "full_isa.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    expected = [
+        0x0100, 0x1100, 0x2100, 0x3100, 0x4100, 0x5100, 0x6100,
+        0x7800, 0x7400, 0x7200, 0x7100, 0x7080, 0x7040, 0x7020,
+        0x7010, 0x7008, 0x7004, 0x7002, 0x7001, 0xF800, 0xF400,
+        0xF200, 0xF100, 0xF080, 0xF040,
+    ]
+    assert assemble(result.assembly).words == dict(enumerate(expected))
+    source = _memory_program("LDA", indirect=True, timed=True)
+    result = translate(source)
+    assert result.assembly == "LDA I X"
+    assert not assemble(result.assembly).ok
+    assert assemble(result.assembly + "\nORG 321\nX, HEX 0007").words == {0: 0xA321, 0x321: 7}
+
+
+def test_mixed_timing_uses_source_order_without_assuming_parallelism():
+    source = "T0: AR←PC\nT1: IR←M[AR], PC←PC+1\nAR←IR(0-11)\nT4: DR←M[AR]\nAC←DR, SC←0"
+    assert translate(source).assembly == "LDA X"
+
+
+def test_exact_classroom_read_add_store_example_diagnoses_unproven_conversion():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: DR ← M[AR]
+T4: AC ← AC + DR
+T5: M[AR] ← AC
+T6: SC ← 0"""
+    result = translate(source)
+    assert not result.ok
+    assert {(error.line, error.code) for error in result.diagnostics} >= {
+        (4, "MICROOP_PARTIAL_SEQUENCE"), (5, "MICROOP_NO_EQUIVALENT")
+    }
+    with pytest.raises(ValueError, match="contains errors"):
+        result.assembly
