@@ -677,8 +677,10 @@ class Workspace(QMainWindow):
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
-            if self.language == "fa":
+            if self.language == "fa" and error.code not in HELP:
                 help_text = RTL_DIAGNOSTICS_FA.get(error.code, help_text)
+            if error.code.startswith("MICROOP") or error.code == "MICRO_TIMING_ORDER":
+                help_text = error.message + "\n" + help_text
             for column, value in enumerate((error.line, error.column, error.code, help_text)):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))
