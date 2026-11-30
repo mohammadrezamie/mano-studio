@@ -760,3 +760,11 @@ def test_full_isa_documentation_example_translates_all_25_instruction_families()
         "CIL", "INC", "SPA", "SNA", "SZA", "SZE", "HLT", "INP",
         "OUT", "SKI", "SKO", "ION", "IOF",
     ]
+
+
+def test_simple_add_program_example_preserves_instruction_order_and_halt():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "add.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly.splitlines() == ["LDA 100", "ADD 101", "STA 102", "HLT"]
