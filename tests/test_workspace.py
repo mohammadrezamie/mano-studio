@@ -1700,8 +1700,12 @@ T1: IR ← M[AR], PC ← PC + 1
 T2: AR ← IR(0-11)
 T3: DR ← M[AR]
 T4: AC ← AC + DR, E ← Cout
-T5: M[AR] ← AC
-T6: SC ← 0
+T5: SC ← 0
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T4: M[AR] ← AC
+T5: SC ← 0
 """
     workspace.editor.setPlainText(timed)
     workspace.run_translation()
