@@ -1723,3 +1723,32 @@ E ← AC(15)
     assert workspace.output_state.property("state") == "warning"
     assert not workspace.export_button.isEnabled()
     assert "no exact" in workspace.statusBar().currentMessage().lower()
+
+
+def test_reverse_builder_supports_symbolic_operand(workspace):
+    workspace.direction_box.setCurrentIndex(1)
+    workspace.operations.setCurrentIndex(workspace.operations.findData("ADD"))
+    workspace.address.setText("LOOP")
+    assert workspace.template() == "ADD LOOP"
+    workspace.insert_instruction()
+    workspace.run_translation()
+    assert workspace.output.toPlainText() == "AC ← AC + M[LOOP]"
+    assert workspace.address_label.text() == workspace.t("Address / label")
+
+
+def test_reverse_symbolic_file_import_export_and_forward_roundtrip(workspace,tmp_path,monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    source=tmp_path/"symbols.asm"
+    output=tmp_path/"symbols.rtl"
+    source.write_text("ADD LOOP\nSTA LOOP\n",encoding="utf-8")
+    workspace.direction_box.setCurrentIndex(1)
+    monkeypatch.setattr(QFileDialog,"getOpenFileName",lambda *a:(str(source),""))
+    workspace.open_file()
+    assert workspace.output.toPlainText()=="AC ← AC + M[LOOP]\nM[LOOP] ← AC"
+    monkeypatch.setattr(QFileDialog,"getSaveFileName",lambda *a:(str(output),""))
+    workspace.export_file()
+    assert output.read_text(encoding="utf-8")=="AC ← AC + M[LOOP]\nM[LOOP] ← AC\n"
+    workspace.direction_box.setCurrentIndex(0)
+    workspace.editor.setPlainText(output.read_text(encoding="utf-8"))
+    workspace.run_translation()
+    assert workspace.output.toPlainText()=="ADD LOOP\nSTA LOOP"
