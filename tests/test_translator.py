@@ -101,7 +101,7 @@ T6 SC = 0
     assert result.assembly == "AND X\nSTA X"
 
 
-def test_indirect_microoperation_sequence_lowers_with_indirect_suffix():
+def test_indirect_microoperation_sequence_lowers_with_prefix_I_marker():
     source = """T0: AR ← PC
 T1: IR ← M[AR], PC ← PC + 1
 T2: AR ← IR(0-11), I ← IR(15)
@@ -112,7 +112,7 @@ T6: SC ← 0
 """
     result = translate(source)
     assert result.ok
-    assert result.assembly == "ADD X I"
+    assert result.assembly == "ADD I X"
 
 
 def test_microoperation_add_requires_carry_out_in_the_same_microstep():
