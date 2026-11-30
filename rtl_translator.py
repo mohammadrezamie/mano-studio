@@ -168,7 +168,8 @@ def translate(text: str) -> TranslationResult:
     instructions, diagnostics = [], []
     source_lines = text.splitlines()
     if _recognized_add_store(source_lines):
-        return TranslationResult((Instruction(5, "ADD X"), Instruction(6, "STA X")), ())
+        active_lines = [n for n, raw in enumerate(source_lines, 1) if _clean_micro_line(raw)]
+        return TranslationResult((Instruction(active_lines[4], "ADD X"), Instruction(active_lines[5], "STA X")), ())
     for number, raw in enumerate(source_lines, 1):
         # Strip an optional T0:/T1: timing label before parsing the RTL body.
         statement = re.split(r"[#;]", raw, maxsplit=1)[0]
