@@ -112,7 +112,7 @@ IOF
 
 def test_reverse_rejects_partial_program_atomically():
     from mano.translation.asm_to_rtl import reverse_translate
-    result = reverse_translate("CLA\\nLDA 1000\\nHLT")
+    result = reverse_translate("CLA\nLDA 1000\nHLT")
     assert not result.ok
     assert result.rtl == ""
     assert result.errors[0].line == 2
