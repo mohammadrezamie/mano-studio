@@ -59,7 +59,9 @@ Examples:
 Timing labels are optional. A complete sequence with T0 through T6 and the
 same sequence without labels have the same meaning.
 
-- Labels must be nondecreasing inside one microprogram.
+- Labels must be nondecreasing inside one microprogram. Untimed transfers on
+the same source line are treated as simultaneous; transfers on separate
+untimed lines are sequential and cannot be assumed to share a microstep.
 - Gaps are allowed; T0, T2, T10 is not rejected merely because T1 is absent.
 - Repeated labels are allowed for separate transfers in the same microstep.
   Conflicting writes to the same destination at the same T value are errors.
@@ -108,16 +110,18 @@ For instruction-level memory templates, one nested memory reference denotes
 indirect addressing for all seven memory-reference instructions:
 
     AC ← M[100]             -> LDA 100
-    AC ← M[M[100]]          -> LDA 100 I
-    AC ← AC + M[M[100]]     -> ADD 100 I
-    AC ← AC AND M[M[100]]   -> AND 100 I
-    M[M[100]] ← AC          -> STA 100 I
+    AC ← M[M[100]]          -> LDA I 100
+    AC ← AC + M[M[100]]     -> ADD I 100
+    AC ← AC AND M[M[100]]   -> AND I 100
+    M[M[100]] ← AC          -> STA I 100
     PC ← 100                -> BUN 100
-    PC ← M[100]             -> BUN 100 I
+    PC ← M[100]             -> BUN I 100
 
 For microoperation sequences, the I bit alone does not prove indirect
 addressing. The pointer fetch AR ← M[AR] after loading the address field is
-required before the indirect suffix is emitted.
+required before the indirect marker is emitted. Canonical output places I
+immediately after the mnemonic (for example, LDA I 100). Legacy input with
+I after the address (LDA 100 I) remains accepted for compatibility.
 
 ## Microoperation sequence recognition
 
@@ -145,7 +149,10 @@ instructions.
 
 For ISZ, the zero test must refer to the incremented DR value. For BSA, the
 store uses the old effective address and the later branch uses the incremented
-AR value. The recognizer checks the required order and same-step relationships.
+AR value. The recognizer checks the required order and same-step relationships. In
+particular, DR read, DR increment and memory write must occur in three distinct
+microsteps; the write and zero-test may be simultaneous in either textual order.
+BSA's PC branch must occur in a later microstep than the AR increment.
 
 ### Register-reference and I/O execution patterns
 
