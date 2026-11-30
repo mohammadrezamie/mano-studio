@@ -1,3 +1,7 @@
+# Mano decoder-qualified RTL audit — 2026-11-30
+
+Main PR #145 (`61afbb42672cf0fd53fa9d7c48f4926ce7940d1a`) preserves D0-D7 and I/R qualifiers and validates decoder-qualified T4-T6 sequences. Main exact-source validation: 359 targeted RTL tests and 1,641 full-suite tests passed on Windows and Ubuntu; Windows Portable and Setup builds plus frozen/installed offline smoke and uninstall passed. Beta PR #147 has ported the engine and 25-instruction decoder matrix; this supplemental Beta change adds the larger independent audit regression and runs it first on both OSes. **Beta exact-head results are pending; main and Stable evidence do not substitute for Beta acceptance.**
+
 ## Classroom RTL backport gate
 
 The **Beta** backport keeps the independent exhaustive address test. Every address and addressing mode is translated and assembled, including verification of the indirect bit and full 12-bit address. Workbench output uses the documented prefix `I`; reverse conversion continues to accept legacy suffix `I`. Audited parser and semantic diagnostics display Persian help with source positions. The lane's full verification workflow now checks both operating systems and builds and exercises a Windows candidate from the exact PR head.  Semantic fixes from the classroom audit reject extra transfers and unsupported pointer depth and preserve same-line instruction order. Empty or comments-only translations cannot export or replace an existing file. Public publication remains gated.
