@@ -202,3 +202,12 @@ def test_symbolic_rtl_operands(rtl, assembly):
     result = translate(rtl)
     assert result.ok
     assert result.assembly == assembly
+
+
+def test_symbolic_labels_are_distinct_from_overwidth_hex_addresses():
+    valid = translate("AC ← M[LOOP]")
+    assert valid.ok and valid.assembly == "LDA LOOP"
+    for token in ("1000", "FFFF", "FACE"):
+        invalid = translate(f"AC ← M[{token}]")
+        assert not invalid.ok
+        assert invalid.diagnostics[0].code == "ADDRESS_RANGE"
