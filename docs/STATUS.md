@@ -1,3 +1,7 @@
+# Mano decoder-qualified RTL backport — 2026-11-30
+
+Main PR #145 (`61afbb42672cf0fd53fa9d7c48f4926ce7940d1a`) preserves D0-D7 and I/R control qualifiers and validates decoder-qualified T4-T6 sequences. Main exact-source validation: 359 targeted RTL tests and 1,641 full-suite tests passed on Windows and Ubuntu; Windows Portable and Setup builds plus frozen/installed offline smoke and uninstall passed. This Stable backport carries the standalone academic engine, independent regression matrix, textbook fixtures and bilingual documentation. Root-module assembler/reverse adapters from PR #141 remain intact. **This branch's exact-head tests and candidate installer are pending; main results are not Stable acceptance.**
+
 ## Classroom RTL backport gate
 
 The **Stable** backport keeps the independent exhaustive address test. Every address and addressing mode is translated and assembled, including verification of the indirect bit and full 12-bit address. Workbench output uses the documented prefix `I`; reverse conversion continues to accept legacy suffix `I`. Audited parser and semantic diagnostics display Persian help with source positions. The lane's full verification workflow now checks both operating systems and builds and exercises a Windows candidate from the exact PR head.  Semantic fixes from the classroom audit reject extra transfers and unsupported pointer depth and preserve same-line instruction order. Empty or comments-only translations cannot export or replace an existing file. Public publication remains gated.
