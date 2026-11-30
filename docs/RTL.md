@@ -1,6 +1,6 @@
 # Provisional RTL dialect
 RTL is register transfer notation, not a universal programming grammar. Confirm instructor examples before freezing. This is instruction-level shorthand, not arbitrary hardware microcode. Mano Basic Computer: 4096 x 16-bit words; 12-bit AR/PC, 16-bit AC/DR/IR/TR, 8-bit INPR/OUTR, E carry, SC timing counter.
-One statement per line; blank lines and comments (# or ;) allowed; case insensitive keywords; whitespace between tokens optional where unambiguous; accept ←, <-, = as assignment, never strip spaces inside identifiers or numbers. UTF-8, CRLF/LF. Default addresses hexadecimal 000–FFF; reject out of range and malformed tokens. Document explicit decimal syntax if added. No eval. Use anchored token patterns, report line/column and expected syntax; no silent partial export on errors.
+One statement per line; blank lines and comments (# or ;) allowed; case insensitive keywords; whitespace between tokens optional where unambiguous; accept ←, <-, = as assignment, never strip spaces inside identifiers or numbers. UTF-8, CRLF/LF. Numeric addresses are hexadecimal 000–FFF; symbolic operands such as X or LOOP are preserved for later assembler resolution. A symbol must contain at least one non-hex character or underscore; all-hex tokens longer than three digits are rejected. Document explicit decimal syntax if added. No eval. Use anchored token patterns, report line/column and expected syntax; no silent partial export on errors.
 | RTL | ASM | HEX example |
 |---|---|---|
 | AC ← M[100] | LDA 100 | 2100 |
@@ -13,7 +13,7 @@ One statement per line; blank lines and comments (# or ;) allowed; case insensit
 | PC ← 100 | BUN 100 | 4100 |
 | S ← 0 | HLT | 7001 |
 These are semantic shorthand: ADD also changes E; LDA uses DR internally. Document side effects. Arbitrary transfers such as AR ← PC are not directly expressible as assembly; reject unless a proven equivalent sequence exists. Do not promise universal RTL translation.
-The translator now recognizes all 25 named instructions. Labels and ORG/END/DEC/HEX assembler directives remain future work. Two-pass assembler resolves symbols and validates address range. Simulator must model 16-bit wrap, carry, PC, memory, halt and supported instructions; distinguish instruction-level from timing-level simulation.
+The translator now recognizes all 25 named instructions. Symbolic operands are preserved, but label definitions and ORG/END/DEC/HEX directives are not reconstructed by the converter. Two-pass assembler resolves symbols and validates address range. Simulator must model 16-bit wrap, carry, PC, memory, halt and supported instructions; distinguish instruction-level from timing-level simulation.
 Example: memory[0x100]=5, memory[0x101]=3; LDA 100, ADD 101, STA 102, HLT yields memory[0x102]=8. Program starts at 000. Tests: spacing variants, case, malformed tokens, bounds, unsupported transfers, carry and source mapping.
 
 ## Full canonical templates
@@ -48,7 +48,7 @@ Example: memory[0x100]=5, memory[0x101]=3; LDA 100, ADD 101, STA 102, HLT yields
 For all seven memory instructions, use `M[100]` in place of effective address `100` for indirect mode, e.g. `AC ← M[M[100]]` -> `LDA 100 I`. BSA/ISZ repeated address tokens must match apart from case/spacing. Effective address is latched before execution; ISZ condition is evaluated after 16-bit increment. PC denotes post-fetch PC; PC arithmetic is 12-bit, AC/memory arithmetic 16-bit. SPA includes zero. CIR/CIL rotate combined 17-bit E:AC. These are provisional instruction-level templates, not verbatim book microoperations. Unsupported syntax is rejected.
 
 ## Optional reverse import (not the assignment)
-The optional ASM → RTL direction in the shared main editor reconstructs canonical RTL for named instructions and direct/indirect literal hex operands using instruction_catalog; verifies each generated line with the standalone forward translator. Labels, ORG/END/DEC/HEX, arbitrary combined bits and empty input are rejected rather than silently losing address/data information. Comments/formatting are not reconstructed. Choose file opens the input file and converts immediately; Export RTL writes a separate output file. Direct text input and the same guided instruction builder work in either direction. Switching direction requires confirmation for modified input and starts a fresh document. The RTL symbol pad is forward-only. Original ASM is not modified by conversion or export; explicit Save input can update it. No change to rtl_translator.py. Errors preserve existing document; message details currently English. Tests authored, CI pending.
+The optional ASM → RTL direction in the shared main editor reconstructs canonical RTL for named instructions and direct/indirect hexadecimal or symbolic operands using instruction_catalog; verifies each generated line with the standalone forward translator. Label definitions, ORG/END/DEC/HEX, arbitrary combined bits and empty input are rejected rather than silently losing address/data information. Comments/formatting are not reconstructed. Choose file opens the input file and converts immediately; Export RTL writes a separate output file. Direct text input and the same guided instruction builder work in either direction. Switching direction requires confirmation for modified input and starts a fresh document. The RTL symbol pad is forward-only; reverse-mode builder accepts typed symbolic operands. Original ASM is not modified by conversion or export; explicit Save input can update it. No change to rtl_translator.py. Errors preserve existing document; message details currently English. Tests authored, CI pending.
 
 
 ## Timed and untimed microoperation input
@@ -86,3 +86,14 @@ these forms and reports `MICROOP_NO_EQUIVALENT` with the exact transfer rather
 than misreporting malformed syntax or generating a guessed assembly program.
 A general-purpose compiler from arbitrary microcode to ISA assembly is not
 possible for sequences that have no equivalent instruction-level behavior.
+
+
+## Bidirectional file conversion
+
+Forward: `python rtl_translator.py input.rtl -o output.asm`
+
+Reverse: `python -m mano.translation.asm_to_rtl input.asm -o output.rtl`
+
+Both directions support all 25 canonical Mano Basic Computer mnemonics. The reverse direction accepts hexadecimal addresses (000–FFF), symbolic operands such as X or LOOP, and the optional indirect suffix I. It rejects label definitions and origin/data directives because they cannot be reconstructed from instruction lines alone. Generated RTL is checked by the forward translator before export. Both CLIs reject using the same path for input/output and preserve existing output on invalid input.
+
+Round-trip tests cover all 25 mnemonics, direct and indirect forms of all seven memory-reference instructions, address boundaries, symbolic operands, mixed programs, GUI file import/export, invalid input and output preservation.
