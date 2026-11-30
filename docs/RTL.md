@@ -86,3 +86,19 @@ these forms and reports `MICROOP_NO_EQUIVALENT` with the exact transfer rather
 than misreporting malformed syntax or generating a guessed assembly program.
 A general-purpose compiler from arbitrary microcode to ISA assembly is not
 possible for sequences that have no equivalent instruction-level behavior.
+
+
+### Verified zero-state reduction
+A sequential microoperation block beginning with `AC ← 0` can be reduced further when later transfers are proven to preserve that zero value. For example:
+
+```text
+T0: AC ← 0
+T1: DR ← AC
+T2: AC ← AC + DR
+T3: AC ← AC AND DR
+T4: PC ← PC + 1
+T5: AR ← IR(0-11)
+T6: E ← AC(15)
+```
+
+The same seven transfers without `T0`–`T6` labels translate to `CLA`. The translator proves the data flow: AC becomes zero, DR copies zero, both ALU operations leave AC zero, and E receives bit 15 (zero). The fetch/control transfers are not emitted as separate opcodes. This reduction is intentionally conservative; it does not treat arbitrary internal register transfers as independent ISA instructions.
