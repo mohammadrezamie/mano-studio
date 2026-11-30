@@ -98,7 +98,7 @@ jobs:
             regression-wheel-evidence.json
             screenshots/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 90
 
   windows-candidate:
     needs: regression
@@ -182,7 +182,7 @@ jobs:
           name: Beta-1.1.0-beta.2-Windows-x64-portable-review
           path: portable-output/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Ensure Inno Setup is installed
         shell: pwsh
         run: |
@@ -220,7 +220,7 @@ jobs:
           name: Beta-1.1.0-beta.2-Windows-x64-setup-review
           path: installer/output/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Upload smoke reports even on failure
         if: always()
         uses: actions/upload-artifact@v4
@@ -231,4 +231,4 @@ jobs:
             ${{ runner.temp }}/mano-portable-smoke.txt
             ${{ runner.temp }}/mano-installed-runtime-inventory.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 90
