@@ -11,12 +11,14 @@ Owner decision, 30 November 2026. A beautiful modern interface, effortless opera
 
 ## P0: Generation 2 usability and visual foundation
 
-Aim for contemporary polished web-app quality in a desktop engineering workbench: restrained visual hierarchy, typography, consistent spacing, accessible contrast, contextual controls and purposeful animation. Design from real tasks; avoid crowded dashboards, tiny controls, generic card walls and excessive glass effects. Default to a clean, focused workspace with a conventional menu/activity bar, clear next action and no compulsory training flow. Separate Learn and Labs. Use real state-driven schematic interactions.
+[Experience and release-first requirements](GEN2_EXPERIENCE.md) are mandatory: first-run language and skippable tour, Liquid Glass-inspired material system and early offline packaging. No forced tutorial does not mean no tutorial.
+
+Aim for contemporary polished web-app quality in a desktop engineering workbench: restrained visual hierarchy, typography, consistent spacing, accessible contrast, contextual controls and purposeful animation. Design from real tasks; avoid crowded dashboards, tiny controls, generic card walls and excessive glass effects. Default to a clean, focused workspace with a conventional menu/activity bar, clear next action and required offered language-first first-run tour with skip/replay, no compulsory training flow. Separate Learn and Labs. Use real state-driven schematic interactions.
 
 Acceptance tasks (proposed measurable targets, not observed results):
 | Task | Pass condition |
 |---|---|
-| First RTL conversion | From fresh start, find translator, paste a valid program, translate and export without tutorial; no hidden required settings. |
+| First RTL conversion | From fresh start, find translator, paste a valid program, translate and export without tutorial; no hidden required settings; first-run guide can be skipped. |
 | Invalid RTL | Show line/column and actionable explanation; preserve source, clear/mark stale output, disable export, allow correction and retry. |
 | First circuit | Place inputs, gates and probe by drag/drop or keyboard, connect pins, toggle signal, see correct result; undo and reopen. |
 | First lesson | Navigate the course, follow worked example, open a corresponding lab and return without losing progress or unsaved document. |

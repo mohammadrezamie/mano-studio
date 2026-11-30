@@ -2,6 +2,10 @@
 
 **Status:** proposed and authorized for evaluation, 30 November 2026. [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179). No implementation or benchmark result claimed here. The project team has removed the Python-only restriction for new development. Preserve the current Python/Qt Stable and Beta lines and exact verified download artifacts until a replacement passes parity, security, licensing, and native acceptance. See [foundation](FOUNDATION_RESET.md).
 
+## Release-first gate and startup UX
+
+See [GEN2_EXPERIENCE.md](GEN2_EXPERIENCE.md). Before broad feature development, produce a real desktop install/uninstall and offline Windows startup from the smallest working slice, with dependency licensing and security evidence. Required language-first, skippable/replayable onboarding and Liquid Glass-inspired design with accessible fallbacks. PR #189 is an isolated browser-only interaction experiment, not final stack selection or an installer.
+
 ## Decision and alternatives
 
 | Candidate | Strength | Main risk / validation |
