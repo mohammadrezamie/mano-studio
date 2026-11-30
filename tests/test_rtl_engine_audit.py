@@ -5,6 +5,7 @@ These expectations are literal and independent of the GUI instruction catalog.
 from __future__ import annotations
 
 import itertools
+import random
 from pathlib import Path
 
 import pytest
@@ -574,3 +575,40 @@ def test_time_label_overrides_semicolon_groups_for_parallel_microoperations():
     result = translate(source)
     assert result.ok, result.diagnostics
     assert result.assembly == "ISZ X"
+
+
+def test_deterministic_malformed_input_fuzz_never_crashes_the_engines():
+    from mano.architecture.assembler import assemble
+    from mano.translation.asm_to_rtl import reverse_translate
+
+    rng = random.Random(20261130)
+    alphabet = (
+        "ACDRPIMSEFGT0123456789XYZ_ ←<-:=,;[]()'′∧&+*/-#"
+        " \t\n\rفارسی₀₁₂₃—"
+    )
+    for _ in range(600):
+        source = "".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 120)))
+        result = translate(source)
+        assert isinstance(result.ok, bool)
+        asm_result = assemble(source)
+        assert isinstance(asm_result.ok, bool)
+        reverse_result = reverse_translate(source)
+        assert isinstance(reverse_result.ok, bool)
+
+
+def test_many_instruction_blocks_preserve_order_without_merging():
+    blocks = []
+    expected = []
+    for index in range(40):
+        mnemonic = "CLA" if index % 2 == 0 else "INC"
+        rtl = "AC ← 0" if mnemonic == "CLA" else "AC ← AC + 1"
+        blocks.append("\n".join([
+            "T0: AR ← PC",
+            "T1: IR ← M[AR], PC ← PC + 1",
+            "T2: Decode IR",
+            f"T3: {rtl}, SC ← 0",
+        ]))
+        expected.append(mnemonic)
+    result = translate("\n".join(blocks))
+    assert result.ok, result.diagnostics
+    assert result.assembly.splitlines() == expected
