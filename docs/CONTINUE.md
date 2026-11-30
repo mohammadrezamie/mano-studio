@@ -1,5 +1,12 @@
 # Start here — continuation checkpoint
 
+## Classroom checkpoint — 30 November 2026
+
+PR #143 merged at main 068e777fd5a8921b4308206f8b8382101f8a3380. Exact source 8a594e225f4782d0fc66c67661e334b22379abb0 passed 1,471 tests on each OS ([run 46369785235](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785235)). Windows packaging, frozen smoke, install/launch/uninstall succeeded ([run 46369785342](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342)). Current verified development [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342/artifacts/15353284787), archive SHA-256 37433b947543c50361c3678942539468aa059a2f0c02391e7f76cb37db3ea45d; [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46369785342/artifacts/15353319438). These are expiring review artifacts, not official releases. Native classroom acceptance and public release gates remain open.
+
+This follow-up selectively ports the subsequent common engine semantic fixes and opcode tests from Stable/Beta backports, adapting imports to main's package layout. Exact new head regression and packaging remain pending; do not substitute the earlier artifact's results. Stable #141 and Beta #142 remain independent, with corrected test imports and fresh verification.
+
+
 ## Current operative checkpoint — 2026-11-30
 
 Main is at merge commit `946cab8a402201909ec647ddbec8433a262f1245`; PR #136 is merged. It carries the second-pass RTL semantic hardening and the full bilingual academic acknowledgment with the authoritative Persian spelling **سیاوش اسحقی**.
