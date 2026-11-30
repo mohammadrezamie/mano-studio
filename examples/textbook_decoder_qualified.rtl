@@ -1,0 +1,239 @@
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D0T4: DR ← M[AR]
+
+D0T5: AC ← AC ∧ DR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D1T4: DR ← M[AR]
+
+D1T5: AC ← AC + DR, E ← Cout, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D2T4: DR ← M[AR]
+
+D2T5: AC ← DR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D3T4: M[AR] ← AC, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D4T4: PC ← AR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D5T4: M[AR] ← PC, AR ← AR + 1
+
+D5T5: PC ← AR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D6T4: DR ← M[AR]
+
+D6T5: DR ← DR + 1
+
+D6T6: M[AR] ← DR, IF (DR = 0) THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D7' I T3: AR ← M[AR]
+
+D0T4: DR ← M[AR]
+
+D0T5: AC ← AC ∧ DR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D7' I T3: AR ← M[AR]
+
+D1T4: DR ← M[AR]
+
+D1T5: AC ← AC + DR, E ← Cout, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D7' I T3: AR ← M[AR]
+
+D2T4: DR ← M[AR]
+
+D2T5: AC ← DR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D7' I T3: AR ← M[AR]
+
+D3T4: M[AR] ← AC, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D7' I T3: AR ← M[AR]
+
+D4T4: PC ← AR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D7' I T3: AR ← M[AR]
+
+D5T4: M[AR] ← PC, AR ← AR + 1
+
+D5T5: PC ← AR, SC ← 0
+
+T0: AR ← PC
+
+T1: IR ← M[AR], PC ← PC + 1
+
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+
+D7' I T3: AR ← M[AR]
+
+D6T4: DR ← M[AR]
+
+D6T5: DR ← DR + 1
+
+D6T6: M[AR] ← DR, IF (DR = 0) THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: AC ← 0, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: E ← 0, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: AC ← AC', SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: E ← E', SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: AC ← SHR AC, AC(15) ← E, E ← AC(0), SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: AC ← SHL AC, AC(0) ← E, E ← AC(15), SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: AC ← AC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: IF AC(15) = 0 THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: IF AC(15) = 1 THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: IF AC = 0 THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: IF E = 0 THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: S ← 0, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I T3: AC(0-7) ← INPR, FGI ← 0, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I T3: OUTR ← AC(0-7), FGO ← 0, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I T3: IF FGI = 1 THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I T3: IF FGO = 1 THEN PC ← PC + 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I T3: IEN ← 1, SC ← 0
+
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I T3: IEN ← 0, SC ← 0
