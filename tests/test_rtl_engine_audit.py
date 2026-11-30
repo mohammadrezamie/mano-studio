@@ -647,3 +647,31 @@ def test_instruction_level_comma_does_not_create_two_parallel_opcodes():
     sequential = translate("AC ← 0 ; E ← 0")
     assert sequential.ok, sequential.diagnostics
     assert sequential.assembly == "CLA\nCLE"
+
+
+def test_memory_decode_marker_must_share_address_decode_microstep():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: AR ← IR(0-11)",
+        "T3: D0-D7 ← Decode IR(12-14)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
+
+
+def test_I_bit_load_must_share_address_decode_microstep():
+    source = "\n".join([
+        "T0: AR ← PC",
+        "T1: IR ← M[AR], PC ← PC + 1",
+        "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11)",
+        "T3: I ← IR(15)",
+        "T4: DR ← M[AR]",
+        "T5: AC ← DR, SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    assert result.instructions == ()
