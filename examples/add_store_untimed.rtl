@@ -1,0 +1,8 @@
+# Same sequence without timing labels.
+AR ← PC
+IR ← M[AR], PC ← PC + 1
+AR ← IR(0-11)
+DR ← M[AR]
+AC ← AC + DR
+M[AR] ← AC
+SC ← 0
