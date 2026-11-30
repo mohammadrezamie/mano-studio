@@ -54,6 +54,7 @@ FA = {
     "Translate the input successfully before exporting.": "ابتدا ورودی را بدون خطا ترجمه کنید.",
     "Input changed — translate again": "ورودی تغییر کرده؛ دوباره ترجمه کنید",
     "Translation failed": "ترجمه ناموفق", "Translation successful": "ترجمه موفق",
+    "Microoperations recognized; no exact assembly equivalent": "ریزعملیات شناسایی شد؛ معادل دقیق اسمبلی مانو ندارد",
     "Loading workspace…": "در حال آماده‌سازی محیط کار…",
     "Academic project · Morris Mano Basic Computer": "پروژه آموزشی · کامپیوتر پایه موریس مانو",
     "Inspired by the course project assigned by instructor Siavash Eshaghi.": "با الهام از پروژه درسی استاد ارجمند سیاوش اسحقی و با سپاس از ایشان.",
