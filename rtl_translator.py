@@ -348,8 +348,10 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
     if diagnostics:
         return TranslationResult(tuple(instructions), tuple(diagnostics))
     if not operations:
+        if instructions:
+            return TranslationResult(tuple(instructions), ())
         # This function is selected only when timing/internal syntax exists.
-        return TranslationResult(tuple(instructions), (Diagnostic(
+        return TranslationResult((), (Diagnostic(
             1, 1, "MICROOP_NO_INSTRUCTION",
             "No complete Mano instruction or supported microoperation sequence was found.",
         ),))
