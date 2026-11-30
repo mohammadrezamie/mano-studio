@@ -1,5 +1,12 @@
 # Start here — continuation checkpoint
 
+## 30 November 2026 — CLI export guard and runtime evidence
+
+Main #162 merged at `a67c17cda6ded020230b3c12de717c94443a63f4` after [Tests](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121517) passed 1,647 full and 359 targeted tests per OS and [Windows development packaging](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477) passed. [Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370449873) and [Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370059808) are temporary unsigned development artifacts, not a public release.
+
+Stable #164 and Beta #163 independently passed the full Windows/Ubuntu regressions (2,107 and 2,679 respectively, plus 359 targeted each); their exact Windows candidate jobs were still running at this checkpoint. Beta #165 adds pinned Windows build/runtime provenance; verification pending. [Issue #149](https://github.com/mohammadrezamie/mano-studio/issues/149) remains open. Do not use the stale #127 implementation or #161's alternate diagnostic in place of the merged #162 guard. This follow-up preserves independent literal expectations from #127, modernizes comment notation and adds invalid encoding/path/file safety checks. New tests have not yet passed at commit time. Public release, exact runtime/Qt review and physical Windows acceptance remain separate gates.
+
+
 ## Latest continuation checkpoint — 30 November 2026
 
 The decoder-qualified Mano engine repair (Main PR #145) and separate Stable/Beta backports (#146/#147) are merged. The subsequent Stable diagnostic parity PR #148 and Beta classroom export-safety PR #158 and diagnostic parity PR #159 are merged as well.
