@@ -151,7 +151,7 @@ def main():
                         raise RuntimeError(f"Could not save {target}")
                 window.editor.document().setModified(False)
                 window.direction_box.setCurrentIndex(1)
-                window.editor.setPlainText("LDA 100 I\nADD 101\nSTA 102\nHLT")
+                window.editor.setPlainText("LDA I 100\nADD 101\nSTA 102\nHLT")
                 window.run_translation()
                 window.tabs.setCurrentIndex(0)
                 app.processEvents()
