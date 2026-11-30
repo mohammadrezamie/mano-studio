@@ -72,7 +72,7 @@ SC ← 0
 def test_timing_label_does_not_hide_invalid_rtl():
     result = translate("T0: AR ← PC")
     assert not result.ok
-    assert result.diagnostics[0].code == "UNSUPPORTED_RTL"
+    assert result.diagnostics[0].code == "UNSUPPORTED_MICROOP"
 
 
 
@@ -174,3 +174,18 @@ T6: SC ← 0
     assert [(item.line, item.assembly) for item in result.instructions] == [
         (7, "ADD X"), (8, "STA X")
     ]
+
+
+@pytest.mark.parametrize("rtl", [
+    "DR ← AC",
+    "AC ← AC + DR",
+    "AC ← AC AND DR",
+    "PC ← PC + 1",
+    "AR ← IR(0-11)",
+    "E ← AC(15)",
+])
+def test_internal_microoperations_get_specific_diagnostic(rtl):
+    result = translate(rtl)
+    assert not result.ok
+    assert result.diagnostics[0].code == "UNSUPPORTED_MICROOP"
+    assert "not a standalone" in result.diagnostics[0].message
