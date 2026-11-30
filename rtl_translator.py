@@ -568,6 +568,7 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
             flag_index = next((
                 i for i, item in enumerate(operations)
                 if item.lhs == "FGI" and item.rhs == "0"
+                and _same_group(operation, item)
             ), None)
             if flag_index is not None:
                 add(operation.line, "INP")
@@ -576,6 +577,7 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
             flag_index = next((
                 i for i, item in enumerate(operations)
                 if item.lhs == "FGO" and item.rhs == "0"
+                and _same_group(operation, item)
             ), None)
             if flag_index is not None:
                 add(operation.line, "OUT")
@@ -724,13 +726,16 @@ def _has_indirect_pointer(block: ParsedBlock) -> bool:
     return pointer is not None and (address_load is None or pointer > address_load)
 
 
+def _same_group(first, second) -> bool:
+    if first.timing is not None and second.timing is not None:
+        return first.timing == second.timing
+    return first.line == second.line
+
+
 def _same_microstep(items: list[MicroOperation]) -> bool:
     if not items:
         return False
-    timings = {item.timing for item in items}
-    if len(timings) == 1 and None not in timings:
-        return True
-    return all(item.line == items[0].line for item in items)
+    return all(_same_group(items[0], item) for item in items[1:])
 
 
 def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[Diagnostic]]:
@@ -798,7 +803,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
             handled.update((index, dr_read))
             # E receives the carry output of the same ALU operation.
             for carry_index, carry in enumerate(operations):
-                if carry_index > index and carry.lhs == "E" and carry.rhs == "COUT":
+                if (
+                    carry_index > index and carry.lhs == "E" and carry.rhs == "COUT"
+                    and _same_group(operation, carry)
+                ):
                     handled.add(carry_index)
         elif operation.rhs == "AC AND DR":
             add(operation.line, "AND", True)
@@ -862,6 +870,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         and zero_condition_index is not None
         and read_index < increment_index < write_index
         and operations[write_index].order < conditions[zero_condition_index].order
+        and _same_group(operations[write_index], conditions[zero_condition_index])
     ):
         add(operations[increment_index].line, "ISZ", True)
         handled.update((read_index, increment_index, write_index))
@@ -879,21 +888,40 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
             ("AR", "M[AR]"),
         }
     ]
-    register_context = (
-        fetch_context
-        or any(item.timing == 3 for _, item in non_control)
-        or any(item.timing == 3 for item in conditions)
-        or (
-            any(item.lhs == "SC" and item.rhs == "0" for item in operations)
-            and len(non_control) + len(conditions) == 1
-        )
+    fetch_orders = [
+        item.order for item in operations
+        if (item.lhs, item.rhs) in {
+            ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+            ("AR", "IR[0:11]"), ("I", "IR[15]"),
+            ("D0...D7", "DECODE IR[12:14]"),
+        }
+    ] + [item.order for item in block.decoders]
+    fetch_end_order = max(fetch_orders, default=0)
+    implicit_single_execution = (
+        any(item.lhs == "SC" and item.rhs == "0" for item in operations)
+        and len(non_control) + len(conditions) == 1
+        and not fetch_context
+    )
+
+    def is_execution_step(item) -> bool:
+        if item.timing is not None:
+            return item.timing == 3
+        if fetch_context:
+            return item.order > fetch_end_order
+        return implicit_single_execution
+
+    register_context = any(is_execution_step(item) for _, item in non_control) or any(
+        is_execution_step(item) for item in conditions
     )
 
     # CIR/CIL are simultaneous transfers. The shift and both carry-bit writes
     # must be one microstep (old AC/E values are sampled together).
     if register_context:
         for index, operation in enumerate(operations):
-            if operation.lhs != "AC" or operation.rhs not in {"SHR(AC)", "SHL(AC)"}:
+            if (
+                operation.lhs != "AC" or operation.rhs not in {"SHR(AC)", "SHL(AC)"}
+                or not is_execution_step(operation)
+            ):
                 continue
             if operation.rhs == "SHR(AC)":
                 required = [
@@ -907,7 +935,11 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                     if (item.lhs, item.rhs) in {("E", "AC[15]"), ("AC[0]", "E")}
                 ]
                 mnemonic = "CIL"
-            if len(required) == 2 and _same_microstep([operation] + [item for _, item in required]):
+            if (
+                len(required) == 2
+                and all(is_execution_step(item) for _, item in required)
+                and _same_microstep([operation] + [item for _, item in required])
+            ):
                 add(operation.line, mnemonic)
                 handled.add(index)
                 handled.update(i for i, _ in required)
@@ -927,7 +959,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 ("IEN", "0"): "IOF",
             }
             mnemonic = mapping.get((operation.lhs, operation.rhs))
-            if mnemonic and (operation.timing == 3 or fetch_context or register_context):
+            if mnemonic and is_execution_step(operation):
                 add(operation.line, mnemonic)
                 handled.add(index)
 
@@ -935,18 +967,26 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         for index, operation in enumerate(operations):
             if index in handled:
                 continue
-            if operation.lhs in {"AC[0:7]", "AC[7:0]"} and operation.rhs == "INPR":
+            if (
+                operation.lhs in {"AC[0:7]", "AC[7:0]"} and operation.rhs == "INPR"
+                and is_execution_step(operation)
+            ):
                 flag_index = next((
                     i for i, item in enumerate(operations)
                     if item.lhs == "FGI" and item.rhs == "0"
+                    and is_execution_step(item) and _same_group(operation, item)
                 ), None)
                 if flag_index is not None:
                     add(operation.line, "INP")
                     handled.update((index, flag_index))
-            elif operation.lhs == "OUTR" and operation.rhs in {"AC[0:7]", "AC[7:0]"}:
+            elif (
+                operation.lhs == "OUTR" and operation.rhs in {"AC[0:7]", "AC[7:0]"}
+                and is_execution_step(operation)
+            ):
                 flag_index = next((
                     i for i, item in enumerate(operations)
                     if item.lhs == "FGO" and item.rhs == "0"
+                    and is_execution_step(item) and _same_group(operation, item)
                 ), None)
                 if flag_index is not None:
                     add(operation.line, "OUT")
@@ -959,7 +999,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         }
         for index, condition in enumerate(conditions):
             mnemonic = skip_map.get((condition.subject, condition.value))
-            if mnemonic:
+            if mnemonic and is_execution_step(condition):
                 add(condition.line, mnemonic)
                 handled_conditions.add(index)
 
@@ -990,19 +1030,34 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 continue
 
     if not instructions and not diagnostics:
-        if operations and all(
-            (item.lhs, item.rhs) in {
-                ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
-                ("AR", "IR[0:11]"), ("I", "IR[15]"),
-                ("D0...D7", "DECODE IR[12:14]"), ("SC", "0"),
-                ("AR", "M[AR]"),
-            } for item in operations
+        control_only = {
+            ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+            ("AR", "IR[0:11]"), ("I", "IR[15]"),
+            ("D0...D7", "DECODE IR[12:14]"), ("SC", "0"),
+        }
+        pairs = {(item.lhs, item.rhs) for item in operations}
+        is_fetch_prefix = (
+            ("AR", "PC") in pairs and ("IR", "M[AR]") in pairs
+            and ("PC", "PC+1") in pairs
+        )
+        is_single_fetch_setup = (
+            len(operations) == 1 and operations[0].lhs == "AR"
+            and operations[0].rhs == "PC"
+        )
+        if (
+            operations and all((item.lhs, item.rhs) in control_only for item in operations)
+            and (is_fetch_prefix or is_single_fetch_setup)
         ):
             diagnostics.append(Diagnostic(
                 operations[0].line, 1, "MICROOP_NO_INSTRUCTION",
                 "The sequence contains only fetch/decode/control activity, not an executable Mano instruction.",
             ))
         else:
+            for marker in block.decoders:
+                diagnostics.append(Diagnostic(
+                    marker.line, 1, "MICROOP_NO_EQUIVALENT",
+                    f"'{marker.source}' is a valid decode operation but not a standalone Mano instruction.",
+                ))
             for index, operation in enumerate(operations):
                 if index not in handled:
                     diagnostics.append(Diagnostic(
