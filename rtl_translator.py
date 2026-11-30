@@ -174,6 +174,13 @@ def _translate_instruction_level(text: str) -> TranslationResult:
 
 
 
+_SUBSCRIPT_TRANSLATION = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+_TIMING_PREFIX = re.compile(
+    r"^(?:(?:D\\s*[0-7]\\s*'?|R\\s*'?|I\\s*'?)\\s*)*T\\s*(\\d+)\\s*(?::\\s*|\\s+)",
+    re.IGNORECASE,
+)
+
+
 # 7. Mano microoperation input / ورودی ریزعملیات زمان‌بندی‌شده
 # This parser accepts textbook-style T0: ... and the same transfers without
 # timing labels. It deliberately emits only instruction sequences whose
@@ -274,6 +281,16 @@ def _looks_like_microoperation_program(text: str) -> bool:
             return True
         if re.search(r"\bE\s*(?:←|<-|=)\s*AC\s*[\[(]", statement, re.IGNORECASE):
             return True
+        if re.search(r"\bD0\s*,\s*(?:\.{2,3}|…)\s*,\s*D7\s*(?:←|<-|=)", statement, re.IGNORECASE):
+            return True
+        if re.search(r"\b(?:AC|IR)\s*[\[(]\s*\d", statement, re.IGNORECASE):
+            return True
+        if re.search(r"\b(?:AC|E)\s*'", statement, re.IGNORECASE):
+            return True
+        if re.search(r"\b(?:SHR|SHL)\b", statement, re.IGNORECASE):
+            return True
+        if re.search(r"\bE\s*(?:←|<-|=)\s*COUT\b", statement, re.IGNORECASE):
+            return True
         if re.search(r"\bM\s*\[\s*AR\s*\]\s*(?:←|<-|=)", statement, re.IGNORECASE):
             return True
         if re.search(r"\bAC\s*(?:←|<-|=)\s*AC\s*(?:AND|∧|&)\s*DR\b", statement, re.IGNORECASE):
@@ -300,7 +317,7 @@ def _translate_microoperation_program(text: str, line_offset: int = 0) -> Transl
         if not statement:
             continue
         timing = None
-        prefix = re.match(r"^T\s*(\d+)\s*(?::\s*|\s+)", statement, re.IGNORECASE)
+        prefix = _TIMING_PREFIX.match(statement)
         if prefix:
             timing = int(prefix.group(1))
             if timing < previous_timing:
@@ -313,6 +330,12 @@ def _translate_microoperation_program(text: str, line_offset: int = 0) -> Transl
                 error(line_number, "MICROOP_SYNTAX", "A timing label must be followed by one or more register transfers.")
                 continue
 
+        # Mano prints the decoder outputs as D0, ..., D7. Normalize that
+        # grouped destination before splitting simultaneous transfers.
+        statement = re.sub(
+            r"\bD\s*0\s*,\s*(?:\.{2,3}|…)\s*,\s*D\s*7\s*(←|<-|=)",
+            r"D0...D7 \1", statement, flags=re.IGNORECASE,
+        )
         # Keep canonical instruction-level forms working, including compound
         # BSA/ISZ/INP/OUT statements. The textual AND spelling is normalized.
         candidate = re.sub(r"\bAND\b", "∧", statement, flags=re.IGNORECASE)
