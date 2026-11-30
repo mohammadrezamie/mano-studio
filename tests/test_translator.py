@@ -52,7 +52,7 @@ T6: SC ← 0
 """
     result = translate(source)
     assert result.ok
-    assert result.assembly == "ADD X\\nSTA X"
+    assert result.assembly == "ADD X\nSTA X"
 
 
 def test_add_store_microprogram_without_timing_labels():
@@ -66,13 +66,71 @@ SC ← 0
 """
     result = translate(source)
     assert result.ok
-    assert result.assembly == "ADD X\\nSTA X"
+    assert result.assembly == "ADD X\nSTA X"
 
 
 def test_timing_label_does_not_hide_invalid_rtl():
     result = translate("T0: AR ← PC")
     assert not result.ok
     assert result.diagnostics[0].code == "UNSUPPORTED_RTL"
+
+
+
+def test_forward_reverse_forward_roundtrip_mixed_program():
+    from mano.translation.asm_to_rtl import reverse_translate
+    assembly = """LDA 000
+ADD ABC I
+STA FFF
+BUN 010
+BSA 011 I
+ISZ 012
+CLA
+CLE
+CMA
+CME
+CIR
+CIL
+INC
+SPA
+SNA
+SZA
+SZE
+HLT
+INP
+OUT
+SKI
+SKO
+ION
+IOF
+"""
+    reverse = reverse_translate(assembly)
+    assert reverse.ok
+    forward = translate(reverse.rtl)
+    assert forward.ok
+    assert forward.assembly == assembly.rstrip()
+
+
+def test_reverse_rejects_partial_program_atomically():
+    from mano.translation.asm_to_rtl import reverse_translate
+    result = reverse_translate("CLA\\nLDA 1000\\nHLT")
+    assert not result.ok
+    assert result.rtl == ""
+    assert result.errors[0].line == 2
+
+
+def test_roundtrip_all_memory_instructions_and_address_boundaries():
+    from mano.translation.asm_to_rtl import reverse_translate
+    for mnemonic in ("AND", "ADD", "LDA", "STA", "BUN", "BSA", "ISZ"):
+        for address in ("000", "001", "ABC", "FFF"):
+            for indirect in (False, True):
+                suffix = " I" if indirect else ""
+                source = f"{mnemonic} {address}{suffix}"
+                reverse = reverse_translate(source)
+                assert reverse.ok, source
+                forward = translate(reverse.rtl)
+                assert forward.ok, source
+                assert forward.assembly == source
+
 
 
 def test_mapping_and_error_position():
