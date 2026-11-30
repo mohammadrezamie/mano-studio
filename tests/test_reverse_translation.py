@@ -11,7 +11,7 @@ def test_canonical_roundtrip(mnemonic):
         result=reverse_translate(translate(rtl).assembly)
         assert result.ok and result.rtl==rtl+"\n"
 
-@pytest.mark.parametrize("text",["ORG 100\nHLT","LABEL, CLA","DEC 3","LDA 1000","HLT 1","LDA 1G","ADD 100 X","END","", "CLA\nHEX 1"])
+@pytest.mark.parametrize("text",["ORG 100\nHLT","LABEL, CLA","DEC 3","LDA 1000","HLT 1","LDA 1G","ADD 100 X","ADD AR","END","", "CLA\nHEX 1"])
 def test_no_lossy_or_partial_import(text):
     result=reverse_translate(text)
     assert not result.ok and not result.rtl
