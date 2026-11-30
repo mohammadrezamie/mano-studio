@@ -386,7 +386,9 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
         has("AR", "PC") or has("IR", "M[AR]") or
         has("AR", "IR(0-11)") or has("AR", "IR[0:11]")
     )
-    indirect = has("I", "IR(15)") or has("I", "IR[15]") or has("AR", "M[AR]")
+    # Loading I from IR(15) alone does not prove an indirect access.
+    # The pointer fetch AR <- M[AR] is the observable indirect-address path.
+    indirect = has("AR", "M[AR]")
     operand = operand_for(operations[0].line)
     suffix = " I" if indirect else ""
     handled: set[int] = set()
