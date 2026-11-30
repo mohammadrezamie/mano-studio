@@ -541,8 +541,10 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
         ), None)
         if branch:
             branch_index, branch_op = branch
-            add(operation.line, "BSA", address, indirect)
-            handled.update((index, branch_index))
+            branch_index, branch_op = branch
+            if _same_group(operation, branch_op):
+                add(operation.line, "BSA", address, indirect)
+                handled.update((index, branch_index))
 
     # ISZ tests the incremented memory word, not the original value.
     for index, operation in enumerate(operations):
@@ -557,7 +559,9 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
             i for i, condition in enumerate(conditions)
             if condition.subject == expected_word and condition.value == 0
         ), None)
-        if condition_index is not None:
+        if condition_index is not None and _same_group(
+            operation, conditions[condition_index]
+        ):
             add(operation.line, "ISZ", address, indirect)
             handled.add(index)
             handled_conditions.add(condition_index)
@@ -701,6 +705,18 @@ def _is_fetch_context(block: ParsedBlock) -> bool:
     )
 
 
+def _is_register_fetch_context(block: ParsedBlock) -> bool:
+    """Register-reference fetch/decode does not need to load AR with an address."""
+    pairs = {(item.lhs, item.rhs) for item in block.operations}
+    has_decoder = bool(block.decoders) or ("D0...D7", "DECODE IR[12:14]") in pairs
+    return (
+        ("AR", "PC") in pairs
+        and ("IR", "M[AR]") in pairs
+        and ("PC", "PC+1") in pairs
+        and has_decoder
+    )
+
+
 def _block_operand(block: ParsedBlock) -> str:
     for operation in block.operations:
         if operation.lhs == "AR" and operation.rhs == "IR[0:11]":
@@ -750,6 +766,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     handled_conditions: set[int] = set()
 
     fetch_context = _is_fetch_context(block)
+    register_fetch_context = _is_register_fetch_context(block)
     address = _block_operand(block)
     indirect = _has_indirect_pointer(block) or any(
         item.lhs == "DR" and (_memory_operand(item.rhs) or (None, False))[1]
@@ -770,7 +787,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         direct, direct_errors = _recognize_shorthand(direct_candidate)
         memory_lvalue = _memory_destination(only.lhs)
         literal_memory_lvalue = bool(memory_lvalue and memory_lvalue[0] != "AR")
-        literal_memory_rhs = bool(_memory_operand(only.rhs))
+        literal_memory_rhs = bool(
+            _memory_operand(only.rhs)
+            or re.search(r"M\[(?:M\[[0-9A-F]{1,3}\]|[0-9A-F]{1,3})\]", only.rhs)
+        )
         register_shorthand = (
             only.lhs in {"AC", "E", "S", "IEN"}
             and only.rhs in {"0", "1", "NOT(AC)", "NOT(E)", "AC+1"}
@@ -817,11 +837,15 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
 
     # Store and branch memory-reference instructions need a decoded AR.
     if fetch_context:
+        has_bsa_shape = (
+            any(item.lhs == "M[AR]" and item.rhs == "PC" for item in operations)
+            and any(item.lhs == "AR" and item.rhs == "AR+1" for item in operations)
+        )
         for index, operation in enumerate(operations):
             if operation.lhs == "M[AR]" and operation.rhs == "AC":
                 add(operation.line, "STA", True)
                 handled.add(index)
-            elif operation.lhs == "PC" and operation.rhs == "AR":
+            elif operation.lhs == "PC" and operation.rhs == "AR" and not has_bsa_shape:
                 add(operation.line, "BUN", True)
                 handled.add(index)
 
@@ -910,8 +934,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
             return item.order > fetch_end_order
         return implicit_single_execution
 
-    register_context = any(is_execution_step(item) for _, item in non_control) or any(
-        is_execution_step(item) for item in conditions
+    register_context = (
+        fetch_context or register_fetch_context
+        or any(is_execution_step(item) for _, item in non_control)
+        or any(is_execution_step(item) for item in conditions)
     )
 
     # CIR/CIL are simultaneous transfers. The shift and both carry-bit writes
@@ -1005,7 +1031,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
 
     # Control plumbing is ignored only as part of a recognizable instruction
     # block. The I bit alone does not imply indirect addressing.
-    if fetch_context:
+    if fetch_context or register_fetch_context:
         for index, operation in enumerate(operations):
             if (operation.lhs, operation.rhs) in {
                 ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
@@ -1050,7 +1076,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         ):
             diagnostics.append(Diagnostic(
                 operations[0].line, 1, "MICROOP_NO_INSTRUCTION",
-                "The sequence contains only fetch/decode/control activity, not an executable Mano instruction.",
+                "This is an internal fetch/control transfer, not an executable Mano instruction.",
             ))
         else:
             for marker in block.decoders:
@@ -1062,7 +1088,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 if index not in handled:
                     diagnostics.append(Diagnostic(
                         operation.line, 1, "MICROOP_NO_EQUIVALENT",
-                        f"'{operation.source}' is valid microoperation syntax but has no proven standalone Mano instruction equivalent.",
+                        f"'{operation.source}' is valid microoperation syntax, but no complete Mano instruction equivalent is proven for this transfer.",
                     ))
             for index, condition in enumerate(conditions):
                 if index not in handled_conditions:
@@ -1103,12 +1129,26 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
 # ---------------------------------------------------------------------------
 
 def _looks_like_microprogram(text: str) -> bool:
+    """Distinguish timing/datapath RTL from complete instruction templates."""
     for raw in text.splitlines():
-        statement = _remove_hash_comment(raw).replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
-        if _TIMING_PREFIX.match(statement.strip()):
+        statement = (
+            _remove_hash_comment(raw).replace("′", "'")
+            .replace("–", "-").translate(_SUBSCRIPT_TRANSLATION).strip()
+        )
+        if not statement:
+            continue
+        if _TIMING_PREFIX.match(statement):
             return True
         upper = statement.upper()
-        if re.search(r"\b(?:AR|DR|IR|TR|SC)\s*(?:←|<-|:=|<=|=)", upper):
+
+        # An IF/THEN PC increment is a named skip instruction unless its
+        # condition explicitly depends on an internal DR value.
+        if re.match(r"^IF\b", upper):
+            if re.search(r"\bIF\s*\(?\s*DR\s*=", upper):
+                return True
+            continue
+
+        if re.search(r"\b(?:AR|DR|IR|TR|SC|I)\s*(?:←|<-|:=|<=|=)", upper):
             return True
         if re.search(r"\bPC\s*(?:←|<-|:=|<=|=)\s*(?:PC\s*\+\s*1|AR)\b", upper):
             return True
@@ -1118,19 +1158,20 @@ def _looks_like_microprogram(text: str) -> bool:
             return True
         if re.search(r"\bDECODE\s+IR\b", upper):
             return True
-        if re.search(r"\b(?:INPR|OUTR|FGI|FGO|COUT)\b", upper):
-            return True
         if re.search(r"\bAC\s*(?:←|<-|:=|<=|=)\s*AC\s*(?:AND|∧|&)\s*DR\b", upper):
             return True
         if re.search(r"\bAC\s*(?:←|<-|:=|<=|=)\s*AC\s*\+\s*DR\b", upper):
             return True
         if re.search(r"\bE\s*(?:←|<-|:=|<=|=)\s*AC\s*[\[(]", upper):
             return True
-        if re.search(r"\bAC\s*[\[(]\s*\d", upper):
-            return True
+        if re.search(r"\bAC\s*[\[(]\s*\d+\s*\]\s*(?:←|<-|:=|<=|=)", upper):
+            if not re.search(r"\bAC\s*[\[(]\s*0\s*[-:]\s*7\s*[\])]\s*(?:←|<-|:=|<=|=)\s*INPR\b", upper):
+                return True
         if re.search(r"\bAR\s*(?:←|<-|:=|<=|=)\s*IR\s*[\[(]", upper):
             return True
         if re.search(r"\b(?:SHR|SHL)\b", upper):
+            return True
+        if re.search(r"\bE\s*(?:←|<-|:=|<=|=)\s*COUT\b", upper):
             return True
     return False
 
