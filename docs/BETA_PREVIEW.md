@@ -1,5 +1,7 @@
 # Small beta preview — acceptance definition
 
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 The user wants an early usable preview representing the whole book; this is not full curriculum completion or permission to publish. Current version remains 0.3.0-dev.1. The proposed next test milestone is a 0.x beta candidate, not a renumbering to 0.1 or a committed calendar deadline.
 
 | Gate | Current state |

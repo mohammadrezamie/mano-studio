@@ -1,5 +1,7 @@
 ## Next-generation UX priority — 2026-11-27
 
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 Owner requested an initial in-app language setup and guided interactive tour, inspired by modern onboarding experiences. Track [#56](https://github.com/mohammadrezamie/mano-studio/issues/56) independently of the frozen initial Stable 1.0.0 and Beta 1.1.0-beta.1 releases. Do not restart their accepted regressions for this new feature.
 
 Sequence: choose English or Persian before the introduction; immediately apply language, typography and text direction; introduce the actual workspaces through a short Next/Back wizard; persist completion; offer an optional spotlight/coach-mark tour with Next, Back, Skip and Finish. Replay via Help, and move persistent language selection into Settings. No accounts, network, forced tour, duplicate translator or artificial delays. Preserve user settings and unsaved work. Validate both languages, all themes, keyboard navigation, reduced motion, scaling and first-run/upgrade persistence. Full acceptance checklist is in #56; implementation is pending.

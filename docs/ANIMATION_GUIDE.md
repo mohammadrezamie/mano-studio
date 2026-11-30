@@ -1,4 +1,7 @@
 # Motion policy
+
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 Use motion only to communicate interaction or model events. Implemented shared MotionTabs uses Qt QVariantAnimation, OutCubic easing and 160 ms underline transition; no content opacity, geometry shifts, or background loops. Rapid selection retargets the current indicator; hide/resize/reduced motion snaps. The existing reduced_motion setting is propagated to the application and cancels in-flight indicators. CPU/datapath motion remains driven by simulation events and its existing preferences.
 
 Future motion budgets: 100–180 ms for control feedback, 160–240 ms for meaningful navigation, no artificial wait. Never animate schematic correctness or substitute decoration for actual simulation state. Respect reduced motion; verify native Windows performance and keyboard focus before acceptance.

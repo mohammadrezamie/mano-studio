@@ -1,5 +1,7 @@
 # طرح جامع مانو استودیو و گزارش وضعیت
 
+> **Historical evidence:** use [verified downloads](DOWNLOADS.md) for current packages, hashes and release limitations. Older links, test counts and decisions below apply only to their stated revisions.
+
 **مبنای گزارش: ۲۸ نوامبر ۲۰۲۶، مخزن [mohammadrezamie/mano-studio](https://github.com/mohammadrezamie/mano-studio).** گزارش ۱۵ Issue و ۳۴ PR باز را پوشش می‌دهد. از ۳۴ PR، تعداد ۳۲ مورد Draft بودند. وضعیت آزمون‌ها را به commit و بستهٔ همان آزمون نسبت داده‌ام. ترتیب اجرای پیشنهادی در این سند تصمیم طراحی است. [Issues](https://github.com/mohammadrezamie/mano-studio/issues) · [Pull requests](https://github.com/mohammadrezamie/mano-studio/pulls)
 
 ## ۱. کجا ایستاده‌ایم

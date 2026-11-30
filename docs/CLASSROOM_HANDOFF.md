@@ -1,5 +1,7 @@
 # Classroom presentation handoff — 30 November 2026
 
+> **Historical evidence:** use [verified downloads](DOWNLOADS.md) for current packages, hashes and release limitations. Older links, test counts and decisions below apply only to their stated revisions.
+
 ## Latest internal classroom downloads — 30 November 2026
 
 | Candidate | Setup artifact ZIP | Portable artifact ZIP |

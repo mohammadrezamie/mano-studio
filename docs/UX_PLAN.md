@@ -1,4 +1,7 @@
 # Mano Studio — integrated UX development plan
+
+> **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
+
 Owner direction 2026-11-24. Supersedes additive feature lists. Quality and usability over feature count. No installer, release or manual acceptance testing until requested.
 
 ## Product map
