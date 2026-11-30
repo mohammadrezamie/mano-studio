@@ -1731,3 +1731,14 @@ def test_exercise_file_actions(workspace,language,tmp_path,monkeypatch):
         assert view.exercise()==exercise
         assert lab.document is circuit
     lab.close()
+
+
+def test_reverse_instruction_builder_accepts_symbolic_operand(workspace):
+    workspace.set_direction("reverse")
+    workspace.operations.setCurrentIndex(workspace.operations.findData("ADD"))
+    workspace.address.setText("LOOP")
+    assert workspace.template() == "ADD LOOP"
+    workspace.insert_instruction()
+    workspace.run_translation()
+    assert workspace.output.toPlainText() == "AC ← AC + M[LOOP]"
+    assert workspace.address_label.text() == workspace.t("Address / label")
