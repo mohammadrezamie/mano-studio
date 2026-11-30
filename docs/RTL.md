@@ -77,7 +77,7 @@ The application supports both directions for Mano Basic Computer's 25 named inst
 - RTL → Assembly: `python rtl_translator.py input.rtl -o output.asm`
 - Assembly → RTL: `python -m mano.translation.asm_to_rtl input.asm -o output.rtl`
 
-Reverse conversion is canonical: it accepts named instructions, hexadecimal addresses (000–FFF) or symbolic operands such as X and LOOP, and optional indirect suffix `I`. It rejects labels, ORG/END, data directives, malformed operands and unsupported syntax rather than silently dropping information. The reverse output is checked by running it through the forward translator before it is returned. Both CLI directions preserve an existing output file on invalid input and reject using the same path for input and output.
+Reverse conversion is canonical: it accepts named instructions, hexadecimal addresses (000–FFF) or symbolic operands such as X and LOOP, and optional indirect suffix `I`. It rejects label definitions, ORG/END, data directives, malformed operands and unsupported syntax rather than silently dropping information. The reverse output is checked by running it through the forward translator before it is returned. Both CLI directions preserve an existing output file on invalid input and reject using the same path for input and output.
 
 The test suite checks all 25 mnemonics, direct and indirect forms for all seven memory-reference instructions, address boundaries 000/001/ABC/FFF, mixed multi-instruction programs, comments, malformed input, and forward → reverse → forward equivalence. This proves round-trip correctness for the documented canonical subset, not arbitrary assembly dialects or arbitrary hardware microcode.
 
