@@ -1,3 +1,7 @@
+# Latest owner clarification: onboarding, Liquid Glass and early release engineering
+
+Read [GEN2_EXPERIENCE](docs/GEN2_EXPERIENCE.md). First launch must offer language selection and real guided tour with skip/replay, persisted state and Settings language. Keep splash credits readable without relying on slower startup. Original Liquid Glass-inspired visuals are mandatory, with readable content and fallbacks. Reuse compatible actual upstream code with pinned source, license, notices and test; credit adopted code only. Prove Windows offline packaging and legal/security gates on the first Gen 2 desktop slice, not at the end. Current Stable/Beta release lanes remain independent. #189 is a browser prototype, not a final UI or installer.
+
 # Latest owner quality directive — 2026-11-30
 
 Read [quality gates](docs/QUALITY_GATES.md) and [download center](docs/DOWNLOADS.md). The public README must be entirely English; correct academic title is Dr. Siavash Eshaghi, Assistant Professor and faculty member. Four student team members are credited in CONTRIBUTORS.md. Current installed RTL failures are P0 (#182), durable downloads #181, Gen 2 visual/usability quality #183. Do not treat prior CI as a rebuttal to user defects. Keep all four current-generation development/release lanes active and Gen 2 isolated. No new feature flood before correctness and usability gates. Official binary publication requires exact gates; do not bypass #149 or promise non-expiring CI artifacts.

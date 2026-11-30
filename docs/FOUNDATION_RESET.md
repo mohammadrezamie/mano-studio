@@ -8,6 +8,8 @@ A specialized offline, bilingual computer architecture engineering application, 
 
 ## Desktop navigation
 
+[Experience and release-first requirements](GEN2_EXPERIENCE.md) govern first-run setup, Liquid Glass design, actual code adoption and early installer proof. The tour is offered on first launch, fully skippable and replayable.
+
 Use a VS Code-inspired workbench: native-style menu, compact activity bar, context-sensitive explorer, tabbed documents, flexible central work area, optional inspector, bottom results/problems/waveforms panel and status bar. Qt remains the current-generation implementation, not a mandatory next-generation framework. Avoid compulsory learning cards, duplicated controls, giant nested tabs and crowded dashboards. Provide independent Tools, Labs and Learn routes.
 
 | Menu | Content |

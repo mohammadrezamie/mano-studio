@@ -1,5 +1,10 @@
 # Start here — continuation checkpoint
 
+## Latest verified checkpoint
+
+Stable #185 and Beta #186 merged after exact CI: 2,180 / 2,772 full and 359 targeted tests each OS; new 90-day artifacts in DOWNLOADS.md, corrected credits and GUI fault containment. Main #187 merged. #188 download check passed on prior head; reconcile current main and retest before merge. Gen 2 #189 browser prototype with actual MIT wire-path reuse and optional language-first tour is pending interaction/model acceptance. Owner clarified Liquid Glass and early release proof: [GEN2_EXPERIENCE](GEN2_EXPERIENCE.md). Existing public release gates remain open.
+
+
 ## Latest owner priority
 
 Correct title and English README; current installed RTL defects #182, durable downloads #181, premium UX #183. See [quality gates](QUALITY_GATES.md). Existing build evidence remains exact-source review only. Prioritize reproduction and fixed installed builds in parallel with Gen 2.
