@@ -281,7 +281,7 @@ def test_visual_status_and_theme(workspace):
     assert workspace.output_state.text()=="1 instruction"
     workspace.editor.setPlainText("AR ← PC")
     workspace.run_translation()
-    assert workspace.output_state.property("state")=="error"
+    assert workspace.output_state.property("state")=="warning"
     for theme in ("light","night","dark"):
         workspace.themes.setCurrentIndex(workspace.themes.findData(theme))
         assert workspace.editor.highlighter.theme==theme
@@ -1200,7 +1200,7 @@ def test_procedural_brand_feedback(workspace,app):
     assert mark.animation.state()==QAbstractAnimation.State.Stopped
     workspace.editor.setPlainText("AR ← PC")
     workspace.run_translation()
-    assert mark.state=="error"
+    assert mark.state=="warning"
     prefs.change("glass_enabled",False)
     assert not mark.glass and not mark.grab().isNull()
     prefs.change("reduced_motion",False)
@@ -1692,3 +1692,34 @@ def test_exercise_file_actions(workspace,language,tmp_path,monkeypatch):
         assert view.exercise()==exercise
         assert lab.document is circuit
     lab.close()
+
+
+def test_timed_microoperations_and_semantic_warning_state(workspace):
+    timed = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: DR ← M[AR]
+T4: AC ← AC + DR
+T5: M[AR] ← AC
+T6: SC ← 0
+"""
+    workspace.editor.setPlainText(timed)
+    workspace.run_translation()
+    assert workspace.output.toPlainText() == "ADD X\nSTA X"
+    assert workspace.export_button.isEnabled()
+
+    non_equivalent = """AC ← 0
+DR ← AC
+AC ← AC + DR
+AC ← AC AND DR
+PC ← PC + 1
+AR ← IR(0-11)
+E ← AC(15)
+"""
+    workspace.editor.setPlainText(non_equivalent)
+    workspace.run_translation()
+    assert workspace.result.ok is False
+    assert workspace.output.toPlainText() == ""
+    assert workspace.output_state.property("state") == "warning"
+    assert not workspace.export_button.isEnabled()
+    assert "no exact" in workspace.statusBar().currentMessage().lower()
