@@ -139,7 +139,7 @@ def _translate_instruction_level(text: str) -> TranslationResult:
         # Strip inline comments, then preserve indentation for diagnostics.
         statement = re.split(r"[#;]", raw, maxsplit=1)[0]
         offset = len(statement) - len(statement.lstrip())
-        statement = statement.strip()
+        statement = statement.strip().replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
         if not statement:
             continue
         # Accept Mano's parenthesized bit notation and apostrophe complement.
@@ -213,7 +213,7 @@ _MICRO_LVALUE = re.compile(
 
 def _compact_micro_expression(value: str) -> str:
     """Canonicalize spacing and common textual/symbolic ALU operators."""
-    result = re.sub(r"\s+", "", value.upper()).replace("–", "-").replace("—", "-")
+    result = re.sub(r"\s+", "", value.replace("′", "'").translate(_SUBSCRIPT_TRANSLATION).upper()).replace("–", "-").replace("—", "-")
     for old, new in (
         ("'", "NOT"),
         ("∧", "AND"), ("&", "AND"),
@@ -227,6 +227,7 @@ def _compact_micro_expression(value: str) -> str:
 
 def _valid_micro_rhs(value: str) -> bool:
     """Accept only the small, safe RTL expression alphabet; never eval input."""
+    value = value.replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
     words = re.findall(r"[A-Z_]+", value.upper(), re.ASCII)
     compact = re.sub(r"\s+", "", value.upper())
     if not compact or not re.fullmatch(r"[A-Z0-9_()+\-\[\]:*/&|^~¬∧∨'–—]+", compact, re.ASCII):
@@ -313,7 +314,7 @@ def _translate_microoperation_program(text: str, line_offset: int = 0) -> Transl
         diagnostics.append(Diagnostic(line, 1, code, message))
 
     for line_number, raw in enumerate(text.splitlines(), line_offset + 1):
-        statement = re.split(r"[#;]", raw, maxsplit=1)[0].strip()
+        statement = re.split(r"[#;]", raw, maxsplit=1)[0].strip().replace("′", "'").translate(_SUBSCRIPT_TRANSLATION)
         if not statement:
             continue
         timing = None
