@@ -895,6 +895,16 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
 
     fetch_context = _is_fetch_context(block)
     register_fetch_context = _is_register_fetch_context(block)
+    # Partial fetch/decode fragments must not be promoted to standalone opcodes.
+    fetch_markers = {
+        ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
+        ("AR", "IR[0:11]"), ("I", "IR[15]"),
+        ("D0...D7", "DECODE IR[12:14]"),
+    }
+    has_fetch_fragment = (
+        any((item.lhs, item.rhs) in fetch_markers for item in block.operations)
+        or bool(block.decoders)
+    )
     address = _block_operand(block)
     indirect = _has_indirect_pointer(block) or any(
         item.lhs == "DR" and (_memory_operand(item.rhs) or (None, False))[1]
@@ -1253,10 +1263,18 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 ))
             for index, operation in enumerate(operations):
                 if index not in handled:
-                    if operation.lhs == "DR" and operation.rhs == "M[AR]" and not fetch_context:
+                    if (
+                        operation.lhs == "DR" and operation.rhs == "M[AR]"
+                        and (not fetch_context or not address_ready)
+                    ):
                         diagnostics.append(Diagnostic(
                             operation.line, 1, "MICROOP_PARTIAL_SEQUENCE",
-                            "DR is read from memory, but the complete fetch/address-resolution context is missing; no Assembly instruction was generated.",
+                            "DR is read through AR, but the complete fetch/decode and effective-address sequence is missing; no Assembly instruction was generated.",
+                        ))
+                    elif has_fetch_fragment and (operation.lhs, operation.rhs) in fetch_markers:
+                        diagnostics.append(Diagnostic(
+                            operation.line, 1, "MICROOP_PARTIAL_SEQUENCE",
+                            "This fetch/decode prefix is incomplete; a complete instruction context is required before generating Assembly.",
                         ))
                     else:
                         diagnostics.append(Diagnostic(
