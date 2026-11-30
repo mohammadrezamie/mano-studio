@@ -990,7 +990,7 @@ def test_conditional_indirect_fetch_requires_instruction_i_bit_load():
 
 
 @pytest.mark.parametrize("condition", ["I = 0", "I = 1"])
-def test_unsupported_guarded_pointer_fetch_condition_is_rejected(condition):
+def test_guarded_pointer_fetch_only_accepts_i_equal_one(condition):
     source = "\n".join([
         "T0: AR ← PC",
         "T1: IR ← M[AR], PC ← PC + 1",
@@ -1020,3 +1020,28 @@ def test_guarded_indirect_pointer_fetch_must_follow_address_and_i_loads():
     assert not result.ok
     with pytest.raises(ValueError):
         _ = result.assembly
+
+
+@pytest.mark.parametrize("mnemonic", ["AND", "ADD", "LDA", "STA", "BUN", "BSA", "ISZ"])
+def test_textbook_conditional_indirect_pointer_fetch_without_timing_labels(mnemonic):
+    source = re.sub(
+        r"^T\d+:\s*", "", _textbook_memory_program(mnemonic, indirect=True),
+        flags=re.MULTILINE,
+    )
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == f"{mnemonic} I X"
+
+
+def test_conditional_indirect_fetch_accepts_parentheses_spacing_and_ascii_arrow():
+    source = "\n".join([
+        "T0 : AR <- PC",
+        "T1 : IR <- M [ AR ] , PC <- PC + 1",
+        "T2 : D0-D7 <- Decode IR ( 12 - 14 ) , AR <- IR ( 0 - 11 ) , I <- IR ( 15 )",
+        "T3 : IF ( I = 1 ) THEN AR <- M [ AR ]",
+        "T4 : DR <- M [ AR ]",
+        "T5 : AC <- DR , SC <- 0",
+    ])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == "LDA I X"
