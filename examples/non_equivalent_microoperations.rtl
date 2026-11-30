@@ -1,0 +1,8 @@
+# Valid datapath microoperations, but not one equivalent Mano ISA instruction.
+AC ← 0
+DR ← AC
+AC ← AC + DR
+AC ← AC AND DR
+PC ← PC + 1
+AR ← IR(0-11)
+E ← AC(15)

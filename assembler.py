@@ -82,16 +82,24 @@ def assemble(text):
     for line, address, op, args in records:
         try:
             if op in MEMORY:
-                if len(args) not in (1, 2) or (len(args) == 2 and args[1] != "I"):
-                    raise ValueError("Expected address or label, optionally followed by I")
-                token = args[0]
+                indirect = False
+                if len(args) == 1:
+                    token = args[0]
+                elif len(args) == 2 and args[0] == "I":
+                    # Canonical Mano listing: mnemonic, I, effective address.
+                    indirect, token = True, args[1]
+                elif len(args) == 2 and args[1] == "I":
+                    # Backward-compatible legacy listing: mnemonic, address, I.
+                    indirect, token = True, args[0]
+                else:
+                    raise ValueError("Expected an address, optionally written as I address or address I")
                 if token in symbols:
                     operand = symbols[token]
                 elif re.fullmatch(r"[0-9A-F]{1,3}", token):
                     operand = int(token, 16)
                 else:
                     raise ValueError("Unknown label or invalid hexadecimal address: " + token)
-                value = (MEMORY[op] << 12) | operand | (0x8000 if len(args) == 2 else 0)
+                value = (MEMORY[op] << 12) | operand | (0x8000 if indirect else 0)
             elif op in FIXED:
                 if args:
                     raise ValueError(op + " takes no operand")

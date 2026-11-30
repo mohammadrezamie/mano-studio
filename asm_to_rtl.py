@@ -45,10 +45,18 @@ def reverse_translate(text):
                 raise ValueError("Only named instructions are supported; labels and directives cannot be reconstructed.")
             memory="{a}" in TEMPLATES[mnemonic]
             if memory:
-                if len(args) not in (1,2) or (len(args)==2 and args[1]!="I"):
-                    raise ValueError("Expected a hexadecimal address and optional I.")
-                rtl=build_rtl(mnemonic,args[0],len(args)==2)
-                expected=mnemonic+" "+args[0].zfill(3)+(" I" if len(args)==2 else "")
+                indirect = False
+                if len(args) == 1:
+                    address = args[0]
+                elif len(args) == 2 and args[0] == "I":
+                    indirect, address = True, args[1]
+                elif len(args) == 2 and args[1] == "I":
+                    # Accept older Mano Studio listings as input.
+                    indirect, address = True, args[0]
+                else:
+                    raise ValueError("Expected a hexadecimal address, optionally written as I address.")
+                rtl=build_rtl(mnemonic,address,indirect)
+                expected=mnemonic+(" I " if indirect else " ")+address.zfill(3)
             else:
                 if args:
                     raise ValueError("This instruction takes no operands.")
