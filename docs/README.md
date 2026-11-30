@@ -6,6 +6,7 @@ Start with the [public README](../README.md). Current map, 30 November 2026.
 |---|---|
 | Users and reviewers | [Quick review](INSTRUCTOR_REVIEW.md), [downloads](DOWNLOADS.md), [RTL converter](../rtl_translator.py), [RTL notation](RTL.md), [translator reference](TRANSLATOR.md) |
 | Quality | [Quality gates](QUALITY_GATES.md), [verified downloads](DOWNLOADS.md) |
+| Experience | [Generation 2 UX, reuse and release-first](GEN2_EXPERIENCE.md) |
 | Product | [Generation 2 architecture](NEXTGEN_ARCHITECTURE.md), [Foundation reset](FOUNDATION_RESET.md), [research](PRODUCT_RESEARCH.md), [course plan](CURRICULUM_PLAN.md), [coverage ledger](CURRICULUM_COVERAGE.md) |
 | Team | [Contributors](../CONTRIBUTORS.md) |
 | Developer | [AGENTS](../AGENTS.md), [checkpoint](CONTINUE.md), [status](STATUS.md), [layout](REPOSITORY_LAYOUT.md), [maintainability](MAINTAINABILITY.md), [docs policy](DOCUMENTATION_POLICY.md) |
