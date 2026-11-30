@@ -1,3 +1,11 @@
+## Classroom RTL backport gate
+
+The **Beta** backport keeps the independent exhaustive address test. Every address and addressing mode is translated and assembled, including verification of the indirect bit and full 12-bit address. Workbench output uses the documented prefix `I`; reverse conversion continues to accept legacy suffix `I`. Audited parser and semantic diagnostics display Persian help with source positions. The lane's full verification workflow now checks both operating systems and builds and exercises a Windows candidate from the exact PR head.  Semantic fixes from the classroom audit reject extra transfers and unsupported pointer depth and preserve same-line instruction order. Empty or comments-only translations cannot export or replace an existing file. Public publication remains gated.
+
+# RTL audit integration candidate — 2026-11-30
+
+Refs #139. Selective standalone RTL engine, fixtures and regression backport from main 081b6c9f; root-module adapters retain legacy indirect input and accept canonical prefix I. Existing product and packaging preserved.
+
 # Forward Beta — native update transport regression fix (2026-11-29)
 
 The exact Beta2 source `59dcaff586c2e459de0b5c0ec3f210b3014a83c9` reused urllib HTTPS even though the source-built Windows package pruned OpenSSL and Python SSL extensions. Offline smoke was green but did not exercise the Update Center. The native WinHTTP implementation from the earlier Beta1 source `6d072e9b4ae9423e1e93d3863f6cdd4a787667e6` is restored for frozen Windows metadata and explicit downloads, with system-directory DLL loading. The existing Beta2 bounded metadata parser, asset type validation, redirect allowlist, cancellation, SHA-256 integrity and no-overwrite behavior remain intact. No automatic installer execution is introduced.

@@ -21,7 +21,7 @@ from ui.theme import PALETTES, SYNTAX, apply_theme
 from ui.icons import icon
 from ui.brand import BrandMark, brand_icon
 from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT, COURSE, INSTITUTION, REFERENCE
-from ui.localization import error_text
+from ui.localization import RTL_DIAGNOSTICS_FA, error_text
 from ui.code_editor import CodeEditor
 from ui.glass import GlassRoot
 from ui.code_keypad import CodeKeypad
@@ -617,9 +617,10 @@ class Workspace(QMainWindow):
         finally:
             self.mapping_active = False
         self.follow_source()
-        self.export_button.setEnabled(self.result.ok)
-        self.copy_button.setEnabled(self.result.ok)
-        self.simulate_button.setEnabled(self.result.ok)
+        has_output = bool(target.strip())
+        self.export_button.setEnabled(has_output)
+        self.copy_button.setEnabled(has_output)
+        self.simulate_button.setEnabled(has_output)
         self.update_output_state()
         self.render_errors()
         self.statusBar().showMessage(self.t("Translation successful" if self.result.ok else "Translation failed"))
@@ -676,6 +677,8 @@ class Workspace(QMainWindow):
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
+            if self.language == "fa":
+                help_text = RTL_DIAGNOSTICS_FA.get(error.code, help_text)
             for column, value in enumerate((error.line, error.column, error.code, help_text)):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))
@@ -946,7 +949,9 @@ class Workspace(QMainWindow):
             self.statusBar().showMessage(self.t("Output copied"))
 
     def export_file(self):
-        if self.result is None or not self.result.ok or self.translated_source != self.editor.toPlainText():
+        output = self.output.toPlainText()
+        if (self.result is None or not self.result.ok
+                or self.translated_source != self.editor.toPlainText() or not output.strip()):
             QMessageBox.warning(self, self.t("No valid output"), self.t("Translate the input successfully before exporting."))
             return
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
@@ -964,8 +969,7 @@ class Workspace(QMainWindow):
                 or (path.exists() and self.path.exists() and path.samefile(self.path))
             ):
                 raise OSError(self.t("Input and output must be different files"))
-            output=self.output.toPlainText()
-            save_document(path, output + ("\n" if output else ""))
+            save_document(path, output + "\n")
         except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
