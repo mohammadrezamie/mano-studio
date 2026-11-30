@@ -66,8 +66,8 @@ FA = {
 HELP = {
     "UNSUPPORTED_ASM": ("Only canonical Mano mnemonics with hexadecimal or symbolic operands are supported. Label definitions and data/origin directives cannot be reconstructed.", "فقط دستورهای استاندارد مانو با آدرس هگز یا عملوند نمادین پشتیبانی می‌شوند؛ تعریف برچسب و دستورهای داده/مبدأ قابل بازسازی نیستند."),
     "ADDRESS_RANGE": (
-        "Address must be 1–3 hexadecimal digits (000–FFF) or a symbolic operand such as X or LOOP. Example: AC ← M[FFF] or AC ← M[X].",
-        "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) یا عملوند نمادین مانند X یا LOOP باشد. نمونه: AC ← M[FFF] یا AC ← M[X]."),
+        "Address must be 1–3 hexadecimal digits (000–FFF) or a symbolic operand such as X or LOOP (register names are reserved). Example: AC ← M[FFF] or AC ← M[X].",
+        "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) یا عملوند نمادین مانند X یا LOOP باشد (نام ثبات‌ها رزرو شده‌اند). نمونه: AC ← M[FFF] یا AC ← M[X]."),
     "UNSUPPORTED_RTL": (
         "Syntax is invalid or this transfer has no supported Mano instruction. Try AC ← M[100] or use Builder. Internal transfers such as AR ← PC are not standalone assembly instructions.",
         "نحو نامعتبر است یا این انتقال دستور اسمبلی پشتیبانی‌شده ندارد. از AC ← M[100] یا سازنده بصری استفاده کنید. انتقال داخلی مانند AR ← PC دستور مستقل اسمبلی نیست."),
