@@ -25,7 +25,7 @@ def test_rules(rtl, asm):
     assert result.ok and result.assembly == asm
 
 
-@pytest.mark.parametrize("rtl", ["AR=PC", "A C=0", "AC=M[1 0]", "AC=M[GGG]", "AC=M[1000]", "AC=AC+2", "AC=M[100] junk", "AC=M[-1]"])
+@pytest.mark.parametrize("rtl", ["AR=PC", "A C=0", "AC=M[1 0]", "AC=M[1G]", "AC=M[1000]", "AC=AC+2", "AC=M[100] junk", "AC=M[-1]"])
 def test_rejection(rtl):
     result = translate(rtl)
     assert not result.ok
