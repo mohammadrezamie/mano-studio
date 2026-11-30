@@ -89,7 +89,7 @@ def memory_rules(indirect):
         (r"AC" + ASSIGN + word, "LDA"),
         (r"AC" + ASSIGN + r"AC" + PLUS + word, "ADD"),
         (word + ASSIGN + r"AC", "STA"),
-        (r"AC" + ASSIGN + r"AC\s*(?:∧|&)\s*" + word, "AND"),
+        (r"AC" + ASSIGN + r"AC\s*(?:∧|&|AND)\s*" + word, "AND"),
         (r"PC" + ASSIGN + target, "BUN"),
         (word + ASSIGN + "PC" + COMMA + "PC" + ASSIGN + repeated + PLUS + "1", "BSA"),
         (word + ASSIGN + same_word + PLUS + "1" + COMMA + skip(same_word + r"\s*=\s*0"), "ISZ"),
@@ -273,6 +273,8 @@ def _looks_like_microoperation_program(text: str) -> bool:
         if re.search(r"\bAC\s*(?:←|<-|=)\s*AC\s*(?:AND|∧|&)\s*DR\b", statement, re.IGNORECASE):
             return True
         if re.search(r"\bAC\s*(?:←|<-|=)\s*AC\s*\+\s*DR\b", statement, re.IGNORECASE):
+            return True
+        if "," in statement and len(_split_micro_statements(statement)) > 1:
             return True
     return False
 
