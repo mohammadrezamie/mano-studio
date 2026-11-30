@@ -333,3 +333,31 @@ AC ← DR, SC ← 0
     result = translate(source)
     assert result.ok
     assert result.assembly == "ADD X\nLDA 200"
+
+
+def test_exact_mano_control_labels_subscripts_and_decoder_ellipsis():
+    source = """R′T₀: AR ← PC
+R′T₁: IR ← M[AR], PC ← PC + 1
+R′T₂: D₀, ..., D₇ ← Decode IR(12–14), AR ← IR(0–11), I ← IR(15)
+D₁T₄: DR ← M[AR]
+D₁T₅: AC ← AC + DR, E ← Cout, SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X"
+
+
+@pytest.mark.parametrize("source", [
+    "AC(15) ← E",
+    "AC ← SHR AC",
+    "AC(0-7) ← INPR",
+    "D0, ..., D7 ← Decode IR(12-14)",
+    "AR ← M[AR]",
+    "I ← IR(15)",
+    "E ← Cout",
+])
+def test_untimed_partial_mano_microoperations_are_recognized(source):
+    result = translate(source)
+    assert not result.ok
+    assert result.diagnostics
+    assert all(item.code == "MICROOP_NO_EQUIVALENT" for item in result.diagnostics)
