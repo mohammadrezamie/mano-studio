@@ -636,3 +636,14 @@ def test_two_register_reference_instructions_need_two_microprogram_blocks():
     result = translate(source)
     assert result.ok, result.diagnostics
     assert result.assembly == "CLA\nCLE"
+
+
+def test_instruction_level_comma_does_not_create_two_parallel_opcodes():
+    parallel = translate("AC ← 0, E ← 0")
+    assert not parallel.ok
+    assert parallel.instructions == ()
+    assert any(item.code == "MICROOP_AMBIGUOUS_SEQUENCE" for item in parallel.diagnostics)
+
+    sequential = translate("AC ← 0 ; E ← 0")
+    assert sequential.ok, sequential.diagnostics
+    assert sequential.assembly == "CLA\nCLE"
