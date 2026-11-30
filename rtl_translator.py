@@ -1104,7 +1104,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 if index not in handled:
                     diagnostics.append(Diagnostic(
                         operation.line, 1, "MICROOP_NO_EQUIVALENT",
-                        f"'{operation.source}' is valid microoperation syntax, but no complete Mano instruction equivalent is proven for this transfer.",
+                        f"'{operation.source}' is valid RTL, but has no standalone Mano Basic Computer assembly instruction; no complete Mano instruction equivalent is proven for this transfer.",
                     ))
             for index, condition in enumerate(conditions):
                 if index not in handled_conditions:
@@ -1159,14 +1159,15 @@ def _looks_like_microprogram(text: str) -> bool:
 
         # An IF/THEN PC increment is a named skip instruction unless its
         # condition explicitly depends on an internal DR value.
+        if re.search(r"\bIF\s*\(?\s*DR\s*=", upper):
+            return True
+        non_condition = re.split(r"\bIF\b", upper, maxsplit=1)[0]
         if re.match(r"^IF\b", upper):
-            if re.search(r"\bIF\s*\(?\s*DR\s*=", upper):
-                return True
             continue
 
         if re.search(r"\b(?:AR|DR|IR|TR|SC|I)\s*(?:←|<-|:=|<=|=)", upper):
             return True
-        if re.search(r"\bPC\s*(?:←|<-|:=|<=|=)\s*(?:PC\s*\+\s*1|AR)\b", upper):
+        if re.search(r"\bPC\s*(?:←|<-|:=|<=|=)\s*(?:PC\s*\+\s*1|AR)\b", non_condition):
             return True
         if re.search(r"\bM\s*\[\s*AR\s*\]", upper):
             return True
