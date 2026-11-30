@@ -49,3 +49,39 @@ For all seven memory instructions, use `M[100]` in place of effective address `1
 
 ## Optional reverse import (not the assignment)
 The optional ASM → RTL direction in the shared main editor reconstructs canonical RTL for named instructions and direct/indirect literal hex operands using instruction_catalog; verifies each generated line with the standalone forward translator. Labels, ORG/END/DEC/HEX, arbitrary combined bits and empty input are rejected rather than silently losing address/data information. Comments/formatting are not reconstructed. Choose file opens the input file and converts immediately; Export RTL writes a separate output file. Direct text input and the same guided instruction builder work in either direction. Switching direction requires confirmation for modified input and starts a fresh document. The RTL symbol pad is forward-only. Original ASM is not modified by conversion or export; explicit Save input can update it. No change to rtl_translator.py. Errors preserve existing document; message details currently English. Tests authored, CI pending.
+
+
+## Timed and untimed microoperation input
+
+The forward translator accepts both instruction-level RTL and Mano Basic Computer
+microoperation sequences. A timing label such as \`T0:\`, \`T1:\` or \`T2:\` is optional.
+The same sequence can be written without timing labels. \`←\`, \`<-\` and \`=\` are
+accepted assignment operators; keywords are case-insensitive; spaces around
+registers, brackets, commas and ALU operators are ignored where unambiguous.
+Multiple transfers on one timing step may be separated by commas, for example
+\`IR ← M[AR], PC ← PC + 1\`. Comments and blank lines remain supported.
+
+The sequence recognizer currently lowers complete, unambiguous patterns:
+- Fetch/decode transfers (\`AR ← PC\`, \`IR ← M[AR]\`, \`PC ← PC + 1\`,
+  \`AR ← IR(0-11)\`) are treated as control plumbing, not emitted as opcodes.
+- \`DR ← M[AR]\` followed by \`AC ← AC + DR\` becomes \`ADD X\`.
+- The same memory read followed by \`AC ← AC AND DR\` becomes \`AND X\`.
+- The same memory read followed by \`AC ← DR\` becomes \`LDA X\`.
+- \`M[AR] ← AC\` becomes \`STA X\`; combined with the preceding ADD pattern,
+  the example sequence emits \`ADD X\` then \`STA X\`.
+- Recognized complete BSA and ISZ microoperation patterns emit \`BSA X\` and \`ISZ X\`.
+- \`I ← IR(15)\` / indirect address fetch is preserved as the \`I\` operand suffix.
+
+\`X\` is a symbolic effective-address placeholder when the source only provides
+\`IR(0-11)\` / \`AR\` and contains no literal address. Define \`X\` in the consuming
+assembly program or replace it with a concrete 12-bit hexadecimal address.
+The translator never invents an address.
+
+Important semantic boundary: valid datapath transfers are not automatically
+Basic Computer instructions. For example, \`DR ← AC\`, \`E ← AC(15)\` or an ALU
+operation using a DR value that was not fetched from memory may be valid
+microoperations but have no standalone Mano ISA opcode. The app now parses
+these forms and reports \`MICROOP_NO_EQUIVALENT\` with the exact transfer rather
+than misreporting malformed syntax or generating a guessed assembly program.
+A general-purpose compiler from arbitrary microcode to ISA assembly is not
+possible for sequences that have no equivalent instruction-level behavior.
