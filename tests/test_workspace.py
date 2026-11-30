@@ -158,6 +158,45 @@ def test_file_roundtrip_and_stale_export(workspace, tmp_path, monkeypatch):
     assert warnings and output.read_text(encoding="utf-8") == "LDA 100\nHLT\n"
 
 
+
+
+def test_reverse_workspace_file_import_export_and_forward_roundtrip(workspace, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    assembly = tmp_path / "program.asm"
+    rtl = tmp_path / "program.rtl"
+    assembly.write_text("LDA 000\nADD ABC I\nSTA FFF\nCLA\nHLT\n", encoding="utf-8-sig")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(assembly), ""))
+    workspace.set_direction("reverse")
+    workspace.open_file()
+    workspace.run_translation()
+    expected_rtl = "AC ← M[000]\nAC ← AC + M[M[ABC]]\nM[FFF] ← AC\nAC ← 0\nS ← 0"
+    assert workspace.output.toPlainText() == expected_rtl
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(rtl), ""))
+    workspace.export_file()
+    assert rtl.read_text(encoding="utf-8") == expected_rtl + "\n"
+
+    workspace.set_direction("forward")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(rtl), ""))
+    workspace.open_file()
+    workspace.run_translation()
+    assert workspace.output.toPlainText() == "LDA 000\nADD ABC I\nSTA FFF\nCLA\nHLT"
+
+
+def test_reverse_workspace_does_not_export_invalid_assembly(workspace, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    output = tmp_path / "existing.rtl"
+    output.write_text("keep this file\n", encoding="utf-8")
+    warnings = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(output), ""))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    workspace.set_direction("reverse")
+    workspace.editor.setPlainText("CLA\nLDA 1000\nHLT")
+    workspace.run_translation()
+    workspace.export_file()
+    assert warnings
+    assert output.read_text(encoding="utf-8") == "keep this file\n"
+
+
 def test_core_does_not_request_network(workspace, monkeypatch):
     import socket
     from ui.program_lab import ProgramLab
