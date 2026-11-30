@@ -19,7 +19,7 @@ from ui.strings import FA, HELP, NAMES, EN_NAMES
 from ui.theme import PALETTES, SYNTAX, apply_theme
 from ui.icons import icon
 from ui.brand import BrandMark, brand_icon
-from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE
+from ui.credits import COPYRIGHT, REPOSITORY, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT
 from ui.localization import error_text
 from ui.code_editor import CodeEditor
 from ui.glass import GlassRoot
@@ -822,7 +822,7 @@ class Workspace(QMainWindow):
 
     def about(self):
         fa=self.language=="fa"
-        QMessageBox.about(self, self.t("About")+" — Mano Studio", "\n\n".join((f"Mano Studio · {VERSION}",PURPOSE[fa],THANKS[fa],COPYRIGHT,LICENSE_NOTE[fa],REPOSITORY)))
+        QMessageBox.about(self, self.t("About")+" — Mano Studio", "\n\n".join((f"Mano Studio · {VERSION}",PURPOSE[fa],ACADEMIC_ACKNOWLEDGMENT[fa],COPYRIGHT,LICENSE_NOTE[fa],REPOSITORY)))
 
     def closeEvent(self, event):
         if not self.confirm_discard():
