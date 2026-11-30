@@ -79,3 +79,49 @@ def write_update_report(path):
         "public_release_approved": False,
     }, indent=2) + "\n", encoding="utf-8")
     return 0
+
+
+def write_inventory_report(path):
+    """Offline review of the installed generic build; not a native-TLS-only test."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        raise ValueError("Expected frozen Windows application")
+    from PySide6.QtWidgets import QApplication
+    from installer.verify_installed import digest
+    app = QApplication.instance() or QApplication([sys.argv[0]])
+    root = Path(sys.executable).parent
+    required = (f"python{sys.version_info.major}{sys.version_info.minor}.dll",
+                "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll")
+    tls_names = ("libcrypto-3.dll", "libssl-3.dll", "libcrypto-3-x64.dll", "libssl-3-x64.dll")
+    before = [name for name in tls_names if loaded_path(name)]
+    # An explicit local SSL probe is not a network request or the native update transport.
+    try:
+        import ssl
+        import _ssl
+    except ImportError:
+        ssl_version = None
+        ssl_status = "unavailable"
+    else:
+        ssl.create_default_context()
+        ssl_version = ssl.OPENSSL_VERSION
+        ssl_status = "available"
+        required += (Path(_ssl.__file__).name,)
+    modules = {name: value for name in required + tls_names if (value := loaded_path(name))}
+    private = verify_paths(root, modules, required)
+    if ssl_status == "available" and not (
+        any(name.startswith("libcrypto-") for name in modules)
+        and any(name.startswith("libssl-") for name in modules)
+    ):
+        raise ValueError("Missing loaded SSL binary evidence")
+    report = {
+        "kind": "installed-runtime-inventory",
+        "python": sys.version.split()[0],
+        "ssl_status": ssl_status, "ssl_version": ssl_version,
+        "openssl_loaded_before_explicit_probe": before,
+        "private": {name: {"path": relative, "sha256": digest(root / relative)}
+                    for name, relative in private.items()},
+        "native_update_transport_verified": False,
+        "clean_vm_verified": False,
+        "public_release_approved": False,
+    }
+    Path(path).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return 0
