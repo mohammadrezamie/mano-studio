@@ -709,7 +709,7 @@ def _block_operand(block: ParsedBlock) -> str:
 def _has_indirect_pointer(block: ParsedBlock) -> bool:
     address_load = next((
         item.order for item in block.operations
-        if item.lhs == "AR" and item.rhs in {"IR[0:11]"} | set()
+        if item.lhs == "AR" and item.rhs == "IR[0:11]"
     ), None)
     pointer = next((
         item.order for item in block.operations
@@ -740,7 +740,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
 
     fetch_context = _is_fetch_context(block)
     address = _block_operand(block)
-    indirect = _has_indirect_pointer(block)
+    indirect = _has_indirect_pointer(block) or any(
+        item.lhs == "DR" and (_memory_operand(item.rhs) or (None, False))[1]
+        for item in operations
+    )
     suffix = " I" if indirect else ""
 
     def add(line: int, mnemonic: str, with_operand: bool = False):
@@ -754,35 +757,59 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         only = operations[0]
         direct_candidate = ParsedBlock((only,), (), (), (), block.has_timing)
         direct, direct_errors = _recognize_shorthand(direct_candidate)
-        if direct and not direct_errors:
-            if only.timing is None or only.timing == 3 or (
-                only.lhs not in {"AC", "E", "S", "IEN"} or only.rhs not in {"0", "1", "NOT(AC)", "NOT(E)", "AC+1"}
-            ):
-                return direct, []
+        memory_lvalue = _memory_destination(only.lhs)
+        literal_memory_lvalue = bool(memory_lvalue and memory_lvalue[0] != "AR")
+        literal_memory_rhs = bool(_memory_operand(only.rhs))
+        register_shorthand = (
+            only.lhs in {"AC", "E", "S", "IEN"}
+            and only.rhs in {"0", "1", "NOT(AC)", "NOT(E)", "AC+1"}
+        )
+        direct_branch = only.lhs == "PC" and (
+            _HEX.fullmatch(only.rhs) or bool(_memory_operand(only.rhs))
+        )
+        if direct and not direct_errors and (
+            literal_memory_lvalue or literal_memory_rhs or direct_branch
+            or (register_shorthand and (only.timing is None or only.timing == 3))
+        ):
+            return direct, []
 
     # Find operand reads and arithmetic operations in source order.
     dr_reads = [
         i for i, item in enumerate(operations)
-        if item.lhs == "DR" and item.rhs == "M[AR]"
+        if item.lhs == "DR" and (item.rhs == "M[AR]" or _memory_operand(item.rhs))
     ]
     dr_read = dr_reads[0] if dr_reads else None
 
     for index, operation in enumerate(operations):
         if operation.lhs != "AC" or dr_read is None or dr_read >= index:
             continue
+        # A symbolic AR read requires the fetch/decode address context. A
+        # literal M[address] read is self-contained and can be lowered alone.
+        if operations[dr_read].rhs == "M[AR]" and not fetch_context:
+            continue
         if operation.rhs == "AC+DR":
             add(operation.line, "ADD", True)
-            handled.add(index)
+            handled.update((index, dr_read))
             # E receives the carry output of the same ALU operation.
             for carry_index, carry in enumerate(operations):
                 if carry_index > index and carry.lhs == "E" and carry.rhs == "COUT":
                     handled.add(carry_index)
         elif operation.rhs == "AC AND DR":
             add(operation.line, "AND", True)
-            handled.add(index)
+            handled.update((index, dr_read))
         elif operation.rhs == "DR":
             add(operation.line, "LDA", True)
-            handled.add(index)
+            handled.update((index, dr_read))
+
+    # Store and branch memory-reference instructions need a decoded AR.
+    if fetch_context:
+        for index, operation in enumerate(operations):
+            if operation.lhs == "M[AR]" and operation.rhs == "AC":
+                add(operation.line, "STA", True)
+                handled.add(index)
+            elif operation.lhs == "PC" and operation.rhs == "AR":
+                add(operation.line, "BUN", True)
+                handled.add(index)
 
     # BSA: store the old PC at the old AR, increment AR in that same step,
     # then load the incremented AR into PC in a later step.
@@ -849,9 +876,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     register_context = (
         fetch_context
         or any(item.timing == 3 for _, item in non_control)
+        or any(item.timing == 3 for item in conditions)
         or (
             any(item.lhs == "SC" and item.rhs == "0" for item in operations)
-            and len(non_control) == 1
+            and len(non_control) + len(conditions) == 1
         )
     )
 
@@ -961,6 +989,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
                 ("AR", "IR[0:11]"), ("I", "IR[15]"),
                 ("D0...D7", "DECODE IR[12:14]"), ("SC", "0"),
+                ("AR", "M[AR]"),
             } for item in operations
         ):
             diagnostics.append(Diagnostic(
@@ -1065,9 +1094,11 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
 
 def _translate_instruction_level(text: str) -> TranslationResult:
     parsed = _parse_block(text)
-    if parsed.diagnostics:
-        return TranslationResult((), parsed.diagnostics)
     instructions, diagnostics = _recognize_shorthand(parsed)
+    if parsed.diagnostics:
+        return TranslationResult(
+            tuple(instructions), tuple(parsed.diagnostics) + tuple(diagnostics)
+        )
     if diagnostics:
         return TranslationResult(tuple(instructions), tuple(diagnostics))
     if not instructions and (parsed.operations or parsed.conditions):
