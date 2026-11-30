@@ -19,7 +19,7 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-       (github.head_ref == 'fix/stable-rtl-audit-port' || github.head_ref == 'fix/stable-cli-empty-export-guard'))
+       (github.head_ref == 'fix/stable-rtl-audit-port' || (github.head_ref == 'fix/stable-cli-empty-export-guard' || github.head_ref == 'test/stable-classroom-literal-parity')))
     strategy:
       fail-fast: false
       matrix:
