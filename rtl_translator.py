@@ -834,16 +834,21 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         # literal M[address] read is self-contained and can be lowered alone.
         if operations[dr_read].rhs == "M[AR]" and not fetch_context:
             continue
+        # The memory read must finish before the ALU/load step; same-step
+        # transfers would consume the old DR value under Mano's parallel RTL.
+        if _same_group(operations[dr_read], operation):
+            continue
         if operation.rhs == "AC+DR":
-            add(operation.line, "ADD", True)
-            handled.update((index, dr_read))
-            # E receives the carry output of the same ALU operation.
-            for carry_index, carry in enumerate(operations):
-                if (
-                    carry_index > index and carry.lhs == "E" and carry.rhs == "COUT"
-                    and _same_group(operation, carry)
-                ):
-                    handled.add(carry_index)
+            # Mano ADD updates E with the carry-out in the same microstep.
+            # Without that side effect the sequence is incomplete, not ADD.
+            carry_index = next((
+                i for i, item in enumerate(operations)
+                if item.lhs == "E" and item.rhs == "COUT"
+                and _same_group(operation, item)
+            ), None)
+            if carry_index is not None:
+                add(operation.line, "ADD", True)
+                handled.update((index, dr_read, carry_index))
         elif operation.rhs == "AC AND DR":
             add(operation.line, "AND", True)
             handled.update((index, dr_read))
