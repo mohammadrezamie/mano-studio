@@ -1,28 +1,30 @@
-"""Mano Studio — standalone Mano Basic Computer RTL-to-Assembly compiler.
+"""موتور مستقل تبدیل RTL به زبان اسمبلی کامپیوتر پایهٔ موریس مانو.
 
-Academic core: this file alone runs on Python 3.10+ and the standard library.
-It accepts documented instruction-level RTL shorthand and conservative,
-recognizable Basic Computer microoperation sequences. It is not a compiler for
-arbitrary hardware microcode.
+این ماژول، ورودی متنی RTL را تحلیل می‌کند و در صورت اثبات کامل الگوی یک دستور،
+معادل اسمبلی آن را تولید می‌کند. منطق تبدیل در همین فایل قرار دارد و برای اجرا
+به کتابخانه‌های جانبی یا رابط گرافیکی وابسته نیست؛ Python 3.10 و کتابخانهٔ
+استاندارد پایتون کافی است.
 
-Pipeline:
-  source normalization -> timing/statement tokenization -> parsed RTL IR
-  -> structural and semantic analysis -> Mano opcode recognition
-  -> validated Assembly + source-mapped diagnostics.
+دو شکل ورودی پشتیبانی می‌شود:
+۱) قالب سطح دستور؛ یعنی نوشتار کوتاه‌شده‌ای که مستقیماً یک دستور مانو را توصیف می‌کند.
+۲) ریزبرنامهٔ RTL؛ یعنی انتقال‌های رجیستری و حافظه‌ای همراه با زمان T و پیشوندهای
+   کنترلی Decoder و بیت I/R، با امکان نوشتن عملیات هم‌زمان یا ترتیبی.
 
-The parser never evaluates input and never invents an effective address.
-When the source exposes only IR(0-11), X is used as a documented placeholder.
+مراحل پردازش:
+۱) یکسان‌سازی نمادها و فاصله‌های نوشتاری؛
+۲) جداسازی برچسب‌های زمانی، پیشوندهای کنترلی و انتقال‌ها؛
+۳) ساخت نمایش میانی از ریزعملیات، شرط‌ها و نشانگرهای رمزگشایی؛
+۴) اعتبارسنجی رجیسترها، بازهٔ بیت‌ها، آدرس‌ها و ترتیب زمانی؛
+۵) تطبیق ساختار ورودی با الگوهای معتبر دستورهای کامپیوتر پایهٔ مانو؛
+۶) تولید اسمبلی یا گزارش خطای دقیق همراه با شمارهٔ خط و ستون.
 
-CLI:
-  python rtl_translator.py input.rtl -o output.asm
+ورودی هرگز به‌عنوان کد اجرا نمی‌شود. موتور از روی اطلاعات ناموجود، آدرس مؤثر
+حدس نمی‌زند؛ اگر فقط فیلد IR(0-11) در دسترس باشد، عملوند نامعلوم با X مشخص می‌شود.
+همچنین، هر ریزعملیات معتبر لزوماً یک دستور اسمبلی مستقل نیست؛ تنها توالی کامل
+و قابل اثبات به دستور اسمبلی تبدیل می‌شود.
 
-راهنمای ارائه کلاسی:
-این فایل، هسته مستقل تبدیل RTL به Assembly است و هیچ وابستگی به رابط گرافیکی ندارد.
-ترتیب توضیح آن در کلاس چنین است:
-۱) نرمال‌سازی نمادها و فاصله‌ها؛ ۲) تشخیص پیشوند زمانی و کنترل‌گر D/I؛
-۳) ساخت نمایش میانی از ریزعملیات؛ ۴) اعتبارسنجی رجیسترها و آدرس‌ها؛
-۵) تشخیص الگوی دقیق دستور مانو؛ ۶) تولید Assembly یا گزارش خطای قابل‌ردیابی.
-در تمام مراحل، داده ورودی اجرا نمی‌شود و آدرس نامعلوم با X نمایش داده می‌شود.
+اجرای مستقل از خط فرمان:
+    python rtl_translator.py input.rtl -o output.asm
 """
 from __future__ import annotations
 
@@ -31,19 +33,25 @@ import re
 
 
 # ---------------------------------------------------------------------------
-# Public result records — kept stable for the GUI and the instructor.
+# ساختارهای نتیجه و پیام‌های تشخیصی
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Instruction:
-    # توضیح فارسی: این ساختار یک دستور Assembly و شمارهٔ خط مبدأ آن را نگه می‌دارد.
+    """
+    این ساختار یک دستور اسمبلیِ تولیدشده را همراه با شمارهٔ خطی نگه می‌دارد که دستور از آن
+    در ورودی RTL شناسایی شده است.
+    """
     line: int
     assembly: str
 
 
 @dataclass(frozen=True)
 class Diagnostic:
-    # توضیح فارسی: این ساختار محل خطا، کد خطا و توضیح قابل‌نمایش به کاربر را نگه می‌دارد.
+    """
+    این ساختار یک خطای قابل‌ردیابی را توصیف می‌کند؛ شمارهٔ خط و ستون محل خطا، کد خطا و پیام
+    توضیحی در آن ذخیره می‌شوند.
+    """
     line: int
     column: int
     code: str
@@ -52,26 +60,39 @@ class Diagnostic:
 
 @dataclass(frozen=True)
 class TranslationResult:
-    # توضیح فارسی: این ساختار نتیجهٔ نهایی را نگه می‌دارد؛ تا وقتی خطایی وجود داشته باشد، دسترسی به متن Assembly را مسدود می‌کند.
+    """
+    این ساختار نتیجهٔ نهایی تبدیل را نگه می‌دارد. دستورهای اسمبلی و خطاهای تشخیصی جدا از هم
+    ذخیره می‌شوند تا خروجی فقط در صورت موفقیت کامل در دسترس باشد.
+    """
     instructions: tuple[Instruction, ...]
     diagnostics: tuple[Diagnostic, ...]
 
     @property
     def ok(self) -> bool:
+        """
+        مشخص می‌کند تبدیل بدون خطا انجام شده است یا نه. وجود حتی یک پیام تشخیصی به معنی ناموفق
+        بودن نتیجه است.
+        """
         return not self.diagnostics
 
     @property
     def assembly(self) -> str:
+        """
+        دستورهای شناسایی‌شده را به صورت متن اسمبلی و با قرار دادن هر دستور در یک خط برمی‌گرداند.
+        در صورت وجود خطا، تولید خروجی متوقف می‌شود.
+        """
         if not self.ok:
             raise ValueError("Translation contains errors")
         return "\n".join(item.assembly for item in self.instructions)
 
 
 # ---------------------------------------------------------------------------
-# Language definition and normalization.
+# تعریف زبان ورودی و یکسان‌سازی نمادها
 # ---------------------------------------------------------------------------
 
-# جدول زیر عرض واقعی رجیسترهای کامپیوتر پایهٔ مانو را تعریف می‌کند؛ اعتبارسنجی بر اساس همین عرض انجام می‌شود.
+# جدول زیر عرض واقعی رجیسترهای کامپیوتر پایهٔ مانو را تعریف می‌کند؛ اعتبارسنجی بر اساس همین عرض
+# انجام می‌شود.
+# عرض هر رجیستر بر حسب بیت مشخص شده است؛ اعتبارسنجی شمارهٔ بیت‌ها از همین مقادیر استفاده می‌کند.
 REGISTER_WIDTHS = {
     "AC": 16, "AR": 12, "DR": 16, "IR": 16, "TR": 16,
     "PC": 12, "E": 1, "SC": 4, "I": 1, "S": 1,
@@ -80,7 +101,9 @@ REGISTER_WIDTHS = {
 REGISTER_NAMES = frozenset(REGISTER_WIDTHS)
 ASSIGNMENT_OPERATORS = ("←", "<-", ":=", "<=", "=")
 _SUBSCRIPT_TRANSLATION = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
-# این الگو علاوه بر شمارهٔ T، شناسهٔ Decoder و مکمل I/R را هم استخراج می‌کند؛ هیچ بخش کنترلی دور ریخته نمی‌شود.
+# این الگو علاوه بر شمارهٔ T، شناسهٔ Decoder و مکمل I/R را هم استخراج می‌کند؛ هیچ بخش کنترلی دور
+# ریخته نمی‌شود.
+# الگوی پیشوند، شمارهٔ گام T و اجزای کنترلی D و I/R را جداگانه استخراج می‌کند.
 _TIMING_PREFIX = re.compile(
     r"^(?:(?P<decoder>D\s*[0-7]\s*'?)\s*)?"
     r"(?:(?P<mode>[IR]\s*'?)\s*)?"
@@ -102,8 +125,10 @@ _DECODER_ASSIGNMENT = re.compile(
 
 
 def _normalize_decoder_spelling(value: str) -> str:
-    # توضیح فارسی: این تابع شکل‌های مختلف نوشتن D0 تا D7 را یکسان می‌کند تا علامت‌های سه‌نقطه و خط تیره با دستور واقعی اشتباه نشوند.
-    """Keep the textbook D0, ..., D7 group intact while splitting commas."""
+    """
+    شکل‌های نوشتاری مجموعهٔ خروجی‌های رمزگشای D0 تا D7 را یکسان می‌کند. این کار باعث می‌شود
+    ویرگول‌های داخل نماد D0...D7 به‌اشتباه جداکنندهٔ ریزعملیات تلقی نشوند.
+    """
     value = value.replace("′", "'").replace("–", "-").translate(_SUBSCRIPT_TRANSLATION)
     value = re.sub(
         r"\bD\s*0\s*,\s*(?:\.{2,3}|…)\s*,\s*D\s*7\b",
@@ -114,12 +139,15 @@ def _normalize_decoder_spelling(value: str) -> str:
 
 
 def _normalize_expression(value: str) -> str:
-    # توضیح فارسی: این تابع نمادهای معادل، پرانتزها، بازه‌های بیت و فاصله‌های اضافی را استاندارد می‌کند؛ اما حروف جداگانهٔ نام رجیسترها را به هم نمی‌چسباند.
-    """Normalize harmless layout/symbol aliases without deleting token content."""
+    """
+    نمادهای معادل، فاصله‌ها، زیرنویس‌ها و بازه‌های بیت را به یک نمایش استاندارد تبدیل
+    می‌کند. فاصلهٔ میان حروف شناسه‌ها حفظ می‌شود تا نام‌های نادرستی مانند «A C» به رجیستر
+    «AC» تبدیل نشوند.
+    """
     value = value.replace("′", "'").replace("–", "-").replace("—", "-")
     value = value.translate(_SUBSCRIPT_TRANSLATION).upper().strip()
 
-    # Parenthesized Mano bit ranges and bit indices become a canonical slice.
+    # بازه‌ها و شماره‌های بیت که با پرانتز نوشته شده‌اند، به نمایش استاندارد کروشه تبدیل می‌شوند.
     value = re.sub(
         r"\b([A-Z][A-Z0-9_]*)\s*\(\s*(\d+)\s*-\s*(\d+)\s*\)",
         r"\1[\2:\3]", value,
@@ -129,8 +157,8 @@ def _normalize_expression(value: str) -> str:
         r"\1[\2]", value,
     )
 
-    # Remove whitespace around structural punctuation only. Spaces between
-    # identifiers remain significant, so "A C" never becomes "AC".
+    # فاصله‌های اطراف نشانه‌های ساختاری حذف می‌شوند؛ اما فاصلهٔ میان شناسه‌ها
+    # حفظ می‌شود تا عبارتی مانند «A C» به‌اشتباه به نام رجیستر «AC» تبدیل نشود.
     value = re.sub(r"\s*\[\s*", "[", value)
     value = re.sub(r"\s*\]\s*", "]", value)
     value = re.sub(r"\s*\(\s*", "(", value)
@@ -140,7 +168,7 @@ def _normalize_expression(value: str) -> str:
     value = re.sub(r"\s*-\s*", "-", value)
     value = re.sub(r"\bM\s*\[", "M[", value)
 
-    # Supported logical and complement aliases.
+    # نمادهای معادل عملگر AND و مکمل‌گیری به شکل داخلی یکسان تبدیل می‌شوند.
     value = value.replace("∧", " AND ").replace("&", " AND ")
     value = re.sub(r"\b(AC|E)\s*'", r"NOT(\1)", value)
     value = re.sub(r"[¬~]\s*(AC|E)\b", r"NOT(\1)", value)
@@ -151,14 +179,20 @@ def _normalize_expression(value: str) -> str:
 
 
 def _remove_hash_comment(raw: str) -> str:
-    # توضیح فارسی: این تابع فقط بخش توضیح خط را حذف می‌کند؛ سمی‌کالن حفظ می‌شود چون در دستورهای بدون زمان می‌تواند جداکنندهٔ عملیات ترتیبی باشد.
-    # Both comment styles are ignored; semicolons remain statement separators.
+    """
+    بخش توضیحی انتهای خط را که با # یا // آغاز شده است حذف می‌کند. نقطه‌ویرگول حذف نمی‌شود،
+    چون در ورودی بدون برچسب زمانی برای جدا کردن عملیات ترتیبی کاربرد دارد.
+    """
+    # هر دو شیوهٔ نوشتن توضیح نادیده گرفته می‌شوند؛ نقطه‌ویرگول همچنان جداکنندهٔ دستورهاست.
     raw = raw.split("#", 1)[0]
     return raw.split("//", 1)[0]
 
 
 def _statement_line(raw: str) -> str:
-    # توضیح فارسی: این تابع یک خط خام را برای پردازش آماده می‌کند: کامنت را کنار می‌گذارد و زیرنویس‌ها و علامت پرایم را به شکل قابل‌تحلیل تبدیل می‌کند.
+    """
+    یک خط خام از ورودی را برای تحلیل آماده می‌کند: توضیحات انتهای خط را کنار می‌گذارد و
+    نمادهای نوشتاری را به شکل قابل‌پردازش تبدیل می‌کند.
+    """
     return (
         _remove_hash_comment(raw).replace("′", "'").replace("–", "-")
         .translate(_SUBSCRIPT_TRANSLATION).strip()
@@ -166,24 +200,29 @@ def _statement_line(raw: str) -> str:
 
 
 def _timing_value(prefix: re.Match[str]) -> int | None:
-    # توضیح فارسی: این تابع شمارهٔ T را می‌خواند و محدودیت واقعی شمارندهٔ توالی چهار بیتی مانو، یعنی T0 تا T15، را اعمال می‌کند.
+    """
+    عدد برچسب زمانی را از پیشوند استخراج می‌کند و محدودهٔ شمارندهٔ چهار بیتی مانو، یعنی T0
+    تا T15، را کنترل می‌کند. مقدار خارج از این محدوده معتبر نیست.
+    """
     significant_digits = prefix.group("timing").lstrip("0") or "0"
     if len(significant_digits) > 2:
         return None
     value = int(significant_digits)
-    # Mano's sequence counter SC is four bits wide: T0 through T15 only.
+    # شمارندهٔ توالی SC چهار بیت دارد؛ بنابراین برچسب زمانی معتبر از T0 تا T15 است.
     return value if value <= 15 else None
 
 
 def _looks_like_statement(value: str) -> bool:
-    # توضیح فارسی: این تابع تشخیص می‌دهد یک قطعه واقعاً دستور RTL است یا صرفاً متن توضیحی که اتفاقاً علامت پیکان دارد.
-    """Distinguish a semicolon statement from prose containing an arrow."""
+    """
+    بررسی می‌کند که یک قطعه واقعاً شکل یک دستور انتساب RTL را دارد یا فقط متنی توضیحی است که
+    به‌طور اتفاقی علامت پیکان در آن دیده می‌شود.
+    """
     value = value.strip()
     assignment = _ASSIGNMENT.match(value)
     if assignment:
         lhs = _normalize_expression(assignment.group(1))
-        # Keep unknown-but-well-formed identifiers as statements so the parser
-        # can report them. Reject prose-like LHS text such as "note: SC".
+        # شناسه‌ای که از نظر شکل نوشتاری درست است، حتی اگر ناشناخته باشد، برای گزارش خطای دقیق
+        # به مرحلهٔ تجزیه فرستاده می‌شود؛ اما متن توضیحی مانند «note: SC» دستور محسوب نمی‌شود.
         valid_shape = (
             lhs in {"E:AC", "D0...D7"}
             or _MEMORY_LVALUE.fullmatch(lhs)
@@ -198,8 +237,10 @@ def _looks_like_statement(value: str) -> bool:
 
 
 def _split_statements(value: str) -> list[tuple[str, int]]:
-    # توضیح فارسی: این تابع انتقال‌ها را جدا می‌کند: ویرگول یعنی عملیات هم‌زمان و سمی‌کالن یعنی گروه‌های ترتیبی در ورودی بدون برچسب زمانی.
-    """Return (statement, untimed group); commas are parallel, semicolons sequential."""
+    """
+    یک خط را به ریزعملیات جداگانه تقسیم می‌کند. ویرگول، انتقال‌های هم‌زمان را جدا می‌کند و
+    نقطه‌ویرگول گروه‌های ترتیبی را؛ جداکننده‌های داخل پرانتز و کروشه نادیده گرفته می‌شوند.
+    """
     value = _normalize_decoder_spelling(value)
     parts: list[tuple[str, int]] = []
     start = 0
@@ -245,18 +286,15 @@ def _split_statements(value: str) -> list[tuple[str, int]]:
 
 
 # ---------------------------------------------------------------------------
-# Parsed RTL intermediate representation.
+# ساختارهای نمایش میانی RTL پس از تجزیه
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class ControlQualifier:
-    # توضیح فارسی: این ساختار معنای پیشوند کنترل D و I/R را نگه می‌دارد تا اطلاعات Decoder در مرحلهٔ تحلیل از بین نرود.
-    """Decoded control-function prefix attached to each RTL statement.
-
-    decoder_index is D0..D7; decoder_complement preserves D7' separately.
-    mode is the optional I/R control term and mode_complement preserves I'.
-    control_group is a semantic classification, not a replacement for source
-    spelling: memory, register, io, indirect, or None when unclassified.
+    """
+    اطلاعات پیشوند کنترلی همراه یک ریزعملیات را نگه می‌دارد. شماره و مکمل خروجی رمزگشا، بیت
+    I یا R و گروه معنایی کنترل از هم جدا ذخیره می‌شوند تا هنگام تشخیص دستور، اطلاعات کنترلی
+    از بین نرود.
     """
     decoder_index: int | None = None
     decoder_complement: bool = False
@@ -267,14 +305,16 @@ class ControlQualifier:
 
 
 def _control_qualifier(prefix: re.Match[str] | None) -> ControlQualifier | None:
-    # توضیح فارسی: این تابع پیشوند کنترل را به اطلاعات مستقل Decoder، مکمل Decoder، بیت I یا R و گروه معنایی دستور تبدیل می‌کند.
-    """Convert a timing-prefix match into an explicit Mano control qualifier."""
+    """
+    پیشوند استخراج‌شده از ابتدای ریزعملیات را به اجزای مستقل تبدیل می‌کند: خروجی رمزگشا،
+    علامت مکمل، بیت I یا R و گروه کنترلی مانند حافظه‌ای، رجیستری یا ورودی/خروجی.
+    """
     if prefix is None:
         return None
     # ابتدا متن خام پیشوند جدا می‌شود تا D7 و D7' یا I و I' قابل تفکیک بمانند.
     decoder_text = prefix.group("decoder")
     mode_text = prefix.group("mode")
-    # T4/T5 without a D/I/R term is only a timing label, not a control qualifier.
+    # پیشوندی مانند T4 یا T5 به‌تنهایی فقط زمان را مشخص می‌کند و پیشوند کنترلی محسوب نمی‌شود.
     if not decoder_text and not mode_text:
         return None
     decoder_match = re.fullmatch(r"D\s*([0-7])\s*('?)", decoder_text or "", re.IGNORECASE)
@@ -293,10 +333,10 @@ def _control_qualifier(prefix: re.Match[str] | None) -> ControlQualifier | None:
     elif decoder_index == 7 and decoder_complement and mode == "I" and not mode_complement:
         group = "indirect"
     elif decoder_index is None and mode == "R" and not mode_complement:
-        # Legacy shorthand accepted by earlier Mano Studio versions.
+        # این شکل کوتاه برای سازگاری با فایل‌های ساخته‌شده در نسخه‌های قبلی برنامه پذیرفته می‌شود.
         group = "register"
     elif decoder_index is None and mode == "R" and mode_complement:
-        # R' is the legacy fetch/decode qualifier used by existing RTL files.
+        # نماد R' شکل قدیمی پیشوند کنترل چرخهٔ واکشی و رمزگشایی در برخی فایل‌های RTL است.
         group = "fetch"
     return ControlQualifier(
         decoder_index, decoder_complement, mode, mode_complement, group,
@@ -306,7 +346,10 @@ def _control_qualifier(prefix: re.Match[str] | None) -> ControlQualifier | None:
 
 @dataclass(frozen=True)
 class MicroOperation:
-    # توضیح فارسی: این ساختار یک انتقال منفرد RTL به همراه زمان، ترتیب، گروه هم‌زمان و پیشوند کنترل را نگه می‌دارد.
+    """
+    نمایش میانی یک انتقال RTL است. مقصد و عبارت مبدأ، زمان اجرا، گروه هم‌زمانی، ترتیب ورود
+    در متن و پیشوند کنترلی در این ساختار نگه‌داری می‌شوند.
+    """
     line: int
     timing: int | None
     lhs: str
@@ -321,7 +364,10 @@ class MicroOperation:
 
 @dataclass(frozen=True)
 class ConditionalSkip:
-    # توضیح فارسی: این ساختار شرطی را نگه می‌دارد که در صورت برقرار بودن، PC را افزایش می‌دهد.
+    """
+    یک شرط پرش را نمایش می‌دهد. اگر شرط برقرار باشد، اثر آن افزایش یک‌واحدی شمارندهٔ برنامه،
+    یعنی PC، است.
+    """
     line: int
     timing: int | None
     subject: str
@@ -334,7 +380,10 @@ class ConditionalSkip:
 
 @dataclass(frozen=True)
 class DecodeMarker:
-    # توضیح فارسی: این ساختار عمل Decode مجموعهٔ D0 تا D7 را ثبت می‌کند؛ این عمل با فعال بودن یک خروجی مشخص Decoder فرق دارد.
+    """
+    نشان می‌دهد فیلد opcode دستور از IR رمزگشایی شده است. این نشانگر با فعال شدن یک خروجی
+    مشخص Decoder مانند D2 تفاوت دارد.
+    """
     line: int
     timing: int | None
     source: str
@@ -345,7 +394,10 @@ class DecodeMarker:
 
 @dataclass(frozen=True)
 class ParsedBlock:
-    # توضیح فارسی: این ساختار نمایش میانی یک بلوک شامل انتقال‌ها، شرط‌ها، نشانگرهای Decode و خطاها است.
+    """
+    نمایش میانی یک بلوک RTL پس از تجزیه است و ریزعملیات، شرط‌ها، نشانگرهای رمزگشایی، خطاها و
+    وجود یا نبود برچسب زمانی را در خود نگه می‌دارد.
+    """
     operations: tuple[MicroOperation, ...]
     conditions: tuple[ConditionalSkip, ...]
     decoders: tuple[DecodeMarker, ...]
@@ -354,7 +406,10 @@ class ParsedBlock:
 
 
 def _validate_slices(expression: str, line: int) -> Diagnostic | None:
-    # توضیح فارسی: این تابع بررسی می‌کند شمارهٔ بیت و بازهٔ بیت از عرض واقعی رجیستر بیشتر نباشد.
+    """
+    شمارهٔ بیت‌ها و بازه‌های بیتی استفاده‌شده در عبارت را با عرض واقعی رجیستر مقصد یا مبدأ
+    مقایسه می‌کند. دسترسی خارج از محدوده با خطای مشخص رد می‌شود.
+    """
     for match in re.finditer(r"\b([A-Z]+)\[(\d+)(?::(\d+))?\]", expression):
         register, first, second = match.groups()
         if register not in REGISTER_WIDTHS:
@@ -370,7 +425,10 @@ def _validate_slices(expression: str, line: int) -> Diagnostic | None:
 
 
 def _validate_memory_addresses(expression: str, line: int) -> Diagnostic | None:
-    # توضیح فارسی: این تابع آدرس‌های حافظه را به محدودهٔ ۱۲ بیتی معماری مانو، یعنی 000 تا FFF، محدود می‌کند.
+    """
+    آدرس‌های صریح حافظه را کنترل می‌کند. چون آدرس در کامپیوتر پایهٔ مانو ۱۲ بیتی است، مقدار
+    هگزادسیمال نباید از FFF بزرگ‌تر باشد.
+    """
     for match in re.finditer(r"M\[([0-9A-F]+)\]", expression):
         address = match.group(1)
         if len(address) > 3:
@@ -382,7 +440,10 @@ def _validate_memory_addresses(expression: str, line: int) -> Diagnostic | None:
 
 
 def _validate_rhs(rhs: str, line: int) -> Diagnostic | None:
-    # توضیح فارسی: این تابع سمت راست انتقال را از نظر رجیسترهای مجاز، عملگرها، پرانتزها، بازه‌ها و آدرس حافظه اعتبارسنجی می‌کند.
+    """
+    عبارت سمت راست انتساب را از نظر کامل بودن، نمادهای مجاز، عملگرها، پرانتزها، بازهٔ بیت و
+    ارجاع حافظه بررسی می‌کند. عبارت ناشناخته یا ناقص پیش از مرحلهٔ تشخیص دستور رد می‌شود.
+    """
     if not rhs:
         return Diagnostic(line, 1, "MICROOP_INCOMPLETE_EXPRESSION",
                           "The assignment has no right-hand expression.")
@@ -423,7 +484,10 @@ def _validate_rhs(rhs: str, line: int) -> Diagnostic | None:
 
 
 def _validate_lvalue(lhs: str, line: int) -> Diagnostic | None:
-    # توضیح فارسی: این تابع مطمئن می‌شود مقصد انتساب یک رجیستر معتبر یا محل حافظهٔ مجاز باشد.
+    """
+    مقصد سمت چپ انتساب را بررسی می‌کند تا فقط رجیستر شناخته‌شده، بخش معتبر یک رجیستر یا محل
+    مجاز حافظه قابل نوشتن باشد.
+    """
     if lhs in {"E:AC", "D0...D7"}:
         return None
     if _MEMORY_LVALUE.fullmatch(lhs):
@@ -440,7 +504,10 @@ def _validate_lvalue(lhs: str, line: int) -> Diagnostic | None:
 
 
 def _strip_outer_parentheses(value: str) -> str:
-    # توضیح فارسی: این تابع فقط پرانتزهای کاملاً بیرونی و اضافی شرط را حذف می‌کند و ساختار داخلی عبارت را تغییر نمی‌دهد.
+    """
+    فقط یک جفت پرانتز بیرونی را حذف می‌کند؛ آن هم زمانی که تمام عبارت داخل همان جفت قرار
+    گرفته باشد. پرانتزهای داخلی و ساختار شرط دست‌نخورده می‌مانند.
+    """
     value = value.strip()
     if not (value.startswith("(") and value.endswith(")")):
         return value
@@ -459,7 +526,10 @@ def _parse_condition(
     statement: str, line: int, timing: int | None, group: int, order: int,
     qualifier: ControlQualifier | None = None,
 ) -> tuple[ConditionalSkip | None, Diagnostic | None]:
-    # توضیح فارسی: این تابع شرط IF را تحلیل می‌کند و فقط شرط‌هایی را می‌پذیرد که عمل پرش مانو، یعنی افزایش PC، را ایجاد می‌کنند.
+    """
+    ساختار IF ... THEN را تحلیل می‌کند و شرط را فقط زمانی می‌پذیرد که شاخهٔ آن دقیقاً انتقال
+    PC ← PC + 1 باشد. سپس منبع شرط و مقدار صفر یا یک را ثبت می‌کند.
+    """
     match = re.match(r"^IF\s+(.+?)\s+THEN\s+(.+)$", statement, re.IGNORECASE)
     if not match:
         return None, Diagnostic(
@@ -509,8 +579,10 @@ def _parse_guarded_indirect_fetch(
     statement: str, line: int, timing: int | None, group: int, order: int,
     qualifier: ControlQualifier | None = None,
 ) -> tuple[MicroOperation | None, Diagnostic | None]:
-    # توضیح فارسی: این تابع شکل صریح شرطی واکشی اشاره‌گر را تحلیل می‌کند: اگر I برابر یک بود، AR از حافظهٔ آدرس فعلی خوانده شود.
-    """Parse Mano's conditional T3 pointer fetch: if I=1 then AR <- M[AR]."""
+    """
+    شکل شرطی چرخهٔ آدرس‌دهی غیرمستقیم مانو را تشخیص می‌دهد: اگر I برابر یک باشد، مقدار M[AR]
+    در AR قرار می‌گیرد. این انتقال به‌عنوان یک ریزعملیات شرطی ثبت می‌شود.
+    """
     match = re.match(r"^IF\s+(.+?)\s+THEN\s+(.+)$", statement, re.IGNORECASE)
     if not match:
         return None, None
@@ -534,7 +606,10 @@ def _parse_guarded_indirect_fetch(
 
 
 def _relocate_diagnostic(error: Diagnostic, raw_line: str, part: str, expression: str | None = None) -> Diagnostic:
-    # توضیح فارسی: این تابع محل خطا را از قطعهٔ جداشده به ستون واقعی آن در خط اصلی RTL برمی‌گرداند.
+    """
+    ستون خطا را از قطعهٔ جداشده به موقعیت واقعی آن در خط اصلی ورودی برمی‌گرداند تا پیام خطا
+    دقیقاً به محل نوشتار کاربر اشاره کند.
+    """
     part_offset = raw_line.find(part)
     if part_offset < 0:
         part_offset = len(raw_line) - len(raw_line.lstrip())
@@ -548,7 +623,10 @@ def _relocate_diagnostic(error: Diagnostic, raw_line: str, part: str, expression
 
 
 def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
-    # توضیح فارسی: این تابع خط‌ها را می‌خواند، پیشوند کنترل را نگه می‌دارد، عبارت‌ها را به ریزعملیات تبدیل می‌کند و خطاهای نحوی و تعارض انتساب را ثبت می‌کند.
+    """
+    متن RTL را خط‌به‌خط تجزیه می‌کند، پیشوندهای زمانی و کنترلی را استخراج می‌کند، انتساب‌ها
+    را به ریزعملیات تبدیل می‌کند و خطاهای نحوی یا تعارض در نوشتن رجیسترها را ثبت می‌کند.
+    """
     operations: list[MicroOperation] = []
     conditions: list[ConditionalSkip] = []
     decoders: list[DecodeMarker] = []
@@ -657,8 +735,8 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
                     qualifier=qualifier,
                 ))
 
-    # Multiple labels for distinct transfers at one time are valid. Conflicting
-    # writes to the same destination at the same time are ambiguous.
+    # چند انتقال متفاوت می‌توانند برچسب زمانی یکسان داشته باشند؛ اما نوشتن دو مقدار متفاوت
+    # در یک زمان واحد روی یک مقصد، تعارض محسوب می‌شود و قابل قبول نیست.
     writes: dict[tuple[str, int, str], str] = {}
     for operation in operations:
         group_kind = "T" if operation.timing is not None else "G"
@@ -680,16 +758,22 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
 
 
 # ---------------------------------------------------------------------------
-# Instruction-level shorthand lowering.
+# تبدیل قالب‌های کوتاه‌شدهٔ سطح دستور
 # ---------------------------------------------------------------------------
 
 def _address_text(address: str) -> str:
-    # توضیح فارسی: این تابع شکل متنی آدرس را برای استفاده در عملوند Assembly مرتب می‌کند.
+    """
+    آدرس هگزادسیمال را برای نمایش در عملوند اسمبلی به حروف بزرگ تبدیل می‌کند و در صورت نیاز
+    از سمت چپ با صفر تا سه رقم کامل می‌کند.
+    """
     return address.upper().zfill(3)
 
 
 def _memory_operand(expression: str) -> tuple[str, bool] | None:
-    # توضیح فارسی: این تابع عملوند خواندن از حافظه را تشخیص می‌دهد و مشخص می‌کند آدرس مستقیم است یا غیرمستقیم.
+    """
+    ارجاع حافظه در سمت راست یک عبارت را تشخیص می‌دهد و آدرس آن را همراه با مشخص کردن مستقیم
+    یا غیرمستقیم بودن دسترسی برمی‌گرداند.
+    """
     indirect = _MEMORY_INDIRECT.fullmatch(expression)
     if indirect:
         return indirect.group(1), True
@@ -700,12 +784,18 @@ def _memory_operand(expression: str) -> tuple[str, bool] | None:
 
 
 def _memory_destination(expression: str) -> tuple[str, bool] | None:
-    # توضیح فارسی: این تابع مقصدهای نوشتن در حافظه را از انتساب‌های معمولی رجیستر جدا می‌کند.
+    """
+    ارجاع حافظه در سمت چپ انتساب را به‌عنوان مقصد نوشتن تشخیص می‌دهد و آن را از مقصدهای
+    رجیستری جدا می‌کند.
+    """
     return _memory_operand(expression)
 
 
 def _valid_address(address: str, line: int) -> Diagnostic | None:
-    # توضیح فارسی: این تابع یک آدرس متنی را از نظر قالب و محدودهٔ قابل‌نمایش در معماری بررسی می‌کند.
+    """
+    قالب هگزادسیمال و محدودهٔ ۱۲ بیتی یک آدرس را کنترل می‌کند و در صورت نامعتبر بودن، پیام
+    تشخیصی مناسب می‌سازد.
+    """
     if not _HEX.fullmatch(address):
         return Diagnostic(line, 1, "MICROOP_SYNTAX",
                           f"Expected a hexadecimal address, got '{address}'.")
@@ -716,7 +806,10 @@ def _valid_address(address: str, line: int) -> Diagnostic | None:
 
 
 def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Diagnostic]]:
-    # توضیح فارسی: این تابع الگوهای کامل و کوتاه‌شدهٔ RTL را که مستقیماً معادل یک دستور مانو هستند به نام دستور Assembly تبدیل می‌کند.
+    """
+    الگوهای کامل و کوتاه‌شدهٔ RTL را بررسی می‌کند و فقط در صورت تطبیق با اثرهای لازم یک
+    دستور مشخص کامپیوتر پایهٔ مانو، نام اسمبلی آن را تولید می‌کند.
+    """
     operations = list(block.operations)
     conditions = list(block.conditions)
     ordered_instructions: list[tuple[int, Instruction]] = []
@@ -729,6 +822,11 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
         source_item: MicroOperation | ConditionalSkip, mnemonic: str,
         operand: str | None = None, indirect: bool = False,
     ):
+        """
+        دستور شناسایی‌شده را با شمارهٔ خط مبدأ به فهرست خروجی اضافه می‌کند. اگر دستور عملوند
+        حافظه‌ای داشته باشد، آدرس و نوع آدرس‌دهی مستقیم یا غیرمستقیم نیز به متن اسمبلی افزوده
+        می‌شود.
+        """
         address_text = _address_text(operand) if operand is not None else None
         text = mnemonic if operand is None else (
             f"{mnemonic} I {address_text}" if indirect
@@ -740,8 +838,8 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
         else:
             instruction_groups.append(("G", source_item.group))
 
-    # BSA is a paired store/branch template. The return address is stored at
-    # the old effective address before the branch target is advanced.
+    # دستور BSA یک الگوی ترکیبی ذخیره و پرش دارد: آدرس بازگشت در محل آدرس مؤثر ذخیره می‌شود
+    # و سپس آدرس مقصد برای ورود به زیرروال یک واحد افزایش می‌یابد.
     for index, operation in enumerate(operations):
         destination = _memory_destination(operation.lhs)
         if not destination or operation.rhs != "PC":
@@ -757,7 +855,7 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
             add(operation, "BSA", address, indirect)
             handled.update((index, branch_index))
 
-    # ISZ tests the incremented memory word, not the original value.
+    # در دستور ISZ، شرط صفر بودن پس از افزایش و نوشتن دوبارهٔ کلمهٔ حافظه بررسی می‌شود، نه پیش از آن.
     for index, operation in enumerate(operations):
         destination = _memory_destination(operation.lhs)
         if not destination or not operation.rhs.endswith("+1"):
@@ -776,7 +874,7 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
             handled.add(index)
             handled_conditions.add(condition_index)
 
-    # Input and output are two-transfer instructions with flag side effects.
+    # دستورهای ورودی و خروجی علاوه بر انتقال داده، پرچم آماده‌بودن دستگاه را نیز تغییر می‌دهند.
     for index, operation in enumerate(operations):
         if operation.lhs in {"AC[0:7]", "AC[7:0]"} and operation.rhs == "INPR":
             flag_index = next((
@@ -797,13 +895,13 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
                 add(operation, "OUT")
                 handled.update((index, flag_index))
 
-    # A direct 17-bit rotate shorthand is also a single named instruction.
+    # نمایش فشردهٔ چرخش ۱۷ بیتی AC و E نیز در صورت کامل بودن، یک دستور مستقل محسوب می‌شود.
     for index, operation in enumerate(operations):
         if operation.lhs == "E:AC" and operation.rhs in {"CIR(E:AC)", "CIL(E:AC)"}:
             add(operation, operation.rhs.split("(", 1)[0])
             handled.add(index)
 
-    # Ordinary one-transfer instruction templates.
+    # الگوهای ساده‌ای که با یک انتقال کامل قابل شناسایی هستند.
     for index, operation in enumerate(operations):
         if index in handled:
             continue
@@ -847,7 +945,8 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
         elif lhs == "PC":
             memory = _MEMORY_DIRECT.fullmatch(rhs)
             if memory:
-                # PC ← M[address] reads the branch target from memory: indirect BUN.
+                # در PC ← M[address]، مقصد پرش از محتوای حافظه خوانده می‌شود؛ بنابراین دستور BUN
+                # غیرمستقیم است.
                 add(operation, "BUN", memory.group(1), True)
             elif _MEMORY_INDIRECT.fullmatch(rhs):
                 diagnostics.append(Diagnostic(
@@ -875,7 +974,7 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
                 else:
                     add(operation, "STA", address, indirect)
             elif lhs == "SC" and rhs == "0":
-                # SC is a microprogram control register, not an ISA opcode.
+                # رجیستر SC بخشی از کنترل ریزبرنامه است و به‌تنهایی معادل یک دستور مجموعه‌دستورها نیست.
                 handled.add(index)
             else:
                 diagnostics.append(Diagnostic(
@@ -900,8 +999,8 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
                 f"Condition '{condition.source}' is not a standalone Mano skip instruction.",
             ))
 
-    # A comma/time group is parallel, not a list of independent instructions.
-    # If multiple opcodes were inferred from the same group, the RTL is ambiguous.
+    # انتقال‌هایی که با ویرگول یا برچسب زمانی یکسان مشخص شده‌اند، هم‌زمان اجرا می‌شوند
+    # و نمی‌توان آن‌ها را چند دستور مستقل فرض کرد؛ چنین برداشتی ورودی مبهم ایجاد می‌کند.
     instructions = [instruction for _, instruction in sorted(ordered_instructions, key=lambda item: item[0])]
     if len(instructions) > 1 and len(set(instruction_groups)) < len(instruction_groups):
         first_line = min(item.line for item in instructions)
@@ -915,11 +1014,13 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
 
 
 # ---------------------------------------------------------------------------
-# Timed/untimed microoperation semantic analysis.
+# تحلیل معنایی ریزعملیات زمان‌دار و بدون زمان
 # ---------------------------------------------------------------------------
 
 def _first_operation(block: ParsedBlock, lhs: str, rhs: str) -> MicroOperation | None:
-    # توضیح فارسی: این تابع اولین ریزعملیات با مبدأ و مقصد مشخص را در بلوک پیدا می‌کند.
+    """
+    اولین ریزعملیاتی را پیدا می‌کند که مقصد و عبارت مبدأ آن با مقادیر درخواستی برابر باشند.
+    """
     return next(
         (item for item in block.operations if item.lhs == lhs and item.rhs == rhs),
         None,
@@ -927,8 +1028,11 @@ def _first_operation(block: ParsedBlock, lhs: str, rhs: str) -> MicroOperation |
 
 
 def _is_fetch_context(block: ParsedBlock) -> bool:
-    # توضیح فارسی: این تابع ترتیب چرخهٔ واکشی و رمزگشایی T0 تا T2 را بررسی می‌کند تا انتقال‌های حافظه‌ای بدون زمینهٔ آدرس تفسیر نشوند.
-    """Recognize a correctly ordered Mano fetch/address-decode prefix."""
+    """
+    ترتیب چرخهٔ واکشی و رمزگشایی دستور را بررسی می‌کند: انتقال PC به AR، خواندن حافظه در IR،
+    افزایش PC و بارگذاری فیلد آدرس. بدون این زمینه، انتقال‌های وابسته به AR نباید به‌اشتباه
+    به دستور حافظه‌ای تبدیل شوند.
+    """
     fetch_ar = _first_operation(block, "AR", "PC")
     instruction_read = _first_operation(block, "IR", "M[AR]")
     pc_increment = _first_operation(block, "PC", "PC+1")
@@ -966,8 +1070,10 @@ def _is_fetch_context(block: ParsedBlock) -> bool:
 
 
 def _is_register_fetch_context(block: ParsedBlock) -> bool:
-    # توضیح فارسی: این تابع زمینهٔ واکشی و Decode را برای دستورهای رجیستر و I/O تشخیص می‌دهد؛ این مسیر الزاماً به بارگذاری فیلد آدرس نیاز ندارد.
-    """Recognize ordered fetch and decode without requiring an address-field load."""
+    """
+    زمینهٔ واکشی و رمزگشایی لازم برای دستورهای مرجع رجیستر و ورودی/خروجی را تشخیص می‌دهد.
+    این مسیر برخلاف دستورهای حافظه‌ای به بارگذاری فیلد آدرس در AR نیاز ندارد.
+    """
     fetch_ar = _first_operation(block, "AR", "PC")
     instruction_read = _first_operation(block, "IR", "M[AR]")
     pc_increment = _first_operation(block, "PC", "PC+1")
@@ -986,7 +1092,10 @@ def _is_register_fetch_context(block: ParsedBlock) -> bool:
 
 
 def _block_operand(block: ParsedBlock) -> str:
-    # توضیح فارسی: این تابع عملوند دستور را از آدرس واقعی یا فیلد آدرس IR می‌سازد و اگر آدرس قابل‌استنتاج نباشد X می‌گذارد.
+    """
+    عملوند دستور را از آدرس صریح یا فیلد آدرس دستور استخراج می‌کند. اگر ورودی فقط IR(0-11)
+    را نشان دهد و مقدار واقعی آدرس معلوم نباشد، از X به‌عنوان جای‌نگهدار استفاده می‌شود.
+    """
     for operation in block.operations:
         if operation.lhs == "AR" and operation.rhs == "IR[0:11]":
             return "X"
@@ -1000,7 +1109,10 @@ def _block_operand(block: ParsedBlock) -> str:
 
 
 def _same_group(first, second) -> bool:
-    # توضیح فارسی: این تابع تعیین می‌کند دو انتقال در یک گروه هم‌زمان قرار دارند یا خیر.
+    """
+    مشخص می‌کند دو ریزعملیات در یک گام هم‌زمان قرار دارند یا نه؛ برچسب T برای ورودی زمان‌دار
+    و شمارهٔ گروه برای ورودی بدون زمان مبنا قرار می‌گیرد.
+    """
     if first.timing is not None or second.timing is not None:
         return (
             first.timing is not None
@@ -1011,18 +1123,25 @@ def _same_group(first, second) -> bool:
 
 
 def _step_precedes(first, second) -> bool:
-    # توضیح فارسی: این تابع فقط وقتی درست برمی‌گرداند که انتقال اول در یک گام زمانی مستقل زودتر از انتقال دوم انجام شده باشد.
-    """True only when the first transfer completes in an earlier microstep."""
+    """
+    بررسی می‌کند ریزعملیات اول در یک گام مستقل، پیش از ریزعملیات دوم اجرا شده باشد. دو
+    انتقال هم‌زمان از نظر ترتیب اجرا بر یکدیگر تقدم ندارند.
+    """
     return first.order < second.order and not _same_group(first, second)
 
 
 def _address_field_load(block: ParsedBlock) -> MicroOperation | None:
-    # توضیح فارسی: این تابع انتقال بارگذاری آدرس مؤثر از بیت‌های 0 تا 11 دستور در AR را پیدا می‌کند.
+    """
+    انتقال بارگذاری فیلد آدرس دستور، یعنی AR ← IR(0-11)، را در بلوک پیدا می‌کند.
+    """
     return _first_operation(block, "AR", "IR[0:11]")
 
 
 def _indirect_pointer(block: ParsedBlock) -> MicroOperation | None:
-    # توضیح فارسی: این تابع واکشی اشاره‌گر غیرمستقیم را فقط با انتقال AR از M[AR] و کنترل معتبر آن تشخیص می‌دهد.
+    """
+    چرخهٔ خواندن اشاره‌گر در آدرس‌دهی غیرمستقیم را پیدا می‌کند. انتقال AR ← M[AR] فقط با
+    ترتیب زمانی و شرط یا پیشوند کنترلی معتبر پذیرفته می‌شود.
+    """
     address_load = _address_field_load(block)
     if address_load is None:
         return None
@@ -1044,20 +1163,25 @@ def _indirect_pointer(block: ParsedBlock) -> MicroOperation | None:
                 and i_bit_load is not None
                 and _step_precedes(i_bit_load, item)
             )
-            # Backward-compatible explicit pointer-fetch trace. This legacy
-            # form is accepted only when it carries no decoder qualifier.
+            # برای سازگاری با ورودی‌های قدیمی، شکل صریح چرخهٔ واکشی اشاره‌گر نیز پذیرفته می‌شود؛ این
+            # حالت فقط زمانی معتبر است که پیشوند رمزگشای جداگانه‌ای برای آن نوشته نشده باشد.
             or (item.qualifier is None and item.condition_subject is None)
         )
     ), None)
 
 
 def _has_indirect_pointer(block: ParsedBlock) -> bool:
-    # توضیح فارسی: این تابع نتیجهٔ تشخیص واکشی اشاره‌گر را به یک مقدار درست/نادرست تبدیل می‌کند.
+    """
+    نتیجهٔ تشخیص چرخهٔ خواندن اشاره‌گر را به یک مقدار درست یا نادرست تبدیل می‌کند.
+    """
     return _indirect_pointer(block) is not None
 
 
 def _effective_address_ready(block: ParsedBlock) -> MicroOperation | None:
-    # توضیح فارسی: این تابع مشخص می‌کند آدرس مؤثر آماده است یا باید ابتدا اشاره‌گر غیرمستقیم خوانده شود.
+    """
+    مشخص می‌کند آدرس مؤثر چه زمانی آماده است: در آدرس‌دهی مستقیم پس از بارگذاری فیلد آدرس و
+    در آدرس‌دهی غیرمستقیم پس از خواندن اشاره‌گر.
+    """
     address_load = _address_field_load(block)
     if address_load is None:
         return None
@@ -1065,7 +1189,10 @@ def _effective_address_ready(block: ParsedBlock) -> MicroOperation | None:
 
 
 def _same_microstep(items: list[MicroOperation]) -> bool:
-    # توضیح فارسی: این تابع بررسی می‌کند تمام انتقال‌های داده‌شده در یک گام هم‌زمان مانو قرار دارند.
+    """
+    بررسی می‌کند همهٔ ریزعملیات داده‌شده در یک گام هم‌زمان اجرا شوند؛ این شرط برای
+    انتقال‌هایی که از مقدار قبلی رجیسترها نمونه‌برداری می‌کنند ضروری است.
+    """
     if not items:
         return False
     return all(_same_group(items[0], item) for item in items[1:])
@@ -1080,12 +1207,10 @@ _MEMORY_DECODER_MNEMONICS = {
 def _qualified_memory_fragment(
     block: ParsedBlock,
 ) -> tuple[list[Instruction], list[Diagnostic]] | None:
-    # توضیح فارسی: این تابع ریزبرنامه‌های مستقل D0 تا D6 را با الگوی دقیق T4/T5/T6 تشخیص می‌دهد و به‌هیچ‌وجه از روی یک انتقال منفرد نام دستور را حدس نمی‌زند.
-    """Recognize D0..D6 execution fragments without requiring fetch/decode text.
-
-    The decoder output itself proves the opcode. This path is deliberately
-    strict about T4/T5/T6 transfers and SC termination, and never guesses the
-    instruction from an unqualified datapath operation.
+    """
+    یک قطعهٔ مستقل از ریزبرنامهٔ حافظه‌ای D0 تا D6 را با جدول دقیق ریزعملیات و زمان‌های T4
+    تا T6 تطبیق می‌دهد. خروجی رمزگشا نوع دستور را مشخص می‌کند، اما تولید اسمبلی فقط پس از
+    کامل بودن همهٔ انتقال‌ها و پاک شدن SC انجام می‌شود.
     """
     qualified = [
         item for item in block.operations
@@ -1118,7 +1243,7 @@ def _qualified_memory_fragment(
     decoder = next(iter(decoder_indices))
     mnemonic = _MEMORY_DECODER_MNEMONICS[decoder]
 
-    # این جدول، انتقال‌های مجاز هر خروجی Decoder را مستقیماً از چرخه‌های مانو مشخص می‌کند.
+    # این جدول، انتقال‌های مجاز هر خروجی رمزگشا را مستقیماً از چرخه‌های مانو مشخص می‌کند.
     expected: dict[int, set[tuple[str, str]]] = {
         0: {("DR", "M[AR]"), ("AC", "AC AND DR"), ("SC", "0")},
         1: {("DR", "M[AR]"), ("AC", "AC+DR"), ("E", "COUT"), ("SC", "0")},
@@ -1220,7 +1345,7 @@ def _qualified_memory_fragment(
             f"D{decoder} ({mnemonic}) does not use a conditional skip operation.",
         ))
 
-    # A qualified fragment must terminate the instruction by clearing SC.
+    # هر قطعهٔ دارای پیشوند رمزگشا باید در پایان مرحلهٔ اجرای دستور، SC را صفر کند.
     if not errors:
         terminal_timing = max(required_steps[decoder].values())
         if not any(
@@ -1232,8 +1357,8 @@ def _qualified_memory_fragment(
                 f"D{decoder} ({mnemonic}) must clear SC at the end of T{terminal_timing}.",
             ))
 
-    # Every assignment in this standalone fragment must be part of the
-    # decoder's exact textbook template. This prevents silent extra effects.
+    # در این حالت مستقل، تمام انتساب‌های بلوک باید دقیقاً عضو الگوی شناخته‌شدهٔ همان
+    # خروجی رمزگشا باشند؛ این کنترل از پذیرفته شدن اثر جانبی اضافه جلوگیری می‌کند.
     if not errors:
         for operation in block.operations:
             if (operation.lhs, operation.rhs) not in expected[decoder]:
@@ -1251,8 +1376,10 @@ def _qualified_memory_fragment(
 def _validate_control_qualifiers(
     block: ParsedBlock, instructions: list[Instruction]
 ) -> list[Diagnostic]:
-    # توضیح فارسی: این تابع Decoder و گروه کنترلی را با دستور شناسایی‌شده تطبیق می‌دهد و خطای D اشتباه، گروه I/R اشتباه یا زمان نادرست را رد می‌کند.
-    """Reject a recognized opcode whose D/I control group proves another class."""
+    """
+    پیشوندهای کنترلی را با دستور شناسایی‌شده تطبیق می‌دهد. این بررسی مانع پذیرفته شدن دستور
+    با خروجی رمزگشا اشتباه، گروه I/R ناسازگار یا زمان اجرای نادرست می‌شود.
+    """
     qualified_items = [
         item for item in (*block.operations, *block.conditions)
         if item.qualifier is not None
@@ -1261,7 +1388,7 @@ def _validate_control_qualifiers(
         return []
     mnemonics = {item.assembly.split()[0] for item in instructions}
     errors: list[Diagnostic] = []
-    # در برنامهٔ کامل نیز زمان دقیق هر انتقال باید با جدول کنترل مانو مطابقت داشته باشد.
+    # حتی در برنامهٔ کامل، شمارهٔ گام هر انتقال باید دقیقاً با جدول سیگنال‌های کنترلی مانو سازگار باشد.
     memory_steps = {
         0: {("DR", "M[AR]"): 4, ("AC", "AC AND DR"): 5, ("SC", "0"): 5},
         1: {("DR", "M[AR]"): 4, ("AC", "AC+DR"): 5, ("E", "COUT"): 5, ("SC", "0"): 5},
@@ -1283,8 +1410,8 @@ def _validate_control_qualifiers(
         ))
     active_memory_decoder = next(iter(memory_decoders), None)
 
-    # If a complete fetch context is present, every execution transfer must
-    # carry the same D0-D6 selector; fetch and indirect-cycle controls are separate.
+    # اگر چرخهٔ کامل واکشی در ورودی وجود داشته باشد، هر انتقال مرحلهٔ اجرا باید
+    # همان خروجی D0 تا D6 را داشته باشد؛ کنترل واکشی و چرخهٔ آدرس‌دهی غیرمستقیم جدا هستند.
     if active_memory_decoder is not None:
         terminal_timing = max(memory_steps[active_memory_decoder].values())
         if not any(
@@ -1432,12 +1559,15 @@ def _validate_control_qualifiers(
 
 
 def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[Diagnostic]]:
-    # توضیح فارسی: این تابع ریزعملیات یک بلوک را کنار هم می‌گذارد و فقط وقتی همهٔ اثرهای جانبی لازم ثابت شدند یک دستور Assembly می‌سازد.
+    """
+    ریزعملیات یک بلوک را از نظر ترتیب، هم‌زمانی، اثرهای جانبی و پیشوندهای کنترلی کنار هم
+    می‌گذارد. فقط وقتی الگوی کامل یک دستور مانو اثبات شود، معادل اسمبلی تولید می‌شود.
+    """
     if block.diagnostics:
         return [], list(block.diagnostics)
 
-    # Decoder-qualified execution fragments are self-identifying: D0..D6
-    # determines the memory opcode even when fetch/decode text is omitted.
+    # در قطعهٔ اجرایی دارای پیشوند رمزگشا، خروجی D0 تا D6 نوع دستور حافظه‌ای را
+    # مشخص می‌کند؛ حتی اگر متن چرخهٔ واکشی و رمزگشایی در ورودی نیامده باشد.
     qualified_fragment = _qualified_memory_fragment(block)
     if qualified_fragment is not None:
         return qualified_fragment
@@ -1460,6 +1590,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     address_ready = _effective_address_ready(block)
 
     def add(line: int, mnemonic: str, with_operand: bool = False):
+        """
+        نام دستور و در صورت نیاز عملوند آن را می‌سازد و همراه با شمارهٔ خط مبدأ به فهرست
+        دستورهای خروجی اضافه می‌کند.
+        """
         text = (
             f"{mnemonic} I {address}" if with_operand and indirect
             else f"{mnemonic} {address}" if with_operand
@@ -1467,9 +1601,9 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         )
         instructions.append(Instruction(line, text))
 
-    # A timed instruction-level shorthand remains supported, e.g.
-    # T0: AC ← AC + M[100]. Do not use this escape hatch for isolated
-    # datapath transfers such as DR ← AC or PC ← PC + 1.
+    # قالب کوتاه‌شدهٔ سطح دستور با برچسب زمانی نیز پذیرفته می‌شود؛ برای نمونه:
+    # T0: AC ← AC + M[100]. این مسیر برای انتقال‌های داخلیِ تنها، مانند
+    # DR ← AC یا PC ← PC + 1، به کار نمی‌رود؛ چون چنین انتقالی به‌تنهایی یک دستور کامل نیست.
     if len(operations) == 1 and not conditions and not block.decoders:
         only = operations[0]
         direct_candidate = ParsedBlock((only,), (), (), (), block.has_timing)
@@ -1496,7 +1630,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         ):
             return direct, []
 
-    # Find operand reads and arithmetic operations in source order.
+    # خواندن عملوند از حافظه و عملیات حسابی به ترتیب وقوع در متن بررسی می‌شوند.
     dr_reads = [
         i for i, item in enumerate(operations)
         if item.lhs == "DR" and (item.rhs == "M[AR]" or _memory_operand(item.rhs))
@@ -1506,21 +1640,21 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     for index, operation in enumerate(operations):
         if operation.lhs != "AC" or dr_read is None or dr_read >= index:
             continue
-        # A symbolic AR read requires the fetch/decode address context. A
-        # literal M[address] read is self-contained and can be lowered alone.
+        # خواندن از M[AR] به زمینهٔ کامل واکشی و بارگذاری آدرس نیاز دارد؛ اما
+        # خواندن از آدرس صریح M[address] اطلاعات لازم را در خود دارد و مستقل قابل تبدیل است.
         if operations[dr_read].rhs == "M[AR]":
             if not fetch_context or address_ready is None or not _step_precedes(address_ready, operations[dr_read]):
                 continue
         elif fetch_context or register_fetch_context:
-            # Do not turn a literal read into an unrelated IR-derived operand.
+            # آدرس صریح نباید با فیلد آدرس یک دستور دیگر از IR جایگزین شود.
             continue
-        # The memory read must finish after effective-address resolution and
-        # before the ALU/load step. Parallel transfers consume old register values.
+        # خواندن حافظه باید پس از آماده شدن آدرس مؤثر و پیش از عملیات بارگذاری یا محاسبهٔ
+        # واحد حساب و منطق انجام شود؛ انتقال‌های موازی مقدار قبلی رجیسترها را مصرف می‌کنند.
         if _same_group(operations[dr_read], operation):
             continue
         if operation.rhs == "AC+DR":
-            # Mano ADD updates E with the carry-out in the same microstep.
-            # Without that side effect the sequence is incomplete, not ADD.
+            # در دستور ADD، بیت نقلی خروجی نیز باید در همان گام زمانی در E ذخیره شود.
+            # اگر این اثر جانبی وجود نداشته باشد، توالی برای اثبات دستور ADD کامل نیست.
             carry_index = next((
                 i for i, item in enumerate(operations)
                 if item.lhs == "E" and item.rhs == "COUT"
@@ -1536,7 +1670,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
             add(operation.line, "LDA", True)
             handled.update((index, dr_read))
 
-    # Store and branch memory-reference instructions need a decoded AR.
+    # دستورهای ذخیره و پرش حافظه‌ای برای تعیین عملوند به AR بارگذاری‌شده نیاز دارند.
     if fetch_context and address_ready is not None:
         has_bsa_shape = (
             any(item.lhs == "M[AR]" and item.rhs == "PC" for item in operations)
@@ -1556,8 +1690,8 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 add(operation.line, "BUN", True)
                 handled.add(index)
 
-    # BSA: store the old PC at the old AR, increment AR in that same step,
-    # then load the incremented AR into PC in a later step.
+    # در BSA، مقدار قبلی PC در آدرس قبلی AR ذخیره می‌شود و AR در همان گام افزایش می‌یابد؛
+    # سپس در گام بعدی مقدار افزایش‌یافتهٔ AR به PC منتقل می‌شود.
     store_index = next((
         i for i, item in enumerate(operations)
         if item.lhs == "M[AR]" and item.rhs == "PC"
@@ -1585,7 +1719,8 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
             add(operations[store_index].line, "BSA", True)
             handled.update((store_index, increment_index, branch_index))
 
-    # ISZ: DR must be read, incremented, written back, then tested for zero.
+    # در ISZ، داده ابتدا از حافظه به DR خوانده، افزایش و دوباره در حافظه نوشته می‌شود؛ سپس صفر
+    # بودن آن بررسی می‌شود.
     read_index = next((
         i for i, item in enumerate(operations)
         if item.lhs == "DR" and item.rhs == "M[AR]"
@@ -1615,9 +1750,9 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         handled.update((read_index, increment_index, write_index))
         handled_conditions.add(zero_condition_index)
 
-    # Register-reference and I/O execution is valid at T3, or after a complete
-    # fetch/decode prefix when labels have been omitted. A lone T3 operation is
-    # also a valid partial instruction-level shorthand used in the editor.
+    # مرحلهٔ اجرای دستورهای مرجع رجیستر و ورودی/خروجی در T3 انجام می‌شود؛ در ورودی بدون
+    # برچسب زمانی نیز باید پس از چرخهٔ کامل واکشی و رمزگشایی قرار بگیرد. یک انتقال منفرد T3
+    # هم می‌تواند به‌عنوان قالب کوتاه‌شدهٔ سطح دستور بررسی شود، مشروط بر آن‌که الگویش کامل باشد.
     non_control = [
         (i, item) for i, item in enumerate(operations)
         if (item.lhs, item.rhs) not in {
@@ -1648,6 +1783,11 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     ] + list(block.decoders)
 
     def is_execution_step(item) -> bool:
+        """
+        تشخیص می‌دهد یک ریزعملیات متعلق به مرحلهٔ اجرای دستور است، نه چرخهٔ واکشی یا رمزگشایی.
+        در ورودی زمان‌دار، زمان T3 و در ورودی دارای زمینهٔ واکشی، ترتیب پس از پایان واکشی ملاک
+        است.
+        """
         if item.timing is not None:
             if item.timing != 3:
                 return False
@@ -1668,10 +1808,11 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         or any(is_execution_step(item) for item in conditions)
     )
 
-    # Textbook RTL spells CIR/CIL as three parallel slice transfers:
-    # CIR: AC(0-14) <- AC(1-15), AC(15) <- E, E <- AC(0)
-    # CIL: AC(1-15) <- AC(0-14), AC(0) <- E, E <- AC(15)
-    # All three assignments sample the old AC/E values in the same microstep.
+    # در نوشتار ریزعملیاتی کتاب، دستورهای CIR و CIL با سه انتقال هم‌زمانِ بخش‌های رجیستر نمایش
+    # داده می‌شوند:
+    # CIR: AC(0-14) ← AC(1-15)، AC(15) ← E و E ← AC(0)
+    # CIL: AC(1-15) ← AC(0-14)، AC(0) ← E و E ← AC(15)
+    # هر سه انتقال در یک گام اجرا می‌شوند و مقدارهای قبلی AC و E را نمونه‌برداری می‌کنند.
     if register_context:
         for index, operation in enumerate(operations):
             if not is_execution_step(operation):
@@ -1697,10 +1838,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 handled.add(index)
                 handled.update(i for i, _ in required)
 
-    # Compact SHR/SHL notation is also accepted, but the bit-slice form above
-    # is the canonical textbook representation.
-    # CIR/CIL are simultaneous transfers. The shift and both carry-bit writes
-    # must be one microstep (old AC/E values are sampled together).
+    # نمایش فشردهٔ SHR و SHL نیز پذیرفته می‌شود؛ با این حال شکل مبتنی بر بازهٔ بیت
+    # همان نمایش صریح و مطابق نوشتار کتاب در نظر گرفته می‌شود.
+    # انتقال‌های سازندهٔ CIR و CIL هم‌زمان هستند؛ جابه‌جایی بیت‌ها و هر دو نوشتن مربوط به
+    # بیت نقلی باید در یک گام انجام شوند تا همه از مقدار قبلی AC و E استفاده کنند.
     if register_context:
         for index, operation in enumerate(operations):
             if (
@@ -1748,7 +1889,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 add(operation.line, mnemonic)
                 handled.add(index)
 
-        # INP and OUT require their paired flag clear.
+        # تشخیص INP و OUT به انتقال داده و صفر شدن پرچم متناظر در همان گام نیاز دارد.
         for index, operation in enumerate(operations):
             if index in handled:
                 continue
@@ -1788,8 +1929,8 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 add(condition.line, mnemonic)
                 handled_conditions.add(index)
 
-    # Control plumbing is ignored only as part of a recognizable instruction
-    # block. The I bit alone does not imply indirect addressing.
+    # انتقال‌های کنترلی مانند واکشی و پاک کردن SC فقط وقتی نادیده گرفته می‌شوند که بخشی از
+    # یک دستور کامل و قابل‌شناسایی باشند؛ وجود بیت I به‌تنهایی آدرس‌دهی غیرمستقیم را ثابت نمی‌کند.
     consumed_decoder = None
     if fetch_context or register_fetch_context:
         fetch_pairs = {("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1")}
@@ -1867,7 +2008,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                         f"'{condition.source}' is not part of a complete recognized Mano instruction sequence.",
                     ))
     else:
-        # Do not discard an otherwise valid but unconsumed transfer.
+        # هیچ انتقال معتبرِ باقی‌مانده‌ای نباید بی‌صدا حذف شود؛ انتقال مصرف‌نشده باید گزارش شود.
         for marker in block.decoders:
             if marker is not consumed_decoder:
                 diagnostics.append(Diagnostic(
@@ -1910,12 +2051,14 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
 
 
 # ---------------------------------------------------------------------------
-# Mode detection, block boundaries and public entry point.
+# تشخیص نوع ورودی، مرزبندی بلوک‌ها و درگاه عمومی تبدیل
 # ---------------------------------------------------------------------------
 
 def _looks_like_microprogram(text: str) -> bool:
-    # توضیح فارسی: این تابع تصمیم می‌گیرد ورودی باید با تحلیل ریزعملیات پردازش شود یا با مسیر قالب‌های کوتاه‌شدهٔ RTL.
-    """Distinguish timing/datapath RTL from complete instruction templates."""
+    """
+    نوع ورودی را تشخیص می‌دهد تا مسیر مناسب انتخاب شود: ریزبرنامهٔ دارای ریزعملیات و
+    زمان‌بندی، یا قالب کوتاه‌شدهٔ سطح دستور.
+    """
     for raw in text.splitlines():
         statement = _statement_line(raw)
         if not statement:
@@ -1924,8 +2067,8 @@ def _looks_like_microprogram(text: str) -> bool:
             return True
         upper = statement.upper()
 
-        # An IF/THEN PC increment is a named skip instruction unless its
-        # condition explicitly depends on an internal DR value.
+        # شرط IF که در شاخهٔ خود PC را افزایش می‌دهد معمولاً یک دستور پرش شرطی است؛ مگر آن‌که
+        # شرط به مقدار داخلی DR وابسته باشد که در تحلیل ریزبرنامه بررسی می‌شود.
         if re.search(r"\bIF\s*\(?\s*DR\s*=", upper):
             return True
         non_condition = re.split(r"\bIF\b", upper, maxsplit=1)[0]
@@ -1961,8 +2104,10 @@ def _looks_like_microprogram(text: str) -> bool:
 
 
 def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
-    # توضیح فارسی: این تابع متن را در نقاط پایان SC به بلوک‌های دستور جدا می‌کند و خطوط هم‌زمان با برچسب زمانی یکسان را کنار هم نگه می‌دارد.
-    """End at SC ← 0, but keep following lines with the same explicit T label."""
+    """
+    ورودی را به بلوک‌های مستقل دستور تقسیم می‌کند. پاک شدن SC پایان بلوک را نشان می‌دهد، اما
+    خطوط تکراری با همان زمان و پیشوند کنترلی همچنان در یک گام هم‌زمان نگه داشته می‌شوند.
+    """
     blocks: list[tuple[int, str]] = []
     current: list[str] = []
     start_line = 1
@@ -1983,13 +2128,13 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
         if prefix:
             visible = prefix.group("body").strip()
 
-        # Blank and comment-only lines do not break a pending same-T group.
+        # خط خالی یا خطی که فقط توضیح دارد، گروه انتقال‌های دارای برچسب زمانی یکسان را نمی‌شکند.
         if pending_end_timing is not None and not visible:
             current.append(raw)
             continue
 
-        # An explicit repeated T label denotes the same parallel microstep,
-        # even when SC ← 0 appeared earlier on another physical source line.
+        # تکرار صریح یک برچسب T به معنی ادامهٔ همان گام هم‌زمان است؛
+        # حتی اگر انتقال SC ← 0 در خط فیزیکی قبلی نوشته شده باشد.
         if pending_end_timing is not None and (
             timing != pending_end_timing
             or qualifier_signature != pending_end_qualifier
@@ -2030,7 +2175,10 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
 
 
 def _translate_instruction_level(text: str) -> TranslationResult:
-    # توضیح فارسی: این تابع مسیر تبدیل قالب‌های سطح دستور را اجرا می‌کند و در صورت ناقص بودن ورودی، تشخیص مشخص برمی‌گرداند.
+    """
+    مسیر تبدیل قالب‌های سطح دستور را اجرا می‌کند؛ ابتدا ورودی را تجزیه می‌کند، سپس الگوهای
+    شناخته‌شده را به اسمبلی تبدیل می‌کند و خطاها را بدون تولید خروجی ناقص برمی‌گرداند.
+    """
     parsed = _parse_block(text)
     instructions, diagnostics = _recognize_shorthand(parsed)
     if parsed.diagnostics:
@@ -2049,9 +2197,10 @@ def _translate_instruction_level(text: str) -> TranslationResult:
 
 
 def translate(text: str) -> TranslationResult:
-    # تنها API عمومی موتور است؛ رابط دسکتاپ و رابط محلی وب باید همین تابع را صدا بزنند.
-    # توضیح فارسی: این تابع درگاه عمومی موتور است: BOM را حذف می‌کند، نوع ورودی را بررسی می‌کند، مسیر تحلیل را انتخاب می‌کند و نتیجهٔ نهایی را می‌سازد.
-    """Compile instruction-level RTL or conservative timed/untimed microprograms."""
+    """
+    درگاه عمومی موتور تبدیل است. نوع ورودی را کنترل می‌کند، علامت BOM را حذف می‌کند، مسیر
+    تحلیل مناسب را انتخاب می‌کند و نتیجهٔ نهایی شامل دستورها یا خطاها را برمی‌گرداند.
+    """
     if not isinstance(text, str):
         return TranslationResult((), (Diagnostic(
             1, 1, "INPUT_TYPE", "RTL input must be a text string.",
@@ -2076,13 +2225,15 @@ def translate(text: str) -> TranslationResult:
 
 
 # ---------------------------------------------------------------------------
-# Standalone file interface — no GUI, simulator or project imports.
+# رابط مستقل خط فرمان؛ بدون وابستگی به رابط گرافیکی یا شبیه‌ساز
 # ---------------------------------------------------------------------------
 
 def main() -> int:
-    # CLI فقط پوستهٔ فایل است؛ منطق تبدیل در translate باقی می‌ماند.
-    # توضیح فارسی: این تابع رابط خط فرمان است؛ فایل RTL را می‌خواند، خطاها را با شمارهٔ خط چاپ می‌کند و فقط در صورت موفقیت کامل فایل Assembly می‌نویسد.
-    """CLI: python rtl_translator.py input.rtl -o output.asm."""
+    """
+    رابط خط فرمان فایل مستقل است. فایل RTL را می‌خواند، تابع عمومی تبدیل را اجرا می‌کند،
+    خطاها را با شمارهٔ خط و ستون نمایش می‌دهد و فقط پس از موفقیت کامل فایل اسمبلی را
+    می‌نویسد.
+    """
     import argparse
     from pathlib import Path
     import sys
