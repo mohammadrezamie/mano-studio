@@ -1,5 +1,13 @@
 # Start here — continuation checkpoint
 
+## Current checkpoint — 30 November 2026 (instructor review and foundation reset)
+
+- Public repository confirmed. Current academic entry: [instructor review](INSTRUCTOR_REVIEW.md) and [verified downloads](DOWNLOADS.md).
+- Stable #170 merged at `c16965efbf907f9f66f98f5ba2b7081549a5dc57`; [run 46408926554](https://github.com/mohammadrezamie/mano-studio/actions/runs/46408926554), 2,177 full and 359 targeted tests per OS; Windows candidate succeeded. Beta #168 merged at `25248d4a619e08e492e7d268a545d86dc839b15c`; [run 46408983401](https://github.com/mohammadrezamie/mano-studio/actions/runs/46408983401), 2,769 full and 359 targeted tests per OS; Windows candidate succeeded. Both contain the same Persian-commented academic converter as Main. Main last verified full regression: 1,717 per OS.
+- Owner shared the repository with the instructor and rejected the current UI foundation. Adopt [foundation reset](FOUNDATION_RESET.md), [course plan](CURRICULUM_PLAN.md) and [research](PRODUCT_RESEARCH.md). Track #171–#176. Next implementation: route/model inventory and menu-first shell vertical slice (#172), then visual quality gate (#173). No redesign code is claimed complete.
+- Public release drafts remain unpromoted. #149, signing and independent native Windows acceptance remain unresolved. Maintain Stable and Beta development/release lanes independently.
+- Earlier download links and counts below are historical, not current package instructions.
+
 ## Current verified checkpoint — 30 November 2026, post-merge builds
 
 | Track | Verified revision | Full tests per OS | Windows candidate |

@@ -1,4 +1,7 @@
 # References and research leads
+
+Current comparative research and adoption decisions: [PRODUCT_RESEARCH.md](PRODUCT_RESEARCH.md). Earlier references below remain historical research leads.
+
 Primary: M. Morris Mano, Computer System Architecture, 3rd edition, Prentice Hall, 1993; chapters 4 Register Transfer and Microoperations, 5 Basic Computer Organization and Design, 6 Programming the Basic Computer. Exact instructor edition and input grammar pending.
 Previously discussed comparison leads (not independently reverified in this handoff; inspect existence, license and functionality before reuse):
 - https://github.com/TomerAberbach/mano-simulator — assembler/simulator
