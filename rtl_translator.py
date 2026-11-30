@@ -187,11 +187,11 @@ class MicroOperation:
 
 _MICRO_REGISTERS = {
     "AC", "AR", "DR", "IR", "TR", "PC", "E", "SC", "I", "S",
-    "IEN", "FGI", "FGO", "INPR", "OUTR", "M", "CIR", "CIL",
+    "IEN", "FGI", "FGO", "INPR", "OUTR", "M", "CIR", "CIL", "COUT", "DECODE", "D",
     "AND", "OR", "XOR", "NOT", "SHL", "SHR", "X",
 }
 _MICRO_LVALUE = re.compile(
-    r"(?:E:AC|"
+    r"(?:E:AC|D0\.{2,3}D7|"
     r"(?:AC|AR|DR|IR|TR|PC|E|SC|I|S|IEN|FGI|FGO|INPR|OUTR)"
     r"(?:\(\d+(?:-\d+)?\)|\[\d+(?::\d+)?\])?|"
     r"M\[(?:AR|(?:0X)?[0-9A-F]+)\])",
@@ -439,6 +439,19 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
     }
     for index, op in enumerate(operations):
         if index in handled:
+            continue
+        if op.lhs == "SC" and op.rhs == "0":
+            handled.add(index)
+            continue
+        if op.lhs == "E" and op.rhs == "COUT" and any(
+            prior.lhs == "AC" and prior.rhs == "AC+DR"
+            and latest_dr_source(i) == "M[AR]"
+            for i, prior in enumerate(operations) if i < index
+        ):
+            handled.add(index)
+            continue
+        if op.lhs == "D0...D7" and op.rhs == "DECODEIR(12-14)" and has_fetch:
+            handled.add(index)
             continue
         if (op.lhs, op.rhs) in fetch_ops and has_fetch:
             handled.add(index)
