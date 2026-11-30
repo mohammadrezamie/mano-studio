@@ -739,3 +739,11 @@ def test_circular_shift_transfers_must_be_one_parallel_group(source):
     result = translate(source)
     assert not result.ok
     assert result.instructions == ()
+
+
+def test_documented_add_store_examples_use_separate_instruction_blocks():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("add_store_timed.rtl", "add_store_untimed.rtl"):
+        result = translate((root / "examples" / name).read_text(encoding="utf-8"))
+        assert result.ok, (name, result.diagnostics)
+        assert result.assembly == "ADD X\nSTA X"
