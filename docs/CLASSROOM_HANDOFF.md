@@ -1,5 +1,21 @@
 # Classroom presentation handoff — 30 November 2026
 
+## Latest internal classroom downloads — 30 November 2026
+
+| Candidate | Setup artifact ZIP | Portable artifact ZIP |
+|---|---|---|
+| Stable 1.0.1 (merged-source build) | [15373081573](https://github.com/mohammadrezamie/mano-studio/actions/runs/46406607660/artifacts/15373081573) | [15373780811](https://github.com/mohammadrezamie/mano-studio/actions/runs/46406607660/artifacts/15373780811) |
+| Beta 1.1.0-beta.2 (verified #163 PR source) | [15373180661](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405609704/artifacts/15373180661) | [15373035683](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405609704/artifacts/15373035683) |
+
+Outer artifact ZIP SHA-256:
+- Stable Setup: `0cfbec1b11386b1fcc82deabd3d90ff73e48fd5693ae0cbfd1a3de04d87d02ab`
+- Stable Portable: `e557c37ea03b9125bfd4edb8ab463f67bffbdaff53ff34e8a5b675e894474a32`
+- Beta Setup: `bfe17de82589ba02cf3218336814d61394aa0c9e59bd79b67adf05292b87e12e`
+- Beta Portable: `e3277c16d3ebf0d1044a99f760dc1ee2ecc00d2444a21e0a9c10ec4a2d6e5d63`
+
+These temporary Windows x64 artifacts are unsigned review candidates, not public releases. Verify inner checksums separately. Earlier links below are historical. Stable exact merged source `46644115788c3d893fdb4a0a3cbf3efa3a4f6682`; Beta verified PR source `da1f0c62b7c10897d01e220fd65aa121bea94fc5`. Both include empty-output protection. Main's independent test expansion is verified but backports #167/#168 are pending. Physical Windows acceptance and #149 remain open.
+
+
 **Current state:** the decoder-qualified Mano RTL engine and diagnostic-parity changes are merged on Main, Stable and Beta. The following exact PR-source candidates passed cross-platform regression and Windows packaging smoke checks. They are unsigned internal CI artifacts, not public releases or independent physical-Windows acceptance.
 
 ## Recommended classroom candidate — Stable 1.0.1, Windows x64

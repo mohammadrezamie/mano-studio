@@ -1,3 +1,15 @@
+## Current verified checkpoint — 30 November 2026, post-merge builds
+
+| Track | Verified revision | Full tests per OS | Windows candidate |
+|---|---|---:|---|
+| Main | PR #166 head `0ba5b3fe7b395cecfa09b842b9116b7dc67cb7e0`, merged `2ac830a83641103aa6e0d80140c9276bd9ca058a` | 1,717 | [Previous development build #162](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477) |
+| Stable 1.0.1 | merged `46644115788c3d893fdb4a0a3cbf3efa3a4f6682` | 2,107 | [Exact merged-source run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46406607660) |
+| Beta 1.1.0-beta.2 | PR #163 head `da1f0c62b7c10897d01e220fd65aa121bea94fc5`, merged `10ab883f1f80dc86245811fddec579b183facfdc` | 2,679 | [Exact PR-source run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405609704) |
+
+Each verified regression includes the 359 targeted RTL cases. Stable and Beta candidate packaging, install, launch smoke and uninstall succeeded on hosted Windows. Current download links and artifact digests are in [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md). The independent literal/invalid-file regression expansion from #166 is in follow-up PRs #167 (Stable) and #168 (Beta); their new tests and builds are not yet verified. #161 is closed as superseded; #127 still has unique UI acceptance work.
+
+Beta #165 remains open: initial green build had a wrong virtualenv PATH, corrected at `b3dfa35f5e65d882a18b61e16b9d9de420190f5a`. [Fresh verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46407506596) must establish the actual build interpreter and installed runtime inventory. Do not treat earlier green results as that evidence. Runtime/Qt issue #149, signing and physical Windows acceptance remain open; no public promotion.
+
 ## 30 November 2026 — CLI export guard and runtime evidence
 
 Main #162 merged at `a67c17cda6ded020230b3c12de717c94443a63f4` after [Tests](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121517) passed 1,647 full and 359 targeted tests per OS and [Windows development packaging](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477) passed. [Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370449873) and [Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370059808) are temporary unsigned development artifacts, not a public release.
