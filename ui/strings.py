@@ -42,7 +42,7 @@ FA = {
     "Source": "سورس مترجم", "Editor": "ویرایشگر", "Symbol pad": "صفحه‌کلید نمادها",
     "Builder": "سازنده بصری", "RTL input": "ورودی RTL", "Assembly output": "خروجی اسمبلی",
     "Diagnostics": "خطاها و راهنما", "Line": "خط", "Column": "ستون", "Code": "کد",
-    "Help": "راهنما", "Ready": "آماده", "Address (HEX)": "آدرس (هگزادسیمال)",
+    "Help": "راهنما", "Ready": "آماده", "Address (HEX)": "آدرس (هگزادسیمال)", "Address / label": "آدرس / برچسب",
     "Indirect": "غیرمستقیم", "Insert instruction": "درج دستور",
     "Replace line": "جایگزینی خط", "Delete line": "حذف خط", "Move up": "انتقال به بالا",
     "Move down": "انتقال به پایین", "Space": "فاصله", "Enter": "خط بعد",
@@ -67,6 +67,12 @@ HELP = {
     "ADDRESS_RANGE": (
         "Address must contain 1–3 hexadecimal digits (000–FFF). Example: AC ← M[FFF].",
         "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) داشته باشد. نمونه: AC ← M[FFF]."),
+    "UNSUPPORTED_MICROOP": (
+        "This is an internal register-transfer step, not a standalone Mano Basic Computer instruction. Provide a complete recognized microprogram or an instruction-level RTL statement.",
+        "این عبارت یک ریزعملیات داخلی ثبات‌هاست، نه دستور مستقل اسمبلی مانو. یک توالی کامل و شناخته‌شده یا RTL در سطح دستور وارد کنید."),
+    "UNSUPPORTED_ASM": (
+        "Only canonical Mano mnemonics with hexadecimal or symbolic operands are supported. Label definitions and data/origin directives cannot be reconstructed.",
+        "فقط دستورهای استاندارد مانو با آدرس هگز یا عملوند نمادین پشتیبانی می‌شوند؛ تعریف برچسب و دستورهای داده/مبدأ قابل بازسازی نیستند."),
     "UNSUPPORTED_RTL": (
         "Syntax is invalid or this transfer has no supported Mano instruction. Try AC ← M[100] or use Builder. Internal transfers such as AR ← PC are not standalone assembly instructions.",
         "نحو نامعتبر است یا این انتقال دستور اسمبلی پشتیبانی‌شده ندارد. از AC ← M[100] یا سازنده بصری استفاده کنید. انتقال داخلی مانند AR ← PC دستور مستقل اسمبلی نیست."),
