@@ -1,5 +1,11 @@
 # Start here — continuation checkpoint
 
+## Current product direction — professional public project and Gen 2
+
+Owner decision, 30 November 2026: public-facing documentation addresses ordinary engineering users, not classroom delivery; the course origin is acknowledged only as context. Team attribution is canonical in [CONTRIBUTORS.md](../CONTRIBUTORS.md). Full original Mano curriculum is the goal, with separate Learn, Tools and Labs, real direct-manipulation experiments and a VS Code-inspired workbench.
+
+Python is no longer mandatory for new development. Preserve current Stable/Beta source, standalone Persian-commented converter, verified download artifacts and independent maintenance/release gates. Evaluate a parallel Gen 2 (preferred Rust/Tauri 2/React/TypeScript/Monaco) on its own branch, not by overwriting current production. [Architecture and benchmark contract](NEXTGEN_ARCHITECTURE.md); [#179](https://github.com/mohammadrezamie/mano-studio/issues/179), then #172/#173/#174/#175. Do not claim the new application is implemented before evidence. [DOWNLOADS](DOWNLOADS.md) remains current; historic delivery notes are not the project's public identity. Runtime/Qt/security review #149 and native acceptance still apply.
+
 ## Current checkpoint — 30 November 2026 (instructor review and foundation reset)
 
 - Public repository confirmed. Current academic entry: [instructor review](INSTRUCTOR_REVIEW.md) and [verified downloads](DOWNLOADS.md).

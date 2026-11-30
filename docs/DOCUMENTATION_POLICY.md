@@ -1,5 +1,9 @@
 # Documentation policy — living README
 
+## Public product presentation (current owner decision)
+
+README is the general engineering user's front door, not a classroom handoff. Explain purpose, implemented versus planned capabilities, downloads, reproducible examples, architecture, test evidence, development status, roadmap and team. Academic origin appears in acknowledgments only; keep older classroom records as history. Use exact names from [CONTRIBUTORS](../CONTRIBUTORS.md), without guessing account IDs or copyright ownership. Distinguish current generation and the proposed Gen 2 architecture. The earlier instructor-first and Python-only framing does not govern new product work.
+
 ## Instructor-first current sources
 
 Keep [README](../README.md) concise with current exact artifact links and academic file near the top. [DOWNLOADS.md](DOWNLOADS.md) is the current evidence ledger; [README.md](README.md) is the docs index; [FOUNDATION_RESET.md](FOUNDATION_RESET.md) governs future UX. Refresh README and downloads together after successful exact-head packages. Clearly label sign-in/expiry, unsigned review versus release, historical screenshots and unsupported platforms. Retain evidence and distinguish it from current claims.

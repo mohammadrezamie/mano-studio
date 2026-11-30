@@ -1,5 +1,7 @@
 # Product specification
 
+> **Current product decision:** [Foundation reset](FOUNDATION_RESET.md) and [Generation 2 ADR](NEXTGEN_ARCHITECTURE.md) govern new development. The existing Python/Qt specification below remains a current-generation maintenance contract, not a restriction on future languages or desktop frameworks. Public identity is a professional engineering/learning product with [team credits](../CONTRIBUTORS.md).
+
 > **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
 
 Mano Studio — Build. Translate. Simulate. Learn.
