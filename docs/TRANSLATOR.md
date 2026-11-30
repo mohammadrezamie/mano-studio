@@ -112,3 +112,10 @@ semantics. It is not a universal microcode-to-ISA compiler. Unsupported
 operations and incomplete sequences remain diagnostics; they are never
 silently ignored or replaced with guessed opcodes. The optional Assembly-to-RTL
 path is a separate component and does not broaden the forward RTL grammar.
+
+
+## Canonical Assembly operand convention
+
+Indirect memory-reference instructions are emitted with the indirect marker immediately after the mnemonic: `LDA I 100`, `ADD I 100`, `BUN I 100`. The assembler and reverse translator also accept the historical trailing form (`LDA 100 I`) for backward compatibility, but newly generated Assembly always uses the prefix form.
+
+The semantic recognizer requires each effective-address stage to finish before the next stage consumes it. Fetch address load, indirect pointer dereference, memory read, ALU operation, write-back and branch must not be collapsed into a single microstep when Mano's simultaneous-transfer semantics would read an old register value. ISZ read/increment/write stages and BSA increment/branch stages are explicitly checked.
