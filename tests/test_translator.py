@@ -301,3 +301,35 @@ def test_register_reference_and_io_microoperations(source, expected):
     result = translate(source)
     assert result.ok
     assert result.assembly == expected
+
+
+def test_multiple_timed_microprograms_restart_after_sc_clear():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T4: DR ← M[AR]
+T5: AC ← AC + DR, SC ← 0
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T4: DR ← M[AR]
+T5: AC ← DR, SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X\nLDA X"
+    assert [item.line for item in result.instructions] == [5, 11]
+
+
+def test_multiple_untimed_microprograms_restart_after_sc_clear():
+    source = """AR ← PC
+IR ← M[AR], PC ← PC + 1
+AR ← IR(0-11)
+DR ← M[AR]
+AC ← AC + DR, SC ← 0
+DR ← M[200]
+AC ← DR, SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X\nLDA 200"
