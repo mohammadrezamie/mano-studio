@@ -768,3 +768,12 @@ def test_simple_add_program_example_preserves_instruction_order_and_halt():
     result = translate(source)
     assert result.ok, result.diagnostics
     assert result.assembly.splitlines() == ["LDA 100", "ADD 101", "STA 102", "HLT"]
+
+
+def test_non_equivalent_microoperations_example_never_fabricates_opcodes():
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "examples" / "non_equivalent_microoperations.rtl").read_text(encoding="utf-8")
+    result = translate(source)
+    assert result.instructions == ()
+    assert not result.assembly
+    assert result.diagnostics
