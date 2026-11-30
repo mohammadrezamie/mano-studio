@@ -4,6 +4,11 @@ Source review found two GUI export gaps: direct export calls could write empty o
 
 # Development status — 2026-11-30
 
+## Classroom Windows resources
+
+- The Windows build generates the application and Setup icon from the shared Mano Studio mark at seven Explorer sizes. Both executables carry the exact development version in Windows Details, with a valid four-part numeric version for Windows APIs. The packaging script verifies the resulting version resources.
+- The installed-payload verifier compares every installed file with the exact frozen tree and allows only the expected Inno uninstaller files as extra entries. Seven local verifier tests passed. The local resource, verifier and shared-brand group passed 22 tests. Windows packaging evidence is pending for this change.
+
 ## Latest verified checkpoint — 30 November 2026 (after PR #136)
 
 - Main is at merge commit `946cab8a402201909ec647ddbec8433a262f1245`. PR [#135](https://github.com/mohammadrezamie/mano-studio/pull/135) (comprehensive RTL audit) and PR [#136](https://github.com/mohammadrezamie/mano-studio/pull/136) (second-pass semantic hardening) are merged.

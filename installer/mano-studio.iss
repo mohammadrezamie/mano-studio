@@ -1,6 +1,9 @@
 #ifndef BuildVersion
   #define BuildVersion "0.3.0-dev"
 #endif
+#ifndef BuildFileVersion
+  #define BuildFileVersion "0.3.0.0"
+#endif
 [Setup]
 AppId=ManoStudio.Desktop
 AppName=Mano Studio
@@ -17,6 +20,13 @@ OutputBaseFilename=ManoStudio-Setup-v{#BuildVersion}-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\build\mano-studio.ico
+VersionInfoCompany=Mano Studio contributors
+VersionInfoDescription=Mano Studio Setup
+VersionInfoProductName=Mano Studio
+VersionInfoVersion={#BuildFileVersion}
+VersionInfoTextVersion={#BuildVersion}
+VersionInfoProductTextVersion={#BuildVersion}
 UninstallDisplayIcon={app}\ManoStudio.exe
 CloseApplications=yes
 RestartApplications=no
