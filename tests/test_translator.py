@@ -33,6 +33,48 @@ def test_rejection(rtl):
         _ = result.assembly
 
 
+
+@pytest.mark.parametrize("prefix", ["", "T0: ", "t 0 : ", "T1: "])
+def test_timing_prefix_is_optional(prefix):
+    result = translate(prefix + "AC ← 0")
+    assert result.ok
+    assert result.assembly == "CLA"
+
+
+def test_add_store_microprogram_with_timing_labels():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: AR ← IR(0-11)
+T3: DR ← M[AR]
+T4: AC ← AC + DR
+T5: M[AR] ← AC
+T6: SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X\\nSTA X"
+
+
+def test_add_store_microprogram_without_timing_labels():
+    source = """AR ← PC
+IR ← M[AR], PC ← PC + 1
+AR ← IR(0-11)
+DR ← M[AR]
+AC ← AC + DR
+M[AR] ← AC
+SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X\\nSTA X"
+
+
+def test_timing_label_does_not_hide_invalid_rtl():
+    result = translate("T0: AR ← PC")
+    assert not result.ok
+    assert result.diagnostics[0].code == "UNSUPPORTED_RTL"
+
+
 def test_mapping_and_error_position():
     result = translate("# header\r\nAC=0\r\n\r\n  AC=M[1000]\nS=0")
     assert [i.line for i in result.instructions] == [2, 5]
