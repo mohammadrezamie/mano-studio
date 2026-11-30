@@ -64,7 +64,7 @@ FA = {
     "No instructions": "دستوری وجود ندارد",
 }
 HELP = {
-    "UNSUPPORTED_ASM": ("Only named instructions with hexadecimal addresses and optional I are supported. Labels and data directives cannot be reconstructed safely.", "فقط دستورات نام‌دار با آدرس هگزادسیمال و I اختیاری پذیرفته می‌شوند. بازسازی برچسب‌ها و دستورات داده مجاز نیست."),
+    "UNSUPPORTED_ASM": ("Only canonical Mano mnemonics with hexadecimal or symbolic operands are supported. Label definitions and data/origin directives cannot be reconstructed.", "فقط دستورهای استاندارد مانو با آدرس هگز یا عملوند نمادین پشتیبانی می‌شوند؛ تعریف برچسب و دستورهای داده/مبدأ قابل بازسازی نیستند."),
     "ADDRESS_RANGE": (
         "Address must be 1–3 hexadecimal digits (000–FFF) or a symbolic operand such as X or LOOP. Example: AC ← M[FFF] or AC ← M[X].",
         "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) یا عملوند نمادین مانند X یا LOOP باشد. نمونه: AC ← M[FFF] یا AC ← M[X]."),
