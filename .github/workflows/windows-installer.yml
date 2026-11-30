@@ -2,7 +2,7 @@ name: Windows candidate installer
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, release/v1-candidate, quality/redistribution-gate]
+    branches: [main, release/v1-candidate, quality/redistribution-gate, maintenance/stable-next]
     types: [opened, synchronize, reopened]
     paths-ignore:
       - 'docs/**'
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   installer:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/first-beta-candidate' || github.head_ref == 'release/beta-integrated' || github.head_ref == 'release/beta-final-prep' || github.head_ref == 'release/v1-candidate' || (github.head_ref == 'quality/redistribution-gate' && github.base_ref == 'release/v1-candidate') || ((github.head_ref == 'quality/stable-installed-payload' || github.head_ref == 'quality/recomputed-release-evidence') && github.base_ref == 'quality/redistribution-gate')))
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'release/first-beta-candidate' || github.head_ref == 'release/beta-integrated' || github.head_ref == 'release/beta-final-prep' || github.head_ref == 'release/v1-candidate' || (github.head_ref == 'quality/redistribution-gate' && github.base_ref == 'release/v1-candidate') || ((github.head_ref == 'quality/stable-installed-payload' || github.head_ref == 'quality/recomputed-release-evidence') && github.base_ref == 'quality/redistribution-gate') || github.head_ref == 'fix/stable-mano-decoder-qualifiers'))
     runs-on: windows-latest
     timeout-minutes: 120
     env:
