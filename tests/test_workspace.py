@@ -1752,3 +1752,10 @@ def test_reverse_symbolic_file_import_export_and_forward_roundtrip(workspace,tmp
     workspace.editor.setPlainText(output.read_text(encoding="utf-8"))
     workspace.run_translation()
     assert workspace.output.toPlainText()=="ADD LOOP\nSTA LOOP"
+
+
+def test_bilingual_help_explains_symbolic_operands_and_microoperation_limits():
+    from ui.strings import HELP
+    assert "symbolic operands" in HELP["UNSUPPORTED_ASM"][0].lower()
+    assert "symbolic operand" in HELP["ADDRESS_RANGE"][0].lower()
+    assert "no standalone" in HELP["MICROOP_NO_EQUIVALENT"][0].lower()
