@@ -1,3 +1,9 @@
+## 30 November 2026 — CLI export guard and runtime evidence
+
+Main #162 merged at `a67c17cda6ded020230b3c12de717c94443a63f4` after [Tests](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121517) passed 1,647 full and 359 targeted tests per OS and [Windows development packaging](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477) passed. [Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370449873) and [Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370059808) are temporary unsigned development artifacts, not a public release.
+
+Stable #164 and Beta #163 independently passed the full Windows/Ubuntu regressions (2,107 and 2,679 respectively, plus 359 targeted each); their exact Windows candidate jobs were still running at this checkpoint. Beta #165 adds pinned Windows build/runtime provenance; verification pending. [Issue #149](https://github.com/mohammadrezamie/mano-studio/issues/149) remains open. Do not use the stale #127 implementation or #161's alternate diagnostic in place of the merged #162 guard. This follow-up preserves independent literal expectations from #127, modernizes comment notation and adds invalid encoding/path/file safety checks. New tests have not yet passed at commit time. Public release, exact runtime/Qt review and physical Windows acceptance remain separate gates.
+
 ## Current verified checkpoint — 30 November 2026
 
 Main, Stable and Beta decoder/diagnostic changes are merged. Current independently tested PR sources and download evidence: [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md) and [CONTINUE.md](CONTINUE.md). Stable #148: 2,097 tests per OS; Beta #159: 2,673 per OS; both exact candidate packaging workflows successful. Main's Persian technical comments are newer than the tested package sources. The earlier checkpoint below is historical, not the current download recommendation.
