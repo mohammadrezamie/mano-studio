@@ -8,9 +8,13 @@ rtl_translator.py at root: pure Python, no GUI dependencies; deterministic trans
 ## UI
 VS Code-inspired original design: explorer left, RTL and ASM editors center, diagnostics bottom, inspector right; welcome screen, bilingual settings, About, learning center. No copied branding. Accessibility and keyboard navigation.
 ## Academic acknowledgment
-Proposed Persian: مانو استودیو با الهام از پروژه آموزشی تعریف‌شده توسط استاد ارجمند سیاوش اسحقی، استاد درس معماری کامپیوتر و میکروکنترلر دانشگاه آزاد اسلامی واحد علوم و تحقیقات، شکل گرفته است. از ایشان برای ایجاد انگیزه در پیوند دانش نظری و یادگیری عملی صمیمانه سپاسگزاریم.
-English: Mano Studio originated from an academic project assigned by instructor Siavash Eshaghi (provisional spelling), Islamic Azad University, Science and Research Branch. We sincerely appreciate his encouragement of practical learning in computer architecture.
-Confirm spelling, affiliation, title and permission before public attribution; do not imply endorsement or formal advisor role. No verified personal profile yet.
+Persian (authoritative spelling):
+به درخواست استاد سیاوش اسحقی، عضو هیئت علمی دانشگاه آزاد اسلامی، واحد علوم و تحقیقات؛ با سپاس از تعریف پروژه درس معماری کامپیوتر و میکروکنترلر و تشویق به یادگیری عملی. این پروژه مستقل دانشجویی با هدف پیوند مفاهیم کتاب درسی با تجربه تعاملی توسعه یافته است.
+
+English:
+Requested by Prof. Siavash Eshaghi, faculty member at Islamic Azad University — Science & Research Branch. With sincere appreciation for assigning the Computer Architecture and Microcontroller project and encouraging practical learning. This independent student project brings textbook concepts into an interactive learning environment.
+
+The authoritative Persian spelling is «سیاوش اسحقی»; “Siavash Eshaghi” is its English transliteration. This is an independently developed student project and does not imply institutional endorsement, formal supervision, or a partnership.
 
 ## Expanded product decisions
 All 25 named Basic Computer instructions in the documented provisional dialect, both direct and indirect memory addressing. Three synchronized input modes: expert text, on-screen symbol/hex keypad, guided operation builder. Light, Dark, Night (warm low glare), persistent language and theme, splash with acknowledgment pending verification, bilingual diagnostic help. See [UI design](UI_DESIGN.md) and [maintenance](MAINTAINABILITY.md).
