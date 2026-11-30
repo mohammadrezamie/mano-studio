@@ -62,7 +62,10 @@ eval. A syntactically valid operation is not automatically an instruction.
 - ISZ tests the incremented DR value, not the original memory value.
 - BSA stores the old PC at the old effective address, increments AR in that
   microstep, then branches using the incremented AR.
-- CIR/CIL require the shift and both carry-bit transfers in the same microstep;
+- CIR/CIL accept the textbook three-slice form
+  (CIR: AC[0:14] <- AC[1:15], AC[15] <- E, E <- AC[0];
+  CIL: AC[1:15] <- AC[0:14], AC[0] <- E, E <- AC[15]) and compact SHR/SHL
+  notation. The shift and both carry-bit transfers must share one microstep;
   the old AC/E values are sampled simultaneously.
 - A sequence containing only internal fetch/control or datapath transfers
   returns a diagnostic instead of fabricated Assembly.

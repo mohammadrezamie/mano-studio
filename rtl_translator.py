@@ -1167,6 +1167,37 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         or any(is_execution_step(item) for item in conditions)
     )
 
+    # Textbook RTL spells CIR/CIL as three parallel slice transfers:
+    # CIR: AC(0-14) <- AC(1-15), AC(15) <- E, E <- AC(0)
+    # CIL: AC(1-15) <- AC(0-14), AC(0) <- E, E <- AC(15)
+    # All three assignments sample the old AC/E values in the same microstep.
+    if register_context:
+        for index, operation in enumerate(operations):
+            if not is_execution_step(operation):
+                continue
+            if (operation.lhs, operation.rhs) == ("AC[0:14]", "AC[1:15]"):
+                required_pairs = {("AC[15]", "E"), ("E", "AC[0]")}
+                mnemonic = "CIR"
+            elif (operation.lhs, operation.rhs) == ("AC[1:15]", "AC[0:14]"):
+                required_pairs = {("AC[0]", "E"), ("E", "AC[15]")}
+                mnemonic = "CIL"
+            else:
+                continue
+            required = [
+                (i, item) for i, item in enumerate(operations)
+                if (item.lhs, item.rhs) in required_pairs
+            ]
+            if (
+                len(required) == 2
+                and all(is_execution_step(item) for _, item in required)
+                and _same_microstep([operation] + [item for _, item in required])
+            ):
+                add(operation.line, mnemonic)
+                handled.add(index)
+                handled.update(i for i, _ in required)
+
+    # Compact SHR/SHL notation is also accepted, but the bit-slice form above
+    # is the canonical textbook representation.
     # CIR/CIL are simultaneous transfers. The shift and both carry-bit writes
     # must be one microstep (old AC/E values are sampled together).
     if register_context:

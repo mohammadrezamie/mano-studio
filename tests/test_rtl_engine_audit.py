@@ -1045,3 +1045,50 @@ def test_conditional_indirect_fetch_accepts_parentheses_spacing_and_ascii_arrow(
     result = translate(source)
     assert result.ok, result.diagnostics
     assert result.assembly == "LDA I X"
+
+
+@pytest.mark.parametrize(
+    "mnemonic,transfers",
+    [
+        ("CIR", ["AC(0-14) ← AC(1-15)", "AC(15) ← E", "E ← AC(0)"]),
+        ("CIL", ["AC(1-15) ← AC(0-14)", "AC(0) ← E", "E ← AC(15)"]),
+    ],
+)
+@pytest.mark.parametrize("timed", [True, False])
+def test_mano_textbook_cir_cil_slice_microoperations(mnemonic, transfers, timed):
+    prefix = [
+        "AR ← PC",
+        "IR ← M[AR], PC ← PC + 1",
+        "D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+    ]
+    if timed:
+        source = "\n".join([
+            "T0: " + prefix[0],
+            "T1: " + prefix[1],
+            "T2: " + prefix[2],
+            "T3: " + ", ".join(transfers + ["SC ← 0"]),
+        ])
+    else:
+        source = "\n".join(prefix + [", ".join(transfers + ["SC ← 0"])])
+    result = translate(source)
+    assert result.ok, result.diagnostics
+    assert result.assembly == mnemonic
+
+
+@pytest.mark.parametrize(
+    "transfers",
+    [
+        ["AC(0-14) ← AC(1-15)", "AC(15) ← E", "E ← AC(0)"],
+        ["AC(1-15) ← AC(0-14)", "AC(0) ← E", "E ← AC(15)"],
+    ],
+)
+def test_mano_cir_cil_reject_sequential_slice_assignments(transfers):
+    source = "\n".join([
+        "T3: " + transfers[0],
+        "T4: " + transfers[1],
+        "T5: " + transfers[2] + ", SC ← 0",
+    ])
+    result = translate(source)
+    assert not result.ok
+    with pytest.raises(ValueError):
+        _ = result.assembly

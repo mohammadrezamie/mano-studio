@@ -186,10 +186,15 @@ At the register-reference/I/O execution step (normally T3), the engine recognize
 - SKI/SKO: FGI/FGO condition and PC ← PC + 1
 - ION/IOF: IEN ← 1 / IEN ← 0
 
-CIR and CIL are simultaneous 17-bit rotations of E:AC. The recognizer requires
-the shift and both carry-bit transfers to belong to the same microstep (or the
-same untimed comma-separated group). It does not model them as sequential assignments
-using already-updated values.
+CIR and CIL are simultaneous 17-bit rotations of E:AC. The canonical
+textbook slice forms are:
+
+    CIR: AC(0-14) ← AC(1-15), AC(15) ← E, E ← AC(0)
+    CIL: AC(1-15) ← AC(0-14), AC(0) ← E, E ← AC(15)
+
+The equivalent compact SHR(AC)/SHL(AC) form is also accepted. The shift and
+both carry-bit transfers must belong to the same microstep (or the same untimed
+comma-separated group), because all assignments sample the old AC/E values.
 
 A complete fetch/decode context may be supplied with or without T labels. A
 single T3 register-reference shorthand is also accepted. An isolated internal
