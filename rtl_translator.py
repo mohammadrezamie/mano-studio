@@ -251,6 +251,9 @@ def _control_qualifier(prefix: re.Match[str] | None) -> ControlQualifier | None:
         return None
     decoder_text = prefix.group("decoder")
     mode_text = prefix.group("mode")
+    # T4/T5 without a D/I/R term is only a timing label, not a control qualifier.
+    if not decoder_text and not mode_text:
+        return None
     decoder_match = re.fullmatch(r"D\s*([0-7])\s*('?)", decoder_text or "", re.IGNORECASE)
     mode_match = re.fullmatch(r"([IR])\s*('?)", mode_text or "", re.IGNORECASE)
     decoder_index = int(decoder_match.group(1)) if decoder_match else None
