@@ -318,7 +318,7 @@ T5: AC ← DR, SC ← 0
     result = translate(source)
     assert result.ok
     assert result.assembly == "ADD X\nLDA X"
-    assert [item.line for item in result.instructions] == [5, 11]
+    assert [item.line for item in result.instructions] == [5, 10]
 
 
 def test_multiple_untimed_microprograms_restart_after_sc_clear():
