@@ -142,6 +142,11 @@ def _translate_instruction_level(text: str) -> TranslationResult:
         statement = statement.strip()
         if not statement:
             continue
+        # Accept Mano's parenthesized bit notation and apostrophe complement.
+        statement = re.sub(r"\b(AC|E)\s*'", lambda m: "¬" + m.group(1), statement, flags=re.IGNORECASE)
+        statement = re.sub(r"\bAC\s*\(\s*15\s*\)", "AC[15]", statement, flags=re.IGNORECASE)
+        statement = re.sub(r"\bAC\s*\(\s*0\s*-\s*7\s*\)", "AC[7:0]", statement, flags=re.IGNORECASE)
+        statement = re.sub(r"\bAND\b", "∧", statement, flags=re.IGNORECASE)
         # fullmatch means the whole statement must match, not just a substring.
         for pattern, mnemonic, indirect in RULES:
             match = pattern.fullmatch(statement)
@@ -201,8 +206,9 @@ _MICRO_LVALUE = re.compile(
 
 def _compact_micro_expression(value: str) -> str:
     """Canonicalize spacing and common textual/symbolic ALU operators."""
-    result = re.sub(r"\s+", "", value.upper())
+    result = re.sub(r"\s+", "", value.upper()).replace("–", "-").replace("—", "-")
     for old, new in (
+        ("'", "NOT"),
         ("∧", "AND"), ("&", "AND"),
         ("∨", "OR"), ("|", "OR"),
         ("⊕", "XOR"), ("^", "XOR"),
@@ -216,7 +222,7 @@ def _valid_micro_rhs(value: str) -> bool:
     """Accept only the small, safe RTL expression alphabet; never eval input."""
     words = re.findall(r"[A-Z_]+", value.upper(), re.ASCII)
     compact = re.sub(r"\s+", "", value.upper())
-    if not compact or not re.fullmatch(r"[A-Z0-9_()+\-\[\]:*/&|^~¬∧∨]+", compact, re.ASCII):
+    if not compact or not re.fullmatch(r"[A-Z0-9_()+\-\[\]:*/&|^~¬∧∨'–—]+", compact, re.ASCII):
         return False
     stack = []
     pairs = {")": "(", "]": "["}
@@ -395,6 +401,26 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
 
     # The memory read into DR is the operand fetch for ADD/AND/LDA/ISZ.
     # Lower only if DR still contains that memory word at the point of use.
+    # Mano's three-transfer rotate forms are simultaneous register-reference operations.
+    for index, op in enumerate(operations):
+        if op.lhs != "AC" or op.rhs not in ("SHRAC", "SHLAC"):
+            continue
+        if op.rhs == "SHRAC":
+            companion_a = next((i for i, item in enumerate(operations)
+                                if item.lhs == "AC(15)" and item.rhs == "E"), None)
+            companion_e = next((i for i, item in enumerate(operations)
+                                if item.lhs == "E" and item.rhs == "AC(0)"), None)
+            mnemonic = "CIR"
+        else:
+            companion_a = next((i for i, item in enumerate(operations)
+                                if item.lhs == "AC(0)" and item.rhs == "E"), None)
+            companion_e = next((i for i, item in enumerate(operations)
+                                if item.lhs == "E" and item.rhs == "AC(15)"), None)
+            mnemonic = "CIL"
+        if companion_a is not None and companion_e is not None:
+            instructions.append(Instruction(op.line, mnemonic))
+            handled.update((index, companion_a, companion_e))
+
     for index, op in enumerate(operations):
         if op.lhs == "AC" and op.rhs in ("AC+DR", "ACANDDR", "DR"):
             if latest_dr_source(index) in ("M[AR]",) or (
