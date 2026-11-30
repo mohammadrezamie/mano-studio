@@ -26,6 +26,8 @@ FA = {
     "Input and output must be different files": "فایل ورودی و خروجی باید متفاوت باشند",
     "Search instructions": "جست‌وجوی دستور یا عبارت RTL",
     "No matching instruction": "دستور مطابقی یافت نشد",
+    "Preview unavailable": "پیش‌نمایش در دسترس نیست",
+    "Unexpected internal conversion error. No output was generated.": "خطای داخلی هنگام تبدیل رخ داد؛ هیچ خروجی‌ای تولید نشد.",
     "File": "فایل",
     "Help": "راهنما",
     "Computer": "کامپیوتر",
@@ -83,6 +85,9 @@ HELP = {
     "MICROOP_NO_INSTRUCTION": (
         "The transfers describe internal fetch/control activity only; no executable Basic Computer instruction was identified.",
         "این انتقال‌ها فقط فعالیت داخلی واکشی/کنترل را توصیف می‌کنند و دستور اجرایی کامپیوتر پایه از آن‌ها شناسایی نشد."),
+    "INTERNAL_TRANSLATION_ERROR": (
+        "An unexpected internal conversion error occurred. No output was generated or exported; retry or report this diagnostic.",
+        "خطای داخلی پیش‌بینی‌نشده هنگام تبدیل رخ داد. هیچ خروجی‌ای تولید یا صادر نشد؛ دوباره تلاش کنید یا این خطا را گزارش دهید."),
 }
 NAMES = dict(zip(
     "AND ADD LDA STA BUN BSA ISZ CLA CLE CMA CME CIR CIL INC SPA SNA SZA SZE HLT INP OUT SKI SKO ION IOF".split(),
