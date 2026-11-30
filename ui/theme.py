@@ -67,6 +67,7 @@ def stylesheet(theme, glass_enabled=True):
     QLabel#section {{ font-weight: bold; color: {fg}; padding: 3px 2px; }}
     QLabel[state="success"] {{ color: {good}; }}
     QLabel[state="error"] {{ color: {bad}; }}
+    QLabel[state="warning"] {{ color: {accent}; }}
     QLabel[state="neutral"] {{ color: {muted}; }}
     QPlainTextEdit, QLineEdit, QTableWidget, QListWidget, QSpinBox {{
         background: {panel}; border: 1px solid {border}; border-radius: {RADIUS["control"]}px;

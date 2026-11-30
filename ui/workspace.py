@@ -31,7 +31,7 @@ class CodeHighlighter(QSyntaxHighlighter):
     theme = "dark"
 
     def highlightBlock(self, text):
-        for pattern, color in [(r"\b(?:AC|PC|AR|DR|IR|TR|E|INPR|OUTR|IEN|FGI|FGO|S|M|IF|THEN|AND|ADD|LDA|STA|BUN|BSA|ISZ|CLA|CLE|CMA|CME|CIR|CIL|INC|SPA|SNA|SZA|SZE|HLT|INP|OUT|SKI|SKO|ION|IOF)\b", SYNTAX[self.theme][0]),
+        for pattern, color in [(r"\b(?:T\d+|D[0-7]|AC|PC|AR|DR|IR|TR|E|SC|COUT|DECODE|SHL|SHR|INPR|OUTR|IEN|FGI|FGO|S|M|IF|THEN|AND|ADD|LDA|STA|BUN|BSA|ISZ|CLA|CLE|CMA|CME|CIR|CIL|INC|SPA|SNA|SZA|SZE|HLT|INP|OUT|SKI|SKO|ION|IOF)\b", SYNTAX[self.theme][0]),
                                (r"←|<-|=|∧|¬|\+", SYNTAX[self.theme][1]),
                                (r"[#;].*$", SYNTAX[self.theme][2])]:
             fmt = QTextCharFormat()
@@ -506,6 +506,13 @@ class Workspace(QMainWindow):
         self.diagnostics_panel.hide()
         self.statusBar().showMessage(self.t("Input changed — translate again"))
 
+    def has_semantic_microoperation_warning(self):
+        return bool(
+            self.result and self.result.diagnostics and
+            all(item.code in ("MICROOP_NO_EQUIVALENT", "MICROOP_NO_INSTRUCTION")
+                for item in self.result.diagnostics)
+        )
+
     def run_translation(self):
         source = self.editor.toPlainText()
         self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
@@ -520,14 +527,23 @@ class Workspace(QMainWindow):
         self.export_button.setEnabled(self.result.ok)
         self.update_output_state()
         self.render_errors()
-        self.statusBar().showMessage(self.t("Translation successful" if self.result.ok else "Translation failed"))
-        self.brand_mark.feedback(self.result.ok)
+        status_key = (
+            "Translation successful" if self.result.ok else
+            "Microoperations recognized; no exact assembly equivalent"
+            if self.has_semantic_microoperation_warning() else
+            "Translation failed"
+        )
+        self.statusBar().showMessage(self.t(status_key))
+        self.brand_mark.feedback("warning" if self.has_semantic_microoperation_warning() else self.result.ok)
 
     def update_output_state(self):
         if self.result is None:
             state, label = "neutral", self.t("Awaiting translation")
         elif not self.result.ok:
-            state, label = "error", self.t("Translation failed")
+            if self.has_semantic_microoperation_warning():
+                state, label = "warning", self.t("Microoperations recognized; no exact assembly equivalent")
+            else:
+                state, label = "error", self.t("Translation failed")
         else:
             count = len(self.source_lines())
             state, label = "success", f"{count} " + self.t("instruction" if count == 1 else "instructions")
@@ -576,6 +592,8 @@ class Workspace(QMainWindow):
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
+            if error.code.startswith("MICROOP") or error.code == "MICRO_TIMING_ORDER":
+                help_text = error.message + "\n" + help_text
             for column, value in enumerate((error.line, error.column, error.code, help_text)):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))
