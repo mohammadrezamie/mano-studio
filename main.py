@@ -36,8 +36,8 @@ def smoke_test(report_path):
             window.run_translation()
             assert window.result.ok and window.output.toPlainText() == "LDA I 100"
             from mano.architecture.assembler import assemble
-            assert assemble("LDA I 100").words == {0: 0x9100}
-            assert assemble("LDA 100 I").words == {0: 0x9100}
+            assert assemble("LDA I 100").words == {0: 0xA100}
+            assert assemble("LDA 100 I").words == {0: 0xA100}
             window.editor.setPlainText("AR ← PC")
             window.run_translation()
             assert not window.result.ok and window.output.toPlainText() == ""
