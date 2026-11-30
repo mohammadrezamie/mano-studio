@@ -6,9 +6,9 @@
 - Final PR #136 code head `419f1aadb6f91220fb2a1be34f3dedf67973c11d` passed [run 46347659064](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347659064): **1,469 tests passed on Ubuntu and 1,469 on Windows; 0 failed, 0 skipped, 0 pytest warnings**. The test-fixture `Distribution.locate_file` warning was fixed.
 - Exact-head Windows x64 packaging passed in [run 46347653309](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309): Portable build and frozen smoke; Setup `ManoStudio-Setup-v0.3.0-dev.1-x64.exe`; install, offline launch smoke and uninstall all passed.
 - Artifacts (development candidate; available for 14 days from the run):
-  - [Windows Setup ZIP](`https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344364273`) — SHA-256 `cf651f2e9b1bab8d9cb41810f364e7e5cee40f451d2a4beebf68085b0d35d251`.
-  - [Windows Portable ZIP](`https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344931846`) — SHA-256 `651afba2c3e6c9c53eda3537f0b3cbb42b12e3d6af421a45b85b2f2d336ba453`.
-  - [Installed smoke report](`https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344903179`).
+  - [Windows Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344364273) — SHA-256 `cf651f2e9b1bab8d9cb41810f364e7e5cee40f451d2a4beebf68085b0d35d251`.
+  - [Windows Portable ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344931846) — SHA-256 `651afba2c3e6c9c53eda3537f0b3cbb42b12e3d6af421a45b85b2f2d336ba453`.
+  - [Installed smoke report](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344903179).
 - The full bilingual About acknowledgment is integrated with the authoritative Persian spelling **سیاوش اسحقی**. The splash remains intentionally concise. PR #137 was closed as duplicate after its credit changes were transferred to #136.
 - PR #134 was closed unmerged: mapping the seven-transfer fixture to `CLA` loses the `E ← AC(15)` side effect. The fixture remains a semantic no-equivalent regression; no fabricated Assembly is permitted.
 - No public Stable or Beta release has been verified. The artifact above is a **development candidate**, x64 only; it is not a signed or publicly released Stable installer. Independent physical-Windows acceptance and native dependency provenance/redistribution/source-notice review remain release gates.
