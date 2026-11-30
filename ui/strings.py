@@ -78,12 +78,26 @@ FA = {
 }
 HELP = {
     "UNSUPPORTED_ASM": ("Only named instructions with hexadecimal addresses and optional I are supported. Labels and data directives cannot be reconstructed safely.", "فقط دستورات نام‌دار با آدرس هگزادسیمال و I اختیاری پذیرفته می‌شوند. بازسازی برچسب‌ها و دستورات داده مجاز نیست."),
-    "ADDRESS_RANGE": (
-        "Address must contain 1–3 hexadecimal digits (000–FFF). Example: AC ← M[FFF].",
-        "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) داشته باشد. نمونه: AC ← M[FFF]."),
-    "UNSUPPORTED_RTL": (
-        "Syntax is invalid or this transfer has no supported Mano instruction. Try AC ← M[100] or use Builder. Internal transfers such as AR ← PC are not standalone assembly instructions.",
-        "نحو نامعتبر است یا این انتقال دستور اسمبلی پشتیبانی‌شده ندارد. از AC ← M[100] یا سازنده بصری استفاده کنید. انتقال داخلی مانند AR ← PC دستور مستقل اسمبلی نیست."),
+    "ADDRESS_RANGE": ("Address must contain 1–3 hexadecimal digits (000–FFF). Example: AC ← M[FFF].", "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) داشته باشد. نمونه: AC ← M[FFF]."),
+    "UNSUPPORTED_RTL": ("Syntax is invalid or this transfer has no supported Mano instruction. Try AC ← M[100] or use Builder. Internal transfers such as AR ← PC are not standalone assembly instructions.", "نحو نامعتبر است یا این انتقال دستور اسمبلی پشتیبانی‌شده ندارد. از AC ← M[100] یا سازنده بصری استفاده کنید. انتقال داخلی مانند AR ← PC دستور مستقل اسمبلی نیست."),
+    "MICROOP_SYNTAX": ("The microoperation syntax is malformed. Use a valid register transfer such as T0: AR ← PC; timing labels are optional.", "ساختار ریزعملیات نادرست است. از انتقال معتبری مانند T0: AR ← PC استفاده کنید؛ نوشتن برچسب زمان‌بندی اختیاری است."),
+    "MICRO_TIMING_ORDER": ("Timing labels must stay in nondecreasing order. Check the T0, T1, T2… sequence.", "ترتیب برچسب‌های زمان‌بندی باید صعودی یا ثابت باشد. توالی T0 و T1 و T2 و ... را بررسی کنید."),
+    "MICROOP_NO_EQUIVALENT": ("This is valid microoperation syntax, but it has no standalone Basic Computer instruction. It must be part of a recognized complete instruction sequence.", "این عبارت از نظر ریزعملیات معتبر است، اما دستور مستقل اسمبلی کامپیوتر پایه مانو ندارد. باید بخشی از یک توالی کامل و قابل‌شناسایی باشد."),
+    "MICROOP_NO_INSTRUCTION": ("The transfers describe internal fetch/control activity only; no executable Basic Computer instruction was identified.", "این انتقال‌ها فقط فعالیت داخلی واکشی/کنترل را توصیف می‌کنند و دستور اجرایی کامپیوتر پایه از آن‌ها شناسایی نشد."),
+    "INTERNAL_TRANSLATION_ERROR": ("An unexpected internal conversion error occurred. No output was generated or exported; retry or report this diagnostic.", "خطای داخلی پیش‌بینی‌نشده هنگام تبدیل رخ داد. هیچ خروجی‌ای تولید یا صادر نشد؛ دوباره تلاش کنید یا این خطا را گزارش دهید."),
+    "MICROOP_AMBIGUOUS_SEQUENCE": ("One SC-terminated microprogram block matches multiple independent instructions. Separate the instructions into their own blocks.", "یک بلوک ریزبرنامه به چند دستور مستقل شباهت دارد. هر دستور را در بلوک جداگانه قرار دهید."),
+    "MICROOP_CONTROL_GROUP_MISMATCH": ("The decoder group does not match the operation. Check D7 I' for register-reference, D7 I for I/O, and D0–D6 for memory-reference instructions.", "گروه رمزگشا با عملیات مطابقت ندارد. برای دستورهای ثباتی D7 I′، برای ورودی/خروجی D7 I و برای دستورهای حافظه‌ای D0 تا D6 را بررسی کنید."),
+    "MICROOP_UNKNOWN_CONTROL_QUALIFIER": ("The D/I/R control prefix is not a valid Mano decoder qualifier. Check the decoder output and complement marks.", "پیشوند کنترلی D/I/R با رمزگشای مانو سازگار نیست. خروجی رمزگشا و علامت مکمل را بررسی کنید."),
+    "MICROOP_DECODER_MISMATCH": ("The active D0–D6 decoder output does not match the instruction's required opcode.", "خروجی فعال D0 تا D6 با کدعملیات موردنیاز دستور مطابقت ندارد."),
+    "MICROOP_DECODER_TIMING": ("The decoder-qualified transfer is assigned to the wrong T step. Check the Mano control sequence.", "انتقال دارای پیشوند رمزگشا در مرحله زمانی نادرست قرار دارد. توالی کنترل مانو را بررسی کنید."),
+    "MICROOP_PARTIAL_SEQUENCE": ("The microoperation sequence is incomplete. Check address decode, data read, execution and SC reset.", "توالی ریزعملیات کامل نیست. رمزگشایی آدرس، خواندن داده، اجرا و صفر شدن SC را بررسی کنید."),
+    "MICROOP_CONFLICTING_ASSIGNMENT": ("Two different values are assigned to the same destination in one microstep. Separate the operations or correct the transfer.", "در یک مرحله زمانی دو مقدار متفاوت به یک مقصد داده شده است. عملیات را جدا یا انتقال را اصلاح کنید."),
+    "MICROOP_INCOMPLETE_STEP": ("A timing/control label has no complete transfer. Add the missing microoperation or remove the empty label.", "برچسب زمان‌بندی/کنترل فاقد انتقال کامل است. ریزعملیات را کامل یا برچسب خالی را حذف کنید."),
+    "MICROOP_INVALID_SLICE": ("The selected bit index or range is outside the register width.", "اندیس یا بازه بیت انتخاب‌شده خارج از پهنای ثبات است."),
+    "MICROOP_UNKNOWN_REGISTER": ("The register name is not part of the Mano Basic Computer. Check the spelling.", "نام ثبات در کامپیوتر پایه مانو تعریف نشده است. املای آن را بررسی کنید."),
+    "MICROOP_UNSUPPORTED_OPERATOR": ("This operator is not part of the Basic Computer instruction set.", "این عملگر در مجموعه دستورهای کامپیوتر پایه وجود ندارد."),
+    "MICROOP_INVALID_CONDITION": ("The conditional skip does not match a supported Mano condition. Check the tested flag/value and PC increment.", "پرش شرطی با شرط پشتیبانی‌شده مانو مطابقت ندارد. پرچم/مقدار آزموده‌شده و افزایش PC را بررسی کنید."),
+    "MICROOP_INCOMPLETE_EXPRESSION": ("The right-hand expression is incomplete. Check operands, brackets and operators.", "عبارت سمت راست ناقص است. عملوندها، کروشه‌ها و عملگرها را بررسی کنید."),
 }
 NAMES = dict(zip(
     "AND ADD LDA STA BUN BSA ISZ CLA CLE CMA CME CIR CIL INC SPA SNA SZA SZE HLT INP OUT SKI SKO ION IOF".split(),
