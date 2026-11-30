@@ -63,10 +63,9 @@ FA = {
     "No instructions": "دستوری وجود ندارد",
 }
 HELP = {
-    "UNSUPPORTED_ASM": ("Only named instructions with hexadecimal addresses and optional I are supported. Labels and data directives cannot be reconstructed safely.", "فقط دستورات نام‌دار با آدرس هگزادسیمال و I اختیاری پذیرفته می‌شوند. بازسازی برچسب‌ها و دستورات داده مجاز نیست."),
     "ADDRESS_RANGE": (
-        "Address must contain 1–3 hexadecimal digits (000–FFF). Example: AC ← M[FFF].",
-        "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) داشته باشد. نمونه: AC ← M[FFF]."),
+        "Address must be 1–3 hexadecimal digits (000–FFF) or a symbolic operand such as X or LOOP. Example: AC ← M[FFF] or AC ← M[X].",
+        "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) یا عملوند نمادین مانند X یا LOOP باشد. نمونه: AC ← M[FFF] یا AC ← M[X]."),
     "UNSUPPORTED_MICROOP": (
         "This is an internal register-transfer step, not a standalone Mano Basic Computer instruction. Provide a complete recognized microprogram or an instruction-level RTL statement.",
         "این عبارت یک ریزعملیات داخلی ثبات‌هاست، نه دستور مستقل اسمبلی مانو. یک توالی کامل و شناخته‌شده یا RTL در سطح دستور وارد کنید."),
