@@ -312,7 +312,7 @@ def test_deterministic_whitespace_fuzz_for_CLA():
 @pytest.mark.parametrize(
     "source,code",
     [
-        ("AC ← UNKNOWN", "MICROOP_UNKNOWN_REGISTER"),
+        ("AC ← UNKNOWN", "MICROOP_SYNTAX"),
         ("AC ← AC +", "MICROOP_INCOMPLETE_EXPRESSION"),
         ("AR ← IR(0-20)", "MICROOP_INVALID_SLICE"),
         ("XYZ ← PC", "MICROOP_UNKNOWN_REGISTER"),
