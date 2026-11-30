@@ -74,8 +74,29 @@ HELP = {
         "Syntax is invalid or this transfer has no supported Mano instruction. Try AC ← M[100] or use Builder. Internal transfers such as AR ← PC are not standalone assembly instructions.",
         "نحو نامعتبر است یا این انتقال دستور اسمبلی پشتیبانی‌شده ندارد. از AC ← M[100] یا سازنده بصری استفاده کنید. انتقال داخلی مانند AR ← PC دستور مستقل اسمبلی نیست."),
     "MICROOP_SYNTAX": (
-        "The timed microoperation syntax is malformed. Use a valid register transfer such as T0: AR ← PC; timing labels are optional.",
-        "ساختار ریزعملیات نادرست است. از انتقال معتبری مانند T0: AR ← PC استفاده کنید؛ نوشتن برچسب زمان‌بندی اختیاری است."),
+        "The microoperation syntax is malformed. Use a valid transfer such as T0: AR ← PC. Timing labels are optional.",
+        "ساختار ریزعملیات نادرست است. از انتقال معتبری مانند T0: AR ← PC استفاده کنید. نوشتن برچسب زمان‌بندی اختیاری است."),
+    "MICROOP_UNKNOWN_REGISTER": (
+        "Use a register defined by the Basic Computer for the destination.",
+        "برای مقصد انتقال، از ثبات‌های تعریف‌شده در کامپیوتر پایهٔ مانو استفاده کنید."),
+    "MICROOP_INVALID_SLICE": (
+        "Choose a bit index or range within the register's width.",
+        "شماره یا بازهٔ بیت باید در محدودهٔ طول ثبات باشد."),
+    "MICROOP_INCOMPLETE_EXPRESSION": (
+        "Complete the expression on the right of the assignment.",
+        "عبارت سمت راستِ عملگر انتساب را کامل کنید."),
+    "MICROOP_UNSUPPORTED_OPERATOR": (
+        "The logical operator has no supported Mano Basic Computer instruction.",
+        "برای این عملگر منطقی، دستور پشتیبانی‌شده‌ای در کامپیوتر پایهٔ مانو وجود ندارد."),
+    "MICROOP_INVALID_CONDITION": (
+        "Check the skip condition and use PC ← PC + 1 in the THEN clause.",
+        "شرط رد کردن دستور بعدی را بررسی کنید و در بخش THEN از PC ← PC + 1 استفاده کنید."),
+    "MICROOP_CONFLICTING_ASSIGNMENT": (
+        "Simultaneous transfers cannot assign different values to the same destination.",
+        "در انتقال‌های هم‌زمان نمی‌توان چند مقدار متفاوت به یک مقصد داد."),
+    "MICROOP_INCOMPLETE_STEP": (
+        "A timing label must be followed by a microoperation.",
+        "پس از برچسب زمان‌بندی باید یک ریزعملیات نوشته شود."),
     "MICRO_TIMING_ORDER": (
         "Timing labels must stay in nondecreasing order. Check the T0, T1, T2… sequence.",
         "ترتیب برچسب‌های زمان‌بندی باید صعودی یا ثابت باشد. توالی T0 و T1 و T2 و ... را بررسی کنید."),
@@ -91,6 +112,12 @@ HELP = {
     "MICROOP_AMBIGUOUS_SEQUENCE": (
         "One SC-terminated microprogram block matches multiple independent instructions. Separate the instructions into their own blocks.",
         "یک بلوک ریزبرنامه به چند دستور مستقل شباهت دارد. هر دستور را در بلوک جداگانه قرار دهید."),
+    "MICROOP_PARTIAL_SEQUENCE": (
+        "The memory transfer sequence is incomplete. Check the address loads and the operation that uses DR.",
+        "توالی انتقال از حافظه ناقص است. مراحل تعیین آدرس و ریزعملیاتی را که از DR استفاده می‌کند بررسی کنید."),
+    "INPUT_TYPE": (
+        "RTL input must be text.",
+        "ورودی RTL باید متن باشد."),
 }
 NAMES = dict(zip(
     "AND ADD LDA STA BUN BSA ISZ CLA CLE CMA CME CIR CIL INC SPA SNA SZA SZE HLT INP OUT SKI SKO ION IOF".split(),

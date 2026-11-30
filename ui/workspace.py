@@ -606,10 +606,16 @@ class Workspace(QMainWindow):
         if errors:
             self.input_mode_changed(self.tabs.currentIndex())
         self.editor.mark_errors(errors)
+        fa = self.language == "fa"
         for row, error in enumerate(errors):
-            help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
-            if error.code.startswith("MICROOP") or error.code == "MICRO_TIMING_ORDER":
-                help_text = error.message + "\n" + help_text
+            help_text = error.message
+            guidance = HELP.get(error.code)
+            if guidance:
+                help_text = guidance[fa]
+                has_source_detail = error.code.startswith("MICROOP") or error.code == "MICRO_TIMING_ORDER"
+                if has_source_detail and help_text != error.message:
+                    lines = (help_text, error.message) if fa else (error.message, help_text)
+                    help_text = "\n".join(lines)
             for column, value in enumerate((error.line, error.column, error.code, help_text)):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))

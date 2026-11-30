@@ -1730,6 +1730,61 @@ E ← AC(15)
     assert "no exact" in workspace.statusBar().currentMessage().lower()
 
 
+@pytest.mark.parametrize("language", ["en", "fa"])
+@pytest.mark.parametrize(
+    ("source", "code", "line", "column", "english_detail", "persian_hint"),
+    [
+        ("# note\n  FROG ← 0", "MICROOP_UNKNOWN_REGISTER", 2, 3,
+         "Unknown destination register 'FROG'.", "برای مقصد انتقال"),
+        ("\nT3:", "MICROOP_INCOMPLETE_STEP", 2, 1,
+         "A timing label must be followed by a microoperation.", "پس از برچسب زمان‌بندی"),
+    ],
+)
+def test_classroom_diagnostics_keep_location_and_show_each_detail_once(
+        workspace, language, source, code, line, column, english_detail, persian_hint):
+    workspace.languages.setCurrentIndex(workspace.languages.findData(language))
+    workspace.editor.setPlainText(source)
+    workspace.run_translation()
+
+    assert workspace.table.rowCount() == 1
+    assert tuple(workspace.table.item(0, col).text() for col in range(3)) == (
+        str(line), str(column), code,
+    )
+    detail = workspace.table.item(0, 3).text()
+    assert detail.count(english_detail) == 1
+    assert detail.startswith(persian_hint if language == "fa" else english_detail)
+    assert not workspace.output.toPlainText()
+    assert not workspace.export_button.isEnabled()
+
+
+def test_classroom_unlisted_diagnostic_does_not_repeat_fallback(workspace):
+    from rtl_translator import Diagnostic, TranslationResult
+
+    detail = "An additional engine detail."
+    workspace.languages.setCurrentIndex(workspace.languages.findData("fa"))
+    workspace.result = TranslationResult((), (Diagnostic(2, 3, "MICROOP_FUTURE_CODE", detail),))
+    workspace.render_errors()
+    assert workspace.table.item(0, 3).text() == detail
+
+
+def test_classroom_incomplete_memory_sequence_explains_missing_stages_in_persian(workspace):
+    workspace.languages.setCurrentIndex(workspace.languages.findData("fa"))
+    workspace.editor.setPlainText(
+        "T0: AR ← PC\n"
+        "T1: IR ← M[AR], PC ← PC + 1\n"
+        "T2: AR ← IR(0-11)\n"
+        "T3: DR ← M[AR]\n"
+        "T4: AC ← AC + DR\n"
+        "T5: M[AR] ← AC\n"
+        "T6: SC ← 0\n"
+    )
+    workspace.run_translation()
+    assert workspace.table.item(0, 0).text() == "4"
+    assert workspace.table.item(0, 2).text() == "MICROOP_PARTIAL_SEQUENCE"
+    assert workspace.table.item(0, 3).text().startswith("توالی انتقال از حافظه ناقص است.")
+    assert not workspace.export_button.isEnabled()
+
+
 def test_unexpected_engine_exception_becomes_a_visible_error_not_a_gui_crash(
     workspace, monkeypatch
 ):
