@@ -1,5 +1,10 @@
 # Start here — continuation checkpoint
 
+## Latest owner priority
+
+Correct title and English README; current installed RTL defects #182, durable downloads #181, premium UX #183. See [quality gates](QUALITY_GATES.md). Existing build evidence remains exact-source review only. Prioritize reproduction and fixed installed builds in parallel with Gen 2.
+
+
 ## Current product direction — professional public project and Gen 2
 
 Owner decision, 30 November 2026: public-facing documentation addresses ordinary engineering users, not classroom delivery; the course origin is acknowledged only as context. Team attribution is canonical in [CONTRIBUTORS.md](../CONTRIBUTORS.md). Full original Mano curriculum is the goal, with separate Learn, Tools and Labs, real direct-manipulation experiments and a VS Code-inspired workbench.

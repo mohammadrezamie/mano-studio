@@ -1,6 +1,10 @@
 # Verified downloads
 
-Updated 30 November 2026. Authoritative current evidence ledger.
+Updated 30 November 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
+
+**Long-term distribution:** [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) will hold versioned Setup/Portable assets after all applicable release gates pass. No public binary release is currently approved. Actions review packages are retained for a limited period; do not imply anonymous or permanent availability.
+
+If an artifact is no longer available, use the exact tested source archives: [Stable source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/c16965efbf907f9f66f98f5ba2b7081549a5dc57.zip), [Beta source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/25248d4a619e08e492e7d268a545d86dc839b15c.zip). These are source code, not installers. [Source setup](../README.md#run-from-source). Track durable binary availability in [#181](https://github.com/mohammadrezamie/mano-studio/issues/181).
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
