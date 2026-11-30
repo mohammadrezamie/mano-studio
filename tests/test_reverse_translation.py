@@ -107,3 +107,11 @@ def test_reverse_cli_rejects_same_input_output_path(tmp_path):
     )
     assert completed.returncode == 1
     assert source.read_text(encoding="utf-8") == "CLA\n"
+
+
+def test_indirect_symbolic_operand_roundtrip():
+    assembly = "ADD LOOP I"
+    reverse = reverse_translate(assembly)
+    assert reverse.ok
+    assert reverse.rtl == "AC ← AC + M[M[LOOP]]\n"
+    assert translate(reverse.rtl).assembly == assembly
