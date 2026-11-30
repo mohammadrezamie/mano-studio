@@ -31,16 +31,16 @@ Downloaded Windows artifact 14978228331 from verified main run 45511520586 (143 
 
 ## 2026-11-30 RTL engine audit build — verified Windows x64 candidate
 
-PR #135 contains the standalone RTL compiler repairs, the comprehensive acceptance suite and the syntax/error reference. Final exact-head test workflow 46338514100 on commit `be37ee1ec3ad7b8d740739c687b6dd58d34d9697` passed on both Ubuntu and Windows: 1,406 passed, 0 failed, 0 skipped per OS; desktop preview capture succeeded in both jobs.
+PR #135 contains the standalone RTL compiler repairs, the comprehensive acceptance suite and the syntax/error reference. Final exact-head test workflow 46339209311 on commit `ee31b375aefbfd1f11c4a3ae3beb76832abea575` passed on both Ubuntu and Windows: 1,406 passed, 0 failed, 0 skipped per OS; desktop preview capture succeeded in both jobs.
 
-Windows development package workflow 46338507652 on the same commit passed its own 1,406-test regression, built the portable candidate and Setup installer, ran the portable smoke test, installed the generated Setup, ran the installed smoke test and uninstalled the application. Both smoke reports contain `PASS`; uninstall verified the executable was removed.
+Windows development package workflow 46339200254 on the same commit passed its own 1,406-test regression, built the portable candidate and Setup installer, ran the portable smoke test, installed the generated Setup, ran the installed smoke test and uninstalled the application. Both smoke reports contain `PASS`; uninstall verified the executable was removed.
 
 - Setup: `ManoStudio-Setup-v0.3.0-dev.1-x64.exe`
-- Setup SHA-256: `8d268d147d53e28317d1dabbd5d78ebdc058d5d65372d5fa8e6b0c80865ad268`
+- Setup SHA-256: `02df3c64dcca48ccddac25ba204427a9b7cb6d362574434828c51f5de09baca2`
 - Portable: `ManoStudio-v0.3.0-dev.1-Windows-x64.zip`
-- Portable SHA-256: `b1578635f0bcffb283fe6ab362888b58c4e1d9da5c233fed8c29073b98395e04`
-- Setup artifact: https://github.com/mohammadrezamie/mano-studio/actions/runs/46338507652/artifacts/15341315925
-- Portable artifact: https://github.com/mohammadrezamie/mano-studio/actions/runs/46338507652/artifacts/15340864281
-- Smoke reports: https://github.com/mohammadrezamie/mano-studio/actions/runs/46338507652/artifacts/15340638372
+- Portable SHA-256: `555edb370e7f2ff9f0b86d1a21a1556b940c8a1ed8fa35566fd59277aa645050`
+- Setup artifact: https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341570886
+- Portable artifact: https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341114329
+- Smoke reports: https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341351768
 
 The workflow artifacts have 14-day retention. These are unsigned development candidates, not public Releases or Stable builds. No 32-bit, macOS or Linux installer was produced. See [RTL_ENGINE_AUDIT.md](RTL_ENGINE_AUDIT.md) for the detailed root-cause report, test matrix, language aliases and limitations.
