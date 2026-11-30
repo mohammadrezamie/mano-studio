@@ -185,3 +185,34 @@ def test_complete_fetch_memory_sequence_rejects_unqualified_execution_transfer()
     assert any(d.code == "MICROOP_DECODER_MISSING" for d in result.diagnostics)
     with pytest.raises(ValueError):
         _ = result.assembly
+
+
+@pytest.mark.parametrize("source", [
+    _full_memory_program(0, False).replace(
+        "D0T5: AC ← AC ∧ DR, SC ← 0", "D0T5: AC ← AC ∧ DR"
+    ),
+    _full_memory_program(3, False).replace(
+        "D3T4: M[AR] ← AC, SC ← 0", "D3T4: M[AR] ← AC"
+    ),
+])
+def test_complete_decoder_qualified_memory_program_requires_sc_termination(source):
+    result = translate(source)
+    assert not result.ok
+    assert any(d.code == "MICROOP_MISSING_TERMINATOR" for d in result.diagnostics)
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "D7 I' T3: AC ← 0",
+        "D7 I T3: IEN ← 1",
+    ],
+)
+def test_decoder_qualified_register_and_io_fragments_require_sc_termination(source):
+    result = translate(source)
+    assert not result.ok
+    assert any(d.code == "MICROOP_MISSING_TERMINATOR" for d in result.diagnostics)
+    with pytest.raises(ValueError):
+        _ = result.assembly

@@ -1228,6 +1228,17 @@ def _validate_control_qualifiers(
     # If a complete fetch context is present, every execution transfer must
     # carry the same D0-D6 selector; fetch and indirect-cycle controls are separate.
     if active_memory_decoder is not None:
+        terminal_timing = max(memory_steps[active_memory_decoder].values())
+        if not any(
+            operation.lhs == "SC" and operation.rhs == "0"
+            and operation.timing == terminal_timing
+            for operation in block.operations
+        ):
+            errors.append(Diagnostic(
+                min(item.line for item in qualified_items), 1,
+                "MICROOP_MISSING_TERMINATOR",
+                f"D{active_memory_decoder} must clear SC at the end of T{terminal_timing}.",
+            ))
         fetch_pairs = {
             ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
             ("AR", "IR[0:11]"), ("I", "IR[15]"),
@@ -1262,6 +1273,7 @@ def _validate_control_qualifiers(
                     "A conditional memory-reference side effect must carry the same D0-D6 selector as its instruction.",
                 ))
 
+    checked_control_groups: set[str] = set()
     for item in qualified_items:
         qualifier = item.qualifier
         group = qualifier.control_group
@@ -1294,6 +1306,21 @@ def _validate_control_qualifiers(
                     item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
                     "D7 I' T3 is the register-reference control group; an I/O or memory opcode is not valid here.",
                 ))
+            if item.timing != 3:
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_DECODER_TIMING",
+                    "Register-reference operations must be qualified by D7 I' T3.",
+                ))
+            if group not in checked_control_groups:
+                if not any(
+                    operation.lhs == "SC" and operation.rhs == "0"
+                    and operation.timing == 3 for operation in block.operations
+                ):
+                    errors.append(Diagnostic(
+                        item.line, 1, "MICROOP_MISSING_TERMINATOR",
+                        "A decoder-qualified register-reference instruction must clear SC at T3.",
+                    ))
+                checked_control_groups.add(group)
         elif group == "io":
             allowed = {"INP", "OUT", "SKI", "SKO", "ION", "IOF"}
             if mnemonics and not mnemonics.issubset(allowed):
@@ -1301,6 +1328,21 @@ def _validate_control_qualifiers(
                     item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
                     "D7 I T3 is the input/output control group; a register-reference opcode is not valid here.",
                 ))
+            if item.timing != 3:
+                errors.append(Diagnostic(
+                    item.line, 1, "MICROOP_DECODER_TIMING",
+                    "Input/output operations must be qualified by D7 I T3.",
+                ))
+            if group not in checked_control_groups:
+                if not any(
+                    operation.lhs == "SC" and operation.rhs == "0"
+                    and operation.timing == 3 for operation in block.operations
+                ):
+                    errors.append(Diagnostic(
+                        item.line, 1, "MICROOP_MISSING_TERMINATOR",
+                        "A decoder-qualified input/output instruction must clear SC at T3.",
+                    ))
+                checked_control_groups.add(group)
         elif group == "fetch":
             fetch_pairs = {
                 ("AR", "PC"), ("IR", "M[AR]"), ("PC", "PC+1"),
@@ -1388,7 +1430,10 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         )
         if direct and not direct_errors and (
             literal_memory_lvalue or literal_memory_rhs or direct_branch
-            or (register_shorthand and (only.timing is None or only.timing == 3))
+            or (
+                register_shorthand and only.qualifier is None
+                and (only.timing is None or only.timing == 3)
+            )
         ):
             return direct, []
 
