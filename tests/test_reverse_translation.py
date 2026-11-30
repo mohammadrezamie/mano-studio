@@ -59,3 +59,51 @@ def test_reverse_cli_preserves_existing_output_on_error(tmp_path):
     )
     assert completed.returncode == 1
     assert output.read_text(encoding="utf-8") == "keep this\n"
+
+
+def test_mixed_full_isa_program_roundtrips_both_directions():
+    assembly = """AND 000 I
+ADD ABC
+LDA FFF I
+STA 100
+BUN LOOP
+BSA START I
+ISZ COUNT
+CLA
+CLE
+CMA
+CME
+CIR
+CIL
+INC
+SPA
+SNA
+SZA
+SZE
+HLT
+INP
+OUT
+SKI
+SKO
+ION
+IOF
+"""
+    reverse = reverse_translate(assembly)
+    assert reverse.ok
+    forward = translate(reverse.rtl)
+    assert forward.ok
+    assert forward.assembly == assembly.rstrip()
+
+
+def test_reverse_cli_rejects_same_input_output_path(tmp_path):
+    import subprocess
+    import sys
+
+    source = tmp_path / "same.asm"
+    source.write_text("CLA\n", encoding="utf-8")
+    completed = subprocess.run(
+        [sys.executable, "-m", "mano.translation.asm_to_rtl", str(source), "-o", str(source)],
+        capture_output=True, text=True,
+    )
+    assert completed.returncode == 1
+    assert source.read_text(encoding="utf-8") == "CLA\n"
