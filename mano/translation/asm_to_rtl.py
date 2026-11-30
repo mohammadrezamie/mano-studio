@@ -64,3 +64,32 @@ def reverse_translate(text):
     if not lines and not errors:
         errors.append(ReverseError(1,"No named instructions to import."))
     return ReverseResult("\n".join(lines)+"\n" if not errors else "",tuple(errors),tuple(source_lines) if not errors else ())
+
+
+def main() -> int:
+    """Command line: python -m mano.translation.asm_to_rtl input.asm -o output.rtl."""
+    import argparse
+    import sys
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("-o", "--output", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        if args.input.resolve() == args.output.resolve():
+            raise ValueError("Input and output must be different files")
+        result = reverse_translate(args.input.read_text(encoding="utf-8-sig"))
+        if not result.ok:
+            for error in result.errors:
+                print(f"{error.line}:{error.column}: {error.code}: {error.message}", file=sys.stderr)
+            return 1
+        args.output.write_text(result.rtl, encoding="utf-8")
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
