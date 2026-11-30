@@ -2105,10 +2105,10 @@ def main() -> int:
                     file=sys.stderr,
                 )
             return 1
-        args.output.write_text(
-            result.assembly + ("\n" if result.instructions else ""),
-            encoding="utf-8",
-        )
+        # خروجی خالی نباید فایل اسمبلی قبلی را پاک کند.
+        if not result.instructions or not result.assembly.strip():
+            raise ValueError("MICROOP_NO_INSTRUCTION: No Assembly instructions to export")
+        args.output.write_text(result.assembly + "\n", encoding="utf-8")
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
