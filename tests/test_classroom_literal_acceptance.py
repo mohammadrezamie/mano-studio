@@ -7,6 +7,8 @@ import pytest
 
 from rtl_translator import translate
 
+## Expected strings follow the documented canonical Mano Studio output.
+# The reverse translator accepts legacy trailing I as a separate input alias.
 CASES = (
     ("AC ← AC ∧ M[ABC]", "AND ABC"),
     ("AC ← AC + M[001]", "ADD 001"),
@@ -15,13 +17,13 @@ CASES = (
     ("PC ← 120", "BUN 120"),
     ("M[120] ← PC, PC ← 120 + 1", "BSA 120"),
     ("M[123] ← M[123] + 1, IF M[123] = 0 THEN PC ← PC + 1", "ISZ 123"),
-    ("AC ← AC ∧ M[M[ABC]]", "AND ABC I"),
-    ("AC ← AC + M[M[001]]", "ADD 001 I"),
-    ("AC ← M[M[000]]", "LDA 000 I"),
-    ("M[M[FFF]] ← AC", "STA FFF I"),
-    ("PC ← M[120]", "BUN 120 I"),
-    ("M[M[120]] ← PC, PC ← M[120] + 1", "BSA 120 I"),
-    ("M[M[123]] ← M[M[123]] + 1, IF M[M[123]] = 0 THEN PC ← PC + 1", "ISZ 123 I"),
+    ("AC ← AC ∧ M[M[ABC]]", "AND I ABC"),
+    ("AC ← AC + M[M[001]]", "ADD I 001"),
+    ("AC ← M[M[000]]", "LDA I 000"),
+    ("M[M[FFF]] ← AC", "STA I FFF"),
+    ("PC ← M[120]", "BUN I 120"),
+    ("M[M[120]] ← PC, PC ← M[120] + 1", "BSA I 120"),
+    ("M[M[123]] ← M[M[123]] + 1, IF M[M[123]] = 0 THEN PC ← PC + 1", "ISZ I 123"),
     ("AC ← 0", "CLA"),
     ("E ← 0", "CLE"),
     ("AC ← ¬AC", "CMA"),
