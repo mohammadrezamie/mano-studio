@@ -1,3 +1,7 @@
+# Classroom export safety — 2026-11-30
+
+Source review found two GUI export gaps: direct export calls could write empty output, and hard-linked output aliases could overwrite the RTL input. A focused patch rejects both and adds bilingual regression tests. New exact-head CI and Windows package are pending; earlier candidate evidence does not cover this patch. Native classroom acceptance remains open.
+
 # Development status — 2026-11-30
 
 ## Latest verified checkpoint — 30 November 2026 (after PR #136)
