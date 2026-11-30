@@ -2,15 +2,20 @@
 
 ## Current operative checkpoint — 2026-11-30
 
-Main merge commit is `991f1f6f920f73eb2d37f933a24cde76dae2660d`; comprehensive RTL audit PR #135 is merged. Its exact Windows x64 development Setup and Portable build, smoke, install, installed smoke and uninstall passed in [run 46339648910](https://github.com/mohammadrezamie/mano-studio/actions/runs/46339648910). These artifacts are not public releases and must not be confused with a signed/accepted Stable installer.
+Main is at merge commit `946cab8a402201909ec647ddbec8433a262f1245`; PR #136 is merged. It carries the second-pass RTL semantic hardening and the full bilingual academic acknowledgment with the authoritative Persian spelling **سیاوش اسحقی**.
 
-Continue draft PR [#136](https://github.com/mohammadrezamie/mano-studio/pull/136) for second-pass microstep semantics. Its previous exact code head passed 1,469 tests on both Ubuntu and Windows in [run 46345089292](https://github.com/mohammadrezamie/mano-studio/actions/runs/46345089292). The workflow-only update at head `882190bbaa247ba831d183f31c89580c6c8f8b9d` triggers fresh exact-head tests [46346630288](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346630288) and Windows Portable/Setup/install validation [46346623969](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346623969). Inspect all jobs and artifacts before declaring the build ready; do not merge while these gates are pending.
+Exact final code head `419f1aadb6f91220fb2a1be34f3dedf67973c11d` passed [Tests run 46347659064](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347659064): 1,469 passed on Ubuntu and 1,469 on Windows, zero failures, zero skips, and zero pytest warnings. The abstract `Distribution.locate_file` fixture warning was fixed.
 
-Do not merge PR #134's proposed zero-state-to-CLA reduction. The sample includes `E ← AC(15)`, which changes E; CLA alone does not preserve that side effect. The existing test `test_isolated_AC_clear_inside_incomplete_microprogram_is_not_assumed_to_be_CLA` correctly requires a semantic diagnostic rather than fabricated Assembly.
+Exact-head Windows x64 build/install passed in [run 46347653309](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309): Portable and Setup built; frozen smoke passed; Setup `ManoStudio-Setup-v0.3.0-dev.1-x64.exe` installed, launched in the offline smoke test, and uninstalled successfully. [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344364273) (SHA-256 `cf651f2e9b1bab8d9cb41810f364e7e5cee40f451d2a4beebf68085b0d35d251`) and [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46347653309/artifacts/15344931846) (SHA-256 `651afba2c3e6c9c53eda3537f0b3cbb42b12e3d6af421a45b85b2f2d336ba453`) are development artifacts, not public releases; they expire after 14 days.
 
-The authoritative Persian instructor spelling is **سیاوش اسحقی**. The full acknowledgment text is now being aligned on main; active Stable/Beta native-TLS sources and forward maintenance branches already have the correct Persian name and full acknowledgment. Historical release branches with «اسحقیه» are superseded and must not be used.
+The seven-transfer fixture in `examples/non_equivalent_microoperations.rtl` must remain a semantic negative case: `E ← AC(15)` changes E, and `CLA` alone does not. PR #134 was closed unmerged; retain the no-equivalent regression.
 
-No public Stable or Beta promotion is verified. Continue both release lanes independently, but keep publication blocked until the exact candidate passes independent Windows acceptance, native dependency provenance/redistribution and corresponding-source notice review. Read [RELEASE_POLICY.md](RELEASE_POLICY.md), [STATUS.md](STATUS.md), and [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md) before further release action.
+Next, maintain the two release tracks independently:
+- [Stable backport issue #138](https://github.com/mohammadrezamie/mano-studio/issues/138): integrate the audited engine into `maintenance/stable-next` with a branch-specific review and candidate.
+- [Beta integration issue #139](https://github.com/mohammadrezamie/mano-studio/issues/139): integrate it into `develop/next-beta` while preserving Beta-only work.
+
+These branches are highly divergent (Stable 206 ahead / 98 behind main; Beta 487 ahead / 99 behind). Do not merge main wholesale. Keep public promotion blocked until each exact candidate passes independent Windows acceptance and dependency provenance/redistribution/source-notice review. Read [RELEASE_POLICY.md](RELEASE_POLICY.md), [STATUS.md](STATUS.md), and [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md) before release actions.
+
 
 ## Historical operative checkpoint — 2026-11-29
 
