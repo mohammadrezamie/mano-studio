@@ -209,3 +209,29 @@ def test_textual_and_in_instruction_level_rtl_is_accepted():
     result = translate("AC ← AC AND M[100]")
     assert result.ok
     assert result.assembly == "AND 100"
+
+
+def test_standalone_internal_transfer_is_recognized_as_microoperation():
+    result = translate("AR ← PC")
+    assert not result.ok
+    assert result.diagnostics[0].code == "MICROOP_NO_INSTRUCTION"
+    assert "internal fetch/control" in result.diagnostics[0].message
+
+
+def test_cli_translates_timed_microoperation_file(tmp_path):
+    script = Path(__file__).resolve().parents[1] / "rtl_translator.py"
+    source, output = tmp_path / "micro.rtl", tmp_path / "micro.asm"
+    source.write_text(
+        "T0: AR ← PC\n"
+        "T1: IR ← M[AR], PC ← PC + 1\n"
+        "T2: AR ← IR(0-11)\n"
+        "T3: DR ← M[AR]\n"
+        "T4: AC ← AC + DR\n"
+        "T5: M[AR] ← AC\n"
+        "T6: SC ← 0\n",
+        encoding="utf-8",
+    )
+    command = [sys.executable, str(script), str(source), "-o", str(output)]
+    completed = subprocess.run(command, capture_output=True, timeout=15)
+    assert completed.returncode == 0, completed.stderr
+    assert output.read_text(encoding="utf-8") == "ADD X\nSTA X\n"
