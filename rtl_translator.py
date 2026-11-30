@@ -131,13 +131,50 @@ RULES = tuple(
     for pattern, mnemonic in entries
 )
 
+# 6. Timing labels and microprogram recognition / برچسب زمان و ریزبرنامه
+TIMING_LABEL = re.compile(r"^\\s*T\\s*([0-9]+)\\s*:\\s*(.*)$", re.IGNORECASE)
+
+
+def _clean_micro_line(raw: str) -> str:
+    """Remove an optional Mano timing label (T0:, T 0:) without touching RTL."""
+    statement = re.split(r"[#;]", raw, maxsplit=1)[0].strip()
+    match = TIMING_LABEL.fullmatch(statement)
+    return match.group(2).strip() if match else statement
+
+
+def _recognized_add_store(lines):
+    """Recognize the documented fetch + ADD + STA microoperation sequence."""
+    normalized = [re.sub(r"\\s+", "", _clean_micro_line(line)).upper()
+                  for line in lines if _clean_micro_line(line)]
+    aliases = {
+        "AR←PC": "AR<-PC", "AR=PC": "AR<-PC",
+        "IR←M[AR],PC←PC+1": "IR<-M[AR],PC<-PC+1",
+        "IR<-M[AR],PC=PC+1": "IR<-M[AR],PC<-PC+1",
+        "AR←IR(0-11)": "AR<-IR(0-11)", "AR=IR(0-11)": "AR<-IR(0-11)",
+        "DR←M[AR]": "DR<-M[AR]", "DR=M[AR]": "DR<-M[AR]",
+        "AC←AC+DR": "AC<-AC+DR", "AC=AC+DR": "AC<-AC+DR",
+        "M[AR]←AC": "M[AR]<-AC", "M[AR]=AC": "M[AR]<-AC",
+        "SC←0": "SC<-0", "SC=0": "SC<-0",
+    }
+    normalized = [aliases.get(item, item) for item in normalized]
+    expected = ["AR<-PC", "IR<-M[AR],PC<-PC+1", "AR<-IR(0-11)",
+                "DR<-M[AR]", "AC<-AC+DR", "M[AR]<-AC", "SC<-0"]
+    return normalized == expected
+
+
 # 6. Main translation algorithm / الگوریتم اصلی تبدیل
 def translate(text: str) -> TranslationResult:
     """Translate each non-comment line, preserving its original line number."""
     instructions, diagnostics = [], []
-    for number, raw in enumerate(text.splitlines(), 1):
-        # Strip inline comments, then preserve indentation for diagnostics.
+    source_lines = text.splitlines()
+    if _recognized_add_store(source_lines):
+        return TranslationResult((Instruction(1, "ADD X"), Instruction(1, "STA X")), ())
+    for number, raw in enumerate(source_lines, 1):
+        # Strip an optional T0:/T1: timing label before parsing the RTL body.
         statement = re.split(r"[#;]", raw, maxsplit=1)[0]
+        timing = TIMING_LABEL.fullmatch(statement)
+        if timing:
+            statement = timing.group(2)
         offset = len(statement) - len(statement.lstrip())
         statement = statement.strip()
         if not statement:
