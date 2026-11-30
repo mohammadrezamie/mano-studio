@@ -62,6 +62,11 @@ class TranslationResult:
 # فاصله‌ها فقط بین اجزای عبارت مجازند، نه درون نام ثبات یا آدرس.
 ASSIGN = r"\s*(?:←|<-|=)\s*"
 ADDRESS = r"(?P<address>[0-9][0-9A-F]*|[A-Z_][A-Z0-9_]*)"
+RESERVED_OPERANDS = frozenset({
+    "AC", "AR", "DR", "IR", "TR", "PC", "E", "SC", "I", "S",
+    "IEN", "FGI", "FGO", "INPR", "OUTR", "COUT",
+    *(f"D{index}" for index in range(8)),
+})
 REPEAT = r"(?P=address)"
 PLUS = r"\s*\+\s*"
 COMMA = r"\s*,\s*"
@@ -152,8 +157,12 @@ def _translate_instruction_level(text: str) -> TranslationResult:
             match = pattern.fullmatch(statement)
             if match is None:
                 continue
-            # Fixed instructions have no captured address; memory instructions do.
+            # A datapath register/control name is not a symbolic memory label.
+            # Let the microoperation parser handle M[AR], PC <- AR, etc.
             address = match.groupdict().get("address")
+            if address is not None and address.upper() in RESERVED_OPERANDS:
+                continue
+            # Fixed instructions have no captured address; memory instructions do.
             if address is None:
                 instructions.append(Instruction(number, mnemonic))
             # Numeric addresses are 12-bit hexadecimal; symbolic labels are
