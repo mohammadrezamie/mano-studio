@@ -1,5 +1,6 @@
 """Workspace UI. All translation is delegated to rtl_translator.py."""
 from pathlib import Path
+from ui.document_io import read_document, save_document
 from ui.motion import MotionTabs, MotionButton, set_reduced_motion
 from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtGui import QFontDatabase, QTextCursor, QTextCharFormat, QSyntaxHighlighter, QColor, QShortcut, QKeySequence
@@ -10,8 +11,9 @@ from PySide6.QtWidgets import (
     QFileDialog, QMessageBox, QAbstractItemView, QScrollArea, QFrame, QMenu, QDialog, QDialogButtonBox,
 )
 import re
-from rtl_translator import translate
-from asm_to_rtl import reverse_translate
+import logging
+from rtl_translator import translate, TranslationResult, Diagnostic
+from asm_to_rtl import reverse_translate, ReverseResult, ReverseError
 from update_service import VERSION
 from instruction_catalog import TEMPLATES, build_rtl
 from example_catalog import EXAMPLES, computer_source
@@ -19,10 +21,11 @@ from ui.strings import FA, HELP, NAMES, EN_NAMES
 from ui.theme import PALETTES, SYNTAX, apply_theme
 from ui.icons import icon
 from ui.brand import BrandMark, brand_icon
-from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT, COURSE, INSTITUTION, REFERENCE
-from ui.localization import error_text
+from ui.credits import COPYRIGHT, REPOSITORY, THANKS, PURPOSE, LICENSE_NOTE, ACADEMIC_ACKNOWLEDGMENT, COURSE, INSTITUTION, REFERENCE, PROJECT_TEAM
+from ui.localization import RTL_DIAGNOSTICS_FA, error_text
 from ui.code_editor import CodeEditor
 from ui.glass import GlassRoot
+from ui.typography import apply_ui_font
 
 LTR = Qt.LayoutDirection.LeftToRight
 
@@ -65,6 +68,7 @@ class Workspace(QMainWindow):
         self.language = settings.value("language", "en")
         if self.language not in ("en", "fa"):
             self.language = "en"
+        apply_ui_font(QApplication.instance(), self.language)
         self.theme = settings.value("theme", "dark")
         if self.theme not in PALETTES:
             self.theme = "dark"
@@ -244,6 +248,8 @@ class Workspace(QMainWindow):
         self.input_mode_changed(self.tabs.currentIndex())
         self.offline_label = self.label("Offline", "muted")
         self.statusBar().addPermanentWidget(self.offline_label)
+        from ui.update_notice import UpdateNotice
+        self.update_notice = UpdateNotice(self)
         self.update_output_state()
         self.apply_appearance()
         self.statusBar().showMessage(self.t("Ready"))
@@ -519,7 +525,15 @@ class Workspace(QMainWindow):
 
     def run_translation(self):
         source = self.editor.toPlainText()
-        self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        try:
+            self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected conversion-engine failure")
+            message = "An unexpected internal conversion error occurred. No output was generated or exported; retry or report this diagnostic."
+            if self.direction == "forward":
+                self.result = TranslationResult((), (Diagnostic(1, 1, "INTERNAL_TRANSLATION_ERROR", message),))
+            else:
+                self.result = ReverseResult("", (ReverseError(1, message, 1, "INTERNAL_TRANSLATION_ERROR"),))
         self.translated_source = source
         self.mapping_active = True
         try:
@@ -528,7 +542,8 @@ class Workspace(QMainWindow):
         finally:
             self.mapping_active = False
         self.follow_source()
-        self.export_button.setEnabled(self.result.ok)
+        has_output = bool(target.strip())
+        self.export_button.setEnabled(has_output)
         self.update_output_state()
         self.render_errors()
         self.statusBar().showMessage(self.t("Translation successful" if self.result.ok else "Translation failed"))
@@ -589,6 +604,10 @@ class Workspace(QMainWindow):
         self.editor.mark_errors(errors)
         for row, error in enumerate(errors):
             help_text = HELP.get(error.code, (error.message, error.message))[self.language == "fa"]
+            if self.language == "fa" and error.code not in HELP:
+                help_text = RTL_DIAGNOSTICS_FA.get(error.code, help_text)
+            if error.code.startswith("MICROOP") or error.code == "MICRO_TIMING_ORDER":
+                help_text = error.message + "\n" + help_text
             for column, value in enumerate((error.line, error.column, error.code, help_text)):
                 item = QTableWidgetItem(str(value))
                 item.setToolTip(str(value))
@@ -634,8 +653,11 @@ class Workspace(QMainWindow):
     def change_language(self):
         self.language = self.languages.currentData()
         self.settings.setValue("language", self.language)
+        self.settings.sync()
+        apply_ui_font(QApplication.instance(), self.language)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if self.language == "fa" else LTR)
         self.relabel()
+        self.update_notice.relabel()
         self.update_document_title()
         self.statusBar().showMessage(self.t("Ready"))
 
@@ -715,9 +737,7 @@ class Workspace(QMainWindow):
             return
         try:
             path = Path(name)
-            if path.stat().st_size>2_000_000:
-                raise ValueError(self.t("Input file too large"))
-            value = path.read_text(encoding="utf-8-sig")
+            value = read_document(path)
         except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
@@ -742,8 +762,8 @@ class Workspace(QMainWindow):
 
     def write_document(self, path):
         try:
-            path.write_text(self.editor.toPlainText(), encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            save_document(path, self.editor.toPlainText())
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return False
         self.path = path
@@ -754,7 +774,9 @@ class Workspace(QMainWindow):
         return True
 
     def export_file(self):
-        if self.result is None or not self.result.ok or self.translated_source != self.editor.toPlainText():
+        output = self.output.toPlainText()
+        if (self.result is None or not self.result.ok
+                or self.translated_source != self.editor.toPlainText() or not output.strip()):
             QMessageBox.warning(self, self.t("No valid output"), self.t("Translate the input successfully before exporting."))
             return
         suggested = str(self.path.with_suffix(self.output_suffix())) if self.path else str(Path(self.last_directory()) / ((self.active_example.key if self.active_example else "untitled") + self.output_suffix()))
@@ -767,11 +789,11 @@ class Workspace(QMainWindow):
         if not path.suffix:
             path = path.with_suffix(self.output_suffix())
         try:
-            if self.path and path.resolve() == self.path.resolve():
+            if self.path and (path.resolve() == self.path.resolve()
+                              or (path.exists() and self.path.exists() and path.samefile(self.path))):
                 raise OSError(self.t("Input and output must be different files"))
-            output=self.output.toPlainText()
-            path.write_text(output + ("\n" if output else ""), encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            save_document(path, output + "\n")
+        except (OSError, UnicodeError, ValueError) as exc:
             QMessageBox.warning(self, self.t("File error"), error_text(exc,self.language=="fa"))
             return
         self.statusBar().showMessage(self.t("Output exported"))
@@ -864,6 +886,7 @@ class Workspace(QMainWindow):
 
         section("تقدیر و تشکر" if fa else "Academic acknowledgment", [ACADEMIC_ACKNOWLEDGMENT[fa]])
         section("درباره پروژه و درس" if fa else "Project and course", [PURPOSE[fa], COURSE[fa], INSTITUTION[fa], REFERENCE[fa]])
+        section("تیم دانشجویی توسعه" if fa else "Student development team", PROJECT_TEAM[fa])
         section("مجوز و مخزن" if fa else "License and repository", [COPYRIGHT, LICENSE_NOTE[fa], REPOSITORY])
         body.addStretch()
         scroll.setWidget(content)
@@ -878,6 +901,7 @@ class Workspace(QMainWindow):
         if not self.confirm_discard():
             event.ignore()
             return
+        self.update_notice.cancel()
         self.settings.setValue("geometry", self.saveGeometry())
         self.settings.sync()
         event.accept()

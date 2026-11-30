@@ -18,6 +18,13 @@ def test_no_lossy_or_partial_import(text):
 
 def test_case_comments_and_line_error():
     result=reverse_translate(" ; comment\nlda a i # comment\nhlt / stop")
-    assert result.ok and translate(result.rtl).assembly=="LDA 00A I\nHLT"
+    assert result.ok and translate(result.rtl).assembly=="LDA I 00A\nHLT"
     result=reverse_translate("CLA\n\nBUN FFFF")
     assert not result.ok and result.errors[0].line==3
+
+
+@pytest.mark.parametrize("assembly", ["LDA I 100", "LDA 100 I"])
+def test_reverse_translation_accepts_canonical_and_legacy_indirect_syntax(assembly):
+    result=reverse_translate(assembly)
+    assert result.ok
+    assert translate(result.rtl).assembly=="LDA I 100"

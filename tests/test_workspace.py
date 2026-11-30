@@ -71,10 +71,10 @@ def test_builder_and_pad(workspace):
     workspace.indirect.setChecked(True)
     workspace.insert_instruction()
     workspace.run_translation()
-    assert workspace.output.toPlainText() == "LDA ABC I"
+    assert workspace.output.toPlainText() == "LDA I ABC"
     workspace.insert("AC ← 0")
     workspace.run_translation()
-    assert workspace.output.toPlainText() == "LDA ABC I\nCLA"
+    assert workspace.output.toPlainText() == "LDA I ABC\nCLA"
 
 
 def test_settings(workspace):
@@ -158,6 +158,34 @@ def test_file_roundtrip_and_stale_export(workspace, tmp_path, monkeypatch):
     assert warnings and output.read_text(encoding="utf-8") == "LDA 100\nHLT\n"
 
 
+
+@pytest.mark.parametrize("source", ["", "  # comment only\n\n"])
+def test_empty_translation_cannot_export(workspace, tmp_path, monkeypatch, source):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    destination = tmp_path / "saved.asm"
+    destination.write_text("HLT\n", encoding="utf-8")
+    selected = []
+
+    def choose_destination(*args):
+        selected.append(destination)
+        return str(destination), ""
+
+    warnings = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose_destination)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+
+    workspace.editor.setPlainText(source)
+    workspace.run_translation()
+    assert workspace.output.toPlainText() == ""
+    assert not workspace.export_button.isEnabled()
+    workspace.export_file()
+
+    assert warnings
+    assert not selected
+    assert destination.read_text(encoding="utf-8") == "HLT\n"
+
+
 def test_core_does_not_request_network(workspace, monkeypatch):
     import socket
     from ui.program_lab import ProgramLab
@@ -184,7 +212,7 @@ def test_integrated_reference_lookup(workspace):
     workspace.indirect.setChecked(True)
     assert workspace.operations.currentData()=="LDA"
     assert workspace.template()=="AC ← M[M[ABC]]"
-    assert "LDA ABC I" in workspace.preview.text()
+    assert "LDA I ABC" in workspace.preview.text()
     workspace.insert_instruction()
     assert workspace.editor.toPlainText()=="AC ← M[M[ABC]]\n"
     workspace.instruction_search.setText("no such instruction")
@@ -443,7 +471,7 @@ def test_reverse_builder_and_mapping(workspace):
     workspace.address.setText("100")
     workspace.indirect.setChecked(True)
     workspace.insert_instruction()
-    assert workspace.editor.toPlainText()=="LDA 100 I\n"
+    assert workspace.editor.toPlainText()=="LDA I 100\n"
     workspace.editor.setPlainText("# note\nLDA 100 I\n\nHLT")
     workspace.run_translation()
     workspace.editor.setTextCursor(QTextCursor(workspace.editor.document().findBlockByNumber(3)))
@@ -454,8 +482,8 @@ def test_reverse_builder_and_mapping(workspace):
 
 
 @pytest.mark.parametrize(("language", "required"), [
-    ("en", ("Prof. Siawash Eshaghiyeh", "faculty member", "Science & Research Branch")),
-    ("fa", ("سیاوش اسحقیه", "عضو هیئت علمی", "واحد علوم و تحقیقات")),
+    ("en", ("Dr. Siavash Eshaghi", "Assistant Professor", "faculty member", "Radin Zamiri", "Aref Alipour", "Hamidreza Sedaghi", "Seyed Mohammadreza Miremadi", "Science & Research Branch")),
+    ("fa", ("سیاوش اسحقی", "استادیار", "عضو هیئت علمی", "واحد علوم و تحقیقات", "سید محمدرضا میرعمادی", "رادین ضمیری", "عارف علی‌پور", "حمیدرضا صداقی")),
 ])
 def test_about_academic_attribution_is_exact_in_both_languages(workspace, language, required):
     from PySide6.QtWidgets import QLabel
@@ -480,7 +508,7 @@ def test_persian_credits_and_optional_labs(workspace,monkeypatch):
         return 0
     monkeypatch.setattr(QDialog,"exec",inspect_about)
     workspace.about()
-    assert any("سیاوش اسحقیه" in text for text in messages)
+    assert any("سیاوش اسحقی" in text for text in messages)
     assert any("عضو هیئت علمی" in text for text in messages)
     assert any("واحد علوم و تحقیقات" in text for text in messages)
     assert any("Copyright (c) 2026" in text for text in messages)
@@ -1798,3 +1826,91 @@ def test_instructor_splash_variants(workspace, language, theme):
     for glass in (True, False):
         pix = splash_pixmap(theme, glass, VERSION, language == "fa")
         assert pix.width() == 680 and pix.height() == 360 and not pix.isNull()
+
+
+def test_stable_plain_document_size_and_atomic_save(tmp_path, monkeypatch):
+    from ui import document_io
+    path = tmp_path / "input.rtl"
+    text = "آزمایش ←\n"
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", len(text.encode("utf-8")))
+    document_io.save_document(path, text)
+    assert document_io.read_document(path) == text
+    with pytest.raises(ValueError, match="Document file too large"):
+        document_io.save_document(path, text + "x")
+    assert document_io.read_document(path) == text
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_stable_oversized_export_preserves_output(workspace, tmp_path, monkeypatch):
+    from ui import document_io
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    path = tmp_path / "program.asm"
+    path.write_text("previous", encoding="utf-8")
+    workspace.editor.setPlainText("AC ← M[100]\nS ← 0")
+    workspace.run_translation()
+    assert workspace.result.ok
+    monkeypatch.setattr(document_io, "MAX_INPUT_BYTES", 3)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(path), ""))
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    workspace.export_file()
+    assert warnings and path.read_text(encoding="utf-8") == "previous"
+
+
+def test_stable_export_cannot_overwrite_input_hardlink(workspace, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    path = tmp_path / "program.rtl"
+    path.write_text("AC ← 0", encoding="utf-8")
+    alias = tmp_path / "alias.asm"
+    try:
+        os.link(path, alias)
+    except OSError:
+        pytest.skip("Hard links unavailable on this filesystem")
+    workspace.path = path
+    workspace.editor.setPlainText("AC ← 0")
+    workspace.run_translation()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(alias), ""))
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    workspace.export_file()
+    assert warnings and path.read_text(encoding="utf-8") == "AC ← 0"
+
+
+@pytest.mark.parametrize("direction", [0, 1])
+def test_workbench_recovers_after_unexpected_conversion_fault(workspace, monkeypatch, direction):
+    import ui.workspace as module
+    workspace.direction_box.setCurrentIndex(direction)
+    source = "AC ← 0" if direction == 0 else "CLA"
+    workspace.editor.setPlainText(source)
+    workspace.run_translation()
+    assert workspace.result.ok and workspace.export_button.isEnabled()
+    def fail(_source):
+        raise RuntimeError("synthetic converter failure")
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "translate" if direction == 0 else "reverse_translate", fail)
+        workspace.run_translation()
+        assert workspace.editor.toPlainText() == source
+        assert workspace.output.toPlainText() == ""
+        assert not workspace.result.ok and not workspace.export_button.isEnabled()
+        assert workspace.result.diagnostics[0].code == "INTERNAL_TRANSLATION_ERROR"
+    workspace.run_translation()
+    assert workspace.result.ok and workspace.export_button.isEnabled()
+
+
+def test_full_textbook_file_through_actual_workbench(workspace, tmp_path, monkeypatch):
+    from pathlib import Path
+    from PySide6.QtWidgets import QFileDialog
+    root = Path(__file__).resolve().parents[1]
+    source = tmp_path / "textbook.txt"
+    text = (root / "examples/textbook_decoder_qualified.rtl").read_text(encoding="utf-8")
+    source.write_bytes(text.replace("\n", "\r\n").encode("utf-8-sig"))
+    expected = (root / "examples/textbook_decoder_qualified.asm").read_text(encoding="utf-8").rstrip("\n")
+    destination = tmp_path / "result.asm"
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(source), ""))
+    workspace.open_file()
+    workspace.run_translation()
+    assert workspace.result.ok, workspace.result.diagnostics
+    assert workspace.output.toPlainText() == expected
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(destination), ""))
+    workspace.export_file()
+    assert destination.read_text(encoding="utf-8").rstrip("\n") == expected

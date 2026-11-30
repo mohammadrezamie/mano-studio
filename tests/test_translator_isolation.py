@@ -31,5 +31,5 @@ def test_translator_cli_in_isolation(tmp_path):
     source.write_text("AR ← PC\n", encoding="utf-8")
     result = subprocess.run(command, cwd=tmp_path, capture_output=True, timeout=15)
     assert result.returncode != 0
-    assert b"UNSUPPORTED_RTL" in result.stderr
+    assert b"MICROOP_NO_INSTRUCTION" in result.stderr
     assert output.read_text(encoding="utf-8") == "LDA 100\nADD 101\nSTA 102\nHLT\n"
