@@ -59,7 +59,7 @@ The same sequence can be written without timing labels. `←`, `<-` and `=` are
 accepted assignment operators; keywords are case-insensitive; spaces around
 registers, brackets, commas and ALU operators are ignored where unambiguous.
 Multiple transfers on one timing step may be separated by commas, for example
-`IR ← M[AR], PC ← PC + 1`. Comments and blank lines remain supported. Multiple complete microoperation cycles may be placed in one file; each cycle ends at `SC ← 0`, after which a new `T0` sequence may begin.
+`IR ← M[AR], PC ← PC + 1`. Comments and blank lines remain supported. Multiple complete microoperation cycles may be placed in one file; each cycle ends at `SC ← 0`, after which a new `T0` sequence may begin. Control-function timing labels such as `R′T₀:`, `D₀T₄:` and `D₁T₅:` are accepted too. Unicode subscript digits and prime marks are normalized. The decoder group may be written in textbook form as `D₀, ..., D₇ ← Decode IR(12–14)`.
 
 The sequence recognizer currently lowers complete, unambiguous patterns:
 - Fetch/decode transfers (`AR ← PC`, `IR ← M[AR]`, `PC ← PC + 1`,
