@@ -1,0 +1,25 @@
+name: Gen 2 interaction spike
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/prototype/**', '.github/workflows/gen2-interaction-spike.yml']
+  push:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/prototype/**', '.github/workflows/gen2-interaction-spike.yml']
+permissions:
+  contents: read
+jobs:
+  model:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test nextgen/prototype/engine.test.mjs
+      - run: node --check nextgen/prototype/app.mjs
