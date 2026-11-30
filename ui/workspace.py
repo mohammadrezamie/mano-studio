@@ -259,6 +259,7 @@ class Workspace(QMainWindow):
         output_key="RTL output" if reverse else "Assembly output"
         self.input_title.setText(self.t(input_key))
         self.output_title.setText(self.t(output_key))
+        self.address_label.setText(self.t("Address / label" if reverse else "Address (HEX)"))
         self.editor.setAccessibleName(self.t(input_key))
         self.output.setAccessibleName(self.t(output_key))
         self.export_button.setText(self.t("Export RTL" if reverse else "Export ASM"))
@@ -365,10 +366,11 @@ class Workspace(QMainWindow):
             self.operations.addItem(name, name)
         top.addWidget(self.label("Instruction"))
         top.addWidget(self.operations, 2)
-        top.addWidget(self.label("Address (HEX)"))
+        self.address_label = self.label("Address (HEX)")
+        top.addWidget(self.address_label)
         self.address = QLineEdit("100")
         self.address.setLayoutDirection(LTR)
-        self.address.setMaxLength(3)
+        self.address.setMaxLength(24)
         top.addWidget(self.address)
         self.indirect = QCheckBox(self.t("Indirect"))
         self.labels.append((self.indirect, "Indirect"))
@@ -423,7 +425,8 @@ class Workspace(QMainWindow):
             raise ValueError("No matching instruction")
         memory = "{a}" in TEMPLATES[name]
         rtl=build_rtl(name, self.address.text() if memory else "",
-                         self.indirect.isChecked() if memory else False)
+                         self.indirect.isChecked() if memory else False,
+                         allow_symbolic=self.direction=="reverse")
         return rtl if self.direction=="forward" else translate(rtl).assembly
 
     def update_preview(self):
