@@ -2252,10 +2252,12 @@ def main() -> int:
                     file=sys.stderr,
                 )
             return 1
-        args.output.write_text(
-            result.assembly + ("\n" if result.instructions else ""),
-            encoding="utf-8",
-        )
+        # ورودی خالی یا فقط شامل توضیح، هیچ دستور قابل ذخیره‌ای ندارد.
+        # فایل خروجی قبلی را در این حالت دست‌نخورده نگه می‌داریم.
+        if not result.instructions:
+            print("1:1: EMPTY_OUTPUT: No Assembly instructions to export.", file=sys.stderr)
+            return 1
+        args.output.write_text(result.assembly + "\n", encoding="utf-8")
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
