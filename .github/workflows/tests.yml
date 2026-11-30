@@ -16,8 +16,10 @@ on:
       - 'docs/assets/screenshots/**'
       - '.github/workflows/**'
 concurrency:
-  group: tests-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep each commit's cross-platform evidence; a newer push must not cancel
+  # the only Windows result for the exact candidate under review.
+  group: tests-${{ github.event_name }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
