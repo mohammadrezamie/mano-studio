@@ -1243,6 +1243,14 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                     f"'{condition.source}' is not part of a complete recognized Mano instruction sequence.",
                 ))
 
+    if len(instructions) > 1:
+        first_line = min(item.line for item in instructions)
+        diagnostics.append(Diagnostic(
+            first_line, 1, "MICROOP_AMBIGUOUS_SEQUENCE",
+            "One SC-terminated microprogram block matches multiple independent Mano instructions. Separate instructions into distinct blocks.",
+        ))
+        return [], diagnostics
+
     instructions.sort(key=lambda item: item.line)
     return instructions, diagnostics
 
