@@ -93,3 +93,11 @@ def test_unsupported_word_does_not_mutate():
     with pytest.raises(ValueError):
         cpu.step()
     assert cpu.registers()==before
+
+
+
+@pytest.mark.parametrize("source", ["LDA I 123", "LDA 123 I"])
+def test_assembler_accepts_canonical_and_legacy_indirect_syntax(source):
+    result = assemble(source)
+    assert result.ok
+    assert result.words == {0: 0x9123}
