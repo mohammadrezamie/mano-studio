@@ -2,21 +2,27 @@
 
 ## Latest continuation checkpoint — 30 November 2026
 
-All three Mano RTL tracks are integrated and regression-tested. Main PR #145, Stable PR #146 and Beta PR #147 are merged; the standalone translator blob is identical on Main, Stable and Beta: `ca7ac135023e57645aad398078579db3cad46255`.
+The decoder-qualified Mano engine repair (Main PR #145) and separate Stable/Beta backports (#146/#147) are merged. The subsequent Stable diagnostic parity PR #148 and Beta classroom export-safety PR #158 and diagnostic parity PR #159 are merged as well.
 
-- Main: 359 targeted / 1,641 full tests on each OS; Windows Setup and Portable built, installed, offline-smoke-tested and uninstalled. Runs [46379512697](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512697) and [46379512694](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512694).
-- Stable 1.0.1: 326 targeted / 2,064 full tests on each OS; Windows Setup and Portable build/install/offline smoke/uninstall passed. Runs [46381039848](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039848) and [46381039761](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761).
-- Beta 1.1.0-beta.2: 2,636 full tests on each OS; Windows candidate build/install/offline smoke/uninstall passed. Run [46381055470](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381055470).
+| Track | Exact verified PR source | Targeted RTL | Full suite per OS | Candidate evidence |
+|---|---|---:|---:|---|
+| Main development | `1cafd19806373a0a797f2aa44d4e0b5a8b762e69` | 359 | 1,641 | [Tests](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512697), [Windows package](https://github.com/mohammadrezamie/mano-studio/actions/runs/46379512694) |
+| Stable 1.0.1 | `78d986a251c36a20f3242424e2c94d315535c669` | 359 | 2,097 | [Full verification and package](https://github.com/mohammadrezamie/mano-studio/actions/runs/46383106702) |
+| Beta 1.1.0-beta.2 | `a28dd6270d883e702d517b73bb1828f67ed22c18` | 359 | 2,673 | [Full verification and package](https://github.com/mohammadrezamie/mano-studio/actions/runs/46384575952) |
 
-For classroom review, use the Stable 1.0.1 Setup artifact [15359130039](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15359130039) and verify embedded EXE SHA-256 `51fa5b04a8d64402843dc092f75bc99f0a186cc72320c8a8ecb5d31524d66be4`. Portable is artifact [15358651887](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15358651887). This is an unsigned internal candidate, not a public release; its manifest has `native_acceptance: false` and `license_evidence.review_complete: false`.
+All listed source-level suites passed on Windows and Ubuntu. Both track-specific Windows workflows passed build, frozen smoke, install, offline launch smoke and uninstall. The Beta merge commit is `9898aa699706385bb8ef157bd63e8255f5a20fae`; Stable merge is `387619016c867f790c098d759c23d4384090b30b`. These are PR-source verification results, not a new claim about every subsequent merge or documentation commit.
+
+Current classroom candidates: [Stable Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46383106702/artifacts/15359297872), [Stable Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46383106702/artifacts/15360001498), [Beta Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46384575952/artifacts/15360343135), [Beta Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46384575952/artifacts/15360068548). See [classroom handoff](CLASSROOM_HANDOFF.md) for artifact ZIP hashes and verification boundaries. These are unsigned internal review candidates, not public releases.
+
+The standalone engine on Main now has Persian technical docstrings and comments (commit `d567f33bd6b108dab8b327690211040b7a8a3be0`). Use the actual [rtl_translator.py](../rtl_translator.py) and [textbook fixture](../examples/textbook_decoder_qualified.rtl), not the removed separate classroom guide. Main's annotated source is newer than the tested package sources; do not confuse comment revisions with independently tested binaries.
 
 Next priorities:
-1. Owner installs and visually/operationally accepts the candidate on the actual classroom Windows PC; hosted CI is not a substitute.
-2. Resolve runtime and Qt redistribution/source-notice review in [issue #149](https://github.com/mohammadrezamie/mano-studio/issues/149) before public Stable/Beta release. The latest Stable runtime probe reports OpenSSL 3.0.16; reconcile it against the 3.5.10 review baseline and previous 3.5.9 evidence.
-3. Keep Stable and Beta release lanes independent; do not merge main wholesale into either.
-4. Preserve offline core behavior and the explicit-only update check. Use the Persian academic guide `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` and fixture `examples/textbook_decoder_qualified.rtl` for the classroom explanation.
+1. Record physical Windows acceptance on the actual target PC; hosted CI cannot substitute.
+2. Resolve OpenSSL provenance and Qt redistribution/source-notice review in [issue #149](https://github.com/mohammadrezamie/mano-studio/issues/149) before any public release. The latest candidate runtime version must be verified from its own evidence, not inherited from historical artifacts.
+3. Preserve independent Stable/Beta dependencies and release lanes. Rebase stale file-safety PR #127 before considering merge; do not overwrite current RTL engine improvements.
+4. Keep the core offline and preserve explicit network update checks.
 
-The correct instructor spelling is **سیاوش اسحقی**. Only Windows x64 installers have been built; no 32-bit or macOS/Linux installer support is claimed.
+Instructor spelling: **سیاوش اسحقی**. Windows x64 only; no 32-bit or macOS/Linux installer claim.
 
 ## Historical operative checkpoint — 2026-11-29
 
@@ -144,7 +150,7 @@ The Mano RTL-to-Assembly engine repair is integrated on all three tracks. Main P
 - Main: 359 targeted tests and 1,641 full tests passed on Windows and Ubuntu; Windows x64 Setup install/offline smoke/uninstall passed.
 - Stable: 326 targeted tests and 2,064 full tests passed on Windows and Ubuntu; Stable Windows candidate install/offline smoke/uninstall passed.
 - Beta: 2,636 full tests passed on Windows and Ubuntu; Beta Windows development installer and full Windows candidate install/offline smoke/uninstall passed.
-- The standalone `rtl_translator.py` includes Persian explanatory comments, and the Persian classroom guide is `docs/RTL_TRANSLATOR_CLASSROOM_FA.md`.
+- The standalone `rtl_translator.py` includes Persian technical explanations; the former separate classroom guide was removed.
 - The reproducible full-ISA fixture is `examples/textbook_decoder_qualified.rtl`, with expected output in `examples/textbook_decoder_qualified.asm`.
 
 Next work: perform independent physical-machine acceptance and release-safety review (signing, native dependency redistribution and notices) before creating public Stable/Beta GitHub Releases. The current CI artifacts are Windows x64 development candidates, not public releases. Do not claim 32-bit Windows or macOS/Linux installer support.

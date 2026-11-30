@@ -260,6 +260,6 @@ D0-D6 execution fragments can be translated without repeating the fetch cycle be
 See `examples/textbook_decoder_qualified.rtl` and its expected Assembly fixture for the full 25-instruction matrix, including complete fetch/decode paths, both direct and indirect memory paths, register-reference and I/O groups.
 
 
-## راهنمای فارسی ارائهٔ کلاسی
+## Persian technical source comments
 
-برای توضیح ساختار فایل مستقل `rtl_translator.py`، ترتیب پردازش، ساختارهای داده، جدول کنترل D/I و قواعد علمی هر دستور، به [راهنمای فارسی ارائه](RTL_TRANSLATOR_CLASSROOM_FA.md) مراجعه کنید. در خود فایل نیز برای هر تابع و بخش اصلی توضیح فارسی درج شده است.
+The standalone [rtl_translator.py](../rtl_translator.py) contains Persian technical docstrings and algorithm comments. The separate classroom guide has been removed; the actual source is the canonical explanation of the converter.
