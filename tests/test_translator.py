@@ -275,3 +275,29 @@ T5: AC ← AC + DR, E ← Cout, SC ← 0
     result = translate(source)
     assert result.ok
     assert result.assembly == "ADD X"
+
+
+@pytest.mark.parametrize("source,expected", [
+    ("T3: AC ← 0, SC ← 0", "CLA"),
+    ("T3: E ← 0, SC ← 0", "CLE"),
+    ("T3: AC ← AC', SC ← 0", "CMA"),
+    ("T3: E ← E', SC ← 0", "CME"),
+    ("T3: AC ← AC + 1, SC ← 0", "INC"),
+    ("T3: IF AC(15) = 0 THEN PC ← PC + 1, SC ← 0", "SPA"),
+    ("T3: IF AC(15) = 1 THEN PC ← PC + 1, SC ← 0", "SNA"),
+    ("T3: IF AC = 0 THEN PC ← PC + 1, SC ← 0", "SZA"),
+    ("T3: IF E = 0 THEN PC ← PC + 1, SC ← 0", "SZE"),
+    ("T3: S ← 0, SC ← 0", "HLT"),
+    ("T3: AC(0-7) ← INPR, FGI ← 0, SC ← 0", "INP"),
+    ("T3: OUTR ← AC(0-7), FGO ← 0, SC ← 0", "OUT"),
+    ("T3: IF FGI = 1 THEN PC ← PC + 1, SC ← 0", "SKI"),
+    ("T3: IF FGO = 1 THEN PC ← PC + 1, SC ← 0", "SKO"),
+    ("T3: IEN ← 1, SC ← 0", "ION"),
+    ("T3: IEN ← 0, SC ← 0", "IOF"),
+    ("T3: AC ← SHR AC, AC(15) ← E, E ← AC(0), SC ← 0", "CIR"),
+    ("T3: AC ← SHL AC, AC(0) ← E, E ← AC(15), SC ← 0", "CIL"),
+])
+def test_register_reference_and_io_microoperations(source, expected):
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == expected
