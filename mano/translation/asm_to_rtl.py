@@ -47,7 +47,7 @@ def reverse_translate(text):
             if memory:
                 if len(args) not in (1,2) or (len(args)==2 and args[1]!="I"):
                     raise ValueError("Expected a hexadecimal address and optional I.")
-                rtl=build_rtl(mnemonic,args[0],len(args)==2)
+                rtl=build_rtl(mnemonic,args[0],len(args)==2,allow_symbolic=True)
                 token=args[0].zfill(3) if re.fullmatch(r"[0-9A-F]{1,3}",args[0]) else args[0]
                 expected=mnemonic+" "+token+(" I" if len(args)==2 else "")
             else:
