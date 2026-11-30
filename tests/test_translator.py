@@ -235,3 +235,43 @@ def test_cli_translates_timed_microoperation_file(tmp_path):
     completed = subprocess.run(command, capture_output=True, timeout=15)
     assert completed.returncode == 0, completed.stderr
     assert output.read_text(encoding="utf-8") == "ADD X\nSTA X\n"
+
+
+def test_textbook_fetch_decode_and_add_sequence_includes_carry():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0...D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+T4: DR ← M[AR]
+T5: AC ← AC + DR, E ← Cout, SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X"
+
+
+@pytest.mark.parametrize("execution,expected", [
+    ("T4: DR ← M[AR]\nT5: AC ← AC AND DR, SC ← 0\n", "AND X"),
+    ("T4: DR ← M[AR]\nT5: AC ← DR, SC ← 0\n", "LDA X"),
+    ("T4: M[AR] ← AC, SC ← 0\n", "STA X"),
+    ("T4: PC ← AR, SC ← 0\n", "BUN X"),
+])
+def test_textbook_memory_reference_microoperation_patterns(execution, expected):
+    fetch = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0...D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+"""
+    result = translate(fetch + execution)
+    assert result.ok
+    assert result.assembly == expected
+
+
+def test_decoding_i_bit_without_pointer_fetch_stays_direct():
+    source = """T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0...D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+T4: DR ← M[AR]
+T5: AC ← AC + DR, E ← Cout, SC ← 0
+"""
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == "ADD X"
