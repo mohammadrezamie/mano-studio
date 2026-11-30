@@ -131,3 +131,21 @@ GitHub Actions artifacts (14-day retention):
 - Installed and portable smoke reports: [installed-smoke-report](https://github.com/mohammadrezamie/mano-studio/actions/runs/46339200254/artifacts/15341351768)
 
 The Setup and portable artifacts are development candidates, not signed public releases. This audit did not produce a 32-bit Windows, macOS or Linux installer and did not publish a GitHub Release.
+
+
+## Second-pass semantic hardening — PR #136
+
+The first audit and Windows development package were completed under PR #135. A separate second pass now checks execution order more strictly instead of accepting a sequence merely because it contains familiar transfers.
+
+- PR: [#136](https://github.com/mohammadrezamie/mano-studio/pull/136), draft at this checkpoint.
+- Code head before the workflow-only trigger update: `6d64499c9459f9623a75e96f7f375175111f2b2b`.
+- Exact prior-head test run: [46345089292](https://github.com/mohammadrezamie/mano-studio/actions/runs/46345089292), **1,469 passed on Ubuntu and 1,469 passed on Windows; 0 failed and 0 skipped on each**. One unrelated deprecation warning remains in the notice-collector test.
+- Workflow-only commit `882190bbaa247ba831d183f31c89580c6c8f8b9d` adds the PR branch to the Windows development installer trigger. Its exact-head cross-platform test run [46346630288](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346630288) and Windows package/install run [46346623969](https://github.com/mohammadrezamie/mano-studio/actions/runs/46346623969) were still running when this note was prepared. No result is inferred from a running job.
+
+### Additional semantic gates
+
+The second pass verifies that fetch and address-decode stages occur in the correct order; the effective address is resolved before memory use; an indirect pointer is fetched before the consuming access; ISZ read/increment/write occur in distinct microsteps; BSA store and AR increment are simultaneous and its branch is later; and conflicting untimed parallel writes are rejected. Canonical indirect output is `LDA I X`, while legacy input remains accepted by the assembler and reverse translator.
+
+The seven-transfer fixture in `examples/non_equivalent_microoperations.rtl` remains a negative semantic case, not a failed syntax case. It includes `E ← AC(15)`, which changes the architectural E flip-flop. A `CLA` instruction clears AC but does not clear E, so lowering the whole sequence to `CLA` would be unsound. PR #134's proposed constant-propagation reduction must not be merged as written; the regression `test_isolated_AC_clear_inside_incomplete_microprogram_is_not_assumed_to_be_CLA` protects this boundary. The correct behavior is a specific no-equivalent/partial-sequence diagnostic and no fabricated Assembly.
+
+The 1,469-test run is not a substitute for the exact-head Windows package, installed smoke, independent physical-machine acceptance, or the release provenance/redistribution gates described above.
