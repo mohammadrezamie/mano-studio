@@ -10,8 +10,9 @@ from PySide6.QtWidgets import (
     QFileDialog, QMessageBox, QAbstractItemView, QScrollArea, QFrame, QMenu,
 )
 import re
-from rtl_translator import translate
-from mano.translation.asm_to_rtl import reverse_translate
+import logging
+from rtl_translator import translate, TranslationResult, Diagnostic
+from mano.translation.asm_to_rtl import reverse_translate, ReverseResult, ReverseError
 from mano.services.update_service import VERSION
 from mano.translation.instruction_catalog import TEMPLATES, build_rtl
 from mano.catalog.example_catalog import EXAMPLES, computer_source
@@ -440,6 +441,9 @@ class Workspace(QMainWindow):
             valid = result.ok
         except ValueError:
             self.preview.setText(self.t("No matching instruction") if name is None else self.t("Choose 000–FFF."))
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected error while rendering RTL/Assembly preview")
+            self.preview.setText(self.t("Preview unavailable"))
         self.insert_button.setEnabled(valid)
         self.replace_button.setEnabled(valid)
 
@@ -515,7 +519,19 @@ class Workspace(QMainWindow):
 
     def run_translation(self):
         source = self.editor.toPlainText()
-        self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        try:
+            self.result = translate(source) if self.direction=="forward" else reverse_translate(source)
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected conversion-engine failure")
+            message = self.t("Unexpected internal conversion error. No output was generated.")
+            if self.direction == "forward":
+                self.result = TranslationResult((), (Diagnostic(
+                    1, 1, "INTERNAL_TRANSLATION_ERROR", message
+                ),))
+            else:
+                self.result = ReverseResult("", (ReverseError(
+                    1, message, 1, "INTERNAL_TRANSLATION_ERROR"
+                ),))
         self.translated_source = source
         self.mapping_active = True
         try:
@@ -811,7 +827,13 @@ class Workspace(QMainWindow):
         if self.direction=='reverse':
             assembly=self.editor.toPlainText()
         else:
-            result=translate(self.editor.toPlainText())
+            try:
+                result=translate(self.editor.toPlainText())
+            except Exception:
+                logging.getLogger(__name__).exception("Unexpected conversion-engine failure while opening Program Lab")
+                QMessageBox.warning(self, self.t("Translation failed"),
+                                    self.t("Unexpected internal conversion error. No output was generated."))
+                return
             if result.ok:
                 assembly=result.assembly
                 if self.active_example and self.editor.toPlainText()==self.active_example.rtl:
