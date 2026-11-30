@@ -61,7 +61,12 @@ class TranslationResult:
 # hexadecimal digits, and REPEAT requires the same captured spelling.
 # فاصله‌ها فقط بین اجزای عبارت مجازند، نه درون نام ثبات یا آدرس.
 ASSIGN = r"\s*(?:←|<-|=)\s*"
-ADDRESS = r"(?P<address>[0-9A-F]+)"
+ADDRESS = r"(?P<address>[0-9][0-9A-F]*|[A-Z_][A-Z0-9_]*)"
+RESERVED_OPERANDS = frozenset({
+    "AC", "AR", "DR", "IR", "TR", "PC", "E", "SC", "I", "S",
+    "IEN", "FGI", "FGO", "INPR", "OUTR", "COUT",
+    *(f"D{index}" for index in range(8)),
+})
 REPEAT = r"(?P=address)"
 PLUS = r"\s*\+\s*"
 COMMA = r"\s*,\s*"
@@ -152,18 +157,26 @@ def _translate_instruction_level(text: str) -> TranslationResult:
             match = pattern.fullmatch(statement)
             if match is None:
                 continue
-            # Fixed instructions have no captured address; memory instructions do.
+            # A datapath register/control name is not a symbolic memory label.
+            # Let the microoperation parser handle M[AR], PC <- AR, etc.
             address = match.groupdict().get("address")
+            if address is not None and address.upper() in RESERVED_OPERANDS:
+                continue
+            # Fixed instructions have no captured address; memory instructions do.
             if address is None:
                 instructions.append(Instruction(number, mnemonic))
-            # A 12-bit address is at most three hexadecimal digits (000–FFF).
-            elif len(address) > 3:
+            # Numeric addresses are 12-bit hexadecimal; symbolic labels are
+            # preserved verbatim (uppercased) for later assembler resolution.
+            elif len(address) > 3 and all(char in "0123456789ABCDEF" for char in address.upper()):
                 diagnostics.append(Diagnostic(number, offset + match.start("address") + 1,
-                    "ADDRESS_RANGE", "Expected a hexadecimal address (000–FFF)."))
+                    "ADDRESS_RANGE", "Expected a hexadecimal address (000–FFF) or a symbolic operand."))
             else:
+                token = address.upper()
+                if len(token) <= 3 and all(char in "0123456789ABCDEF" for char in token):
+                    token = token.zfill(3)
                 # Standard assembly notation appends I for indirect addressing.
                 suffix = " I" if indirect else ""
-                instructions.append(Instruction(number, f"{mnemonic} {address.upper().zfill(3)}{suffix}"))
+                instructions.append(Instruction(number, f"{mnemonic} {token}{suffix}"))
             break
         else:
             # Python for/else runs here only if no rule matched (no break).

@@ -25,7 +25,7 @@ def test_rules(rtl, asm):
     assert result.ok and result.assembly == asm
 
 
-@pytest.mark.parametrize("rtl", ["AR=PC", "A C=0", "AC=M[1 0]", "AC=M[GGG]", "AC=M[1000]", "AC=AC+2", "AC=M[100] junk", "AC=M[-1]"])
+@pytest.mark.parametrize("rtl", ["AR=PC", "A C=0", "AC=M[1 0]", "AC=M[1G]", "AC=M[1000]", "AC=AC+2", "AC=M[100] junk", "AC=M[-1]"])
 def test_rejection(rtl):
     result = translate(rtl)
     assert not result.ok
@@ -367,3 +367,29 @@ def test_single_unicode_prime_timing_label_on_instruction_shorthand():
     result = translate("R′T₀: AC ← AC + M[100]")
     assert result.ok
     assert result.assembly == "ADD 100"
+
+
+@pytest.mark.parametrize("rtl,assembly", [
+    ("AC ← M[X]", "LDA X"),
+    ("AC ← AC + M[LOOP]", "ADD LOOP"),
+    ("M[VALUE] ← AC", "STA VALUE"),
+    ("PC ← START", "BUN START"),
+    ("M[COUNT] ← M[COUNT] + 1, IF M[COUNT] = 0 THEN PC ← PC + 1", "ISZ COUNT"),
+])
+def test_symbolic_instruction_level_operands(rtl, assembly):
+    result = translate(rtl)
+    assert result.ok
+    assert result.assembly == assembly
+
+
+def test_symbolic_operands_do_not_mask_oversized_hex_addresses():
+    for token in ("1000", "FFFF", "FACE"):
+        result = translate(f"AC ← M[{token}]")
+        assert not result.ok
+        assert result.diagnostics[0].code == "ADDRESS_RANGE"
+
+
+def test_reserved_register_names_are_not_symbolic_memory_labels():
+    result = translate("AC ← M[AR]")
+    assert not result.ok
+    assert result.diagnostics

@@ -42,7 +42,7 @@ FA = {
     "Source": "سورس مترجم", "Editor": "ویرایشگر", "Symbol pad": "صفحه‌کلید نمادها",
     "Builder": "سازنده بصری", "RTL input": "ورودی RTL", "Assembly output": "خروجی اسمبلی",
     "Diagnostics": "خطاها و راهنما", "Line": "خط", "Column": "ستون", "Code": "کد",
-    "Help": "راهنما", "Ready": "آماده", "Address (HEX)": "آدرس (هگزادسیمال)",
+    "Help": "راهنما", "Ready": "آماده", "Address (HEX)": "آدرس (هگزادسیمال)", "Address / label": "آدرس / برچسب",
     "Indirect": "غیرمستقیم", "Insert instruction": "درج دستور",
     "Replace line": "جایگزینی خط", "Delete line": "حذف خط", "Move up": "انتقال به بالا",
     "Move down": "انتقال به پایین", "Space": "فاصله", "Enter": "خط بعد",
@@ -64,10 +64,10 @@ FA = {
     "No instructions": "دستوری وجود ندارد",
 }
 HELP = {
-    "UNSUPPORTED_ASM": ("Only named instructions with hexadecimal addresses and optional I are supported. Labels and data directives cannot be reconstructed safely.", "فقط دستورات نام‌دار با آدرس هگزادسیمال و I اختیاری پذیرفته می‌شوند. بازسازی برچسب‌ها و دستورات داده مجاز نیست."),
+    "UNSUPPORTED_ASM": ("Only canonical Mano mnemonics with hexadecimal or symbolic operands are supported. Label definitions and data/origin directives cannot be reconstructed.", "فقط دستورهای استاندارد مانو با آدرس هگز یا عملوند نمادین پشتیبانی می‌شوند؛ تعریف برچسب و دستورهای داده/مبدأ قابل بازسازی نیستند."),
     "ADDRESS_RANGE": (
-        "Address must contain 1–3 hexadecimal digits (000–FFF). Example: AC ← M[FFF].",
-        "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) داشته باشد. نمونه: AC ← M[FFF]."),
+        "Address must be 1–3 hexadecimal digits (000–FFF) or a symbolic operand such as X or LOOP (register names are reserved). Example: AC ← M[FFF] or AC ← M[X].",
+        "آدرس باید ۱ تا ۳ رقم هگزادسیمال (000 تا FFF) یا عملوند نمادین مانند X یا LOOP باشد (نام ثبات‌ها رزرو شده‌اند). نمونه: AC ← M[FFF] یا AC ← M[X]."),
     "UNSUPPORTED_RTL": (
         "Syntax is invalid or this transfer has no supported Mano instruction. Try AC ← M[100] or use Builder. Internal transfers such as AR ← PC are not standalone assembly instructions.",
         "نحو نامعتبر است یا این انتقال دستور اسمبلی پشتیبانی‌شده ندارد. از AC ← M[100] یا سازنده بصری استفاده کنید. انتقال داخلی مانند AR ← PC دستور مستقل اسمبلی نیست."),

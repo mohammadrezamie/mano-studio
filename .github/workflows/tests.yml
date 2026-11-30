@@ -16,8 +16,9 @@ on:
       - 'docs/assets/screenshots/**'
       - '.github/workflows/**'
 concurrency:
-  group: tests-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve test evidence for every reviewed candidate commit.
+  group: tests-${{ github.event_name }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
