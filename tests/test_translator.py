@@ -361,3 +361,9 @@ def test_untimed_partial_mano_microoperations_are_recognized(source):
     assert not result.ok
     assert result.diagnostics
     assert all(item.code == "MICROOP_NO_EQUIVALENT" for item in result.diagnostics)
+
+
+def test_single_unicode_prime_timing_label_on_instruction_shorthand():
+    result = translate("R′T₀: AC ← AC + M[100]")
+    assert result.ok
+    assert result.assembly == "ADD 100"
