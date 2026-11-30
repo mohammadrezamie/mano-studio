@@ -1750,3 +1750,13 @@ def test_empty_or_comment_only_source_does_not_enable_empty_export(workspace):
     assert workspace.result.ok
     assert workspace.output.toPlainText() == ""
     assert not workspace.export_button.isEnabled()
+
+
+def test_indirect_prefix_I_output_is_preserved_by_assembly_file_export(workspace, tmp_path):
+    target = tmp_path / "indirect.asm"
+    workspace.editor.setPlainText("AC ← M[M[100]]")
+    workspace.run_translation()
+    assert workspace.result.ok
+    assert workspace.output.toPlainText() == "LDA I 100"
+    assert workspace.export_file(str(target))
+    assert target.read_text(encoding="utf-8") == "LDA I 100"
