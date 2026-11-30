@@ -32,6 +32,12 @@ def smoke_test(report_path):
             window.editor.setPlainText("AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0")
             window.run_translation()
             assert window.output.toPlainText() == "LDA 100\nADD 101\nSTA 102\nHLT"
+            window.editor.setPlainText("AC ← M[M[100]]")
+            window.run_translation()
+            assert window.result.ok and window.output.toPlainText() == "LDA I 100"
+            from mano.architecture.assembler import assemble
+            assert assemble("LDA I 100").words == {0: 0x9100}
+            assert assemble("LDA 100 I").words == {0: 0x9100}
             window.editor.setPlainText("AR ← PC")
             window.run_translation()
             assert not window.result.ok and window.output.toPlainText() == ""
@@ -57,6 +63,7 @@ def smoke_test(report_path):
             assert computer.arithmetic.result.word == 0x8000 and computer.arithmetic.result.overflow
             computer.close()
             from mano.translation.asm_to_rtl import reverse_translate
+            assert reverse_translate("LDA I 100\nHLT").ok
             assert reverse_translate("LDA 100 I\nHLT").ok
             lab = LogicLab(window)
             lab.selector.setCurrentIndex(lab.selector.findData("full_adder"))
