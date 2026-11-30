@@ -79,7 +79,7 @@ invalid input or file errors.
 
 ## Diagnostics
 
-See the [RTL syntax and error reference](RTL.md#diagnostics-and-error-reference).
+See the [RTL syntax and error reference](RTL.md#diagnostics-and-error-reference) and the [comprehensive engine audit report](RTL_ENGINE_AUDIT.md).
 Important codes include MICROOP_SYNTAX, MICROOP_UNKNOWN_REGISTER,
 MICROOP_INVALID_SLICE, MICROOP_INCOMPLETE_EXPRESSION,
 MICROOP_INVALID_CONDITION, MICRO_TIMING_ORDER,
