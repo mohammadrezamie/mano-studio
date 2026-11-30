@@ -6,37 +6,39 @@
 
 **Build · Translate · Simulate · Learn**
 
-An offline-first computer architecture workbench inspired by M. Morris Mano's *Computer System Architecture*.
+An offline-first engineering laboratory and structured learning environment for computer architecture, inspired by M. Morris Mano's *Computer System Architecture*.
+
+Design circuits, translate register-transfer notation, inspect processor execution, and learn architecture from first principles.
 
 [![Windows x64](https://img.shields.io/badge/Windows-x64-2563EB?style=flat-square)](#download)
-[![Python](https://img.shields.io/badge/Python-Standard%20library%20core-3776AB?style=flat-square)](#academic-assignment)
+[![Python](https://img.shields.io/badge/Python-Current%20engine-3776AB?style=flat-square)](#rtl-to-assembly)
 [![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#current-capabilities)
 [![License](https://img.shields.io/badge/Source-MIT-287D65?style=flat-square)](LICENSE)
 
-[Download](#download) · [Academic assignment](#academic-assignment) · [Instructor review](docs/INSTRUCTOR_REVIEW.md) · [Roadmap](docs/FOUNDATION_RESET.md)
+[Download](#download) · [RTL to Assembly](#rtl-to-assembly) · [Quick review](docs/INSTRUCTOR_REVIEW.md) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/FOUNDATION_RESET.md)
 
 </div>
 
 ## Download
 
-**Latest verified classroom builds — 30 November 2026**
+**Latest verified review builds — 30 November 2026**
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
-| **Stable 1.0.1** (classroom review) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15382734093) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15385152744) | [2,177 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874) |
+| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15382734093) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15385152744) | [2,177 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874) |
 | **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15384233469) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15382454504) | [2,769 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536) |
 
 These are **temporary GitHub Actions review artifacts, not public releases**. Sign in to GitHub to download from this public repository. Artifacts are scheduled to expire on 30 December 2026. Extract the downloaded ZIP: Setup contains the installer EXE; Portable contains an application ZIP to extract completely. No separate Python or Qt installation is needed. The packages are unsigned; runtime security, third-party redistribution and independent Windows acceptance remain under review. Use a suitable trusted test system and do not bypass Windows security protections.
 
 [Installation and checksums](docs/DOWNLOADS.md) · [Official releases (when approved)](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
 
-## Academic assignment
+## RTL to Assembly
 
-The Computer Architecture and Microcontroller course assignment is **RTL text file → Assembly text file**. The conversion and validation logic is contained in one independent, readable Python file using only the standard library.
+The register-transfer translator converts **RTL text into assembly text**. In the current generation, the conversion and validation logic lives in one independent, readable standard-library Python file. The original functional requirement is preserved independently of the implementation language of future generations.
 
 - [**Open rtl_translator.py**](rtl_translator.py) — Persian technical comments.
 - [Download Python source](https://raw.githubusercontent.com/mohammadrezamie/mano-studio/main/rtl_translator.py).
-- [Instructor review](docs/INSTRUCTOR_REVIEW.md) · [Supported notation](docs/RTL.md) · [Technical explanation](docs/TRANSLATOR.md).
+- [Reproducible quick review](docs/INSTRUCTOR_REVIEW.md) · [Supported notation](docs/RTL.md) · [Technical explanation](docs/TRANSLATOR.md).
 
 ```sh
 python rtl_translator.py examples/textbook_decoder_qualified.rtl -o result.asm
@@ -65,16 +67,25 @@ Actual earlier Stable 1.0.0 capture, not a screenshot of today's build or the fu
 
 ## Product direction
 
-The next-generation workbench will prioritize a conventional menu-first desktop application, independent engineering tools and labs, and a separate complete bilingual course. These are planned changes, not completed features.
+Mano Studio's target is a professional engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The existing Python/Qt generation stays maintained; a parallel second-generation architecture is being evaluated. These are planned changes, not completed features.
 
 | Area | Target |
 |---|---|
 | Tools | RTL/ASM conversion, assembler, number representation |
-| Labs | Circuit design, CPU, microprogramming, arithmetic, I/O, memory, pipeline and parallel architecture |
-| Learn | Original chapter lessons, worked examples, experiments, exercises, feedback |
+| Labs | Interactive drag-and-drop circuit design, CPU, microprogramming, arithmetic, I/O, memory, pipeline and parallel architecture |
+| Learn | Step-by-step lessons across every textbook topic, worked examples, experiments, exercises and feedback |
 | Shared platform | Projects, simulation controls, diagnostics, waveforms, test results and export |
 
 [Foundation reset](docs/FOUNDATION_RESET.md) · [Research](docs/PRODUCT_RESEARCH.md) · [13-chapter course plan](docs/CURRICULUM_PLAN.md) · [Development backlog #171](https://github.com/mohammadrezamie/mano-studio/issues/171)
+
+### Generation strategy
+
+| Line | Implementation and status |
+|---|---|
+| Current Stable / Beta | Python + Qt; verified review packages and ongoing maintenance |
+| Generation 2 | Preferred evaluation candidate: Rust + Tauri 2 + React/TypeScript + Monaco; stack choice requires measured interactive, offline and Windows acceptance |
+
+The Python-only restriction is lifted for new development. Existing behavior, plain text interoperability, diagnostic semantics and independently verified fixtures are migration contracts. [Architecture decision and evaluation](docs/NEXTGEN_ARCHITECTURE.md) · [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179).
 
 ## Run from source
 
@@ -101,7 +112,7 @@ python -m pytest -q
 
 | Path | Responsibility |
 |---|---|
-| [rtl_translator.py](rtl_translator.py) | Standalone academic converter |
+| [rtl_translator.py](rtl_translator.py) | Standalone RTL-to-assembly converter |
 | [mano/](mano/) | Pure logic, architecture, arithmetic and memory models |
 | [ui/](ui/) | Qt desktop presentation |
 | [examples/](examples/) | Runnable examples |
@@ -115,9 +126,16 @@ python -m pytest -q
 
 Stable and forward Beta are maintained independently. The exact latest candidates passed 359 targeted RTL tests plus their respective full suites on each OS, and hosted Windows build/install/launch/uninstall checks. Public release drafts remain unpromoted. Runtime security and Qt redistribution ([#149](https://github.com/mohammadrezamie/mano-studio/issues/149)), signing and independent native Windows acceptance remain open. [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
 
-## Acknowledgments
+## Team and acknowledgments
 
-An independent student project for Computer Architecture and Microcontroller. With appreciation to **Prof. Siavash Eshaghi (سیاوش اسحقی)**, Islamic Azad University — Science & Research Branch, for defining the academic project and encouraging practical learning. No official university endorsement is implied.
+**Project team**
+
+- سید محمدرضا میرعمادی
+- رادین ضمیری
+- عارف علی‌پور
+- حمیدرضا صداقی
+
+**Academic guidance:** Dr. Siavash Eshaghi (دکتر سیاوش اسحقی). The project originated in the Computer Architecture and Microcontroller course at Islamic Azad University — Science & Research Branch and is developed as an independent engineering and education project. No institutional endorsement is implied. [Team credits](CONTRIBUTORS.md).
 
 Reference: M. Morris Mano, *Computer System Architecture*, third edition (1993), the provisional curriculum baseline. [References](docs/REFERENCES.md).
 
