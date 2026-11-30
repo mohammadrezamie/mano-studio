@@ -1,88 +1,217 @@
-# Provisional RTL dialect
-RTL is register transfer notation, not a universal programming grammar. Confirm instructor examples before freezing. This is instruction-level shorthand, not arbitrary hardware microcode. Mano Basic Computer: 4096 x 16-bit words; 12-bit AR/PC, 16-bit AC/DR/IR/TR, 8-bit INPR/OUTR, E carry, SC timing counter.
-One statement per line; blank lines and comments (# or ;) allowed; case insensitive keywords; whitespace between tokens optional where unambiguous; accept ←, <-, = as assignment, never strip spaces inside identifiers or numbers. UTF-8, CRLF/LF. Default addresses hexadecimal 000–FFF; reject out of range and malformed tokens. Document explicit decimal syntax if added. No eval. Use anchored token patterns, report line/column and expected syntax; no silent partial export on errors.
-| RTL | ASM | HEX example |
+# Mano Basic Computer RTL input specification
+
+This document defines the supported RTL subset for the standalone
+**rtl_translator.py** engine. RTL is not a universal programming language:
+only instruction-level shorthand and microoperation sequences with a provable
+equivalent in Morris Mano's Basic Computer instruction set are converted.
+Valid datapath operations that do not form a complete ISA instruction are
+reported, not guessed.
+
+## Architecture assumptions
+
+- Main memory: 4096 words × 16 bits.
+- AR and PC: 12 bits; AC, DR, IR and TR: 16 bits.
+- INPR and OUTR: 8 bits; E, I, S, IEN, FGI and FGO: 1 bit.
+- Effective addresses are 12-bit hexadecimal values, 000 through FFF.
+- Addresses are case-insensitive and output in uppercase, zero-padded to three
+  hexadecimal digits.
+- UTF-8 input is supported, including a UTF-8 BOM. LF and CRLF are equivalent.
+
+## Lexical rules and accepted aliases
+
+| Purpose | Accepted forms | Notes |
 |---|---|---|
-| AC ← M[100] | LDA 100 | 2100 |
-| AC ← AC + M[101] | ADD 101 | 1101 |
-| M[102] ← AC | STA 102 | 3102 |
-| AC ← AC ∧ M[100] | AND 100 | 0100 |
-| AC ← 0 | CLA | 7800 |
-| AC ← AC + 1 | INC | 7020 |
-| AC ← ¬AC | CMA | 7200 |
-| PC ← 100 | BUN 100 | 4100 |
-| S ← 0 | HLT | 7001 |
-These are semantic shorthand: ADD also changes E; LDA uses DR internally. Document side effects. Arbitrary transfers such as AR ← PC are not directly expressible as assembly; reject unless a proven equivalent sequence exists. Do not promise universal RTL translation.
-The translator now recognizes all 25 named instructions. Labels and ORG/END/DEC/HEX assembler directives remain future work. Two-pass assembler resolves symbols and validates address range. Simulator must model 16-bit wrap, carry, PC, memory, halt and supported instructions; distinguish instruction-level from timing-level simulation.
-Example: memory[0x100]=5, memory[0x101]=3; LDA 100, ADD 101, STA 102, HLT yields memory[0x102]=8. Program starts at 000. Tests: spacing variants, case, malformed tokens, bounds, unsupported transfers, carry and source mapping.
+| Assignment | ←, <-, :=, <=, = | ← is preferred. <= is an assignment alias, not a comparison operator. |
+| Logical AND | AND, ∧, & | These forms are equivalent. |
+| Complement | AC', AC′, ¬AC, ~AC | A single apostrophe/prime or unary complement. |
+| Bit index | AC(15), AC[15] | Zero-based bit index. |
+| Bit range | AC(0-7), AC[0:7], AC[7:0] | Parentheses and brackets are accepted. |
+| Memory | M[AR], M [ AR ], M[100] | Spaces around brackets are insignificant. |
+| Indirect memory | M[M[100]] | One level of indirection is supported. |
+| Time label | T0:, T 3 :, t3:, T10: | Labels are optional. |
+| Control-time label | R′T₀:, D₁T₄: | Unicode subscript digits and prime marks are normalized. |
+| Decoder group | D0-D7, D0...D7, D0, ..., D7 | All denote the Mano decoder outputs. |
+| Decoder marker | Decode IR | May be used as a standalone decode marker. |
 
-## Full canonical templates
-| ASM | RTL example |
+Keywords and register names are case-insensitive. Whitespace may vary around
+operators, commas, brackets and parentheses, but whitespace inside an
+identifier or numeric address is never deleted.
+
+### Separators and comments
+
+- A comma separates simultaneous microoperations on the same line/time step.
+- A semicolon separates statements when the text after it begins another
+  recognizable RTL statement. Otherwise, it starts a trailing comment.
+- # starts a comment to the end of the line.
+- Blank lines are ignored.
+- Several transfers may also be placed on separate lines with the same T label.
+
+Examples:
+
+    IR ← M[AR], PC ← PC + 1
+    T3: AC ← 0 ; SC ← 0
+    T3: AC ← 0
+    T3: SC ← 0
+    AC ← 0 ; this is a trailing comment
+
+## Timing labels and instruction boundaries
+
+Timing labels are optional. A complete sequence with T0 through T6 and the
+same sequence without labels have the same meaning.
+
+- Labels must be nondecreasing inside one microprogram.
+- Gaps are allowed; T0, T2, T10 is not rejected merely because T1 is absent.
+- Repeated labels are allowed for separate transfers in the same microstep.
+  Conflicting writes to the same destination at the same T value are errors.
+- SC ← 0 terminates the current microprogram block. The next block is a new
+  instruction and may restart at T0.
+- A timing label with no following transfer is incomplete.
+- T labels are timing metadata, not Assembly symbols or instruction labels.
+
+## Instruction-level shorthand
+
+The following forms represent the architectural behavior of all 25 named
+instructions. These are compact instruction templates, not a claim that every
+possible RTL program is convertible.
+
+| Instruction | Canonical RTL shorthand |
 |---|---|
-| AND | `AC ← AC ∧ M[100]` |
-| ADD | `AC ← AC + M[100]` |
-| LDA | `AC ← M[100]` |
-| STA | `M[100] ← AC` |
-| BUN | `PC ← 100` |
-| BSA | `M[100] ← PC, PC ← 100 + 1` |
-| ISZ | `M[100] ← M[100] + 1, IF M[100] = 0 THEN PC ← PC + 1` |
-| CLA | `AC ← 0` |
-| CLE | `E ← 0` |
-| CMA | `AC ← ¬AC` |
-| CME | `E ← ¬E` |
-| CIR | `E:AC ← CIR(E:AC)` |
-| CIL | `E:AC ← CIL(E:AC)` |
-| INC | `AC ← AC + 1` |
-| SPA | `IF AC[15] = 0 THEN PC ← PC + 1` |
-| SNA | `IF AC[15] = 1 THEN PC ← PC + 1` |
-| SZA | `IF AC = 0 THEN PC ← PC + 1` |
-| SZE | `IF E = 0 THEN PC ← PC + 1` |
-| HLT | `S ← 0` |
-| INP | `AC[7:0] ← INPR, FGI ← 0` |
-| OUT | `OUTR ← AC[7:0], FGO ← 0` |
-| SKI | `IF FGI = 1 THEN PC ← PC + 1` |
-| SKO | `IF FGO = 1 THEN PC ← PC + 1` |
-| ION | `IEN ← 1` |
-| IOF | `IEN ← 0` |
+| AND | AC ← AC AND M[100] |
+| ADD | AC ← AC + M[100] |
+| LDA | AC ← M[100] |
+| STA | M[100] ← AC |
+| BUN | PC ← 100 |
+| BSA | M[100] ← PC, PC ← 100 + 1 |
+| ISZ | M[100] ← M[100] + 1, IF M[100] = 0 THEN PC ← PC + 1 |
+| CLA | AC ← 0 |
+| CLE | E ← 0 |
+| CMA | AC ← AC' |
+| CME | E ← E' |
+| CIR | E:AC ← CIR(E:AC) |
+| CIL | E:AC ← CIL(E:AC) |
+| INC | AC ← AC + 1 |
+| SPA | IF AC(15) = 0 THEN PC ← PC + 1 |
+| SNA | IF AC(15) = 1 THEN PC ← PC + 1 |
+| SZA | IF AC = 0 THEN PC ← PC + 1 |
+| SZE | IF E = 0 THEN PC ← PC + 1 |
+| HLT | S ← 0 |
+| INP | AC(0-7) ← INPR, FGI ← 0 |
+| OUT | OUTR ← AC(0-7), FGO ← 0 |
+| SKI | IF FGI = 1 THEN PC ← PC + 1 |
+| SKO | IF FGO = 1 THEN PC ← PC + 1 |
+| ION | IEN ← 1 |
+| IOF | IEN ← 0 |
 
-For all seven memory instructions, use `M[100]` in place of effective address `100` for indirect mode, e.g. `AC ← M[M[100]]` -> `LDA 100 I`. BSA/ISZ repeated address tokens must match apart from case/spacing. Effective address is latched before execution; ISZ condition is evaluated after 16-bit increment. PC denotes post-fetch PC; PC arithmetic is 12-bit, AC/memory arithmetic 16-bit. SPA includes zero. CIR/CIL rotate combined 17-bit E:AC. These are provisional instruction-level templates, not verbatim book microoperations. Unsupported syntax is rejected.
+### Direct and indirect addressing
 
-## Optional reverse import (not the assignment)
-The optional ASM → RTL direction in the shared main editor reconstructs canonical RTL for named instructions and direct/indirect literal hex operands using instruction_catalog; verifies each generated line with the standalone forward translator. Labels, ORG/END/DEC/HEX, arbitrary combined bits and empty input are rejected rather than silently losing address/data information. Comments/formatting are not reconstructed. Choose file opens the input file and converts immediately; Export RTL writes a separate output file. Direct text input and the same guided instruction builder work in either direction. Switching direction requires confirmation for modified input and starts a fresh document. The RTL symbol pad is forward-only. Original ASM is not modified by conversion or export; explicit Save input can update it. No change to rtl_translator.py. Errors preserve existing document; message details currently English. Tests authored, CI pending.
+For instruction-level memory templates, one nested memory reference denotes
+indirect addressing:
 
+    AC ← M[100]             -> LDA 100
+    AC ← M[M[100]]          -> LDA 100 I
+    AC ← AC + M[M[100]]     -> ADD 100 I
+    M[M[100]] ← AC          -> STA 100 I
+    PC ← 100                -> BUN 100
+    PC ← M[100]             -> BUN 100 I
 
-## Timed and untimed microoperation input
+For microoperation sequences, the I bit alone does not prove indirect
+addressing. The pointer fetch AR ← M[AR] after loading the address field is
+required before the indirect suffix is emitted.
 
-The forward translator accepts both instruction-level RTL and Mano Basic Computer
-microoperation sequences. A timing label such as `T0:`, `T1:` or `T2:` is optional.
-The same sequence can be written without timing labels. `←`, `<-` and `=` are
-accepted assignment operators; keywords are case-insensitive; spaces around
-registers, brackets, commas and ALU operators are ignored where unambiguous.
-Multiple transfers on one timing step may be separated by commas, for example
-`IR ← M[AR], PC ← PC + 1`. Comments and blank lines remain supported. Multiple complete microoperation cycles may be placed in one file; each cycle ends at `SC ← 0`, after which a new `T0` sequence may begin. Control-function timing labels such as `R′T₀:`, `D₀T₄:` and `D₁T₅:` are accepted too. Unicode subscript digits and prime marks are normalized. The decoder group may be written in textbook form as `D₀, ..., D₇ ← Decode IR(12–14)`.
+## Microoperation sequence recognition
 
-The sequence recognizer currently lowers complete, unambiguous patterns:
-- Fetch/decode transfers (`AR ← PC`, `IR ← M[AR]`, `PC ← PC + 1`,
-  `D0...D7 ← Decode IR(12-14)`, `AR ← IR(0-11)`, `I ← IR(15)`) are treated as control plumbing, not emitted as opcodes.
-- `DR ← M[AR]` followed by `AC ← AC + DR` becomes `ADD X`; the accompanying `E ← Cout` and `SC ← 0` control transfers are recognized.
-- The same memory read followed by `AC ← AC AND DR` becomes `AND X`.
-- The same memory read followed by `AC ← DR` becomes `LDA X`.
-- `M[AR] ← AC` becomes `STA X`; combined with the preceding ADD pattern,
-  the example sequence emits `ADD X` then `STA X`.
-- Recognized complete BSA and ISZ microoperation patterns emit `BSA X` and `ISZ X`.
-- `I ← IR(15)` loads the mode bit but does not by itself imply indirect addressing; only the actual pointer fetch `AR ← M[AR]` adds the `I` operand suffix.
+A typical fetch/decode prefix is:
 
-`X` is a symbolic effective-address placeholder when the source only provides
-`IR(0-11)` / `AR` and contains no literal address. Define `X` in the consuming
-assembly program or replace it with a concrete 12-bit hexadecimal address.
-The translator never invents an address.
-The same sequence lowering also covers the register-reference and I/O microoperations in Mano Tables 5-3 and 5-5: CLA, CLE, CMA, CME, CIR, CIL, INC, SPA, SNA, SZA, SZE, HLT, INP, OUT, SKI, SKO, ION and IOF. It accepts apostrophe complement notation (for example `AC ← AC'`), parenthesized bit selections such as `AC(15)` and `AC(0-7)`, the three-transfer CIR/CIL forms, and the paired INP/OUT flag transfers. `E ← Cout` is accepted as ADD's carry side effect. Decoder outputs `D0...D7 ← Decode IR(12-14)` and `SC ← 0` are treated as control sequencing, not emitted as separate opcodes.
+    T0: AR ← PC
+    T1: IR ← M[AR], PC ← PC + 1
+    T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
 
-Important semantic boundary: valid datapath transfers are not automatically
-Basic Computer instructions. For example, `DR ← AC`, `E ← AC(15)` or an ALU
-operation using a DR value that was not fetched from memory may be valid
-microoperations but have no standalone Mano ISA opcode. The app now parses
-these forms and reports `MICROOP_NO_EQUIVALENT` with the exact transfer rather
-than misreporting malformed syntax or generating a guessed assembly program.
-A general-purpose compiler from arbitrary microcode to ISA assembly is not
-possible for sequences that have no equivalent instruction-level behavior.
+Decode IR may be used instead of the decoder-output assignment. Fetch/decode
+transfers are control plumbing and are never emitted as separate Assembly
+instructions.
+
+### Memory-reference execution patterns
+
+| Instruction | Required execution pattern after address decode |
+|---|---|
+| AND | DR ← M[AR]; then AC ← AC AND DR |
+| ADD | DR ← M[AR]; then AC ← AC + DR; E ← Cout is accepted as the carry side effect |
+| LDA | DR ← M[AR]; then AC ← DR |
+| STA | M[AR] ← AC |
+| BUN | PC ← AR |
+| BSA | M[AR] ← PC and AR ← AR + 1 in the same microstep; then PC ← AR in a later step |
+| ISZ | DR ← M[AR]; DR ← DR + 1; M[AR] ← DR; then test the incremented DR for zero and conditionally increment PC |
+
+For ISZ, the zero test must refer to the incremented DR value. For BSA, the
+store uses the old effective address and the later branch uses the incremented
+AR value. The recognizer checks the required order and same-step relationships.
+
+### Register-reference and I/O execution patterns
+
+At the register-reference/I/O execution step (normally T3), the engine recognizes:
+
+- CLA: AC ← 0
+- CLE: E ← 0
+- CMA/CME: complement of AC/E
+- CIR: E ← AC(0), AC ← SHR AC, AC(15) ← E
+- CIL: E ← AC(15), AC ← SHL AC, AC(0) ← E
+- INC: AC ← AC + 1
+- SPA/SNA/SZA/SZE: the corresponding condition and PC ← PC + 1
+- HLT: S ← 0
+- INP/OUT: data transfer plus the corresponding FGI/FGO clear
+- SKI/SKO: FGI/FGO condition and PC ← PC + 1
+- ION/IOF: IEN ← 1 / IEN ← 0
+
+CIR and CIL are simultaneous 17-bit rotations of E:AC. The recognizer requires
+the shift and both carry-bit transfers to belong to the same microstep (or the
+same untimed source line). It does not model them as sequential assignments
+using already-updated values.
+
+A complete fetch/decode context may be supplied with or without T labels. A
+single T3 register-reference shorthand is also accepted. An isolated internal
+transfer such as AR ← PC, PC ← PC + 1, DR ← M[AR] or M[AR] ← AC is not
+promoted to an Assembly instruction.
+
+## Operand placeholders and symbols
+
+When a microoperation sequence loads AR ← IR(0-11) but provides no literal
+address or symbol table, the output uses X as a placeholder, for example
+ADD X. The converter cannot infer distinct symbols from the order of
+instructions. If three blocks all contain only IR(0-11), the justified output
+is LDA X, ADD X, STA X — not invented X, Y, Z operands.
+
+To produce distinct operands, include explicit 12-bit addresses or supply a
+separate symbol-resolution stage. The forward translator does not infer labels
+from comments or instruction position.
+
+## Diagnostics and error reference
+
+| Code | Meaning |
+|---|---|
+| MICROOP_SYNTAX | Malformed transfer, invalid expression, unknown RHS token, or unsupported quotation syntax |
+| MICROOP_UNKNOWN_REGISTER | Unknown destination register |
+| MICROOP_INVALID_SLICE | Bit index/range exceeds the width of its register |
+| MICROOP_INCOMPLETE_EXPRESSION | Missing RHS or expression ending in an operator |
+| MICROOP_INVALID_CONDITION | Unsupported IF condition or branch action |
+| MICROOP_CONFLICTING_ASSIGNMENT | Different values assigned to one destination at the same T step |
+| MICRO_TIMING_ORDER | Timing labels move backwards within one instruction |
+| MICROOP_INCOMPLETE_STEP | Timing label has no following microoperation |
+| MICROOP_NO_INSTRUCTION | Valid control/fetch transfers do not form an executable instruction |
+| MICROOP_NO_EQUIVALENT | Valid microoperation has no proven standalone Mano ISA equivalent |
+| MICROOP_PARTIAL_SEQUENCE | A memory read is not consumed by a complete recognized instruction |
+| ADDRESS_RANGE | Effective address is outside the 12-bit hexadecimal range |
+| UNSUPPORTED_RTL | No complete instruction-level template was recognized |
+| INPUT_TYPE | API input was not a text string |
+
+A failed translation never exposes a successful Assembly result. The CLI and GUI
+must not export a partial or guessed program.
+
+## Explicit limitations
+
+- Arbitrary microcode cannot always be reduced to a Basic Computer instruction.
+  Valid operations such as DR ← AC or E ← AC(15) may have no ISA equivalent.
+- OR/XOR datapath operations are not supported by Mano's Basic Computer ISA.
+- Labels, symbol definitions, assembler directives and symbol resolution are
+  outside the forward translator's scope.
+- The optional reverse converter is separate and has its own restrictions;
+  reverse conversion does not make arbitrary RTL reversible.
