@@ -1089,6 +1089,12 @@ def _qualified_memory_fragment(
                 f"D{decoder} {mnemonic} requires {operation.lhs} ← {operation.rhs} at T{required_timing}, not T{operation.timing}.",
             ))
             continue
+        if operation.lhs != "SC" and operation.qualifier is None:
+            errors.append(Diagnostic(
+                operation.line, 1, "MICROOP_DECODER_MISSING",
+                "Every execution transfer in a standalone D0-D6 fragment must carry its decoder-qualified timing prefix.",
+            ))
+            continue
         if operation.qualifier is not None and (
             operation.qualifier.control_group != "memory"
             or operation.qualifier.decoder_index != decoder
@@ -1213,8 +1219,11 @@ def _validate_control_qualifiers(
                 ))
         elif group == "indirect":
             if not (
-                item.lhs == "AR" and item.rhs == "M[AR]" and item.timing == 3
-                and mnemonics and mnemonics.issubset(set(_MEMORY_DECODER_MNEMONICS.values()))
+                getattr(item, "lhs", None) == "AR"
+                and getattr(item, "rhs", None) == "M[AR]"
+                and item.timing == 3
+                and mnemonics
+                and mnemonics.issubset(set(_MEMORY_DECODER_MNEMONICS.values()))
             ):
                 errors.append(Diagnostic(
                     item.line, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
@@ -1766,9 +1775,15 @@ def _split_micro_blocks(text: str) -> list[tuple[int, str]]:
         if prefix:
             visible = prefix.group(2).strip()
 
-        # Blank and comment-only lines do not break a pending same-T group.
+        # A blank line after SC ← 0 separates adjacent instruction blocks.
+        # Without the blank line, another physical line with the same T label
+        # remains part of the just-terminated parallel microstep.
         if pending_end_timing is not None and not visible:
-            current.append(raw)
+            if any(item.strip() for item in current):
+                blocks.append((start_line, "\n".join(current)))
+            current = []
+            start_line = line_number + 1
+            pending_end_timing = None
             continue
 
         # An explicit repeated T label denotes the same parallel microstep,
