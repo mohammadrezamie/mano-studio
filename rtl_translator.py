@@ -316,6 +316,13 @@ def _translate_microoperation_program(text: str) -> TranslationResult:
             continue
 
         for part in _split_micro_statements(statement):
+            # Simultaneous transfers may each be an ordinary ISA template.
+            part_candidate = re.sub(r"\bAND\b", "∧", part, flags=re.IGNORECASE)
+            part_direct = _translate_instruction_level(part_candidate)
+            if part_direct.ok:
+                instructions.extend(part_direct.instructions)
+                continue
+
             # The ISZ zero test is a control condition, not an assignment.
             if re.fullmatch(
                 r"IF\s+DR\s*=\s*0\s+THEN\s+PC\s*(?:←|<-|=)\s*PC\s*\+\s*1",
