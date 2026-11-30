@@ -626,8 +626,9 @@ def _recognize_shorthand(block: ParsedBlock) -> tuple[list[Instruction], list[Di
         elif lhs == "PC":
             memory = _memory_operand(rhs)
             if memory:
-                address, indirect = memory
-                add(operation.line, "BUN", address, indirect)
+                address, _nested_indirect = memory
+                # PC ← M[address] reads the branch target from memory: indirect BUN.
+                add(operation.line, "BUN", address, True)
             elif _HEX.fullmatch(rhs):
                 error = _valid_address(rhs, operation.line)
                 if error:
