@@ -24,7 +24,7 @@ def run_cli(command, source, output):
     )
 
 
-@pytest.mark.parametrize("payload", ["", "  \n\t", "# comment only\n", "// comment only\n"])
+@pytest.mark.parametrize("payload", ["", "  \n\t", "# comment only\n", "// comment only\n", "\ufeff# comment\r\n// comment\r\n"])
 def test_empty_cli_never_overwrites_existing_output(isolated_cli, tmp_path, payload):
     source, output = tmp_path / "input.rtl", tmp_path / "result.asm"
     source.write_text(payload, encoding="utf-8")
@@ -66,3 +66,41 @@ def test_cli_refuses_same_file_and_hardlinked_output(isolated_cli, tmp_path):
     assert result.returncode != 0
     assert b"Input and output must be different files" in result.stderr
     assert source.read_bytes() == alias.read_bytes() == original
+
+
+@pytest.mark.parametrize("payload", [b"\xff\xfe\x00", "AC ← 0\nAR ← PC\nS ← 0\n".encode("utf-8")])
+def test_invalid_file_never_replaces_existing_output(isolated_cli, tmp_path, payload):
+    source, output = tmp_path / "input.rtl", tmp_path / "result.asm"
+    source.write_bytes(payload)
+    previous = b"CLA\r\nHLT\r\n"
+    output.write_bytes(previous)
+    result = run_cli(isolated_cli, source, output)
+    assert result.returncode != 0
+    assert output.read_bytes() == previous
+    assert source.read_bytes() == payload
+    output.unlink()
+    result = run_cli(isolated_cli, source, output)
+    assert result.returncode != 0
+    assert not output.exists()
+
+
+def test_cli_refuses_missing_output_parent(isolated_cli, tmp_path):
+    source = tmp_path / "input.rtl"
+    source.write_text("AC ← 0", encoding="utf-8")
+    destination = tmp_path / "missing" / "result.asm"
+    result = run_cli(isolated_cli, source, destination)
+    assert result.returncode != 0
+    assert not destination.parent.exists()
+    assert source.read_text(encoding="utf-8") == "AC ← 0"
+
+
+def test_cli_refuses_directory_destination(isolated_cli, tmp_path):
+    source = tmp_path / "input.rtl"
+    source.write_text("AC ← 0", encoding="utf-8")
+    destination = tmp_path / "result.asm"
+    destination.mkdir()
+    marker = destination / "keep.txt"
+    marker.write_bytes(b"existing directory contents")
+    result = run_cli(isolated_cli, source, destination)
+    assert result.returncode != 0
+    assert marker.read_bytes() == b"existing directory contents"
