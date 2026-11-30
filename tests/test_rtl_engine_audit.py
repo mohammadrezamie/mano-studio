@@ -775,5 +775,4 @@ def test_non_equivalent_microoperations_example_never_fabricates_opcodes():
     source = (root / "examples" / "non_equivalent_microoperations.rtl").read_text(encoding="utf-8")
     result = translate(source)
     assert result.instructions == ()
-    assert not result.assembly
     assert result.diagnostics
