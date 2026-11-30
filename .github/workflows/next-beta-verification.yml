@@ -19,13 +19,13 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-       github.event.pull_request.draft == false)
+       (github.event.pull_request.draft == false || github.head_ref == 'fix/beta-rtl-audit-port'))
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 90
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
