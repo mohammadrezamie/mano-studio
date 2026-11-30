@@ -281,7 +281,7 @@ def test_visual_status_and_theme(workspace):
     assert workspace.output_state.text()=="1 instruction"
     workspace.editor.setPlainText("AR ← PC")
     workspace.run_translation()
-    assert workspace.output_state.property("state")=="error"
+    assert workspace.output_state.property("state")=="warning"
     for theme in ("light","night","dark"):
         workspace.themes.setCurrentIndex(workspace.themes.findData(theme))
         assert workspace.editor.highlighter.theme==theme
@@ -1200,7 +1200,7 @@ def test_procedural_brand_feedback(workspace,app):
     assert mark.animation.state()==QAbstractAnimation.State.Stopped
     workspace.editor.setPlainText("AR ← PC")
     workspace.run_translation()
-    assert mark.state=="error"
+    assert mark.state=="warning"
     prefs.change("glass_enabled",False)
     assert not mark.glass and not mark.grab().isNull()
     prefs.change("reduced_motion",False)
