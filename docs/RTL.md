@@ -39,9 +39,11 @@ identifier or numeric address is never deleted.
 
 ### Separators and comments
 
-- A comma separates simultaneous microoperations on the same line/time step.
-- A semicolon separates statements when the text after it begins another
-  recognizable RTL statement. Otherwise, it starts a trailing comment.
+- A comma separates simultaneous microoperations in one untimed group.
+- A semicolon separates sequential untimed statement groups when the text after
+  it begins another recognizable RTL statement. Otherwise, it starts a trailing
+  comment. An explicit shared T label is authoritative: transfers with the same
+  T value remain simultaneous even if separated by semicolons.
 - # starts a comment to the end of the line.
 - Blank lines are ignored.
 - Several transfers may also be placed on separate lines with the same T label.
@@ -60,8 +62,9 @@ Timing labels are optional. A complete sequence with T0 through T6 and the
 same sequence without labels have the same meaning.
 
 - Labels must be nondecreasing inside one microprogram. Untimed transfers on
-the same source line are treated as simultaneous; transfers on separate
-untimed lines are sequential and cannot be assumed to share a microstep.
+the same comma-separated group are simultaneous; semicolon-separated groups
+and separate untimed lines are sequential and cannot be assumed to share a
+microstep.
 - Gaps are allowed; T0, T2, T10 is not rejected merely because T1 is absent.
 - Repeated labels are allowed for separate transfers in the same microstep.
   Conflicting writes to the same destination at the same T value are errors.
