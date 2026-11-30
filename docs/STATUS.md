@@ -487,3 +487,12 @@ Quality PR #14 merged into main as 2f3807eabb5f0ca1d9c9f0206a1ce81fe7b00696. Its
 The layout migration is reconciled with current main, including the classroom and release evidence handoffs. The verification workflow checks the migrated entry points and Windows freeze/install/launch/uninstall directly against the branch. Workspace tests explicitly dispose their Qt trees after each test so repeated theme application does not accumulate closed widgets. The academic translator is byte-identical to main.
 
 Initial migrated-source validation passed 1,215 tests on each of Windows and Ubuntu. The package job exposed an existing notice-collection failure when long vendor metadata was serialized as email headers. The collector now preserves the installed metadata text directly. Packaging also checks the raw standalone translator blob on the Windows checkout.
+
+
+## Mano RTL engine — verified all-track checkpoint (2026-11-30)
+
+The decoder-qualified Mano RTL engine repair has been merged to Main, Stable and Beta. Exact merge commits, Windows/Ubuntu test counts, Setup/Portable candidate runs and remaining release gates are recorded in [RTL_ENGINE_AUDIT.md](RTL_ENGINE_AUDIT.md).
+
+The acceptance matrix covers all seven memory-reference instructions, twelve register-reference instructions and six I/O instructions; direct/indirect addressing; D0-D7 decoder qualifiers; D7 I' / D7 I / D7' I control groups; fetch/decode; exact timing and SC termination; and strict rejection of incomplete or ambiguous RTL.
+
+The classroom source is the independent standard-library-only `rtl_translator.py`, now annotated in Persian, with `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` as the companion presentation guide. Public releases remain gated on physical Windows acceptance, signing and dependency redistribution/notice review. Current Windows x64 CI artifacts are development candidates only.

@@ -141,3 +141,16 @@ Executed locally in Linux Python 3.13: 157 tests passed in 3.09s (`python -m pyt
 
 ## Integration checkpoint — 2026-11-25
 Quality PR #14 merged into main as 2f3807eabb5f0ca1d9c9f0206a1ce81fe7b00696. Its exact head 68cd05f6 passed run 45550118175 on Windows and Ubuntu (959 tests each), font preflight and artifact capture/upload. Downloaded artifacts 14995288564 and 14994237591, verified ZIP hashes/CRC, decoded all 316 PNGs and compared manifest dimensions and SHA-256 (80 route and 16 active records per OS). Visually sampled 12 per OS and all 45 Persian dark route/active thumbnails on Windows (overlapping samples); prior missing-glyph boxes absent in sampled images. Idle trace pages remain empty until interaction; CPU live canvas has whitespace. Native DPI, manual acceptance and installer are unverified. This is a source merge, not a release. Feature PR #15 integrates that main commit with both sets of regression tests and screenshots retained. New capture contract requires three additional state-asserted modes in each locale/theme (18 extra PNGs); catalog-driven routes include 42 learning entries. Exact integration-head CI and image review pending; do not merge #15 until verified. No installer, public release or academic translator change.
+
+
+## Verified continuation checkpoint — 2026-11-30
+
+The Mano RTL-to-Assembly engine repair is integrated on all three tracks. Main PR #145, Stable PR #146 and Beta PR #147 are merged. The exact merge commits and test/build evidence are recorded in [RTL_ENGINE_AUDIT.md](RTL_ENGINE_AUDIT.md).
+
+- Main: 359 targeted tests and 1,641 full tests passed on Windows and Ubuntu; Windows x64 Setup install/offline smoke/uninstall passed.
+- Stable: 326 targeted tests and 2,064 full tests passed on Windows and Ubuntu; Stable Windows candidate install/offline smoke/uninstall passed.
+- Beta: 2,636 full tests passed on Windows and Ubuntu; Beta Windows development installer and full Windows candidate install/offline smoke/uninstall passed.
+- The standalone `rtl_translator.py` includes Persian explanatory comments, and the Persian classroom guide is `docs/RTL_TRANSLATOR_CLASSROOM_FA.md`.
+- The reproducible full-ISA fixture is `examples/textbook_decoder_qualified.rtl`, with expected output in `examples/textbook_decoder_qualified.asm`.
+
+Next work: perform independent physical-machine acceptance and release-safety review (signing, native dependency redistribution and notices) before creating public Stable/Beta GitHub Releases. The current CI artifacts are Windows x64 development candidates, not public releases. Do not claim 32-bit Windows or macOS/Linux installer support.
