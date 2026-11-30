@@ -76,6 +76,7 @@ The sequence recognizer currently lowers complete, unambiguous patterns:
 `IR(0-11)` / `AR` and contains no literal address. Define `X` in the consuming
 assembly program or replace it with a concrete 12-bit hexadecimal address.
 The translator never invents an address.
+The same sequence lowering also covers the register-reference and I/O microoperations in Mano Tables 5-3 and 5-5: CLA, CLE, CMA, CME, CIR, CIL, INC, SPA, SNA, SZA, SZE, HLT, INP, OUT, SKI, SKO, ION and IOF. It accepts apostrophe complement notation (for example `AC ← AC'`), parenthesized bit selections such as `AC(15)` and `AC(0-7)`, the three-transfer CIR/CIL forms, and the paired INP/OUT flag transfers. `E ← Cout` is accepted as ADD's carry side effect. Decoder outputs `D0...D7 ← Decode IR(12-14)` and `SC ← 0` are treated as control sequencing, not emitted as separate opcodes.
 
 Important semantic boundary: valid datapath transfers are not automatically
 Basic Computer instructions. For example, `DR ← AC`, `E ← AC(15)` or an ALU
