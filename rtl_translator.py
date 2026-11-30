@@ -1253,10 +1253,16 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
                 ))
             for index, operation in enumerate(operations):
                 if index not in handled:
-                    diagnostics.append(Diagnostic(
-                        operation.line, 1, "MICROOP_NO_EQUIVALENT",
-                        f"'{operation.source}' is valid RTL, but has no standalone Mano Basic Computer assembly instruction; no complete Mano instruction equivalent is proven for this transfer.",
-                    ))
+                    if operation.lhs == "DR" and operation.rhs == "M[AR]" and not fetch_context:
+                        diagnostics.append(Diagnostic(
+                            operation.line, 1, "MICROOP_PARTIAL_SEQUENCE",
+                            "DR is read from memory, but the complete fetch/address-resolution context is missing; no Assembly instruction was generated.",
+                        ))
+                    else:
+                        diagnostics.append(Diagnostic(
+                            operation.line, 1, "MICROOP_NO_EQUIVALENT",
+                            f"'{operation.source}' is valid RTL, but has no standalone Mano Basic Computer assembly instruction; no complete Mano instruction equivalent is proven for this transfer.",
+                        ))
             for index, condition in enumerate(conditions):
                 if index not in handled_conditions:
                     diagnostics.append(Diagnostic(
