@@ -162,4 +162,4 @@ pub fn translate_shorthand(source:&str)->Result<Vec<Instruction>,Diagnostic>{
 }
 
 mod timed;
-pub use timed::{translate_timed,TimedInstruction};
+pub use timed::{translate_timed,translate_untimed,translate_auto,AssemblyLine,TimedInstruction};
