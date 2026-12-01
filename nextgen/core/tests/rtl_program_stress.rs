@@ -123,3 +123,11 @@ fn byte_limit_and_large_valid_program(){
     assert_eq!(out.len(),count);
     for (i,item) in out.iter().enumerate(){assert_eq!(item.assembly,"CLA");assert_eq!(item.line,i+1);}
 }
+
+#[test]
+fn untimed_decode_assignment_is_not_a_timing_label(){
+ let source="AR := PC\nIR := M[AR], PC := PC + 1\nD0-D7 := Decode IR(12-14), AR := IR(0-11), I := IR(15)\nDR := M[AR]\nAC := DR, SC := 0";
+ assert_eq!(translate_auto(source).unwrap()[0].assembly,"LDA X");
+ // Preserve fail-closed timed detection for malformed timing labels.
+ assert!(translate_auto("D9T4: M[AR] := AC, SC := 0").is_err());
+}
