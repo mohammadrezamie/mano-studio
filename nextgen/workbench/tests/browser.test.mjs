@@ -67,6 +67,10 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByRole("heading",{name:"Digital logic · Half adder"}).waitFor();
+  assert.equal(await page.locator(".learnChapters > div").count(),13);
+  await page.getByRole("button",{name:"Open RTL workbench and examples"}).click();
+  await page.getByTestId("rtl-panel").waitFor();
+  await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByRole("button",{name:"Open experiment"}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
   await page.getByRole("button",{name:"Full adder",exact:true}).click();
