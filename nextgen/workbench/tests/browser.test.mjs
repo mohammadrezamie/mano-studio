@@ -49,6 +49,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.screenshot({path:"visual-evidence/workbench-dark.png"});
   await page.getByTestId("nav-rtl").click();
   await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  assert.equal(await page.getByTestId("rtl-mode").inputValue(),"auto");
   const codeInput=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
   await codeInput.focus();
   await page.keyboard.press("Control+a");
@@ -66,6 +67,9 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("nav-rtl").click();
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-mode").selectOption("untimed");
+  await page.getByTestId("rtl-example").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"DR ← M[AR]\nAC ← DR");
   await page.getByTestId("rtl-mode").selectOption("timed");
   await page.getByTestId("rtl-example").click();
   assert.match(await page.getByTestId("rtl-source").inputValue(),/D2T4/);
