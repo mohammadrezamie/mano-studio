@@ -5,7 +5,7 @@ class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
 import {RtlExamples} from "./RtlExamples";
-import type {RtlExample} from "./rtlExamples";
+import type {RtlExample} from "./exampleCatalog";
 import {translate,diagnostic,localizeDiagnostic} from "./rtl";
 import type {Mode,Translation,Diagnostic} from "./rtl";
 const compactSample="AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0";
