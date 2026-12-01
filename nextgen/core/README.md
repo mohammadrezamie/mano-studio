@@ -7,3 +7,7 @@ Run: `cargo test --locked` from this folder.
 ## Initial native RTL recognizer
 
 `rtl::translate_shorthand` recognizes the bounded compact instruction-level grammar for all 25 named instructions (32 addressing forms); token boundaries, explicit aliases, repeated operands and 12-bit range are validated. The API returns all-or-nothing instructions with source lines or one diagnostic. Independent literal fixture from the existing regression suite; ASCII/Unicode, BOM/CRLF, invalid cases. This is not a port of the full Python translator: no timing labels, SC/fetch/decode, split microsteps, arbitrary RTL, symbol resolution or desktop UI integration yet. Ambiguous register-like hexadecimal addresses need zero padding. Do not promote as parity or replace the root Python file. Next: structured timed parser and actual UI integration after independent tests.
+
+## Timed trace recognizer (stacked development)
+
+`translate_timed` is a separate strict API: ordered T labels, same-step parallel transfer sets, decoder consistency, exact optional fetch/decode and indirect path, and mandatory SC reset. It tests the full independent textbook fixture (32 forms), ASCII/Unicode, BOM/CRLF, qualified fragments and invalid timing/control. Emits X when address is unavailable. This is a bounded first timed implementation, not general parser parity: mixed timed/untimed blocks, semicolons, full alias grammar, numeric address extraction, symbolic operands, and broader semantic transformations remain unsupported. No UI integration yet.
