@@ -1,5 +1,5 @@
 import {native} from "./model";
-export type Mode="shorthand"|"timed";
+export type Mode="auto"|"shorthand"|"timed"|"untimed";
 export type Translation={assembly:string;lines:number[]};
 export type Diagnostic={line:number;column:number;code:string;message:string};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
