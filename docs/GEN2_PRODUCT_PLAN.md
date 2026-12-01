@@ -45,6 +45,17 @@ Every lesson should have a stated objective, original concise explanation, worke
 Update STATUS.md and this plan after substantive changes; record exact tested revisions, results, unresolved limitations, decisions, references and next milestone in #246. Update README/download metadata only for verified actual artifacts. Stable and Beta are architecture-independent product channels. The earlier Python preservation requirement is superseded.
 
 
+## Guided bitwise mask candidate
+
+Independent Gen 2 branch: extend explicit guided conversion with constant bitwise masks (&/∧, |/∨, ^/⊕). Original lowering performs one full 17-bit E:AC right-rotation cycle with per-bit edits using only CIR, CLE and CME, preserving initial E and all memory, at most 49 instructions. No claim of timing/PC/SC/interrupt equivalence. Preserve strict mode, reject scratch and malformed expressions, and show bilingual effects in UI and annotated export. Independent local Python vector model passed 3,145,728 state/mask/operator checks (not a Rust execution). Rust regression adds exhaustive input values for eight masks, every mask with four boundary states, and selected actual machine-word execution. Fresh CI and integration with #253–#256 required; no release claim.
+
+
+Integration update: reconciled guided bitwise branch against merged #253 (f0e0216) while retaining both workspaces and all draft/transfer guards. Native smoke now checks a literal XOR-with-mask sequence through the real IPC and verifies annotated-only UI export. Fresh combined-head CI required; earlier standalone Rust/browser/parity/general success does not establish integration acceptance.
+
+
+Update Center first engineering slice: pure Rust strict version/channel/generation/platform/tag/official-asset preflight and independent rejection tests; documented native Tauri signed update architecture and legacy migration gates. No network client, UI, signing credentials or installer yet. Prior Python releases remain private drafts. Fresh CI required.
+
+
 P0 RTL formatting stress: added independent literal long-program fixtures, 384 styles × 512 compact instructions through both shorthand/auto, 96 styles × 320 timed/untimed instructions through three entry points; negative 700-line prefixes and input limit. Fixed balanced IF wrapper normalization and same-time reset-first fragments without relaxing decoder integrity. Actual Rust execution pending CI; counts are planned assertions, not passed results. No public release claim.
 
 
