@@ -25,3 +25,7 @@ Persian UI maps known native diagnostic codes to localized explanatory messages;
 ## Accessible circuit editing
 
 Components and functional pins can be focused and activated by keyboard. Enter/Space selects or toggles an input, arrow keys move the focused component in bounded snapped steps, output/input activation uses the same validated connection path as pointer input, Escape cancels a pending connection, and the inspector can remove each incident wire separately. Wire removal and movement participate in existing undo history. Visible focus and bilingual instructions are provided. Browser regression exercises connection cancellation, removal, keyboard rewiring, movement, actual probe state and undo. Native keyboard/assistive technology acceptance and standard gate geometry remain separate gates.
+
+## Distinctive schematic symbols
+
+Original functional AND (D shape), OR (curved), XOR (additional input curve), NOT (triangle and inversion bubble) replace rectangular placeholders. INPUT/PROBE remain labeled terminals. The 100 × 56 footprint, exact functional pin counts, netlist and wire anchors remain unchanged; transparent hit targets preserve dragging and keyboard selection. Live numeric values remain visible independently of color. Conventions follow the repository's docs/SCHEMATIC_STANDARD.md references; no copied graphics or standards certification. Browser tests check all six kinds, pin counts and inversion/XOR roles and capture visual evidence. Wire junction/overlap notation, additional gate families, native visual acceptance remain open.
