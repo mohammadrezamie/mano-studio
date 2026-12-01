@@ -299,6 +299,25 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.screenshot({path:"visual-evidence/workbench-mux-fa.png"});
   await page.getByTestId("circuit-experiment").selectOption("decoder");
   await page.screenshot({path:"visual-evidence/workbench-decoder-fa.png"});
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  await page.getByTestId("learn-sequential").click();
+  await page.getByTestId("seq-panel").waitFor();
+  assert.equal(await page.getByTestId("seq-run").isDisabled(),true);
+  assert.equal(await page.locator("[data-seq-row]").count(),5);
+  await page.getByTestId("seq-kind").selectOption("JK");
+  await page.getByTestId("seq-b-0").click();
+  assert.equal(await page.getByTestId("seq-b-0").textContent(),"1");
+  await page.getByTestId("seq-add").click();
+  assert.equal(await page.locator("[data-seq-row]").count(),6);
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("nav-sequential").click();
+  assert.equal(await page.getByTestId("seq-kind").inputValue(),"JK");
+  assert.equal(await page.locator("[data-seq-row]").count(),6);
+  await page.getByTestId("seq-example").click();
+  assert.equal(await page.locator("[data-seq-row]").count(),5);
+  await page.setViewportSize({width:720,height:900});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.screenshot({path:"visual-evidence/workbench-sequential-fa.png"});
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });
