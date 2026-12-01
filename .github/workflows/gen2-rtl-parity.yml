@@ -1,0 +1,42 @@
+name: Gen 2 RTL cross-engine parity
+on:
+  pull_request:
+    paths:
+      - 'nextgen/core/**'
+      - 'nextgen/audit/**'
+      - 'examples/textbook_decoder_qualified.*'
+      - '.github/workflows/gen2-rtl-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record pinned Python baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit-baselines audit-evidence
+          git fetch --no-tags origin c965a65ad6b864801385a5bc31f24a0721e4e25f 937d44afbab605fe81b94d8c8304cfe47dc6a6a1
+          git show c965a65ad6b864801385a5bc31f24a0721e4e25f:rtl_translator.py > audit-baselines/stable.py
+          git show 937d44afbab605fe81b94d8c8304cfe47dc6a6a1:rtl_translator.py > audit-baselines/beta.py
+          { git rev-parse HEAD; python --version; rustc --version; uname -a; sha256sum audit-baselines/*.py; } > audit-evidence/provenance.txt
+      - name: Build strict Rust adapter
+        run: cargo build --locked --release --manifest-path nextgen/core/Cargo.toml --bin rtl_audit
+      - name: Compare independently expected outputs
+        run: python nextgen/audit/compare_rtl.py --stable audit-baselines/stable.py --beta audit-baselines/beta.py --rust nextgen/core/target/release/rtl_audit --output audit-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rtl-cross-engine-evidence
+          path: audit-evidence/
+          if-no-files-found: warn
+          retention-days: 90
