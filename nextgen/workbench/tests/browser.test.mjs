@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {mkdir} from "node:fs/promises";
+import {chromium} from "playwright";
+test("React workbench: real interaction, separate lesson, persisted language and appearance",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4173")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1366,height:900}});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("http://127.0.0.1:4173");
+  await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
+  await page.getByRole("button",{name:"رد کردن راهنما"}).click();
+  await page.reload();
+  assert.equal(await page.getByRole("dialog").count(),0);
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Light",exact:true}).click();
+  await page.getByRole("button",{name:"Finish"}).click();
+  assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
+  await page.locator('[data-node="A"] rect').click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
+  const path=page.locator(".wire").first(),before=await path.getAttribute("d");
+  const box=await page.locator('[data-node="X"] rect').boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+40,box.y+box.height/2+40,{steps:8});await page.mouse.up();
+  assert.notEqual(await path.getAttribute("d"),before);
+  await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
+  await page.getByRole("button",{name:"Learn",exact:true}).first().click();
+  await page.getByRole("heading",{name:"Digital logic · Half adder"}).waitFor();
+  await page.getByRole("button",{name:"Open experiment"}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
+  await page.getByRole("button",{name:"Full adder",exact:true}).click();
+  await page.locator('[data-node="A"] rect').click();await page.locator('[data-node="B"] rect').click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("CARRY1"));
+  await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+  await page.getByRole("button",{name:"Add component INPUT"}).click();
+  await page.getByRole("button",{name:"Add component PROBE"}).click();
+  await page.locator("[data-out]").click();await page.locator("[data-in]").click();
+  await page.waitForFunction(()=>document.querySelectorAll(".wire").length===1);
+  await page.getByRole("button",{name:"Half adder",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
+  await mkdir("visual-evidence",{recursive:true});await page.screenshot({path:"visual-evidence/workbench-light.png"});
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();await page.getByRole("button",{name:"Dark",exact:true}).click();await page.getByRole("button",{name:"Finish"}).click();
+  await page.screenshot({path:"visual-evidence/workbench-dark.png"});
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();server.kill();}
+});

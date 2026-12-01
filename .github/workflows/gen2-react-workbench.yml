@@ -1,0 +1,42 @@
+name: Gen 2 React workbench
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/workbench/**', 'nextgen/prototype/**', '.github/workflows/gen2-react-workbench.yml']
+  push:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/workbench/**', 'nextgen/prototype/**', '.github/workflows/gen2-react-workbench.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: nextgen/workbench
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --package-lock-only
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Record dependencies
+        if: always()
+        run: npm ls --all --json > dependency-tree.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-react-workbench-evidence
+          path: |
+            nextgen/workbench/visual-evidence/
+            nextgen/workbench/package-lock.json
+            nextgen/workbench/dependency-tree.json
+          if-no-files-found: warn
+          retention-days: 90
