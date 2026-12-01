@@ -43,9 +43,11 @@ fn symbolic_program_resolves_labels_without_executing_data(){
 }
 #[test]
 fn comments_lines_and_errors_are_atomic(){
+ let hex=assembly_to_rtl("ORG 100\nLDA A\nEND",ReverseMode::Compact).unwrap();
+ assert_eq!(hex.blocks[0].assembly,"LDA 00A"); // Undeclared all-hex operands are numeric by documented assembler policy.
  let r=assembly_to_rtl("\u{feff}/ comment\r\n\r\nlda 10 / traditional\r\ncla ; note\r\nhlt # last",ReverseMode::Compact).unwrap();
  assert_eq!(r.blocks.iter().map(|b|b.line).collect::<Vec<_>>(),[3,4,5]);
- for source in ["","ADD X","ADD 1000","CLA 1","NOP","LDA 100\nBAD","ORG 100\nLDA A\nEND","ORG 100\nHEX 7800\nEND","ORG 100\nCLA\nEND\nHLT","LDA I I"]{
+ for source in ["","ADD X","ADD 1000","CLA 1","NOP","LDA 100\nBAD","ORG 100\nLDA MISSING\nEND","ORG 100\nHEX 7800\nEND","ORG 100\nCLA\nEND\nHLT","LDA I I"]{
   assert!(assembly_to_rtl(source,ReverseMode::Compact).is_err(),"{source}");
  }
  assert_eq!(assembly_to_rtl("CLA\n".repeat(262145).as_str(),ReverseMode::Compact).unwrap_err().code,"ASM_LIMIT");
