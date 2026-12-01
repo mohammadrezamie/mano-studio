@@ -4,7 +4,7 @@
 
 ## Release-first gate and startup UX
 
-See [GEN2_EXPERIENCE.md](GEN2_EXPERIENCE.md). Before broad feature development, produce a real desktop install/uninstall and offline Windows startup from the smallest working slice, with dependency licensing and security evidence. Required language-first, skippable/replayable onboarding and Liquid Glass-inspired design with accessible fallbacks. PR #189 is an isolated browser-only interaction experiment, not final stack selection or an installer.
+See [GEN2_EXPERIENCE.md](GEN2_EXPERIENCE.md). Before broad feature development, produce a real desktop install/uninstall and offline Windows startup from the smallest working slice, with dependency licensing and security evidence. Required language-first, skippable/replayable onboarding and Liquid Glass-inspired design with accessible fallbacks. PR #189 proved browser interaction and #191 proved the hosted Windows Tauri installer route. #193 introduces the first Rust core and native simulation IPC; verification is pending. This is not a final stack selection, isolated offline acceptance, or production release.
 
 ## Decision and alternatives
 

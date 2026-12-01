@@ -1,5 +1,12 @@
 ## Current checkpoint — 30 November 2026 (instructor review and foundation reset)
 
+## Current Gen 2 checkpoint — 1 December 2026
+
+- #191 merged into `develop/nextgen-v2` at `c27fd73e16e62e629c8d086694c71d1ca8fdba5c`. [Hosted Windows run 46579465816](https://github.com/mohammadrezamie/mano-studio/actions/runs/46579465816) successfully built NSIS, installed the distinct preview application, loaded its real local half-adder in WebView2, acknowledged frontend readiness and uninstalled. Setup [artifact 15454406513](https://github.com/mohammadrezamie/mano-studio/actions/runs/46579465816/artifacts/15454406513), 300,220,583 bytes outer ZIP, SHA-256 `ba7f1954016ddfaf21abde57eaf5bad855bd63e13f7fba5663614dadfe0747fa`, expires 1 March 2027. Evidence [15454139615](https://github.com/mohammadrezamie/mano-studio/actions/runs/46579465816/artifacts/15454139615). This is a hosted Windows packaging proof, not an isolated offline VM, signed release or security/licensing clearance. Initial desktop Cargo.lock is in evidence, not committed; review before reproducible release.
+- #193 adds std-only Rust ideal binary combinational engine, iterative bounded topology and typed local IPC with stale-response guard. Native smoke must prove Rust-derived displayed output. [Core CI 46583587770](https://github.com/mohammadrezamie/mano-studio/actions/runs/46583587770), [desktop CI 46583587657](https://github.com/mohammadrezamie/mano-studio/actions/runs/46583587657) pending. Current native scope is INPUT/AND/OR/XOR/NOT/PROBE; no complete RTL/CPU/React or final Liquid Glass claim. Browser-only JS prototype retained; desktop native result does not fall back on error.
+- Current-generation Stable/Beta review links unchanged and daily download monitor remains in place. The separate Gen 2 preview is linked via its run in README so the four-artifact Gen 1 monitor contract stays intact. No public promotion.
+
+
 ## Current checkpoint — 1 December 2026
 
 - Stable exact merged head `c965a65ad6b864801385a5bc31f24a0721e4e25f`: run [46440659703](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703), 2,180 full and 359 targeted per OS, packaging/smoke passed. Beta exact merged head `937d44afbab605fe81b94d8c8304cfe47dc6a6a1`: run [46440686714](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714), 2,772 full and 359 targeted per OS, packaging/smoke passed. Latest packages and exact digests in [DOWNLOADS](DOWNLOADS.md), expires 28 February 2027. Public release not approved.
