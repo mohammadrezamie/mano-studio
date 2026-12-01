@@ -142,6 +142,11 @@ const RULES:&[Rule]=&[
     Rule{pattern:"IEN ← 1",mnemonic:"ION",indirect:false},
     Rule{pattern:"IEN ← 0",mnemonic:"IOF",indirect:false},
 ];
+// Compile immutable templates once per process; all callers share read-only tokens.
+fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{
+    static COMPILED:std::sync::OnceLock<Vec<(&'static Rule,Vec<Token>)>>=std::sync::OnceLock::new();
+    COMPILED.get_or_init(||RULES.iter().map(|r|(r,canonicalize(lex(r.pattern,1,true).expect("valid static rule")))).collect())
+}
 fn address(token:&Token,number:usize)->Result<u16,Diagnostic>{
     let original=&token.text;
     let s=original.strip_prefix("0X").unwrap_or(original);
@@ -179,13 +184,13 @@ fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize)->Result<
 /// microcode are explicitly outside this initial API.
 pub fn translate_shorthand(source:&str)->Result<Vec<Instruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds the current one MiB bound"));}
-    let compiled=RULES.iter().map(|r|(r,canonicalize(lex(r.pattern,1,true).expect("valid static rule")))).collect::<Vec<_>>();
+    let compiled=compiled_rules();
     let mut instructions=Vec::new();
     let source=source.strip_prefix('\u{feff}').unwrap_or(source);
     for (i,line) in source.lines().enumerate(){
         let tokens=canonicalize(lex(line,i+1,false)?);
         if tokens.is_empty(){continue;}
-        instructions.push(recognize(&tokens,&compiled,i+1)?);
+        instructions.push(recognize(&tokens,compiled,i+1)?);
     }
     if instructions.is_empty(){return Err(diag(1,1,"RTL_NO_INSTRUCTION","No instruction-level RTL was provided"));}
     Ok(instructions)
