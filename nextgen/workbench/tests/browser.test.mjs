@@ -70,7 +70,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-example").click();
   assert.match(await page.getByTestId("rtl-source").inputValue(),/D2T4/);
   const picker=page.locator('[data-testid="rtl-panel"] input[type="file"]');
-  const valid="D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0";
+  const valid="D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR, E ← Cout, SC ← 0";
   await picker.setInputFiles({name:"bom-crlf.rtl",mimeType:"text/plain",buffer:Buffer.from("\uFEFF"+valid.replace(/\n/g,"\r\n"))});
   await page.waitForFunction(expected=>document.querySelector('[data-testid="rtl-source"]')?.value===expected,valid);
   await picker.setInputFiles({name:"invalid.rtl",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
