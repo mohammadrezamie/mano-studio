@@ -1,9 +1,11 @@
 // The installed smoke must see the React shell, rendered circuit and native result.
 const invoke=window.__TAURI__?.core?.invoke;
 let checked=false;
+let smoke=false;
 async function ready(){
+ if(!smoke||checked)return;
  const home=document.querySelector('[data-testid="home-lab"]');
- if(invoke&&!checked&&home){home.click();return;}
+ if(home){home.click();return;}
  const output=document.querySelector('[data-testid="outputs"]');
  if(!invoke||checked||!document.querySelector('[data-workbench="react"]')||output?.dataset.engine!=="rust"||document.querySelectorAll(".wire").length!==6)return;
  const probes=Object.fromEntries([...output.querySelectorAll("[data-probe]")].map(el=>[el.dataset.probe,el.textContent]));
@@ -249,5 +251,5 @@ async function ready(){
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }
 const observer=new MutationObserver(()=>{void ready()});
-observer.observe(document.documentElement,{attributes:true,childList:true,subtree:true});
-void ready();
+// Never navigate or mutate the ordinary installed user session.
+if(invoke)void invoke("smoke_enabled").then(enabled=>{if(enabled===true){smoke=true;observer.observe(document.documentElement,{attributes:true,childList:true,subtree:true});void ready();}}).catch(console.error);

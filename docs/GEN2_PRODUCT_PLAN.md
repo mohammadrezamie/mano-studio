@@ -52,3 +52,6 @@ Home is the default route, with searchable bilingual links to all five existing 
 ## First engine-backed interactive lesson increment
 
 The half-adder lesson uses the existing evaluate/initial/makeTruthTable APIs (native Rust IPC in desktop, established browser model in preview), shared gate symbols, prediction-before-reveal, live computed signals, worked example, generated truth table, three independent assessment questions with explanation, retake and persisted best score. Browser regression checks the real interaction and score. This is one lesson increment, not a complete chapter or examination system. Native visual/installed acceptance and reconciliation with current integration head remain required.
+
+
+Academy correction: exact head a86e9c5 failed browser and desktop compilation with TS2322 (SVG dir property). Use typed CSS direction instead. Gate smoke startup navigation before any DOM changes on the native smoke-enabled acknowledgment so normal installed users retain the Home workspace. Fresh CI and native normal-start acceptance required.
