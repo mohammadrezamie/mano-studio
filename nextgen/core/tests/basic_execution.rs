@@ -1,7 +1,7 @@
 use mano_core::{basic::{Computer,StepError},rtl::translate_auto};
 // Literal encoding fixture independent of recognition and execution.
-const WORDS:[u16;32]=[0x0123,0x1123,0x2123,0x3123,0x4123,0x5123,0x6123,
-0x8123,0x9123,0xa123,0xb123,0xc123,0xd123,0xe123,
+const WORDS:[u16;32]=[0x0abc,0x1001,0x2000,0x3fff,0x4120,0x5120,0x6123,
+0x8abc,0x9001,0xa000,0xbfff,0xc120,0xd120,0xe123,
 0x7800,0x7400,0x7200,0x7100,0x7080,0x7040,0x7020,0x7010,0x7008,0x7004,0x7002,0x7001,
 0xf800,0xf400,0xf200,0xf100,0xf080,0xf040];
 fn machine(word:u16,ac:u16,e:bool)->Computer{
@@ -87,12 +87,24 @@ fn translator_fixture_agrees_with_independent_encoding_and_execution(){
    let indirect=tokens.len()==3;assert!(tokens.len()==2||(indirect&&tokens[1]=="I"));
    let operand=u16::from_str_radix(tokens[tokens.len()-1],16).unwrap();
    assert!(operand<=0xfff);
-   // Normalize the fixture's address to 123 to compare instruction form.
-   (op<<12)|0x123|if indirect{0x8000}else{0}
+   (op<<12)|operand|if indirect{0x8000}else{0}
   }else{assert_eq!(tokens.len(),1);reg.iter().find(|(n,_)|*n==tokens[0]).unwrap().1};
   assert_eq!(encoded,WORDS[i]);
-  let mut c=machine(encoded,0x1234,false);c.memory[0x123]=0x234;c.memory[0x234]=0x42;
+  let mut c=machine(encoded,0x1234,false);
+  if i<14{let field=usize::from(encoded&0xfff);if i>=7{c.memory[field]=0x234;c.memory[0x234]=0x42;}else{c.memory[field]=0x42;}}
   let outcome=c.step().unwrap();assert_eq!(outcome.word,WORDS[i]);
   assert_eq!(outcome.address,0x100);
  }
+}
+
+#[test]
+fn short_translated_program_runs_to_halt(){
+ let source="AC ← M[200]\nAC ← AC + M[201]\nM[202] ← AC\nS ← 0";
+ let translated=translate_auto(source).unwrap().into_iter().map(|l|l.assembly).collect::<Vec<_>>();
+ assert_eq!(translated,["LDA 200","ADD 201","STA 202","HLT"]);
+ // Independently encoded literal program; intentionally not a production assembler.
+ let mut c=Computer::default();c.memory[..4].copy_from_slice(&[0x2200,0x1201,0x3202,0x7001]);
+ c.memory[0x200]=0xffff;c.memory[0x201]=2;
+ for _ in 0..4{c.step().unwrap();}
+ assert_eq!(c.ac,1);assert!(c.e);assert_eq!(c.memory[0x202],1);assert_eq!(c.pc(),4);assert!(!c.running);
 }
