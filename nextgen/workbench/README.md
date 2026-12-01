@@ -21,3 +21,7 @@ Integrated #208 core and #210 import/Monaco changes. Native IPC and bilingual UI
 ## Bilingual diagnostics and file-error handling
 
 Persian UI maps known native diagnostic codes to localized explanatory messages; English remains the original engine detail and the technical code is preserved. Original details are retained in the diagnostic tooltip. Unknown codes have a safe localized fallback. Native diagnostic shape is checked before coordinates reach the editor. File read/size failures use a separate alert and do not mark a line of existing source. Browser regression covers English/Persian switching with the same pending file error and source preservation. Native visual/keyboard/IME acceptance and exact combined CI remain required.
+
+## Accessible circuit editing
+
+Components and functional pins can be focused and activated by keyboard. Enter/Space selects or toggles an input, arrow keys move the focused component in bounded snapped steps, output/input activation uses the same validated connection path as pointer input, Escape cancels a pending connection, and the inspector can remove each incident wire separately. Wire removal and movement participate in existing undo history. Visible focus and bilingual instructions are provided. Browser regression exercises connection cancellation, removal, keyboard rewiring, movement, actual probe state and undo. Native keyboard/assistive technology acceptance and standard gate geometry remain separate gates.
