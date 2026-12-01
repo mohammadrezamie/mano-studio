@@ -58,3 +58,6 @@ Academy correction: exact head a86e9c5 failed browser and desktop compilation wi
 
 
 First composition core: connect a chosen settled combinational signal to the existing D flip-flop trace engine with explicit per-sample inputs, bounded execution, unknown/invalid net rejection and deterministic rising-edge capture. Independent literal traces plus 16,384 four-sample combinations (65,536 frames) specified in Rust tests. No general scheduler, arbitrary mixed wiring, UI or installed verification yet. Fresh CI required.
+
+
+Composition desktop slice: bounded capture_circuit IPC delegates to the shared Rust capture engine. Bilingual illustrated half-adder/D flip-flop experiment supports selecting SUM/CARRY, editable input and clock samples, initial Q, reset, stepwise highlight and computed traces. Browser explicitly indicates native-only execution. Installed smoke exercises IPC against literal Q/edge traces. Fresh CI required; no arbitrary wiring or public release claim.

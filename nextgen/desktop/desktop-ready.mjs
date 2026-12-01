@@ -17,6 +17,8 @@ async function ready(){
    // A non-zero independent literal case distinguishes a constant-zero response.
    const values=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:1},{id:"B",type:"INPUT",value:1},{id:"SUM",type:"XOR"},{id:"CARRY",type:"AND"}],wires:[{from:"A",to:"SUM",pin:0},{from:"B",to:"SUM",pin:1},{from:"A",to:"CARRY",pin:0},{from:"B",to:"CARRY",pin:1}]});
    if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");
+   const capture=await invoke("capture_circuit",{nodes:[{id:"A",type:"INPUT",value:0},{id:"B",type:"INPUT",value:0},{id:"G",type:"XOR"}],wires:[{from:"A",to:"G",pin:0},{from:"B",to:"G",pin:1}],net:"G",initial:false,samples:[{clock:false,inputs:{A:0,B:1}},{clock:true,inputs:{A:0,B:1}},{clock:true,inputs:{A:1,B:1}},{clock:false,inputs:{A:1,B:1}},{clock:true,inputs:{A:1,B:1}}]});
+   if(capture.map(f=>Number(f.q)).join("")!=="01110"||capture.map(f=>Number(f.rising)).join("")!=="01001")throw Error("Native composed trace mismatch");
    // Literal independent truth tables through the installed native IPC.
    for(const [type,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
     for(let i=0;i<4;i++){
