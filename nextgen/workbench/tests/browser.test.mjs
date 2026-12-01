@@ -205,10 +205,14 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const download=page.waitForEvent("download");
   await page.getByTestId("project-export").click();
   const saved=await download;
-  assert.equal(saved.suggestedFilename(),"circuit.mano");
+  assert.equal(saved.suggestedFilename(),"circuit.datmano");
   const {readFile}=await import("node:fs/promises");
-  assert.deepEqual(JSON.parse(await readFile(await saved.path(),"utf8")),project);
-  for(const bad of [{...project,version:2},{...project,nodes:[...project.nodes,project.nodes[0]]},{...project,wires:[...project.wires,{from:"N2",to:"N2",pin:0}]},{...project,wires:[{from:"N2",to:"N2",pin:0}]}]){
+  const datmano=JSON.parse(await readFile(await saved.path(),"utf8"));
+  assert.deepEqual(datmano,{format:"datmano",version:1,kind:"circuit",payload:{nodes:project.nodes,wires:project.wires}});
+  await pickerProject.setInputFiles({name:"fixture.datmano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(datmano))});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.textContent==="Project loaded");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
+  for(const bad of [{...datmano,kind:"rtl"},{...datmano,version:2},{...datmano,payload:null},{...project,version:2},{...project,nodes:[...project.nodes,project.nodes[0]]},{...project,wires:[...project.wires,{from:"N2",to:"N2",pin:0}]},{...project,wires:[{from:"N2",to:"N2",pin:0}]}]){
    await importFixture(bad);
    await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
    assert.equal(await page.locator("[data-node]").count(),3);
