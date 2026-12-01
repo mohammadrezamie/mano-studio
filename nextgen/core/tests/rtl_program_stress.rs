@@ -28,15 +28,16 @@ fn notation(s:&str,variant:usize)->String{
     if variant&1!=0{t=t.to_ascii_lowercase().replace("←","<-");}
     if variant&2!=0{t=t.replace('[',"(").replace(']',")");}
     if variant&4!=0{t=t.replace("←",":=").replace("<-",":=");}
-    if variant&8!=0{t=t.replace(' ',"\t").replace(''',"′");}
+    if variant&8!=0{t=t.replace(' ',"\t").replace("'","′");}
     t
 }
 fn check_auto(text:&str,expected:&[String],label:&str){
     let out=translate_auto(text).unwrap_or_else(|e|panic!("{label}: {e:?}"));
     assert_eq!(out.len(),expected.len(),"{label}: instruction count");
+    let line_count=text.lines().count();
     for (i,(a,b)) in out.iter().zip(expected).enumerate(){
         assert_eq!(&a.assembly,b,"{label}: instruction {i}");
-        assert!(a.line>=1&&a.line<=text.lines().count(),"{label}: source line");
+        assert!(a.line>=1&&a.line<=line_count,"{label}: source line");
         if i>0{assert!(a.line>out[i-1].line,"{label}: source order");}
     }
 }
