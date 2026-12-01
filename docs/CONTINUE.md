@@ -1,5 +1,11 @@
 # Start here — continuation checkpoint
 
+## Current checkpoint — 1 December 2026, RTL stress and execution core
+
+- #222, #224, #225, #226, #227, #228, #229 and #230 verified and merged; Gen 2 target after #230 `8d6a37b0f462d10c4277e9ffe0f042a99436fabb`. Latest verified [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897/artifacts/15489867311), 303256749 bytes, SHA-256 `716549768d61733c7209cc2f285c2abf6c1550c5cd4f222af9115661a961f5f0`, [packaging evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897/artifacts/15489332590). Unsigned PR-source engineering preview, not Stable/Beta release. #230 exact tested head `d99c70f01cfa535657d6e209caeac7082aaa363d`.
+- #231 numeric encoder and executable RTL pipeline: core/browser/general success, installed package pending at observation. #232 two-pass symbolic assembler: both Rust OS jobs successful, exact complete gates pending. #233 symbolic RTL operand resolution against explicit assembled context: new tests and CI pending, no native UI yet. Preserve stacked merge order and verify current target file equivalence before each merge. Full textbook coverage, interrupt service, microcycles and UI CPU integration remain incomplete. No Gen 1 release changes.
+
+
 ## Current Gen 2 checkpoint — 1 December 2026, complemented gates and net inspection merged
 
 - #219 exact head `f02f4e519c94a63558b4dbdc5c1ef9e5f5ce7f85` and #220 exact head `b3fc28769e09eb7390788bc826fc82d4d6411bf0` passed all five applicable workflows; merged sequentially at `f4650edc839b354684f39a320e4f19228056553e` and `9e50ce76a0ccfec52bb04355c724d413141533c2`. Before each merge, comparison confirmed the target had no file differences from the previously tested ancestor. #220 [core](https://github.com/mohammadrezamie/mano-studio/actions/runs/46637564423), [browser](https://github.com/mohammadrezamie/mano-studio/actions/runs/46637564382), [interaction](https://github.com/mohammadrezamie/mano-studio/actions/runs/46637564358), [general](https://github.com/mohammadrezamie/mano-studio/actions/runs/46637564376), [installed Windows](https://github.com/mohammadrezamie/mano-studio/actions/runs/46637564363).
