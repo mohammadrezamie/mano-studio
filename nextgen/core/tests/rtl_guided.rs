@@ -55,7 +55,7 @@ fn every_unsigned_16_bit_constant_is_semantically_verified(){
 }
 #[test]
 fn radix_bounds_and_strict_mode(){
- for bad in ["AC ← 65536","AC ← 0x10000","AC ← 0b10000000000000000","AC ← 0x","AC ← 0b102","AC ← -1","AC ← 1 + 2","AC ← X"]{
+ for bad in ["AC ← 65536","AC ← 0x10000","AC ← 0b10000000000000000","AC ← 0x","AC ← 0b102","AC ← -32769","AC ← 1 / 0","AC ← X"]{
   assert!(translate_guided(bad).is_err(),"{bad}");
  }
  for source in ["AC ← 42","AC ← 0xFFFF","AC ← 0b1010"]{assert!(translate_auto(source).is_err());}
@@ -67,4 +67,70 @@ fn radix_bounds_and_strict_mode(){
   let r=translate_guided(source).unwrap();assert_eq!(r.guidance,flag);
   assert_eq!(execute(&r.lines,0x5555,1).0,want);
  }
+}
+
+#[test]
+fn literal_expression_precedence_radices_and_signed_values(){
+ for (source,want) in [
+  ("AC ← 25 + 13",38u16),("AC ← 2 + 3 × 4",14),
+  ("AC ← (2 + 3) * 4",20),("AC ← 120 ÷ 5",24),
+  ("AC ← 0o17 + 0b101 + 0xF",35),("AC ← -1",65535),
+  ("AC ← −32768",32768),("AC ← -7 / 3",65534),
+  ("AC ← -7 % 3",65535),("AC ← 24 / 3 / 2",4),
+  ("AC ← 65536 - 1",65535),("AC ← 2 * (3 - 3)",0),
+  ("  ac := +(+5) // comment",5),
+ ]{
+  let result=translate_guided(source).unwrap_or_else(|e|panic!("{source}: {e:?}"));
+  assert!(result.guidance.is_some(),"{source}: missing warning");
+  for ac in [0,0x8000,0xffff]{
+   for e in [0,1]{
+    let (actual,after_e)=execute(&result.lines,ac,e);
+    assert_eq!(actual,want,"{source}");
+    assert_eq!(after_e,if result.guidance==Some("MANO_SEQUENCE_CLEARS_E"){0}else{e});
+   }
+  }
+  assert!(translate_auto(source).is_err(),"strict mode accepted {source}");
+ }
+ let e=translate_guided("E ← (4 - 3)").unwrap();
+ assert_eq!(execute(&e.lines,0x1234,0),(0x1234,1));
+}
+#[test]
+fn generated_arithmetic_expressions_4096_cases(){
+ for i in 0..4096i64{
+  let a=(i*17)%701;
+  let b=(i*11)%97+1;
+  let c=i%13+1;
+  let source=format!("AC ← (0x{a:X} + 0o{b:o}) * {c} - 0b{:b}",i%127);
+  let expected=(a+b)*c-i%127;
+  let result=translate_guided(&source).unwrap_or_else(|d|panic!("{source}: {d:?}"));
+  for (ac,e) in [(0,0),(65535,1),(0x5555,1)]{
+   let (actual,after_e)=execute(&result.lines,ac,e);
+   assert_eq!(actual,expected as u16,"{source}");
+   assert_eq!(after_e,if result.guidance==Some("MANO_SEQUENCE_CLEARS_E"){0}else{e});
+  }
+ }
+}
+#[test]
+fn expression_failures_are_precise_and_bounded(){
+ for (source,code) in [
+  ("AC ← 2 / (3 - 3)","RTL_DIV_ZERO"),
+  ("AC ← 2 % 0","RTL_DIV_ZERO"),
+  ("AC ← 65535 + 1","RTL_VALUE_RANGE"),
+  ("AC ← -32769","RTL_VALUE_RANGE"),
+  ("AC ← 9223372036854775807 + 1","RTL_EXPR_OVERFLOW"),
+  ("AC ← 0xGG","RTL_CONSTANT"),
+  ("AC ← 0o8","RTL_CONSTANT"),
+  ("AC ← (2 + 3","RTL_EXPR_SYNTAX"),
+  ("AC ← 1 2","RTL_EXPR_SYNTAX"),
+  ("AC ← 2 * AC","RTL_EXPR_SYNTAX"),
+  ("E ← 2","RTL_BIT_RANGE"),
+ ]{let e=translate_guided(source).unwrap_err();assert_eq!(e.code,code,"{source}: {e:?}");}
+ let nested=format!("AC ← {}1{}","(".repeat(65),")".repeat(65));
+ assert_eq!(translate_guided(&nested).unwrap_err().code,"RTL_EXPR_LIMIT");
+ let many=format!("AC ← {}1","1+".repeat(600));
+ assert_eq!(translate_guided(&many).unwrap_err().code,"RTL_EXPR_LIMIT");
+ let source="   AC ← 10 ÷ 0";
+ let error=translate_guided(source).unwrap_err();
+ assert_eq!(error.column,source.chars().position(|c|c=='÷').unwrap()+1);
+ for source in ["AC ← 1\nAC ← 2","M[200] ← 45","AC ← AC - 12","DR ← 5"]{assert!(translate_guided(source).is_err());}
 }
