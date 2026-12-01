@@ -1,3 +1,11 @@
+## Latest checkpoint — 1 December 2026
+
+The owner prioritizes RTL correctness, usability, full curriculum, English repository documentation and separated English/Persian UI. Gen 1 preservation is not required. See [#246](https://github.com/mohammadrezamie/mano-studio/issues/246).
+
+- Verified #249 exact head `b038c9c40dd3c537af9c87aebfd89cb9731b2c72`: all four workflows passed, including [Windows installed smoke](https://github.com/mohammadrezamie/mano-studio/actions/runs/46672191202). [Unsigned engineering preview](https://github.com/mohammadrezamie/mano-studio/actions/runs/46672191202/artifacts/15501339553) SHA-256 `b4fa80d6fcbce14e7b1ba68dbab3ef797f0a9d2e8a8581b34d947e4174595516`; 303,737,041 bytes. Not a public release or default replacement.
+- #250 integration passed the 73,953-case independent RTL audit and browser checks, but full core/native builds failed on an obsolete semicolon rejection fixture. #251 fixes that fixture and adds RTL keyboard, confirmed file import, annotated guided export, practice, team About and first-launch experience; fresh CI pending. Physical native disk save, full localization audit, full textbook coverage and release acceptance remain open.
+- No default release switch. Track current work and evidence in #246 and #251; historical checkpoints below are not current mandates.
+
 ## Current checkpoint — 30 November 2026 (instructor review and foundation reset)
 
 ## Current checkpoint — 1 December 2026, RTL stress and execution core
