@@ -24,6 +24,9 @@ try {
             27 { 'Cannot read saved file' }
             28 { 'Saved bytes differ from literal fixture' }
             29 { 'Download requested but completion not observed' }
+            30 { 'Reverse workspace did not become visible' }
+            31 { 'Previously converted RTL output was lost on direction switch' }
+            32 { 'RTL export button did not become enabled and visible' }
             default { 'Earlier native readiness stage or startup timeout' }
         }
         throw "Native WebView smoke failed: $($process.ExitCode) - $reason"

@@ -261,12 +261,19 @@ async function ready(){
    if(!asmButton||asmButton.disabled)throw Error("ASM export unavailable");
    asmButton.click();
    await waitDownload(1);
-   stage=20;
+   stage=30;
    document.querySelector('[data-testid="direction-reverse"]').click();
-   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
-   const rtlButton=document.querySelector('[data-testid="reverse-export"]');
-   if(!rtlButton||rtlButton.disabled)throw Error("RTL export unavailable");
-   rtlButton.click();
+   await wait(()=>{const panel=document.querySelector('[data-testid="reverse-panel"]');return !!panel&&!panel.hidden;});
+   // Verify the exact earlier output remains available after changing direction.
+   // Do not silently regenerate it: loss of an existing result is a regression.
+   stage=31;
+   await wait(()=>document.querySelector('[data-testid="reverse-output"]')?.value===reverseText);
+   stage=32;
+   await wait(()=>{const button=document.querySelector('[data-testid="reverse-export"]');return !!button&&!button.disabled&&button.getClientRects().length>0;});
+   // Blob links are created by the real UI. Give the WebView time to complete
+   // the previous download before submitting the second one.
+   stage=20;
+   document.querySelector('[data-testid="reverse-export"]').click();
    await waitDownload(2);
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}

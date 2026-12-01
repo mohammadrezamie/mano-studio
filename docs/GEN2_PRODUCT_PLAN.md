@@ -47,3 +47,6 @@ Update STATUS.md and this plan after substantive changes; record exact tested re
 
 
 Native export diagnosis: both prior installed runs exited at broad stage 17 (46691833361, 46692041934). Verified the reverse compact fixture and default export filenames against implementation; no mismatch identified by inspection. Add bounded smoke-only status and dedicated exit codes 19–29 for ASM/RTL availability, event order, scheme, filename, existing target, unsuccessful download, destination mismatch, unreadable file, byte mismatch and missing completion. Preserve original exact-byte acceptance and smoke-only scope. This is diagnostic instrumentation, not a verified disk-export repair; fresh installed CI required.
+
+
+Installed disk evidence: Windows run 46724345263 exited 20, which establishes that the preceding actual ASM download passed exact disk-byte validation, but RTL export was unavailable or its request not observed. Separate reverse workspace visibility, retained exact output, enabled visible export and download event into exit stages 30/31/32/20. Fix race-prone optional-chain predicate (!undefined previously passed) and wait for committed UI state, without regenerating or weakening expected bytes. Actual RTL disk acceptance remains failed until fresh CI.
