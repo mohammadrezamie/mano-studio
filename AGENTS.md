@@ -1,5 +1,7 @@
 # Binding owner directive — interactive visual academy, simulation and release readiness (2026-12-01)
 
+**Cross-chapter simulation composition is mandatory:** chapter boundaries are pedagogical only. Use compatible reusable modules, a common project format and explicit interface/timing adapters; validate mixed-model execution. Read section 3.1 before implementing new simulators.
+
 Read [the product and acceptance contract](docs/INTERACTIVE_PRODUCT_CONTRACT.md) before every development task. It is the normative owner requirement: entire 13-chapter interactive illustrated curriculum, live engine-backed demonstrations, questions/feedback/quizzes/exams, fit-for-purpose simulators and Proteus-inspired circuit interaction, P0 bidirectional RTL/Assembly scientific correctness and exhaustive validation, modern accessible design, and release-first engineering on supported locked technology. Do not label introductory content or planned labs complete. Every agent must preserve the evidence gates and use the repository as source of truth. This directive supersedes conflicting older scope instructions; no weakening of release/security/legal gates.
 
 # Latest owner product directive — 2026-12-01
