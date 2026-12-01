@@ -1,0 +1,33 @@
+name: Verified review download availability
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - README.md
+      - docs/DOWNLOADS.md
+      - scripts/check_review_downloads.py
+      - tests/test_review_downloads.py
+      - .github/workflows/review-download-availability.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/test_review_downloads.py
+      - name: Verify current exact review links
+        run: python -m scripts.check_review_downloads
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
