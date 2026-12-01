@@ -154,12 +154,15 @@ fn address(token:&Token,number:usize,symbols:Option<&std::collections::BTreeMap<
     if matches!(original.as_str(),"AC"|"DR"|"AR"|"PC"|"IR"|"TR"|"E"|"I"|"S"){
         return Err(diag(number,token.column,"RTL_ADDRESS","Ambiguous register-like address; use a zero-padded hexadecimal literal"));
     }
+    if symbols.is_some()&&matches!(original.as_str(),"X"|"INPR"|"OUTR"|"FGI"|"FGO"|"IEN"|"SC"|"R"|"D0"|"D1"|"D2"|"D3"|"D4"|"D5"|"D6"|"D7"){
+        return Err(diag(number,token.column,"RTL_ADDRESS","Reserved RTL name cannot denote a declared address; use an explicit numeric address"));
+    }
     if !original.starts_with("0X"){
         if let Some(table)=symbols{
             if let Some(&value)=table.get(original){
                 return if value<=0xFFF{Ok(value)}else{Err(diag(number,token.column,"ADDRESS_RANGE","Symbol address exceeds 12 bits"))};
             }
-            if !original.bytes().all(|c|c.is_ascii_hexdigit()){
+            if original.as_bytes().first().is_some_and(|c|c.is_ascii_uppercase())&&!original.bytes().all(|c|c.is_ascii_hexdigit()){
                 return Err(diag(number,token.column,"RTL_UNDEFINED_SYMBOL","Unknown address symbol; define it in the explicit symbol table"));
             }
         }
@@ -216,7 +219,7 @@ fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeM
 }
 
 mod timed;
-pub use timed::{translate_timed,translate_untimed,translate_auto,AssemblyLine,TimedInstruction};
+pub use timed::{translate_timed,translate_untimed,translate_auto,translate_untimed_with_symbols,translate_auto_with_symbols,AssemblyLine,TimedInstruction};
 
 mod guided;
 pub use guided::{translate_guided,GuidedTranslation};
