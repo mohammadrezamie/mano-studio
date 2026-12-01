@@ -43,3 +43,6 @@ Every lesson should have a stated objective, original concise explanation, worke
 
 ## Always-current documentation
 Update STATUS.md and this plan after substantive changes; record exact tested revisions, results, unresolved limitations, decisions, references and next milestone in #246. Update README/download metadata only for verified actual artifacts. Stable and Beta are architecture-independent product channels. The earlier Python preservation requirement is superseded.
+
+
+P0 RTL formatting stress: added independent literal long-program fixtures, 384 styles × 512 compact instructions through both shorthand/auto, 96 styles × 320 timed/untimed instructions through three entry points; negative 700-line prefixes and input limit. Fixed balanced IF wrapper normalization and same-time reset-first fragments without relaxing decoder integrity. Actual Rust execution pending CI; counts are planned assertions, not passed results. No public release claim.
