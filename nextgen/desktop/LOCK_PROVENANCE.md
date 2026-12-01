@@ -1,0 +1,5 @@
+# Initial committed lock provenance
+
+Source: successful 0.2.0 packaging job [142558049874](https://github.com/mohammadrezamie/mano-studio/actions/runs/46623207858/job/142558049874) at exact head 07314481f7c787cd787db3184d40cf1adc6aef09, evidence [15473198769](https://github.com/mohammadrezamie/mano-studio/actions/runs/46623207858/artifacts/15473198769). Reconstructed text from NPM_LOCK and CARGO_LOCK log lines with LF line endings. This is semantic source reconstruction, not a byte-for-byte comparison with the archived Windows files.
+
+Checks: npm v3 lock, 72 non-root entries, each resolved to npmjs.org with integrity field; six non-dev entries including peer type metadata. Cargo v4 lock, 407 entries, 405 crates.io registry entries with 64-digit checksums and two expected local packages. No unexpected git/path source. Fresh npm ci on Windows/Linux, cargo metadata --locked, build --locked and no lock changes must pass. These checks do not prove package authenticity, absence of advisories, or full license clearance. The CLI installer via npx and WebView2 runtime are still separate provenance/locking gates.

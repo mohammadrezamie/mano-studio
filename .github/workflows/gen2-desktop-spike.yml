@@ -25,13 +25,11 @@ jobs:
       - name: Build React workbench
         working-directory: nextgen/workbench
         run: |
-          npm install --package-lock-only
-          if ($LASTEXITCODE -ne 0) { throw 'Frontend lock resolution failed' }
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
           npm run build
           if ($LASTEXITCODE -ne 0) { throw 'React build failed' }
-      - name: Record toolchain and resolve initial lock
+      - name: Record toolchain and verify committed locks
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
@@ -44,21 +42,19 @@ jobs:
           node stage-assets.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Frontend staging failed' }
           Copy-Item src-tauri/notices/npm-production-inventory.json evidence/npm-production-inventory.json
-          # Capture exact lock text in CI logs for subsequent source-lock review.
-          Get-Content ../workbench/package-lock.json | ForEach-Object { Write-Host ("NPM_LOCK|" + $_) }
-          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
-          if ($LASTEXITCODE -ne 0) { throw 'Cargo resolution failed' }
+
           Copy-Item src-tauri/Cargo.lock evidence/Cargo.lock
-          Get-Content src-tauri/Cargo.lock | ForEach-Object { Write-Host ("CARGO_LOCK|" + $_) }
           cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | Out-File evidence/cargo-metadata.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'Cargo metadata failed' }
       - name: Build Windows NSIS preview
-        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis
+        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
       - name: Verify resolved lock unchanged and compute package hash
         shell: pwsh
         run: |
           if ((Get-FileHash ../workbench/package-lock.json).Hash -ne (Get-FileHash evidence/package-lock.json).Hash) { throw 'Frontend lock changed during build' }
           if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
           Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
       - name: Install, launch actual local WebView and uninstall
         shell: pwsh
