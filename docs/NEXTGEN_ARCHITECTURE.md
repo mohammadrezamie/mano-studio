@@ -1,5 +1,7 @@
 # Generation 2 architecture — proposed decision record
 
+**Owner override (1 December 2026):** quality-first, language-agnostic replacement. Python/Qt, the root standalone converter and independent Gen 1 lanes are no longer required. Prior architecture constraints below are historical where inconsistent. Current Rust/Tauri/React is a candidate, not an immutable mandate. Independent scientific tests, maintainability, data migration, offline, native, license and security gates remain. See #246.
+
 **Status:** proposed and authorized for evaluation, 30 November 2026. [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179). No implementation or benchmark result claimed here. The project team has removed the Python-only restriction for new development. Preserve the current Python/Qt Stable and Beta lines and exact verified download artifacts until a replacement passes parity, security, licensing, and native acceptance. See [foundation](FOUNDATION_RESET.md).
 
 ## Release-first gate and startup UX
