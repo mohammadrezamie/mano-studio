@@ -10,7 +10,31 @@ function svg(tag,attrs,parent=canvas){const el=document.createElementNS(NS,tag);
 const pin=(n,i)=>({x:n.x,y:n.y+(i+1)*54/(types[n.type]+1)});
 const out=n=>({x:n.x+100,y:n.y+27});
 const signal=v=>v===1?"#57dfc0":v===0?"#7895bf":"#eac77e";
-function run(){try{values=simulate(doc.nodes,doc.wires);$("status").textContent=lang==="fa"?"آماده":"Ready";$("result").textContent=doc.nodes.filter(n=>n.type==="PROBE").map(n=>n.id+" = "+(values.get(n.id)??"?")).join("    ");}catch(e){values=new Map();$("status").textContent=e.message;$("result").textContent="—";}render();}
+let runRevision=0;
+const nativeInvoke=window.__TAURI__?.core?.invoke;
+async function run(){
+ const revision=++runRevision;
+ const snapshot=structuredClone(doc);
+ const target=$("result");
+ target.dataset.engine="pending";
+ try{
+   if(nativeInvoke){
+     values=new Map();target.textContent="…";render();
+   }
+   const computed=nativeInvoke
+     ? new Map(Object.entries(await nativeInvoke("simulate_circuit",{nodes:snapshot.nodes,wires:snapshot.wires})))
+     : simulate(snapshot.nodes,snapshot.wires);
+   if(revision!==runRevision)return;
+   values=computed;
+   $("status").textContent=(lang==="fa"?"آماده":"Ready")+(nativeInvoke?" · Rust":" · JS");
+   target.textContent=snapshot.nodes.filter(n=>n.type==="PROBE").map(n=>n.id+" = "+(values.get(n.id)??"?")).join("    ");
+   target.dataset.engine=nativeInvoke?"rust":"browser";
+ }catch(e){
+   if(revision!==runRevision)return;
+   values=new Map();$("status").textContent=e?.message??[e?.code,e?.detail].filter(Boolean).join(": ");target.textContent="—";target.dataset.engine="error";
+ }
+ render();
+}
 function render(){canvas.replaceChildren();const by=new Map(doc.nodes.map(n=>[n.id,n]));for(const w of doc.wires){svg("path",{d:wirePath(out(by.get(w.from)),pin(by.get(w.to),w.pin)),class:"wire",stroke:signal(values.get(w.from))});}
 for(const n of doc.nodes){const g=svg("g",{class:"node","data-node":n.id,transform:"translate("+n.x+" "+n.y+")"});svg("rect",{width:100,height:54,rx:12},g);const text=svg("text",{x:50,y:22,"text-anchor":"middle"},g);text.textContent=n.type==="PROBE"?n.id:n.type;const state=svg("text",{x:50,y:41,"text-anchor":"middle"},g);state.textContent=String(values.get(n.id)??"?");for(let i=0;i<types[n.type];i++){svg("circle",{cx:0,cy:(i+1)*54/(types[n.type]+1),r:7,fill:"#c7d7ed",class:"pin","data-in":n.id,"data-pin":i},g);}if(n.type!=="PROBE")svg("circle",{cx:100,cy:27,r:7,fill:signal(values.get(n.id)),class:"pin"+(selected===n.id?" selected":""),"data-out":n.id},g);}}
 function point(e){const q=canvas.createSVGPoint();q.x=e.clientX;q.y=e.clientY;return q.matrixTransform(canvas.getScreenCTM().inverse());}
