@@ -41,3 +41,5 @@
 .rtlReplacePrompt p{flex:1;min-width:160px}
 @media(max-width:850px){.rtlExampleSplit{grid-template-columns:1fr}.rtlExampleList{max-height:180px;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.rtlExampleFilters,.rtlExampleCode,.rtlExampleList{grid-template-columns:1fr}}
+
+.learnIndex{display:grid;gap:12px;min-width:0;border-top:1px solid var(--line);padding-top:20px}.learnIndex p{font-size:13px;line-height:1.75}.learnIndex article{padding:10px 14px;border-inline-start:2px solid var(--accent);background:var(--surface2);border-radius:8px}.learnIndex article h3{margin:0 0 5px}.learnChapters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:7px}.learnChapters>div{display:grid;grid-template-columns:28px 1fr;gap:3px 8px;align-items:start;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}.learnChapters span{grid-row:span 2;color:var(--accent);font:13px Consolas,monospace}.learnChapters strong{font-size:13px}.learnChapters small{color:var(--muted);font-size:11px}.lesson{min-width:0;padding:clamp(16px,3vw,36px)}
