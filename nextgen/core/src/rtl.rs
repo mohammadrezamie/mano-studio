@@ -242,3 +242,12 @@ pub use timed::{translate_timed,translate_untimed,translate_auto,translate_untim
 
 mod guided;
 pub use guided::{translate_guided,GuidedTranslation};
+
+
+mod reverse;
+pub use reverse::{assembly_to_rtl,ReverseMode,ReverseTranslation,ReverseBlock};
+
+fn canonical_compact(mnemonic:&str,operand:Option<u16>,indirect:bool)->Option<String>{
+    let rule=RULES.iter().find(|r|r.mnemonic==mnemonic&&r.indirect==indirect&&r.pattern.contains('@')==operand.is_some())?;
+    Some(match operand{Some(a)=>rule.pattern.replace('@',&format!("{a:03X}")),None=>rule.pattern.to_owned()})
+}

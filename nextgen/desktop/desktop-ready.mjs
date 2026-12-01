@@ -33,6 +33,7 @@ async function ready(){
    document.querySelector('[data-testid="truth-apply-0"]').click();
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
    stage=12;
+   stage=18;
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
@@ -64,6 +65,13 @@ async function ready(){
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-cancel"]'));
+   if(plainSource.value!=="AC ← 0\nS ← 0")throw new Error("Example replaced the draft before confirmation");
+   document.querySelector('[data-testid="rtl-example-cancel"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-example-cancel"]'));
+   document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-confirm"]'));
+   document.querySelector('[data-testid="rtl-example-confirm"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value.startsWith("D2T4"));
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
@@ -211,6 +219,30 @@ async function ready(){
     const faces=await document.fonts.load('400 14px "'+font+'"',text);
     if(!faces.length||faces.some(f=>f.status!=="loaded"))throw Error("Bundled font not loaded: "+font);
    }
+   document.querySelector('[data-testid="nav-rtl"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
+   document.querySelector('[data-testid="reverse-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="reverse-output"]')?.value.includes("AC ← AC + M[301]"));
+   const reverseText=document.querySelector('[data-testid="reverse-output"]').value;
+   if(!reverseText.includes("AC ← M[300]")||!reverseText.includes("M[302] ← AC")||!document.querySelector('[data-testid="reverse-data-note"]')?.textContent.includes("3"))throw Error("Reverse symbolic output mismatch");
+   const roundtrip=await invoke("translate_rtl",{source:reverseText,mode:"auto"});
+   if(roundtrip.assembly!=="LDA 300\nADD 301\nSTA 302\nHLT")throw Error("Reverse round trip mismatch");
+   const reverseTimed=await invoke("translate_assembly",{source:"ADD 123 I",mode:"timed"});
+   if(!reverseTimed.rtl.includes("D7' I T3: AR ← M[AR]")||!reverseTimed.rtl.includes("D1T5: AC ← AC + DR, E ← COUT, SC ← 0"))throw Error("Reverse timed output mismatch");
+   const addressed=await invoke("translate_assembly",{source:"ADD 123 I\nCLA",mode:"addressed"});
+   if(!addressed.rtl.startsWith("#@mano-word 9123\n"))throw Error("Address metadata missing");
+   const exact=await invoke("translate_rtl",{source:addressed.rtl,mode:"timed"});
+   if(exact.assembly!=="ADD I 123\nCLA")throw Error("Addressed round trip mismatch");
+   let conflict=false;try{await invoke("translate_rtl",{source:addressed.rtl.replace("9123","1123"),mode:"auto"});}catch(e){conflict=e?.code==="RTL_WORD_MISMATCH";}
+   if(!conflict)throw Error("Conflicting address metadata accepted");
+   document.querySelector('[data-testid="reverse-transfer"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="reverse-transfer-confirm"]'));
+   document.querySelector('[data-testid="reverse-transfer-confirm"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }

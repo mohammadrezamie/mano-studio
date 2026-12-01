@@ -1,3 +1,15 @@
+## Gen 2 bidirectional draft safety — 2026-12-01
+
+Both conversion directions now request confirmation before replacing a nonempty differing draft with the toolbar example. Forward conversion and export are blocked during replacement prompts; reverse transfer invalidates competing pending operations. Browser and native smoke regressions cover cancel/confirm; fresh CI is required. Native physical disk save remains unverified.
+
+## Address-preserving reverse conversion checkpoint — 1 December 2026
+
+#253 initial head `1949a1cfa11315985165dc6f09c87463e5e5d68a`: parity 46686174820, browser 46686174691 and general 46686174739 passed. Rust 46686175087 and Windows 46686174838 failed the same erroneous undefined-label test: A is a valid hex literal if undeclared. All 57,344 compact round trips and other four reverse tests passed. Corrected the oracle, added explicit `#@mano-word` validated timed mode with another 57,344 exact round trips and native contradiction tests. Latest head must pass fresh CI. The previous #251 artifact remains the last all-gates-passing engineering preview; no official replacement.
+
+## Bidirectional conversion checkpoint — 1 December 2026
+
+#251 exact head `d73d3449d9ff49c3a4e3a0f8ad65c889f2ebf0d3` passed all five workflows and merged `dd0f502f6d3ef4ec9e6792fff054870a47f754fe`. [Verified unsigned Windows engineering preview](https://github.com/mohammadrezamie/mano-studio/actions/runs/46683515929/artifacts/15508380570), SHA-256 `9e1347a8e72aeb2e4d9266f6fd485790c154bda765ec1d9a2ddc227a456b7ed8`. Owner adds mandatory reverse Assembly-to-RTL conversion; new development slice implements four canonical modes, numeric/symbolic source, data omission count, exact compact operand round-trip, safe transfer and RTL file import/export. New 57,344 exact memory-word round trips and all 32 forms in four modes await fresh CI. No public promotion; physical save, locale audit, curriculum and release gates remain.
+
 ## Current implementation checkpoint — 1 December 2026
 
 #251 previous head `d64158cb704e1bfb07665d079ea0bb8d1433fe69`: Windows installed smoke 46675648691, Rust 46675648687, general 46675648716 and parity 46675648605 succeeded; browser 46675648874 failed a symbol insertion caret race. Current changes restore the caret synchronously, test Monaco replacement and undo, and implement unsigned power-of-two division/remainder with explicit effect notes and independent exhaustive checks. Fresh exact CI required. Next: resolve remaining tests, verify physical native file operations, advance locale separation and lesson coverage; no public replacement yet. See [current product plan](GEN2_PRODUCT_PLAN.md).

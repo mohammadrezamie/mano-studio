@@ -9,11 +9,11 @@ enum Control { Bare, Memory(u8), Register, Io, Indirect }
 struct Step { time:u8, control:Control, line:usize, transfers:Vec<Vec<String>> }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct TimedInstruction {
-    pub line:usize, pub mnemonic:&'static str, pub memory:bool, pub indirect:bool,
+    pub line:usize, pub mnemonic:&'static str, pub memory:bool, pub indirect:bool, pub operand:Option<u16>,
 }
 impl TimedInstruction {
     pub fn assembly(&self)->String {
-        if self.memory { format!("{} {}X", self.mnemonic, if self.indirect {"I "} else {""}) }
+        if self.memory { format!("{} {}{}", self.mnemonic, if self.indirect {"I "} else {""}, self.operand.map_or_else(||"X".into(),|a|format!("{a:03X}"))) }
         else { self.mnemonic.into() }
     }
 }
@@ -152,7 +152,7 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             // consistent throughout a qualified instruction.
             let uniform=exec.iter().all(|s|s.control==Control::Bare)||exec.iter().all(|s|s.control==pattern.control);
             if uniform&&exec.iter().zip(pattern.steps).all(|(s,(t,body))|exact(s,*t,pattern.control,body)){
-                return Ok(TimedInstruction{line:exec[0].line,mnemonic:pattern.name,memory,indirect});
+                return Ok(TimedInstruction{line:exec[0].line,mnemonic:pattern.name,memory,indirect,operand:None});
             }
         }
     }
@@ -180,8 +180,12 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
 /// plus decoder-qualified or bare execution fragments. An explicit indirect
 /// pointer step may precede a memory execution fragment without fetch.
 /// Every block must end in SC=0.
-/// No inferred literal addresses: timing traces emit X. Untimed shorthand is separate.
+/// Plain timing traces emit X; explicit validated #@mano-word annotations may preserve operands. Untimed shorthand is separate.
 pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
+    if super::reverse::has_address_metadata(source){return super::reverse::translate_addressed(source);}
+    translate_timed_plain(source)
+}
+pub(super) fn translate_timed_plain(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
     for (idx,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
@@ -292,7 +296,7 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
                 if exec+count>rows.len(){continue;}
                 if pattern.steps.iter().enumerate().all(|(j,(_,expected))|
                     matches_untimed(&rows[exec+j].0,expected,j+1==count)){
-                    let item=TimedInstruction{line:rows[exec].0.line,mnemonic:pattern.name,memory,indirect};
+                    let item=TimedInstruction{line:rows[exec].0.line,mnemonic:pattern.name,memory,indirect,operand:None};
                     let candidate=(count,AssemblyLine{line:item.line,assembly:item.assembly()});
                     if !candidates.contains(&candidate){candidates.push(candidate);}
                 }
@@ -344,7 +348,28 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
                 &&!head.contains('←')&&!head.contains('⟵')&&!head.contains('<')&&!head.contains('=')
         }else{false}
     });
-    if labelled{
+    if labelled||super::reverse::has_address_metadata(source){
         translate_timed(source).map(|items|items.into_iter().map(|i|AssemblyLine{line:i.line,assembly:i.assembly()}).collect())
     }else{translate_untimed_impl(source,symbols)}
+}
+
+
+// Shared canonical instruction definitions, not another opcode table.
+pub(super) fn canonical_microsteps(name:&str,indirect:bool,fetch:bool,timed:bool)->Option<Vec<String>>{
+    let pattern=MEMORY.iter().chain(REG_IO).find(|p|p.name==name)?;
+    if indirect&&!matches!(pattern.control,Control::Memory(_)){return None;}
+    let mut rows=Vec::new();
+    let mut emit=|prefix:&str,body:&str|rows.push(if timed{format!("{prefix}: {body}")}else{body.to_owned()});
+    if fetch{
+        emit("T0","AR ← PC");
+        emit("T1","IR ← M[AR], PC ← PC + 1");
+        emit("T2","D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)");
+    }
+    if indirect{
+        if timed{emit("D7' I T3","AR ← M[AR]");}
+        else{emit("","IF I = 1 THEN AR ← M[AR]");}
+    }
+    let control=match pattern.control{Control::Memory(d)=>format!("D{d}"),Control::Register=>"D7 I' ".into(),Control::Io=>"D7 I ".into(),_=>return None};
+    for (time,body) in pattern.steps{emit(&format!("{control}T{time}"),body);}
+    Some(rows)
 }
