@@ -37,3 +37,7 @@ NAND, NOR and XNOR use two functional inputs and one output; XNOR is two-input e
 ## Live net inspection
 
 The inspector lists actual driver identity and 0/1/? for each functional input and output. A missing driver is explicitly labeled unconnected; an unknown driven net remains distinct. Each incident wire has a separate trace and disconnect action. Trace highlights every branch with the same source ID and dims other nets, independent of logic level and color, with a clear action. Unknown wires are dashed. No changes to simulation, connectivity or the pinned LogicFlow route helper. Browser assertions cover actual two-branch fanout, live values and missing drivers. Junction/overlap detection and obstacle-aware routing remain separate work; visual native acceptance remains open.
+
+## Atomic wire replacement
+
+Selecting an occupied input with a different source offers explicit bilingual replace/keep controls. The original connection remains until a confirmed candidate passes the existing simulator validation. Replacing with the same source is a no-op; cancellation, edits and stale requests cannot commit a replacement. A successful replacement is one undo operation. Browser regression covers cancel, confirmed replacement and live output, undo and rejection of feedback while preserving the original wire. No change to circuit semantics or route helper. Native interactive acceptance and exact CI remain required.
