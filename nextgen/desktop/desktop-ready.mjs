@@ -7,6 +7,7 @@ async function ready(){
  const probes=Object.fromEntries([...output.querySelectorAll("[data-probe]")].map(el=>[el.dataset.probe,el.textContent]));
  if(probes.SUM!=="0"||probes.CARRY!=="0")return;
  checked=true;observer.disconnect();
+ let stage=10;
  try{
    if(!await invoke("smoke_enabled"))return;
    // A non-zero independent literal case distinguishes a constant-zero response.
@@ -20,6 +21,7 @@ async function ready(){
     }
    }
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   stage=11;
    document.querySelector('[data-testid="truth-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
    document.querySelector('[data-testid="truth-generate"]').click();
@@ -30,6 +32,7 @@ async function ready(){
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="1");
    document.querySelector('[data-testid="truth-apply-0"]').click();
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
+   stage=12;
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
@@ -124,6 +127,7 @@ async function ready(){
     const result=await invoke("translate_rtl",{source,mode:preview.dataset.previewMode});
     if(result.assembly!==expected)throw Error("Catalog mismatch: "+button.dataset.example+" got "+result.assembly);
    }
+   stage=13;
    document.querySelector('[data-testid="nav-cpu"]').click();
    await wait(()=>!document.querySelector('[data-testid="cpu-panel"]')?.hidden);
    document.querySelector('[data-testid="cpu-run"]').click();
@@ -150,12 +154,14 @@ async function ready(){
    document.querySelector('[data-testid="cpu-prev"]').click();
    await wait(()=>memory()==="0000");
    seek(2);await wait(()=>document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="MEMORY to IR");
+   stage=14;
    document.querySelector('[aria-label="Circuit lab"]')?.click();
    await wait(()=>!!document.querySelector('[data-testid="circuit-experiment"]'));
    const selectExperiment=kind=>{const el=document.querySelector('[data-testid="circuit-experiment"]');el.value=kind;el.dispatchEvent(new Event("change",{bubbles:true}));};
    selectExperiment("mux");
    await wait(()=>document.querySelector('[data-node="G2"]')&&document.querySelector('[data-probe="Y"]')?.textContent==="0");
    document.querySelector('[data-testid="truth-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="truth-generate"]')&&!document.querySelector('[data-testid="truth-generate"]').disabled);
    document.querySelector('[data-testid="truth-generate"]').click();
    await wait(()=>document.querySelectorAll("[data-truth-row]").length===8);
    const getRows=n=>[...document.querySelectorAll("[data-truth-row]")].map(r=>[...r.querySelectorAll("td")].slice(0,n).map(c=>c.textContent).join("")).join(",");
@@ -165,6 +171,7 @@ async function ready(){
    document.querySelector('[data-testid="truth-generate"]').click();
    await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
    if(getRows(6)!=="001000,010100,100010,110001")throw Error("Native decoder table mismatch");
+   stage=15;
    document.querySelector('[data-testid="nav-sequential"]').click();
    await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
    document.querySelector('[data-testid="seq-run"]').click();
@@ -178,6 +185,7 @@ async function ready(){
    if(sr[0].q!==null||!sr[0].forbidden||sr[1].q!==null||sr[2].q!==false)throw Error("SR unknown/recovery mismatch");
    const jk=await invoke("trace_flip_flop",{kind:"JK",initial:false,samples:[{clock:true,a:true,b:true},{clock:true,a:true,b:true},{clock:false,a:true,b:true},{clock:true,a:true,b:true}]});
    if(jk.map(f=>Number(f.q)).join("")!=="1110")throw Error("JK rising-edge mismatch");
+   stage=16;
    document.querySelector('[data-testid="seq-register-tab"]').click();
    await wait(()=>!!document.querySelector('[data-testid="reg-run"]')?.getClientRects().length);
    document.querySelector('[data-testid="reg-run"]').click();
@@ -187,8 +195,13 @@ async function ready(){
    if(left[0].value!==3||left[0].shifted_out!==true)throw Error("Left register shift mismatch");
    const right=await invoke("trace_register",{kind:"RIGHT",width:4,initial:9,samples:[sample]});
    if(right[0].value!==12||right[0].shifted_out!==true)throw Error("Right register shift mismatch");
+   stage=17;
+   for(const [font,text] of [["Inter Variable","Mano Studio"],["Vazirmatn Variable","مانو استودیو"],["JetBrains Mono Variable","AC 123"]]){
+    const faces=await document.fonts.load('400 14px "'+font+'"',text);
+    if(!faces.length||faces.some(f=>f.status!=="loaded"))throw Error("Bundled font not loaded: "+font);
+   }
    await invoke("frontend_ready");
- }catch(e){console.error("Native readiness probe failed",e);}
+ }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }
 const observer=new MutationObserver(()=>{void ready()});
 observer.observe(document.documentElement,{attributes:true,childList:true,subtree:true});
