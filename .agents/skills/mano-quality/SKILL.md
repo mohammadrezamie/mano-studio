@@ -18,7 +18,7 @@ This original Mano-specific guide adapts general principles from the reference l
 - Adapt DarsChin development and Persian writing references; retain technical names, code and source URLs, use clear Persian in user-facing materials, keep docs accurate throughout work.
 - Inspect live PR head; commit compatible changes in coherent batches, never force overwrite. Record actual SHA, test command, OS, pass/fail/pending, artifact and review status. Previous green is not exact-head proof. Distinguish code changes, artifact construction, installed smoke and visual/owner signoff.
 - Prefer local targeted tests where available. Use GitHub Actions for needed exact-head verification, do not dispatch repeated packaging for docs-only changes. Keep developer resources out of runtime bundle and use synthetic data.
-- Preserve the standalone rtl_translator.py (standard library only) and no in-app source viewer. No unrelated features or runtime dependencies in the academic file. Offline operation; explicit update check only. No public release until authorized.
+- Owner override (2026-12-01): no Python/Qt, standalone academic converter or Gen 1 preservation mandate. Use the best justified maintainable architecture, independent golden semantic tests and safe migration of actual user data. Old engines are diagnostic baselines only. Offline operation; explicit update check only. Release only after applicable exact-byte gates.
 
 ## Source references and limitations
 - dev-resources/reference-library/README.md and MANIFEST.json: pinned original copies and licenses.
