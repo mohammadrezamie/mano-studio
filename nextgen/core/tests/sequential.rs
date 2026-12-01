@@ -44,7 +44,7 @@ fn exhaustive_short_sequences_independent_transition_oracle(){
     for (sample,frame) in samples.iter().zip(f){
      let edge=sample.clock&&!previous;
      if edge{
-      let a=i8::from(sample.a);let b=i8::from(sample.b);
+      let a=sample.a as i8;let b=sample.b as i8;
       q=match kind{
        FlipFlop::D=>a,FlipFlop::T=>q^a,
        FlipFlop::Jk=>a*(1-q)+(1-b)*q,
