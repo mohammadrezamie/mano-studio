@@ -1,4 +1,4 @@
-//! Small, bounded runtime arithmetic lowering without scratch memory.
+//! Bounded runtime arithmetic with an optional explicitly reserved scratch word.
 //! All results are explicitly modulo 2^16; E is preserved for offsets and
 //! overwritten by the last shift for multiplication by a power of two.
 use super::{diag,expr,Diagnostic};
@@ -75,7 +75,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   let delta=if op=='+'{value}else{0u16.wrapping_sub(value)};
   let backward=0u16.wrapping_sub(delta);
   let cost=usize::from(delta.min(backward));
-  if cost>256{return Err(diag(line,value_offset+1,"RTL_RUNTIME_LIMIT","Offset requires more than 256 increments; use an explicit memory operand with ADD instead"));}
+  if cost>256{return Err(diag(line,value_offset+1,"RTL_RUNTIME_LIMIT","Offset requires more than 256 increments; reserve a data word using USING M[hex-address]"));}
   if delta==0{seq.extend(["CMA".into(),"CMA".into()]);}
   else if delta<=backward{seq.extend(std::iter::repeat("INC".to_owned()).take(cost));}
   else{seq.push("CMA".into());seq.extend(std::iter::repeat("INC".to_owned()).take(cost));seq.push("CMA".into());}
@@ -84,7 +84,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   if value==0{seq.push("CLA".into());"MANO_SEQUENCE_WRAP16"}
   else if value==1{seq.extend(["CMA".into(),"CMA".into()]);"MANO_SEQUENCE_WRAP16"}
   else{
-   if !value.is_power_of_two(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Runtime multiplication currently requires a power of two; other factors need a separately verified algorithm"));}
+   if !value.is_power_of_two(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Runtime multiplication without scratch requires a power of two; reserve a data word using USING M[hex-address]"));}
    for _ in 0..value.trailing_zeros(){seq.push("CLE".into());seq.push("CIL".into());}
    "MANO_SEQUENCE_SHIFT_E"
   }
