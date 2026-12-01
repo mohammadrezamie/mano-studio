@@ -36,7 +36,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  let spaces=rest.chars().take_while(|c|c.is_whitespace()).count();
  let rest=rest.trim_start();
  let Some(op)=rest.chars().next() else{return Ok(None);};
- if !matches!(op,'+'|'-'|'−'|'*'|'×'|'/'|'÷'|'%'){return Ok(None);}
+ if !matches!(op,'+'|'-'|'−'|'*'|'×'|'/'|'÷'|'%'|'&'|'∧'|'|'|'∨'|'^'|'⊕'){return Ok(None);}
  let tail=&rest[op.len_utf8()..];
  let value_offset=offset+lead+2+spaces+1;
  // An unparenthesized operand must be a single literal, not a trailing
@@ -55,6 +55,26 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  }else{false};
  if !parenthesized&&(literal.is_empty()||!literal.chars().all(|c|c.is_ascii_alphanumeric())){
   return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Use AC arithmetic with one literal or a fully parenthesized constant expression"));
+ }
+ if matches!(op,'&'|'∧'|'|'|'∨'|'^'|'⊕'){
+  if scratch.is_some(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Bitwise constant masks require no scratch word"));}
+  let mask=expr::evaluate(tail,line,value_offset)?;
+  // E:AC is a 17-bit ring. At each of the first 16 right rotations,
+  // the next original AC bit enters E. Modify just that bit, then
+  // finish the full revolution so the original E returns unchanged.
+  let mut seq=Vec::with_capacity(49);
+  for bit in 0..16{
+   seq.push("CIR".into());
+   let set=mask&(1u16<<bit)!=0;
+   match op{
+    '&'|'∧' if !set=>seq.push("CLE".into()),
+    '|'|'∨' if set=>seq.extend(["CLE".into(),"CME".into()]),
+    '^'|'⊕' if set=>seq.push("CME".into()),
+    _=>{}
+   }
+  }
+  seq.push("CIR".into());
+  return Ok(Some((seq,"MANO_SEQUENCE_BITWISE_PRESERVES_E")));
  }
  if matches!(op,'/'|'÷'|'%'){
   // Unsigned AC division and remainder. Never reinterpret negative divisors
