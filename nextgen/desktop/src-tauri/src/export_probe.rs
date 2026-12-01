@@ -1,7 +1,7 @@
 //! Installed WebView smoke-only disk download verification.
 //! No path or expected bytes can be supplied over IPC, and no new plugin grants.
 use std::{fs, path::PathBuf, sync::{Arc, Mutex}, time::{SystemTime, UNIX_EPOCH}};
-use tauri::{State, webview::DownloadEvent};
+use tauri::{AppHandle, Manager, webview::DownloadEvent};
 
 #[derive(Clone)]
 pub struct Probe(Arc<Inner>);
@@ -53,8 +53,8 @@ impl Probe {
     }
 }
 #[tauri::command]
-pub fn download_count(probe: Option<State<'_, Probe>>) -> Result<u8, &'static str> {
-    let probe = probe.ok_or("Disk probe unavailable outside smoke mode")?;
+pub fn download_count(app: AppHandle) -> Result<u8, &'static str> {
+    let probe = app.try_state::<Probe>().ok_or("Disk probe unavailable outside smoke mode")?;
     let state = probe.0.progress.lock().map_err(|_| "Disk probe lock failed")?;
     if state.failed { Err("Physical download failed or bytes differed") } else { Ok(state.count) }
 }
