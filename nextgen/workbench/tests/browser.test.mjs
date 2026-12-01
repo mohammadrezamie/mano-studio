@@ -69,6 +69,21 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-mode").selectOption("timed");
   await page.getByTestId("rtl-example").click();
   assert.match(await page.getByTestId("rtl-source").inputValue(),/D2T4/);
+  const picker=page.locator('[data-testid="rtl-panel"] input[type="file"]');
+  const valid="D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR, E ← Cout, SC ← 0";
+  await picker.setInputFiles({name:"bom-crlf.rtl",mimeType:"text/plain",buffer:Buffer.from("\uFEFF"+valid.replace(/\n/g,"\r\n"))});
+  await page.waitForFunction(expected=>document.querySelector('[data-testid="rtl-source"]')?.value===expected,valid);
+  await picker.setInputFiles({name:"invalid.rtl",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
+  await page.getByTestId("rtl-error").waitFor();
+  assert.match(await page.getByTestId("rtl-error").textContent(),/RTL_FILE/);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
+  assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+  await picker.setInputFiles({name:"oversize.rtl",mimeType:"text/plain",buffer:Buffer.alloc(1048577,65)});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_LIMIT"));
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
+  await picker.setInputFiles({name:"recovered.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0");
+  assert.equal(await page.getByTestId("rtl-error").count(),0);
   await page.screenshot({path:"visual-evidence/workbench-rtl.png"});
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
