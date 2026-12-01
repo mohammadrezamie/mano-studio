@@ -1,5 +1,7 @@
 # Release execution route — verified 2026-11-28
 
+**Owner override (1 December 2026):** Stable and Beta are architecture-independent product channels. Gen 1 need not be maintained or published separately; migrate to the best qualified architecture. No legacy Python/Qt or standalone-source preservation gate. No unsafe publication, bypass of security/redistribution/native acceptance, or silent data loss. Historical Gen 1 instructions below no longer impose permanent parallel implementation lanes.
+
 Owner standing authorization: use GitHub Actions to publish each qualified Stable and Beta release without repeated approval requests. Continue both subsequent update tracks independently. Stable 1.0.0 is the immediate priority.
 
 Run [46152586825](https://github.com/mohammadrezamie/mano-studio/actions/runs/46152586825) successfully uploaded assets to both draft releases (Stable ID 460598745, Beta ID 460607136). This demonstrates release asset write access from Actions. The direct chat connector has no dedicated publish action; that is not a reason to abandon the authorized Actions route. Use a reviewed same-repository workflow with explicit least-privilege contents: write and the GitHub token, validating exact candidate evidence, release identity, channel, source and assets before public promotion. Verify the resulting public metadata and downloads independently. Public promotion remains unverified until it succeeds; never bypass token restrictions or outstanding security, license, or acceptance gates.
