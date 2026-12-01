@@ -3,9 +3,9 @@
 use crate::assembly::{assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
 use super::{canonical_compact,diag,timed::canonical_microsteps,Diagnostic};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ReverseMode{Compact,Timed,Execution,Untimed}
+pub enum ReverseMode{Compact,Timed,Execution,Untimed,Addressed}
 impl ReverseMode{
- pub fn parse(mode:&str)->Option<Self>{match mode{"compact"=>Some(Self::Compact),"timed"=>Some(Self::Timed),"execution"=>Some(Self::Execution),"untimed"=>Some(Self::Untimed),_=>None}}
+ pub fn parse(mode:&str)->Option<Self>{match mode{"compact"=>Some(Self::Compact),"timed"=>Some(Self::Timed),"execution"=>Some(Self::Execution),"untimed"=>Some(Self::Untimed),"addressed"=>Some(Self::Addressed),_=>None}}
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct ReverseBlock{
@@ -53,11 +53,11 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   let text=if mode==ReverseMode::Compact{
    canonical_compact(name,operand,indirect).ok_or_else(||diag(line,1,"ASM_OPCODE","No canonical RTL definition"))?
   }else{
-   canonical_microsteps(name,indirect,mode==ReverseMode::Timed,mode!=ReverseMode::Untimed)
+   canonical_microsteps(name,indirect,matches!(mode,ReverseMode::Timed|ReverseMode::Addressed),mode!=ReverseMode::Untimed)
     .ok_or_else(||diag(line,1,"ASM_OPCODE","No canonical microoperation definition"))?.join("\n")
   };
   let comment=if let Some(a)=address{format!("# {assembly} | program address {a:03X}\n")}else{format!("# {assembly}\n")};
-  let block=format!("{comment}{text}");
+  let block=if mode==ReverseMode::Addressed{format!("#@mano-word {word:04X}\n{comment}{text}")}else{format!("{comment}{text}")};
   if rtl.len()+block.len()+2>1_048_576{return Err(diag(line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
   if !rtl.is_empty(){rtl.push_str("\n\n");}rtl.push_str(&block);
   blocks.push(ReverseBlock{line,address,word,assembly,rtl:block});
