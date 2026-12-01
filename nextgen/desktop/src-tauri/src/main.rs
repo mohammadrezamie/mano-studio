@@ -54,6 +54,18 @@ fn trace_flip_flop(kind:String,initial:bool,samples:Vec<SeqSample>)->Result<Vec<
     let samples=samples.into_iter().map(|s|Sample{clock:s.clock,a:s.a,b:s.b}).collect::<Vec<_>>();
     trace(kind,initial,&samples).map(|frames|frames.into_iter().map(|f|SeqFrame{clock:f.sample.clock,a:f.sample.a,b:f.sample.b,q:f.q,rising:f.rising,forbidden:f.forbidden}).collect()).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})
 }
+#[derive(serde::Deserialize)]
+struct RegSample{clock:bool,reset:bool,load:bool,enable:bool,data:u16,serial:bool,down:bool}
+#[derive(serde::Serialize)]
+struct RegFrame{value:u16,rising:bool,shifted_out:Option<bool>}
+#[tauri::command]
+fn trace_register(kind:String,width:u8,initial:u16,samples:Vec<RegSample>)->Result<Vec<RegFrame>,CircuitFault>{
+    use mano_core::sequential::{register_trace,RegisterKind,RegisterSample,MAX_SAMPLES};
+    if samples.len()>MAX_SAMPLES{return Err(CircuitFault{code:"SEQ_LIMIT".into(),detail:"At most 256 samples".into()});}
+    let kind=RegisterKind::parse(&kind).ok_or_else(||CircuitFault{code:"REG_KIND".into(),detail:"Unknown register kind".into()})?;
+    let samples=samples.into_iter().map(|s|RegisterSample{clock:s.clock,reset:s.reset,load:s.load,enable:s.enable,data:s.data,serial:s.serial,down:s.down}).collect::<Vec<_>>();
+    register_trace(kind,width,initial,&samples).map(|frames|frames.into_iter().map(|f|RegFrame{value:f.value,rising:f.rising,shifted_out:f.shifted_out}).collect()).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})
+}
 #[derive(serde::Serialize)]
 struct RtlDiagnostic { line: usize, column: usize, code: String, message: String }
 #[derive(serde::Serialize)]
@@ -94,7 +106,7 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, circuit_truth_table, trace_flip_flop, translate_rtl, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, smoke_enabled, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();
