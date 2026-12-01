@@ -5,3 +5,5 @@
 .monacoHost{height:360px;min-height:280px;width:100%;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--canvas);direction:ltr}.rtlEditorChoice{display:flex;align-items:center;gap:12px}.rtlPanel{grid-template-rows:auto auto auto auto minmax(280px,1fr) auto}.monacoHost .monaco-editor{font-weight:normal}.rtlEditors label{min-height:0}@media(max-width:700px){.monacoHost{height:280px}}
 
 .part:focus-visible{outline:none}.part:focus-visible>.node{stroke:var(--accent);stroke-width:3;stroke-dasharray:5 3}.pin:focus-visible{outline:none;stroke:var(--accent);stroke-width:4}.connectionList{display:grid;gap:6px;min-width:0}.connectionList button{font-size:11px;justify-content:space-between;overflow-wrap:anywhere;padding:6px}.connectionList button span{min-width:0}.connectionList h3{margin-top:0}
+
+.gateGraphic{pointer-events:none}.gateHitbox{pointer-events:all}.gateLead,.gateDetail{fill:none;stroke:var(--low);stroke-width:1.6;stroke-linecap:round}.part:focus-visible .gateGraphic .node{stroke:var(--accent);stroke-width:3;stroke-dasharray:5 3}.part .nodeValue{fill:inherit}
