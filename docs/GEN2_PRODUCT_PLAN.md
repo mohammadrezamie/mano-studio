@@ -44,3 +44,6 @@ Every lesson should have a stated objective, original concise explanation, worke
 
 ## Always-current documentation
 Update STATUS.md and this plan after substantive changes; record exact tested revisions, results, unresolved limitations, decisions, references and next milestone in #246. Update README/download metadata only for verified actual artifacts. Stable and Beta are architecture-independent product channels. The earlier Python preservation requirement is superseded.
+
+
+Native export diagnosis: both prior installed runs exited at broad stage 17 (46691833361, 46692041934). Verified the reverse compact fixture and default export filenames against implementation; no mismatch identified by inspection. Add bounded smoke-only status and dedicated exit codes 19–29 for ASM/RTL availability, event order, scheme, filename, existing target, unsuccessful download, destination mismatch, unreadable file, byte mismatch and missing completion. Preserve original exact-byte acceptance and smoke-only scope. This is diagnostic instrumentation, not a verified disk-export repair; fresh installed CI required.

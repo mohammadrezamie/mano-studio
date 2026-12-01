@@ -245,12 +245,28 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
    // Real WebView downloads: the Rust smoke-only callback directs the files
    // into a fresh private temp directory and checks exact bytes after completion.
-   const waitDownload=async expected=>{for(let i=0;i<100;i++){const n=await invoke("download_count");if(n===expected)return;await new Promise(r=>setTimeout(r,50));}throw Error("Physical export did not complete");};
-   document.querySelector('[data-testid="rtl-export"]').click();
+   const waitDownload=async expected=>{
+     let status;
+     for(let i=0;i<100;i++){
+       status=await invoke("download_count");
+       if(status.failure){stage=status.failure;throw Error("Physical export rejected");}
+       if(status.count===expected)return;
+       await new Promise(r=>setTimeout(r,50));
+     }
+     if(status?.pending)stage=29;
+     throw Error("Physical export did not complete");
+   };
+   stage=19;
+   const asmButton=document.querySelector('[data-testid="rtl-export"]');
+   if(!asmButton||asmButton.disabled)throw Error("ASM export unavailable");
+   asmButton.click();
    await waitDownload(1);
+   stage=20;
    document.querySelector('[data-testid="direction-reverse"]').click();
    await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
-   document.querySelector('[data-testid="reverse-export"]').click();
+   const rtlButton=document.querySelector('[data-testid="reverse-export"]');
+   if(!rtlButton||rtlButton.disabled)throw Error("RTL export unavailable");
+   rtlButton.click();
    await waitDownload(2);
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}

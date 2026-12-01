@@ -11,7 +11,23 @@ try {
     if (!(Test-Path $exe)) { throw "Installed executable missing" }
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
     if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
-    if ($process.ExitCode -ne 0) { throw "Native WebView smoke failed: $($process.ExitCode)" }
+    if ($process.ExitCode -ne 0) {
+        $reason = switch ($process.ExitCode) {
+            19 { 'ASM export unavailable or no download request observed' }
+            20 { 'RTL export unavailable or no download request observed' }
+            21 { 'Unexpected download event order' }
+            22 { 'Unexpected download URL scheme' }
+            23 { 'Unexpected suggested filename' }
+            24 { 'Unexpected pre-existing target file' }
+            25 { 'WebView reported unsuccessful download' }
+            26 { 'Completed download path differs' }
+            27 { 'Cannot read saved file' }
+            28 { 'Saved bytes differ from literal fixture' }
+            29 { 'Download requested but completion not observed' }
+            default { 'Earlier native readiness stage or startup timeout' }
+        }
+        throw "Native WebView smoke failed: $($process.ExitCode) - $reason"
+    }
     Write-Host 'Installed React workbench loaded local assets, rendered Rust-derived half-adder results, verified native nonzero probe and actual RTL UI shorthand/timed/error paths, verified real ASM and RTL download bytes in a fresh temporary directory, and acknowledged startup.'
 } finally {
     $uninstaller = Join-Path $root 'uninstall.exe'

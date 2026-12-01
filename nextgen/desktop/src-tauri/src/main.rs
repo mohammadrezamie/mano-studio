@@ -115,7 +115,7 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
 fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8) {
-    if probe.enabled && (10..=18).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+    if probe.enabled && (10..=29).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
         app.exit(i32::from(stage));
     }
 }

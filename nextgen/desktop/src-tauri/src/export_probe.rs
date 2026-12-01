@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, webview::DownloadEvent};
 pub struct Probe(Arc<Inner>);
 struct Inner { dir: PathBuf, progress: Mutex<Progress> }
 #[derive(Default)]
-struct Progress { count: u8, pending: bool, failed: bool }
+struct Progress { count: u8, pending: bool, failure: u8 }
 impl Drop for Inner {
     fn drop(&mut self) { let _ = fs::remove_dir_all(&self.dir); }
 }
@@ -30,20 +30,23 @@ impl Probe {
         let target = self.0.dir.join(name);
         match event {
             DownloadEvent::Requested { url, destination } => {
-                if state.failed || state.pending || url.scheme() != "blob" ||
-                    destination.file_name().and_then(|n| n.to_str()) != Some(name) || target.exists() {
-                    state.failed = true;
-                    return false;
-                }
+                // Retain every original acceptance condition; identify the first failure.
+                if state.failure!=0{return false;}
+                state.failure=if state.pending { 21 } else if url.scheme()!="blob" { 22 }
+                    else if destination.file_name().and_then(|n| n.to_str())!=Some(name) { 23 }
+                    else if target.exists() { 24 } else { 0 };
+                if state.failure!=0{return false;}
                 *destination = target;
                 state.pending = true;
             }
             DownloadEvent::Finished { success, path, .. } => {
-                if !state.pending || !success || path.as_ref() != Some(&target) ||
-                    fs::read(&target).ok().as_deref() != Some(expected.as_bytes()) {
-                    state.failed = true;
-                } else {
-                    state.count += 1;
+                if state.failure==0 {
+                    state.failure=if !state.pending { 21 } else if !success { 25 }
+                        else if path.as_ref()!=Some(&target) { 26 }
+                        else { match fs::read(&target) {
+                            Err(_)=>27, Ok(bytes) if bytes!=expected.as_bytes()=>28, Ok(_)=>0,
+                        }};
+                    if state.failure==0{state.count+=1;}
                 }
                 state.pending = false;
             }
@@ -52,9 +55,11 @@ impl Probe {
         true
     }
 }
+#[derive(serde::Serialize)]
+pub struct DownloadStatus{count:u8,pending:bool,failure:u8}
 #[tauri::command]
-pub fn download_count(app: AppHandle) -> Result<u8, &'static str> {
+pub fn download_count(app: AppHandle) -> Result<DownloadStatus, &'static str> {
     let probe = app.try_state::<Probe>().ok_or("Disk probe unavailable outside smoke mode")?;
     let state = probe.0.progress.lock().map_err(|_| "Disk probe lock failed")?;
-    if state.failed { Err("Physical download failed or bytes differed") } else { Ok(state.count) }
+    Ok(DownloadStatus{count:state.count,pending:state.pending,failure:state.failure})
 }
