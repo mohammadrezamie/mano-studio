@@ -10,11 +10,12 @@ test("React workbench: real interaction, separate lesson, persisted language and
   for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4173")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
   const page=await browser.newPage({viewport:{width:1366,height:900}});
-  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  const errors=[],remoteRequests=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith("http://127.0.0.1:4173/"))remoteRequests.push(r.url());});
   await page.goto("http://127.0.0.1:4173");
   await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
   await page.getByRole("button",{name:"فارسی"}).click();
   assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
+  assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 14px "Vazirmatn Variable"',"آزمایشگاه");return f.length>0&&f.every(x=>x.status==="loaded")&&getComputedStyle(document.documentElement).fontFamily.includes("Vazirmatn");}));
   await page.getByRole("button",{name:"رد کردن راهنما"}).click();
   await page.reload();
   assert.equal(await page.getByRole("dialog").count(),0);
@@ -23,6 +24,36 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Light",exact:true}).click();
   await page.getByRole("button",{name:"Finish"}).click();
   assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
+  assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 13px "Inter Variable"',"Mano Studio");return f.length>0&&f.every(x=>x.status==="loaded")&&getComputedStyle(document.documentElement).fontFamily.includes("Inter");}));
+  assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 14px "JetBrains Mono Variable"',"AC 123");return f.length>0&&f.every(x=>x.status==="loaded");}));
+  await mkdir("visual-evidence",{recursive:true});
+  await page.waitForFunction(()=>document.querySelector('[data-probe="SUM"]')?.textContent==="0");
+  await page.screenshot({path:"visual-evidence/refined-lab-light.png"});
+  assert.ok(await page.evaluate(()=>{const r=document.querySelector(".resultsHead").getBoundingClientRect(),c=document.querySelector(".canvasWrap").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&c.height>=235;}));
+  await page.getByTestId("theme-toggle").click();
+  assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
+  await page.screenshot({path:"visual-evidence/refined-lab-dark.png"});
+  await page.getByTestId("nav-rtl").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  assert.equal(await page.getByTestId("nav-rtl").getAttribute("aria-current"),"page");
+  await page.screenshot({path:"visual-evidence/refined-rtl-dark.png"});
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  await page.screenshot({path:"visual-evidence/refined-rtl-fa.png"});
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-panel").waitFor();
+  await page.screenshot({path:"visual-evidence/refined-cpu-fa.png"});
+  await page.getByTestId("nav-sequential").click();
+  await page.getByTestId("seq-panel").waitFor();
+  await page.screenshot({path:"visual-evidence/refined-sequential-fa.png"});
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  await page.screenshot({path:"visual-evidence/refined-learn-fa.png"});
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Light",exact:true}).click();
+  await page.getByRole("button",{name:"Finish",exact:true}).click();
+  await page.getByRole("button",{name:"Circuit lab",exact:true}).first().click();
   await page.getByTestId("truth-toggle").click();
   await page.getByTestId("truth-generate").click();
   await page.getByTestId("truth-table").waitFor();
@@ -335,6 +366,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator("[data-reg-row]").count(),7);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   await page.screenshot({path:"visual-evidence/workbench-register-fa.png"});
+  assert.deepEqual(remoteRequests,[],"Fonts and all workbench assets must be local");
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });
