@@ -47,6 +47,17 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await mkdir("visual-evidence",{recursive:true});await page.screenshot({path:"visual-evidence/workbench-light.png"});
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();await page.getByRole("button",{name:"Dark",exact:true}).click();await page.getByRole("button",{name:"Finish"}).click();
   await page.screenshot({path:"visual-evidence/workbench-dark.png"});
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-source").fill("AC ← 0");
+  assert.equal(await page.getByTestId("rtl-convert").isDisabled(),true);
+  assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+  await page.getByRole("button",{name:"Learn",exact:true}).first().click();
+  await page.getByTestId("nav-rtl").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-mode").selectOption("timed");
+  await page.getByTestId("rtl-example").click();
+  assert.match(await page.getByTestId("rtl-source").inputValue(),/D2T4/);
+  await page.screenshot({path:"visual-evidence/workbench-rtl.png"});
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });

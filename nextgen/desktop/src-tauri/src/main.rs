@@ -27,6 +27,25 @@ fn simulate_circuit(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<
     mano_core::simulate(&nodes,&wires).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})
 }
 
+#[derive(serde::Serialize)]
+struct RtlDiagnostic { line: usize, column: usize, code: String, message: String }
+#[derive(serde::Serialize)]
+struct RtlOutput { assembly: String, lines: Vec<usize> }
+
+#[tauri::command]
+fn translate_rtl(source: String, mode: String) -> Result<RtlOutput, RtlDiagnostic> {
+    use mano_core::rtl::{translate_shorthand, translate_timed};
+    let mapped = match mode.as_str() {
+        "shorthand" => translate_shorthand(&source).map(|items| items.iter().map(|i|(i.assembly(),i.line)).collect::<Vec<_>>()),
+        "timed" => translate_timed(&source).map(|items| items.iter().map(|i|(i.assembly(),i.line)).collect::<Vec<_>>()),
+        _ => return Err(RtlDiagnostic { line: 1, column: 1, code:"RTL_MODE".into(), message:"Unknown translator mode".into() }),
+    }.map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
+    Ok(RtlOutput { assembly: mapped.iter().map(|(s,_)|s.as_str()).collect::<Vec<_>>().join("\n"), lines: mapped.iter().map(|(_,l)|*l).collect() })
+}
+
+#[tauri::command]
+fn smoke_enabled(probe: State<'_, StartupProbe>) -> bool { probe.enabled }
+
 struct StartupProbe {
     enabled: bool,
     completed: AtomicBool,
@@ -44,7 +63,7 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit])
+        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, translate_rtl, smoke_enabled])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();
