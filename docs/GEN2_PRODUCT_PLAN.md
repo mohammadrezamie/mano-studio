@@ -73,3 +73,6 @@ Owner correction: native project filenames are name.mano, NOT .datmano. New circ
 
 
 Owner rejected provisional Phase Aperture logo. Do not finalize or publish it as the identity. First installer visual slice: deterministic original 24-bit BMP header (150×57) and sidebar (164×314), generated offline by dependency-free Node code in existing staging; wire documented NSIS headerImage/sidebarImage configuration and product Start menu folder. No custom installer script, new privileges, changes to install/uninstall/upgrade logic or approved logo. Standard wizard remains native; a fully custom polished installer requires independent accessibility, localization, DPI, install/upgrade/silent/rollback/uninstall validation and updater compatibility. Windows build and visual acceptance pending. Tauri docs: https://v2.tauri.app/reference/config/#nsisconfig .
+
+
+Owner selected Graphite Architecture (option 02). Replaced rejected provisional SVG with exact selected vector, reused via existing BrandMark in all four Gen2 UI placements. Documented identity as canonical for Gen2. Native icon generation, setup, file association, small-size checks and integration remain pending. No claim of released build.

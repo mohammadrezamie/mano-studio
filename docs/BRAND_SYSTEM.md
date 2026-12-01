@@ -1,3 +1,7 @@
+# Owner-selected identity: Graphite Architecture — 2026-12-01
+
+The owner selected option 02, Graphite Architecture, from the revised restrained SVG concepts. Use the exact selected vector in `nextgen/workbench/src/brand.svg` as the Gen2 source of truth: graphite/smoked glass tile, steel registers, bronze ALU, muted bus traces, no letters. This supersedes Phase Aperture and the earlier saturated cyan/violet concepts. The graphic is a brand motif, not a functional schematic. Header, splash, onboarding and About share the selected asset. Do not recolor or replace it without owner direction. Derive compact Windows executable/Setup/taskbar and .mano file icons from the same geometry after small-size visual review; installer, release artwork and README integration still pending. Native acceptance remains required.
+
 # Owner rejects Phase Aperture preview — 2026-12-01
 
 The owner explicitly rejected the provisional Phase Aperture logo. Do not treat it as approved or derive a final Windows/file-association/installer icon from it. Existing UI assets are temporary placeholders pending a new original, non-letter, recognizable icon design; retain history. Seek a distinct silhouette, strong small-size recognition, controlled color and depth, no generic chip or recycled aperture. Separate logo choice from installation functionality. Installer visual foundations may proceed without a final symbol: original restrained artwork, native NSIS layout, and clear accessible text. New brand approval and visual evidence required.
