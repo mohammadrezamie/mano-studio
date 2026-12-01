@@ -216,3 +216,33 @@ html[lang=fa] .rtlEditors label>span{direction:rtl;text-align:right}
 .rtlEditors{align-self:start}
 
 .rtlSymbolPad{border:1px solid var(--line);border-radius:11px;background:var(--surface2);min-width:0}.rtlPadToggle{display:flex;width:100%;text-align:start;justify-content:flex-start;background:transparent;border:0;gap:8px}.rtlPadContent{display:grid;gap:10px;padding:12px;border-top:1px solid var(--line)}.rtlPadContent h3{margin:0 0 6px;color:var(--muted)}.rtlPadKeys{display:flex;flex-wrap:wrap;gap:5px}.rtlPadKeys button{font-family:var(--code-font);font-size:13px;min-width:36px;min-height:36px;background:var(--canvas)}.rtlPadKeys button:hover:not(:disabled){color:var(--accent);border-color:var(--accent)}
+
+/* Brighter, restrained accents and learning feedback; technical surfaces remain calm. */
+:root{--accent:#afbdff;--primary:#bac7ff;--learn-accent:#64dfb6;--learn-soft:#64dfb617;--learn-warn:#ffb56f;--learn-warn-soft:#ffb56f12;--brand-violet:#8978fa;--brand-cyan:#44d7e9}
+:root[data-theme=light]{--accent:#4157c2;--primary:#4458bd;--learn-accent:#087b56;--learn-soft:#087b5610;--learn-warn:#a0520e;--learn-warn-soft:#a0520e0d;--brand-violet:#6550d6;--brand-cyan:#05849b}
+.logo{background:linear-gradient(145deg,var(--accent-soft),var(--learn-soft));color:var(--accent)}
+.learningPractice{display:grid;gap:14px;padding:20px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(130deg,var(--learn-soft),transparent 65%),var(--canvas)}
+.practiceHeading{display:flex;align-items:center;gap:12px}.practiceHeading>svg{color:var(--learn-accent);flex:none}.practiceHeading h2{margin:0}.practiceHeading strong{font-family:var(--code-font);color:var(--learn-accent)}
+.learningPractice progress{width:100%;height:8px;accent-color:var(--learn-accent)}
+.practiceOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.practiceOptions button{min-height:44px;font-family:var(--code-font);white-space:normal;overflow-wrap:anywhere}
+.practiceOptions button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.practiceOptions button:disabled{opacity:1}
+.practiceOptions button.practiceCorrect,.practiceFeedback.practiceCorrect{border-color:var(--learn-accent);color:var(--learn-accent);background:var(--learn-soft)}
+.practiceOptions button.practiceWrong,.practiceFeedback.practiceWrong{border-color:var(--learn-warn);color:var(--learn-warn);background:var(--learn-warn-soft)}
+.practiceFeedback{border:1px solid;border-radius:10px;padding:12px;display:grid;gap:5px}
+.practiceComplete{display:grid;gap:12px;justify-items:start;color:var(--learn-accent)}
+.learningPractice>button{justify-self:start}
+.aboutDialog{display:grid;gap:12px;max-width:min(560px,calc(100vw - 32px));text-align:start}
+.aboutTeam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.aboutTeam>div{border:1px solid var(--line);background:var(--canvas);padding:10px;border-radius:9px}
+.aboutLicense{display:flex;align-items:start;gap:7px;color:var(--muted);font-size:12px}.aboutLicense svg{flex:none}
+.startupSplash{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 25%,var(--accent-soft),transparent 55%),var(--base);padding:20px}
+.startupCard{display:grid;justify-items:center;gap:13px;width:min(410px,100%);text-align:center}
+.startupCard h1{font-size:clamp(28px,4vw,36px);margin:0}
+.startupCard p{color:var(--muted);font-size:14px;margin:0}
+.startupMark{width:88px;height:88px;border-radius:25px;display:grid;place-items:center;background:linear-gradient(140deg,var(--brand-violet),var(--brand-cyan));color:#fff;box-shadow:0 12px 40px var(--shadow)}
+.startupTrack{margin-top:16px;height:5px;border-radius:6px;overflow:hidden;background:var(--surface2);width:74%}
+.startupTrack>div{height:100%;width:45%;background:linear-gradient(90deg,var(--brand-violet),var(--brand-cyan));border-radius:6px;animation:startupSweep 1.1s ease-in-out infinite}
+@keyframes startupSweep{from{transform:translateX(-100%)}to{transform:translateX(245%)}}
+:root[data-reduce=true] .startupTrack>div{animation:none}
+@media(max-width:500px){.aboutTeam,.practiceOptions{grid-template-columns:1fr}}
