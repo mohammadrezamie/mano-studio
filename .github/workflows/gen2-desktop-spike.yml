@@ -1,0 +1,60 @@
+name: Gen 2 Windows desktop packaging spike
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', '.github/workflows/gen2-desktop-spike.yml']
+  push:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', '.github/workflows/gen2-desktop-spike.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: nextgen/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record toolchain and resolve initial lock
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          rustc --version | Out-File evidence/toolchain.txt
+          cargo --version | Out-File evidence/toolchain.txt -Append
+          node --version | Out-File evidence/toolchain.txt -Append
+          node stage-assets.mjs
+          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Cargo resolution failed' }
+          Copy-Item src-tauri/Cargo.lock evidence/Cargo.lock
+          cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | Out-File evidence/cargo-metadata.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Cargo metadata failed' }
+      - name: Build Windows NSIS preview
+        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis
+      - name: Verify resolved lock unchanged and compute package hash
+        shell: pwsh
+        run: |
+          if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
+          Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
+      - name: Install, launch actual local WebView and uninstall
+        shell: pwsh
+        run: ./smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-desktop-packaging-evidence
+          path: nextgen/desktop/evidence/
+          if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-0.1.0-windows-x64-setup-experiment
+          path: nextgen/desktop/src-tauri/target/release/bundle/nsis/*setup.exe
+          if-no-files-found: error
+          retention-days: 90

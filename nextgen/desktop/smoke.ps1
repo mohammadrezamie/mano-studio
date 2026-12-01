@@ -1,0 +1,22 @@
+$ErrorActionPreference = 'Stop'
+$root = Join-Path $env:RUNNER_TEMP 'mano-gen2-installed'
+if (Test-Path $root) { throw "Unexpected existing smoke path" }
+$setups = @(Get-ChildItem "$PSScriptRoot\src-tauri\target\release\bundle\nsis" -Filter '*setup.exe')
+if ($setups.Count -ne 1) { throw "Expected one NSIS setup" }
+$setup = $setups[0]
+$install = Start-Process -FilePath $setup.FullName -ArgumentList @('/S', "/D=$root") -PassThru -Wait
+if ($install.ExitCode -ne 0) { throw "Setup failed: $($install.ExitCode)" }
+try {
+    $exe = Join-Path $root 'mano-studio-gen2.exe'
+    if (!(Test-Path $exe)) { throw "Installed executable missing" }
+    $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+    if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
+    if ($process.ExitCode -ne 0) { throw "Native WebView smoke failed: $($process.ExitCode)" }
+    Write-Host 'Installed native application loaded local assets, rendered the half-adder and acknowledged startup.'
+} finally {
+    $uninstaller = Join-Path $root 'uninstall.exe'
+    if (!(Test-Path $uninstaller)) { throw 'Uninstaller missing' }
+    $remove = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+    if ($remove.ExitCode -ne 0) { throw "Uninstall failed: $($remove.ExitCode)" }
+    if (Test-Path (Join-Path $root 'mano-studio-gen2.exe')) { throw 'Executable remained after uninstall' }
+}
