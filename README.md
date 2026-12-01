@@ -89,9 +89,9 @@ Mano Studio's target is a professional engineering IDE with a VS Code-inspired w
 
 [Experience and release-first requirements](docs/GEN2_EXPERIENCE.md). The Python-only restriction is lifted for new development. Existing behavior, plain text interoperability, diagnostic semantics and independently verified fixtures are migration contracts. [Architecture decision and evaluation](docs/NEXTGEN_ARCHITECTURE.md) · [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179).
 
-[Gen 2 experiment (development branch)](https://github.com/mohammadrezamie/mano-studio/tree/develop/nextgen-v2/nextgen/prototype) · [Windows packaging experiment #191](https://github.com/mohammadrezamie/mano-studio/pull/191) · [Native Rust circuit engine #193](https://github.com/mohammadrezamie/mano-studio/pull/193) (pending verification).
+[Gen 2 experiment (development branch)](https://github.com/mohammadrezamie/mano-studio/tree/develop/nextgen-v2/nextgen/prototype) · [Windows packaging experiment #191](https://github.com/mohammadrezamie/mano-studio/pull/191) · [Native Rust circuit engine #193](https://github.com/mohammadrezamie/mano-studio/pull/193) (verified) · [React workbench #195](https://github.com/mohammadrezamie/mano-studio/pull/195) (under test).
 
-**Generation 2 engineering preview:** [Experimental Windows x64 Setup (run artifacts)](https://github.com/mohammadrezamie/mano-studio/actions/runs/46579465816#artifacts) (approximately 300 MB; GitHub sign-in; expires 1 March 2027). This is a separate early prototype, not a Stable/Beta replacement, public release, or security-approved installer. [Hosted Windows evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46579465816).
+**Generation 2 engineering preview:** [Experimental Windows x64 Setup (run artifacts)](https://github.com/mohammadrezamie/mano-studio/actions/runs/46583587657#artifacts) (approximately 300 MB; GitHub sign-in; expires 1 March 2027). This separate early prototype now displays native Rust combinational simulation results; the React workbench is not yet included. It is not a Stable/Beta replacement, public release, or security-approved installer. [Hosted Windows evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46583587657).
 
 ## Run from source
 
