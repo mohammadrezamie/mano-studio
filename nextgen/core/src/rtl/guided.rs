@@ -1,6 +1,7 @@
 //! Explicit opt-in architectural guidance. Strict translation stays unchanged.
 use super::{diag,translate_auto,AssemblyLine,Diagnostic};
 mod expr;
+mod runtime;
 
 #[derive(Debug,PartialEq,Eq)]
 pub struct GuidedTranslation {
@@ -31,18 +32,36 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     let trimmed=text.trim_start();
     let head_end=trimmed.find(|c:char|!c.is_ascii_alphanumeric()&&c!='_').unwrap_or(trimmed.len());
     let head=trimmed[..head_end].to_ascii_uppercase();
-    if head!="AC"&&head!="E"{return Err(original);}
-    let rest=&trimmed[head_end..];
+    let (destination_end,store)=if head=="M"{
+        let after=&trimmed[head_end..];
+        let inner=after.trim_start();
+        let Some(open)=inner.chars().next() else{return Err(original);};
+        let close=match open{'['=>']','('=>')',_=>return Err(original)};
+        let Some(end)=inner.find(close) else{return Err(original);};
+        let literal=inner[1..end].trim().to_ascii_uppercase();
+        let token=super::Token{text:literal,column:leading+head.chars().count()+after.chars().take_while(|c|c.is_whitespace()).count()+2};
+        let address=super::address(&token,line,None)?;
+        (head_end+after.len()-inner.len()+end+1,Some(address))
+    }else{
+        if head!="AC"&&head!="E"{return Err(original);}
+        (head_end,None)
+    };
+    let rest=&trimmed[destination_end..];
     let spaces=rest.chars().take_while(|c|c.is_whitespace()).count();
     let rest=rest.trim_start();
     let Some(arrow)=["←","⟵","<-","<=",":=","="].into_iter().find(|a|rest.starts_with(a)) else{return Err(original);};
     let rhs=&rest[arrow.len()..];
-    let offset=leading+head.chars().count()+spaces+arrow.chars().count();
+    let offset=leading+trimmed[..destination_end].chars().count()+spaces+arrow.chars().count();
+    if head=="AC"{
+        if let Some((instructions,flag))=runtime::lower(rhs,line,offset)?{
+            return Ok(GuidedTranslation{lines:instructions.into_iter().map(|assembly|AssemblyLine{line,assembly}).collect(),guidance:Some(flag)});
+        }
+    }
     // Preserve the original diagnostic for actual nonconstant microoperations.
     if rhs.trim_start().chars().next().is_some_and(|c|c.is_ascii_alphabetic()){return Err(original);}
     let value=expr::evaluate(rhs,line,offset)?;
     let (instructions,guidance):(Vec<&str>,Option<&str>)=match head.as_str(){
-        "AC"=>{
+        "AC"|"M"=>{
             match value{
                 0=>(vec!["CLA"],None),
                 1=>(vec!["CLA","INC"],Some("MANO_SEQUENCE_DATA_STATE_ONLY")),
@@ -69,8 +88,10 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     };
     // A folded expression is not itself a named instruction template.
     let guidance=if guidance.is_none()&&!matches!(rhs.trim(),"0"|"0x0000"|"0X0000"){Some("MANO_SEQUENCE_DATA_STATE_ONLY")}else{guidance};
-    Ok(GuidedTranslation{
-        lines:instructions.iter().map(|s|AssemblyLine{line,assembly:(*s).into()}).collect(),
-        guidance,
-    })
+    let mut lines=instructions.into_iter().map(|s|AssemblyLine{line,assembly:s.into()}).collect::<Vec<_>>();
+    let guidance=if let Some(address)=store{
+        lines.push(AssemblyLine{line,assembly:format!("STA {address:03X}")});
+        Some(if guidance==Some("MANO_SEQUENCE_CLEARS_E"){"MANO_SEQUENCE_STORE_CLEARS_E"}else{"MANO_SEQUENCE_STORE_CLOBBERS_AC"})
+    }else{guidance};
+    Ok(GuidedTranslation{lines,guidance})
 }

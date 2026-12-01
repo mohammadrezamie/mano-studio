@@ -95,6 +95,15 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_DIV_ZERO"));
    if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Invalid expression emitted assembly");
+   setSource("AC ← AC - 2");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CMA\nINC\nINC\nCMA"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_WRAP16"));
+   setSource("M[200] ← 1");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC\nSTA 200"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_STORE_CLOBBERS_AC"));
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided store export permitted");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
