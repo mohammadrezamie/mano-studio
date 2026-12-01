@@ -5,9 +5,9 @@ fn assembly(source:&str)->Result<String,mano_core::rtl::Diagnostic>{
 #[test]
 fn full_independent_textbook_fixture(){
     let source=include_str!("../../../examples/textbook_decoder_qualified.rtl");
-    let expected=include_str!("../../../examples/textbook_decoder_qualified.asm").trim_end();
+    let expected=include_str!("../../../examples/textbook_decoder_qualified.asm").lines().collect::<Vec<_>>().join("\n");
     assert_eq!(assembly(source).unwrap(),expected);
-    let ascii=format!("\u{feff}{}",source.to_ascii_lowercase().replace("←","<-").replace("∧","&").replace("\n","\r\n"));
+    let ascii=format!("\u{feff}{}",source.lines().collect::<Vec<_>>().join("\r\n").to_ascii_lowercase().replace("←","<-").replace("∧","&"));
     assert_eq!(assembly(&ascii).unwrap(),expected);
 }
 #[test]
