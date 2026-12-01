@@ -11,6 +11,7 @@ pub struct Registers{
 pub struct Tick{
     pub timing:u8,pub before:Registers,pub after:Registers,
     pub memory_write:Option<(u16,u16)>,
+    pub memory_read:Option<(u16,u16)>,
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct MicroComputer{
@@ -29,7 +30,7 @@ impl MicroComputer{
     /// modifying state. External devices cannot mutate a running microcycle.
     pub fn tick(&mut self)->Result<Tick,StepError>{
         let before=self.registers();let timing=self.sc;
-        let mut write=None;let mut done=false;
+        let mut write=None;let mut read=None;let mut done=false;
         if timing==0{
             if !self.machine.running{return Err(StepError::Halted);}
             if self.machine.ien&&(self.machine.fgi||self.machine.fgo){return Err(StepError::InterruptPending);}
@@ -44,9 +45,9 @@ impl MicroComputer{
         let op=(self.ir>>12)&7;
         match timing{
             0=>self.ar=m.pc,
-            1=>{self.ir=m.memory[usize::from(self.ar)];m.skip();},
+            1=>{self.ir=m.memory[usize::from(self.ar)];read=Some((self.ar,self.ir));m.skip();},
             2=>{self.ar=self.ir&MASK;self.i=self.ir&0x8000!=0;},
-            3 if op<7=>{if self.i{self.ar=m.memory[usize::from(self.ar)]&MASK;}},
+            3 if op<7=>{if self.i{let word=m.memory[usize::from(self.ar)];read=Some((self.ar,word));self.ar=word&MASK;}},
             3=>{
                 // Register and I/O control signals act simultaneously at T3.
                 match self.ir{
@@ -74,7 +75,7 @@ impl MicroComputer{
                 done=true;
             },
             4=>match op{
-                0|1|2|6=>self.dr=m.memory[usize::from(self.ar)],
+                0|1|2|6=>{self.dr=m.memory[usize::from(self.ar)];read=Some((self.ar,self.dr));},
                 3=>{m.memory[usize::from(self.ar)]=m.ac;write=Some((self.ar,m.ac));done=true;},
                 4=>{m.pc=self.ar;done=true;},
                 5=>{m.memory[usize::from(self.ar)]=m.pc;write=Some((self.ar,m.pc));self.ar=(self.ar+1)&MASK;},
@@ -92,6 +93,37 @@ impl MicroComputer{
             _=>unreachable!(),
         }
         self.sc=if done{0}else{timing+1};
-        Ok(Tick{timing,before,after:self.registers(),memory_write:write})
+        Ok(Tick{timing,before,after:self.registers(),memory_write:write,memory_read:read})
+    }
+}
+
+impl Tick{
+    /// Control-action description for the actual recorded clock. Conditional
+    /// skip descriptions intentionally retain the condition, not an unconditional PC write.
+    pub fn rtl(&self)->&'static str{
+        let ir=self.before.ir;
+        let op=(ir>>12)&7;
+        match self.timing{
+            0=>"AR ← PC",
+            1=>"IR ← M[AR], PC ← PC + 1",
+            2=>"AR ← IR(0-11), I ← IR(15), Decode IR(12-14)",
+            3 if op<7=>if self.before.i{"AR ← M[AR](0-11)"}else{"—"},
+            3=>match ir{
+                0x7800=>"AC ← 0",0x7400=>"E ← 0",
+                0x7200=>"AC ← AC′",0x7100=>"E ← E′",
+                0x7080=>"AC ← SHR AC, AC(15) ← E, E ← AC(0)",
+                0x7040=>"AC ← SHL AC, AC(0) ← E, E ← AC(15)",
+                0x7020=>"AC ← AC + 1",0x7010=>"IF AC(15) = 0 THEN PC ← PC + 1",
+                0x7008=>"IF AC(15) = 1 THEN PC ← PC + 1",0x7004=>"IF AC = 0 THEN PC ← PC + 1",
+                0x7002=>"IF E = 0 THEN PC ← PC + 1",0x7001=>"S ← 0",
+                0xf800=>"AC(0-7) ← INPR, FGI ← 0",0xf400=>"OUTR ← AC(0-7), FGO ← 0",
+                0xf200=>"IF FGI = 1 THEN PC ← PC + 1",0xf100=>"IF FGO = 1 THEN PC ← PC + 1",
+                0xf080=>"IEN ← 1",0xf040=>"IEN ← 0",_=>"—",
+            },
+            4=>match op{0|1|2|6=>"DR ← M[AR]",3=>"M[AR] ← AC",4=>"PC ← AR",5=>"M[AR] ← PC, AR ← AR + 1",_=>"—"},
+            5=>match op{0=>"AC ← AC ∧ DR",1=>"AC ← AC + DR, E ← Cout",2=>"AC ← DR",5=>"PC ← AR",6=>"DR ← DR + 1",_=>"—"},
+            6=>"M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1",
+            _=>"—",
+        }
     }
 }
