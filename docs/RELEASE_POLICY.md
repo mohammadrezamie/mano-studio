@@ -1,3 +1,7 @@
+# Owner clarification — explicit Stable/Beta switching (2026-12-01)
+
+Users can request the latest qualified version of either channel. Ordinary updates remain channel-bound and strictly newer. Explicit cross-channel migration may target an older Stable, subject to signed artifact verification, compatibility checks, backup/restore, explicit informed consent and end-to-end migration tests. Do not silently downgrade or bypass updater trust. See [GEN2_UPDATE_CENTER.md](GEN2_UPDATE_CENTER.md).
+
 # Gen 2 Update Center implementation contract — 2026-12-01
 
 See [GEN2_UPDATE_CENTER.md](GEN2_UPDATE_CENTER.md) for channel isolation, native signed update delivery, explicit opt-in notifications, and safe legacy migration. No public promotion or automated install until existing trust/upgrade gates pass. This adds a testable preflight policy only.

@@ -33,3 +33,17 @@ fn beta_isolated_from_stable(){
  assert_eq!(eligible(version("1.0.0"),Channel::Stable,&c),Err(Reject::Channel));
  assert_eq!(eligible(version("1.1.0-beta.11"),Channel::Beta,&c),Err(Reject::NotNewer));
 }
+
+#[test]
+fn explicit_channel_switch_requires_backup_and_confirmation(){
+ use mano_core::updates::plan_switch;
+ let beta=Candidate{version:"1.1.0-beta.10",tag:"gen2-v1.1.0-beta.10",prerelease:true,url:"https://github.com/mohammadrezamie/mano-studio/releases/download/gen2-v1.1.0-beta.10/ManoStudio-Gen2-Setup-v1.1.0-beta.10-x64.exe",..candidate()};
+ let forward=plan_switch(version("1.0.0"),Channel::Beta,&beta).unwrap();
+ assert_eq!((forward.from,forward.to,forward.downgrade,forward.backup_required,forward.confirmation_required),(Channel::Stable,Channel::Beta,false,true,true));
+ let back=plan_switch(version("1.1.0-beta.10"),Channel::Stable,&candidate()).unwrap();
+ assert_eq!((back.from,back.to,back.downgrade,back.backup_required,back.confirmation_required),(Channel::Beta,Channel::Stable,true,true,true));
+ assert_eq!(eligible(version("1.0.0"),Channel::Beta,&beta),Err(Reject::Channel));
+ assert_eq!(plan_switch(version("1.0.0"),Channel::Stable,&candidate()),Err(Reject::Channel));
+ assert_eq!(plan_switch(version("1.1.0-beta.10"),Channel::Stable,&Candidate{signature:"",..candidate()}),Err(Reject::MissingSignature));
+ assert_eq!(plan_switch(version("1.1.0-beta.10"),Channel::Stable,&Candidate{generation:1,..candidate()}),Err(Reject::Generation));
+}

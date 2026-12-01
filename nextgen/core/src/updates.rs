@@ -40,16 +40,36 @@ pub struct Candidate<'a>{
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Reject{Version,NotNewer,Channel,Draft,Generation,Target,Tag,Asset,MissingSignature}
+/// A channel switch is not an ordinary unattended update. This plan is only
+/// preflight: the release signature and actual data compatibility still need
+/// independent verification before downloading/installing anything.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct SwitchPlan {
+ pub from:Channel, pub to:Channel, pub downgrade:bool,
+ pub backup_required:bool, pub confirmation_required:bool,
+}
+pub fn plan_switch(installed:Version,requested:Channel,c:&Candidate<'_>)->Result<SwitchPlan,Reject>{
+ let version=validate_candidate(requested,c)?;
+ let from=installed.channel();
+ if from==requested{return Err(Reject::Channel);}
+ Ok(SwitchPlan{from,to:requested,downgrade:version<installed,backup_required:true,confirmation_required:true})
+}
+
 /// Strict allowlist before any download. Signature verification by the native
 /// updater remains mandatory; a nonempty signature is not proof of authenticity.
 /// Only Windows x64 Setup updates are eligible in the first distribution lane.
 pub fn eligible(installed:Version,channel:Channel,c:&Candidate<'_>)->Result<Version,Reject>{
+ let version=validate_candidate(channel,c)?;
+ if installed.channel()!=channel{return Err(Reject::Channel);}
+ if version<=installed{return Err(Reject::NotNewer);}
+ Ok(version)
+}
+fn validate_candidate(channel:Channel,c:&Candidate<'_>)->Result<Version,Reject>{
  if c.draft{return Err(Reject::Draft);}
  if c.generation!=2{return Err(Reject::Generation);}
  if c.target!="windows-x86_64-nsis"{return Err(Reject::Target);}
  let version=Version::parse(c.version).ok_or(Reject::Version)?;
  if version.channel()!=channel || c.prerelease!=(channel==Channel::Beta){return Err(Reject::Channel);}
- if version<=installed{return Err(Reject::NotNewer);}
  let tag=format!("gen2-v{}",c.version);
  if c.tag!=tag{return Err(Reject::Tag);}
  let expected=format!("{RELEASE_BASE}{tag}/ManoStudio-Gen2-Setup-v{}-x64.exe",c.version);
