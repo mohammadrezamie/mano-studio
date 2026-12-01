@@ -116,3 +116,6 @@ impl Computer{
         Ok(Executed{address,word,effective_address})
     }
 }
+
+mod micro;
+pub use micro::{MicroComputer,Registers,Tick};
