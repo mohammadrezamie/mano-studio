@@ -1,6 +1,6 @@
 //! Two-pass symbolic assembler for the Basic Computer's named instructions.
 //! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
-use super::{encode_listing,fault,EncodeError,MEMORY,FIXED};
+use super::{assembly_body,encode_listing,fault,EncodeError,MEMORY,FIXED};
 use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -39,7 +39,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
     for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
         let line=i+1;
         // Slash comments are traditional Mano assembly syntax.
-        let text=raw.split(['#','/',';']).next().unwrap_or("").trim().to_ascii_uppercase();
+        let text=assembly_body(raw).to_ascii_uppercase();
         if text.is_empty(){continue;}
         if ended{return Err(fault(line,"ASM_AFTER_END","Unexpected source after END"));}
         let (label,body)=if let Some((a,b))=text.split_once([',',':']){
