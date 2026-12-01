@@ -2,10 +2,10 @@ name: Gen 2 Windows desktop packaging spike
 on:
   pull_request:
     branches: ['develop/nextgen-v2']
-    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', '.github/workflows/gen2-desktop-spike.yml']
+    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', '.github/workflows/gen2-desktop-spike.yml']
   push:
     branches: ['develop/nextgen-v2']
-    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', '.github/workflows/gen2-desktop-spike.yml']
+    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', '.github/workflows/gen2-desktop-spike.yml']
 permissions:
   contents: read
 jobs:
@@ -29,6 +29,8 @@ jobs:
           rustc --version | Out-File evidence/toolchain.txt
           cargo --version | Out-File evidence/toolchain.txt -Append
           node --version | Out-File evidence/toolchain.txt -Append
+          cargo test --locked --manifest-path ../core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Rust core tests failed' }
           node stage-assets.mjs
           cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Cargo resolution failed' }

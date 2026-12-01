@@ -9,7 +9,7 @@ for(const name of ["index.html","style.css","app.mjs","engine.mjs","vendor/logic
  await copyFile(resolve(root,"../prototype",name),target);
 }
 // Only acknowledge native smoke readiness after the real model and DOM have rendered.
-await writeFile(resolve(dist,"desktop-ready.mjs"),'if (document.querySelector("#result")?.textContent.includes("SUM = 0") && document.querySelectorAll(".wire").length === 6) { window.__TAURI__?.core.invoke("frontend_ready").catch(console.error); }\n');
+await writeFile(resolve(dist,"desktop-ready.mjs"),'const result=document.querySelector("#result"); const observer=new MutationObserver(ready); function ready(){if(result?.dataset.engine==="rust" && result.textContent.includes("SUM = 0") && result.textContent.includes("CARRY = 0") && document.querySelectorAll(".wire").length===6){observer.disconnect();window.__TAURI__?.core.invoke("frontend_ready").catch(console.error);}} observer.observe(result,{attributes:true,childList:true,subtree:true});ready();\n');
 const index=resolve(dist,"index.html");
 await writeFile(index,(await readFile(index,"utf8")).replace("</body>",'<script type="module" src="desktop-ready.mjs"></script></body>'));
 // Original generated 32x32 icon for this packaging-only preview, not final brand art.
