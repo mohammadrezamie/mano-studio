@@ -241,8 +241,8 @@ fn complete_fetch(rows:&[(Step,Vec<Token>)],i:usize)->bool{
         &&(matches(&rows[i+2].0,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
           ||matches(&rows[i+2].0,"Decode IR, AR ← IR(0-11), I ← IR(15)"))
 }
-fn compact(row:&(Step,Vec<Token>),rules:&[(&Rule,Vec<Token>)])->Result<Instruction,Diagnostic>{
-    super::recognize(&row.1,rules,row.0.line)
+fn compact(row:&(Step,Vec<Token>),rules:&[(&Rule,Vec<Token>)],symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Instruction,Diagnostic>{
+    super::recognize(&row.1,rules,row.0.line,symbols)
 }
 /// Untimed instruction-level RTL and complete execution microsteps may be
 /// combined. A complete canonical fetch is optional. A bare pointer transfer
@@ -250,6 +250,12 @@ fn compact(row:&(Step,Vec<Token>),rules:&[(&Rule,Vec<Token>)])->Result<Instructi
 /// explicit enough without fetch. Missing final SC reset is allowed; missing
 /// data transfers (including ADD carry-out) are not. Ambiguous matches fail.
 pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_untimed_impl(source,None)
+}
+pub fn translate_untimed_with_symbols(source:&str,program:&crate::assembly::Program)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_untimed_impl(source,Some(&program.symbols))
+}
+fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
     let rows=collect_untimed(source)?;
     if rows.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No untimed instructions provided"));}
@@ -269,7 +275,7 @@ pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
         if exec>=rows.len(){return Err(error(rows[first].0.line,"RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
         let mut candidates:Vec<(usize,AssemblyLine)>=Vec::new();
         if !fetch&&!indirect{
-            if let Ok(instruction)=compact(&rows[exec],rules){
+            if let Ok(instruction)=compact(&rows[exec],rules,symbols){
                 candidates.push((1,AssemblyLine{line:instruction.line,assembly:instruction.assembly()}));
             }
         }
@@ -290,7 +296,7 @@ pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
             1=>{let (count,item)=candidates.pop().unwrap();output.push(item);i=exec+count;}
             0=>{
                 if !fetch&&!indirect {
-                    if let Err(d)=compact(&rows[exec],rules){
+                    if let Err(d)=compact(&rows[exec],rules,symbols){
                         if d.code!="RTL_UNSUPPORTED"{return Err(d);}
                     }
                 }
@@ -309,6 +315,14 @@ pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
 /// labels or retries a failed timed parse as untimed. Malformed T/D labels with
 /// a colon remain timed errors; E:AC and memory slice colons are not labels.
 pub fn translate_auto(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_auto_impl(source,None)
+}
+/// Symbol resolution is explicit and applies only to compact operands;
+/// timed microoperations still cannot recover an unspecified address.
+pub fn translate_auto_with_symbols(source:&str,program:&crate::assembly::Program)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_auto_impl(source,Some(&program.symbols))
+}
+fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
     let labelled=source.strip_prefix('\u{feff}').unwrap_or(source).lines().any(|raw|{
         let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("").trim();
@@ -326,5 +340,5 @@ pub fn translate_auto(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
     });
     if labelled{
         translate_timed(source).map(|items|items.into_iter().map(|i|AssemblyLine{line:i.line,assembly:i.assembly()}).collect())
-    }else{translate_untimed(source)}
+    }else{translate_untimed_impl(source,symbols)}
 }
