@@ -108,14 +108,18 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
 struct Rule { pattern:&'static str, mnemonic:&'static str, indirect:bool }
 const RULES:&[Rule]=&[
     Rule{pattern:"AC ← AC & M[@]",mnemonic:"AND",indirect:false},
+    Rule{pattern:"AC ← M[@] & AC",mnemonic:"AND",indirect:false},
     Rule{pattern:"AC ← AC + M[@]",mnemonic:"ADD",indirect:false},
+    Rule{pattern:"AC ← M[@] + AC",mnemonic:"ADD",indirect:false},
     Rule{pattern:"AC ← M[@]",mnemonic:"LDA",indirect:false},
     Rule{pattern:"M[@] ← AC",mnemonic:"STA",indirect:false},
     Rule{pattern:"PC ← @",mnemonic:"BUN",indirect:false},
     Rule{pattern:"M[@] ← PC, PC ← @ + 1",mnemonic:"BSA",indirect:false},
     Rule{pattern:"M[@] ← M[@] + 1, IF M[@] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
     Rule{pattern:"AC ← AC & M[M[@]]",mnemonic:"AND",indirect:true},
+    Rule{pattern:"AC ← M[M[@]] & AC",mnemonic:"AND",indirect:true},
     Rule{pattern:"AC ← AC + M[M[@]]",mnemonic:"ADD",indirect:true},
+    Rule{pattern:"AC ← M[M[@]] + AC",mnemonic:"ADD",indirect:true},
     Rule{pattern:"AC ← M[M[@]]",mnemonic:"LDA",indirect:true},
     Rule{pattern:"M[M[@]] ← AC",mnemonic:"STA",indirect:true},
     Rule{pattern:"PC ← M[@]",mnemonic:"BUN",indirect:true},
@@ -192,7 +196,22 @@ fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:O
     }
     Err(address_fault.unwrap_or_else(||diag(line,tokens.first().map_or(1,|t|t.column),"RTL_UNSUPPORTED","Not a complete instruction-level template; timed/internal transfers are not supported by this initial Rust stage")))
 }
-/// Translate one complete instruction-level RTL group per physical line.
+// Semicolon separates sequential groups, never simultaneous transfers.
+// Strip comments before splitting, preserve physical line and Unicode columns.
+// Empty groups are syntax errors; a blank/comment-only line is allowed.
+fn sequential_groups(raw:&str,line:usize)->Result<Vec<Vec<Token>>,Diagnostic>{
+    let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+    if visible.trim().is_empty(){return Ok(Vec::new());}
+    let mut groups=Vec::new();let mut offset=0;
+    for segment in visible.split(';'){
+        let tokens=canonicalize(lex(segment,line,false).map_err(|mut d|{d.column+=offset;d})?);
+        if tokens.is_empty(){return Err(diag(line,offset+1,"RTL_SYNTAX","Empty sequential transfer group"));}
+        groups.push(tokens.into_iter().map(|mut t|{t.column+=offset;t}).collect());
+        offset+=segment.chars().count()+1;
+    }
+    Ok(groups)
+}
+/// Translate one complete instruction-level RTL group per line or semicolon-separated group.
 /// All or nothing: no partial assembly on error. Timed traces and arbitrary
 /// microcode are explicitly outside this initial API.
 pub fn translate_shorthand(source:&str)->Result<Vec<Instruction>,Diagnostic>{
@@ -210,9 +229,9 @@ fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeM
     let mut instructions=Vec::new();
     let source=source.strip_prefix('\u{feff}').unwrap_or(source);
     for (i,line) in source.lines().enumerate(){
-        let tokens=canonicalize(lex(line,i+1,false)?);
-        if tokens.is_empty(){continue;}
-        instructions.push(recognize(&tokens,compiled,i+1,symbols)?);
+        for tokens in sequential_groups(line,i+1)?{
+            instructions.push(recognize(&tokens,compiled,i+1,symbols)?);
+        }
     }
     if instructions.is_empty(){return Err(diag(1,1,"RTL_NO_INSTRUCTION","No instruction-level RTL was provided"));}
     Ok(instructions)

@@ -6,6 +6,17 @@ import type {Diagnostic} from "./rtl";
 const scope=globalThis as typeof globalThis & {MonacoEnvironment?: {getWorker:(id:string,label:string)=>Worker}};
 scope.MonacoEnvironment={getWorker:()=>new EditorWorker()};
 const language="mano-rtl";
+const codeFont='"JetBrains Mono Variable","Cascadia Mono",Consolas,monospace';
+monaco.editor.defineTheme("mano-dark",{
+ base:"vs-dark",inherit:true,
+ rules:[{token:"variable",foreground:"B5C3FF"},{token:"keyword",foreground:"D6AAEF"},{token:"operator",foreground:"84DEC5"},{token:"number",foreground:"E9BD80"},{token:"comment",foreground:"8492A9"}],
+ colors:{"editor.background":"#111722","editor.foreground":"#edf0f7","editorLineNumber.foreground":"#718198","editorLineNumber.activeForeground":"#B5C3FF","editor.selectionBackground":"#40517D","editor.lineHighlightBackground":"#1c2330","editorCursor.foreground":"#b5c3ff","editorIndentGuide.background1":"#283447"}
+});
+monaco.editor.defineTheme("mano-light",{
+ base:"vs",inherit:true,
+ rules:[{token:"variable",foreground:"4359AC"},{token:"keyword",foreground:"7645A4"},{token:"operator",foreground:"067B59"},{token:"number",foreground:"92590A"},{token:"comment",foreground:"68768A"}],
+ colors:{"editor.background":"#FBFCFE","editor.foreground":"#202938","editorLineNumber.foreground":"#78869C","editorLineNumber.activeForeground":"#4359AC","editor.selectionBackground":"#DCE5FB","editor.lineHighlightBackground":"#F1F4F9","editorCursor.foreground":"#4359AC","editorIndentGuide.background1":"#DBE3EE"}
+});
 monaco.languages.register({id:language});
 monaco.languages.setMonarchTokensProvider(language,{
  ignoreCase:true,
@@ -26,7 +37,7 @@ monaco.languages.registerCompletionItemProvider(language,{
   return {suggestions:["AC","DR","AR","PC","IR","SC","E","INPR","OUTR","FGI","FGO","IEN","IF","THEN","SHR","SHL","COUT"].map(label=>({label,kind:monaco.languages.CompletionItemKind.Keyword,insertText:label,range}))};
  }
 });
-type Props={value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};
+type Props={insertRef:{current:((text:string)=>void)|null};value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};
 export default function MonacoRtl(props:Props){
  const host=useRef<HTMLDivElement>(null),editor=useRef<monaco.editor.IStandaloneCodeEditor|null>(null),model=useRef<monaco.editor.ITextModel|null>(null),sync=useRef(false),latest=useRef(props);
  latest.current=props;
@@ -35,16 +46,18 @@ export default function MonacoRtl(props:Props){
   try{
    if(!host.current)return;
    const m=monaco.editor.createModel(latest.current.value,language);model.current=m;
-   const e=monaco.editor.create(host.current,{model:m,theme:latest.current.theme==="light"?"vs":"vs-dark",ariaLabel:latest.current.label,automaticLayout:true,editContext:false,scrollBeyondLastLine:false,minimap:{enabled:false},fontSize:15,lineHeight:24,tabSize:4,wordWrap:"on",renderWhitespace:"selection",accessibilitySupport:"auto",unicodeHighlight:{ambiguousCharacters:false,invisibleCharacters:true}});
+   const e=monaco.editor.create(host.current,{model:m,theme:latest.current.theme==="light"?"mano-light":"mano-dark",ariaLabel:latest.current.label,automaticLayout:true,editContext:false,scrollBeyondLastLine:false,minimap:{enabled:false},fontFamily:codeFont,fontLigatures:false,fontSize:14,lineHeight:25,padding:{top:12,bottom:12},tabSize:4,wordWrap:"on",renderWhitespace:"selection",accessibilitySupport:"auto",unicodeHighlight:{ambiguousCharacters:false,invisibleCharacters:true}});
    editor.current=e;
+   latest.current.insertRef.current=(text)=>{const selection=e.getSelection();if(!selection)return;e.pushUndoStop();e.executeEdits("symbol-pad",[{range:selection,text,forceMoveMarkers:true}]);e.pushUndoStop();e.focus();};
+   void document.fonts.load('400 14px "JetBrains Mono Variable"',"AC ← M[100]").then(()=>{if(editor.current===e)monaco.editor.remeasureFonts();}).catch(()=>{});
    listener=m.onDidChangeContent(()=>{if(!sync.current)latest.current.onChange(m.getValue());});
    e.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.Enter,()=>latest.current.onConvert());
    host.current.dataset.ready="true";
   }catch{latest.current.onFailure();}
-  return ()=>{listener?.dispose();editor.current?.dispose();model.current?.dispose();editor.current=null;model.current=null;};
+  return ()=>{latest.current.insertRef.current=null;listener?.dispose();editor.current?.dispose();model.current?.dispose();editor.current=null;model.current=null;};
  },[]);
  useEffect(()=>{const m=model.current;if(m&&m.getValue()!==props.value){sync.current=true;try{m.setValue(props.value);}finally{sync.current=false;}}},[props.value]);
- useEffect(()=>{monaco.editor.setTheme(props.theme==="light"?"vs":"vs-dark");editor.current?.updateOptions({ariaLabel:props.label});},[props.theme,props.label]);
+ useEffect(()=>{monaco.editor.setTheme(props.theme==="light"?"mano-light":"mano-dark");editor.current?.updateOptions({ariaLabel:props.label});},[props.theme,props.label]);
  useEffect(()=>{
   const m=model.current;if(!m)return;
   const d=props.error;

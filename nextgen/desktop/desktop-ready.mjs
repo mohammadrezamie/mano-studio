@@ -7,6 +7,7 @@ async function ready(){
  const probes=Object.fromEntries([...output.querySelectorAll("[data-probe]")].map(el=>[el.dataset.probe,el.textContent]));
  if(probes.SUM!=="0"||probes.CARRY!=="0")return;
  checked=true;observer.disconnect();
+ let stage=10;
  try{
    if(!await invoke("smoke_enabled"))return;
    // A non-zero independent literal case distinguishes a constant-zero response.
@@ -20,6 +21,7 @@ async function ready(){
     }
    }
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   stage=11;
    document.querySelector('[data-testid="truth-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
    document.querySelector('[data-testid="truth-generate"]').click();
@@ -30,6 +32,7 @@ async function ready(){
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="1");
    document.querySelector('[data-testid="truth-apply-0"]').click();
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
+   stage=12;
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
@@ -44,11 +47,19 @@ async function ready(){
    files.items.add(new File(["\uFEFFAC ← 0\r\nS ← 0"],"smoke.rtl",{type:"text/plain"}));
    picker.files=files.files;
    picker.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>!!document.querySelector('[data-testid="rtl-file-confirm"]'));
+   document.querySelector('[data-testid="rtl-file-confirm"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0S←0")&&document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nHLT");
    document.querySelector('[data-testid="rtl-editor-toggle"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0\nS ← 0");
+   document.querySelector('[data-testid="rtl-pad-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-symbol="←"]'));
+   const plainSource=document.querySelector('[data-testid="rtl-source"]');plainSource.focus();plainSource.setSelectionRange(3,4);
+   document.querySelector('[data-symbol="←"]').click();
+   await wait(()=>plainSource.value==="AC ← 0\nS ← 0");
+   document.querySelector('[data-testid="rtl-pad-toggle"]').click();
    const mode=document.querySelector('[data-testid="rtl-mode"]');
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
@@ -114,6 +125,9 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC\nSTA 200"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_STORE_CLOBBERS_AC"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided store export permitted");
+   // Intercept only the smoke fixture download, inspect the real Blob and name.
+   const oldCreate=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;let exportedBlob,exportedName;
+   try{URL.createObjectURL=blob=>{exportedBlob=blob;return oldCreate.call(URL,blob);};HTMLAnchorElement.prototype.click=function(){exportedName=this.download;};document.querySelector('[data-testid="rtl-export-guided"]').click();if(!exportedBlob||!exportedName.endsWith(".guided.asm"))throw Error("Guided ASM export missing");const contents=await exportedBlob.text();if(!contents.includes("# MANO_SEQUENCE_STORE_CLOBBERS_AC")||!contents.endsWith("CLA\nINC\nSTA 200\n"))throw Error("Guided ASM annotation/content mismatch");}finally{URL.createObjectURL=oldCreate;HTMLAnchorElement.prototype.click=oldClick;}
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    await wait(()=>document.querySelectorAll("[data-example]").length===20);
    for(const button of document.querySelectorAll("[data-example]")){
@@ -124,6 +138,7 @@ async function ready(){
     const result=await invoke("translate_rtl",{source,mode:preview.dataset.previewMode});
     if(result.assembly!==expected)throw Error("Catalog mismatch: "+button.dataset.example+" got "+result.assembly);
    }
+   stage=13;
    document.querySelector('[data-testid="nav-cpu"]').click();
    await wait(()=>!document.querySelector('[data-testid="cpu-panel"]')?.hidden);
    document.querySelector('[data-testid="cpu-run"]').click();
@@ -150,8 +165,54 @@ async function ready(){
    document.querySelector('[data-testid="cpu-prev"]').click();
    await wait(()=>memory()==="0000");
    seek(2);await wait(()=>document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="MEMORY to IR");
+   stage=14;
+   document.querySelector('[aria-label="Circuit lab"]')?.click();
+   await wait(()=>!!document.querySelector('[data-testid="circuit-experiment"]'));
+   const selectExperiment=kind=>{const el=document.querySelector('[data-testid="circuit-experiment"]');el.value=kind;el.dispatchEvent(new Event("change",{bubbles:true}));};
+   selectExperiment("mux");
+   await wait(()=>document.querySelector('[data-node="G2"]')&&document.querySelector('[data-probe="Y"]')?.textContent==="0");
+   document.querySelector('[data-testid="truth-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="truth-generate"]')&&!document.querySelector('[data-testid="truth-generate"]').disabled);
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===8);
+   const getRows=n=>[...document.querySelectorAll("[data-truth-row]")].map(r=>[...r.querySelectorAll("td")].slice(0,n).map(c=>c.textContent).join("")).join(",");
+   if(getRows(4)!=="0000,0010,0100,0111,1001,1011,1100,1111")throw Error("Native multiplexer table mismatch");
+   selectExperiment("decoder");
+   await wait(()=>document.querySelector('[data-node="Y3"]')&&document.querySelectorAll("[data-truth-row]").length===0);
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
+   if(getRows(6)!=="001000,010100,100010,110001")throw Error("Native decoder table mismatch");
+   stage=15;
+   document.querySelector('[data-testid="nav-sequential"]').click();
+   await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
+   document.querySelector('[data-testid="seq-run"]').click();
+   const qBits=()=>[...document.querySelectorAll("[data-seq-q]")].map(e=>e.textContent).join("");
+   await wait(()=>qBits()==="01110");
+   document.querySelector('[data-testid="seq-a-2"]').click();
+   await wait(()=>qBits()==="—————");
+   document.querySelector('[data-testid="seq-run"]').click();
+   await wait(()=>qBits()==="01110");
+   const sr=await invoke("trace_flip_flop",{kind:"SR",initial:false,samples:[{clock:true,a:true,b:true},{clock:false,a:false,b:true},{clock:true,a:false,b:true}]});
+   if(sr[0].q!==null||!sr[0].forbidden||sr[1].q!==null||sr[2].q!==false)throw Error("SR unknown/recovery mismatch");
+   const jk=await invoke("trace_flip_flop",{kind:"JK",initial:false,samples:[{clock:true,a:true,b:true},{clock:true,a:true,b:true},{clock:false,a:true,b:true},{clock:true,a:true,b:true}]});
+   if(jk.map(f=>Number(f.q)).join("")!=="1110")throw Error("JK rising-edge mismatch");
+   stage=16;
+   document.querySelector('[data-testid="seq-register-tab"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="reg-run"]')?.getClientRects().length);
+   document.querySelector('[data-testid="reg-run"]').click();
+   await wait(()=>[...document.querySelectorAll("[data-reg-value]")].map(e=>e.textContent).join(",")==="1110,1111,1111,0000,0000,0001");
+   const sample={clock:true,reset:false,load:false,enable:true,data:0,serial:true,down:false};
+   const left=await invoke("trace_register",{kind:"LEFT",width:4,initial:9,samples:[sample]});
+   if(left[0].value!==3||left[0].shifted_out!==true)throw Error("Left register shift mismatch");
+   const right=await invoke("trace_register",{kind:"RIGHT",width:4,initial:9,samples:[sample]});
+   if(right[0].value!==12||right[0].shifted_out!==true)throw Error("Right register shift mismatch");
+   stage=17;
+   for(const [font,text] of [["Inter Variable","Mano Studio"],["Vazirmatn Variable","مانو استودیو"],["JetBrains Mono Variable","AC 123"]]){
+    const faces=await document.fonts.load('400 14px "'+font+'"',text);
+    if(!faces.length||faces.some(f=>f.status!=="loaded"))throw Error("Bundled font not loaded: "+font);
+   }
    await invoke("frontend_ready");
- }catch(e){console.error("Native readiness probe failed",e);}
+ }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }
 const observer=new MutationObserver(()=>{void ready()});
 observer.observe(document.documentElement,{attributes:true,childList:true,subtree:true});

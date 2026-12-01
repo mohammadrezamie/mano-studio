@@ -36,12 +36,15 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
 }
 fn transfers(raw:&str,line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let tokens=canonicalize(lex(raw,line,false)?);
+    transfers_from_tokens(&tokens,line)
+}
+fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let mut groups=Vec::new();let mut group=Vec::new();
     for token in tokens{
         if token.text==","{
             if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Empty transfer"));}
             groups.push(normalize_condition(std::mem::take(&mut group)));
-        }else{group.push(token.text);}
+        }else{group.push(token.text.clone());}
     }
     if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Missing transfer after timing label or comma"));}
     groups.push(normalize_condition(group));Ok(groups)
@@ -67,6 +70,9 @@ fn normalize_condition(mut t:Vec<String>)->Vec<String>{
     }else if let Some(i)=t.iter().position(|s|s=="THEN"){
         if t.get(i+2).is_some_and(|s|s=="="){t[i+2]="←".into();}
     }
+    // Normalize only the exact commutative AC/DR operation, preserving
+    // the destination, other transfers, carry, and timing requirements.
+    if t.len()==5&&t[0]=="AC"&&t[1]=="←"&&t[2]=="DR"&&matches!(t[3].as_str(),"+"|"&")&&t[4]=="AC"{t.swap(2,4);}
     t
 }
 fn sorted(mut groups:Vec<Vec<String>>)->Vec<Vec<String>>{groups.sort();groups}
@@ -206,7 +212,7 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     Ok(instructions)
 }
 
-// Untimed microsteps use one physical line per simultaneous transfer group.
+// Untimed microsteps use a physical line or semicolon-separated sequential group.
 // Reuse the same semantic patterns; do not generate timing labels or infer a
 // missing data transfer. Only the final sequence-counter reset may be omitted.
 use super::{Instruction, Rule, Token, compiled_rules};
@@ -220,9 +226,9 @@ fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
     let mut rows=Vec::new();
     for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
         let line=i+1;
-        let tokens=canonicalize(lex(raw,line,false)?);
-        if tokens.is_empty(){continue;}
-        rows.push((Step{time:0,control:Control::Bare,line,transfers:transfers(raw,line)?},tokens));
+        for tokens in super::sequential_groups(raw,line)?{
+            rows.push((Step{time:0,control:Control::Bare,line,transfers:transfers_from_tokens(&tokens,line)?},tokens));
+        }
     }
     Ok(rows)
 }
