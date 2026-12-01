@@ -22,9 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --package-lock-only
       - run: npm ci
       - run: npm run build
+      - run: git diff --exit-code -- package-lock.json
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Record dependencies
