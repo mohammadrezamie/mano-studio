@@ -32,6 +32,11 @@ impl Parser{
  }
 }
 pub(super) fn evaluate(source:&str,line:usize,offset:usize)->Result<u16,Diagnostic>{
+ let result=evaluate_signed(source,line,offset)?;
+ if !(-32768..=65535).contains(&result){return Err(diag(line,offset+1,"RTL_VALUE_RANGE","Result must fit signed or unsigned 16-bit range; no implicit wrapping"));}
+ Ok(result as u16)
+}
+pub(super) fn evaluate_signed(source:&str,line:usize,offset:usize)->Result<i64,Diagnostic>{
  let chars:Vec<char>=source.chars().collect();let mut i=0;let mut tokens=Vec::new();
  while i<chars.len(){
   let c=chars[i];let column=offset+i+1;
@@ -53,6 +58,5 @@ pub(super) fn evaluate(source:&str,line:usize,offset:usize)->Result<u16,Diagnost
  tokens.push(Lexeme{kind:Kind::End,column:offset+chars.len()+1});
  let mut parser=Parser{tokens,pos:0,line};let result=parser.expression(0,0)?;
  if parser.kind()!=Kind::End{return Err(parser.error("RTL_EXPR_SYNTAX","Unexpected token after expression"));}
- if !(-32768..=65535).contains(&result){return Err(diag(line,offset+1,"RTL_VALUE_RANGE","Result must fit signed or unsigned 16-bit range; no implicit wrapping"));}
- Ok(result as u16)
+ Ok(result)
 }
