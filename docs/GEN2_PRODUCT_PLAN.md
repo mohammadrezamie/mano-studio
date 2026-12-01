@@ -55,3 +55,6 @@ The half-adder lesson uses the existing evaluate/initial/makeTruthTable APIs (na
 
 
 Academy correction: exact head a86e9c5 failed browser and desktop compilation with TS2322 (SVG dir property). Use typed CSS direction instead. Gate smoke startup navigation before any DOM changes on the native smoke-enabled acknowledgment so normal installed users retain the Home workspace. Fresh CI and native normal-start acceptance required.
+
+
+First composition core: connect a chosen settled combinational signal to the existing D flip-flop trace engine with explicit per-sample inputs, bounded execution, unknown/invalid net rejection and deterministic rising-edge capture. Independent literal traces plus 16,384 four-sample combinations (65,536 frames) specified in Rust tests. No general scheduler, arbitrary mixed wiring, UI or installed verification yet. Fresh CI required.
