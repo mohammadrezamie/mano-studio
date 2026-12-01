@@ -104,6 +104,16 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC\nSTA 200"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_STORE_CLOBBERS_AC"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided store export permitted");
+   document.querySelector('[data-testid="rtl-library-toggle"]').click();
+   await wait(()=>document.querySelectorAll("[data-example]").length===20);
+   for(const button of document.querySelectorAll("[data-example]")){
+    button.click();
+    await wait(()=>document.querySelector("[data-preview-example]")?.dataset.previewExample===button.dataset.example);
+    const preview=document.querySelector("[data-preview-example]");
+    const [source,expected]=[...preview.querySelectorAll("pre")].map(p=>p.textContent);
+    const result=await invoke("translate_rtl",{source,mode:preview.dataset.previewMode});
+    if(result.assembly!==expected)throw Error("Catalog mismatch: "+button.dataset.example+" got "+result.assembly);
+   }
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
