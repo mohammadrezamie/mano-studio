@@ -1,3 +1,7 @@
+## Latest owner-directed checkpoint — 1 December 2026
+
+See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, evidence, RTL UX, curriculum, localization, credits and release gates. The previous Python retention mandate is superseded. Current development branch implements RTL symbol pad/file confirmation/annotated guided export, first learning practice, About and startup changes; exact fresh CI pending. Earlier checkpoints below are historical.
+
 # Start here — continuation checkpoint
 
 ## Current product direction — professional public project and Gen 2
