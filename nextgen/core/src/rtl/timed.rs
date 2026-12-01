@@ -20,7 +20,7 @@ impl TimedInstruction {
 fn error(line:usize,code:&'static str,message:&'static str)->Diagnostic {diag(line,1,code,message)}
 fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     let s:String=raw.chars().filter(|c|!c.is_whitespace()).map(|c|match c {
-        '′'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
+        '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
         _=>c.to_ascii_uppercase(),
     }).collect();
     let (control,t)=s.rsplit_once('T').ok_or_else(||error(line,"RTL_TIMING","Expected a T timing label"))?;
@@ -150,6 +150,24 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             }
         }
     }
+    // Only diagnose a known exact transfer pattern; do not guess an opcode
+    // from a partial or otherwise conflicting trace.
+    for (patterns,memory) in [(MEMORY,true),(REG_IO,false)]{
+        if indirect&&!memory{continue;}
+        for pattern in patterns{
+            if exec.len()!=pattern.steps.len()||!exec.iter().zip(pattern.steps).all(|(s,(_,body))|matches(s,body)){continue;}
+            if let Some((s,_))=exec.iter().zip(pattern.steps).find(|(s,(t,_))|s.time!=*t){
+                return Err(error(s.line,"RTL_STEP_TIMING","Transfers match a known instruction but occur at the wrong timing step"));
+            }
+            if let Some(s)=exec.iter().find(|s|s.control!=Control::Bare&&s.control!=pattern.control){
+                return Err(error(s.line,"RTL_DECODER_MISMATCH","Decoder qualifier contradicts the instruction's actual transfers"));
+            }
+            return Err(error(exec[0].line,"RTL_CONTROL_MIXED","Use consistent decoder qualifiers throughout the instruction"));
+        }
+    }
+    if exec.len()==2&&matches(&exec[0],"DR ← M[AR]")&&matches(&exec[1],"AC ← AC + DR, SC ← 0"){
+        return Err(error(exec[1].line,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
+    }
     Err(error(exec[0].line,"RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
 }
 /// Accept strict timed blocks, optional canonical fetch/decode and indirect path,
@@ -161,11 +179,11 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
     for (idx,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
-        let line=idx+1;let raw=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("").trim();
-        if raw.is_empty(){continue;}
+        let line=idx+1;let raw=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+        if raw.trim().is_empty(){continue;}
         let (head,body)=raw.split_once(':').ok_or_else(||error(line,"RTL_TIMING","Timed input requires a label on each transfer line"))?;
         let (control,time)=prefix(head,line)?;
-        let current=transfers(body,line)?;
+        let current=transfers(body,line).map_err(|mut d|{d.column+=head.chars().count()+1;d})?;
         if let Some(last)=block.last_mut(){
             // A completed reset ends the instruction even if the next
             // instruction uses the same decoder and timing (e.g. CLA, INC).
@@ -273,8 +291,11 @@ pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
             0=>{
                 if !fetch&&!indirect {
                     if let Err(d)=compact(&rows[exec],&rules){
-                        if d.code!="RTL_UNSUPPORTED"&&d.code!="RTL_ADDRESS"{return Err(d);}
+                        if d.code!="RTL_UNSUPPORTED"{return Err(d);}
                     }
+                }
+                if exec+1<rows.len()&&matches(&rows[exec].0,"DR ← M[AR]")&&matches_untimed(&rows[exec+1].0,"AC ← AC + DR, SC ← 0",true){
+                    return Err(error(rows[exec+1].0.line,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
                 }
                 return Err(error(rows[exec].0.line,"RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
             }
@@ -298,7 +319,7 @@ pub fn translate_auto(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
             let first=chars.next();
             let second=chars.find(|c|!c.is_whitespace());
             matches!(first,Some('T'|'D'))&&second.is_some_and(|c|c.is_ascii_digit()||matches!(c,'₀'|'₁'|'₂'|'₃'|'₄'|'₅'|'₆'|'₇'|'₈'|'₉'))
-                &&!head.contains('←')&&!head.contains('<')&&!head.contains('=')
+                &&!head.contains('←')&&!head.contains('⟵')&&!head.contains('<')&&!head.contains('=')
         }else{false}
     });
     if labelled{
