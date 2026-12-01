@@ -29,3 +29,6 @@ pub fn trace(kind:FlipFlop,initial:bool,samples:&[Sample])->Result<Vec<Frame>,Fa
  }
  Ok(frames)
 }
+
+mod register;
+pub use register::{register_trace,RegisterKind,RegisterSample,RegisterFrame};
