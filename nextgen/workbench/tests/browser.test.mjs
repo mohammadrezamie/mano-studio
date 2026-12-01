@@ -219,6 +219,13 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.keyboard.press("Control+a");
   await page.keyboard.insertText("AC ← 0");
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
+  await page.getByTestId("rtl-pad-toggle").click();
+  await codeInput.focus();await page.keyboard.press("End");await page.keyboard.press("Shift+ArrowLeft");
+  await page.locator('[data-symbol="DR"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←DR"));
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
+  await page.getByTestId("rtl-pad-toggle").click();
   await page.getByTestId("rtl-editor-toggle").click();
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
   await page.getByTestId("rtl-pad-toggle").click();
