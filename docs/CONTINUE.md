@@ -1,5 +1,12 @@
 # Start here — continuation checkpoint
 
+## Current Gen 2 checkpoint — 1 December 2026, global reuse authorization and bilingual diagnostics
+
+- Owner explicitly authorizes global open-source research and compatible reuse, not limited to their own projects. Recorded in AGENTS.md and GEN2_EXPERIENCE.md. Preserve provenance, notices, legal/security gates and source repository boundaries.
+- #213 exact head `f18e3aa95d7d64fc09b69f461fca073d7de7e587` passed core, browser, general and [installed package](https://github.com/mohammadrezamie/mano-studio/actions/runs/46635247666); merged at `c0c75d5bdf0be4269576e5c7661285de56aa5d87`. [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46635247666/artifacts/15481019634), 303239389 bytes, SHA-256 `5fac7d7273aada797b3fd2290b165b1dfcecfc46496141d5630eec3b85aeafbd`, expires 1 March 2027; [evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46635247666/artifacts/15480849511). Unsigned PR-source engineering preview, not public release.
+- #215 keyboard circuit editing: browser/core/general passed, packaging pending. #217 distinctive symbols: browser passed, general/package pending. Keep exact integrated gates and merge order. Physical native input, visual/DPI, clean offline/upgrade and legal/security acceptance remain open. Gen 1 unchanged.
+
+
 ## Current Gen 2 checkpoint — 1 December 2026, automatic and indirect RTL merged
 
 - #211 exact head `10122d8d8fa8f1dc81f6e3a902791e0521a28c4f` passed all four workflows and merged at `444382358e0a407676fac24b9f7f259d1da4042f` (comparison reports no file differences). #212 exact head `adbf6962d75879786a50d186a31a7253c21b3ead` passed [Rust core](https://github.com/mohammadrezamie/mano-studio/actions/runs/46634872360), [browser](https://github.com/mohammadrezamie/mano-studio/actions/runs/46634872441), [general](https://github.com/mohammadrezamie/mano-studio/actions/runs/46634872774) and [installed package](https://github.com/mohammadrezamie/mano-studio/actions/runs/46634872496); merged at `76f83731d8d917d8602da524e0cac114a6a09f50`. Automatic dialect, untimed microsteps and explicit indirect execution fragments are now in the Gen 2 development branch.

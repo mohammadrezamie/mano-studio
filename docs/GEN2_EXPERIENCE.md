@@ -14,6 +14,8 @@ Apple's [materials guidance](https://developer.apple.com/design/human-interface-
 
 ## Real upstream reuse
 
+Owner clarification, 1 December 2026: research and adopt useful, compatible technology from the global open-source ecosystem. The owner's other repositories are optional sources when appropriate, not a restriction or mandatory preference. Ordinary compatible technical selections need no repeat approval. Research, adoption, and upstream contribution are distinct; external repositories remain read-only for Mano tasks. Preserve legal, security, privacy, and release gates.
+
 Reuse compatible, useful upstream code instead of reimplementing it unnecessarily. Credit only code/assets actually imported in the adoption ledger, with source URL, exact revision/file, license, original notices, modification description, integration call site and tests. Comparison research is distinct from actual adoption and is not a contributor claim. No unlicensed code, GPL-to-MIT copying without a deliberate licensing decision, or third-party proprietary assets. First actual adoption is [PR #189](https://github.com/mohammadrezamie/mano-studio/pull/189): MIT LogicFlow wire-path module used by the interactive SVG prototype; original license preserved. It is an experimental rendering helper, not a production dependency or whole simulator.
 
 ## Release-first architecture
