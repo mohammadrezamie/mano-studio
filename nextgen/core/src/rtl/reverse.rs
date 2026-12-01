@@ -65,3 +65,42 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  if blocks.is_empty(){return Err(diag(1,1,"ASM_EMPTY","No executable instruction provided"));}
  Ok(ReverseTranslation{rtl,blocks,data_words,symbolic})
 }
+
+
+// The metadata is an explicit declaration, not a trusted copy of assembly.
+// Validate the actual RTL body independently before accepting its address.
+pub(super) fn has_address_metadata(source:&str)->bool{
+ source.strip_prefix('\u{feff}').unwrap_or(source).lines().any(|l|l.trim_start().starts_with("#@mano-word"))
+}
+pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedInstruction>,Diagnostic>{
+ if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+ use super::timed::{translate_timed_plain,TimedInstruction};
+ fn finish(header:usize,word:u16,body:&str)->Result<TimedInstruction,Diagnostic>{
+  let mut items=translate_timed_plain(body).map_err(|mut d|{d.line+=header;d})?;
+  if items.len()!=1{return Err(diag(header,1,"RTL_WORD_METADATA","Each word declaration must describe exactly one complete instruction"));}
+  let mut item=items.remove(0);
+  item.line+=header;
+  // Only accept the address after the real opcode and indirect mode match.
+  if item.memory{item.operand=Some(word&0xfff);}
+  let encoded=encode_listing(&item.assembly()).map_err(|_|diag(header,1,"RTL_WORD_METADATA","Cannot encode declared instruction"))?;
+  if encoded[0].word!=word{return Err(diag(header,1,"RTL_WORD_MISMATCH","Declared instruction word contradicts RTL opcode or indirect mode"));}
+  Ok(item)
+ }
+ let mut output=Vec::new();let mut header:Option<(usize,u16)>=None;let mut body=String::new();
+ for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+  let line=i+1;let clean=raw.trim();
+  if clean.starts_with("#@mano-word"){
+   let parts=clean.split_whitespace().collect::<Vec<_>>();
+   let word=match parts.as_slice(){["#@mano-word",hex] if hex.len()==4&&hex.bytes().all(|b|b.is_ascii_hexdigit())=>u16::from_str_radix(hex,16).ok(),_=>None}
+    .ok_or_else(||diag(line,1,"RTL_WORD_METADATA","Expected #@mano-word followed by exactly four hexadecimal digits"))?;
+   if let Some((start,previous))=header{output.push(finish(start,previous,&body)?);}
+   header=Some((line,word));body.clear();
+  }else if header.is_some(){body.push_str(raw);body.push('\n');}
+  else if !clean.is_empty()&&!clean.starts_with('#')&&!clean.starts_with("//"){
+   return Err(diag(line,1,"RTL_WORD_METADATA","Every addressed instruction requires its own preceding word declaration"));
+  }
+ }
+ if let Some((line,word))=header{output.push(finish(line,word,&body)?);}
+ if output.is_empty(){return Err(diag(1,1,"RTL_WORD_METADATA","No addressed instruction declared"));}
+ Ok(output)
+}
