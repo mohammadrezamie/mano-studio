@@ -27,4 +27,4 @@ The first Gen 2 desktop slice must produce an installable and uninstallable arti
 3. Establish independent golden RTL/ISA fixtures, typed contracts and actual circuit interactions before adding all labs.
 4. Expand curriculum and labs only after visual and functional acceptance; maintain Stable/Beta independently.
 
-Prototype scope: binary combinational model and SVG wire paths; not full-adder, clock/physics, final UI, full course or production installer. Browser/native testing and benchmark evidence remain pending.
+Prototype scope: binary combinational half-adder model and SVG wire paths; not full-adder, clock/physics, final UI, full course or production installer. Browser/model CI passed and #189 merged. Native packaging experiment #191 is pending; clean offline VM, benchmark, visual acceptance and production architecture remain open.

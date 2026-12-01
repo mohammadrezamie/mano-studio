@@ -23,12 +23,12 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 **Permanent entry point:** [Download center](docs/DOWNLOADS.md). It tracks the latest verified builds and source fallback. Official binary releases will be linked here once the release gates pass; current Actions ZIP links are temporary.
 
-**Latest verified review builds — 30 November 2026**
+**Latest verified review builds — 1 December 2026**
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
-| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46436464827/artifacts/15388475795) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46436464827/artifacts/15387163521) | [2,180 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46436464827) |
-| **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46436608134/artifacts/15387184066) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46436608134/artifacts/15387851619) | [2,772 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46436608134) |
+| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15389278627) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15388824904) | [2,180 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703) |
+| **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389338912) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389686830) | [2,772 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714) |
 
 These are **temporary GitHub Actions review artifacts, not public releases**. Sign in to GitHub to download from this public repository. Artifacts are scheduled to expire on 28 February 2027. Extract the downloaded ZIP: Setup contains the installer EXE; Portable contains an application ZIP to extract completely. No separate Python or Qt installation is needed. The packages are unsigned; runtime security, third-party redistribution and independent Windows acceptance remain under review. Use a suitable trusted test system and do not bypass Windows security protections.
 
@@ -69,7 +69,7 @@ Actual earlier Stable 1.0.0 capture, not a screenshot of today's build or the fu
 
 ## Product direction
 
-Mano Studio's target is a professional engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The existing Python/Qt generation stays maintained; a parallel second-generation architecture is being evaluated. A language-first, skippable and replayable first-run tour and a refined Liquid Glass-inspired material system are required. These are planned changes, not completed features.
+Mano Studio's target is a professional engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The existing Python/Qt generation stays maintained; a parallel second-generation architecture is being evaluated. The browser interaction prototype has passed model and browser tests; a separate Windows desktop packaging experiment is in CI. A language-first, skippable and replayable first-run tour and a refined Liquid Glass-inspired material system are required. These are planned changes, not completed features.
 
 | Area | Target |
 |---|---|
@@ -88,6 +88,8 @@ Mano Studio's target is a professional engineering IDE with a VS Code-inspired w
 | Generation 2 | Preferred evaluation candidate: Rust + Tauri 2 + React/TypeScript + Monaco; stack choice requires measured interactive, offline and Windows acceptance |
 
 [Experience and release-first requirements](docs/GEN2_EXPERIENCE.md). The Python-only restriction is lifted for new development. Existing behavior, plain text interoperability, diagnostic semantics and independently verified fixtures are migration contracts. [Architecture decision and evaluation](docs/NEXTGEN_ARCHITECTURE.md) · [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179).
+
+[Gen 2 experiment (development branch)](https://github.com/mohammadrezamie/mano-studio/tree/develop/nextgen-v2/nextgen/prototype) · [Windows packaging experiment #191](https://github.com/mohammadrezamie/mano-studio/pull/191).
 
 ## Run from source
 
