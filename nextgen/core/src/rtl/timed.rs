@@ -126,11 +126,16 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             return Err(error(line,"RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
         }
         exec=&block[3..];
-        if exec.first().is_some_and(|s|s.time==3&&(
-            (s.control==Control::Indirect&&matches(s,"AR ← M[AR]"))||
-            (s.control==Control::Bare&&(matches(s,"IF I = 1 THEN AR ← M[AR]")||matches(s,"AR ← M[AR]"))))){
-            indirect=true;exec=&exec[1..];
-        }
+    }
+    // A qualified D7'I or explicit I=1 pointer step is sufficient evidence
+    // even in an execution fragment. A bare unconditional pointer transfer
+    // still requires the preceding complete canonical fetch/decode sequence.
+    let fetched=block[0].time<=2;
+    if exec.first().is_some_and(|s|s.time==3&&(
+        (s.control==Control::Indirect&&matches(s,"AR ← M[AR]"))||
+        (s.control==Control::Bare&&(matches(s,"IF I = 1 THEN AR ← M[AR]")||
+            (fetched&&matches(s,"AR ← M[AR]")))))){
+        indirect=true;exec=&exec[1..];
     }
     if exec.is_empty(){return Err(error(line,"RTL_NO_INSTRUCTION","Fetch or pointer path contains no execution"));}
     for (patterns,memory) in [(MEMORY,true),(REG_IO,false)]{
@@ -148,7 +153,9 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     Err(error(exec[0].line,"RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
 }
 /// Accept strict timed blocks, optional canonical fetch/decode and indirect path,
-/// plus decoder-qualified or bare execution fragments. Every block must end in SC=0.
+/// plus decoder-qualified or bare execution fragments. An explicit indirect
+/// pointer step may precede a memory execution fragment without fetch.
+/// Every block must end in SC=0.
 /// No inferred literal addresses: timing traces emit X. Untimed shorthand is separate.
 pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
