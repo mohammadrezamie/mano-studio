@@ -240,6 +240,18 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.setViewportSize({width:720,height:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   await page.getByTestId("rtl-library-toggle").click();
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-panel").waitFor();
+  assert.equal(await page.getByTestId("cpu-run").isDisabled(),true);
+  assert.match(await page.getByTestId("cpu-source").inputValue(),/ORG 100/);
+  await page.getByTestId("cpu-source").fill("CLA\nHLT");
+  await page.getByTestId("cpu-limit").selectOption("32");
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),"CLA\nHLT");
+  assert.equal(await page.getByTestId("cpu-limit").inputValue(),"32");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.screenshot({path:"visual-evidence/workbench-cpu-fa.png"});
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });
