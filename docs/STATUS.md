@@ -1,3 +1,7 @@
+## Gen 2 bidirectional draft safety — 2026-12-01
+
+Both conversion directions now request confirmation before replacing a nonempty differing draft with the toolbar example. Forward conversion and export are blocked during replacement prompts; reverse transfer invalidates competing pending operations. Browser and native smoke regressions cover cancel/confirm; fresh CI is required. Native physical disk save remains unverified.
+
 ## Address-preserving reverse conversion checkpoint — 1 December 2026
 
 #253 initial head `1949a1cfa11315985165dc6f09c87463e5e5d68a`: parity 46686174820, browser 46686174691 and general 46686174739 passed. Rust 46686175087 and Windows 46686174838 failed the same erroneous undefined-label test: A is a valid hex literal if undeclared. All 57,344 compact round trips and other four reverse tests passed. Corrected the oracle, added explicit `#@mano-word` validated timed mode with another 57,344 exact round trips and native contradiction tests. Latest head must pass fresh CI. The previous #251 artifact remains the last all-gates-passing engineering preview; no official replacement.

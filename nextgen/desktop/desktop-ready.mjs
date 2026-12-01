@@ -65,6 +65,13 @@ async function ready(){
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-cancel"]'));
+   if(plainSource.value!=="AC ← 0\nS ← 0")throw new Error("Example replaced the draft before confirmation");
+   document.querySelector('[data-testid="rtl-example-cancel"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-example-cancel"]'));
+   document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-confirm"]'));
+   document.querySelector('[data-testid="rtl-example-confirm"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value.startsWith("D2T4"));
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
