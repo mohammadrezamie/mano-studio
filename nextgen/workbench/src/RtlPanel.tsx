@@ -5,6 +5,7 @@ class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
 import {RtlExamples} from "./RtlExamples";
+import {RtlSymbolPad} from "./RtlSymbolPad";
 import type {RtlExample} from "./exampleCatalog";
 import {translate,diagnostic,localizeDiagnostic} from "./rtl";
 import type {Mode,Translation,Diagnostic} from "./rtl";
@@ -20,12 +21,22 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const [reading,setReading]=useState(false);
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [pendingExample,setPendingExample]=useState<RtlExample|null>(null);
+ const [fileName,setFileName]=useState(""),[pendingFile,setPendingFile]=useState<{name:string;text:string}|null>(null);
+ const insertRef=useRef<((text:string)=>void)|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
- function invalidate(){setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
+ function invalidate(){setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
  function edit(text:string){invalidate();setSource(text);}
+ function insertSymbol(text:string){
+  if(reading||pendingFile||pendingExample)return;
+  if(!plain){insertRef.current?.(text);return;}
+  const el=editor.current;if(!el)return;
+  const start=el.selectionStart,end=el.selectionEnd;
+  edit(source.slice(0,start)+text+source.slice(end));
+  requestAnimationFrame(()=>{if(editor.current===el){el.focus();el.setSelectionRange(start+text.length,start+text.length);}});
+ }
  function changeMode(value:Mode){invalidate();setMode(value);}
  function loadExample(example:RtlExample){if(source.trim()&&source!==example.source){setPendingExample(example);return;}applyExample(example);}
- function applyExample(example:RtlExample){edit(example.source);setMode(example.mode);setPendingExample(null);}
+ function applyExample(example:RtlExample){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}
  async function convert(){
   if(reading||busy)return;
   const id=++revision.current;setResult(null);setError(null);setBusy(true);
@@ -36,13 +47,14 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  function exportFile(){
   if(!result||busy||reading||result.guidance)return;
   const url=URL.createObjectURL(new Blob([result.assembly+"\n"],{type:"text/plain;charset=utf-8"}));
-  const link=document.createElement("a");link.href=url;link.download="program.asm";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const link=document.createElement("a");link.href=url;link.download=(fileName.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\-\u0600-\u06ff]/g,"_")||"program")+".asm";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
+ function acceptFile(value:{name:string;text:string}){edit(value.text);setFileName(value.name);}
  async function loadFile(f:File|undefined){
   if(!f)return;invalidate();const id=revision.current;
   if(f.size>1048576){setError({line:1,column:1,code:"RTL_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
-  try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()).replace(/\r\n?/g,"\n");if(id===revision.current)edit(text);}
+  try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()).replace(/\r\n?/g,"\n");if(id===revision.current){const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
   catch{if(id===revision.current)setError({line:1,column:1,code:"RTL_FILE",message:"Unable to read a UTF-8 RTL file",origin:"file"});}
   finally{if(id===revision.current)setReading(false);}
  }
@@ -55,13 +67,16 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  }
  return <section className="glass rtlPanel" hidden={!active} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
- <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" onClick={()=>edit(samples[mode])}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} hidden type="file" accept=".rtl,.txt,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
+ <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" onClick={()=>{setFileName("");edit(samples[mode]);}}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
  <RtlExamples lang={lang} onLoad={loadExample}/>
+ <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||!!pendingFile||!!pendingExample}/>
+ {fileName&&<p className="hint" data-testid="rtl-file-name">{lang==="fa"?"فایل ورودی:":"Source file:"} <bdi>{fileName}</bdi></p>}
+ {pendingFile&&<div className="rtlReplacePrompt" role="group" aria-label={lang==="fa"?"جایگزینی با فایل":"Replace with file"}><p>{lang==="fa"?"متن فعلی با فایل انتخاب‌شده جایگزین شود؟":"Replace the current source with the selected file?"} <bdi>{pendingFile.name}</bdi></p><button data-testid="rtl-file-cancel" onClick={()=>setPendingFile(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button className="primary" data-testid="rtl-file-confirm" onClick={()=>acceptFile(pendingFile)}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
  {pendingExample&&<div className="rtlReplacePrompt" role="group" aria-label={lang==="fa"?"جایگزینی متن":"Replace source"}><p>{lang==="fa"?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?"}</p><button data-testid="rtl-example-cancel" onClick={()=>setPendingExample(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button className="primary" data-testid="rtl-example-confirm" onClick={()=>applyExample(pendingExample)}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
  <div className="rtlEditorChoice"><button data-testid="rtl-editor-toggle" onClick={()=>setPlain(v=>!v)} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
- <div className="rtlEditors"><label><span>{t.input}</span>{(!plain&&active)?<EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary>:<textarea ref={editor} data-testid="rtl-source" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
- <div className="rtlActions"><span role="status" data-testid="rtl-status">{reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready}</span><div className="grow"/><button onClick={()=>edit("")}>{t.clear}</button><button data-testid="rtl-export" disabled={!result||busy||reading||!!result.guidance} onClick={exportFile}><Download size={16}/>{t.download}</button></div>
+ <div className="rtlEditors"><label><span>{t.input}</span>{(!plain&&active)?<EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary>:<textarea ref={editor} data-testid="rtl-source" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ <div className="rtlActions"><span role="status" data-testid="rtl-status">{reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready}</span><div className="grow"/><button onClick={()=>{setFileName("");edit("");}}>{t.clear}</button><button data-testid="rtl-export" disabled={!result||busy||reading||!!result.guidance} onClick={exportFile}><Download size={16}/>{t.download}</button></div>
  {displayedError&&(displayedError.origin==="file"?<p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>:<button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{t.line} {displayedError.line}, {t.column} {displayedError.column} · {displayedError.code} · {displayedError.message}</button>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}
  <p className="hint">{t.scope}</p></section>;
