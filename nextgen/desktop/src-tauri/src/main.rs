@@ -102,11 +102,18 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
     }
 }
 
+// Smoke-only bounded exit status: production calls cannot terminate the app.
+#[tauri::command]
+fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8) {
+    if probe.enabled && (10..=17).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+        app.exit(i32::from(stage));
+    }
+}
 fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, smoke_enabled, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();
