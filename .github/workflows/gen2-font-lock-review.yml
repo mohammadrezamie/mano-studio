@@ -1,0 +1,31 @@
+name: Gen 2 font dependency resolution
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths: ['.github/workflows/gen2-font-lock-review.yml']
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: nextgen/workbench
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve exact self-hosted fonts
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-exact @fontsource-variable/vazirmatn@5.3.0 @fontsource-variable/inter@5.3.0 @fontsource-variable/jetbrains-mono@5.3.0
+          node -e 'const p=require("./package-lock.json");for(const [k,v] of Object.entries(p.packages))if(k.startsWith("node_modules/@fontsource-variable/"))console.log(k,JSON.stringify(v))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-font-lock
+          path: |
+            nextgen/workbench/package.json
+            nextgen/workbench/package-lock.json
