@@ -29,9 +29,10 @@ fn variants_and_addresses(){
 }
 #[test]
 fn rejects_partial_invalid_and_ambiguous_without_output(){
-    for source in [""," # only comment\n// another","AC ← M[1000]","AC ← M[AR]","PC ← AC","A C ← 0","AC ← AC +","DR ← AC","AR ← PC","T4: DR ← M[AR]","M[100] ← PC, PC ← 101 + 1","IF AC[16] = 0 THEN PC ← PC + 1","AC ← 0, E ← 0","AC ← 0\nAR ← PC\nS ← 0","AC ← M[10 0]","AC ← 0 ; S ← 0"]{
+    for source in [""," # only comment\n// another","AC ← M[1000]","AC ← M[AR]","PC ← AC","A C ← 0","AC ← AC +","DR ← AC","AR ← PC","T4: DR ← M[AR]","M[100] ← PC, PC ← 101 + 1","IF AC[16] = 0 THEN PC ← PC + 1","AC ← 0, E ← 0","AC ← 0\nAR ← PC\nS ← 0","AC ← M[10 0]","AC ← 0 ;; S ← 0"]{
         assert!(translate_shorthand(source).is_err(),"unexpected acceptance: {source}");
     }
+    assert_eq!(translate_shorthand("AC ← 0 ; S ← 0").unwrap().iter().map(|i|i.assembly()).collect::<Vec<_>>(),["CLA","HLT"]);
     assert_eq!(translate_shorthand("AC ← 0\nAR ← PC").unwrap_err().line,2);
     assert_eq!(translate_shorthand("AC ← M[1000]").unwrap_err().code,"ADDRESS_RANGE");
     assert_eq!(translate_shorthand("M[100] ← PC, PC ← 101 + 1").unwrap_err().code,"RTL_ADDRESS_MISMATCH");
