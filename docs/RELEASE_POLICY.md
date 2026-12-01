@@ -1,3 +1,7 @@
+# Gen 2 Update Center implementation contract — 2026-12-01
+
+See [GEN2_UPDATE_CENTER.md](GEN2_UPDATE_CENTER.md) for channel isolation, native signed update delivery, explicit opt-in notifications, and safe legacy migration. No public promotion or automated install until existing trust/upgrade gates pass. This adds a testable preflight policy only.
+
 # Release execution route — verified 2026-11-28
 
 Owner standing authorization: use GitHub Actions to publish each qualified Stable and Beta release without repeated approval requests. Continue both subsequent update tracks independently. Stable 1.0.0 is the immediate priority.
