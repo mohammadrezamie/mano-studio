@@ -1,7 +1,7 @@
 import {native} from "./model";
 export type Mode="auto"|"shorthand"|"timed"|"untimed";
 export type Translation={assembly:string;lines:number[]};
-export type Diagnostic={line:number;column:number;code:string;message:string};
+export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 export async function translate(source:string,mode:Mode):Promise<Translation>{
@@ -9,6 +9,33 @@ export async function translate(source:string,mode:Mode):Promise<Translation>{
  return tauri.core.invoke<Translation>("translate_rtl",{source,mode});
 }
 export function diagnostic(e:unknown):Diagnostic{
- if(typeof e==="object"&&e!==null&&"line" in e&&"column" in e&&"code" in e&&"message" in e)return {line:Number(e.line),column:Number(e.column),code:String(e.code),message:String(e.message)};
+ if(typeof e==="object"&&e!==null&&"line" in e&&"column" in e&&"code" in e&&"message" in e&&typeof e.line==="number"&&Number.isSafeInteger(e.line)&&e.line>=1&&typeof e.column==="number"&&Number.isSafeInteger(e.column)&&e.column>=1&&typeof e.code==="string"&&typeof e.message==="string")return {line:e.line,column:e.column,code:e.code,message:e.message};
  return {line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result."};
+}
+
+const persianMessages: Readonly<Record<string,string>> = Object.freeze({
+ RTL_SYNTAX:"ساختار یا نماد ورودی معتبر نیست. نگارش ریزعملیات را بررسی کنید.",
+ RTL_ADDRESS:"آدرس حافظه معتبر یا بدون ابهام نیست؛ از مقدار شانزده‌شانزدهیِ مشخص استفاده کنید.",
+ ADDRESS_RANGE:"آدرس حافظه باید در محدوده ۱۲ بیتی (000 تا FFF) باشد.",
+ RTL_ADDRESS_MISMATCH:"آدرس‌های یک دستور با یکدیگر سازگار نیستند.",
+ RTL_UNSUPPORTED:"این ساختار فشرده معادل دستور پشتیبانی‌شدهٔ مانو نیست.",
+ RTL_LIMIT:"اندازه ورودی از سقف یک مِبی‌بایت بیشتر است.",
+ RTL_NO_INSTRUCTION:"هیچ دستور کامل قابل تبدیل پیدا نشد.",
+ RTL_TIMING:"برچسب زمانی معتبر نیست؛ از T0 تا T15 استفاده کنید.",
+ RTL_CONTROL:"شرط یا کد رمزگشا معتبر نیست یا ابهام دارد.",
+ RTL_FETCH:"چرخه واکشی یا رمزگشایی کامل و سازگار نیست.",
+ RTL_TIMED_NO_EQUIVALENT:"زمان‌بندی، شرط و ریزعملیات با هیچ دستور کامل پشتیبانی‌شده‌ای منطبق نیستند.",
+ RTL_TIMING_ORDER:"ترتیب مراحل زمانی یا شرط ریزعملیات هم‌زمان سازگار نیست.",
+ RTL_INCOMPLETE:"دستور کامل نیست؛ مراحل لازم و صفر شدن SC در حالت زمان‌دار را بررسی کنید.",
+ RTL_UNTIMED_NO_EQUIVALENT:"ریزعملیات بدون زمان با هیچ دستور کامل پشتیبانی‌شده‌ای منطبق نیستند.",
+ RTL_AMBIGUOUS:"بیش از یک تفسیر ممکن است؛ زمان‌بندی یا دستور فشرده را مشخص کنید.",
+ RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
+ RTL_FILE:"خواندن فایل UTF-8 ممکن نیست؛ کدگذاری فایل را بررسی کنید.",
+ RTL_INTERNAL:"موتور تبدیل نتیجه معتبر برنگرداند. دوباره تلاش کنید.",
+ NATIVE_REQUIRED:"برای تبدیل RTL، نسخه نصب‌شده دسکتاپ را باز کنید."
+});
+export function localizeDiagnostic(error:Diagnostic,lang:"en"|"fa"):Diagnostic{
+ if(lang==="en")return error;
+ const known=Object.prototype.hasOwnProperty.call(persianMessages,error.code);
+ return {...error,message:known?persianMessages[error.code]:"خطای ناشناخته؛ کد و جزئیات فنی را بررسی کنید."};
 }
