@@ -81,6 +81,11 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_DATA_STATE_ONLY"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided export permitted");
+   setSource("AC ← 0b101");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled clobbering export permitted");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
