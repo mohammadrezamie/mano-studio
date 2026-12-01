@@ -98,6 +98,30 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.waitForFunction(()=>document.querySelector('[data-probe]')?.textContent==="1");
   await page.getByRole("button",{name:"Undo",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('[data-probe]')?.textContent==="0");
+  // Import and export a versioned offline project; malformed input cannot replace it.
+  const project={format:"mano-circuit",version:1,nodes:[{id:"N1",type:"INPUT",x:40,y:70,value:1},{id:"N2",type:"NOT",x:230,y:70},{id:"P",type:"PROBE",x:430,y:70}],wires:[{from:"N1",to:"N2",pin:0},{from:"N2",to:"P",pin:0}]};
+  const pickerProject=page.getByTestId("project-file");
+  const importFixture=async value=>pickerProject.setInputFiles({name:"fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(value))});
+  await importFixture(project);
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
+  assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
+  const download=page.waitForEvent("download");
+  await page.getByTestId("project-export").click();
+  const saved=await download;
+  assert.equal(saved.suggestedFilename(),"circuit.mano");
+  const {readFile}=await import("node:fs/promises");
+  assert.deepEqual(JSON.parse(await readFile(await saved.path(),"utf8")),project);
+  for(const bad of [{...project,version:2},{...project,nodes:[...project.nodes,project.nodes[0]]},{...project,wires:[...project.wires,{from:"N2",to:"N2",pin:0}]},{...project,wires:[{from:"N2",to:"N2",pin:0}]}]){
+   await importFixture(bad);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+   assert.equal(await page.locator("[data-node]").count(),3);
+   assert.equal(await page.locator('[data-probe="P"]').textContent(),"0");
+  }
+  await page.getByRole("button",{name:"Add component INPUT"}).click();
+  const ids=await page.locator("[data-node]").evaluateAll(ns=>ns.map(n=>n.dataset.node));
+  assert.equal(new Set(ids).size,4);
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await page.locator("[data-node]").count(),3);
   await page.getByRole("button",{name:"Half adder",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
   await mkdir("visual-evidence",{recursive:true});await page.screenshot({path:"visual-evidence/workbench-light.png"});
