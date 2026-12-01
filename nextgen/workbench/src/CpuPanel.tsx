@@ -1,8 +1,10 @@
 import {useRef,useState} from "react";
 import {Cpu,Play,ChevronLeft,ChevronRight,RotateCcw} from "lucide-react";
 import {native} from "./model";
+import {CpuDataflow} from "./CpuDataflow";
+import type {DataflowFrame} from "./CpuDataflow";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
-type Trace={initial:Snapshot;frames:{timing:number;registers:Snapshot;memory_write:[number,number]|null}[];stop:string};
+type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 const example="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND";
@@ -39,6 +41,7 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  <p role="status" data-testid="cpu-stop">{stopLabel}</p></>:<p className="hint">{fa?"ابتدا رد اجرا را بسازید، سپس چرخه‌ها را جلو و عقب ببرید.":"Generate a trace, then inspect each recorded clock forward or backward."}</p>}
  {error&&<p role="alert" data-testid="cpu-error" className="rtlError">{error}</p>}
  </div></div>
+ {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source}/>}
  <p className="hint">{fa?"رد اجرا محدود و از پیش محاسبه‌شده است؛ برگشت فقط نمایش را تغییر می‌دهد. وقفه‌ها و دستگاه‌های ورودی/خروجی تعاملی هنوز پشتیبانی نمی‌شوند.":"Bounded precomputed trace; stepping backward changes the displayed snapshot only. Interrupt service and interactive I/O devices are not implemented."}</p>
  </section>;
 }

@@ -128,6 +128,18 @@ async function ready(){
    if(bounded.stop!=="LIMIT"||bounded.frames.length!==32)throw Error("CPU trace bound failed");
    const actual=await invoke("trace_cpu",{source:"ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND",limit:128});
    if(actual.stop!=="HALT"||actual.frames.length!==21||!actual.frames.some(f=>f.memory_write?.[0]===0x302&&f.memory_write?.[1]===1))throw Error("Native trace semantics failed");
+   if(actual.frames[1].memory_read?.[0]!==0x100||actual.frames[1].memory_read?.[1]!==0x2300||actual.frames[1].source_line!==2)throw Error("Fetch event/source mismatch");
+   if(actual.frames[4].memory_read?.[0]!==0x300||actual.frames[4].memory_read?.[1]!==0xffff)throw Error("Operand event mismatch");
+   if(actual.frames[16].memory_write?.[0]!==0x302||actual.frames[16].rtl!=="M[AR] ← AC")throw Error("Store event mismatch");
+   const memory=()=>document.querySelector('[data-memory-address="302"] strong')?.textContent;
+   const slider=document.querySelector('[data-testid="cpu-panel"] input[type="range"]');
+   const seek=n=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(slider,String(n));slider.dispatchEvent(new Event("input",{bubbles:true}));slider.dispatchEvent(new Event("change",{bubbles:true}));};
+   seek(16);await wait(()=>memory()==="0000");
+   document.querySelector('[data-testid="cpu-next"]').click();
+   await wait(()=>memory()==="0001"&&document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="AC to MEMORY");
+   document.querySelector('[data-testid="cpu-prev"]').click();
+   await wait(()=>memory()==="0000");
+   seek(2);await wait(()=>document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="MEMORY to IR");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }

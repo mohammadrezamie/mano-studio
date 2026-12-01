@@ -84,3 +84,22 @@ fn multi_instruction_microcycles_preserve_architectural_effects(){
  assert_eq!(count,21);assert_eq!(m.machine().ac,1);assert!(m.machine().e);
  assert_eq!(m.machine().memory[0x302],1);assert_eq!(m.machine().pc(),0x104);assert!(!m.machine().running);
 }
+
+#[test]
+fn actual_reads_include_unmodified_values_and_full_indirect_pointer(){
+ let mut c=machine(0x9123);c.ac=0;c.memory[0x123]=0xa234;c.memory[0x234]=0;
+ let mut m=MicroComputer::new(c);let t=instruction(&mut m);
+ assert_eq!(t.iter().map(|t|t.memory_read).collect::<Vec<_>>(),[None,Some((0x100,0x9123)),None,Some((0x123,0xa234)),Some((0x234,0)),None]);
+ assert_eq!(t[4].before.dr,t[4].after.dr);
+ assert_eq!(t[4].rtl(),"DR ← M[AR]");
+ assert_eq!(t[5].rtl(),"AC ← AC + DR, E ← Cout");
+ assert_eq!(t[5].after.sc,0);
+}
+#[test]
+fn direct_idle_and_store_do_not_invent_memory_reads(){
+ let mut c=machine(0x3123);c.ac=0xabcd;
+ let mut m=MicroComputer::new(c);let t=instruction(&mut m);
+ assert_eq!(t[3].rtl(),"—");assert_eq!(t[3].memory_read,None);
+ assert_eq!(t[4].rtl(),"M[AR] ← AC");assert_eq!(t[4].memory_read,None);
+ assert_eq!(t[4].memory_write,Some((0x123,0xabcd)));
+}
