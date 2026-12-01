@@ -6,14 +6,19 @@ import type {Kind} from "./model";
 export function GateGraphic({kind,selected}:{kind:Kind;selected:boolean}){
  const style=selected?"node selectedNode":"node";
  if(kind==="INPUT"||kind==="PROBE")return <rect className={style} width="100" height="56" rx="10" data-symbol={kind}/>;
- const body=kind==="AND"?"M 18 7 H 48 A 21 21 0 0 1 48 49 H 18 Z":kind==="NOT"?"M 18 7 L 74 28 L 18 49 Z":"M 18 7 Q 61 6 81 28 Q 61 50 18 49 Q 35 28 18 7 Z";
+ const inverted=["NAND","NOR","XNOR","NOT"].includes(kind);
+ const and=kind==="AND"||kind==="NAND";
+ const xor=kind==="XOR"||kind==="XNOR";
+ const tip=inverted?74:81;
+ const andTip=inverted?62:69;
+ const body=and?`M 18 7 H ${andTip-21} A 21 21 0 0 1 ${andTip-21} 49 H 18 Z`:kind==="NOT"?"M 18 7 L 74 28 L 18 49 Z":`M 18 7 Q 61 6 ${tip} 28 Q 61 50 18 49 Q 35 28 18 7 Z`;
  return <>
   <rect className="gateHitbox" width="100" height="56" fill="transparent" aria-hidden="true"/>
   <g className="gateGraphic" aria-hidden="true" data-symbol={kind}>
-   {kind==="NOT"?<path className="gateLead" d="M 0 28 H 18 M 86 28 H 100"/>:<path className="gateLead" d={kind==="AND"?"M 0 18.6667 H 18 M 0 37.3333 H 18 M 69 28 H 100":"M 0 18.6667 H 26 M 0 37.3333 H 26 M 81 28 H 100"}/>}
+   {kind==="NOT"?<path className="gateLead" d="M 0 28 H 18 M 86 28 H 100"/>:<path className="gateLead" d={and?`M 0 18.6667 H 18 M 0 37.3333 H 18 M ${andTip+(inverted?12:0)} 28 H 100`:`M 0 18.6667 H 26 M 0 37.3333 H 26 M ${tip+(inverted?12:0)} 28 H 100`}/>}
    <path className={style} d={body}/>
-   {kind==="XOR"&&<path className="gateDetail" data-symbol-detail="xor-curve" d="M 10 7 Q 27 28 10 49"/>}
-   {kind==="NOT"&&<circle className={style} data-symbol-detail="inversion" cx="80" cy="28" r="6"/>}
+   {xor&&<path className="gateDetail" data-symbol-detail="xor-curve" d="M 10 7 Q 27 28 10 49"/>}
+   {inverted&&<circle className={style} data-symbol-detail="inversion" cx={and?andTip+6:80} cy="28" r="6"/>}
   </g>
  </>;
 }
