@@ -2,21 +2,17 @@
 
 Mano Studio is a team-developed, independent computer architecture engineering and education project.
 
-## Student development team
+## Student project team
 
-Names as supplied by the project owner:
+- Seyed Mohammadreza Miremadi
+- Radin Zamiri
+- Aref Alipour
+- Hamidreza Sedaghi
 
-| English display name | Persian name (as supplied) |
-|---|---|
-| Seyed Mohammadreza Miremadi | سید محمدرضا میرعمادی |
-| Radin Zamiri | رادین ضمیری |
-| Aref Alipour | عارف علی‌پور |
-| Hamidreza Sedaghi | حمیدرضا صداقی |
+The English spellings of the last three names are provisional transliterations of the owner-supplied names; confirm before final publication. The canonical Persian spellings are maintained in the application's Persian locale. All four students must be credited in About and project team attribution, rather than representing the project as the work of one student.
 
 ## Academic guidance
 
-**دکتر سیاوش اسحقی** (Dr. Siavash Eshaghi), Assistant Professor and faculty member (استادیار و عضو هیئت علمی), Computer Architecture and Microcontroller course, Islamic Azad University — Science & Research Branch. The project thanks the instructor for defining the original RTL-to-assembly requirement and encouraging practical learning and broader curriculum coverage.
+Dr. Siavash Eshaghi, Assistant Professor and faculty member, Islamic Azad University — Science & Research Branch, Computer Architecture and Microcontroller course. The team thanks the instructor for defining the original RTL-to-assembly requirement and encouraging practical learning.
 
-The project's academic origins do not imply institutional affiliation, sponsorship or endorsement. Names are team credits, not a statement about GitHub account identity, individual commit authorship, roles, or legal copyright ownership. Preserve the existing MIT copyright notice; further ownership/license amendments require verified authorization. English display names are provisional romanizations of the supplied Persian names (the first member's spelling follows the existing copyright notice); confirm preferred Latin spellings before final publication. Do not infer account identities or profile links.
-
-The above names are the canonical attribution for the repository and future bilingual About/credits surfaces. Existing frozen review packages retain the credits in their tested source. Any new app credits must be verified in a new build.
+Independent student project; no institutional sponsorship or endorsement is implied. Team attribution is distinct from individual legal copyright ownership or commit authorship. Preserve existing MIT and dependency copyright notices; changes to legal ownership notices require verified ownership and authorization.
