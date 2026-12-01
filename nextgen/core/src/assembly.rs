@@ -55,3 +55,6 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
     if result.is_empty(){return Err(fault(1,"ASM_EMPTY","No instructions provided"));}
     Ok(result)
 }
+
+mod symbolic;
+pub use symbolic::{assemble_program,LocatedWord,Program};

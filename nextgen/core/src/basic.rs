@@ -24,7 +24,7 @@ impl Default for Computer{
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum StepError{Halted,InvalidPc,UnsupportedWord(u16),InterruptPending}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum LoadError{OutOfRange,Empty}
+pub enum LoadError{OutOfRange,Empty,Overlap,InvalidEntry}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct Executed{pub address:u16,pub word:u16,pub effective_address:Option<u16>}
 impl Computer{
@@ -36,6 +36,22 @@ impl Computer{
         let end=start.checked_add(words.len()).filter(|n|*n<=MEMORY_WORDS)
             .ok_or(LoadError::OutOfRange)?;
         self.memory[start..end].copy_from_slice(words);Ok(())
+    }
+    /// Validate every sparse word and entry before applying the program.
+    /// Memory outside the image and existing register values are preserved.
+    pub fn load_program(&mut self,program:&crate::assembly::Program)->Result<(),LoadError>{
+        if program.words.is_empty(){return Err(LoadError::Empty);}
+        let mut seen=[false;MEMORY_WORDS];
+        for w in &program.words{
+            let i=usize::from(w.address);
+            if i>=MEMORY_WORDS{return Err(LoadError::OutOfRange);}
+            if seen[i]{return Err(LoadError::Overlap);}
+            seen[i]=true;
+        }
+        let entry=usize::from(program.entry);
+        if entry>=MEMORY_WORDS||!seen[entry]{return Err(LoadError::InvalidEntry);}
+        for w in &program.words{self.memory[usize::from(w.address)]=w.word;}
+        self.pc=program.entry;Ok(())
     }
     pub fn pc(&self)->u16{self.pc}
     pub fn set_pc(&mut self,pc:u16)->Result<(),StepError>{
