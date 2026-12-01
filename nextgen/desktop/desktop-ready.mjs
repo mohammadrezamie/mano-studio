@@ -33,6 +33,7 @@ async function ready(){
    document.querySelector('[data-testid="truth-apply-0"]').click();
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
    stage=12;
+   stage=18;
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
@@ -223,6 +224,12 @@ async function ready(){
    if(roundtrip.assembly!=="LDA 300\nADD 301\nSTA 302\nHLT")throw Error("Reverse round trip mismatch");
    const reverseTimed=await invoke("translate_assembly",{source:"ADD 123 I",mode:"timed"});
    if(!reverseTimed.rtl.includes("D7' I T3: AR ← M[AR]")||!reverseTimed.rtl.includes("D1T5: AC ← AC + DR, E ← COUT, SC ← 0"))throw Error("Reverse timed output mismatch");
+   const addressed=await invoke("translate_assembly",{source:"ADD 123 I\nCLA",mode:"addressed"});
+   if(!addressed.rtl.startsWith("#@mano-word 9123\n"))throw Error("Address metadata missing");
+   const exact=await invoke("translate_rtl",{source:addressed.rtl,mode:"timed"});
+   if(exact.assembly!=="ADD I 123\nCLA")throw Error("Addressed round trip mismatch");
+   let conflict=false;try{await invoke("translate_rtl",{source:addressed.rtl.replace("9123","1123"),mode:"auto"});}catch(e){conflict=e?.code==="RTL_WORD_MISMATCH";}
+   if(!conflict)throw Error("Conflicting address metadata accepted");
    document.querySelector('[data-testid="reverse-transfer"]').click();
    await wait(()=>!!document.querySelector('[data-testid="reverse-transfer-confirm"]'));
    document.querySelector('[data-testid="reverse-transfer-confirm"]').click();
