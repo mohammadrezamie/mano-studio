@@ -36,7 +36,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  let spaces=rest.chars().take_while(|c|c.is_whitespace()).count();
  let rest=rest.trim_start();
  let Some(op)=rest.chars().next() else{return Ok(None);};
- if !matches!(op,'+'|'-'|'−'|'*'|'×'){return Ok(None);}
+ if !matches!(op,'+'|'-'|'−'|'*'|'×'|'/'|'÷'|'%'){return Ok(None);}
  let tail=&rest[op.len_utf8()..];
  let value_offset=offset+lead+2+spaces+1;
  // An unparenthesized operand must be a single literal, not a trailing
@@ -54,7 +54,29 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   valid&&depth==0
  }else{false};
  if !parenthesized&&(literal.is_empty()||!literal.chars().all(|c|c.is_ascii_alphanumeric())){
-  return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Use AC plus/minus/times one literal or a fully parenthesized constant expression"));
+  return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Use AC arithmetic with one literal or a fully parenthesized constant expression"));
+ }
+ if matches!(op,'/'|'÷'|'%'){
+  // Unsigned AC division and remainder. Never reinterpret negative divisors
+  // as unsigned bit patterns or route division through the scratch multiplier.
+  if scratch.is_some(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Scratch-backed division is not supported"));}
+  let divisor=expr::evaluate_signed(tail,line,value_offset)?;
+  if divisor==0{return Err(diag(line,value_offset+1,"RTL_DIV_ZERO","Division or remainder by zero"));}
+  if !(1..=65535).contains(&divisor)||!(divisor as u16).is_power_of_two(){return Err(diag(line,value_offset+1,"RTL_DIVISOR","Unsigned runtime division or remainder requires a positive power of two from 1 to 32768"));}
+  let k=(divisor as u16).trailing_zeros();
+  let mut seq=Vec::new();
+  if k==0{
+   if op=='%'{seq.push("CLA".into());}else{seq.extend(["CMA".into(),"CMA".into()]);}
+   return Ok(Some((seq,"MANO_SEQUENCE_UNSIGNED_PRESERVES_E")));
+  }
+  if op=='%'{
+   // Discard high bits by shifting low k bits up, then back down.
+   for _ in 0..16-k{seq.extend(["CLE".into(),"CIL".into()]);}
+   for _ in 0..16-k{seq.extend(["CLE".into(),"CIR".into()]);}
+   return Ok(Some((seq,"MANO_SEQUENCE_UNSIGNED_CLEARS_E")));
+  }
+  for _ in 0..k{seq.extend(["CLE".into(),"CIR".into()]);}
+  return Ok(Some((seq,"MANO_SEQUENCE_UNSIGNED_SHIFT_E")));
  }
  let value=expr::evaluate(tail,line,value_offset)?;
  let mut seq:Vec<String>=Vec::new();
