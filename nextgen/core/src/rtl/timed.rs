@@ -267,6 +267,7 @@ pub fn translate_untimed_with_symbols(source:&str,program:&crate::assembly::Prog
 }
 fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    super::reverse::reject_address_metadata(source)?;
     let rows=collect_untimed(source)?;
     if rows.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No untimed instructions provided"));}
     let rules=compiled_rules();

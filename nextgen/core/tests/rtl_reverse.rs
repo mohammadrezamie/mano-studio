@@ -99,3 +99,26 @@ fn reverse_preserves_source_order_across_nonmonotonic_origins(){
   assert_eq!(translate_auto(&result.rtl).unwrap().iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),["LDA 400","BUN 100","HLT"]);
  }
 }
+
+#[test]
+fn metadata_cannot_be_bypassed_by_explicit_modes_or_guided_lowering(){
+ use mano_core::{assembly::assemble_program,rtl::{translate_guided,translate_shorthand,translate_shorthand_with_symbols,translate_timed,translate_untimed,translate_untimed_with_symbols}};
+ let program=assemble_program("ORG 100\nA, HLT").unwrap();
+ for body in ["AC ← 0","AC ← 1","AC ← M[123]","T3: AC ← 0, SC ← 0"]{
+  let source=format!("\u{feff}# ordinary comment\r\n  #@mano-word 7001\r\n{body}");
+  for error in [
+   translate_shorthand(&source).unwrap_err(),
+   translate_untimed(&source).unwrap_err(),
+   translate_shorthand_with_symbols(&source,&program).unwrap_err(),
+   translate_untimed_with_symbols(&source,&program).unwrap_err(),
+  ]{assert_eq!((error.code,error.line),("RTL_WORD_MODE",2),"{body}");}
+  let strict=translate_auto(&source).unwrap_err();
+  assert_eq!(translate_guided(&source).unwrap_err(),strict,"{body}");
+ }
+ let valid=assembly_to_rtl("LDA 123\nHLT",ReverseMode::Addressed).unwrap();
+ let strict=translate_auto(&valid.rtl).unwrap();
+ assert_eq!(translate_guided(&valid.rtl).unwrap().lines,strict);
+ assert_eq!(translate_timed(&valid.rtl).unwrap().iter().map(|x|x.assembly()).collect::<Vec<_>>(),["LDA 123","HLT"]);
+ assert_eq!(translate_shorthand("# ordinary comment\nAC ← 0").unwrap()[0].assembly(),"CLA");
+ assert_eq!(translate_untimed("# ordinary comment\nAC ← 0").unwrap()[0].assembly,"CLA");
+}

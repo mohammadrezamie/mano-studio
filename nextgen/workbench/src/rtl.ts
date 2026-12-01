@@ -20,6 +20,7 @@ export function diagnostic(e:unknown):Diagnostic{
 }
 
 const persianMessages: Readonly<Record<string,string>> = Object.freeze({
+ RTL_WORD_MODE:"برای RTL دارای اعلان کلمه ماشین، حالت خودکار یا زمان‌دار را انتخاب کنید؛ اعلان نباید نادیده گرفته شود.",
  RTL_WORD_METADATA:"اعلام کلمه ماشین معتبر نیست؛ هر بلوک باید یک دستور کامل و چهار رقم هگزادسیمال داشته باشد.",
  RTL_WORD_MISMATCH:"کلمه ماشین اعلام‌شده با عملکرد ریزعملیات یا نوع آدرس‌دهی آن سازگار نیست.",
  ASM_LIMIT:"اندازه ورودی اسمبلی بیش از یک مِبی‌بایت است.",

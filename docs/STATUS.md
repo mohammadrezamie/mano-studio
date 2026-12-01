@@ -1,3 +1,7 @@
+## Addressed RTL integrity and stacked CI — 2026-12-01
+
+Close an addressed-RTL integrity hole: compact/untimed APIs (including symbol-aware variants) must reject explicit machine-word metadata rather than stripping it as a comment; guided mode may return validated standard results but must never lower a body after a failed metadata check. Add cross-mode regression with BOM, CRLF, precise lines, conflicting words and valid addressed input; localize the new diagnostic. Remove narrow pull-request base filters from the three Gen 2 path-filtered core/browser/desktop workflows so stacked PRs receive applicable verification; push branch limits and read-only workflow permissions remain unchanged. No new test pass or Windows package claimed.
+
 ## Physical export acceptance gate — 2026-12-01
 
 Add a real installed WebView disk-export smoke gate for both ASM and RTL, using Tauri 2.13 on_download and a unique temporary directory. Verify literal expected bytes and filenames, with no arbitrary path IPC and no production filesystem permission expansion. The existing guided Blob interception remains a separate check. Smoke uses programmatic export clicks; interactive native save-dialog/cancel/overwrite acceptance is still open. Fresh Windows packaging required; no passing result claimed. Reference: https://docs.rs/tauri/2.13.0/tauri/webview/struct.WebviewWindowBuilder.html and https://docs.rs/tauri/2.13.0/tauri/webview/enum.DownloadEvent.html.
