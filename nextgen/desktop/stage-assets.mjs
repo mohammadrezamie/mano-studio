@@ -1,6 +1,7 @@
 import {mkdir,copyFile,readFile,writeFile,rm,cp,readdir} from "node:fs/promises";
 import {resolve,dirname,join} from "node:path";
 import {fileURLToPath} from "node:url";
+import {writeInstallerArt} from "./installer-art.mjs";
 const root=dirname(fileURLToPath(import.meta.url)),dist=resolve(root,"dist"),workbench=resolve(root,"../workbench");
 const built=resolve(workbench,"dist");
 await readFile(resolve(built,"index.html"),"utf8"); // fail closed: do not fall back to the old prototype
@@ -41,3 +42,6 @@ const dib=Buffer.alloc(bytes);dib.writeUInt32LE(40,0);dib.writeInt32LE(w,4);dib.
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=40+(y*w+x)*4;let mark=(x>=6&&x<=9||x>=22&&x<=25||Math.abs(x-15.5)+Math.abs(y-18)<4)&&y>=7&&y<=24;dib[i]=mark?216:60;dib[i+1]=mark?230:40;dib[i+2]=mark?120:24;dib[i+3]=255;}
 const hdr=Buffer.alloc(22);hdr.writeUInt16LE(1,2);hdr.writeUInt16LE(1,4);hdr[6]=w;hdr[7]=h;hdr.writeUInt16LE(1,10);hdr.writeUInt16LE(32,12);hdr.writeUInt32LE(bytes,14);hdr.writeUInt32LE(22,18);
 await mkdir(resolve(root,"src-tauri/icons"),{recursive:true});await writeFile(resolve(root,"src-tauri/icons/icon.ico"),Buffer.concat([hdr,dib]));
+
+// Generate original installer art during the existing offline staging step.
+await writeInstallerArt(resolve(root,"src-tauri/icons"));

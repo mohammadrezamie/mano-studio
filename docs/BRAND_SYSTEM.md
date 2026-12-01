@@ -1,3 +1,7 @@
+# Owner rejects Phase Aperture preview — 2026-12-01
+
+The owner explicitly rejected the provisional Phase Aperture logo. Do not treat it as approved or derive a final Windows/file-association/installer icon from it. Existing UI assets are temporary placeholders pending a new original, non-letter, recognizable icon design; retain history. Seek a distinct silhouette, strong small-size recognition, controlled color and depth, no generic chip or recycled aperture. Separate logo choice from installation functionality. Installer visual foundations may proceed without a final symbol: original restrained artwork, native NSIS layout, and clear accessible text. New brand approval and visual evidence required.
+
 # Gen 2 brand preview and owner extension correction
 
 The owner corrected the native project extension to `.mano` (name.mano). Do not advertise `.datmano` as the current format. Preserve transitional import compatibility. Gen2 reuses the established original non-letter Phase Aperture geometry as a provisional identity in `nextgen/workbench/src/brand.svg`. The SVG is shared across header, splash, onboarding and About. Do not equate this with final logo approval. Next derive multi-size Windows ICO, file association, installer and README artwork from the same approved source; validate 16px legibility and light/dark/reduced-motion variants. No third-party logo or Apple logo assets.

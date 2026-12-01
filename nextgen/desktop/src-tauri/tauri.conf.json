@@ -37,7 +37,10 @@
         "silent": true
       },
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "headerImage": "icons/header.bmp",
+        "sidebarImage": "icons/sidebar.bmp",
+        "startMenuFolder": "Mano Studio"
       }
     },
     "resources": {
