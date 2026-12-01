@@ -318,6 +318,23 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.setViewportSize({width:720,height:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   await page.screenshot({path:"visual-evidence/workbench-sequential-fa.png"});
+  await page.getByTestId("seq-register-tab").click();
+  assert.equal(await page.getByTestId("reg-run").isDisabled(),true);
+  assert.equal(await page.locator("[data-reg-row]").count(),6);
+  await page.getByTestId("reg-width").selectOption("3");
+  assert.match(await page.getByRole("alert").filter({hasText:"مقادیر اولیه"}).textContent(),/7/);
+  await page.getByTestId("reg-initial").fill("5");
+  await page.getByTestId("reg-kind").selectOption("RIGHT");
+  await page.getByTestId("reg-serial-0").click();
+  await page.getByTestId("reg-add").click();
+  assert.equal(await page.locator("[data-reg-row]").count(),7);
+  await page.getByRole("button",{name:"فلیپ‌فلاپ",exact:true}).click();
+  await page.getByTestId("seq-register-tab").click();
+  assert.equal(await page.getByTestId("reg-initial").inputValue(),"5");
+  assert.equal(await page.getByTestId("reg-kind").inputValue(),"RIGHT");
+  assert.equal(await page.locator("[data-reg-row]").count(),7);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.screenshot({path:"visual-evidence/workbench-register-fa.png"});
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });
