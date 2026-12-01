@@ -65,13 +65,13 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
             "("|"["=>{
                 let memory=tokens[i].text=="("&&i>0&&tokens[i-1].text=="M";
                 let opening=tokens[i].text.clone();
-                stack.push((opening,memory));
-                if memory{tokens[i].text="[".into();}
+                stack.push((i,opening,memory));
             }
             ")"|"]"=>{
                 let closing=tokens[i].text.clone();
-                if let Some((opening,memory))=stack.pop(){
-                    if memory&&closing==")"&&opening=="("{tokens[i].text="]".into();}
+                if let Some((index,opening,memory))=stack.pop(){
+                    if !matches!((opening.as_str(),closing.as_str()),("(",")")|("[","]")){stack.clear();}
+                    else if memory{tokens[index].text="[".into();tokens[i].text="]".into();}
                 }
             }
             _=>{}
