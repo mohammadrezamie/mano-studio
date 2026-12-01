@@ -15,3 +15,7 @@ Run: `cargo test --locked` from this folder.
 ## Automatic dialect and untimed execution recognition
 
 `translate_auto` detects a labelled timed document without silently retrying failed timed input. Otherwise it recognizes existing shorthand plus complete untimed execution steps using the same semantic transfer sets, with optional canonical fetch/decode and explicitly indicated indirect access. A physical line is one parallel group. Final SC reset may be omitted in untimed execution; ADD carry-out and other data operations may not. Repeated same-time instructions now separate at completed SC reset; a split timed parallel step must place SC reset last. Tests include all 32 literal forms with and without T labels and SC resets, Unicode/ASCII and malformed/incomplete traces. Mixed labelled/unlabelled input, arbitrary microcode, ambiguous timing and broader aliases still fail closed. Native UI integration is a separate step.
+
+## Explicit indirect execution fragments
+
+Timed memory-reference fragments may begin with `D7'I T3: AR ← M[AR]` or `T3: IF I = 1 THEN AR ← M[AR]` without a preceding fetch; the explicit pointer control determines indirect addressing. All seven memory instructions have independent expected `I X` outputs. An unqualified unconditional pointer without fetch, invalid time/control, register-reference or I/O after a pointer, incomplete execution and extra transfers still fail closed. No inferred literal address, mixed-timing or Python parity claim. Fresh CI required.
