@@ -1,5 +1,5 @@
 // Original bounded, ideal binary combinational model. No clock or electrical claim.
-export const types = Object.freeze({INPUT:0, AND:2, OR:2, XOR:2, NOT:1, PROBE:1});
+export const types = Object.freeze({INPUT:0, AND:2, OR:2, XOR:2, NAND:2, NOR:2, XNOR:2, NOT:1, PROBE:1});
 export function simulate(nodes, wires) {
   const byId = new Map();
   for (const n of nodes) {
@@ -27,6 +27,9 @@ export function simulate(nodes, wires) {
       if(n.type==="AND") result=v[0]&v[1];
       if(n.type==="OR") result=v[0]|v[1];
       if(n.type==="XOR") result=v[0]^v[1];
+      if(n.type==="NAND") result=1-(v[0]&v[1]);
+      if(n.type==="NOR") result=1-(v[0]|v[1]);
+      if(n.type==="XNOR") result=1-(v[0]^v[1]);
       if(n.type==="NOT") result=1-v[0];
       if(n.type==="PROBE") result=v[0];
     }
