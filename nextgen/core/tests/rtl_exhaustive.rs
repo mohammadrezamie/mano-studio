@@ -129,3 +129,40 @@ fn semantic_mutation_changes_meaning_or_rejects_not_guesses(){
     }
     assert_eq!((accepted,rejected),(32,192));
 }
+
+#[test]
+fn seeded_malformed_lexical_inputs_2048_cases(){
+    // Reproducible, not a coverage-guided fuzzer. Insert a definitely invalid
+    // token at varied locations in a valid single-line memory instruction.
+    let mut seed=0x6A09E667u32;
+    let mut seen=std::collections::BTreeSet::new();
+    for i in 0..2048u16{
+        seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+        let hex=format!("{i:03X}");
+        let mut raw=numeric_forms(&hex,i%2==1)[(seed as usize)%7].1.clone();
+        let indices=raw.char_indices().map(|(pos,_)|pos).chain(std::iter::once(raw.len())).collect::<Vec<_>>();
+        let position=indices[(seed.rotate_left(7) as usize)%indices.len()];
+        raw.insert(position,match i%4{0=>'?',1=>'💥',2=>';',_=>'\0'});
+        assert!(seen.insert(raw.clone()));
+        let error=translate_auto(&raw).expect_err("lexical corruption must fail closed");
+        assert_eq!(error.code,"RTL_SYNTAX","case {i}: {error:?}");
+        assert_eq!(error.line,1);
+        assert_eq!(error.column,raw[..position].chars().count()+1,"case {i}");
+    }
+    assert_eq!(seen.len(),2048);
+}
+
+#[test]
+fn shared_templates_are_thread_safe(){
+    std::thread::scope(|scope|{
+        for worker in 0..8u16{
+            scope.spawn(move||{
+                for i in 0..64u16{
+                    let a=worker*64+i;
+                    let raw=format!("AC ← M[{a:03X}]");
+                    assert_eq!(translate_auto(&raw).unwrap()[0].assembly,format!("LDA {a:03X}"));
+                }
+            });
+        }
+    });
+}
