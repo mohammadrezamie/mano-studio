@@ -1,6 +1,6 @@
 import {native} from "./model";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
-export type ReverseMode="compact"|"timed"|"execution"|"untimed";
+export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed";
 export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
@@ -20,6 +20,8 @@ export function diagnostic(e:unknown):Diagnostic{
 }
 
 const persianMessages: Readonly<Record<string,string>> = Object.freeze({
+ RTL_WORD_METADATA:"اعلام کلمه ماشین معتبر نیست؛ هر بلوک باید یک دستور کامل و چهار رقم هگزادسیمال داشته باشد.",
+ RTL_WORD_MISMATCH:"کلمه ماشین اعلام‌شده با عملکرد ریزعملیات یا نوع آدرس‌دهی آن سازگار نیست.",
  ASM_LIMIT:"اندازه ورودی اسمبلی بیش از یک مِبی‌بایت است.",
  ASM_RTL_LIMIT:"خروجی RTL از سقف یک مِبی‌بایت بیشتر است؛ برنامه را تقسیم کنید.",
  ASM_EMPTY:"هیچ دستور اجرایی برای تبدیل پیدا نشد.",
