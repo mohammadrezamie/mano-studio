@@ -33,3 +33,7 @@ Original functional AND (D shape), OR (curved), XOR (additional input curve), NO
 ## Complemented gate family
 
 NAND, NOR and XNOR use two functional inputs and one output; XNOR is two-input equivalence, not an unspecified multi-input function. Original distinctive symbols add inversion bubbles and XNOR's extra input curve. Rust and browser implement the same conservative unknown policy (any missing input gives unknown); independent literal truth tables verify all 12 binary cases, plus native missing/pin tests, interactive browser construction and installed native IPC checks. No external dependency or copied graphics. Fresh CI and previous stacked checks required; no physical electrical or standards-certification claim.
+
+## Live net inspection
+
+The inspector lists actual driver identity and 0/1/? for each functional input and output. A missing driver is explicitly labeled unconnected; an unknown driven net remains distinct. Each incident wire has a separate trace and disconnect action. Trace highlights every branch with the same source ID and dims other nets, independent of logic level and color, with a clear action. Unknown wires are dashed. No changes to simulation, connectivity or the pinned LogicFlow route helper. Browser assertions cover actual two-branch fanout, live values and missing drivers. Junction/overlap detection and obstacle-aware routing remain separate work; visual native acceptance remains open.

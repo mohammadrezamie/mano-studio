@@ -25,6 +25,15 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
   await page.locator('[data-node="A"] rect').click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
+  await page.locator('[data-node="X"]').focus();
+  await page.waitForFunction(()=>document.querySelector('[data-inspect-pin="0"]')?.dataset.signal==="1"&&document.querySelector('[data-inspect-pin="1"]')?.dataset.signal==="0");
+  assert.equal(await page.locator("[data-inspect-output]").getAttribute("data-signal"),"1");
+  await page.getByRole("button",{name:"Trace net A",exact:true}).click();
+  assert.equal(await page.locator('.tracedWire[data-wire-source="A"]').count(),2);
+  assert.equal(await page.locator(".dimmedWire").count(),4);
+  assert.equal(await page.locator('.tracedWire[data-signal="1"]').count(),2);
+  await page.getByTestId("clear-net-trace").click();
+  assert.equal(await page.locator(".tracedWire,.dimmedWire").count(),0);
   const path=page.locator(".wire").first(),before=await path.getAttribute("d");
   const box=await page.locator('[data-node="X"] rect').boundingBox();
   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+40,box.y+box.height/2+40,{steps:8});await page.mouse.up();
@@ -46,6 +55,8 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await probe.focus();
   await page.getByRole("button",{name:/^Disconnect /}).click();
   await page.waitForFunction(()=>document.querySelectorAll(".wire").length===0);
+  await page.waitForFunction(()=>document.querySelector("[data-inspect-pin]")?.dataset.signal==="?");
+  assert.match(await page.locator("[data-inspect-pin]").textContent(),/Unconnected/);
   const outputPin=page.locator("[data-out]"),inputPin=page.locator("[data-in]");
   await outputPin.focus();await page.keyboard.press("Enter");
   assert.equal(await outputPin.getAttribute("aria-pressed"),"true");
