@@ -46,7 +46,7 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
         }else{
             i+=1;
             match c{
-                '←'|'⟵'=>"←".into(),'∧'|'&'=>"&".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
+                '←'|'⟵'|'⇐'|'⟸'|'≔'=>"←".into(),'∧'|'&'=>"&".into(),'−'|'–'=>"-".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
                 '='|'+'|'-'|'('|')'|'['|']'|':'|','=>c.to_string(),
                 '@' if template=>"@".into(),
                 _=>return Err(diag(number,col,"RTL_SYNTAX","Unrecognized token in instruction-level RTL")),
@@ -101,6 +101,28 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
             }
         }
         out.push(tokens[i].clone());i+=1;
+    }
+    // Remove exactly one balanced outer pair around an IF condition.
+    // Keep source columns and do not rewrite arithmetic or nested expressions.
+    let mut i=0;
+    while i+1<out.len(){
+        if out[i].text=="IF"&&out[i+1].text=="("{
+            let mut depth=0usize;let mut close=None;
+            for (j,t) in out.iter().enumerate().skip(i+1){
+                match t.text.as_str(){
+                    "("=>depth+=1,
+                    ")"=>{depth-=1;if depth==0{close=Some(j);break;}},
+                    ","=>break,
+                    _=>{}
+                }
+            }
+            if let Some(j)=close{
+                if j>i+2&&out.get(j+1).is_some_and(|t|t.text=="THEN"){
+                    out.remove(j);out.remove(i+1);
+                }
+            }
+        }
+        i+=1;
     }
     out
 }

@@ -56,4 +56,10 @@ Integration update: reconciled guided bitwise branch against merged #253 (f0e021
 Update Center first engineering slice: pure Rust strict version/channel/generation/platform/tag/official-asset preflight and independent rejection tests; documented native Tauri signed update architecture and legacy migration gates. No network client, UI, signing credentials or installer yet. Prior Python releases remain private drafts. Fresh CI required.
 
 
+P0 RTL formatting stress: added independent literal long-program fixtures, 384 styles × 512 compact instructions through both shorthand/auto, 96 styles × 320 timed/untimed instructions through three entry points; negative 700-line prefixes and input limit. Fixed balanced IF wrapper normalization and same-time reset-first fragments without relaxing decoder integrity. Actual Rust execution pending CI; counts are planned assertions, not passed results. No public release claim.
+
+
+Stress evidence at 613a32e: Rust job 46722079868 ran all four new stress tests successfully (54.67 s, 485,376 expected instruction outputs), but the full suite failed because rtl_untimed.rs classified the now supported same-clock reset-first CLA as invalid. The regression is reclassified explicitly under the new simultaneous-transfer contract; reset-only and cross-clock incomplete transfers remain invalid, consecutive complete instructions remain separate. Fresh exact-head suite required; no release claim.
+
+
 Independent addressed RTL integrity fix: extract the six exact source/test/localization blobs from #256 onto current develop; all six original pre-change blobs were verified identical to current develop. Prevent metadata stripping in compact/untimed (including symbolic variants) and guided fallback after a failed explicit word validation. No dependency on failing physical-download smoke, no workflow permission/filter changes. Fresh CI required; supersedes #256 only after verified integration.
