@@ -348,3 +348,24 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
         translate_timed(source).map(|items|items.into_iter().map(|i|AssemblyLine{line:i.line,assembly:i.assembly()}).collect())
     }else{translate_untimed_impl(source,symbols)}
 }
+
+
+// Shared canonical instruction definitions, not another opcode table.
+pub(super) fn canonical_microsteps(name:&str,indirect:bool,fetch:bool,timed:bool)->Option<Vec<String>>{
+    let pattern=MEMORY.iter().chain(REG_IO).find(|p|p.name==name)?;
+    if indirect&&!matches!(pattern.control,Control::Memory(_)){return None;}
+    let mut rows=Vec::new();
+    let mut emit=|prefix:&str,body:&str|rows.push(if timed{format!("{prefix}: {body}")}else{body.to_owned()});
+    if fetch{
+        emit("T0","AR ← PC");
+        emit("T1","IR ← M[AR], PC ← PC + 1");
+        emit("T2","D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)");
+    }
+    if indirect{
+        if timed{emit("D7' I T3","AR ← M[AR]");}
+        else{emit("","IF I = 1 THEN AR ← M[AR]");}
+    }
+    let control=match pattern.control{Control::Memory(d)=>format!("D{d}"),Control::Register=>"D7 I' ".into(),Control::Io=>"D7 I ".into(),_=>return None};
+    for (time,body) in pattern.steps{emit(&format!("{control}T{time}"),body);}
+    Some(rows)
+}
