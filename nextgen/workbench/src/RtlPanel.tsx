@@ -21,7 +21,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [pendingExample,setPendingExample]=useState<RtlExample|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
- function invalidate(){revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
+ function invalidate(){setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
  function edit(text:string){invalidate();setSource(text);}
  function changeMode(value:Mode){invalidate();setMode(value);}
  function loadExample(example:RtlExample){if(source.trim()&&source!==example.source){setPendingExample(example);return;}applyExample(example);}
