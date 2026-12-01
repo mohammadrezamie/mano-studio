@@ -47,3 +47,8 @@ Update STATUS.md and this plan after substantive changes; record exact tested re
 ## Academy and workspace design refresh
 
 Home is the default route, with searchable bilingual links to all five existing workspaces, clear browser/native scope, and responsive light/dark tokens across the application. New original introductory text for all thirteen third-edition chapter topics and an app-use guide augment existing practice and experiments. Planned simulators are explicitly labeled, not represented as working. Browser evidence covers dashboard search and chapter expansion; installed smoke enters the circuit lab from Home. This is a first UX/education increment, not a complete course, not new simulator engines, and not a public release. Fresh exact-head CI and visual acceptance required.
+
+
+## First engine-backed interactive lesson increment
+
+The half-adder lesson uses the existing evaluate/initial/makeTruthTable APIs (native Rust IPC in desktop, established browser model in preview), shared gate symbols, prediction-before-reveal, live computed signals, worked example, generated truth table, three independent assessment questions with explanation, retake and persisted best score. Browser regression checks the real interaction and score. This is one lesson increment, not a complete chapter or examination system. Native visual/installed acceptance and reconciliation with current integration head remain required.
