@@ -1,6 +1,6 @@
 //! Canonical assembly-to-RTL rendering. Source order is not execution order;
 //! ORG/DEC/HEX/END are program metadata, never executable microoperations.
-use crate::assembly::{assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
+use crate::assembly::{assembly_body,assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
 use super::{canonical_compact,diag,timed::canonical_microsteps,Diagnostic};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ReverseMode{Compact,Timed,Execution,Untimed,Addressed}
@@ -16,9 +16,8 @@ pub struct ReverseTranslation{
  pub rtl:String,pub blocks:Vec<ReverseBlock>,pub data_words:usize,pub symbolic:bool,
 }
 fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,1,e.code,e.message)}
-fn body(raw:&str)->&str{raw.split(['#','/',';']).next().unwrap_or("").trim()}
 fn opcode(raw:&str)->String{
- let clean=body(raw);
+ let clean=assembly_body(raw);
  let text=clean.split_once([',',':']).map_or(clean,|(_,v)|v.trim());
  text.split_whitespace().next().unwrap_or("").to_ascii_uppercase()
 }
@@ -30,7 +29,7 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  if source.len()>1_048_576{return Err(diag(1,1,"ASM_LIMIT","Assembly input exceeds one MiB"));}
  let source=source.strip_prefix('\u{feff}').unwrap_or(source);
  let symbolic=source.lines().any(|raw|{
-  let c=body(raw);c.contains([',',':'])||matches!(opcode(raw).as_str(),"ORG"|"DEC"|"HEX"|"END")
+  let c=assembly_body(raw);c.contains([',',':'])||matches!(opcode(raw).as_str(),"ORG"|"DEC"|"HEX"|"END")
  });
  let mut data_words=0;
  let input=if symbolic{
@@ -41,8 +40,7 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
    else{Some((w.line,Some(w.address),w.word))}
   }).collect::<Vec<_>>()
  }else{
-  let clean=source.lines().map(body).collect::<Vec<_>>().join("\n");
-  encode_listing(&clean).map_err(asm_error)?.into_iter().map(|w|(w.line,None,w.word)).collect()
+  encode_listing(source).map_err(asm_error)?.into_iter().map(|w|(w.line,None,w.word)).collect()
  };
  let mut blocks=Vec::new();let mut rtl=String::new();
  for (line,address,word) in input{

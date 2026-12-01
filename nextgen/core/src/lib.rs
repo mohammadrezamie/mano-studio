@@ -5,6 +5,7 @@ pub mod assembly;
 pub mod truth;
 pub mod sequential;
 pub mod composition;
+pub mod updates;
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MAX_NODES: usize = 10_000;

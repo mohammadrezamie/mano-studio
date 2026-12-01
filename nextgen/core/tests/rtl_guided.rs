@@ -245,3 +245,57 @@ fn unsigned_division_explicit_bounds_and_notation(){
  let result=translate_guided("AC ← AC ÷ (0x10 / 2)").unwrap();
  assert_eq!(execute(&result.lines,65535,1),(8191,1));
 }
+
+#[test]
+fn guided_bitwise_masks_preserve_e_and_use_no_memory(){
+ for (symbol,ascii) in [("∧","&"),("∨","|"),("⊕","^")]{
+  for mask in [0u16,1,0x8000,0xaaaa,0x5555,0xffff,0x1234,0xf00f]{
+   let source=format!("AC ← AC {symbol} 0x{mask:04X}");
+   let r=translate_guided(&source).unwrap();
+   let ascii_r=translate_guided(&format!("ac := ac {ascii} 0x{mask:04X}")).unwrap();
+   assert_eq!(r,ascii_r);
+   assert_eq!(r.guidance,Some("MANO_SEQUENCE_BITWISE_PRESERVES_E"));
+   assert!(r.lines.len()<=49);
+   assert!(r.lines.iter().all(|l|l.line==1&&matches!(l.assembly.as_str(),"CIR"|"CLE"|"CME")));
+   assert!(translate_auto(&source).is_err());
+   for ac in 0..=u16::MAX{
+    for initial_e in [0,1]{
+     let expected=match ascii{"&"=>ac&mask,"|"=>ac|mask,_=>ac^mask};
+     assert_eq!(execute(&r.lines,ac,initial_e),(expected,initial_e),"{source}: {ac}, {initial_e}");
+    }
+   }
+   // Cross-check actual encoding and CPU at independently selected inputs.
+   use mano_core::{assembly::encode_listing,basic::Computer};
+   let asm=r.lines.iter().map(|l|l.assembly.as_str()).collect::<Vec<_>>().join("\n");
+   let words=encode_listing(&asm).unwrap().iter().map(|w|w.word).collect::<Vec<_>>();
+   for ac in [0u16,1,0x8000,0xffff,0xa55a]{
+    for e in [false,true]{
+     let mut cpu=Computer::default();cpu.ac=ac;cpu.e=e;
+     cpu.load_words(0x100,&words).unwrap();cpu.set_pc(0x100).unwrap();
+     for _ in &words{cpu.step().unwrap();}
+     let expected=match ascii{"&"=>ac&mask,"|"=>ac|mask,_=>ac^mask};
+     assert_eq!((cpu.ac,cpu.e),(expected,e));
+    }
+   }
+  }
+ }
+}
+#[test]
+fn all_mask_values_and_invalid_bitwise_forms(){
+ for mask in 0..=u16::MAX{
+  for op in ["&","|","^"]{
+   let r=translate_guided(&format!("AC ← AC {op} 0x{mask:04X}")).unwrap();
+   for (ac,e) in [(0u16,0),(0xffff,1),(0xa55a,1),(0x5aa5,0)]{
+    let expected=match op{"&"=>ac&mask,"|"=>ac|mask,_=>ac^mask};
+    assert_eq!(execute(&r.lines,ac,e),(expected,e));
+   }
+  }
+ }
+ let r=translate_guided("AC ← AC ⊕ (0x10 + 3)").unwrap();
+ assert_eq!(execute(&r.lines,0x1234,1),(0x1234^19,1));
+ for (source,code) in [
+  ("AC ← AC & 65536","RTL_VALUE_RANGE"),
+  ("AC ← AC | 2 + 3","RTL_RUNTIME_FORM"),
+  ("AC ← AC ^ 3 USING M[300]","RTL_RUNTIME_FORM"),
+ ]{assert_eq!(translate_guided(source).unwrap_err().code,code, "{source}");}
+}

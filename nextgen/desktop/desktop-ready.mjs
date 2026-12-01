@@ -130,6 +130,13 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_DIV_ZERO"));
    if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Invalid expression emitted assembly");
+   setSource("AC ← AC ⊕ 0x0001");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_BITWISE_PRESERVES_E"));
+   const bitwiseOutput=document.querySelector('[data-testid="rtl-output"]').value;
+   if(bitwiseOutput!==["CIR","CME",...Array(16).fill("CIR")].join("\n"))throw Error("Native bitwise sequence differs from literal expected");
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled||document.querySelector('[data-testid="rtl-export-guided"]').disabled)throw Error("Bitwise export classification mismatch");
    setSource("AC ← AC - 2");
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();

@@ -19,6 +19,10 @@ pub(crate) const FIXED:[(&str,u16);18]=[
     ("INP",0xf800),("OUT",0xf400),("SKI",0xf200),("SKO",0xf100),
     ("ION",0xf080),("IOF",0xf040),
 ];
+/// Shared comment grammar for numeric assembly, symbolic assembly and reverse RTL.
+pub(crate) fn assembly_body(raw:&str)->&str{
+    raw.split(['#','/',';']).next().unwrap_or("").trim()
+}
 /// Accept numeric hexadecimal operands (optional 0x prefix) and either
 /// Mano Studio prefix I or textbook postfix I. X is an unresolved RTL
 /// operand, never address zero. No partial words escape on failure.
@@ -27,7 +31,7 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
     let mut result=Vec::new();
     for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
         let line=i+1;
-        let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+        let clean=assembly_body(raw);
         let text=clean.to_ascii_uppercase();
         let tokens=text.split_whitespace().collect::<Vec<_>>();
         let Some(mnemonic)=tokens.first().copied() else{continue;};

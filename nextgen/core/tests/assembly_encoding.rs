@@ -82,3 +82,26 @@ fn loader_rejects_overflow_without_mutation(){
     c.load_words(4095,&[0x7001]).unwrap();assert_eq!(c.memory[4095],0x7001);
     assert_eq!(c.pc(),0);
 }
+
+#[test]
+fn comment_grammar_is_shared_across_numeric_symbolic_and_reverse(){
+    use mano_core::{assembly::assemble_program,rtl::{assembly_to_rtl,ReverseMode}};
+    for delimiter in ["/","//",";","#"] {
+        let source=format!("\u{feff}{delimiter} comment: ORG 999\r\n\r\n lda 0xabc {delimiter} annotation, DEC 3\r\n CLA{delimiter} no space\r\n HLT");
+        let expected=[(3,0x2abc),(4,0x7800),(5,0x7001)];
+        let numeric=encode_listing(&source).unwrap();
+        assert_eq!(numeric.iter().map(|w|(w.line,w.word)).collect::<Vec<_>>(),expected);
+        let symbolic=assemble_program(&source).unwrap();
+        assert_eq!(symbolic.words.iter().map(|w|(w.line,w.word)).collect::<Vec<_>>(),expected);
+        let reverse=assembly_to_rtl(&source,ReverseMode::Compact).unwrap();
+        assert!(!reverse.symbolic);
+        assert_eq!(reverse.blocks.iter().map(|w|(w.line,w.word)).collect::<Vec<_>>(),expected);
+        let broken=format!("{delimiter} comment\nCLA\nADD X {delimiter} unresolved\nHLT");
+        let e=encode_listing(&broken).unwrap_err();
+        assert_eq!((e.code,e.line),("ASM_UNRESOLVED",3));
+        let e=assemble_program(&broken).unwrap_err();
+        assert_eq!((e.code,e.line),("ASM_UNRESOLVED",3));
+        let e=assembly_to_rtl(&broken,ReverseMode::Compact).unwrap_err();
+        assert_eq!((e.code,e.line),("ASM_UNRESOLVED",3));
+    }
+}

@@ -87,3 +87,15 @@ fn word_annotations_are_explicit_and_never_override_rtl(){
  let plain=assembly_to_rtl("ADD 123 I",ReverseMode::Timed).unwrap();
  assert_eq!(translate_auto(&plain.rtl).unwrap()[0].assembly,"ADD I X");
 }
+
+#[test]
+fn reverse_preserves_source_order_across_nonmonotonic_origins(){
+ let source="ORG 300\nFIRST, LDA VALUE / read\nBUN NEXT ; jump\nORG 100\nNEXT: HLT # stop\nORG 400\nVALUE, HEX 7800 // data, not CLA\nEND";
+ for mode in [ReverseMode::Compact,ReverseMode::Addressed]{
+  let result=assembly_to_rtl(source,mode).unwrap();
+  assert!(result.symbolic);
+  assert_eq!(result.data_words,1);
+  assert_eq!(result.blocks.iter().map(|b|(b.line,b.address,b.word)).collect::<Vec<_>>(),[(2,Some(0x300),0x2400),(3,Some(0x301),0x4100),(5,Some(0x100),0x7001)]);
+  assert_eq!(translate_auto(&result.rtl).unwrap().iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),["LDA 400","BUN 100","HLT"]);
+ }
+}

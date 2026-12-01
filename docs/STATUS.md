@@ -1,3 +1,7 @@
+## Gen 2 assembly grammar consistency — 2026-12-01
+
+Unify the comment grammar for the numeric encoder, symbolic assembler and reverse converter: #, /, // and ; are comments in assembly (not RTL operators). Reverse numeric conversion now uses the same encoder directly without a second preprocessing pass. Add independent literal cross-path checks for BOM/CRLF, comments containing fake directives, unresolved operands and source-line diagnostics, plus nonmonotonic ORG/source-order and data omission checks. No change to instruction opcodes or RTL syntax; fresh CI required. Stacked on #253 without changing its in-flight tested head.
+
 ## Gen 2 bidirectional draft safety — 2026-12-01
 
 Both conversion directions now request confirmation before replacing a nonempty differing draft with the toolbar example. Forward conversion and export are blocked during replacement prompts; reverse transfer invalidates competing pending operations. Browser and native smoke regressions cover cancel/confirm; fresh CI is required. Native physical disk save remains unverified.
@@ -548,3 +552,11 @@ The decoder-qualified Mano RTL engine repair has been merged to Main, Stable and
 The acceptance matrix covers all seven memory-reference instructions, twelve register-reference instructions and six I/O instructions; direct/indirect addressing; D0-D7 decoder qualifiers; D7 I' / D7 I / D7' I control groups; fetch/decode; exact timing and SC termination; and strict rejection of incomplete or ambiguous RTL.
 
 The classroom source is the independent standard-library-only `rtl_translator.py`, now annotated in Persian, with `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` as the companion presentation guide. Public releases remain gated on physical Windows acceptance, signing and dependency redistribution/notice review. Current Windows x64 CI artifacts are development candidates only.
+
+
+## Guided bitwise constant masks — 2026-12-01
+
+Independent Gen 2 branch: extend explicit guided conversion with constant bitwise masks (&/∧, |/∨, ^/⊕). Original lowering performs one full 17-bit E:AC right-rotation cycle with per-bit edits using only CIR, CLE and CME, preserving initial E and all memory, at most 49 instructions. No claim of timing/PC/SC/interrupt equivalence. Preserve strict mode, reject scratch and malformed expressions, and show bilingual effects in UI and annotated export. Independent local Python vector model passed 3,145,728 state/mask/operator checks (not a Rust execution). Rust regression adds exhaustive input values for eight masks, every mask with four boundary states, and selected actual machine-word execution. Fresh CI and integration with #253–#256 required; no release claim.
+
+
+Integration update: reconciled guided bitwise branch against merged #253 (f0e0216) while retaining both workspaces and all draft/transfer guards. Native smoke now checks a literal XOR-with-mask sequence through the real IPC and verifies annotated-only UI export. Fresh combined-head CI required; earlier standalone Rust/browser/parity/general success does not establish integration acceptance.
