@@ -312,7 +312,9 @@ pub fn translate_auto(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
     let labelled=source.strip_prefix('\u{feff}').unwrap_or(source).lines().any(|raw|{
         let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("").trim();
-        if let Some((head,_))=clean.split_once(':'){
+        if let Some((head,body))=clean.split_once(':'){
+            // A colon immediately followed by '=' is the assignment token :=, not a timing label.
+            if body.starts_with('='){return false;}
             let head=head.trim_start().to_ascii_uppercase();
             // Do not mistake DR assignments, decode expressions or := for labels.
             let mut chars=head.chars();
