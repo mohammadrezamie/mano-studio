@@ -1,5 +1,6 @@
 //! Explicit opt-in architectural guidance. Strict translation stays unchanged.
-use super::{canonicalize,diag,lex,translate_auto,AssemblyLine,Diagnostic};
+use super::{diag,translate_auto,AssemblyLine,Diagnostic};
+mod expr;
 
 #[derive(Debug,PartialEq,Eq)]
 pub struct GuidedTranslation {
@@ -7,14 +8,6 @@ pub struct GuidedTranslation {
     pub guidance:Option<&'static str>,
 }
 
-// A constant assignment is decimal by default; 0x and 0b are explicit
-// radix prefixes. No implicit truncation, signed or expression evaluation.
-fn constant(s:&str)->Option<u16>{
-    let (radix,digits)=if let Some(x)=s.strip_prefix("0X"){(16,x)}
-        else if let Some(x)=s.strip_prefix("0B"){(2,x)}else{(10,s)};
-    if digits.is_empty()||!digits.chars().all(|c|c.is_ascii()&&c.is_digit(radix)){return None;}
-    u16::from_str_radix(digits,radix).ok()
-}
 /// First attempt the standard engine. Only exact, independently justified
 /// standalone assignments may expand into an instruction sequence. This is
 /// final AC/E data-state equivalence, not PC, SC, timing or interrupt equivalence.
@@ -25,17 +18,31 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     };
     if source.len()>1_048_576{return Err(original);}
     let mut row=None;
-    for (i,line) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
-        let tokens=canonicalize(lex(line,i+1,false)?);
-        if tokens.is_empty(){continue;}
+    for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+        let text=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+        if text.trim().is_empty(){continue;}
         if row.is_some(){return Err(original);}
-        row=Some((i+1,tokens));
+        row=Some((i+1,text));
     }
-    let Some((line,tokens))=row else{return Err(original);};
-    let t=tokens.iter().map(|t|t.text.as_str()).collect::<Vec<_>>();
-    let (instructions,guidance):(Vec<&str>,Option<&str>)=match t.as_slice(){
-        ["AC","←"|"=",literal]=>{
-            let value=constant(literal).ok_or_else(||diag(line,tokens[2].column,"RTL_CONSTANT","Expected an unsigned 16-bit decimal, 0x hexadecimal or 0b binary constant"))?;
+    let Some((line,text))=row else{return Err(original);};
+    // Only standalone destination assignment. Parse the RHS separately
+    // so new arithmetic characters never relax the strict RTL lexer.
+    let leading=text.chars().take_while(|c|c.is_whitespace()).count();
+    let trimmed=text.trim_start();
+    let head_end=trimmed.find(|c:char|!c.is_ascii_alphanumeric()&&c!='_').unwrap_or(trimmed.len());
+    let head=trimmed[..head_end].to_ascii_uppercase();
+    if head!="AC"&&head!="E"{return Err(original);}
+    let rest=&trimmed[head_end..];
+    let spaces=rest.chars().take_while(|c|c.is_whitespace()).count();
+    let rest=rest.trim_start();
+    let Some(arrow)=["←","⟵","<-","<=",":=","="].into_iter().find(|a|rest.starts_with(a)) else{return Err(original);};
+    let rhs=&rest[arrow.len()..];
+    let offset=leading+head.chars().count()+spaces+arrow.chars().count();
+    // Preserve the original diagnostic for actual nonconstant microoperations.
+    if rhs.trim_start().chars().next().is_some_and(|c|c.is_ascii_alphabetic()){return Err(original);}
+    let value=expr::evaluate(rhs,line,offset)?;
+    let (instructions,guidance):(Vec<&str>,Option<&str>)=match head.as_str(){
+        "AC"=>{
             match value{
                 0=>(vec!["CLA"],None),
                 1=>(vec!["CLA","INC"],Some("MANO_SEQUENCE_DATA_STATE_ONLY")),
@@ -55,9 +62,13 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
                 }
             }
         }
-        ["E","←"|"=","1"]=>(vec!["CLE","CME"],Some("MANO_SEQUENCE_DATA_STATE_ONLY")),
+        "E" if value==0=>(vec!["CLE"],None),
+        "E" if value==1=>(vec!["CLE","CME"],Some("MANO_SEQUENCE_DATA_STATE_ONLY")),
+        "E"=>return Err(diag(line,offset+1,"RTL_BIT_RANGE","E is a one-bit register; expected 0 or 1")),
         _=>return Err(original),
     };
+    // A folded expression is not itself a named instruction template.
+    let guidance=if guidance.is_none()&&!matches!(rhs.trim(),"0"|"0x0000"|"0X0000"){Some("MANO_SEQUENCE_DATA_STATE_ONLY")}else{guidance};
     Ok(GuidedTranslation{
         lines:instructions.iter().map(|s|AssemblyLine{line,assembly:(*s).into()}).collect(),
         guidance,
