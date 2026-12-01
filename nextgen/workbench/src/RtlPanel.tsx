@@ -1,5 +1,6 @@
 import {Component,lazy,Suspense,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
+import {flushSync} from "react-dom";
 const MonacoRtl=lazy(()=>import("./MonacoRtl"));
 class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
@@ -31,8 +32,9 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(!plain){insertRef.current?.(text);return;}
   const el=editor.current;if(!el)return;
   const start=el.selectionStart,end=el.selectionEnd;
-  edit(source.slice(0,start)+text+source.slice(end));
-  requestAnimationFrame(()=>{if(editor.current===el){el.focus();el.setSelectionRange(start+text.length,start+text.length);}});
+  // Commit before restoring the caret; a delayed animation frame can overwrite a newer selection.
+  flushSync(()=>edit(source.slice(0,start)+text+source.slice(end)));
+  if(editor.current===el){el.focus();el.setSelectionRange(start+text.length,start+text.length);}
  }
  function changeMode(value:Mode){invalidate();setMode(value);}
  function loadExample(example:RtlExample){if(source.trim()&&source!==example.source){setPendingExample(example);return;}applyExample(example);}
