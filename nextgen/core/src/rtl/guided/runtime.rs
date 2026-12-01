@@ -6,11 +6,16 @@ use super::{diag,expr,Diagnostic};
 // Explicit extension: never choose a scratch address implicitly.
 fn scratch_operand(tail:&str,line:usize,offset:usize)->Result<(&str,Option<u16>),Diagnostic>{
  let upper=tail.to_ascii_uppercase();
- let Some(at)=upper.find(" USING ") else{return Ok((tail,None));};
- let suffix=tail[at+7..].trim();
- let upper=suffix.to_ascii_uppercase();
- let literal=upper.strip_prefix("M[").and_then(|s|s.strip_suffix(']')).ok_or_else(||diag(line,offset+tail[..at].chars().count()+1,"RTL_SCRATCH","Use explicit USING M[hex-address]"))?;
- let token=super::super::Token{text:literal.trim().into(),column:offset+tail[..at+7].chars().count()+3};
+ let Some(at)=upper.match_indices("USING").map(|(i,_)|i).find(|&i|
+  tail[..i].chars().next_back().is_some_and(char::is_whitespace)&&
+  tail[i+5..].chars().next().is_some_and(char::is_whitespace)) else{return Ok((tail,None));};
+ let suffix=&tail[at+5..];
+ let suffix_offset=offset+tail[..at+5].chars().count();
+ let tokens=super::super::canonicalize(super::super::lex(suffix,line,false).map_err(|mut d|{d.column+=suffix_offset;d})?);
+ if tokens.len()!=4||tokens[0].text!="M"||tokens[1].text!="["||tokens[3].text!="]"{
+  return Err(diag(line,suffix_offset+1,"RTL_SCRATCH","Use explicit USING M[hex-address]"));
+ }
+ let mut token=tokens[2].clone();token.column+=suffix_offset;
  let address=super::super::address(&token,line,None)?;
  Ok((&tail[..at],Some(address)))
 }
