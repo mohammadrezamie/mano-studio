@@ -1,7 +1,32 @@
-//! Small, bounded runtime arithmetic lowering without scratch memory.
+//! Bounded runtime arithmetic with an optional explicitly reserved scratch word.
 //! All results are explicitly modulo 2^16; E is preserved for offsets and
 //! overwritten by the last shift for multiplication by a power of two.
 use super::{diag,expr,Diagnostic};
+
+// Explicit extension: never choose a scratch address implicitly.
+fn scratch_operand(tail:&str,line:usize,offset:usize)->Result<(&str,Option<u16>),Diagnostic>{
+ let upper=tail.to_ascii_uppercase();
+ let Some(at)=upper.match_indices("USING").map(|(i,_)|i).find(|&i|
+  tail[..i].chars().next_back().is_some_and(char::is_whitespace)&&
+  tail[i+5..].chars().next().is_some_and(char::is_whitespace)) else{return Ok((tail,None));};
+ let suffix=&tail[at+5..];
+ let suffix_offset=offset+tail[..at+5].chars().count();
+ let tokens=super::super::canonicalize(super::super::lex(suffix,line,false).map_err(|mut d|{d.column+=suffix_offset;d})?);
+ if tokens.len()!=4||tokens[0].text!="M"||tokens[1].text!="["||tokens[3].text!="]"{
+  return Err(diag(line,suffix_offset+1,"RTL_SCRATCH","Use explicit USING M[hex-address]"));
+ }
+ let mut token=tokens[2].clone();token.column+=suffix_offset;
+ let address=super::super::address(&token,line,None)?;
+ Ok((&tail[..at],Some(address)))
+}
+fn constant_in_ac(value:u16,seq:&mut Vec<String>){
+ seq.push("CLA".into());
+ if value==0{return;}
+ seq.extend(["CLE".into(),"INC".into()]);
+ for bit in (0..15-value.leading_zeros()).rev(){
+  seq.push("CIL".into());if value&(1u16<<bit)!=0{seq.push("INC".into());}
+ }
+}
 pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String>,&'static str)>,Diagnostic>{
  let lead=rhs.chars().take_while(|c|c.is_whitespace()).count();
  let s=rhs.trim_start();
@@ -16,6 +41,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  let value_offset=offset+lead+2+spaces+1;
  // An unparenthesized operand must be a single literal, not a trailing
  // expression whose precedence could change AC - 2 + 3 into AC - (2 + 3).
+ let (tail,scratch)=scratch_operand(tail,line,value_offset)?;
  let t=tail.trim();
  let literal=t.strip_prefix(['+','-','−']).unwrap_or(t);
  let parenthesized=if t.starts_with('('){
@@ -32,11 +58,29 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  }
  let value=expr::evaluate(tail,line,value_offset)?;
  let mut seq:Vec<String>=Vec::new();
+ if let Some(address)=scratch{
+  // Caller must reserve writable scratch outside code and other live data.
+  seq.push(format!("STA {address:03X}"));
+  if matches!(op,'+'|'-'|'−'){
+   let delta=if op=='+'{value}else{0u16.wrapping_sub(value)};
+   constant_in_ac(delta,&mut seq);
+   seq.push(format!("ADD {address:03X}"));
+  }else if value==0{seq.push("CLA".into());}
+  else{
+   // Horner evaluation: double running product and add the saved input
+   // on each set bit, modulo 65536.
+   for bit in (0..15-value.leading_zeros()).rev(){
+    seq.extend(["CLE".into(),"CIL".into()]);
+    if value&(1u16<<bit)!=0{seq.push(format!("ADD {address:03X}"));}
+   }
+  }
+  return Ok(Some((seq,"MANO_SEQUENCE_SCRATCH_WRAP16")));
+ }
  let flag=if matches!(op,'+'|'-'|'−'){
   let delta=if op=='+'{value}else{0u16.wrapping_sub(value)};
   let backward=0u16.wrapping_sub(delta);
   let cost=usize::from(delta.min(backward));
-  if cost>256{return Err(diag(line,value_offset+1,"RTL_RUNTIME_LIMIT","Offset requires more than 256 increments; use an explicit memory operand with ADD instead"));}
+  if cost>256{return Err(diag(line,value_offset+1,"RTL_RUNTIME_LIMIT","Offset requires more than 256 increments; reserve a data word using USING M[hex-address]"));}
   if delta==0{seq.extend(["CMA".into(),"CMA".into()]);}
   else if delta<=backward{seq.extend(std::iter::repeat("INC".to_owned()).take(cost));}
   else{seq.push("CMA".into());seq.extend(std::iter::repeat("INC".to_owned()).take(cost));seq.push("CMA".into());}
@@ -45,7 +89,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   if value==0{seq.push("CLA".into());"MANO_SEQUENCE_WRAP16"}
   else if value==1{seq.extend(["CMA".into(),"CMA".into()]);"MANO_SEQUENCE_WRAP16"}
   else{
-   if !value.is_power_of_two(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Runtime multiplication currently requires a power of two; other factors need a separately verified algorithm"));}
+   if !value.is_power_of_two(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Runtime multiplication without scratch requires a power of two; reserve a data word using USING M[hex-address]"));}
    for _ in 0..value.trailing_zeros(){seq.push("CLE".into());seq.push("CIL".into());}
    "MANO_SEQUENCE_SHIFT_E"
   }
