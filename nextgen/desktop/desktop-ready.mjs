@@ -150,6 +150,21 @@ async function ready(){
    document.querySelector('[data-testid="cpu-prev"]').click();
    await wait(()=>memory()==="0000");
    seek(2);await wait(()=>document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="MEMORY to IR");
+   document.querySelector('[aria-label="Circuit lab"]')?.click();
+   await wait(()=>!!document.querySelector('[data-testid="circuit-experiment"]'));
+   const selectExperiment=kind=>{const el=document.querySelector('[data-testid="circuit-experiment"]');el.value=kind;el.dispatchEvent(new Event("change",{bubbles:true}));};
+   selectExperiment("mux");
+   await wait(()=>document.querySelector('[data-node="G2"]')&&document.querySelector('[data-probe="Y"]')?.textContent==="0");
+   document.querySelector('[data-testid="truth-toggle"]').click();
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===8);
+   const getRows=n=>[...document.querySelectorAll("[data-truth-row]")].map(r=>[...r.querySelectorAll("td")].slice(0,n).map(c=>c.textContent).join("")).join(",");
+   if(getRows(4)!=="0000,0010,0100,0111,1001,1011,1100,1111")throw Error("Native multiplexer table mismatch");
+   selectExperiment("decoder");
+   await wait(()=>document.querySelector('[data-node="Y3"]')&&document.querySelectorAll("[data-truth-row]").length===0);
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
+   if(getRows(6)!=="001000,010100,100010,110001")throw Error("Native decoder table mismatch");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
