@@ -19,6 +19,7 @@ fn execute(lines:&[mano_core::rtl::AssemblyLine],mut ac:u16,mut e:u8)->(u16,u8){
   match line.assembly.as_str(){
    "CLA"=>ac=0,"CLE"=>e=0,"CMA"=>ac=!ac,"CME"=>e^=1,
    "INC"=>ac=ac.wrapping_add(1),
+   "CIR"=>{let wide=(u32::from(e)<<16)|u32::from(ac);let rotated=(wide>>1)|((wide&1)<<16);ac=rotated as u16;e=(rotated>>16) as u8;}
    "CIL"=>{
     let wide=(u32::from(e)<<16)|u32::from(ac);
     let rotated=((wide<<1)|(wide>>16))&0x1ffff;
@@ -192,7 +193,55 @@ fn unsupported_runtime_and_store_forms_never_guess(){
   ("M[1000] ← 45","ADDRESS_RANGE"),
   ("M[AR] ← 45","RTL_ADDRESS"),
  ]{assert_eq!(translate_guided(source).unwrap_err().code,code, "{source}");}
- for source in ["AC ← AC / 2","M[M[100]] ← 45","M[200] ← AC + 1","AC ← AC + M[200] + 1"]{
+ for source in ["AC ← AC / 3","M[M[100]] ← 45","M[200] ← AC + 1","AC ← AC + M[200] + 1"]{
   assert!(translate_guided(source).is_err(),"{source}");
  }
+}
+
+#[test]
+fn unsigned_division_remainder_all_divisors_and_values(){
+ for k in 0..16u32{
+  let divisor=1u16<<k;
+  for op in ["/","%"]{
+   let source=format!("AC ← AC {op} {divisor}");
+   let result=translate_guided(&source).unwrap();
+   let flag=if k==0{"MANO_SEQUENCE_UNSIGNED_PRESERVES_E"}else if op=="%"{ "MANO_SEQUENCE_UNSIGNED_CLEARS_E" }else{"MANO_SEQUENCE_UNSIGNED_SHIFT_E"};
+   assert_eq!(result.guidance,Some(flag));assert!(result.lines.len()<=60);
+   assert!(translate_auto(&source).is_err());
+   for ac in 0..=u16::MAX{
+    for initial_e in [0,1]{
+     let (actual,e)=execute(&result.lines,ac,initial_e);
+     let expected=if op=="%"{ac%divisor}else{ac/divisor};
+     let expected_e=if k==0{initial_e}else if op=="%"{0}else{((ac>>(k-1))&1) as u8};
+     assert_eq!((actual,e),(expected,expected_e),"{source}: {ac}, {initial_e}");
+    }
+   }
+   // Cross-check actual encoding and production CPU on selected edge values.
+   use mano_core::{assembly::encode_listing,basic::Computer};
+   let asm=result.lines.iter().map(|l|l.assembly.as_str()).collect::<Vec<_>>().join("\n");
+   let words=encode_listing(&asm).unwrap().iter().map(|w|w.word).collect::<Vec<_>>();
+   for ac in [0,1,divisor-1,divisor,0x8000,0xffff]{
+    for initial_e in [false,true]{
+     let mut cpu=Computer::default();cpu.ac=ac;cpu.e=initial_e;
+     cpu.load_words(0x100,&words).unwrap();cpu.set_pc(0x100).unwrap();
+     for _ in &words{cpu.step().unwrap();}
+     let expected=if op=="%"{ac%divisor}else{ac/divisor};
+     let expected_e=if k==0{initial_e}else if op=="%"{false}else{(ac>>(k-1))&1!=0};
+     assert_eq!((cpu.ac,cpu.e),(expected,expected_e));
+    }
+   }
+  }
+ }
+}
+#[test]
+fn unsigned_division_explicit_bounds_and_notation(){
+ for (source,code) in [
+  ("AC ← AC / 0","RTL_DIV_ZERO"),("AC ← AC % (2-2)","RTL_DIV_ZERO"),
+  ("AC ← AC / -2","RTL_DIVISOR"),("AC ← AC % -32768","RTL_DIVISOR"),
+  ("AC ← AC / 65536","RTL_DIVISOR"),("AC ← AC % 3","RTL_DIVISOR"),
+  ("AC ← AC / 2 USING M[300]","RTL_RUNTIME_FORM"),
+  ("AC ← AC / 2 + 3","RTL_RUNTIME_FORM"),
+ ]{assert_eq!(translate_guided(source).unwrap_err().code,code,"{source}");}
+ let result=translate_guided("AC ← AC ÷ (0x10 / 2)").unwrap();
+ assert_eq!(execute(&result.lines,65535,1),(8191,1));
 }
