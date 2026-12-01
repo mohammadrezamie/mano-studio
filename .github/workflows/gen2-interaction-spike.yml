@@ -1,0 +1,49 @@
+name: Gen 2 interaction spike
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/prototype/**', '.github/workflows/gen2-interaction-spike.yml']
+  push:
+    branches: ['develop/nextgen-v2']
+    paths: ['nextgen/prototype/**', '.github/workflows/gen2-interaction-spike.yml']
+permissions:
+  contents: read
+jobs:
+  model:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test nextgen/prototype/engine.test.mjs
+      - run: node --check nextgen/prototype/app.mjs
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: nextgen/prototype
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.65.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test browser.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-browser-visual-evidence
+          path: nextgen/prototype/visual-evidence/
+          if-no-files-found: warn
+          retention-days: 30
