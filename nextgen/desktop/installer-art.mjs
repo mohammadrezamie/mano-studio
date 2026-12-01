@@ -17,10 +17,10 @@ function bmp(w,h,pixel){
 }
 function artwork(u,v,wide){
  // Calm deep ink and luminous static fields; no provisional logo geometry.
- const base=mix([12,25,44],[23,40,63],v);
+ const base=mix([13,20,29],[52,69,85],v);
  const glow=(x,y,s)=>Math.exp(-((u-x)**2+(v-y)**2)/s);
- const violet=glow(.9,.13,.20),teal=glow(.12,.9,.22);
- let out=base.map((n,i)=>n+[35,21,75][i]*violet+[8,62,65][i]*teal);
+ const steel=glow(.12,.15,.22),bronze=glow(.92,.78,.18);
+ let out=base.map((n,i)=>n+[25,36,45][i]*steel+[37,25,9][i]*bronze);
  // Fine grid and a few thin curved signal paths, restrained behind visual art.
  const gx=Math.abs(Math.sin(u*Math.PI*(wide?12:8))),gy=Math.abs(Math.sin(v*Math.PI*(wide?4:15)));
  const grid=(gx<.055||gy<.055)?0.035:0;
@@ -28,7 +28,7 @@ function artwork(u,v,wide){
  const curves=[.31,.48,.65].map((center,i)=>Math.abs(v-center-.085*Math.sin(2*Math.PI*(u+i*.13))));
  const d=Math.min(...curves);
  const strength=Math.max(0,1-d/(wide?.013:.0035))*(.16+.42*Math.sin(Math.PI*u)**2);
- out=mix(out,[139,222,238],strength);
+ out=mix(out,[198,168,118],strength);
  return out;
 }
 export async function writeInstallerArt(directory){

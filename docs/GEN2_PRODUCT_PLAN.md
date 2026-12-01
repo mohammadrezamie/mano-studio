@@ -91,3 +91,6 @@ Owner selected Graphite Architecture (option 02). Replaced rejected provisional 
 
 
 Selected Graphite Architecture native packaging: remove the unrelated 32px procedural placeholder; generate multi-resolution ICO from canonical SVG using pinned Tauri CLI; verify six required sizes, configure NSIS installer icon, archive source and output checksums and icon artifact. Exact-head packaging and visual review pending. No new runtime permission or release approval.
+
+
+Academy slice: Chapter 3 now has an original bilingual interactive 8/16-bit word explorer (exact integer arithmetic, not a mock CPU), editable bits, unsigned/hex/octal views, sign prediction before reveal, worked two's-complement calculation, guided exercise, independent three-question assessment, persisted best score. Literal boundary browser assertions for 0x80, FF, FFFF and 7FFF. Fix chapter 1 link to the half-adder rather than MUX, chapter 2 link label, and chapter 6 valid multiline symbolic assembly. Add graphite/steel/bronze installer art matching owner-selected logo. Native wizard remains standard; full custom wizard and actual visual review pending. Fresh exact-head CI required.
