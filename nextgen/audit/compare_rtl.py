@@ -36,6 +36,12 @@ def corpus():
                 ("ISZ", f"{m} ← {m} + 1, IF {m} = 0 THEN PC ← PC + 1"),
             ]:
                 yield f"addr-{h}-{int(indirect)}-{op}", "address", src, f"{op} {'I ' if indirect else ''}{h}"
+    for address in range(4096):
+        h=f"{address:03X}"
+        for indirect in [False,True]:
+            m=f"M[M[{h}]]" if indirect else f"M[{h}]"
+            for op,operator in [("ADD","+"),("AND","∧")]:
+                yield f"commuted-{h}-{int(indirect)}-{op}","commutative",f"AC ← {m} {operator} AC",f"{op} {'I ' if indirect else ''}{h}"
     for i,(src,expected) in enumerate([
         ("AC ← 0","CLA"),("E ← 0","CLE"),("AC ← AC′","CMA"),("E ← E′","CME"),
         ("AC ← AC + 1","INC"),("S ← 0","HLT"),
@@ -57,6 +63,8 @@ def corpus():
         "M[123] ← PC, PC ← 124 + 1",
         "M[123] ← M[123] + 1, IF M[124] = 0 THEN PC ← PC + 1",
         "T16: AC ← 0, SC ← 0", "AC(16) ← 0",
+        "AC ← 0;; E ← 0", "AC ← 0; DR ← 8", "AC ← M[100] - AC",
+        "D1T4: DR ← M[AR]\nD1T5: AC ← DR + AC, SC ← 0",
     ]):
         yield f"invalid-{i}", "invalid", src, None
 
