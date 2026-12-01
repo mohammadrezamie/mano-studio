@@ -15,7 +15,7 @@ function Waveform({frames,initial,kind,fa}:{frames:Frame[];initial:boolean;kind:
  const names=kind==="JK"?["CLK","J","K","Q"]:kind==="SR"?["CLK","S","R","Q"]:["CLK",kind,"Q"];
  const series:(boolean|null)[][]=names.map(n=>[n==="Q"?initial:false,...frames.map(f=>n==="CLK"?f.clock:n==="Q"?f.q:n==="K"||n==="R"?f.b:f.a)]);
  const w=44,h=46,left=45;
- return <div className="seqWaveScroll" tabIndex={0} aria-label={fa?"نمودار زمانی":"Timing waveform"}><svg role="img" aria-label={fa?"موج‌های دیجیتال نمونه‌برداری‌شده؛ مقادیر در جدول نیز نمایش داده شده‌اند":"Sampled digital waveforms; values are also in the table"} viewBox={"0 0 "+(left+w*(frames.length+1)+8)+" "+(h*names.length+22)} style={{width:left+w*(frames.length+1)+8,maxWidth:"none"}} dir="ltr">
+ return <div className="seqWaveScroll" tabIndex={0} aria-label={fa?"نمودار زمانی":"Timing waveform"}><svg role="img" aria-label={fa?"موج‌های دیجیتال نمونه‌برداری‌شده؛ مقادیر در جدول نیز نمایش داده شده‌اند":"Sampled digital waveforms; values are also in the table"} viewBox={"0 0 "+(left+w*(frames.length+1)+8)+" "+(h*names.length+22)} style={{width:left+w*(frames.length+1)+8,maxWidth:"none",direction:"ltr"}}>
  {frames.map((f,i)=>f.rising?<line key={i} x1={left+(i+1)*w} x2={left+(i+1)*w} y1={0} y2={h*names.length} className="seqEdge"/>:null)}
  {series.map((values,row)=><g key={names[row]}><text x="8" y={row*h+25} className="seqWaveLabel">{names[row]}</text>{values.map((v,i)=>{
  const x=left+i*w,y=row*h+(v===null?22:v?10:34),prev=values[i-1];
