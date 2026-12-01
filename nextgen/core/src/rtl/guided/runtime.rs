@@ -2,6 +2,26 @@
 //! All results are explicitly modulo 2^16; E is preserved for offsets and
 //! overwritten by the last shift for multiplication by a power of two.
 use super::{diag,expr,Diagnostic};
+
+// Explicit extension: never choose a scratch address implicitly.
+fn scratch_operand(tail:&str,line:usize,offset:usize)->Result<(&str,Option<u16>),Diagnostic>{
+ let upper=tail.to_ascii_uppercase();
+ let Some(at)=upper.find(" USING ") else{return Ok((tail,None));};
+ let suffix=tail[at+7..].trim();
+ let upper=suffix.to_ascii_uppercase();
+ let literal=upper.strip_prefix("M[").and_then(|s|s.strip_suffix(']')).ok_or_else(||diag(line,offset+tail[..at].chars().count()+1,"RTL_SCRATCH","Use explicit USING M[hex-address]"))?;
+ let token=super::super::Token{text:literal.trim().into(),column:offset+tail[..at+7].chars().count()+3};
+ let address=super::super::address(&token,line,None)?;
+ Ok((&tail[..at],Some(address)))
+}
+fn constant_in_ac(value:u16,seq:&mut Vec<String>){
+ seq.push("CLA".into());
+ if value==0{return;}
+ seq.extend(["CLE".into(),"INC".into()]);
+ for bit in (0..15-value.leading_zeros()).rev(){
+  seq.push("CIL".into());if value&(1u16<<bit)!=0{seq.push("INC".into());}
+ }
+}
 pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String>,&'static str)>,Diagnostic>{
  let lead=rhs.chars().take_while(|c|c.is_whitespace()).count();
  let s=rhs.trim_start();
@@ -16,6 +36,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  let value_offset=offset+lead+2+spaces+1;
  // An unparenthesized operand must be a single literal, not a trailing
  // expression whose precedence could change AC - 2 + 3 into AC - (2 + 3).
+ let (tail,scratch)=scratch_operand(tail,line,value_offset)?;
  let t=tail.trim();
  let literal=t.strip_prefix(['+','-','−']).unwrap_or(t);
  let parenthesized=if t.starts_with('('){
@@ -32,6 +53,24 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  }
  let value=expr::evaluate(tail,line,value_offset)?;
  let mut seq:Vec<String>=Vec::new();
+ if let Some(address)=scratch{
+  // Caller must reserve writable scratch outside code and other live data.
+  seq.push(format!("STA {address:03X}"));
+  if matches!(op,'+'|'-'|'−'){
+   let delta=if op=='+'{value}else{0u16.wrapping_sub(value)};
+   constant_in_ac(delta,&mut seq);
+   seq.push(format!("ADD {address:03X}"));
+  }else if value==0{seq.push("CLA".into());}
+  else{
+   // Horner evaluation: double running product and add the saved input
+   // on each set bit, modulo 65536.
+   for bit in (0..15-value.leading_zeros()).rev(){
+    seq.extend(["CLE".into(),"CIL".into()]);
+    if value&(1u16<<bit)!=0{seq.push(format!("ADD {address:03X}"));}
+   }
+  }
+  return Ok(Some((seq,"MANO_SEQUENCE_SCRATCH_WRAP16")));
+ }
  let flag=if matches!(op,'+'|'-'|'−'){
   let delta=if op=='+'{value}else{0u16.wrapping_sub(value)};
   let backward=0u16.wrapping_sub(delta);
