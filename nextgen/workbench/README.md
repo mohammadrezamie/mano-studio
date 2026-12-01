@@ -17,3 +17,7 @@ UTF-8 import strips BOM through TextDecoder, normalizes CRLF/CR to LF, limits fi
 ## Automatic RTL detection
 
 Integrated #208 core and #210 import/Monaco changes. Native IPC and bilingual UI expose automatic (default), shorthand, timed and untimed modes. Auto detects the whole document, including untimed instruction shorthand, without fallback from a rejected timed document. Mixed labelled/unlabelled traces are still rejected, and arbitrary microcode is not assembly. Installed smoke now tests actual default auto compact/timed/untimed conversion and explicit untimed conversion. Fresh integrated core, browser, general and package verification required; no release or full parity claim.
+
+## Bilingual diagnostics and file-error handling
+
+Persian UI maps known native diagnostic codes to localized explanatory messages; English remains the original engine detail and the technical code is preserved. Original details are retained in the diagnostic tooltip. Unknown codes have a safe localized fallback. Native diagnostic shape is checked before coordinates reach the editor. File read/size failures use a separate alert and do not mark a line of existing source. Browser regression covers English/Persian switching with the same pending file error and source preservation. Native visual/keyboard/IME acceptance and exact combined CI remain required.
