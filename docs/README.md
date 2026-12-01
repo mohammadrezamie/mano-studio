@@ -1,5 +1,7 @@
 # Documentation index
 
+**Mandatory current product contract:** [Interactive academy, simulation, bidirectional engine and release readiness](INTERACTIVE_PRODUCT_CONTRACT.md). All agents must read this before development.
+
 Start with the [public README](../README.md). Current map, 30 November 2026.
 
 | Audience | Read |
