@@ -4,6 +4,8 @@ const MonacoRtl=lazy(()=>import("./MonacoRtl"));
 class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
+import {RtlExamples} from "./RtlExamples";
+import type {RtlExample} from "./rtlExamples";
 import {translate,diagnostic,localizeDiagnostic} from "./rtl";
 import type {Mode,Translation,Diagnostic} from "./rtl";
 const compactSample="AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0";
@@ -17,10 +19,13 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const displayedError=useMemo(()=>error?localizeDiagnostic(error,lang):null,[error,lang]);
  const [reading,setReading]=useState(false);
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
+ const [pendingExample,setPendingExample]=useState<RtlExample|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function invalidate(){revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
  function edit(text:string){invalidate();setSource(text);}
  function changeMode(value:Mode){invalidate();setMode(value);}
+ function loadExample(example:RtlExample){if(source.trim()&&source!==example.source){setPendingExample(example);return;}applyExample(example);}
+ function applyExample(example:RtlExample){edit(example.source);setMode(example.mode);setPendingExample(null);}
  async function convert(){
   if(reading||busy)return;
   const id=++revision.current;setResult(null);setError(null);setBusy(true);
@@ -52,6 +57,8 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
  <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" onClick={()=>edit(samples[mode])}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} hidden type="file" accept=".rtl,.txt,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
+ <RtlExamples lang={lang} onLoad={loadExample}/>
+ {pendingExample&&<div className="rtlReplacePrompt" role="group" aria-label={lang==="fa"?"جایگزینی متن":"Replace source"}><p>{lang==="fa"?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?"}</p><button data-testid="rtl-example-cancel" onClick={()=>setPendingExample(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button className="primary" data-testid="rtl-example-confirm" onClick={()=>applyExample(pendingExample)}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
  <div className="rtlEditorChoice"><button data-testid="rtl-editor-toggle" onClick={()=>setPlain(v=>!v)} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
  <div className="rtlEditors"><label><span>{t.input}</span>{(!plain&&active)?<EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary>:<textarea ref={editor} data-testid="rtl-source" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
  <div className="rtlActions"><span role="status" data-testid="rtl-status">{reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready}</span><div className="grow"/><button onClick={()=>edit("")}>{t.clear}</button><button data-testid="rtl-export" disabled={!result||busy||reading||!!result.guidance} onClick={exportFile}><Download size={16}/>{t.download}</button></div>
