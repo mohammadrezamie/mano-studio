@@ -86,6 +86,15 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled clobbering export permitted");
+   setSource("AC ← 0o2 + (0x1 × 3)");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
+   setSource("AC ← 10 ÷ 0");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_DIV_ZERO"));
+   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Invalid expression emitted assembly");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
