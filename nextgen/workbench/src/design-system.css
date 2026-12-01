@@ -338,3 +338,13 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 .lesson .lessonExam fieldset{background:var(--surface)}
 @media(max-width:1000px){.academyNav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.academyNav{grid-template-columns:minmax(0,1fr)}}
+
+/* Brand color motion: restrained graphite/steel/bronze, finite cycles.
+   Never animate body text, code, diagnostics, quiz answers or signal states. */
+:root{--motion-text-a:#E6EDF3;--motion-text-b:#DCC39B;--motion-text-c:#B6D1E2}
+:root[data-theme=light]{--motion-text-a:#263B4B;--motion-text-b:#704D23;--motion-text-c:#31566C}
+@keyframes graphite-type{0%,100%{color:var(--motion-text-a)}35%{color:var(--motion-text-b)}70%{color:var(--motion-text-c)}}
+:root[data-motion=true]:not([data-reduce=true]) .brandColorMotion{animation:graphite-type 7s ease-in-out 2}
+:root[data-motion=true]:not([data-reduce=true]) .startupMark.brandLogo img{animation:brand-settle .46s var(--ease-glass) both}
+@keyframes brand-settle{from{transform:translateY(4px) scale(.96);opacity:.7}to{transform:translateY(0) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}}

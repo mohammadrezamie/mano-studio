@@ -35,6 +35,20 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator(".homeTile").count(),0);
   await page.getByTestId("home-search").fill("");
   // Contrast must hold immediately after switching themes, not just after a delay.
+  const motionTitle=page.getByTestId("home-motion-title");
+  const motionName=()=>motionTitle.evaluate(el=>getComputedStyle(el).animationName);
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  assert.equal(await motionName(),"graphite-type");
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationIterationCount),"2");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await motionName(),"none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  // Verify the global persisted animation setting's CSS contract without
+  // changing any simulator state; restore the actual attribute immediately.
+  const preference=await page.locator("html").getAttribute("data-motion");
+  await page.evaluate(()=>document.documentElement.dataset.motion="false");
+  assert.equal(await motionName(),"none");
+  await page.evaluate(v=>{if(v===null)delete document.documentElement.dataset.motion;else document.documentElement.dataset.motion=v;},preference);
   const homeContrast=()=>page.evaluate(()=>{
     const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
     const luminance=s=>rgb(s).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
