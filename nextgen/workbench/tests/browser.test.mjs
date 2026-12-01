@@ -221,6 +221,15 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
   await page.getByTestId("rtl-editor-toggle").click();
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-pad-toggle").click();
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(3,4);});
+  await page.locator('[data-symbol="←"]').click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(5,6);});
+  await page.locator('[data-symbol="DR"]').click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← DR");
+  await page.getByTestId("rtl-source").fill("AC ← 0");
+  await page.getByTestId("rtl-pad-toggle").click();
   await page.getByTestId("rtl-editor-toggle").click();
   await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
   await page.screenshot({path:"visual-evidence/workbench-monaco.png"});
@@ -240,7 +249,12 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const picker=page.locator('[data-testid="rtl-panel"] input[type="file"]');
   const valid="D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR, E ← Cout, SC ← 0";
   await picker.setInputFiles({name:"bom-crlf.rtl",mimeType:"text/plain",buffer:Buffer.from("\uFEFF"+valid.replace(/\n/g,"\r\n"))});
+  await page.getByTestId("rtl-file-cancel").click();
+  assert.match(await page.getByTestId("rtl-source").inputValue(),/D2T4/);
+  await picker.setInputFiles({name:"bom-crlf.rtl",mimeType:"text/plain",buffer:Buffer.from("\uFEFF"+valid.replace(/\n/g,"\r\n"))});
+  await page.getByTestId("rtl-file-confirm").click();
   await page.waitForFunction(expected=>document.querySelector('[data-testid="rtl-source"]')?.value===expected,valid);
+  assert.match(await page.getByTestId("rtl-file-name").textContent(),/bom-crlf.rtl/);
   await picker.setInputFiles({name:"invalid.rtl",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
   await page.getByTestId("rtl-error").waitFor();
   assert.match(await page.getByTestId("rtl-error").textContent(),/RTL_FILE/);
@@ -261,6 +275,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_LIMIT"));
   assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
   await picker.setInputFiles({name:"recovered.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.getByTestId("rtl-file-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0");
   assert.equal(await page.getByTestId("rtl-error").count(),0);
   await page.screenshot({path:"visual-evidence/workbench-rtl.png"});
