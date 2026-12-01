@@ -12,7 +12,7 @@ try {
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
     if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
     if ($process.ExitCode -ne 0) { throw "Native WebView smoke failed: $($process.ExitCode)" }
-    Write-Host 'Installed React workbench loaded local assets, rendered Rust-derived half-adder results, verified native nonzero probe and actual RTL UI shorthand/timed/error paths, and acknowledged startup.'
+    Write-Host 'Installed React workbench loaded local assets, rendered Rust-derived half-adder results, verified native nonzero probe and actual RTL UI shorthand/timed/error paths, verified real ASM and RTL download bytes in a fresh temporary directory, and acknowledged startup.'
 } finally {
     $uninstaller = Join-Path $root 'uninstall.exe'
     if (!(Test-Path $uninstaller)) { throw 'Uninstaller missing' }

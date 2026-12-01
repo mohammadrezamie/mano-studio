@@ -243,6 +243,15 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   // Real WebView downloads: the Rust smoke-only callback directs the files
+   // into a fresh private temp directory and checks exact bytes after completion.
+   const waitDownload=async expected=>{for(let i=0;i<100;i++){const n=await invoke("download_count");if(n===expected)return;await new Promise(r=>setTimeout(r,50));}throw Error("Physical export did not complete");};
+   document.querySelector('[data-testid="rtl-export"]').click();
+   await waitDownload(1);
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
+   document.querySelector('[data-testid="reverse-export"]').click();
+   await waitDownload(2);
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }

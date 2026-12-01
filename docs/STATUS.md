@@ -1,3 +1,7 @@
+## Physical export acceptance gate — 2026-12-01
+
+Add a real installed WebView disk-export smoke gate for both ASM and RTL, using Tauri 2.13 on_download and a unique temporary directory. Verify literal expected bytes and filenames, with no arbitrary path IPC and no production filesystem permission expansion. The existing guided Blob interception remains a separate check. Smoke uses programmatic export clicks; interactive native save-dialog/cancel/overwrite acceptance is still open. Fresh Windows packaging required; no passing result claimed. Reference: https://docs.rs/tauri/2.13.0/tauri/webview/struct.WebviewWindowBuilder.html and https://docs.rs/tauri/2.13.0/tauri/webview/enum.DownloadEvent.html.
+
 ## Gen 2 assembly grammar consistency — 2026-12-01
 
 Unify the comment grammar for the numeric encoder, symbolic assembler and reverse converter: #, /, // and ; are comments in assembly (not RTL operators). Reverse numeric conversion now uses the same encoder directly without a second preprocessing pass. Add independent literal cross-path checks for BOM/CRLF, comments containing fake directives, unresolved operands and source-line diagnostics, plus nonmonotonic ORG/source-order and data omission checks. No change to instruction opcodes or RTL syntax; fresh CI required. Stacked on #253 without changing its in-flight tested head.

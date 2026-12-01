@@ -12,6 +12,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Mano Studio — Gen 2 Preview",
         "width": 1200,
         "height": 800,

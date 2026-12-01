@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State};
 mod cpu;
+mod export_probe;
 
 #[derive(serde::Deserialize)]
 struct CircuitNode {
@@ -122,12 +123,22 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, export_probe::download_count, cpu::trace_cpu])
         .setup(move |app| {
+            let config = app.config().app.windows.iter().find(|w| w.label == "main")
+                .expect("main window configuration");
+            let builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
+            if enabled {
+                let probe = export_probe::Probe::new()?;
+                app.manage(probe.clone());
+                builder.on_download(move |_, event| probe.handle(event)).build()?;
+            } else {
+                builder.build()?;
+            }
             if enabled {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    std::thread::sleep(std::time::Duration::from_secs(50));
                     if !handle.state::<StartupProbe>().completed.load(Ordering::SeqCst) {
                         handle.exit(2);
                     }
