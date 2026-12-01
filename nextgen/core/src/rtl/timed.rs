@@ -160,11 +160,12 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
         let (control,time)=prefix(head,line)?;
         let current=transfers(body,line)?;
         if let Some(last)=block.last_mut(){
-            if last.time==time&&last.control==control{
-                last.transfers.extend(current);continue;
-            }
+            // A completed reset ends the instruction even if the next
+            // instruction uses the same decoder and timing (e.g. CLA, INC).
             if reset(last){
                 instructions.push(recognize(&block)?);block.clear();
+            }else if last.time==time&&last.control==control{
+                last.transfers.extend(current);continue;
             }else if time<=last.time{
                 return Err(error(line,"RTL_TIMING_ORDER","Timing must advance within an instruction; split same-time transfers must share the qualifier"));
             }
@@ -178,4 +179,122 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     }
     if instructions.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No timed instructions provided"));}
     Ok(instructions)
+}
+
+// Untimed microsteps use one physical line per simultaneous transfer group.
+// Reuse the same semantic patterns; do not generate timing labels or infer a
+// missing data transfer. Only the final sequence-counter reset may be omitted.
+use super::{Instruction, Rule, Token, RULES};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblyLine {
+    pub line: usize,
+    pub assembly: String,
+}
+fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
+    let mut rows=Vec::new();
+    for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+        let line=i+1;
+        let tokens=canonicalize(lex(raw,line,false)?);
+        if tokens.is_empty(){continue;}
+        rows.push((Step{time:0,control:Control::Bare,line,transfers:transfers(raw,line)?},tokens));
+    }
+    Ok(rows)
+}
+fn matches_untimed(step:&Step,expected:&str,final_step:bool)->bool{
+    let mut pattern=transfers(expected,step.line).expect("static pattern");
+    if sorted(step.transfers.clone())==sorted(pattern.clone()){return true;}
+    if !final_step||reset(step){return false;}
+    let sc=transfers("SC ← 0",step.line).expect("static reset");
+    pattern.retain(|group|group!=&sc[0]);
+    sorted(step.transfers.clone())==sorted(pattern)
+}
+fn complete_fetch(rows:&[(Step,Vec<Token>)],i:usize)->bool{
+    i+2<rows.len()
+        &&matches(&rows[i].0,"AR ← PC")
+        &&matches(&rows[i+1].0,"IR ← M[AR], PC ← PC + 1")
+        &&(matches(&rows[i+2].0,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+          ||matches(&rows[i+2].0,"Decode IR, AR ← IR(0-11), I ← IR(15)"))
+}
+fn compact(row:&(Step,Vec<Token>),rules:&[(&Rule,Vec<Token>)])->Result<Instruction,Diagnostic>{
+    super::recognize(&row.1,rules,row.0.line)
+}
+/// Untimed instruction-level RTL and complete execution microsteps may be
+/// combined. A complete canonical fetch is optional. A bare pointer transfer
+/// is accepted only following that fetch; conditional I=1 pointer transfer is
+/// explicit enough without fetch. Missing final SC reset is allowed; missing
+/// data transfers (including ADD carry-out) are not. Ambiguous matches fail.
+pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
+    if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    let rows=collect_untimed(source)?;
+    if rows.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No untimed instructions provided"));}
+    let rules=RULES.iter().map(|r|(r,canonicalize(lex(r.pattern,1,true).expect("static shorthand rule")))).collect::<Vec<_>>();
+    let mut output=Vec::new();let mut i=0;
+    while i<rows.len(){
+        let first=i;let mut exec=i;let mut indirect=false;
+        let fetch=matches(&rows[i].0,"AR ← PC");
+        if fetch{
+            if !complete_fetch(&rows,i){return Err(error(rows[i].0.line,"RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));}
+            exec+=3;
+        }
+        if exec<rows.len()&&(matches(&rows[exec].0,"IF I = 1 THEN AR ← M[AR]")
+            ||(fetch&&matches(&rows[exec].0,"AR ← M[AR]"))){
+            indirect=true;exec+=1;
+        }
+        if exec>=rows.len(){return Err(error(rows[first].0.line,"RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
+        let mut candidates:Vec<(usize,AssemblyLine)>=Vec::new();
+        if !fetch&&!indirect{
+            if let Ok(instruction)=compact(&rows[exec],&rules){
+                candidates.push((1,AssemblyLine{line:instruction.line,assembly:instruction.assembly()}));
+            }
+        }
+        for (patterns,memory) in [(MEMORY,true),(REG_IO,false)]{
+            if indirect&&!memory{continue;}
+            for pattern in patterns{
+                let count=pattern.steps.len();
+                if exec+count>rows.len(){continue;}
+                if pattern.steps.iter().enumerate().all(|(j,(_,expected))|
+                    matches_untimed(&rows[exec+j].0,expected,j+1==count)){
+                    let item=TimedInstruction{line:rows[exec].0.line,mnemonic:pattern.name,memory,indirect};
+                    let candidate=(count,AssemblyLine{line:item.line,assembly:item.assembly()});
+                    if !candidates.contains(&candidate){candidates.push(candidate);}
+                }
+            }
+        }
+        match candidates.len(){
+            1=>{let (count,item)=candidates.pop().unwrap();output.push(item);i=exec+count;}
+            0=>{
+                if !fetch&&!indirect {
+                    if let Err(d)=compact(&rows[exec],&rules){
+                        if d.code!="RTL_UNSUPPORTED"&&d.code!="RTL_ADDRESS"{return Err(d);}
+                    }
+                }
+                return Err(error(rows[exec].0.line,"RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
+            }
+            _=>return Err(error(rows[exec].0.line,"RTL_AMBIGUOUS","Multiple instruction interpretations; use explicit timing or instruction shorthand")),
+        }
+    }
+    Ok(output)
+}
+
+/// Auto selects a dialect for the entire document. It never silently removes
+/// labels or retries a failed timed parse as untimed. Malformed T/D labels with
+/// a colon remain timed errors; E:AC and memory slice colons are not labels.
+pub fn translate_auto(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
+    if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    let labelled=source.strip_prefix('\u{feff}').unwrap_or(source).lines().any(|raw|{
+        let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("").trim();
+        if let Some((head,_))=clean.split_once(':'){
+            let head=head.trim_start().to_ascii_uppercase();
+            // Do not mistake DR assignments, decode expressions or := for labels.
+            let mut chars=head.chars();
+            let first=chars.next();
+            let second=chars.find(|c|!c.is_whitespace());
+            matches!(first,Some('T'|'D'))&&second.is_some_and(|c|c.is_ascii_digit()||matches!(c,'₀'|'₁'|'₂'|'₃'|'₄'|'₅'|'₆'|'₇'|'₈'|'₉'))
+                &&!head.contains('←')&&!head.contains('<')&&!head.contains('=')
+        }else{false}
+    });
+    if labelled{
+        translate_timed(source).map(|items|items.into_iter().map(|i|AssemblyLine{line:i.line,assembly:i.assembly()}).collect())
+    }else{translate_untimed(source)}
 }

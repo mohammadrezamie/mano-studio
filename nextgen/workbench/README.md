@@ -13,3 +13,7 @@ Actual MIT [Monaco Editor](https://github.com/microsoft/monaco-editor/releases/t
 ## File import and installed editor regression
 
 UTF-8 import strips BOM through TextDecoder, normalizes CRLF/CR to LF, limits files to 1 MiB and retains previous source on rejected files. Translation/export are disabled during pending reads; source edits and new imports invalidate old work. Browser fixtures exercise valid distinct imported content, invalid UTF-8, oversize and recovery. Installed smoke exercises Monaco-active conversion and the real file input handler using an in-memory File, then fallback state preservation. Native file picker, disk export and physical keyboard/IME remain independent acceptance gates. Fresh CI must pass before merge.
+
+## Automatic RTL detection
+
+Integrated #208 core and #210 import/Monaco changes. Native IPC and bilingual UI expose automatic (default), shorthand, timed and untimed modes. Auto detects the whole document, including untimed instruction shorthand, without fallback from a rejected timed document. Mixed labelled/unlabelled traces are still rejected, and arbitrary microcode is not assembly. Installed smoke now tests actual default auto compact/timed/untimed conversion and explicit untimed conversion. Fresh integrated core, browser, general and package verification required; no release or full parity claim.

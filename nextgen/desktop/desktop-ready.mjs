@@ -16,6 +16,7 @@ async function ready(){
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
+   if(document.querySelector('[data-testid="rtl-mode"]').value!=="auto")throw Error("Automatic RTL must be the default");
    // Convert while Monaco is mounted, before switching to the fallback.
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
@@ -39,6 +40,21 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
    const input=document.querySelector('[data-testid="rtl-source"]');
+   const setSource=text=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,text);input.dispatchEvent(new Event("input",{bubbles:true}));};
+   mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
+   setSource("DR ← M[AR]\nAC ← AC + DR, E ← Cout");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ADD X");
+   mode.value="untimed";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ADD X");
+   mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,"D2T4: DR ← M[AR]");
    input.dispatchEvent(new Event("input",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
