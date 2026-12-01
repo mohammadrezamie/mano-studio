@@ -16,10 +16,21 @@ async function ready(){
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
-   document.querySelector('[data-testid="rtl-editor-toggle"]').click();
-   await wait(()=>!!document.querySelector('[data-testid="rtl-source"]'));
+   // Convert while Monaco is mounted, before switching to the fallback.
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
+   // Exercise the actual installed file-input handler and Monaco model sync.
+   // In-memory File fixture: this is not a native file-picker or disk export test.
+   const picker=document.querySelector('[data-testid="rtl-panel"] input[type="file"]');
+   const files=new DataTransfer();
+   files.items.add(new File(["\uFEFFAC ← 0\r\nS ← 0"],"smoke.rtl",{type:"text/plain"}));
+   picker.files=files.files;
+   picker.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0S←0")&&document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nHLT");
+   document.querySelector('[data-testid="rtl-editor-toggle"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0\nS ← 0");
    const mode=document.querySelector('[data-testid="rtl-mode"]');
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
