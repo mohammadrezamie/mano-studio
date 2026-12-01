@@ -1,6 +1,6 @@
 import {useEffect,useRef} from "react";
 import * as monaco from "monaco-editor";
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
+import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import type {Diagnostic} from "./rtl";
 
 const scope=globalThis as typeof globalThis & {MonacoEnvironment?: {getWorker:(id:string,label:string)=>Worker}};
@@ -26,7 +26,7 @@ monaco.languages.registerCompletionItemProvider(language,{
   return {suggestions:["AC","DR","AR","PC","IR","SC","E","INPR","OUTR","FGI","FGO","IEN","IF","THEN","SHR","SHL","COUT"].map(label=>({label,kind:monaco.languages.CompletionItemKind.Keyword,insertText:label,range}))};
  }
 });
-type Props={value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;label:string;theme:"light"|"dark";onFailure:()=>void};
+type Props={value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};
 export default function MonacoRtl(props:Props){
  const host=useRef<HTMLDivElement>(null),editor=useRef<monaco.editor.IStandaloneCodeEditor|null>(null),model=useRef<monaco.editor.ITextModel|null>(null),sync=useRef(false),latest=useRef(props);
  latest.current=props;
@@ -54,5 +54,11 @@ export default function MonacoRtl(props:Props){
   monaco.editor.setModelMarkers(m,"mano-native",[{startLineNumber:line,endLineNumber:line,startColumn:col,endColumn:Math.min(col+1,m.getLineMaxColumn(line)),severity:monaco.MarkerSeverity.Error,message:d.code+": "+d.message}]);
   editor.current?.revealLineInCenter(line);
  },[props.error]);
+ useEffect(()=>{
+  if(!props.focusRequest||!props.error||!editor.current||!model.current)return;
+  const m=model.current,d=props.error,line=Math.max(1,Math.min(m.getLineCount(),d.line));
+  const column=Math.min(m.getLineMaxColumn(line),Array.from(m.getLineContent(line)).slice(0,Math.max(0,d.column-1)).join("").length+1);
+  editor.current.setPosition({lineNumber:line,column});editor.current.revealLineInCenter(line);editor.current.focus();
+ },[props.focusRequest]);
  return <div ref={host} className="monacoHost" data-testid="rtl-monaco" dir="ltr"/>;
 }
