@@ -12,7 +12,7 @@ try {
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
     if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
     if ($process.ExitCode -ne 0) { throw "Native WebView smoke failed: $($process.ExitCode)" }
-    Write-Host 'Installed native application loaded local assets, rendered the half-adder and acknowledged startup.'
+    Write-Host 'Installed React workbench loaded local assets, rendered Rust-derived half-adder results, verified nonzero native probe and acknowledged startup.'
 } finally {
     $uninstaller = Join-Path $root 'uninstall.exe'
     if (!(Test-Path $uninstaller)) { throw 'Uninstaller missing' }
