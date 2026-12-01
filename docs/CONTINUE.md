@@ -1,5 +1,10 @@
 # Start here — continuation checkpoint
 
+## Latest owner directive — 1 December 2026
+
+Read [INTERACTIVE_PRODUCT_CONTRACT.md](INTERACTIVE_PRODUCT_CONTRACT.md) and AGENTS.md first. The owner requires all thirteen chapters as genuinely illustrated and interactive lessons, live engine demonstrations, questions, quizzes and exams; specialized simulation engines rather than forcing every topic into a circuit canvas; P0 bidirectional RTL/Assembly; accessible modern design and early release readiness. #258 is a first dashboard/introductory academy increment, not a completed curriculum or new simulator. #253 merged into develop/nextgen-v2 at f0e021634e42e3509265688a61894c8154cb9221; #254–#258 require current CI reconciliation. [Verified previous engineering preview](https://github.com/mohammadrezamie/mano-studio/actions/runs/46688288448/artifacts/15510848559) is not a public Stable/Beta release. Inspect live status rather than treating this checkpoint as a current test result. Next: reconcile existing PRs, implement one complete lesson with real engine-backed visualization and assessment, maintain P0 engine fixes and release gates.
+
+
 ## Current checkpoint — 1 December 2026, RTL stress and execution core
 
 - #222, #224, #225, #226, #227, #228, #229 and #230 verified and merged; Gen 2 target after #230 `8d6a37b0f462d10c4277e9ffe0f042a99436fabb`. Latest verified [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897/artifacts/15489867311), 303256749 bytes, SHA-256 `716549768d61733c7209cc2f285c2abf6c1550c5cd4f222af9115661a961f5f0`, [packaging evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897/artifacts/15489332590). Unsigned PR-source engineering preview, not Stable/Beta release. #230 exact tested head `d99c70f01cfa535657d6e209caeac7082aaa363d`.
