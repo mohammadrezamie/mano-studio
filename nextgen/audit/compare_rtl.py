@@ -120,7 +120,7 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     stable=load(args.stable,"stable_baseline");beta=load(args.beta,"beta_baseline")
     counts={n:{} for n in ("stable","beta","rust")}
-    timing=Counter();regressions=0;gains=0;unsafe=0;total=0
+    timing=Counter();regressions=0;gains=0;unsafe=0;total=0;gaps=[]
     with subprocess.Popen([str(args.rust.resolve())],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding="utf-8") as proc:
         with (args.output/"cases.jsonl").open("w",encoding="utf-8") as out:
             for case,category,source,expected in corpus():
@@ -134,12 +134,14 @@ def main():
                 regressions+=int(baseline_ok and states["rust"]!="correct")
                 gains+=int(not baseline_ok and states["rust"]=="correct")
                 unsafe+=int(states["rust"] in {"false_accept","wrong_output"})
+                if states["rust"]!="correct" and len(gaps)<40:
+                    gaps.append({"id":case,"category":category,"expected":expected,"classification":states,"rust":results["rust"]})
                 out.write(json.dumps({"id":case,"category":category,"source":source,"expected":expected,"classification":states,"results":results},ensure_ascii=False)+"\n")
         proc.stdin.close()
         if proc.wait()!=0:
             raise RuntimeError("Rust audit subprocess failed")
     summary={"cases":total,"counts":counts,"regressions":regressions,"gains":gains,"unsafe":unsafe,
-             "elapsed_ns_including_rust_IPC":dict(timing),
+             "elapsed_ns_including_rust_IPC":dict(timing),"rust_gap_examples":gaps,
              "gate_pass":regressions==0 and unsafe==0 and all(c.get("false_reject",0)==0 for c in counts["rust"].values())}
     (args.output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     print(json.dumps(summary,indent=2))
