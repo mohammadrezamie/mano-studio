@@ -15,6 +15,7 @@ export function diagnostic(e:unknown):Diagnostic{
 
 const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_SYNTAX:"ساختار یا نماد ورودی معتبر نیست. نگارش ریزعملیات را بررسی کنید.",
+ RTL_CONSTANT:"مقدار باید عدد صحیح بدون علامت ۱۶ بیتی باشد؛ ده‌دهی یا با پیشوند 0x برای هگز و 0b برای دودویی.",
  RTL_ADDRESS:"آدرس حافظه معتبر یا بدون ابهام نیست؛ از آدرس هگزادسیمال مشخص، مانند 0AC یا 0xAC، استفاده کنید.",
  ADDRESS_RANGE:"آدرس حافظه باید در محدوده ۱۲ بیتی (000 تا FFF) باشد.",
  RTL_ADDRESS_MISMATCH:"آدرس‌های یک دستور با یکدیگر سازگار نیستند.",
