@@ -214,3 +214,5 @@ html[lang=fa] .rtlEditors label>span{direction:rtl;text-align:right}
 :is(.rtlPanel,.cpuPanel,.seqPanel,.lesson){grid-template-rows:none;grid-auto-rows:max-content;align-content:start}
 .rtlExamples{align-self:start;min-height:max-content}
 .rtlEditors{align-self:start}
+
+.rtlSymbolPad{border:1px solid var(--line);border-radius:11px;background:var(--surface2);min-width:0}.rtlPadToggle{display:flex;width:100%;text-align:start;justify-content:flex-start;background:transparent;border:0;gap:8px}.rtlPadContent{display:grid;gap:10px;padding:12px;border-top:1px solid var(--line)}.rtlPadContent h3{margin:0 0 6px;color:var(--muted)}.rtlPadKeys{display:flex;flex-wrap:wrap;gap:5px}.rtlPadKeys button{font-family:var(--code-font);font-size:13px;min-width:36px;min-height:36px;background:var(--canvas)}.rtlPadKeys button:hover:not(:disabled){color:var(--accent);border-color:var(--accent)}
