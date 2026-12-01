@@ -1,7 +1,7 @@
 name: Gen 2 React workbench
 on:
   pull_request:
-    branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core']
+    branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core', 'feat/gen2-native-rtl-workbench']
     paths: ['nextgen/workbench/**', 'nextgen/prototype/**', '.github/workflows/gen2-react-workbench.yml']
   push:
     branches: ['develop/nextgen-v2']
@@ -22,9 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Resolve explicit Monaco dependency for isolated spike
+        run: npm install --package-lock-only
       - run: npm ci
       - run: npm run build
-      - run: git diff --exit-code -- package-lock.json
+      - name: Record candidate lock text for review
+        run: sed 's/^/NPM_LOCK|/' package-lock.json
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Record dependencies

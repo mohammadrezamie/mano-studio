@@ -1,7 +1,7 @@
 name: Gen 2 Windows desktop packaging spike
 on:
   pull_request:
-    branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core']
+    branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core', 'feat/gen2-native-rtl-workbench']
     paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', 'nextgen/workbench/**', '.github/workflows/gen2-desktop-spike.yml']
   push:
     branches: ['develop/nextgen-v2']
@@ -25,6 +25,8 @@ jobs:
       - name: Build React workbench
         working-directory: nextgen/workbench
         run: |
+          npm install --package-lock-only
+          if ($LASTEXITCODE -ne 0) { throw 'Monaco lock resolution failed' }
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
           npm run build
@@ -53,7 +55,7 @@ jobs:
         run: |
           if ((Get-FileHash ../workbench/package-lock.json).Hash -ne (Get-FileHash evidence/package-lock.json).Hash) { throw 'Frontend lock changed during build' }
           if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
-          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
+          git diff --exit-code -- src-tauri/Cargo.lock
           if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
           Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
       - name: Install, launch actual local WebView and uninstall

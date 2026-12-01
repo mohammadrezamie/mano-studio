@@ -1,4 +1,7 @@
-import {useRef,useState} from "react";
+import {Component,lazy,Suspense,useRef,useState} from "react";
+import type {ReactNode} from "react";
+const MonacoRtl=lazy(()=>import("./MonacoRtl"));
+class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
 import {translate,diagnostic} from "./rtl";
@@ -8,8 +11,9 @@ const labels={
  en:{title:"RTL to Assembly",desc:"Translate complete Mano instructions using the native Rust engine.",short:"Instruction shorthand",timed:"Timed microoperations",sample:"Load example",input:"RTL source",output:"Assembly output",convert:"Translate",download:"Export assembly",ready:"Ready",busy:"Translating…",noNative:"Translation is available in the installed desktop application. This browser preview does not emulate the engine.",scope:"Initial native subset: complete supported templates only. Mixed timed/untimed blocks and arbitrary microcode are not supported. X denotes an unknown effective address.",line:"Line",column:"Column",clear:"Clear",open:"Open RTL file"},
  fa:{title:"تبدیل RTL به اسمبلی",desc:"دستورهای کامل مانو را با موتور بومی Rust تبدیل کنید.",short:"دستور فشرده",timed:"ریزعملیات زمان‌دار",sample:"بارگذاری مثال",input:"ورودی RTL",output:"خروجی اسمبلی",convert:"تبدیل",download:"خروجی اسمبلی",ready:"آماده",busy:"در حال تبدیل…",noNative:"تبدیل در برنامه دسکتاپ قابل نصب انجام می‌شود. پیش‌نمایش مرورگر موتور را شبیه‌سازی نمی‌کند.",scope:"زیرمجموعه اولیه موتور: الگوهای کامل پشتیبانی‌شده. ترکیب بلوک زمان‌دار و بدون زمان و ریزعملیات دلخواه پشتیبانی نمی‌شوند. X نشان‌دهنده آدرس نامشخص است.",line:"خط",column:"ستون",clear:"پاک کردن",open:"باز کردن فایل RTL"}
 };
-export function RtlPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
+export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;theme:string}){
  const t=labels[lang], [mode,setMode]=useState<Mode>("shorthand"),[source,setSource]=useState(samples.shorthand),[result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
+ const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function invalidate(){revision.current++;setResult(null);setError(null);setBusy(false);}
  function edit(text:string){invalidate();setSource(text);}
@@ -32,7 +36,9 @@ export function RtlPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
   catch{if(id===revision.current)setError({line:1,column:1,code:"RTL_FILE",message:"Unable to read a UTF-8 RTL file"});}
  }
  function focusError(){
-  if(!error||!editor.current)return;
+  if(!error)return;
+  if(!plain){setPlain(true);return;}
+  if(!editor.current)return;
   const lines=source.split("\n");const offset=lines.slice(0,error.line-1).reduce((n,s)=>n+s.length+1,0)+Array.from(lines[error.line-1]??"").slice(0,Math.max(0,error.column-1)).join("").length;
   editor.current.focus();editor.current.setSelectionRange(Math.min(offset,source.length),Math.min(offset+1,source.length));
  }
@@ -40,7 +46,8 @@ export function RtlPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":"DESKTOP REQUIRED"}</span></div>
  <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option></select></label><button data-testid="rtl-example" onClick={()=>edit(samples[mode])}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} hidden type="file" accept=".rtl,.txt,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
- <div className="rtlEditors"><label><span>{t.input}</span><textarea ref={editor} data-testid="rtl-source" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&source.trim()){e.preventDefault();void convert();}}}/></label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ <div className="rtlEditorChoice"><button data-testid="rtl-editor-toggle" onClick={()=>setPlain(v=>!v)} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
+ <div className="rtlEditors"><label><span>{t.input}</span>{(!plain&&active)?<EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&source.trim())void convert();}} error={error} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary>:<textarea ref={editor} data-testid="rtl-source" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
  <div className="rtlActions"><span role="status" data-testid="rtl-status">{busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready}</span><div className="grow"/><button onClick={()=>edit("")}>{t.clear}</button><button data-testid="rtl-export" disabled={!result||busy} onClick={exportFile}><Download size={16}/>{t.download}</button></div>
  {error&&<button className="rtlError" data-testid="rtl-error" onClick={focusError}>{t.line} {error.line}, {t.column} {error.column} · {error.code} · {error.message}</button>}
  <p className="hint">{t.scope}</p></section>;
