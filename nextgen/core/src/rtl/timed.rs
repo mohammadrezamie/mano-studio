@@ -209,7 +209,7 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
 // Untimed microsteps use one physical line per simultaneous transfer group.
 // Reuse the same semantic patterns; do not generate timing labels or infer a
 // missing data transfer. Only the final sequence-counter reset may be omitted.
-use super::{Instruction, Rule, Token, RULES};
+use super::{Instruction, Rule, Token, compiled_rules};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssemblyLine {
@@ -253,7 +253,7 @@ pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
     let rows=collect_untimed(source)?;
     if rows.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No untimed instructions provided"));}
-    let rules=RULES.iter().map(|r|(r,canonicalize(lex(r.pattern,1,true).expect("static shorthand rule")))).collect::<Vec<_>>();
+    let rules=compiled_rules();
     let mut output=Vec::new();let mut i=0;
     while i<rows.len(){
         let first=i;let mut exec=i;let mut indirect=false;
@@ -269,7 +269,7 @@ pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
         if exec>=rows.len(){return Err(error(rows[first].0.line,"RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
         let mut candidates:Vec<(usize,AssemblyLine)>=Vec::new();
         if !fetch&&!indirect{
-            if let Ok(instruction)=compact(&rows[exec],&rules){
+            if let Ok(instruction)=compact(&rows[exec],rules){
                 candidates.push((1,AssemblyLine{line:instruction.line,assembly:instruction.assembly()}));
             }
         }
@@ -290,7 +290,7 @@ pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
             1=>{let (count,item)=candidates.pop().unwrap();output.push(item);i=exec+count;}
             0=>{
                 if !fetch&&!indirect {
-                    if let Err(d)=compact(&rows[exec],&rules){
+                    if let Err(d)=compact(&rows[exec],rules){
                         if d.code!="RTL_UNSUPPORTED"{return Err(d);}
                     }
                 }
