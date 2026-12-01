@@ -132,5 +132,67 @@ fn expression_failures_are_precise_and_bounded(){
  let source="   AC ← 10 ÷ 0";
  let error=translate_guided(source).unwrap_err();
  assert_eq!(error.column,source.chars().position(|c|c=='÷').unwrap()+1);
- for source in ["AC ← 1\nAC ← 2","M[200] ← 45","AC ← AC - 12","DR ← 5"]{assert!(translate_guided(source).is_err());}
+ for source in ["AC ← 1\nAC ← 2","M[200] ← AC + 45","AC ← AC / 12","DR ← 5"]{assert!(translate_guided(source).is_err());}
+}
+
+#[test]
+fn runtime_offsets_and_power_two_multiply_preserve_declared_effects(){
+ for (source,delta,multiplier,flag) in [
+  ("AC ← AC + 12",12u16,1u16,"MANO_SEQUENCE_WRAP16"),
+  ("AC ← AC - 12",0u16.wrapping_sub(12),1,"MANO_SEQUENCE_WRAP16"),
+  ("AC ← AC + (0x10 - 2)",14,1,"MANO_SEQUENCE_WRAP16"),
+  ("AC ← AC + -1",65535,1,"MANO_SEQUENCE_WRAP16"),
+  ("AC ← AC - 0",0,1,"MANO_SEQUENCE_WRAP16"),
+  ("AC ← AC × 4",0,4,"MANO_SEQUENCE_SHIFT_E"),
+  ("AC ← AC * 0x8000",0,0x8000,"MANO_SEQUENCE_SHIFT_E"),
+  ("AC ← AC * 0",0,0,"MANO_SEQUENCE_WRAP16"),
+ ]{
+  let result=translate_guided(source).unwrap();assert_eq!(result.guidance,Some(flag));
+  assert!(result.lines.len()<=258);
+  for ac in 0..=u16::MAX{
+   for e in [0,1]{
+    let (a,carry)=execute(&result.lines,ac,e);
+    assert_eq!(a,ac.wrapping_mul(multiplier).wrapping_add(delta),"{source} with {ac}");
+    let expected_e=if flag=="MANO_SEQUENCE_SHIFT_E"{((u32::from(ac)*u32::from(multiplier))>>16)&1}else{u32::from(e)};
+    assert_eq!(u32::from(carry),expected_e,"{source} with {ac}");
+   }
+  }
+ }
+}
+#[test]
+fn constant_store_runs_on_basic_cpu_and_reports_register_clobbers(){
+ use mano_core::{assembly::encode_listing,basic::Computer};
+ for (source,address,value,flag) in [
+  ("M[200] ← 45",0x200,45,"MANO_SEQUENCE_STORE_CLEARS_E"),
+  ("m(0xFFF) := -1",0xfff,65535,"MANO_SEQUENCE_STORE_CLOBBERS_AC"),
+  ("M[000] ← (25 + 13) × 2",0,76,"MANO_SEQUENCE_STORE_CLEARS_E"),
+  ("M[ABC] ← 0",0xabc,0,"MANO_SEQUENCE_STORE_CLOBBERS_AC"),
+ ]{
+  let result=translate_guided(source).unwrap();assert_eq!(result.guidance,Some(flag));
+  let listing=result.lines.iter().map(|l|l.assembly.as_str()).collect::<Vec<_>>().join("\n");
+  let words=encode_listing(&listing).unwrap().iter().map(|w|w.word).collect::<Vec<_>>();
+  for ac in [0,0xaaaa,65535]{
+   for e in [false,true]{
+    let mut cpu=Computer::default();cpu.ac=ac;cpu.e=e;cpu.memory[address]=0x1234;
+    cpu.load_words(0x100,&words).unwrap();cpu.set_pc(0x100).unwrap();
+    for _ in &words{cpu.step().unwrap();}
+    assert_eq!(cpu.memory[address],value);assert_eq!(cpu.ac,value);
+    assert_eq!(cpu.e,if flag=="MANO_SEQUENCE_STORE_CLEARS_E"{false}else{e});
+   }
+  }
+ }
+}
+#[test]
+fn unsupported_runtime_and_store_forms_never_guess(){
+ for (source,code) in [
+  ("AC ← AC + 257","RTL_RUNTIME_LIMIT"),
+  ("AC ← AC - 2 + 3","RTL_RUNTIME_FORM"),
+  ("AC ← AC × 3","RTL_RUNTIME_FORM"),
+  ("AC ← AC * (2 + 3)","RTL_RUNTIME_FORM"),
+  ("M[1000] ← 45","ADDRESS_RANGE"),
+  ("M[AR] ← 45","RTL_ADDRESS"),
+ ]{assert_eq!(translate_guided(source).unwrap_err().code,code, "{source}");}
+ for source in ["AC ← AC / 2","M[M[100]] ← 45","M[200] ← AC + 1","AC ← AC + M[200] + 1"]{
+  assert!(translate_guided(source).is_err(),"{source}");
+ }
 }
