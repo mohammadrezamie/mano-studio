@@ -15,6 +15,9 @@ async function ready(){
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
+   await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
+   document.querySelector('[data-testid="rtl-editor-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-source"]'));
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
    const mode=document.querySelector('[data-testid="rtl-mode"]');

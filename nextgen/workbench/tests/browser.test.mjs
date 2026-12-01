@@ -48,6 +48,18 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();await page.getByRole("button",{name:"Dark",exact:true}).click();await page.getByRole("button",{name:"Finish"}).click();
   await page.screenshot({path:"visual-evidence/workbench-dark.png"});
   await page.getByTestId("nav-rtl").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  const codeInput=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+  await codeInput.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("AC ← 0");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
+  await page.getByTestId("rtl-editor-toggle").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-editor-toggle").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  await page.screenshot({path:"visual-evidence/workbench-monaco.png"});
+  await page.getByTestId("rtl-editor-toggle").click();
   await page.getByTestId("rtl-source").fill("AC ← 0");
   assert.equal(await page.getByTestId("rtl-convert").isDisabled(),true);
   assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
