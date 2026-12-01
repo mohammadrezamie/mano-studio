@@ -142,7 +142,7 @@ fn seeded_malformed_lexical_inputs_2048_cases(){
         let mut raw=numeric_forms(&hex,i%2==1)[(seed as usize)%7].1.clone();
         let indices=raw.char_indices().map(|(pos,_)|pos).chain(std::iter::once(raw.len())).collect::<Vec<_>>();
         let position=indices[(seed.rotate_left(7) as usize)%indices.len()];
-        raw.insert(position,match i%4{0=>'?',1=>'💥',2=>';',_=>'\0'});
+        raw.insert(position,match i%4{0=>'?',1=>'💥',2=>'@',_=>'\0'});
         assert!(seen.insert(raw.clone()));
         let error=translate_auto(&raw).expect_err("lexical corruption must fail closed");
         assert_eq!(error.code,"RTL_SYNTAX","case {i}: {error:?}");
