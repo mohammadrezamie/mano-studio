@@ -125,6 +125,9 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC\nSTA 200"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_STORE_CLOBBERS_AC"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided store export permitted");
+   // Intercept only the smoke fixture download, inspect the real Blob and name.
+   const oldCreate=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;let exportedBlob,exportedName;
+   try{URL.createObjectURL=blob=>{exportedBlob=blob;return oldCreate.call(URL,blob);};HTMLAnchorElement.prototype.click=function(){exportedName=this.download;};document.querySelector('[data-testid="rtl-export-guided"]').click();if(!exportedBlob||!exportedName.endsWith(".guided.asm"))throw Error("Guided ASM export missing");const contents=await exportedBlob.text();if(!contents.includes("# MANO_SEQUENCE_STORE_CLOBBERS_AC")||!contents.endsWith("CLA\nINC\nSTA 200\n"))throw Error("Guided ASM annotation/content mismatch");}finally{URL.createObjectURL=oldCreate;HTMLAnchorElement.prototype.click=oldClick;}
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    await wait(()=>document.querySelectorAll("[data-example]").length===20);
    for(const button of document.querySelectorAll("[data-example]")){
