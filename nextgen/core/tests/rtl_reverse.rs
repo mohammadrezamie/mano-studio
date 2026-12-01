@@ -53,3 +53,37 @@ fn comments_lines_and_errors_are_atomic(){
  assert_eq!(assembly_to_rtl("CLA\n".repeat(262145).as_str(),ReverseMode::Compact).unwrap_err().code,"ASM_LIMIT");
  assert_eq!(assembly_to_rtl("CLA\n".repeat(20000).as_str(),ReverseMode::Timed).unwrap_err().code,"ASM_RTL_LIMIT");
 }
+
+#[test]
+fn addressed_timed_roundtrip_all_memory_words(){
+ use mano_core::rtl::translate_timed;
+ for op in ["AND","ADD","LDA","STA","BUN","BSA","ISZ"]{
+  for indirect in [false,true]{
+   for start in (0..4096u16).step_by(256){
+    let source=(start..start+256).map(|a|format!("{op} {}{a:03X}",if indirect{"I "}else{""})).collect::<Vec<_>>().join("\n");
+    let r=assembly_to_rtl(&source,ReverseMode::Addressed).unwrap();
+    let result=translate_timed(&r.rtl).unwrap().iter().map(|x|x.assembly()).collect::<Vec<_>>().join("\n");
+    assert_eq!(result,source);
+   }
+  }
+ }
+}
+#[test]
+fn word_annotations_are_explicit_and_never_override_rtl(){
+ let r=assembly_to_rtl("ADD 123 I\nCLA",ReverseMode::Addressed).unwrap();
+ assert!(r.rtl.starts_with("#@mano-word 9123\n"));
+ let forward=translate_auto(&r.rtl).unwrap();
+ assert_eq!(forward.iter().map(|x|x.assembly.as_str()).collect::<Vec<_>>(),["ADD I 123","CLA"]);
+ assert_eq!(forward[0].line,7);
+ assert_eq!(translate_auto(&r.rtl.replace("9123","1123")).unwrap_err().code,"RTL_WORD_MISMATCH");
+ assert_eq!(translate_auto(&r.rtl.replace("9123","A123")).unwrap_err().code,"RTL_WORD_MISMATCH");
+ assert_eq!(translate_auto(&r.rtl.replace("7800","7801")).unwrap_err().code,"RTL_WORD_MISMATCH");
+ assert_eq!(translate_auto(&r.rtl.replace("9123","XYZ")).unwrap_err().code,"RTL_WORD_METADATA");
+ assert_eq!(translate_auto(&r.rtl.replace("#@mano-word 7800","")).unwrap_err().code,"RTL_WORD_METADATA");
+ assert_eq!(translate_auto("#@mano-word 7800\n").unwrap_err().code,"RTL_NO_INSTRUCTION");
+ assert_eq!(translate_auto("T3: AC ← 0, SC ← 0\n#@mano-word 7800\nT3: AC ← 0, SC ← 0").unwrap_err().code,"RTL_WORD_METADATA");
+ let changed=r.rtl.replace("9123","9124");
+ assert_eq!(translate_auto(&changed).unwrap()[0].assembly,"ADD I 124");
+ let plain=assembly_to_rtl("ADD 123 I",ReverseMode::Timed).unwrap();
+ assert_eq!(translate_auto(&plain.rtl).unwrap()[0].assembly,"ADD I X");
+}
