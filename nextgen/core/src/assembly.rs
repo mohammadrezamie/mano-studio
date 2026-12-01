@@ -1,0 +1,57 @@
+//! Numeric Basic Computer instruction encoding, independent of RTL matching.
+//! Input is an instruction listing, not a complete symbolic assembler.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct EncodeError {
+    pub line:usize,
+    pub code:&'static str,
+    pub message:&'static str,
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct EncodedWord {pub line:usize,pub word:u16}
+fn fault(line:usize,code:&'static str,message:&'static str)->EncodeError{
+    EncodeError{line,code,message}
+}
+const MEMORY:[&str;7]=["AND","ADD","LDA","STA","BUN","BSA","ISZ"];
+const FIXED:[(&str,u16);18]=[
+    ("CLA",0x7800),("CLE",0x7400),("CMA",0x7200),("CME",0x7100),
+    ("CIR",0x7080),("CIL",0x7040),("INC",0x7020),("SPA",0x7010),
+    ("SNA",0x7008),("SZA",0x7004),("SZE",0x7002),("HLT",0x7001),
+    ("INP",0xf800),("OUT",0xf400),("SKI",0xf200),("SKO",0xf100),
+    ("ION",0xf080),("IOF",0xf040),
+];
+/// Accept numeric hexadecimal operands (optional 0x prefix) and either
+/// Mano Studio prefix I or textbook postfix I. X is an unresolved RTL
+/// operand, never address zero. No partial words escape on failure.
+pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
+    if source.len()>1_048_576{return Err(fault(1,"ASM_LIMIT","Assembly input exceeds one MiB"));}
+    let mut result=Vec::new();
+    for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+        let line=i+1;
+        let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+        let text=clean.to_ascii_uppercase();
+        let tokens=text.split_whitespace().collect::<Vec<_>>();
+        let Some(mnemonic)=tokens.first().copied() else{continue;};
+        let word=if let Some(op)=MEMORY.iter().position(|&n|n==mnemonic){
+            let (literal,indirect)=match tokens.as_slice(){
+                [_,a] if *a!="I"=>(*a,false),
+                [_,"I",a] if *a!="I"=>(*a,true),
+                [_,a,"I"] if *a!="I"=>(*a,true),
+                _=>return Err(fault(line,"ASM_OPERAND","Expected one memory address and optional I")),
+            };
+            if literal=="X"{return Err(fault(line,"ASM_UNRESOLVED","RTL did not identify a concrete address; supply the effective address before execution"));}
+            let digits=literal.strip_prefix("0X").unwrap_or(literal);
+            if digits.is_empty()||!digits.bytes().all(|c|c.is_ascii_hexdigit()){
+                return Err(fault(line,"ASM_ADDRESS","Expected a hexadecimal address; labels and directives are not supported in this numeric listing"));
+            }
+            let a=u16::from_str_radix(digits,16).ok().filter(|v|*v<=0xfff)
+                .ok_or_else(||fault(line,"ASM_RANGE","Address exceeds 12 bits"))?;
+            ((op as u16)<<12)|a|if indirect{0x8000}else{0}
+        }else if let Some((_,word))=FIXED.iter().find(|(n,_)|*n==mnemonic){
+            if tokens.len()!=1{return Err(fault(line,"ASM_OPERAND","Register and I/O instructions take no operand"));}
+            *word
+        }else{return Err(fault(line,"ASM_OPCODE","Unknown named Basic Computer instruction"));};
+        result.push(EncodedWord{line,word});
+    }
+    if result.is_empty(){return Err(fault(1,"ASM_EMPTY","No instructions provided"));}
+    Ok(result)
+}
