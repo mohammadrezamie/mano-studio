@@ -46,3 +46,6 @@ Update STATUS.md and this plan after substantive changes; record exact tested re
 
 
 P0 RTL formatting stress: added independent literal long-program fixtures, 384 styles × 512 compact instructions through both shorthand/auto, 96 styles × 320 timed/untimed instructions through three entry points; negative 700-line prefixes and input limit. Fixed balanced IF wrapper normalization and same-time reset-first fragments without relaxing decoder integrity. Actual Rust execution pending CI; counts are planned assertions, not passed results. No public release claim.
+
+
+Stress evidence at 613a32e: Rust job 46722079868 ran all four new stress tests successfully (54.67 s, 485,376 expected instruction outputs), but the full suite failed because rtl_untimed.rs classified the now supported same-clock reset-first CLA as invalid. The regression is reclassified explicitly under the new simultaneous-transfer contract; reset-only and cross-clock incomplete transfers remain invalid, consecutive complete instructions remain separate. Fresh exact-head suite required; no release claim.
