@@ -69,7 +69,7 @@ Actual earlier Stable 1.0.0 capture, not a screenshot of today's build or the fu
 
 ## Product direction
 
-Mano Studio's target is a professional engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The existing Python/Qt generation stays maintained; a parallel second-generation architecture is being evaluated. The browser interaction prototype has passed model and browser tests; a separate Windows desktop packaging experiment is in CI. A language-first, skippable and replayable first-run tour and a refined Liquid Glass-inspired material system are required. These are planned changes, not completed features.
+Mano Studio's target is a professional engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The existing Python/Qt generation stays maintained; a parallel second-generation architecture is being evaluated. The browser interaction prototype has passed model and browser tests; a separate Windows desktop packaging experiment has passed hosted Windows installation, startup and uninstall. A language-first, skippable and replayable first-run tour and a refined Liquid Glass-inspired material system are required. These are planned changes, not completed features.
 
 | Area | Target |
 |---|---|
@@ -89,7 +89,9 @@ Mano Studio's target is a professional engineering IDE with a VS Code-inspired w
 
 [Experience and release-first requirements](docs/GEN2_EXPERIENCE.md). The Python-only restriction is lifted for new development. Existing behavior, plain text interoperability, diagnostic semantics and independently verified fixtures are migration contracts. [Architecture decision and evaluation](docs/NEXTGEN_ARCHITECTURE.md) · [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179).
 
-[Gen 2 experiment (development branch)](https://github.com/mohammadrezamie/mano-studio/tree/develop/nextgen-v2/nextgen/prototype) · [Windows packaging experiment #191](https://github.com/mohammadrezamie/mano-studio/pull/191).
+[Gen 2 experiment (development branch)](https://github.com/mohammadrezamie/mano-studio/tree/develop/nextgen-v2/nextgen/prototype) · [Windows packaging experiment #191](https://github.com/mohammadrezamie/mano-studio/pull/191) · [Native Rust circuit engine #193](https://github.com/mohammadrezamie/mano-studio/pull/193) (pending verification).
+
+**Generation 2 engineering preview:** [Experimental Windows x64 Setup (run artifacts)](https://github.com/mohammadrezamie/mano-studio/actions/runs/46579465816#artifacts) (approximately 300 MB; GitHub sign-in; expires 1 March 2027). This is a separate early prototype, not a Stable/Beta replacement, public release, or security-approved installer. [Hosted Windows evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46579465816).
 
 ## Run from source
 
