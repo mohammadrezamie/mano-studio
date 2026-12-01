@@ -147,12 +147,25 @@ fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{
     static COMPILED:std::sync::OnceLock<Vec<(&'static Rule,Vec<Token>)>>=std::sync::OnceLock::new();
     COMPILED.get_or_init(||RULES.iter().map(|r|(r,canonicalize(lex(r.pattern,1,true).expect("valid static rule")))).collect())
 }
-fn address(token:&Token,number:usize)->Result<u16,Diagnostic>{
+fn address(token:&Token,number:usize,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<u16,Diagnostic>{
     let original=&token.text;
     let s=original.strip_prefix("0X").unwrap_or(original);
     // Register names can also look hexadecimal; never guess in this initial dialect.
     if matches!(original.as_str(),"AC"|"DR"|"AR"|"PC"|"IR"|"TR"|"E"|"I"|"S"){
         return Err(diag(number,token.column,"RTL_ADDRESS","Ambiguous register-like address; use a zero-padded hexadecimal literal"));
+    }
+    if symbols.is_some()&&matches!(original.as_str(),"X"|"INPR"|"OUTR"|"FGI"|"FGO"|"IEN"|"SC"|"R"|"D0"|"D1"|"D2"|"D3"|"D4"|"D5"|"D6"|"D7"){
+        return Err(diag(number,token.column,"RTL_ADDRESS","Reserved RTL name cannot denote a declared address; use an explicit numeric address"));
+    }
+    if !original.starts_with("0X"){
+        if let Some(table)=symbols{
+            if let Some(&value)=table.get(original){
+                return if value<=0xFFF{Ok(value)}else{Err(diag(number,token.column,"ADDRESS_RANGE","Symbol address exceeds 12 bits"))};
+            }
+            if original.as_bytes().first().is_some_and(|c|c.is_ascii_uppercase())&&!original.bytes().all(|c|c.is_ascii_hexdigit()){
+                return Err(diag(number,token.column,"RTL_UNDEFINED_SYMBOL","Unknown address symbol; define it in the explicit symbol table"));
+            }
+        }
     }
     if !s.bytes().all(|c|c.is_ascii_hexdigit())||s.is_empty(){
         return Err(diag(number,token.column,"RTL_ADDRESS","Expected a hexadecimal effective address"));
@@ -160,7 +173,7 @@ fn address(token:&Token,number:usize)->Result<u16,Diagnostic>{
     u16::from_str_radix(s,16).ok().filter(|n|*n<=0xFFF)
         .ok_or_else(||diag(number,token.column,"ADDRESS_RANGE","Effective address exceeds 12 bits"))
 }
-fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize)->Result<Instruction,Diagnostic>{
+fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Instruction,Diagnostic>{
     let mut address_fault=None;
     for (rule,pattern) in compiled{
         if pattern.len()!=tokens.len(){continue;}
@@ -169,7 +182,7 @@ fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize)->Result<
         let mut operand=None;let mut failed=false;
         for (a,b) in pattern.iter().zip(tokens){
             if a.text!="@"{continue;}
-            match address(b,line){
+            match address(b,line,symbols){
                 Ok(n) if operand.is_none()||operand==Some(n)=>operand=Some(n),
                 Ok(_)=>{address_fault=Some(diag(line,b.column,"RTL_ADDRESS_MISMATCH","Repeated effective addresses must agree"));failed=true;break;}
                 Err(e)=>{address_fault=Some(e);failed=true;break;}
@@ -183,6 +196,15 @@ fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize)->Result<
 /// All or nothing: no partial assembly on error. Timed traces and arbitrary
 /// microcode are explicitly outside this initial API.
 pub fn translate_shorthand(source:&str)->Result<Vec<Instruction>,Diagnostic>{
+    translate_shorthand_impl(source,None)
+}
+/// Resolve declared address labels from an assembled program. Numeric output
+/// is intentional: it is directly executable and immune to later relocation.
+/// No implicit labels, register reinterpretation or unresolved X substitution.
+pub fn translate_shorthand_with_symbols(source:&str,program:&crate::assembly::Program)->Result<Vec<Instruction>,Diagnostic>{
+    translate_shorthand_impl(source,Some(&program.symbols))
+}
+fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<Instruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds the current one MiB bound"));}
     let compiled=compiled_rules();
     let mut instructions=Vec::new();
@@ -190,14 +212,14 @@ pub fn translate_shorthand(source:&str)->Result<Vec<Instruction>,Diagnostic>{
     for (i,line) in source.lines().enumerate(){
         let tokens=canonicalize(lex(line,i+1,false)?);
         if tokens.is_empty(){continue;}
-        instructions.push(recognize(&tokens,compiled,i+1)?);
+        instructions.push(recognize(&tokens,compiled,i+1,symbols)?);
     }
     if instructions.is_empty(){return Err(diag(1,1,"RTL_NO_INSTRUCTION","No instruction-level RTL was provided"));}
     Ok(instructions)
 }
 
 mod timed;
-pub use timed::{translate_timed,translate_untimed,translate_auto,AssemblyLine,TimedInstruction};
+pub use timed::{translate_timed,translate_untimed,translate_auto,translate_untimed_with_symbols,translate_auto_with_symbols,AssemblyLine,TimedInstruction};
 
 mod guided;
 pub use guided::{translate_guided,GuidedTranslation};
