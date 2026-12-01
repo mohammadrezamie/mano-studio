@@ -42,6 +42,18 @@ fn circuit_truth_table(nodes:Vec<CircuitNode>,wires:Vec<CircuitWire>)->Result<Ci
     Ok(CircuitTable{inputs:table.inputs,probes:table.probes,rows:table.rows.into_iter().map(|r|TableRow{inputs:r.inputs,outputs:r.outputs}).collect()})
 }
 
+#[derive(serde::Deserialize)]
+struct SeqSample{clock:bool,a:bool,b:bool}
+#[derive(serde::Serialize)]
+struct SeqFrame{clock:bool,a:bool,b:bool,q:Option<bool>,rising:bool,forbidden:bool}
+#[tauri::command]
+fn trace_flip_flop(kind:String,initial:bool,samples:Vec<SeqSample>)->Result<Vec<SeqFrame>,CircuitFault>{
+    use mano_core::sequential::{FlipFlop,Sample,trace,MAX_SAMPLES};
+    if samples.len()>MAX_SAMPLES{return Err(CircuitFault{code:"SEQ_LIMIT".into(),detail:"At most 256 samples".into()});}
+    let kind=FlipFlop::parse(&kind).ok_or_else(||CircuitFault{code:"SEQ_KIND".into(),detail:"Unknown flip-flop".into()})?;
+    let samples=samples.into_iter().map(|s|Sample{clock:s.clock,a:s.a,b:s.b}).collect::<Vec<_>>();
+    trace(kind,initial,&samples).map(|frames|frames.into_iter().map(|f|SeqFrame{clock:f.sample.clock,a:f.sample.a,b:f.sample.b,q:f.q,rising:f.rising,forbidden:f.forbidden}).collect()).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})
+}
 #[derive(serde::Serialize)]
 struct RtlDiagnostic { line: usize, column: usize, code: String, message: String }
 #[derive(serde::Serialize)]
@@ -82,7 +94,7 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, circuit_truth_table, translate_rtl, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, circuit_truth_table, trace_flip_flop, translate_rtl, smoke_enabled, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();

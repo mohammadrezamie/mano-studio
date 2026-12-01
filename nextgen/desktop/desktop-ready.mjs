@@ -150,6 +150,34 @@ async function ready(){
    document.querySelector('[data-testid="cpu-prev"]').click();
    await wait(()=>memory()==="0000");
    seek(2);await wait(()=>document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="MEMORY to IR");
+   document.querySelector('[aria-label="Circuit lab"]')?.click();
+   await wait(()=>!!document.querySelector('[data-testid="circuit-experiment"]'));
+   const selectExperiment=kind=>{const el=document.querySelector('[data-testid="circuit-experiment"]');el.value=kind;el.dispatchEvent(new Event("change",{bubbles:true}));};
+   selectExperiment("mux");
+   await wait(()=>document.querySelector('[data-node="G2"]')&&document.querySelector('[data-probe="Y"]')?.textContent==="0");
+   document.querySelector('[data-testid="truth-toggle"]').click();
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===8);
+   const getRows=n=>[...document.querySelectorAll("[data-truth-row]")].map(r=>[...r.querySelectorAll("td")].slice(0,n).map(c=>c.textContent).join("")).join(",");
+   if(getRows(4)!=="0000,0010,0100,0111,1001,1011,1100,1111")throw Error("Native multiplexer table mismatch");
+   selectExperiment("decoder");
+   await wait(()=>document.querySelector('[data-node="Y3"]')&&document.querySelectorAll("[data-truth-row]").length===0);
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
+   if(getRows(6)!=="001000,010100,100010,110001")throw Error("Native decoder table mismatch");
+   document.querySelector('[data-testid="nav-sequential"]').click();
+   await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
+   document.querySelector('[data-testid="seq-run"]').click();
+   const qBits=()=>[...document.querySelectorAll("[data-seq-q]")].map(e=>e.textContent).join("");
+   await wait(()=>qBits()==="01110");
+   document.querySelector('[data-testid="seq-a-2"]').click();
+   await wait(()=>qBits()==="—————");
+   document.querySelector('[data-testid="seq-run"]').click();
+   await wait(()=>qBits()==="01110");
+   const sr=await invoke("trace_flip_flop",{kind:"SR",initial:false,samples:[{clock:true,a:true,b:true},{clock:false,a:false,b:true},{clock:true,a:false,b:true}]});
+   if(sr[0].q!==null||!sr[0].forbidden||sr[1].q!==null||sr[2].q!==false)throw Error("SR unknown/recovery mismatch");
+   const jk=await invoke("trace_flip_flop",{kind:"JK",initial:false,samples:[{clock:true,a:true,b:true},{clock:true,a:true,b:true},{clock:false,a:true,b:true},{clock:true,a:true,b:true}]});
+   if(jk.map(f=>Number(f.q)).join("")!=="1110")throw Error("JK rising-edge mismatch");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
