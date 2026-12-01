@@ -25,8 +25,6 @@ jobs:
       - name: Build React workbench
         working-directory: nextgen/workbench
         run: |
-          npm install --package-lock-only
-          if ($LASTEXITCODE -ne 0) { throw 'Monaco lock resolution failed' }
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
           npm run build
@@ -55,7 +53,7 @@ jobs:
         run: |
           if ((Get-FileHash ../workbench/package-lock.json).Hash -ne (Get-FileHash evidence/package-lock.json).Hash) { throw 'Frontend lock changed during build' }
           if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
-          git diff --exit-code -- src-tauri/Cargo.lock
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
           if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
           Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
       - name: Install, launch actual local WebView and uninstall

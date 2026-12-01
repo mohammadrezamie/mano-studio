@@ -35,7 +35,7 @@ export default function MonacoRtl(props:Props){
   try{
    if(!host.current)return;
    const m=monaco.editor.createModel(latest.current.value,language);model.current=m;
-   const e=monaco.editor.create(host.current,{model:m,theme:latest.current.theme==="light"?"vs":"vs-dark",ariaLabel:latest.current.label,automaticLayout:true,scrollBeyondLastLine:false,minimap:{enabled:false},fontSize:15,lineHeight:24,tabSize:4,wordWrap:"on",renderWhitespace:"selection",accessibilitySupport:"auto",unicodeHighlight:{ambiguousCharacters:false,invisibleCharacters:true}});
+   const e=monaco.editor.create(host.current,{model:m,theme:latest.current.theme==="light"?"vs":"vs-dark",ariaLabel:latest.current.label,automaticLayout:true,editContext:false,scrollBeyondLastLine:false,minimap:{enabled:false},fontSize:15,lineHeight:24,tabSize:4,wordWrap:"on",renderWhitespace:"selection",accessibilitySupport:"auto",unicodeHighlight:{ambiguousCharacters:false,invisibleCharacters:true}});
    editor.current=e;
    listener=m.onDidChangeContent(()=>{if(!sync.current)latest.current.onChange(m.getValue());});
    e.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.Enter,()=>latest.current.onConvert());

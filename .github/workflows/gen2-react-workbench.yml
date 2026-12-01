@@ -22,12 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve explicit Monaco dependency for isolated spike
-        run: npm install --package-lock-only
       - run: npm ci
       - run: npm run build
-      - name: Record candidate lock text for review
-        run: sed 's/^/NPM_LOCK|/' package-lock.json
+      - run: git diff --exit-code -- package-lock.json
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Record dependencies
