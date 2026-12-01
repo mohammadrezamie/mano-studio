@@ -536,3 +536,8 @@ The decoder-qualified Mano RTL engine repair has been merged to Main, Stable and
 The acceptance matrix covers all seven memory-reference instructions, twelve register-reference instructions and six I/O instructions; direct/indirect addressing; D0-D7 decoder qualifiers; D7 I' / D7 I / D7' I control groups; fetch/decode; exact timing and SC termination; and strict rejection of incomplete or ambiguous RTL.
 
 The classroom source is the independent standard-library-only `rtl_translator.py`, now annotated in Persian, with `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` as the companion presentation guide. Public releases remain gated on physical Windows acceptance, signing and dependency redistribution/notice review. Current Windows x64 CI artifacts are development candidates only.
+
+
+## Guided bitwise constant masks — 2026-12-01
+
+Independent Gen 2 branch: extend explicit guided conversion with constant bitwise masks (&/∧, |/∨, ^/⊕). Original lowering performs one full 17-bit E:AC right-rotation cycle with per-bit edits using only CIR, CLE and CME, preserving initial E and all memory, at most 49 instructions. No claim of timing/PC/SC/interrupt equivalence. Preserve strict mode, reject scratch and malformed expressions, and show bilingual effects in UI and annotated export. Independent local Python vector model passed 3,145,728 state/mask/operator checks (not a Rust execution). Rust regression adds exhaustive input values for eight masks, every mask with four boundary states, and selected actual machine-word execution. Fresh CI and integration with #253–#256 required; no release claim.
