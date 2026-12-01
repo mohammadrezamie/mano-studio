@@ -10,9 +10,9 @@ function position(v:unknown,max:number):v is number{return typeof v==="number"&&
 export function readProject(text:string):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
- // Legacy .mano remains readable; datmano is a typed versioned envelope.
+ // .mano is the native extension. Accept the transitional datmano envelope too.
  let raw:unknown=parsed;
- if(record(parsed)&&parsed.format==="datmano"){
+ if(record(parsed)&&(parsed.format==="mano-project"||parsed.format==="datmano")){
   if(parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload))fail();
   raw={format:"mano-circuit",version:1,nodes:parsed.payload.nodes,wires:parsed.payload.wires};
  }
@@ -32,7 +32,7 @@ export function readProject(text:string):Circuit{
  return {nodes,wires};
 }
 export function writeProject(doc:Circuit):string{
- const text=JSON.stringify({format:"datmano",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires}},null,2)+"\n";
+ const text=JSON.stringify({format:"mano-project",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires}},null,2)+"\n";
  readProject(text);
  return text;
 }

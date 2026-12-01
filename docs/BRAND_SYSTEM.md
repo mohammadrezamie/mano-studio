@@ -1,3 +1,7 @@
+# Gen 2 brand preview and owner extension correction
+
+The owner corrected the native project extension to `.mano` (name.mano). Do not advertise `.datmano` as the current format. Preserve transitional import compatibility. Gen2 reuses the established original non-letter Phase Aperture geometry as a provisional identity in `nextgen/workbench/src/brand.svg`. The SVG is shared across header, splash, onboarding and About. Do not equate this with final logo approval. Next derive multi-size Windows ICO, file association, installer and README artwork from the same approved source; validate 16px legibility and light/dark/reduced-motion variants. No third-party logo or Apple logo assets.
+
 # Procedural brand and visual assets
 
 > **Current direction (30 November 2026):** [Foundation reset](FOUNDATION_RESET.md) and the [documentation index](README.md) govern next-generation navigation. This document retains earlier design and implementation records. The Learning Center-first gateway is superseded by menu-first independent tools/labs and a separate course. The new shell is planned, not yet implemented.
