@@ -65,17 +65,31 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
   await mkdir("visual-evidence",{recursive:true});await page.screenshot({path:"visual-evidence/workbench-light.png"});
   await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
-  for(const kind of ["INPUT","AND","OR","XOR","NOT","PROBE"]){
+  for(const kind of ["INPUT","AND","OR","XOR","NAND","NOR","XNOR","NOT","PROBE"]){
    await page.getByRole("button",{name:"Add component "+kind,exact:true}).click();
    const part=page.locator('[data-node]').last();
    assert.equal(await part.locator('[data-symbol]').getAttribute("data-symbol"),kind);
    assert.equal(await part.locator('[data-in]').count(),kind==="INPUT"?0:["NOT","PROBE"].includes(kind)?1:2);
    assert.equal(await part.locator('[data-out]').count(),kind==="PROBE"?0:1);
-   assert.equal(await part.locator('[data-symbol-detail="inversion"]').count(),kind==="NOT"?1:0);
-   assert.equal(await part.locator('[data-symbol-detail="xor-curve"]').count(),kind==="XOR"?1:0);
-   if(["AND","OR","XOR","NOT"].includes(kind))assert.equal(await part.locator('.gateGraphic path.node').count(),1);
+   assert.equal(await part.locator('[data-symbol-detail="inversion"]').count(),["NOT","NAND","NOR","XNOR"].includes(kind)?1:0);
+   assert.equal(await part.locator('[data-symbol-detail="xor-curve"]').count(),["XOR","XNOR"].includes(kind)?1:0);
+   if(["AND","OR","XOR","NAND","NOR","XNOR","NOT"].includes(kind))assert.equal(await part.locator('.gateGraphic path.node').count(),1);
   }
   await page.screenshot({path:"visual-evidence/workbench-gate-symbols.png"});
+  for(const [kind,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
+   await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+   for(const type of ["INPUT","INPUT",kind,"PROBE"])await page.getByRole("button",{name:"Add component "+type,exact:true}).click();
+   const parts=page.locator("[data-node]");
+   for(const [from,to,pin] of [[0,2,0],[1,2,1],[2,3,0]]){
+    await parts.nth(from).locator("[data-out]").focus();await page.keyboard.press("Enter");
+    await parts.nth(to).locator('[data-in][data-pin="'+pin+'"]').focus();await page.keyboard.press("Enter");
+    await page.waitForFunction(count=>document.querySelectorAll(".wire").length===count,from+1);
+   }
+   for(const [i,toggle] of [[0,-1],[1,1],[3,0],[2,1]]){
+    if(toggle>=0){await parts.nth(toggle).focus();await page.keyboard.press("Enter");}
+    await page.waitForFunction(v=>document.querySelector("[data-probe]")?.textContent===String(v),expected[i]);
+   }
+  }
   await page.getByRole("button",{name:"Half adder",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();await page.getByRole("button",{name:"Dark",exact:true}).click();await page.getByRole("button",{name:"Finish"}).click();
