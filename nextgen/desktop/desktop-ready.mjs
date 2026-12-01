@@ -114,6 +114,20 @@ async function ready(){
     const result=await invoke("translate_rtl",{source,mode:preview.dataset.previewMode});
     if(result.assembly!==expected)throw Error("Catalog mismatch: "+button.dataset.example+" got "+result.assembly);
    }
+   document.querySelector('[data-testid="nav-cpu"]').click();
+   await wait(()=>!document.querySelector('[data-testid="cpu-panel"]')?.hidden);
+   document.querySelector('[data-testid="cpu-run"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-clock"]')?.textContent.includes("0 / 21"));
+   document.querySelector('[data-testid="cpu-next"]').click();
+   await wait(()=>document.querySelector('[data-register="AR"] strong')?.textContent==="100");
+   document.querySelector('[data-testid="cpu-last"]').click();
+   await wait(()=>document.querySelector('[data-register="AC"] strong')?.textContent==="0001"&&document.querySelector('[data-register="E"] strong')?.textContent==="1");
+   document.querySelector('[data-testid="cpu-prev"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("20 / 21"));
+   const bounded=await invoke("trace_cpu",{source:"ORG 100\nBUN 100\nEND",limit:32});
+   if(bounded.stop!=="LIMIT"||bounded.frames.length!==32)throw Error("CPU trace bound failed");
+   const actual=await invoke("trace_cpu",{source:"ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND",limit:128});
+   if(actual.stop!=="HALT"||actual.frames.length!==21||!actual.frames.some(f=>f.memory_write?.[0]===0x302&&f.memory_write?.[1]===1))throw Error("Native trace semantics failed");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }

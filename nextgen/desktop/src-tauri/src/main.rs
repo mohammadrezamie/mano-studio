@@ -2,6 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State};
+mod cpu;
 
 #[derive(serde::Deserialize)]
 struct CircuitNode {
@@ -67,7 +68,7 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, translate_rtl, smoke_enabled])
+        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, translate_rtl, smoke_enabled, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();
