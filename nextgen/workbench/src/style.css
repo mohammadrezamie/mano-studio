@@ -100,3 +100,24 @@
 .truthScroll td button{font-size:11px;padding:5px 10px;min-height:32px}
 
 .tabs{flex-wrap:wrap}.experimentPicker{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}.experimentPicker select{font:inherit;font-size:12px;color:var(--text);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:7px;max-width:100%}.experimentPicker select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.learnIndex article button{margin-top:8px}
+
+.seqPanel{grid-column:2/-1;min-width:0;padding:20px;display:grid;align-content:start;gap:14px}
+.seqPanel[hidden]{display:none}
+.seqControls{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.seqControls label{display:grid;gap:4px;font-size:12px}
+.seqControls select{font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px}
+.seqTableScroll{overflow:auto;max-height:350px;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.seqTable{width:100%;border-collapse:separate;border-spacing:0;text-align:center;font-variant-numeric:tabular-nums}
+.seqTable th,.seqTable td{padding:7px;border-bottom:1px solid var(--line);white-space:nowrap}
+.seqTable thead th{position:sticky;top:0;background:var(--surface2);z-index:1}
+.seqTable button{min-width:36px;min-height:36px}
+.seqTable button[aria-pressed=true],.seqControls button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.seqAdd{justify-self:start}
+.seqResult{display:grid;gap:10px;min-width:0}
+.seqWaveScroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--canvas);direction:ltr}
+.seqWaveScroll svg{display:block}
+.seqWaveLabel{fill:var(--text);font:11px Consolas,monospace}
+.seqWaveLine{stroke:var(--accent);stroke-width:2;fill:none}
+.seqUnknown{stroke:var(--unknown);stroke-width:2}
+.seqEdge{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4;opacity:.65}
+@media(max-width:700px){.seqPanel{grid-column:1;padding:12px}}
