@@ -34,10 +34,22 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("home-search").fill("no-such-tool");
   assert.equal(await page.locator(".homeTile").count(),0);
   await page.getByTestId("home-search").fill("");
-  await page.screenshot({path:"visual-evidence/home-light.png"});
+  // Contrast must hold immediately after switching themes, not just after a delay.
+  const homeContrast=()=>page.evaluate(()=>{
+    const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
+    const luminance=s=>rgb(s).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+    const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+    return [...document.querySelectorAll(".homeTile")].flatMap(tile=>[tile.querySelector("strong"),...tile.querySelectorAll(":scope > span:not(.homeTileIcon)")].map(el=>ratio(getComputedStyle(el).color,getComputedStyle(tile).backgroundColor)));
+  });
+  await page.locator(".homeSectionHead h2").click();
+  assert.ok((await homeContrast()).every(v=>v>=4.5),"Light home card contrast");
+  await page.screenshot({path:"visual-evidence/home-light.png",animations:"disabled"});
   await page.getByTestId("theme-toggle").click();
-  await page.screenshot({path:"visual-evidence/home-dark.png"});
+  assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
+  assert.ok((await homeContrast()).every(v=>v>=4.5),"Dark home card contrast immediately after switch");
+  await page.screenshot({path:"visual-evidence/home-dark.png",animations:"disabled"});
   await page.getByTestId("theme-toggle").click();
+  assert.ok((await homeContrast()).every(v=>v>=4.5),"Light home card contrast immediately after switch");
   await page.getByTestId("home-lab").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="SUM"]')?.textContent==="0");
   await page.screenshot({path:"visual-evidence/refined-lab-light.png"});

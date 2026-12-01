@@ -61,3 +61,6 @@ First composition core: connect a chosen settled combinational signal to the exi
 
 
 Composition desktop slice: bounded capture_circuit IPC delegates to the shared Rust capture engine. Bilingual illustrated half-adder/D flip-flop experiment supports selecting SUM/CARRY, editable input and clock samples, initial Q, reset, stepwise highlight and computed traces. Browser explicitly indicates native-only execution. Installed smoke exercises IPC against literal Q/edge traces. Fresh CI required; no arbitrary wiring or public release claim.
+
+
+Visual evidence review: actual browser artifact 15526394779 at head 4c13403 shows the light dashboard and RTL pages but dark Home screenshot caught light button backgrounds with new light foreground text. Remove palette-color button transitions, use explicit shared card and secondary action tokens, and assert WCAG-style 4.5:1 text contrast on all Home card labels immediately after both theme switches. Capture screenshots with animations disabled. New results pending; previous screenshots are browser evidence, not installed native screenshots.
