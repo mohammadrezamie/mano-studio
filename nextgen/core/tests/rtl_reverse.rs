@@ -16,7 +16,7 @@ fn independent_32_forms_all_modes(){
  for mode in [ReverseMode::Compact,ReverseMode::Timed,ReverseMode::Execution,ReverseMode::Untimed]{
   let r=assembly_to_rtl(&source,mode).unwrap();assert_eq!(r.blocks.len(),32);
   let forward=translate_auto(&r.rtl).unwrap().into_iter().map(|x|x.assembly).collect::<Vec<_>>();
-  assert_eq!(forward,if mode==ReverseMode::Compact{source.lines().map(str::to_owned).collect()}else{expected.clone()});
+  assert_eq!(forward,if mode==ReverseMode::Compact{source.lines().map(str::to_owned).collect::<Vec<_>>()}else{expected.clone()});
  }
 }
 #[test]
