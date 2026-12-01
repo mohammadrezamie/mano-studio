@@ -8,9 +8,29 @@ async function ready(){
  if(probes.SUM!=="0"||probes.CARRY!=="0")return;
  checked=true;observer.disconnect();
  try{
+   if(!await invoke("smoke_enabled"))return;
    // A non-zero independent literal case distinguishes a constant-zero response.
    const values=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:1},{id:"B",type:"INPUT",value:1},{id:"SUM",type:"XOR"},{id:"CARRY",type:"AND"}],wires:[{from:"A",to:"SUM",pin:0},{from:"B",to:"SUM",pin:1},{from:"A",to:"CARRY",pin:0},{from:"B",to:"CARRY",pin:1}]});
    if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");
+   const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   document.querySelector('[data-testid="nav-rtl"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
+   const mode=document.querySelector('[data-testid="rtl-mode"]');
+   mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value.startsWith("D2T4"));
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
+   const input=document.querySelector('[data-testid="rtl-source"]');
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,"D2T4: DR ← M[AR]");
+   input.dispatchEvent(new Event("input",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INCOMPLETE"));
+   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Partial output exposed");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }

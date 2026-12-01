@@ -1,7 +1,7 @@
 name: Gen 2 Windows desktop packaging spike
 on:
   pull_request:
-    branches: ['develop/nextgen-v2']
+    branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core']
     paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', 'nextgen/workbench/**', '.github/workflows/gen2-desktop-spike.yml']
   push:
     branches: ['develop/nextgen-v2']
