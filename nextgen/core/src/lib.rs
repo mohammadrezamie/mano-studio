@@ -6,12 +6,13 @@ pub const MAX_NODES: usize = 10_000;
 pub const MAX_WIRES: usize = 20_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Gate { Input, And, Or, Xor, Not, Probe }
+pub enum Gate { Input, And, Or, Xor, Nand, Nor, Xnor, Not, Probe }
 impl Gate {
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "INPUT" => Some(Self::Input), "AND" => Some(Self::And),
             "OR" => Some(Self::Or), "XOR" => Some(Self::Xor),
+            "NAND" => Some(Self::Nand), "NOR" => Some(Self::Nor), "XNOR" => Some(Self::Xnor),
             "NOT" => Some(Self::Not), "PROBE" => Some(Self::Probe), _ => None,
         }
     }
@@ -70,6 +71,9 @@ pub fn simulate(nodes: &[Node], wires: &[Wire]) -> Result<BTreeMap<String, Optio
             Gate::And=>a.zip(b).map(|(x,y)|x&y),
             Gate::Or=>a.zip(b).map(|(x,y)|x|y),
             Gate::Xor=>a.zip(b).map(|(x,y)|x^y),
+            Gate::Nand=>a.zip(b).map(|(x,y)|1-(x&y)),
+            Gate::Nor=>a.zip(b).map(|(x,y)|1-(x|y)),
+            Gate::Xnor=>a.zip(b).map(|(x,y)|1-(x^y)),
             Gate::Not=>a.map(|x|1-x),
             Gate::Probe=>a,
         };
@@ -94,6 +98,25 @@ mod tests {
         for (a,b,c,sum,carry) in [(0,0,0,0,0),(0,0,1,1,0),(0,1,0,1,0),(0,1,1,0,1),(1,0,0,1,0),(1,0,1,0,1),(1,1,0,0,1),(1,1,1,1,1)] {
             let nodes=vec![node("a",Gate::Input,Some(a)),node("b",Gate::Input,Some(b)),node("c",Gate::Input,Some(c)),node("x",Gate::Xor,None),node("s",Gate::Xor,None),node("g",Gate::And,None),node("h",Gate::And,None),node("k",Gate::Or,None)];
             let v=simulate(&nodes,&wires).unwrap();assert_eq!(v["s"],Some(sum));assert_eq!(v["k"],Some(carry));
+        }
+    }
+    #[test]
+    fn complemented_gates_literal_truth_tables(){
+        for (gate,name,expected) in [
+            (Gate::Nand,"NAND",[1,1,1,0]),
+            (Gate::Nor,"NOR",[1,0,0,0]),
+            (Gate::Xnor,"XNOR",[1,0,0,1]),
+        ] {
+            assert_eq!(Gate::parse(name),Some(gate));
+            for (i,(a,b)) in [(0,0),(0,1),(1,0),(1,1)].into_iter().enumerate(){
+                let nodes=vec![node("a",Gate::Input,Some(a)),node("b",Gate::Input,Some(b)),node("g",gate,None),node("p",Gate::Probe,None)];
+                let wires=[wire("a","g",0),wire("b","g",1),wire("g","p",0)];
+                let v=simulate(&nodes,&wires).unwrap();
+                assert_eq!(v["g"],Some(expected[i]));
+                assert_eq!(v["p"],Some(expected[i]));
+                assert_eq!(simulate(&nodes,&[wire("a","g",0)]).unwrap()["g"],None);
+                assert_eq!(simulate(&nodes,&[wire("a","g",2)]).unwrap_err().code,"WIRE_PIN");
+            }
         }
     }
     #[test]
