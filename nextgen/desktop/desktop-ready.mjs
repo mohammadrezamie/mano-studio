@@ -165,6 +165,19 @@ async function ready(){
    document.querySelector('[data-testid="truth-generate"]').click();
    await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
    if(getRows(6)!=="001000,010100,100010,110001")throw Error("Native decoder table mismatch");
+   document.querySelector('[data-testid="nav-sequential"]').click();
+   await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
+   document.querySelector('[data-testid="seq-run"]').click();
+   const qBits=()=>[...document.querySelectorAll("[data-seq-q]")].map(e=>e.textContent).join("");
+   await wait(()=>qBits()==="01110");
+   document.querySelector('[data-testid="seq-a-2"]').click();
+   await wait(()=>qBits()==="—————");
+   document.querySelector('[data-testid="seq-run"]').click();
+   await wait(()=>qBits()==="01110");
+   const sr=await invoke("trace_flip_flop",{kind:"SR",initial:false,samples:[{clock:true,a:true,b:true},{clock:false,a:false,b:true},{clock:true,a:false,b:true}]});
+   if(sr[0].q!==null||!sr[0].forbidden||sr[1].q!==null||sr[2].q!==false)throw Error("SR unknown/recovery mismatch");
+   const jk=await invoke("trace_flip_flop",{kind:"JK",initial:false,samples:[{clock:true,a:true,b:true},{clock:true,a:true,b:true},{clock:false,a:true,b:true},{clock:true,a:true,b:true}]});
+   if(jk.map(f=>Number(f.q)).join("")!=="1110")throw Error("JK rising-edge mismatch");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
