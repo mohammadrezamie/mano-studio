@@ -136,7 +136,10 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.notEqual(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
-  await page.getByRole("heading",{name:"Digital logic · Half adder"}).waitFor();
+  await page.getByTestId("academy-nav").waitFor();
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),6);
+  await page.getByTestId("jump-academy-logic").click();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
   await page.getByTestId("half-lesson").waitFor();
   await page.getByTestId("half-a-1").click();
@@ -151,7 +154,10 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("half-score").textContent(),"3/3");
   assert.equal(await page.getByTestId("half-best").textContent(),"3/3");
   await page.screenshot({path:"visual-evidence/half-adder-lesson.png"});
+  await page.getByTestId("jump-academy-representation").click();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-representation");
   await page.getByTestId("representation-lesson").waitFor();
+  await page.screenshot({path:"visual-evidence/representation-live.png",animations:"disabled"});
   assert.equal(await page.getByTestId("repr-hex").textContent(),"80");
   assert.equal(await page.getByTestId("repr-unsigned").textContent(),"128");
   assert.equal(await page.getByTestId("repr-signed").textContent(),"?");
@@ -178,7 +184,8 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("repr-submit").click();
   assert.equal(await page.getByTestId("repr-score").textContent(),"3/3");
   assert.equal(await page.getByTestId("repr-best").textContent(),"3/3");
-  await page.getByTestId("representation-lesson").screenshot({path:"visual-evidence/representation-lesson.png",animations:"disabled"});
+  // Capture the visible app viewport, not a tall element clipped by the inner scroll container.
+  await page.screenshot({path:"visual-evidence/representation-assessment.png",animations:"disabled"});
   await page.getByTestId("chapter-7").locator("summary").click();
   assert.equal(await page.getByTestId("chapter-7").getAttribute("open"),"");
   assert.equal(await page.getByTestId("chapter-7").getByRole("button").count(),0);

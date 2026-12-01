@@ -320,3 +320,21 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 .brandLogo{background:transparent!important;border:0!important;box-shadow:none!important;padding:0;overflow:visible}.brandLogo img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 6px var(--glass-shadow))}
 
 .academyChapters code{white-space:pre-wrap}.representationBits{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}.representationBits button{display:grid;min-width:0;padding:6px 2px;font-family:var(--code-font);background:var(--surface2)}.representationBits button small{font-size:10px;color:var(--muted)}.representationBits button strong{font-size:18px}.representationBits .signBit{border:2px solid var(--unknown)}.representationValues{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.representationValues>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);overflow-wrap:anywhere}.representationValues small{color:var(--muted)}.representationValues strong{font:600 16px var(--code-font)}@media(max-width:600px){.representationBits{grid-template-columns:repeat(4,minmax(0,1fr))}.representationValues{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Academy landing: meaningful shortcuts rather than a duplicate static half-adder table. */
+.academyIntro{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.academyIntro p{font-size:14px;color:var(--muted)}
+.academyNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lesson .academyNav button{justify-self:stretch;display:grid;grid-template-columns:36px minmax(0,1fr) 16px;align-items:center;gap:10px;min-height:84px;text-align:start;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--canvas);white-space:normal}
+.academyNav button:hover:not(:disabled){background:var(--surface2);border-color:var(--accent)}
+.academyNavNumber{width:36px;height:36px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent);font-family:var(--code-font)}
+.academyNav button strong,.academyNav button small{display:block;overflow-wrap:anywhere}
+.academyNav button small{color:var(--muted);font-size:11px;font-weight:400;margin-top:3px}
+.academyNavArrow{color:var(--accent)}
+.academyAnchor{scroll-margin-block-start:12px;min-width:0}
+.academyAnchor:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:10px}
+.lesson .lessonChoices button,.lesson .representationBits button{justify-self:stretch}
+.lesson .lessonChoices button[aria-pressed=true]:disabled{opacity:1}
+.lesson .lessonExam fieldset{background:var(--surface)}
+@media(max-width:1000px){.academyNav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.academyNav{grid-template-columns:minmax(0,1fr)}}
