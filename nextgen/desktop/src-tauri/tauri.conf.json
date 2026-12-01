@@ -40,7 +40,8 @@
         "installMode": "currentUser",
         "headerImage": "icons/header.bmp",
         "sidebarImage": "icons/sidebar.bmp",
-        "startMenuFolder": "Mano Studio"
+        "startMenuFolder": "Mano Studio",
+        "installerIcon": "icons/icon.ico"
       }
     },
     "resources": {

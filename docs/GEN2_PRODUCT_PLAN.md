@@ -76,3 +76,6 @@ Owner rejected provisional Phase Aperture logo. Do not finalize or publish it as
 
 
 Owner selected Graphite Architecture (option 02). Replaced rejected provisional SVG with exact selected vector, reused via existing BrandMark in all four Gen2 UI placements. Documented identity as canonical for Gen2. Native icon generation, setup, file association, small-size checks and integration remain pending. No claim of released build.
+
+
+Selected Graphite Architecture native packaging: remove the unrelated 32px procedural placeholder; generate multi-resolution ICO from canonical SVG using pinned Tauri CLI; verify six required sizes, configure NSIS installer icon, archive source and output checksums and icon artifact. Exact-head packaging and visual review pending. No new runtime permission or release approval.
