@@ -381,6 +381,32 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator("[data-reg-row]").count(),7);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   await page.screenshot({path:"visual-evidence/workbench-register-fa.png"});
+  await page.getByTestId("nav-about").click();
+  assert.equal(await page.locator(".aboutTeam>div").count(),4);
+  assert.match(await page.getByRole("dialog",{name:"درباره مانو استودیو"}).textContent(),/سیاوش اسحقی/);
+  await page.getByTestId("about-close").click();
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  await page.getByTestId("practice-option-0").click();
+  await page.getByTestId("practice-check").click();
+  await page.getByTestId("practice-retry").click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"0/5");
+  await page.getByTestId("practice-option-2").click();
+  await page.getByTestId("practice-check").click();
+  await page.getByTestId("practice-next").click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"1/5");
+  await page.getByTestId("nav-rtl").click();
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"1/5");
+  for(const answer of [1,2,3,1]){
+    await page.getByTestId("practice-option-"+answer).click();
+    await page.getByTestId("practice-check").click();
+    await page.getByTestId("practice-next").click();
+  }
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"5/5");
+  await page.getByTestId("practice-reset").click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"0/5");
+  await page.setViewportSize({width:1366,height:900});
+  await page.screenshot({path:"visual-evidence/learning-practice-fa.png"});
   assert.deepEqual(remoteRequests,[],"Fonts and all workbench assets must be local");
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
