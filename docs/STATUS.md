@@ -1,3 +1,7 @@
+## Gen 2 assembly grammar consistency — 2026-12-01
+
+Unify the comment grammar for the numeric encoder, symbolic assembler and reverse converter: #, /, // and ; are comments in assembly (not RTL operators). Reverse numeric conversion now uses the same encoder directly without a second preprocessing pass. Add independent literal cross-path checks for BOM/CRLF, comments containing fake directives, unresolved operands and source-line diagnostics, plus nonmonotonic ORG/source-order and data omission checks. No change to instruction opcodes or RTL syntax; fresh CI required. Stacked on #253 without changing its in-flight tested head.
+
 ## Gen 2 bidirectional draft safety — 2026-12-01
 
 Both conversion directions now request confirmation before replacing a nonempty differing draft with the toolbar example. Forward conversion and export are blocked during replacement prompts; reverse transfer invalidates competing pending operations. Browser and native smoke regressions cover cancel/confirm; fresh CI is required. Native physical disk save remains unverified.
