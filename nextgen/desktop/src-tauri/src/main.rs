@@ -86,6 +86,15 @@ fn translate_rtl(source: String, mode: String) -> Result<RtlOutput, RtlDiagnosti
     Ok(RtlOutput { assembly: mapped.iter().map(|(s,_)|s.as_str()).collect::<Vec<_>>().join("\n"), lines: mapped.iter().map(|(_,l)|*l).collect(), guidance })
 }
 
+#[derive(serde::Serialize)]
+struct ReverseOutput {rtl:String,lines:Vec<usize>,data_words:usize,symbolic:bool}
+#[tauri::command]
+fn translate_assembly(source:String,mode:String)->Result<ReverseOutput,RtlDiagnostic>{
+ use mano_core::rtl::{assembly_to_rtl,ReverseMode};
+ let mode=ReverseMode::parse(&mode).ok_or_else(||RtlDiagnostic{line:1,column:1,code:"RTL_MODE".into(),message:"Unknown reverse translator mode".into()})?;
+ let result=assembly_to_rtl(&source,mode).map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
+ Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),data_words:result.data_words,symbolic:result.symbolic})
+}
 #[tauri::command]
 fn smoke_enabled(probe: State<'_, StartupProbe>) -> bool { probe.enabled }
 
@@ -105,7 +114,7 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
 fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8) {
-    if probe.enabled && (10..=17).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+    if probe.enabled && (10..=18).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
         app.exit(i32::from(stage));
     }
 }
@@ -113,7 +122,7 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();

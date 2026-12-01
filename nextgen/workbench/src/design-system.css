@@ -246,3 +246,5 @@ html[lang=fa] .rtlEditors label>span{direction:rtl;text-align:right}
 @keyframes startupSweep{from{transform:translateX(-100%)}to{transform:translateX(245%)}}
 :root[data-reduce=true] .startupTrack>div{animation:none}
 @media(max-width:500px){.aboutTeam,.practiceOptions{grid-template-columns:1fr}}
+
+.rtlDirection{display:flex;gap:6px;flex-wrap:wrap;padding:5px;border:1px solid var(--line);border-radius:11px;background:var(--canvas);justify-self:start}.rtlDirection button{background:transparent;border-color:transparent}.rtlDirection button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:650}.rtlDirection button:hover:not(:disabled){background:var(--hover)}

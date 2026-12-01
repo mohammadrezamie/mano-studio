@@ -1,5 +1,11 @@
 import {native} from "./model";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
+export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed";
+export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean};
+export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
+ if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
+ return tauri.core.invoke<ReverseTranslation>("translate_assembly",{source,mode});
+}
 export type Translation={assembly:string;lines:number[];guidance?:string|null};
 export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
@@ -14,6 +20,23 @@ export function diagnostic(e:unknown):Diagnostic{
 }
 
 const persianMessages: Readonly<Record<string,string>> = Object.freeze({
+ RTL_WORD_METADATA:"اعلام کلمه ماشین معتبر نیست؛ هر بلوک باید یک دستور کامل و چهار رقم هگزادسیمال داشته باشد.",
+ RTL_WORD_MISMATCH:"کلمه ماشین اعلام‌شده با عملکرد ریزعملیات یا نوع آدرس‌دهی آن سازگار نیست.",
+ ASM_LIMIT:"اندازه ورودی اسمبلی بیش از یک مِبی‌بایت است.",
+ ASM_RTL_LIMIT:"خروجی RTL از سقف یک مِبی‌بایت بیشتر است؛ برنامه را تقسیم کنید.",
+ ASM_EMPTY:"هیچ دستور اجرایی برای تبدیل پیدا نشد.",
+ ASM_OPCODE:"دستور اسمبلی در مجموعه دستورهای نام‌دار کامپیوتر پایه مانو نیست.",
+ ASM_OPERAND:"تعداد یا شکل عملوندهای دستور درست نیست.",
+ ASM_UNRESOLVED:"آدرس X نامشخص است؛ ابتدا آدرس واقعی را مشخص کنید.",
+ ASM_ADDRESS:"آدرس هگزادسیمال یا برچسب معتبر وارد کنید.",
+ ASM_RANGE:"مقدار یا آدرس از محدوده مجاز خارج است.",
+ ASM_LABEL:"برچسب نامعتبر یا رزروشده است.",
+ ASM_UNDEFINED_LABEL:"برچسب آدرس تعریف نشده است.",
+ ASM_DUPLICATE_LABEL:"برچسب تکراری است.",
+ ASM_OVERLAP:"چند مقدار در یک آدرس حافظه قرار گرفته‌اند.",
+ ASM_AFTER_END:"پس از END نباید دستور یا داده وارد شود.",
+ ASM_DIRECTIVE:"ساختار راهنمای اسمبلر معتبر نیست.",
+ ASM_DATA:"مقدار داده خارج از محدوده یا نامعتبر است.",
  RTL_SYNTAX:"ساختار یا نماد ورودی معتبر نیست. نگارش ریزعملیات را بررسی کنید.",
  RTL_CONSTANT:"عدد یا مبنای آن معتبر نیست؛ ده‌دهی، 0x هگز، 0b دودویی و 0o هشت‌هشتی پشتیبانی می‌شوند.",
  RTL_SCRATCH:"خانه کمکی را به شکل USING M[300] معرفی کنید و از تداخل آن با کد و داده مطمئن شوید.",
