@@ -1,5 +1,7 @@
 # Mano Studio — product foundation reset
 
+**Owner override (1 December 2026):** no requirement to preserve the Python/Qt implementation, root standalone converter, or parallel Gen 1 development. New architecture is quality-driven; historical clauses below are superseded wherever inconsistent. Preserve data safety, correctness and release evidence, not obsolete implementations.
+
 **Owner-directed specification, 30 November 2026; implementation pending.** Supersedes earlier Learning Center-first navigation and conflicting UX plans. Preserve current verified builds, Stable/Beta maintenance, and the existing functional converter. The project is a professional public engineering and education product, not a course-delivery package. Generation 2 is evaluated separately in [NEXTGEN_ARCHITECTURE.md](NEXTGEN_ARCHITECTURE.md). [Epic #171](https://github.com/mohammadrezamie/mano-studio/issues/171).
 
 ## Identity and scope
