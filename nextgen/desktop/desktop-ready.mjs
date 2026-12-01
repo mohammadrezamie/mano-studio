@@ -178,6 +178,15 @@ async function ready(){
    if(sr[0].q!==null||!sr[0].forbidden||sr[1].q!==null||sr[2].q!==false)throw Error("SR unknown/recovery mismatch");
    const jk=await invoke("trace_flip_flop",{kind:"JK",initial:false,samples:[{clock:true,a:true,b:true},{clock:true,a:true,b:true},{clock:false,a:true,b:true},{clock:true,a:true,b:true}]});
    if(jk.map(f=>Number(f.q)).join("")!=="1110")throw Error("JK rising-edge mismatch");
+   document.querySelector('[data-testid="seq-register-tab"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="reg-run"]')?.getClientRects().length);
+   document.querySelector('[data-testid="reg-run"]').click();
+   await wait(()=>[...document.querySelectorAll("[data-reg-value]")].map(e=>e.textContent).join(",")==="1110,1111,1111,0000,0000,0001");
+   const sample={clock:true,reset:false,load:false,enable:true,data:0,serial:true,down:false};
+   const left=await invoke("trace_register",{kind:"LEFT",width:4,initial:9,samples:[sample]});
+   if(left[0].value!==3||left[0].shifted_out!==true)throw Error("Left register shift mismatch");
+   const right=await invoke("trace_register",{kind:"RIGHT",width:4,initial:9,samples:[sample]});
+   if(right[0].value!==12||right[0].shifted_out!==true)throw Error("Right register shift mismatch");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
