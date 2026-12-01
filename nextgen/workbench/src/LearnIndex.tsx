@@ -1,3 +1,4 @@
+import {LearningPractice} from "./LearningPractice";
 import {experiments} from "./circuitExamples";
 const chapters=[
  ["Digital logic circuits","مدارهای منطقی دیجیتال"],
@@ -21,6 +22,7 @@ const foundations={
 export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"en"|"fa";onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
  const fa=lang==="fa";
  return <section className="learnIndex" aria-label={fa?"مسیر یادگیری":"Learning path"}>
+ <LearningPractice lang={lang}/>
  <h2>{fa?"مسیر یادگیری مانو":"Mano learning path"}</h2><p className="hint">{fa?"سرفصل ۱۳ فصل نسخه سوم؛ نمایه برنامه توسعه است و به معنای تکمیل دوره نیست.":"Third-edition 13-chapter roadmap. This index does not mean the course is complete."}</p>
  <div className="learnChapters">{chapters.map((name,i)=><div key={i}><span dir="ltr">{String(i+1).padStart(2,"0")}</span><strong>{name[fa?1:0]}</strong><small>{i===0?(fa?"آزمایش نیم‌جمع‌کننده":"Half-adder lab"):i===1?(fa?"آزمایش مالتی‌پلکسر و رمزگشا":"Multiplexer and decoder labs"):([2,3,4,5,9].includes(i)?(fa?"نمونه‌های منتخب RTL":"Selected RTL examples"):(fa?"در برنامه توسعه":"Planned"))}</small></div>)}</div>
  <h2>{fa?"آزمایش‌های قطعات دیجیتال":"Digital component experiments"}</h2>
