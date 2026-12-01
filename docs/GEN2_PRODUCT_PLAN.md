@@ -51,3 +51,6 @@ Independent Gen 2 branch: extend explicit guided conversion with constant bitwis
 
 
 Integration update: reconciled guided bitwise branch against merged #253 (f0e0216) while retaining both workspaces and all draft/transfer guards. Native smoke now checks a literal XOR-with-mask sequence through the real IPC and verifies annotated-only UI export. Fresh combined-head CI required; earlier standalone Rust/browser/parity/general success does not establish integration acceptance.
+
+
+Update Center first engineering slice: pure Rust strict version/channel/generation/platform/tag/official-asset preflight and independent rejection tests; documented native Tauri signed update architecture and legacy migration gates. No network client, UI, signing credentials or installer yet. Prior Python releases remain private drafts. Fresh CI required.
