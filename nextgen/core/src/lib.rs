@@ -1,6 +1,7 @@
 //! Pure, deterministic digital logic model. No UI, IPC, I/O or external dependencies.
 pub mod rtl;
 pub mod basic;
+pub mod assembly;
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MAX_NODES: usize = 10_000;

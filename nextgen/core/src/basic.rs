@@ -24,8 +24,19 @@ impl Default for Computer{
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum StepError{Halted,InvalidPc,UnsupportedWord(u16),InterruptPending}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum LoadError{OutOfRange,Empty}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct Executed{pub address:u16,pub word:u16,pub effective_address:Option<u16>}
 impl Computer{
+    /// Load words without wrapping or partially overwriting memory on error.
+    /// Loading does not reset registers or change PC.
+    pub fn load_words(&mut self,start:u16,words:&[u16])->Result<(),LoadError>{
+        if words.is_empty(){return Err(LoadError::Empty);}
+        let start=usize::from(start);
+        let end=start.checked_add(words.len()).filter(|n|*n<=MEMORY_WORDS)
+            .ok_or(LoadError::OutOfRange)?;
+        self.memory[start..end].copy_from_slice(words);Ok(())
+    }
     pub fn pc(&self)->u16{self.pc}
     pub fn set_pc(&mut self,pc:u16)->Result<(),StepError>{
         if pc>MASK{return Err(StepError::InvalidPc);}
