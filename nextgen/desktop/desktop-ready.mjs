@@ -20,6 +20,16 @@ async function ready(){
     }
    }
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   document.querySelector('[data-testid="truth-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
+   const rows=[...document.querySelectorAll("[data-truth-row]")].map(r=>[...r.querySelectorAll("td")].slice(0,4).map(c=>c.textContent).join(""));
+   if(rows.join(",")!=="0000,0110,1010,1101")throw Error("Native truth-table mismatch");
+   document.querySelector('[data-testid="truth-apply-3"]').click();
+   await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="1");
+   document.querySelector('[data-testid="truth-apply-0"]').click();
+   await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");

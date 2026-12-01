@@ -15,8 +15,7 @@ struct CircuitNode {
 struct CircuitWire { from: String, to: String, pin: usize }
 #[derive(serde::Serialize)]
 struct CircuitFault { code: String, detail: String }
-#[tauri::command]
-fn simulate_circuit(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<std::collections::BTreeMap<String, Option<u8>>, CircuitFault> {
+fn circuit_model(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<(Vec<mano_core::Node>,Vec<mano_core::Wire>), CircuitFault> {
     if nodes.len() > mano_core::MAX_NODES || wires.len() > mano_core::MAX_WIRES {
         return Err(CircuitFault { code: "LIMIT".into(), detail: "Circuit exceeds model limits".into() });
     }
@@ -25,7 +24,22 @@ fn simulate_circuit(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<
         Ok(mano_core::Node{id:n.id,gate,value:n.value})
     }).collect::<Result<Vec<_>,CircuitFault>>()?;
     let wires=wires.into_iter().map(|w|mano_core::Wire{from:w.from,to:w.to,pin:w.pin}).collect::<Vec<_>>();
+    Ok((nodes,wires))
+}
+#[tauri::command]
+fn simulate_circuit(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<std::collections::BTreeMap<String, Option<u8>>, CircuitFault> {
+    let (nodes,wires)=circuit_model(nodes,wires)?;
     mano_core::simulate(&nodes,&wires).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})
+}
+#[derive(serde::Serialize)]
+struct TableRow { inputs:Vec<u8>, outputs:Vec<Option<u8>> }
+#[derive(serde::Serialize)]
+struct CircuitTable { inputs:Vec<String>, probes:Vec<String>, rows:Vec<TableRow> }
+#[tauri::command]
+fn circuit_truth_table(nodes:Vec<CircuitNode>,wires:Vec<CircuitWire>)->Result<CircuitTable,CircuitFault>{
+    let (nodes,wires)=circuit_model(nodes,wires)?;
+    let table=mano_core::truth::truth_table(&nodes,&wires).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})?;
+    Ok(CircuitTable{inputs:table.inputs,probes:table.probes,rows:table.rows.into_iter().map(|r|TableRow{inputs:r.inputs,outputs:r.outputs}).collect()})
 }
 
 #[derive(serde::Serialize)]
@@ -68,7 +82,7 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, translate_rtl, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, simulate_circuit, circuit_truth_table, translate_rtl, smoke_enabled, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();
