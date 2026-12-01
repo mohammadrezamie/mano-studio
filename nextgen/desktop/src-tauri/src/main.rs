@@ -30,19 +30,21 @@ fn simulate_circuit(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<
 #[derive(serde::Serialize)]
 struct RtlDiagnostic { line: usize, column: usize, code: String, message: String }
 #[derive(serde::Serialize)]
-struct RtlOutput { assembly: String, lines: Vec<usize> }
+struct RtlOutput { assembly: String, lines: Vec<usize>, guidance: Option<String> }
 
 #[tauri::command]
 fn translate_rtl(source: String, mode: String) -> Result<RtlOutput, RtlDiagnostic> {
     use mano_core::rtl::{translate_shorthand, translate_timed, translate_untimed, translate_auto};
+    let mut guidance=None;
     let mapped = match mode.as_str() {
+        "guided" => mano_core::rtl::translate_guided(&source).map(|result| { guidance=result.guidance.map(str::to_owned); result.lines.into_iter().map(|i|(i.assembly,i.line)).collect::<Vec<_>>() }),
         "shorthand" => translate_shorthand(&source).map(|items| items.iter().map(|i|(i.assembly(),i.line)).collect::<Vec<_>>()),
         "timed" => translate_timed(&source).map(|items| items.iter().map(|i|(i.assembly(),i.line)).collect::<Vec<_>>()),
         "untimed" => translate_untimed(&source).map(|items| items.into_iter().map(|i|(i.assembly,i.line)).collect::<Vec<_>>()),
         "auto" => translate_auto(&source).map(|items| items.into_iter().map(|i|(i.assembly,i.line)).collect::<Vec<_>>()),
         _ => return Err(RtlDiagnostic { line: 1, column: 1, code:"RTL_MODE".into(), message:"Unknown translator mode".into() }),
     }.map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
-    Ok(RtlOutput { assembly: mapped.iter().map(|(s,_)|s.as_str()).collect::<Vec<_>>().join("\n"), lines: mapped.iter().map(|(_,l)|*l).collect() })
+    Ok(RtlOutput { assembly: mapped.iter().map(|(s,_)|s.as_str()).collect::<Vec<_>>().join("\n"), lines: mapped.iter().map(|(_,l)|*l).collect(), guidance })
 }
 
 #[tauri::command]
