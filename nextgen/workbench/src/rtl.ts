@@ -1,6 +1,6 @@
 import {native} from "./model";
-export type Mode="auto"|"shorthand"|"timed"|"untimed";
-export type Translation={assembly:string;lines:number[]};
+export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
+export type Translation={assembly:string;lines:number[];guidance?:string|null};
 export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
