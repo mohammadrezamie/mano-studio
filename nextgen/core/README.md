@@ -19,3 +19,7 @@ Run: `cargo test --locked` from this folder.
 ## Explicit indirect execution fragments
 
 Timed memory-reference fragments may begin with `D7'I T3: AR ← M[AR]` or `T3: IF I = 1 THEN AR ← M[AR]` without a preceding fetch; the explicit pointer control determines indirect addressing. All seven memory instructions have independent expected `I X` outputs. An unqualified unconditional pointer without fetch, invalid time/control, register-reference or I/O after a pointer, incomplete execution and extra transfers still fail closed. No inferred literal address, mixed-timing or Python parity claim. Fresh CI required.
+
+## Complemented gate family
+
+NAND, NOR and XNOR use two functional inputs and one output; XNOR is two-input equivalence, not an unspecified multi-input function. Original distinctive symbols add inversion bubbles and XNOR's extra input curve. Rust and browser implement the same conservative unknown policy (any missing input gives unknown); independent literal truth tables verify all 12 binary cases, plus native missing/pin tests, interactive browser construction and installed native IPC checks. No external dependency or copied graphics. Fresh CI and previous stacked checks required; no physical electrical or standards-certification claim.

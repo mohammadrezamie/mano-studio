@@ -1,6 +1,6 @@
 import {simulate,halfAdder} from "../../prototype/engine.mjs";
 export {wirePath} from "../../prototype/vendor/logicflow/wire-path.mjs";
-export const pins = {INPUT:0,AND:2,OR:2,XOR:2,NOT:1,PROBE:1} as const;
+export const pins = {INPUT:0,AND:2,OR:2,XOR:2,NAND:2,NOR:2,XNOR:2,NOT:1,PROBE:1} as const;
 export type Kind = keyof typeof pins;
 export type Part = {id:string;type:Kind;x:number;y:number;value?:number};
 export type Wire = {from:string;to:string;pin:number};

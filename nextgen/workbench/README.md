@@ -29,3 +29,7 @@ Components and functional pins can be focused and activated by keyboard. Enter/S
 ## Distinctive schematic symbols
 
 Original functional AND (D shape), OR (curved), XOR (additional input curve), NOT (triangle and inversion bubble) replace rectangular placeholders. INPUT/PROBE remain labeled terminals. The 100 × 56 footprint, exact functional pin counts, netlist and wire anchors remain unchanged; transparent hit targets preserve dragging and keyboard selection. Live numeric values remain visible independently of color. Conventions follow the repository's docs/SCHEMATIC_STANDARD.md references; no copied graphics or standards certification. Browser tests check all six kinds, pin counts and inversion/XOR roles and capture visual evidence. Wire junction/overlap notation, additional gate families, native visual acceptance remain open.
+
+## Complemented gate family
+
+NAND, NOR and XNOR use two functional inputs and one output; XNOR is two-input equivalence, not an unspecified multi-input function. Original distinctive symbols add inversion bubbles and XNOR's extra input curve. Rust and browser implement the same conservative unknown policy (any missing input gives unknown); independent literal truth tables verify all 12 binary cases, plus native missing/pin tests, interactive browser construction and installed native IPC checks. No external dependency or copied graphics. Fresh CI and previous stacked checks required; no physical electrical or standards-certification claim.
