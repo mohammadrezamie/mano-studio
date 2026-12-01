@@ -1,6 +1,7 @@
 import {useRef,useState} from "react";
 import {Activity,Play,Plus,Trash2,RotateCcw} from "lucide-react";
 import {native,problem} from "./model";
+import {RegisterLab} from "./RegisterLab";
 type Kind="D"|"T"|"JK"|"SR";
 type Sample={clock:boolean;a:boolean;b:boolean};
 type Frame=Sample&{q:boolean|null;rising:boolean;forbidden:boolean};
@@ -27,6 +28,7 @@ function Waveform({frames,initial,kind,fa}:{frames:Frame[];initial:boolean;kind:
 }
 export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fa=lang==="fa";
+ const [device,setDevice]=useState<"flip"|"register">("flip");
  const [kind,setKind]=useState<Kind>("D"),[initial,setInitial]=useState(false),[samples,setSamples]=useState<Sample[]>(sample),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const revision=useRef(0);
  const a=kind==="JK"?"J":kind==="SR"?"S":kind,b=kind==="JK"?"K":"R",two=kind==="JK"||kind==="SR";
@@ -44,6 +46,8 @@ export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  return <section className="glass seqPanel" data-testid="seq-panel" hidden={!active}>
  <div className="rtlHeading"><div className="logo"><Activity size={23}/></div><div><h1>{fa?"آزمایشگاه ترتیبی":"Sequential lab"}</h1><p className="hint">{fa?"فلیپ‌فلاپ لبه‌بالارونده و نمودار زمانی":"Positive-edge flip-flops and timing traces"}</p></div></div>
  {!native&&<p className="hint">{fa?"برای محاسبه واقعی از نسخه دسکتاپ استفاده کنید. در مرورگر فقط ورودی را ویرایش کنید.":"Use the desktop application for actual evaluation. The browser allows input editing only."}</p>}
+ <div className="seqDeviceTabs"><button aria-pressed={device==="flip"} onClick={()=>setDevice("flip")}>{fa?"فلیپ‌فلاپ":"Flip-flops"}</button><button data-testid="seq-register-tab" aria-pressed={device==="register"} onClick={()=>setDevice("register")}>{fa?"ثبات و شمارنده":"Registers and counters"}</button></div>
+ <div hidden={device!=="flip"} className="seqFlipContent">
  <div className="seqControls"><label>{fa?"نوع فلیپ‌فلاپ":"Flip-flop"}<select data-testid="seq-kind" value={kind} onChange={e=>{invalidate();setKind(e.target.value as Kind);}}>{["D","T","JK","SR"].map(k=><option key={k}>{k}</option>)}</select></label><button data-testid="seq-initial" aria-pressed={initial} onClick={()=>{invalidate();setInitial(v=>!v);}}>Q₀ = {bit(initial)}</button><button data-testid="seq-example" onClick={()=>update(sample())}><RotateCcw size={16}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="seq-run" disabled={!native||busy||!samples.length} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال محاسبه…":"Evaluating…"):(fa?"محاسبه رد زمانی":"Generate timing trace")}</button></div>
  <p className="hint">{descriptions[kind][fa?1:0]}</p>
  <div className="seqTableScroll"><table className="seqTable" data-testid="seq-samples" dir="ltr"><thead><tr>{["#", "CLK",a,...(two?[b]:[]),"Q",fa?"لبه":"Edge",fa?"حذف":"Remove"].map((x,i)=><th key={i} scope="col">{x}</th>)}</tr></thead><tbody>
@@ -53,5 +57,6 @@ export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  {error&&<p role="alert" className="rtlError">{error}</p>}
  {frames&&<div className="seqResult"><h2>{fa?"نمودار زمانی محاسبه‌شده":"Calculated timing waveform"}</h2><Waveform frames={frames} initial={initial} kind={kind} fa={fa}/>{frames.some(f=>f.forbidden)&&<p role="status">{fa?"حالت ممنوع SR: خروجی نامشخص است.":"Forbidden SR input: Q is unknown."}</p>}</div>}
  <p className="hint">{fa?"مدل منطقی ایده‌آل و نمونه‌برداری گسسته؛ ساعت اولیه صفر است. تغییر ورودی در سطح ثابت یا لبه پایین‌رونده Q را تغییر نمی‌دهد. این آزمایش فعلاً قطعه قابل سیم‌کشی نیست و تأخیر فیزیکی را مدل نمی‌کند.":"Ideal discrete-sample logic, initial clock low. Steady levels and falling edges do not update Q. This experiment is not yet a wireable component or physical-delay model."}</p>
+ </div><div hidden={device!=="register"}><RegisterLab lang={lang}/></div>
  </section>;
 }
