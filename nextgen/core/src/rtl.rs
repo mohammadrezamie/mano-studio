@@ -46,7 +46,7 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
         }else{
             i+=1;
             match c{
-                '←'=>"←".into(),'∧'|'&'=>"&".into(),'′'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
+                '←'|'⟵'=>"←".into(),'∧'|'&'=>"&".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
                 '='|'+'|'-'|'('|')'|'['|']'|':'|','=>c.to_string(),
                 '@' if template=>"@".into(),
                 _=>return Err(diag(number,col,"RTL_SYNTAX","Unrecognized token in instruction-level RTL")),
@@ -56,20 +56,49 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
     }
     Ok(result)
 }
-// Canonicalize only known register slices. Memory brackets remain distinct.
-fn canonicalize(tokens:Vec<Token>)->Vec<Token>{
+// Normalize known equivalent notations, not arbitrary expressions.
+// Memory parentheses are distinguished from register slices and function calls.
+fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
+    let mut stack=Vec::new();
+    for i in 0..tokens.len(){
+        match tokens[i].text.as_str(){
+            "("|"["=>{
+                let memory=tokens[i].text=="("&&i>0&&tokens[i-1].text=="M";
+                let opening=tokens[i].text.clone();
+                stack.push((i,opening,memory));
+            }
+            ")"|"]"=>{
+                let closing=tokens[i].text.clone();
+                if let Some((index,opening,memory))=stack.pop(){
+                    if !matches!((opening.as_str(),closing.as_str()),("(",")")|("[","]")){stack.clear();}
+                    else if memory{tokens[index].text="[".into();tokens[i].text="]".into();}
+                }
+            }
+            _=>{}
+        }
+    }
     let mut out=Vec::new();let mut i=0;
     while i<tokens.len(){
-        if tokens[i].text=="AC"{
+        if matches!(tokens[i].text.as_str(),"AC"|"IR"){
+            let register=tokens[i].text.as_str();
             let tail=&tokens[i+1..];
-            let equals=|expected:&[&str]| tail.len()>=expected.len()&&tail.iter().zip(expected).all(|(a,b)|a.text==*b);
-            let mut used=0;let mut replacement="";
-            for (pattern,name) in [
-                (&["[","15","]"][..],"AC(15)"),(&["(","15",")"][..],"AC(15)"),
-                (&["[","0",":","7","]"][..],"AC(0-7)"),(&["[","7",":","0","]"][..],"AC(0-7)"),
-                (&["(","0","-","7",")"][..],"AC(0-7)"),
-            ]{if equals(pattern){used=pattern.len();replacement=name;break;}}
-            if used>0 {out.push(Token{text:replacement.into(),column:tokens[i].column});i+=used+1;continue;}
+            let allowed=|a:&str,b:&str|match register{
+                "AC"=>matches!((a,b),("0","7")|("0","14")|("1","15")),
+                "IR"=>matches!((a,b),("0","11")|("12","14")),
+                _=>false,
+            };
+            let pair=|open:&str,close:&str|matches!((open,close),("(",")")|("[","]"));
+            if tail.len()>=3&&pair(&tail[0].text,&tail[2].text)&&
+                (register=="AC"&&matches!(tail[1].text.as_str(),"0"|"15")||register=="IR"&&tail[1].text=="15"){
+                out.push(Token{text:format!("{}({})",register,tail[1].text),column:tokens[i].column});i+=4;continue;
+            }
+            if tail.len()>=5&&pair(&tail[0].text,&tail[4].text)&&matches!(tail[2].text.as_str(),"-"|":"){
+                let (a,b)=(&tail[1].text,&tail[3].text);
+                let bounds=if allowed(a,b){Some((a,b))}else if allowed(b,a){Some((b,a))}else{None};
+                if let Some((lo,hi))=bounds{
+                    out.push(Token{text:format!("{register}({lo}-{hi})"),column:tokens[i].column});i+=6;continue;
+                }
+            }
         }
         out.push(tokens[i].clone());i+=1;
     }
@@ -114,9 +143,10 @@ const RULES:&[Rule]=&[
     Rule{pattern:"IEN ← 0",mnemonic:"IOF",indirect:false},
 ];
 fn address(token:&Token,number:usize)->Result<u16,Diagnostic>{
-    let s=&token.text;
+    let original=&token.text;
+    let s=original.strip_prefix("0X").unwrap_or(original);
     // Register names can also look hexadecimal; never guess in this initial dialect.
-    if matches!(s.as_str(),"AC"|"DR"|"AR"|"PC"|"IR"|"TR"|"E"|"I"|"S"){
+    if matches!(original.as_str(),"AC"|"DR"|"AR"|"PC"|"IR"|"TR"|"E"|"I"|"S"){
         return Err(diag(number,token.column,"RTL_ADDRESS","Ambiguous register-like address; use a zero-padded hexadecimal literal"));
     }
     if !s.bytes().all(|c|c.is_ascii_hexdigit())||s.is_empty(){

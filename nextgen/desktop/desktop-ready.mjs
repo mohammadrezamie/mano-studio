@@ -68,6 +68,14 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INCOMPLETE"));
    if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Partial output exposed");
+   // Exercise the new notation and structured errors through actual native IPC.
+   const notation=await invoke("translate_rtl",{source:"ac ⟵ m(0xAC)\nAC ← M(M(0x123))",mode:"auto"});
+   if(notation.assembly!=="LDA 0AC\nLDA I 123")throw Error("Native notation normalization failed");
+   setSource("D1T4: DR ← M(AR)\nD1T5: AC ← AC + DR, SC ← 0");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_MISSING_CARRY"));
+   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Incomplete carry emitted assembly");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
