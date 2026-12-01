@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {BookOpen,ChevronDown,Search} from "lucide-react";
-import {rtlExamples} from "./rtlExamples";
-import type {RtlExample} from "./rtlExamples";
+import {rtlExamples} from "./exampleCatalog";
+import type {RtlExample} from "./exampleCatalog";
 export function RtlExamples({lang,onLoad}:{lang:"en"|"fa";onLoad:(example:RtlExample)=>void}){
  const fa=lang==="fa";
  const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[category,setCategory]=useState("all"),[selected,setSelected]=useState("clear");
