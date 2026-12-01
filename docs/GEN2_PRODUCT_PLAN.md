@@ -54,3 +54,6 @@ Integration update: reconciled guided bitwise branch against merged #253 (f0e021
 
 
 Update Center first engineering slice: pure Rust strict version/channel/generation/platform/tag/official-asset preflight and independent rejection tests; documented native Tauri signed update architecture and legacy migration gates. No network client, UI, signing credentials or installer yet. Prior Python releases remain private drafts. Fresh CI required.
+
+
+Independent addressed RTL integrity fix: extract the six exact source/test/localization blobs from #256 onto current develop; all six original pre-change blobs were verified identical to current develop. Prevent metadata stripping in compact/untimed (including symbolic variants) and guided fallback after a failed explicit word validation. No dependency on failing physical-download smoke, no workflow permission/filter changes. Fresh CI required; supersedes #256 only after verified integration.
