@@ -2,6 +2,8 @@
 const invoke=window.__TAURI__?.core?.invoke;
 let checked=false;
 async function ready(){
+ const home=document.querySelector('[data-testid="home-lab"]');
+ if(invoke&&!checked&&home){home.click();return;}
  const output=document.querySelector('[data-testid="outputs"]');
  if(!invoke||checked||!document.querySelector('[data-workbench="react"]')||output?.dataset.engine!=="rust"||document.querySelectorAll(".wire").length!==6)return;
  const probes=Object.fromEntries([...output.querySelectorAll("[data-probe]")].map(el=>[el.dataset.probe,el.textContent]));

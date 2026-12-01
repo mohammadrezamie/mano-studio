@@ -42,3 +42,8 @@ Every lesson should have a stated objective, original concise explanation, worke
 
 ## Always-current documentation
 Update STATUS.md and this plan after substantive changes; record exact tested revisions, results, unresolved limitations, decisions, references and next milestone in #246. Update README/download metadata only for verified actual artifacts. Stable and Beta are architecture-independent product channels. The earlier Python preservation requirement is superseded.
+
+
+## Academy and workspace design refresh
+
+Home is the default route, with searchable bilingual links to all five existing workspaces, clear browser/native scope, and responsive light/dark tokens across the application. New original introductory text for all thirteen third-edition chapter topics and an app-use guide augment existing practice and experiments. Planned simulators are explicitly labeled, not represented as working. Browser evidence covers dashboard search and chapter expansion; installed smoke enters the circuit lab from Home. This is a first UX/education increment, not a complete course, not new simulator engines, and not a public release. Fresh exact-head CI and visual acceptance required.
