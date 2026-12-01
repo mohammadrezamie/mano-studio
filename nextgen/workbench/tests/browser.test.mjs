@@ -414,6 +414,28 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("practice-progress").textContent(),"0/5");
   await page.setViewportSize({width:1366,height:900});
   await page.screenshot({path:"visual-evidence/learning-practice-fa.png"});
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-panel").waitFor();
+  assert.equal(await page.getByTestId("reverse-convert").isDisabled(),true);
+  assert.equal(await page.getByTestId("reverse-export").isDisabled(),true);
+  await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
+  await page.getByTestId("reverse-mode").selectOption("timed");
+  await page.getByTestId("direction-forward").click();
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"LDA 100\nINC\nHLT");
+  assert.equal(await page.getByTestId("reverse-mode").inputValue(),"timed");
+  await page.getByTestId("reverse-file").setInputFiles({name:"demo.asm",mimeType:"text/plain",buffer:Buffer.from("\uFEFFCLA\r\nHLT")});
+  await page.getByTestId("reverse-file-cancel").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"LDA 100\nINC\nHLT");
+  await page.getByTestId("reverse-file").setInputFiles({name:"demo.asm",mimeType:"text/plain",buffer:Buffer.from("\uFEFFCLA\r\nHLT")});
+  await page.getByTestId("reverse-file-confirm").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  await page.getByTestId("reverse-file").setInputFiles({name:"bad.asm",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
+  await page.getByTestId("reverse-error").waitFor();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
+  await page.screenshot({path:"visual-evidence/workbench-reverse-fa.png"});
   assert.deepEqual(remoteRequests,[],"Fonts and all workbench assets must be local");
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
