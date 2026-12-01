@@ -160,3 +160,6 @@ pub fn translate_shorthand(source:&str)->Result<Vec<Instruction>,Diagnostic>{
     if instructions.is_empty(){return Err(diag(1,1,"RTL_NO_INSTRUCTION","No instruction-level RTL was provided"));}
     Ok(instructions)
 }
+
+mod timed;
+pub use timed::{translate_timed,TimedInstruction};
