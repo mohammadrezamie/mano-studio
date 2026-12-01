@@ -1,0 +1,40 @@
+# Mano Studio — current product plan (2026-12-01)
+
+## Owner requirements and decision rules
+Quality-first, maintainable architecture. RTL-to-Assembly is the highest-priority workspace, not a feature competing for attention. Offer a selection-aware internal keyboard, UTF-8 RTL/TXT import, real ASM export, native file dialogs and no silent overwrite. Keep strict Mano semantics distinct from guided nonstandard sequences; identify the source dialect, assumptions, unsupported constructs, explicit effects and evidence. No universal RTL-to-assembly claim: hardware concurrency, arbitrary registers, clocking, widths and memory behavior may be unrepresentable on the Basic Computer. Support broader dialects through explicit frontends, typed intermediate representation, legality checks and verified lowering; do not guess an assembly result or fabricate provenance. Any nonstandard mapping must state the actual reference and its mapping conditions. Use external projects globally only with reviewed compatible licenses and pinned provenance. No code or teaching content adopted merely because it is publicly accessible.
+
+The UI must be fully localized in English and Persian, with isolated locale resources, correct direction, LTR technical notation, readable local fonts, and no untranslated user-facing text. Technical symbols, formal names and accepted technical vocabulary are exceptions. Repository documentation, issues, PRs, source comments and public-facing prose must be English; Persian belongs only in necessary localization assets and test fixtures. Audit historical prose and organize locale resources incrementally; preserve git history. First launch shows a polished startup experience followed by language selection and an optional replayable guided tour. About and credits must include all four student contributors and the instructor, not a sole student. Keep original copyright notices and third-party licenses; verify individual legal ownership and English spellings before changing the license itself. Design: lively restrained brand accents, professional working surfaces, accessible contrast, comfortable typography, reduced motion/transparency.
+
+## Evidence and status
+- #250 integrated candidate: browser and cross-engine audit succeeded (73,953 expected outcomes); full Rust check failed on an outdated negative semicolon fixture, corrected in the next branch with explicit positive and malformed-semicolon tests. Windows acceptance is not established.
+- RTL usability slice: selection-aware keyboard, confirmation for replacing existing text from a file, source-based ASM naming and separate annotated guided export, progressive five-question practice with feedback/persistence, four-student About and first-launch splash are implemented on the development branch. Fresh tests and native acceptance pending. Physical native disk saving and full locale audit remain open.
+- No default release switch. Evidence and release gates in #246 must pass on the same integrated candidate. Do not equate browser previews with native delivery.
+
+## Full curriculum — original material and observable practice
+
+| Chapter (third edition) | Current scope | Next deliverable |
+|---|---|---|
+| 1 Digital Logic Circuits | Gates, adders, generated truth tables | Boolean simplification, exercises, proof-based verification |
+| 2 Digital Components | MUX, decoder, ideal flip-flops, registers/counters (candidate) | Encoder, selector, wireable sequential netlists, memory elements |
+| 3 Data Representation | Selected examples and first practice | Radix, signed representations, fixed/floating point, error detection |
+| 4 RTL and Microoperations | Strict/guided RTL and microcycle trace | Typed grammar/IR, ALU/shifter, bus diagrams and transfer exercises |
+| 5 Basic Computer Organization and Design | Named instructions, memory/CPU trace | Interrupts, devices, datapath and control unit |
+| 6 Programming the Basic Computer | Symbolic assembler, sample programs | Debugger, complete runnable exercises, memory/code validation |
+| 7 Microprogrammed Control | Planned | Control memory, sequencing, microinstruction lab |
+| 8 Central Processing Unit | Planned beyond Basic Computer | Register organization, stack, addressing modes, instruction formats |
+| 9 Pipeline and Vector Processing | Planned | Hazards, stalls, vector trace experiments |
+| 10 Computer Arithmetic | Guided selected 16-bit arithmetic | Signed/unsigned, multiplication/division, overflow, stepwise algorithms |
+| 11 Input-Output Organization | Basic flags and instructions | Interrupt priority, handshaking, DMA |
+| 12 Memory Organization | Basic memory inspector | Cache, mapping, virtual memory, hierarchy |
+| 13 Multiprocessors | Planned | Shared memory, synchronization, coherence models |
+
+Every lesson should have a stated objective, original concise explanation, worked example, an active challenge with feedback and remediation, an actual lab where relevant, and persisted completion/mastery. Later add spaced review, adaptive hints, unit checkpoints, a course map and mastery assessments. Avoid engagement tricks; progress must reflect actual learning. Complete coverage requires a chapter-level acceptance matrix, not a chapter title list.
+
+## Research shortlist (reviewed, not imported)
+- https://www.nand2tetris.org/course and https://www.nand2tetris.org/license — project-based learning progression; materials/tools carry site-stated CC BY-NC-SA 3.0 restrictions. Do not copy into MIT distribution without separate verified permission.
+- https://github.com/logisim-evolution/logisim-evolution — interaction and simulation benchmark; GPLv3, no direct integration into MIT runtime without explicit license strategy.
+- https://github.com/wavedrom/wavedrom — MIT timing-diagram rendering candidate; pin and verify full dependency notices if adopted.
+- https://yosys.readthedocs.io/projects/yosys/en/v0.63/yosys_internals/formats/ — typed RTL intermediate-representation architecture research. HDL synthesis is not equivalent to compiling arbitrary hardware behavior into Mano assembly. Evaluate constrained frontends and semantic proofs first.
+
+## Always-current documentation
+Update STATUS.md and this plan after substantive changes; record exact tested revisions, results, unresolved limitations, decisions, references and next milestone in #246. Update README/download metadata only for verified actual artifacts. Stable and Beta are architecture-independent product channels. The earlier Python preservation requirement is superseded.
