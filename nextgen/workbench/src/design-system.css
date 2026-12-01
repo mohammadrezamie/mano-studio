@@ -209,3 +209,8 @@ html[lang=fa] .rtlEditors label>span{direction:rtl;text-align:right}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(prefers-reduced-transparency:reduce){.header,.rail,.footer,.glass{background:var(--surface2);backdrop-filter:none}}
+
+/* Scroll the workspaces instead of compressing implicit grid rows when a document is taller than the viewport. */
+:is(.rtlPanel,.cpuPanel,.seqPanel,.lesson){grid-template-rows:none;grid-auto-rows:max-content;align-content:start}
+.rtlExamples{align-self:start;min-height:max-content}
+.rtlEditors{align-self:start}
