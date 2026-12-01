@@ -76,6 +76,11 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_MISSING_CARRY"));
    if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Incomplete carry emitted assembly");
+   mode.value="guided";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   setSource("AC ← 1");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_DATA_STATE_ONLY"));
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided export permitted");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);}
 }
