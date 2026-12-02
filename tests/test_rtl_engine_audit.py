@@ -1106,3 +1106,25 @@ def test_timing_labels_respect_mano_four_bit_sequence_counter():
 
     leading_zero_boundary = translate("T00015: AC ← 0")
     assert all(item.code != "MICROOP_SYNTAX" for item in leading_zero_boundary.diagnostics)
+
+
+@pytest.mark.parametrize(("source", "column"), [
+    ("  ſ ← 0", 3),
+    ("  ıen ← 1", 3),
+    ("T3: ſ ← 0, SC ← 0", 5),
+    ("AC ← 0; ſ ← 0", 9),
+    ("D7ıT3: IEN ← 1, SC ← 0", 3),
+])
+def test_unicode_case_lookalikes_never_become_mano_code(source, column):
+    result = translate(source)
+    assert not result.ok
+    assert (result.diagnostics[0].line, result.diagnostics[0].column) == (1, column)
+    assert result.diagnostics[0].code == "MICROOP_SYNTAX"
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+def test_literal_unicode_notation_and_comments_remain_supported():
+    result = translate("d₇i′t₃: ac <- 0, SC ← 0 ; comment ſ ı فارسی")
+    assert result.ok
+    assert result.assembly == "CLA"

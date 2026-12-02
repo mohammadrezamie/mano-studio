@@ -33,7 +33,7 @@ reported, not guessed.
 | Decoder group | D0-D7, D0...D7, D0, ..., D7 | All denote the Mano decoder outputs. |
 | Decoder marker | Decode IR | May be used as a standalone decode marker. |
 
-Keywords and register names are case-insensitive. Whitespace may vary around
+Keywords and register names are case-insensitive ASCII. Unicode letters that case-fold into ASCII are invalid in code; the documented Unicode symbols and comments remain supported. Whitespace may vary around
 operators, commas, brackets and parentheses, but whitespace inside an
 identifier or numeric address is never deleted.
 

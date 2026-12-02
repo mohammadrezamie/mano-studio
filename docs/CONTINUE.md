@@ -1,3 +1,8 @@
+## Python RTL-to-Assembly look-alike input checkpoint
+
+- Reject Unicode look-alike letters in registers, keywords and control labels before they can become valid ASCII code through case conversion. Existing Unicode RTL notation and comments still work. Diagnostics identify the offending column.
+- Local Linux Python 3.12: 477 passed, 2 skipped across the RTL audit, decoder-qualified, standalone CLI, classroom literal and reverse suites. Public CI is separate.
+
 ## Latest continuation checkpoint — 2 December 2026, 23:07 +0330
 
 ### Active P0 — Native Save As

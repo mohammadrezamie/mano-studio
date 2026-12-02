@@ -618,6 +618,14 @@ def _relocate_diagnostic(error: Diagnostic, raw_line: str, part: str, expression
     )
 
 
+def _ascii_lookalike(value: str) -> int | None:
+    """Find a non-ASCII letter that Unicode case conversion turns into ASCII."""
+    return next((
+        index for index, char in enumerate(value)
+        if not char.isascii() and char.isalpha() and char.upper().isascii()
+    ), None)
+
+
 def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
     """
     متن RTL را خط‌به‌خط تجزیه می‌کند، پیشوندهای زمانی و کنترلی را استخراج می‌کند، انتساب‌ها
@@ -641,6 +649,12 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
         # پیشوند زمانی و کنترل را با هم استخراج می‌کنیم؛ qualifier همراه ریزعملیات ذخیره می‌شود.
         timing = None
         prefix = _TIMING_PREFIX.match(statement_line)
+        if prefix and (lookalike := _ascii_lookalike(statement_line[:prefix.start("body")])) is not None:
+            diagnostics.append(Diagnostic(
+                line_number, len(raw) - len(raw.lstrip()) + lookalike + 1,
+                "MICROOP_SYNTAX", "Use ASCII letters for RTL control labels.",
+            ))
+            continue
         qualifier = _control_qualifier(prefix)
         if prefix:
             has_timing = True
@@ -682,6 +696,12 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
         for part, local_group in parts:
             group = line_group_base + local_group
             order += 1
+            if (lookalike := _ascii_lookalike(part)) is not None:
+                diagnostics.append(_relocate_diagnostic(Diagnostic(
+                    line_number, lookalike + 1, "MICROOP_SYNTAX",
+                    "Use ASCII letters for RTL registers and keywords.",
+                ), raw, part))
+                continue
             canonical_part = _normalize_expression(part)
             if re.fullmatch(r"DECODE\s+IR", canonical_part, re.IGNORECASE):
                 decoders.append(DecodeMarker(line_number, timing, part, group, order, qualifier))
