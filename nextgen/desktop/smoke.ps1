@@ -12,11 +12,11 @@ try {
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
     if (!$process.WaitForExit(90000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
     if ($process.ExitCode -ne 0) { throw "Native WebView smoke failed: $($process.ExitCode)" }
-    Write-Host 'Installed app passed exact on-disk ASM, RTL and .mano export checks in normal order.'
+    Write-Host 'Installed app passed repeated exact on-disk ASM, RTL and .mano exports in one process (ASM → RTL → .mano).'
     $rtlFirst = Start-Process -FilePath $exe -ArgumentList @('--smoke-test','--smoke-rtl-first') -PassThru
     if (!$rtlFirst.WaitForExit(90000)) { Stop-Process -Id $rtlFirst.Id -Force; throw 'RTL-first readiness timeout' }
     if ($rtlFirst.ExitCode -ne 0) { throw "RTL-first native export failed: $($rtlFirst.ExitCode)" }
-    Write-Host 'Installed app passed RTL-first and .mano exact-byte export checks.'
+    Write-Host 'Installed app passed repeated RTL-first and .mano exports in one process.'
 } finally {
     $uninstaller = Join-Path $root 'uninstall.exe'
     if (!(Test-Path $uninstaller)) { throw 'Uninstaller missing' }
