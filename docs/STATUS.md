@@ -1,3 +1,37 @@
+## Current checkpoint — 2 December 2026, native Save As and product quality
+
+### Verified merges
+
+- PR #276 merged at d67a0ca9fde11586696c9168c916276c4db53e63: finite moving bronze/gold brand heading, persisted motion preference and reduced-motion control. Exact head 1e82ec01c6137c0f136bd9b1aa7f2fcc0cb794bf passed the React workbench, full tests and Windows NSIS package/install/launch/uninstall workflows.
+- PR #281 merged at 96986e169e5daac7c62933115fca85f52a7a7bf8: workflow-only artifact retention optimization. Exact head bc05fdaf54a06adea64ebc4413749c3d11b89970 passed the integrated Windows packaging workflow; setup artifacts retain for 3 days and evidence artifacts for 14 days.
+
+### Active P0 — native Save As
+
+- PR #283: https://github.com/mohammadrezamie/mano-studio/pull/283
+- Current exact head: 2a60be8ee8e4824f94af83421582d004faf25079.
+- Adds native Windows Save As for .asm, .rtl and .mano; the WebView supplies bounded content, suggested filename and a closed format enum, never an arbitrary path.
+- Atomic writer stages a sibling temp file, writes/flushes/syncs, then uses Windows ReplaceFileW for an existing file or MoveFileExW without replace-existing for a new file.
+- Exact-byte smoke now repeats each export twice in one process in normal order, and repeats RTL-first in a fresh process. Probe reads each file back and compares all bytes. Rust unit tests cover Unicode names, extension validation, reserved names, exact UTF-8, atomic replacement and non-file destinations.
+- Three fresh workflows for the current head are running: React workbench, full tests and Windows packaging/installed smoke. Do not treat older runs on earlier heads as final evidence.
+- Manual Windows 11 acceptance remains required: Save, Cancel, overwrite confirm/deny, Persian path, extension mismatch and write/disk failure. The smoke probe deliberately bypasses the interactive dialog.
+- PR #266 is not safe to merge as the Save As implementation because its direct destination write can truncate an existing file before the replacement is complete. Its academy/motion changes should be reconciled separately.
+- PR #274 verifies the browser download/Blob fallback; it is not native Save As.
+
+### Other release and architecture gates
+
+- Issue #278 remains policy-only: the update eligibility code is not yet a signed updater, download manager or in-app installer. Stable and Beta feeds must remain distinct, with signed manifests, target/hash/signature checks, downgrade/channel-switch confirmation and rollback.
+- Stable and Beta are product channels independent of architecture. Do not publish unqualified binaries. Current CI artifacts are temporary engineering previews, not public releases.
+- Keep the 13-chapter academy genuinely interactive and engine-backed. The cross-chapter Scenario Composer remains tracked in #272; do not claim all-chapter simulator coverage until each model, lesson, oracle and limitation is verified.
+
+### Next actions
+
+1. Complete all three exact-head checks on PR #283; fix any compile, test or installed-smoke failures on a fresh head.
+2. Provide the verified Windows x64 engineering artifact for manual native-dialog acceptance; record OS, exact commit and package hash.
+3. Close the manual Save As gates before release qualification; keep #273/#279 open until accepted.
+4. Resume the signed Stable/Beta Update Center under #278, then continue academy and cross-chapter composition.
+
+---
+
 ## 2 December 2026 — current Gen 2 checkpoint
 
 - PR #280 (Unslop skill) and #282 (Rust Gen 2 / Python academic contract) merged. PR #277 (deterministic Mano NSIS artwork) merged; duplicate #275 closed.
