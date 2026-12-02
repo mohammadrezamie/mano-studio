@@ -50,3 +50,10 @@ Run [46890873264](https://github.com/mohammadrezamie/mano-studio/actions/runs/46
 
 The installed WebView smoke failed at the initial ASM export readiness gate with exit code 19. The smoke waited for the output text but did not wait for React to enable the export control. Follow-up commit `121955e0a6f95a285f3a1d274500fac0ada2cfff` adds an explicit wait for the export button to become enabled. New exact-head CI is pending; this does not yet prove the race hypothesis or qualify the installer. The failed run uploaded only evidence; the installer artifact upload was skipped.
 
+
+
+## Exact-head verification update — 2026-12-02
+
+Current code head: `f0d7825fd46b65406d7a01c941be931a60d98633`. Production `write_atomically` now reads the selected destination after replacement and compares the exact saved bytes with the requested payload before returning success. The smoke probe calls the same writer and separately checks the disk bytes.
+
+Run [46895739044](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739044) passed the targeted RTL suite (359 tests) and full repository suite (1,717 tests) on both Windows and Ubuntu. Windows and Ubuntu preview artifacts were uploaded. Exact-head React/Playwright run [46895739201](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739201) and Windows NSIS/installed WebView run [46895739111](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739111) remain in progress. This is not installer qualification: manual native dialog acceptance is still required.
