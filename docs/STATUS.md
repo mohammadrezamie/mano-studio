@@ -1,3 +1,7 @@
+## Installed physical export verification — 2026-12-02
+
+Run 46868952167 on exact head beaf8a1561e5cdf3cb2d7b1a5427eef4d6968252 passed the Windows NSIS build, install, actual WebView startup, exact ASM disk bytes, exact RTL disk bytes in a separate fresh WebView, and uninstall. RTL-first run also passed. This is a smoke-only acceptance path with a private temporary directory and no production filesystem grant. It does not yet verify an interactive Save As dialog, cancel/overwrite or arbitrary user-selected paths.
+
 ## Gen 2 assembly grammar consistency — 2026-12-01
 
 Unify the comment grammar for the numeric encoder, symbolic assembler and reverse converter: #, /, // and ; are comments in assembly (not RTL operators). Reverse numeric conversion now uses the same encoder directly without a second preprocessing pass. Add independent literal cross-path checks for BOM/CRLF, comments containing fake directives, unresolved operands and source-line diagnostics, plus nonmonotonic ORG/source-order and data omission checks. No change to instruction opcodes or RTL syntax; fresh CI required. Stacked on #253 without changing its in-flight tested head.

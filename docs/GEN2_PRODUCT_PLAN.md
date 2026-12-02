@@ -106,3 +106,8 @@ Academy slice: Chapter 3 now has an original bilingual interactive 8/16-bit word
 
 
 Branded academy candidate 7d4d7ba passed all five exact-head workflows, including installed Windows package smoke 46737539670. Reconcile all six incoming stress-repair files with merged develop; only product-plan documentation overlaps. Fresh integrated CI required. This does not verify physical RTL export, signed updates or public release.
+
+
+## Installed physical export verification — 2026-12-02
+
+Windows installed NSIS/WebView run 46868952167 passed all steps. The smoke launched the installed application in separate fresh WebView sessions, verified the literal ASM and RTL files on disk byte-for-byte, checked the Rust-rendered half-adder and translator paths, and uninstalled cleanly. The earlier repeated-download limitation is isolated by independent sessions; do not claim consecutive downloads in one WebView. Interactive native Save As/cancel/overwrite, user-selected destination and real user workflow remain open.
