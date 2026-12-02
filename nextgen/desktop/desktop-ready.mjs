@@ -27,6 +27,7 @@ async function ready(){
     }
    }
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native export control did not become enabled");};
    const initialExport=await invoke("export_count");
    if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
    const waitExport=async expected=>{for(let i=0;i<100;i++){const status=await invoke("export_count");if(status.failure){stage=status.failure;throw Error("Native export probe rejected output");}if(status.count===expected)return;await new Promise(r=>setTimeout(r,50));}stage=29;throw Error("Native export did not reach disk verification");};
@@ -54,12 +55,10 @@ async function ready(){
     // React may commit the output value before the enabled state of the
     // export control. Wait for the complete UI contract, not output alone.
     stage=31;
-    await wait(()=>{const button=document.querySelector('[data-testid="rtl-export"]');return !!button&&!button.disabled;});
+    await clickWhenEnabled('[data-testid="rtl-export"]',32);
     stage=19;
-     document.querySelector('[data-testid="rtl-export"]').click();
     await waitExport(1);
-    await wait(()=>!document.querySelector('[data-testid="rtl-export"]').disabled);
-    document.querySelector('[data-testid="rtl-export"]').click();
+    await clickWhenEnabled('[data-testid="rtl-export"]',33);
     await waitExport(2);
    }
    // Exercise the actual installed file-input handler and Monaco model sync.
