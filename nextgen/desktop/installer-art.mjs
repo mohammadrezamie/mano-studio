@@ -21,9 +21,30 @@ function bmp(w,h,pixel,withMark){
   const put=(x,y,color)=>{if(x<0||x>=w||y<0||y>=h)return;const i=offset+(h-1-y)*stride+x*3;buf[i]=color[2];buf[i+1]=color[1];buf[i+2]=color[0];};
   const line=(a,b,color,width=1)=>{const [x0,y0]=px(...a),[x1,y1]=px(...b),n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1),rad=Math.max(0,Math.floor(width/2));for(let k=0;k<=n;k++){const x=Math.round(x0+(x1-x0)*k/n),y=Math.round(y0+(y1-y0)*k/n);for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++)put(x+dx,y+dy,color);}};
   const rect=(x0,y0,x1,y1,color)=>{const a=px(x0,y0),b=px(x1,y1);for(let y=a[1];y<=b[1];y++)for(let x=a[0];x<=b[0];x++)put(x,y,color);};
+  const roundRect=(x0,y0,x1,y1,radius,fill,edge,border=1)=>{
+   const a=px(x0,y0),b=px(x1,y1),rr=radius*scale,bw=Math.max(1,border*scale);
+   for(let y=a[1];y<=b[1];y++)for(let x=a[0];x<=b[0];x++){
+    const cx=Math.max(a[0]+rr,Math.min(b[0]-rr,x)),cy=Math.max(a[1]+rr,Math.min(b[1]-rr,y));
+    const distance=Math.hypot(x-cx,y-cy);if(distance>rr)continue;
+    const inset=Math.min(x-a[0],b[0]-x,y-a[1],b[1]-y);
+    put(x,y,inset<=bw||rr-distance<=bw?edge:fill);
+   }
+  };
   const pale=[211,225,233],steel=[130,158,175],gold=[198,168,118],goldHi=[240,219,181];
-  // Two register banks and the output register.
-  rect(39,36,84,70,[24,36,49]);rect(116,36,161,70,[24,36,49]);rect(70,140,130,168,[24,36,49]);
+  // Match the selected Graphite Architecture identity: glass tile, two
+  // register banks, a gold ALU and the output register.
+  roundRect(0,0,174,174,39,[24,36,49],[120,138,153],1.6);
+  roundRect(6,6,168,168,33,[24,36,49],[73,91,107],.8);
+  roundRect(26,27,71,61,7,[65,88,107],[182,203,214],1.2);
+  roundRect(103,27,148,61,7,[65,88,107],[182,203,214],1.2);
+  roundRect(57,131,117,159,6,[65,88,107],[182,203,214],1.2);
+  line([30,45],[19,45],steel,Math.max(1,scale*4));
+  line([19,45],[19,135],steel,Math.max(1,scale*4));
+  line([19,135],[35,153],steel,Math.max(1,scale*4));
+  line([35,153],[139,153],steel,Math.max(1,scale*4));
+  line([139,153],[155,135],steel,Math.max(1,scale*4));
+  line([155,135],[155,45],steel,Math.max(1,scale*4));
+  line([155,45],[144,45],steel,Math.max(1,scale*4));
   for(const [a,b] of [[[48,46],[75,46]],[[48,53],[75,53]],[[48,60],[75,60]],[[125,46],[152,46]],[[125,53],[152,53]],[[125,60],[152,60]],[[80,149],[120,149]],[[80,157],[120,157]]])line(a,b,pale,Math.max(1,scale*3));
   // Signal routing and the ALU datapath.
   for(const [a,b] of [[[61,68],[61,79]],[[61,79],[79,79]],[[79,79],[79,88]],[[139,68],[139,79]],[[139,79],[121,79]],[[121,79],[121,88]],[[100,123],[100,144]]])line(a,b,steel,Math.max(1,scale*4));
