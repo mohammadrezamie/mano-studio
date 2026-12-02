@@ -112,3 +112,6 @@ Academy UX follow-up: exact browser evidence for #258 showed a redundant static 
 
 
 Owner requested animated text color. Add finite graphite/steel/bronze title color cycles on Home and Academy and one short logo settling animation at startup. No infinite pulsing, rainbow gradients, simulated state coloration or animation of code/body text; retain static fallback, respect animation preference, reduced motion and forced colors. Browser regression checks motion name, two cycles, system reduced-motion and disabled preference. Actual contrast/visual and native acceptance pending. #264 stacked path filters currently only trigger Tests; full React/browser checks required after retarget/integration, not implied by Tests success.
+
+
+Installer brand pass: retain native NSIS wizard, but draw the exact selected circuit/ALU identity into both generated 24-bit header and sidebar BMPs using deterministic vector primitives. No external fonts, raster dependencies or network. Verify bitmap headers/dimensions and inspect rendered evidence in Windows packaging CI; this is branded artwork, not a fully custom animated installer wizard.
