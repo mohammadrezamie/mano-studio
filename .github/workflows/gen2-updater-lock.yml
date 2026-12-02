@@ -6,7 +6,7 @@ on:
       - 'nextgen/desktop/src-tauri/Cargo.toml'
       - '.github/workflows/gen2-updater-lock.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   resolve:
     runs-on: ubuntu-latest
@@ -14,12 +14,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - name: Resolve the exact desktop dependency graph
-        run: cargo metadata --format-version 1 --manifest-path nextgen/desktop/src-tauri/Cargo.toml > /tmp/metadata.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gen2-updater-cargo-lock
-          path: nextgen/desktop/src-tauri/Cargo.lock
-          if-no-files-found: error
-          retention-days: 1
+          persist-credentials: true
+      - name: Resolve and commit the exact desktop dependency graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo metadata --format-version 1 --manifest-path nextgen/desktop/src-tauri/Cargo.toml > /tmp/metadata.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nextgen/desktop/src-tauri/Cargo.lock
+          if git diff --cached --quiet; then
+            echo "Cargo.lock is already current"
+          else
+            git commit -m "build(updater): refresh pinned desktop dependency lock"
+            git push origin HEAD:feat/gen2-native-updater
+          fi
