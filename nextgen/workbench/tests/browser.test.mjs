@@ -28,6 +28,27 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 14px "JetBrains Mono Variable"',"AC 123");return f.length>0&&f.every(x=>x.status==="loaded");}));
   await mkdir("visual-evidence",{recursive:true});
   await page.getByTestId("home-panel").waitFor();
+  // Kinetic color is restricted to editorial headings, follows the user toggle,
+  // and is disabled by the operating system's reduced-motion preference.
+  const motionTitle=page.getByTestId("home-motion-title");
+  await page.waitForFunction(()=>document.documentElement.dataset.motion==="true");
+  assert.ok((await motionTitle.getAttribute("class")).includes("brandColorMotion"));
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationName),"manoKineticType");
+  await page.screenshot({path:"visual-evidence/home-color-motion.png"});
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  const motionToggle=page.getByTestId("motion-toggle");
+  assert.equal(await motionToggle.isChecked(),true);
+  await motionToggle.uncheck();
+  await page.waitForFunction(()=>document.documentElement.dataset.motion==="false");
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationName),"none");
+  await motionToggle.check();
+  await page.waitForFunction(()=>document.documentElement.dataset.motion==="true");
+  await page.getByRole("button",{name:"Finish"}).click();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationName),"none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationName),"manoKineticType");
+
   assert.equal(await page.locator(".homeTile").count(),5);
   await page.getByTestId("home-search").fill("decoder");
   assert.equal(await page.locator(".homeTile").count(),1);

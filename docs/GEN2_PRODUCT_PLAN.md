@@ -106,3 +106,6 @@ Academy slice: Chapter 3 now has an original bilingual interactive 8/16-bit word
 
 
 Branded academy candidate 7d4d7ba passed all five exact-head workflows, including installed Windows package smoke 46737539670. Reconcile all six incoming stress-repair files with merged develop; only product-plan documentation overlaps. Fresh integrated CI required. This does not verify physical RTL export, signed updates or public release.
+
+
+Kinetic typography implementation: slow 15s alternate gradient movement in graphite/cyan/green/bronze/violet, applied only to selected editorial headings (home hero, learning guide/path, interactive lesson titles and practice heading). Respects persisted Interface animations toggle, OS prefers-reduced-motion and forced-colors. RTL/ASM/code, registers, values, truth tables and circuit labels remain static for legibility. Browser assertions verify animation name, toggle off/on, OS reduced-motion behavior; capture a real home screenshot. This is intentionally restrained, not a rainbow or per-character animation.
