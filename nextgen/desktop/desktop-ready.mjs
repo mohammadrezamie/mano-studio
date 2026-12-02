@@ -282,7 +282,13 @@ async function ready(){
    if(document.querySelector('[data-testid="cpu-lesson-final-ac"]')?.textContent!=="0001")throw Error("CPU lesson final AC mismatch");
    if(document.querySelector('[data-testid="cpu-lesson-final-e"]')?.textContent!=="1")throw Error("CPU lesson carry E mismatch");
    if(document.querySelector('[data-testid="cpu-lesson-sum"]')?.textContent!=="0001")throw Error("CPU lesson stored SUM mismatch");
-   stage=35;
+   if(!document.querySelector('[data-testid="cpu-lesson-rtl"]')?.textContent.includes("AR"))throw Error("CPU lesson did not expose actual RTL microoperation");
+   stage=36;
+   document.querySelector('[data-testid="cpu-lesson-ac-0001"]').click();
+   document.querySelector('[data-testid="cpu-lesson-e-1"]').click();
+   document.querySelector('[data-testid="cpu-lesson-submit"]').click();
+   if(document.querySelector('[data-testid="cpu-lesson-score"]')?.textContent.trim().slice(0,3)!=="2/2")throw Error("CPU lesson assessment mismatch");
+   stage=37;
    const beforeClock=document.querySelector('[data-testid="cpu-lesson-clock"]')?.textContent;
    document.querySelector('[data-testid="cpu-lesson-next"]').click();
    if(document.querySelector('[data-testid="cpu-lesson-clock"]')?.textContent===beforeClock)throw Error("CPU lesson clock step did not advance");

@@ -15,6 +15,8 @@ try {
         $reason = switch ($process.ExitCode) {
             34 { 'Live CPU lesson did not complete the expected HALT, AC, E and memory trace' }
             35 { 'CPU lesson next-clock control did not advance' }
+            36 { 'CPU lesson assessment failed the correct AC and carry answers' }
+            37 { 'CPU lesson next-clock control did not advance' }
             default { 'Native WebView readiness or export check failed' }
         }
         throw "Native WebView smoke failed: $($process.ExitCode) - $reason"
