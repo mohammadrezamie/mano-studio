@@ -1,20 +1,9 @@
+import {CaptureLesson} from "./CaptureLesson";
+import {RepresentationLesson} from "./RepresentationLesson";
+import {HalfAdderLesson} from "./HalfAdderLesson";
+import {curriculum} from "./curriculum";
 import {LearningPractice} from "./LearningPractice";
 import {experiments} from "./circuitExamples";
-const chapters=[
- ["Digital logic circuits","مدارهای منطقی دیجیتال"],
- ["Digital components","قطعات دیجیتال"],
- ["Data representation","نمایش داده‌ها"],
- ["RTL and microoperations","RTL و ریزعملیات"],
- ["Basic Computer","کامپیوتر پایه"],
- ["Programming the Basic Computer","برنامه‌نویسی کامپیوتر پایه"],
- ["Microprogrammed control","کنترل ریزبرنامه‌ای"],
- ["Central processing unit","واحد پردازش مرکزی"],
- ["Pipeline and vector processing","خط لوله و پردازش برداری"],
- ["Computer arithmetic","محاسبات کامپیوتری"],
- ["Input-output organization","سازمان ورودی و خروجی"],
- ["Memory organization","سازمان حافظه"],
- ["Multiprocessors","چندپردازنده‌ای‌ها"],
-];
 const foundations={
  en:[["Data representation","A memory address is 12 bits; an AC value is 16 bits. In RTL shorthand 100 is a hexadecimal address; in guided constant arithmetic 100 is decimal. Negative 16-bit values use two's complement."],["RTL and instruction semantics","RTL describes register transfers. One named instruction may need several clock cycles. For ADD the carry is copied into E; a trace without a concrete address produces X, not zero."],["Basic Computer programming","LDA loads a memory word, ADD updates AC and E, STA stores AC, HLT stops execution. Guided sequences can change extra state and are not single Mano instructions."]],
  fa:[["نمایش داده","آدرس حافظه ۱۲ بیتی و مقدار AC شانزده‌بیتی است. در RTL فشرده ۱۰۰ آدرس هگزادسیمال است؛ در عبارت عددی راهنما ۱۰۰ ده‌دهی است. اعداد منفی ۱۶ بیتی با مکمل دو نمایش داده می‌شوند."],["RTL و معنای دستور","RTL انتقال بین ثبات‌ها را توصیف می‌کند. یک دستور می‌تواند چند چرخه ساعت نیاز داشته باشد. در ADD نقلی به E منتقل می‌شود؛ اگر آدرس مشخص نباشد خروجی X است، نه صفر."],["برنامه‌نویسی کامپیوتر پایه","LDA کلمه حافظه را می‌خواند، ADD مقدار AC و E را تغییر می‌دهد، STA مقدار AC را ذخیره می‌کند و HLT اجرا را متوقف می‌کند. توالی راهنما ممکن است اثر جانبی داشته باشد و یک دستور مستقل مانو نیست."]]
@@ -22,9 +11,13 @@ const foundations={
 export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"en"|"fa";onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
  const fa=lang==="fa";
  return <section className="learnIndex" aria-label={fa?"مسیر یادگیری":"Learning path"}>
+ <section className="appGuide" data-testid="app-guide"><h2>{fa?"راهنمای استفاده از برنامه":"Using the application"}</h2><div className="guideSteps">{(fa?[["۱. تبدیل","متن RTL یا اسمبلی را وارد کنید؛ جهت تبدیل، حالت خودکار و سپس تبدیل را انتخاب کنید."],["۲. بررسی","در خروجی X آدرس نامشخص است. توالی راهنما معادل زمانی دستور مستقل نیست."],["۳. آزمایش","در کامپیوتر پایه رد اجرا را بسازید؛ در مدار و ترتیبی جدول درستی یا نمودار زمانی را بررسی کنید."],["۴. ذخیره","فایل متنی را وارد کنید؛ پس از تبدیل خروجی بگیرید. هشدارهای خروجی راهنما را حفظ کنید."]]:[["1. Translate","Enter RTL or assembly; choose the direction, automatic mode and Translate."],["2. Inspect","X means an unresolved address. Guided sequences do not promise instruction timing equivalence."],["3. Experiment","Generate a CPU trace; explore truth tables and sequential waveforms."],["4. Export","Import text and export the converted file. Keep the guided output annotations."]]).map(([title,body])=><article key={title}><strong>{title}</strong><p>{body}</p></article>)}</div><button onClick={onRtl}>{fa?"رفتن به مترجم":"Open translator"}</button></section>
+ <HalfAdderLesson lang={lang}/>
+ <CaptureLesson lang={lang}/>
+ <RepresentationLesson lang={lang}/>
  <LearningPractice lang={lang}/>
- <h2>{fa?"مسیر یادگیری مانو":"Mano learning path"}</h2><p className="hint">{fa?"سرفصل ۱۳ فصل نسخه سوم؛ نمایه برنامه توسعه است و به معنای تکمیل دوره نیست.":"Third-edition 13-chapter roadmap. This index does not mean the course is complete."}</p>
- <div className="learnChapters">{chapters.map((name,i)=><div key={i}><span dir="ltr">{String(i+1).padStart(2,"0")}</span><strong>{name[fa?1:0]}</strong><small>{i===0?(fa?"آزمایش نیم‌جمع‌کننده":"Half-adder lab"):i===1?(fa?"آزمایش مالتی‌پلکسر و رمزگشا":"Multiplexer and decoder labs"):([2,3,4,5,9].includes(i)?(fa?"نمونه‌های منتخب RTL":"Selected RTL examples"):(fa?"در برنامه توسعه":"Planned"))}</small></div>)}</div>
+ <h2>{fa?"مسیر یادگیری مانو":"Mano learning path"}</h2><p className="hint">{fa?"۱۳ درسنامه مقدماتی تألیفی مطابق موضوعات نسخه سوم؛ دوره کامل و تمام شبیه‌سازها هنوز تکمیل نشده‌اند.":"Thirteen original introductory lessons aligned with the third-edition chapter topics. Full courses and all simulations are not yet complete."}</p>
+ <div className="learnChapters academyChapters">{curriculum.map(([en,faTitle,enBody,faBody,example,target],i)=><div key={i}><details data-testid={"chapter-"+(i+1)}><summary><span dir="ltr">{String(i+1).padStart(2,"0")}</span><strong>{fa?faTitle:en}</strong><small>{target==="planned"?(fa?"درس مقدماتی · شبیه‌ساز در برنامه":"Intro · simulator planned"):(fa?"درس مقدماتی":"Intro lesson")}</small></summary><p>{fa?faBody:enBody}</p><code dir="ltr">{example}</code>{target==="rtl"&&<button onClick={onRtl}>{fa?"آزمایش در مترجم":"Try translator"}</button>}{target==="cpu"&&<button onClick={onCpu}>{fa?"آزمایش در پردازنده":"Try Computer"}</button>}{target==="lab"&&(i===0?<button onClick={()=>document.querySelector('[data-testid="half-lesson"]')?.scrollIntoView({block:"start"})}>{fa?"آزمایش نیم‌جمع‌کننده":"Try half-adder"}</button>:<button onClick={()=>onExperiment("mux")}>{fa?"آزمایش مالتی‌پلکسر":"Try multiplexer"}</button>)}{i===2&&<button onClick={()=>document.getElementById("representation-lesson")?.scrollIntoView({block:"start"})}>{fa?"آزمایش نمایش داده":"Try data representation"}</button>}</details></div>)}</div>
  <h2>{fa?"آزمایش‌های قطعات دیجیتال":"Digital component experiments"}</h2>
  {experiments.map(e=><article key={e.id}><h3>{e[lang]}</h3><p>{fa?e.exFa:e.exEn}</p><button data-testid={"learn-"+e.id} onClick={()=>onExperiment(e.id)}>{fa?"باز کردن مدار":"Open circuit"}</button></article>)}
  <article><h3>{fa?"آزمایش فلیپ‌فلاپ‌ها":"Flip-flop experiment"}</h3><p>{fa?"در مدار ترتیبی، خروجی به وضعیت قبلی هم وابسته است. ورودی D را هنگام ثابت بودن CLK تغییر دهید و سپس یک لبه بالارونده ایجاد کنید. تغییر خروجی Q را در نمودار زمانی مقایسه کنید.":"Sequential outputs depend on the previous state. Change D while CLK stays high, then create a rising edge. Compare the Q transitions in the calculated waveform."}</p><button data-testid="learn-sequential" onClick={onSequential}>{fa?"باز کردن آزمایشگاه ترتیبی":"Open sequential lab"}</button></article>

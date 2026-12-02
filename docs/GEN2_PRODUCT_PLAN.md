@@ -63,3 +63,46 @@ Stress evidence at 613a32e: Rust job 46722079868 ran all four new stress tests s
 
 
 Independent addressed RTL integrity fix: extract the six exact source/test/localization blobs from #256 onto current develop; all six original pre-change blobs were verified identical to current develop. Prevent metadata stripping in compact/untimed (including symbolic variants) and guided fallback after a failed explicit word validation. No dependency on failing physical-download smoke, no workflow permission/filter changes. Fresh CI required; supersedes #256 only after verified integration.
+
+
+## Academy and workspace design refresh
+
+Home is the default route, with searchable bilingual links to all five existing workspaces, clear browser/native scope, and responsive light/dark tokens across the application. New original introductory text for all thirteen third-edition chapter topics and an app-use guide augment existing practice and experiments. Planned simulators are explicitly labeled, not represented as working. Browser evidence covers dashboard search and chapter expansion; installed smoke enters the circuit lab from Home. This is a first UX/education increment, not a complete course, not new simulator engines, and not a public release. Fresh exact-head CI and visual acceptance required.
+
+
+## First engine-backed interactive lesson increment
+
+The half-adder lesson uses the existing evaluate/initial/makeTruthTable APIs (native Rust IPC in desktop, established browser model in preview), shared gate symbols, prediction-before-reveal, live computed signals, worked example, generated truth table, three independent assessment questions with explanation, retake and persisted best score. Browser regression checks the real interaction and score. This is one lesson increment, not a complete chapter or examination system. Native visual/installed acceptance and reconciliation with current integration head remain required.
+
+
+Academy correction: exact head a86e9c5 failed browser and desktop compilation with TS2322 (SVG dir property). Use typed CSS direction instead. Gate smoke startup navigation before any DOM changes on the native smoke-enabled acknowledgment so normal installed users retain the Home workspace. Fresh CI and native normal-start acceptance required.
+
+
+First composition core: connect a chosen settled combinational signal to the existing D flip-flop trace engine with explicit per-sample inputs, bounded execution, unknown/invalid net rejection and deterministic rising-edge capture. Independent literal traces plus 16,384 four-sample combinations (65,536 frames) specified in Rust tests. No general scheduler, arbitrary mixed wiring, UI or installed verification yet. Fresh CI required.
+
+
+Composition desktop slice: bounded capture_circuit IPC delegates to the shared Rust capture engine. Bilingual illustrated half-adder/D flip-flop experiment supports selecting SUM/CARRY, editable input and clock samples, initial Q, reset, stepwise highlight and computed traces. Browser explicitly indicates native-only execution. Installed smoke exercises IPC against literal Q/edge traces. Fresh CI required; no arbitrary wiring or public release claim.
+
+
+Visual evidence review: actual browser artifact 15526394779 at head 4c13403 shows the light dashboard and RTL pages but dark Home screenshot caught light button backgrounds with new light foreground text. Remove palette-color button transitions, use explicit shared card and secondary action tokens, and assert WCAG-style 4.5:1 text contrast on all Home card labels immediately after both theme switches. Capture screenshots with animations disabled. New results pending; previous screenshots are browser evidence, not installed native screenshots.
+
+
+Mano Glass foundation: translucent layered chrome and ambient static gradients, five distinct semantic workspace accents, short transform/opacity entrance, dialog and hover motion without animating foreground/background contrast, independent persisted motion toggle plus system reduced-motion/transparency overrides. No claim of Apple's native Liquid Glass shader; visual/browser/native acceptance pending. Circuit projects now export .datmano as a versioned typed JSON envelope (kind=circuit); import continues supporting legacy .mano and rejects unknown envelope version/type without replacing current project. Browser checks cover old import, new export/import and invalid envelopes. RTL/ASM standard text export remains separate. Next extend typed datmano persistence to translator, CPU, sequential and mixed projects, with migration and downgrade compatibility tests. No all-workspaces save claim.
+
+
+Owner correction: native project filenames are name.mano, NOT .datmano. New circuit envelope uses format=mano-project, version=1, kind=circuit; accept legacy mano-circuit and transitional datmano payloads on import only. All other workspace persistence must use .mano; standard text exports remain separate. Existing Phase Aperture geometry is retained as a proposed Gen2 brand preview, re-rendered with a restrained glass tile and cyan/violet mark; header, splash, onboarding and About use the same local SVG. Native Windows installer/executable icon remains a separate outstanding task; final identity approval and visual acceptance pending.
+
+
+Owner rejected provisional Phase Aperture logo. Do not finalize or publish it as the identity. First installer visual slice: deterministic original 24-bit BMP header (150×57) and sidebar (164×314), generated offline by dependency-free Node code in existing staging; wire documented NSIS headerImage/sidebarImage configuration and product Start menu folder. No custom installer script, new privileges, changes to install/uninstall/upgrade logic or approved logo. Standard wizard remains native; a fully custom polished installer requires independent accessibility, localization, DPI, install/upgrade/silent/rollback/uninstall validation and updater compatibility. Windows build and visual acceptance pending. Tauri docs: https://v2.tauri.app/reference/config/#nsisconfig .
+
+
+Owner selected Graphite Architecture (option 02). Replaced rejected provisional SVG with exact selected vector, reused via existing BrandMark in all four Gen2 UI placements. Documented identity as canonical for Gen2. Native icon generation, setup, file association, small-size checks and integration remain pending. No claim of released build.
+
+
+Selected Graphite Architecture native packaging: remove the unrelated 32px procedural placeholder; generate multi-resolution ICO from canonical SVG using pinned Tauri CLI; verify six required sizes, configure NSIS installer icon, archive source and output checksums and icon artifact. Exact-head packaging and visual review pending. No new runtime permission or release approval.
+
+
+Academy slice: Chapter 3 now has an original bilingual interactive 8/16-bit word explorer (exact integer arithmetic, not a mock CPU), editable bits, unsigned/hex/octal views, sign prediction before reveal, worked two's-complement calculation, guided exercise, independent three-question assessment, persisted best score. Literal boundary browser assertions for 0x80, FF, FFFF and 7FFF. Fix chapter 1 link to the half-adder rather than MUX, chapter 2 link label, and chapter 6 valid multiline symbolic assembly. Add graphite/steel/bronze installer art matching owner-selected logo. Native wizard remains standard; full custom wizard and actual visual review pending. Fresh exact-head CI required.
+
+
+Branded academy candidate 7d4d7ba passed all five exact-head workflows, including installed Windows package smoke 46737539670. Reconcile all six incoming stress-repair files with merged develop; only product-plan documentation overlaps. Fresh integrated CI required. This does not verify physical RTL export, signed updates or public release.

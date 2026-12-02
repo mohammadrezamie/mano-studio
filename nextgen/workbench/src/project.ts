@@ -9,7 +9,13 @@ function fail():never{throw Error("PROJECT_FORMAT");}
 function position(v:unknown,max:number):v is number{return typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max;}
 export function readProject(text:string):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
- const raw:unknown=JSON.parse(text);
+ const parsed:unknown=JSON.parse(text);
+ // .mano is the native extension. Accept the transitional datmano envelope too.
+ let raw:unknown=parsed;
+ if(record(parsed)&&(parsed.format==="mano-project"||parsed.format==="datmano")){
+  if(parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload))fail();
+  raw={format:"mano-circuit",version:1,nodes:parsed.payload.nodes,wires:parsed.payload.wires};
+ }
  if(!record(raw)||raw.format!=="mano-circuit"||raw.version!==1||!Array.isArray(raw.nodes)||!Array.isArray(raw.wires))fail();
  if(raw.nodes.length>MAX_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
  const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>();
@@ -26,7 +32,7 @@ export function readProject(text:string):Circuit{
  return {nodes,wires};
 }
 export function writeProject(doc:Circuit):string{
- const text=JSON.stringify({format:"mano-circuit",version:1,nodes:doc.nodes,wires:doc.wires},null,2)+"\n";
+ const text=JSON.stringify({format:"mano-project",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires}},null,2)+"\n";
  readProject(text);
  return text;
 }

@@ -31,6 +31,17 @@ fn simulate_circuit(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<
     let (nodes,wires)=circuit_model(nodes,wires)?;
     mano_core::simulate(&nodes,&wires).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})
 }
+#[derive(serde::Deserialize)]
+struct CaptureSample{clock:bool,inputs:std::collections::BTreeMap<String,u8>}
+#[derive(serde::Serialize)]
+struct CaptureOutput{clock:bool,d:bool,q:bool,rising:bool}
+#[tauri::command]
+fn capture_circuit(nodes:Vec<CircuitNode>,wires:Vec<CircuitWire>,net:String,initial:bool,samples:Vec<CaptureSample>)->Result<Vec<CaptureOutput>,CircuitFault>{
+ if samples.len()>mano_core::sequential::MAX_SAMPLES{return Err(CircuitFault{code:"COMPOSE_LIMIT".into(),detail:"Too many samples".into()});}
+ let(nodes,wires)=circuit_model(nodes,wires)?;
+ let samples=samples.into_iter().map(|s|mano_core::composition::InputSample{clock:s.clock,inputs:s.inputs}).collect::<Vec<_>>();
+ mano_core::composition::capture(&nodes,&wires,&net,initial,&samples).map(|frames|frames.into_iter().map(|f|CaptureOutput{clock:f.clock,d:f.d,q:f.q,rising:f.rising}).collect()).map_err(|e|CircuitFault{code:e.code.into(),detail:e.detail})
+}
 #[derive(serde::Serialize)]
 struct TableRow { inputs:Vec<u8>, outputs:Vec<Option<u8>> }
 #[derive(serde::Serialize)]
@@ -122,7 +133,7 @@ fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 let handle = app.handle().clone();
