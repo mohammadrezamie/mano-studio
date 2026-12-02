@@ -112,3 +112,8 @@ Academy UX follow-up: exact browser evidence for #258 showed a redundant static 
 
 
 Owner requested animated text color. Add finite graphite/steel/bronze title color cycles on Home and Academy and one short logo settling animation at startup. No infinite pulsing, rainbow gradients, simulated state coloration or animation of code/body text; retain static fallback, respect animation preference, reduced motion and forced colors. Browser regression checks motion name, two cycles, system reduced-motion and disabled preference. Actual contrast/visual and native acceptance pending. #264 stacked path filters currently only trigger Tests; full React/browser checks required after retarget/integration, not implied by Tests success.
+
+
+## Installed physical export verification — 2026-12-02
+
+Windows installed NSIS/WebView run 46868952167 passed all steps. The smoke launched the installed application in separate fresh WebView sessions, verified the literal ASM and RTL files on disk byte-for-byte, checked the Rust-rendered half-adder and translator paths, and uninstalled cleanly. The earlier repeated-download limitation is isolated by independent sessions; do not claim consecutive downloads in one WebView. Interactive native Save As/cancel/overwrite, user-selected destination and real user workflow remain open.

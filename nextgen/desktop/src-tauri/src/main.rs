@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State};
 mod cpu;
+mod export_probe;
 
 #[derive(serde::Deserialize)]
 struct CircuitNode {
@@ -125,20 +126,31 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
 fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8) {
-    if probe.enabled && (10..=18).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+    if probe.enabled && (10..=32).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
         app.exit(i32::from(stage));
     }
 }
 fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
+    let rtl_only=enabled&&std::env::args().skip(1).any(|arg| arg=="--smoke-rtl-first");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, export_probe::download_count, cpu::trace_cpu])
         .setup(move |app| {
+            let config = app.config().app.windows.iter().find(|w| w.label == "main")
+                .expect("main window configuration");
+            let builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
+            if enabled {
+                let probe = export_probe::Probe::new(rtl_only)?;
+                app.manage(probe.clone());
+                builder.on_download(move |_, event| probe.handle(event)).build()?;
+            } else {
+                builder.build()?;
+            }
             if enabled {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    std::thread::sleep(std::time::Duration::from_secs(50));
                     if !handle.state::<StartupProbe>().completed.load(Ordering::SeqCst) {
                         handle.exit(2);
                     }

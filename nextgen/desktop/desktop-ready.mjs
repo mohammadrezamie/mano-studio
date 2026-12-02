@@ -256,6 +256,46 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   // Real WebView downloads: the Rust smoke-only callback directs the files
+   // into a fresh private temp directory and checks exact bytes after completion.
+   const waitDownload=async expected=>{
+     let status;
+     for(let i=0;i<100;i++){
+       status=await invoke("download_count");
+       if(status.failure){stage=status.failure;throw Error("Physical export rejected");}
+       if(status.count===expected)return;
+       await new Promise(r=>setTimeout(r,50));
+     }
+     if(status?.pending)stage=29;
+     throw Error("Physical export did not complete");
+   };
+   const initialDownload=await invoke("download_count");
+   if(initialDownload.count!==0||initialDownload.pending||initialDownload.failure)throw Error("Unexpected initial download state");
+   if(!initialDownload.rtl_only){
+     stage=19;
+     const asmButton=document.querySelector('[data-testid="rtl-export"]');
+     if(!asmButton||asmButton.disabled)throw Error("ASM export unavailable");
+     asmButton.click();
+     await waitDownload(1);
+   }
+   stage=30;
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>{const panel=document.querySelector('[data-testid="reverse-panel"]');return !!panel&&!panel.hidden;});
+   // Verify the exact earlier output remains available after changing direction.
+   // Do not silently regenerate it: loss of an existing result is a regression.
+   stage=31;
+   await wait(()=>document.querySelector('[data-testid="reverse-output"]')?.value===reverseText);
+   stage=32;
+   await wait(()=>{const button=document.querySelector('[data-testid="reverse-export"]');return !!button&&!button.disabled&&button.getClientRects().length>0;});
+   // Each actual download is initiated in its own fresh installed WebView.
+   // WebView2 can suppress a second automatic download in the same session.
+   // This smoke verifies exact bytes for each format without masking that
+   // separate consecutive-download limitation.
+   if(initialDownload.rtl_only){
+     stage=20;
+     document.querySelector('[data-testid="reverse-export"]').click();
+     await waitDownload(1);
+   }
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }
