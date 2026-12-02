@@ -1,3 +1,37 @@
+## Latest continuation checkpoint — 2 December 2026 (12:55 UTC)
+
+### Integrated development state
+
+- Current `develop/nextgen-v2` head: `9a2d4903dad3ff1c00801e419b21ae152d8361fe`. Main remains `b7159cfca086284f4fdf107676a68dcb35fd43be`.
+- PR #280 installed the pinned Unslop skill; PR #277 merged the deterministic Mano circuit/ALU NSIS artwork; PR #282 clarified that the root Python translator is the classroom defense deliverable while Gen 2 may use the owner-approved Rust/Tauri core. PR #275 is closed as a duplicate of #277.
+- Stable v1.0.0 and Beta v1.1.0-beta.1 remain drafts; do not publish.
+
+### Pending exact-head CI
+
+- PR [#276](https://github.com/mohammadrezamie/mano-studio/pull/276), head `1e82ec01c6137c0f136bd9b1aa7f2fcc0cb794bf`: Tests [46884598494](https://github.com/mohammadrezamie/mano-studio/actions/runs/46884598494) passed; React workbench [46884598481](https://github.com/mohammadrezamie/mano-studio/actions/runs/46884598481) passed; Windows packaging [46884598607](https://github.com/mohammadrezamie/mano-studio/actions/runs/46884598607) is still in progress. The earlier visual artifact 15603118163 shows the real gold text sweep and a separate motion-disabled screenshot. The latest rebase restored the missing persisted Reduced Motion toggle; only merge after the current Windows package passes.
+- PR [#281](https://github.com/mohammadrezamie/mano-studio/pull/281), head `bc05fdaf54a06adea64ebc4413749c3d11b89970`: current integrated Windows package [46883617023](https://github.com/mohammadrezamie/mano-studio/actions/runs/46883617023) is still in progress. The pre-rebase run 46880901823 verified 3-day setup and 14-day evidence artifact retention; the current head must pass before merge.
+
+### Native Save As blocker
+
+- Issue [#273](https://github.com/mohammadrezamie/mano-studio/issues/273) records the audit: current develop still uses the WebView Blob-download path. PR #266's native Tauri dialog branch is divergent/dirty and must be extracted/rebased.
+- The reviewed `save_export_file` uses direct `std::fs::write` on the selected destination, risking truncation of an existing file on partial-write/disk-full failure. Required fix: same-directory create-new temporary file, complete write + flush/sync, then platform-appropriate atomic replacement; preserve the old target on failure.
+- PR #274 validates the legacy WebView download event path, not native Save As. Do not treat it as satisfying #273.
+- Manual acceptance still required for Save, Cancel, overwrite confirm/deny, Unicode/Persian paths, extension handling and write/replace failures.
+
+### CI cost and storage
+
+- Public standard GitHub-hosted runners are free and unlimited; account concurrency and artifact storage remain plan-limited. The offline NSIS setup is about 303 MB because it bundles WebView2. PR #281 shortens future setup retention to 3 days and evidence to 14 days. Existing artifacts are not retroactively changed.
+- Four satellite repositories do not increase account-wide standard-runner concurrency. Keep them only for genuine test isolation; use matrices and reusable workflows in the main public repo.
+
+### Next actions
+
+1. Wait for the exact-head Windows package checks on #276 and #281; merge each only after success.
+2. Once integrated, update the product-plan evidence with the final run IDs and preserve the separate active/static motion screenshots.
+3. Extract the native Save As path from #266 onto the current develop head, fix atomic replacement, then run Windows install/launch/uninstall and the full #273 manual acceptance.
+4. Keep Stable/Beta drafts frozen until all release gates pass.
+
+---
+
 ## Architecture clarification — 2 December 2026
 
 The root `rtl_translator.py` remains the single self-contained Python deliverable for academic defense. Gen 2 product core may use Rust/Tauri under the current owner-approved direction; do not force the desktop UI to invoke Python. Maintain cross-engine semantic parity with independent tests.

@@ -1,3 +1,10 @@
+## 2 December 2026 — current Gen 2 checkpoint
+
+- PR #280 (Unslop skill) and #282 (Rust Gen 2 / Python academic contract) merged. PR #277 (deterministic Mano NSIS artwork) merged; duplicate #275 closed.
+- PR #276: latest exact head has passing full Tests and React workbench; Windows packaging is still running. Reduced-motion setting was restored after the browser test caught its omission.
+- PR #281: current integrated Windows packaging is still running. Its pre-rebase run verified 3-day installer and 14-day evidence retention.
+- Native Save As remains blocked by #273's atomic-write requirement; #266 is divergent/dirty and #274 only tests the legacy Blob download path.
+
 ## Gen 2 engine contract clarification — 2 December 2026
 
 Clarified the older conflicting Python-only wording: the root `rtl_translator.py` remains the instructor-facing, self-contained Python academic deliverable; Gen 2 product development may use the owner-approved Rust/Tauri engine. The UI must not fork translation semantics; Python/Rust behavior is guarded by independent parity and regression tests. Documentation/agent-guidance only; no runtime changes.
