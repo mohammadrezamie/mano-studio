@@ -209,6 +209,7 @@ fn show_save_dialog(
 struct TempGuard {
     path: PathBuf,
     preserve_on_drop: bool,
+    restore_permissions: Option<fs::Permissions>,
 }
 
 impl TempGuard {
@@ -216,6 +217,7 @@ impl TempGuard {
         Self {
             path,
             preserve_on_drop: false,
+            restore_permissions: None,
         }
     }
 
@@ -292,6 +294,19 @@ fn restore_after_failure(
         }
     };
 
+    if let Some(permissions) = backup.restore_permissions.clone() {
+        if let Err(permission_error) = fs::set_permissions(&backup.path, permissions) {
+            backup.preserve();
+            return io::Error::new(
+                original_error.kind(),
+                format!(
+                    "{original_error}; rollback could not restore backup permissions: {permission_error}; original data retained at {}",
+                    backup.path.display()
+                ),
+            );
+        }
+    }
+
     match replace_atomically(&backup.path, destination, destination_exists) {
         Ok(()) => original_error,
         Err(rollback_error) => {
@@ -358,6 +373,7 @@ where
     let mut backup_guard = if let Some(metadata) = destination_metadata.as_ref() {
         let (backup_path, mut backup_file) = create_temp_file(parent)?;
         let mut guard = TempGuard::new(backup_path.clone());
+        guard.restore_permissions = Some(metadata.permissions());
         let mut original = File::open(destination)?;
         let copied = io::copy(&mut original, &mut backup_file)?;
         if copied != metadata.len() {
@@ -369,7 +385,6 @@ where
         backup_file.flush()?;
         backup_file.sync_all()?;
         drop(backup_file);
-        fs::set_permissions(&backup_path, metadata.permissions())?;
         Some(guard)
     } else {
         None
