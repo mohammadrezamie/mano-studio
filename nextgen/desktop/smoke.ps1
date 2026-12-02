@@ -10,9 +10,19 @@ try {
     $exe = Join-Path $root 'mano-studio-gen2.exe'
     if (!(Test-Path $exe)) { throw "Installed executable missing" }
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
-    if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
-    if ($process.ExitCode -ne 0) { throw "Native WebView smoke failed: $($process.ExitCode)" }
-    Write-Host 'Installed React workbench loaded local assets, rendered Rust-derived half-adder results, verified native nonzero probe and actual RTL UI shorthand/timed/error paths, and acknowledged startup.'
+    if (!$process.WaitForExit(90000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
+    if ($process.ExitCode -ne 0) {
+        $reason = switch ($process.ExitCode) { 28 { 'Saved export bytes differ from the literal ASM/RTL fixture' } default { 'Native WebView readiness or export check failed' } }
+        throw "Native WebView smoke failed: $($process.ExitCode) - $reason"
+    }
+    Write-Host 'Installed app passed the native save command and exact on-disk ASM/RTL byte checks in normal order.'
+    $rtlFirst = Start-Process -FilePath $exe -ArgumentList @('--smoke-test','--smoke-rtl-first') -PassThru
+    if (!$rtlFirst.WaitForExit(90000)) { Stop-Process -Id $rtlFirst.Id -Force; throw 'RTL-first readiness timeout' }
+    if ($rtlFirst.ExitCode -ne 0) {
+        $reason = switch ($rtlFirst.ExitCode) { 28 { 'Saved export bytes differ from the literal ASM/RTL fixture' } default { 'RTL-first native export or readiness check failed' } }
+        throw "RTL-first native export failed: $($rtlFirst.ExitCode) - $reason"
+    }
+    Write-Host 'Installed app passed the RTL-first native save command and exact on-disk RTL byte check.'
 } finally {
     $uninstaller = Join-Path $root 'uninstall.exe'
     if (!(Test-Path $uninstaller)) { throw 'Uninstaller missing' }

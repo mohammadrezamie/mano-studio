@@ -2,7 +2,9 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State};
+use tauri_plugin_dialog::DialogExt;
 mod cpu;
+mod export_probe;
 
 #[derive(serde::Deserialize)]
 struct CircuitNode {
@@ -109,6 +111,42 @@ fn translate_assembly(source:String,mode:String)->Result<ReverseOutput,RtlDiagno
 #[tauri::command]
 fn smoke_enabled(probe: State<'_, StartupProbe>) -> bool { probe.enabled }
 
+fn safe_export_name(input:&str,extension:&str)->Result<String,String>{
+    if input.len()>256{return Err("Export filename is too long".into());}
+    let cleaned=input.chars().filter(|c|c.is_alphanumeric()||matches!(c,'-'|'_'|'.'|' ')).collect::<String>();
+    let trimmed=cleaned.trim().trim_matches('.').to_string();
+    let stem=trimmed.rsplit_once('.').map(|(s,_)|s).unwrap_or(&trimmed).trim().trim_matches('.').to_string();
+    if stem.is_empty(){return Err("Export filename is empty after sanitization".into());}
+    Ok(format!("{stem}.{extension}"))
+}
+
+#[tauri::command]
+async fn save_export_file(app:tauri::AppHandle,content:String,file_name:String,format:String)->Result<Option<String>,String>{
+    if content.len()>1_048_576{return Err("Export exceeds one MiB".into());}
+    let (extension,title,filter)=match format.as_str(){
+        "asm"=>("asm","Save Mano assembly","Mano Assembly"),
+        "guided"=>("asm","Save guided Mano assembly","Guided Mano Assembly"),
+        "rtl"=>("rtl","Save Mano RTL source","Mano RTL source"),
+        _=>return Err("Unsupported export format".into()),
+    };
+    let safe_name=safe_export_name(&file_name,extension)?;
+    if app.state::<StartupProbe>().enabled{
+        let probe=app.try_state::<export_probe::Probe>().ok_or("Native export probe unavailable")?;
+        return probe.save(&format,&content).map(Some);
+    }
+    let Some(selected)=app.dialog().file().set_title(title).set_file_name(safe_name).add_filter(filter,&[extension]).blocking_save_file() else{return Ok(None);};
+    let mut path=selected.into_path().map_err(|e|format!("Invalid save path: {e}"))?;
+    if !path.extension().and_then(|v|v.to_str()).is_some_and(|v|v.eq_ignore_ascii_case(extension)){path.set_extension(extension);}
+    std::fs::write(&path,content.as_bytes()).map_err(|e|format!("Unable to write export: {e}"))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+fn export_count(app:tauri::AppHandle)->Result<export_probe::Status,String>{
+    let probe=app.try_state::<export_probe::Probe>().ok_or("Export count is available only in smoke mode")?;
+    probe.status()
+}
+
 struct StartupProbe {
     enabled: bool,
     completed: AtomicBool,
@@ -125,20 +163,24 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
 fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8) {
-    if probe.enabled && (10..=18).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+    if probe.enabled && (10..=40).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
         app.exit(i32::from(stage));
     }
 }
 fn main() {
-    let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
+    let args=std::env::args().skip(1).collect::<Vec<_>>();
+    let enabled=args.iter().any(|arg|arg=="--smoke-test");
+    let rtl_only=enabled&&args.iter().any(|arg|arg=="--smoke-rtl-first");
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
+                app.manage(export_probe::Probe::new(rtl_only)?);
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    std::thread::sleep(std::time::Duration::from_secs(60));
                     if !handle.state::<StartupProbe>().completed.load(Ordering::SeqCst) {
                         handle.exit(2);
                     }

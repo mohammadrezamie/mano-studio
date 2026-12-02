@@ -106,3 +106,15 @@ Academy slice: Chapter 3 now has an original bilingual interactive 8/16-bit word
 
 
 Branded academy candidate 7d4d7ba passed all five exact-head workflows, including installed Windows package smoke 46737539670. Reconcile all six incoming stress-repair files with merged develop; only product-plan documentation overlaps. Fresh integrated CI required. This does not verify physical RTL export, signed updates or public release.
+
+
+Native export acceptance follow-up (2026-12-02): repeated WebView2 blob downloads are not a reliable desktop persistence API. Replace installed desktop exports with a native OS Save dialog (Tauri dialog plugin) followed by a bounded Rust write. The frontend passes content, a suggested filename and a closed format enum only; it never supplies a filesystem path. Rust sanitizes the basename, caps content at 1 MiB, obtains the path from the native dialog, enforces `.asm`/`.rtl`, and writes bytes. Browser preview retains the Blob download fallback. A smoke-only sink writes to a private temporary directory and checks exact bytes after disk readback for ASM then RTL and RTL-first, without invoking dialogs. The actual dialog UX (cancel, overwrite, Unicode path) still needs manual Windows acceptance. One-time workflow lock refresh is intentional; commit the generated Cargo.lock then restore strict `--locked` and git-diff checks before merge.
+
+
+Third-party notice for native Save dialog: tauri-plugin-dialog 2.9.0 is dual-licensed MIT OR Apache-2.0. Mano Studio selects the MIT option and includes the upstream Tauri Apps Contributors MIT notice in packaged notices/. Rust toolchain from the preceding successful packaging evidence is rustc 1.100.0, satisfying plugin MSRV 1.94. Native save dialog cancel/overwrite/Unicode UX remains a manual Windows acceptance gate.
+
+
+Academy UX follow-up: exact browser evidence for #258 showed a redundant static half-adder landing and a clipped tall-element representation screenshot. Replace the duplicate static table with a compact introduction and six keyboard-accessible direct section shortcuts; focus actual destinations and preserve existing lesson controls and experiment launch. Stretch answer and bit controls to avoid scattered tiny targets. Capture live/assessment viewport screenshots rather than oversized element screenshots; verify navigation and focus in browser test. Stacked on tested React head 7d4d7ba; keep its in-flight native build unchanged. New visual/native acceptance pending.
+
+
+Owner requested animated text color. Add finite graphite/steel/bronze title color cycles on Home and Academy and one short logo settling animation at startup. No infinite pulsing, rainbow gradients, simulated state coloration or animation of code/body text; retain static fallback, respect animation preference, reduced motion and forced colors. Browser regression checks motion name, two cycles, system reduced-motion and disabled preference. Actual contrast/visual and native acceptance pending. #264 stacked path filters currently only trigger Tests; full React/browser checks required after retarget/integration, not implied by Tests success.
