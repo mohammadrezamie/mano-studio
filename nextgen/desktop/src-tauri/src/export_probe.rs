@@ -1,7 +1,7 @@
 //! Smoke-only native export sink. Production exports always use the native save dialog.
 use std::{fs, path::PathBuf, sync::{Arc, Mutex}, time::{SystemTime, UNIX_EPOCH}};
 
-const ASM:&str="LDA 300\nADD 301\nSTA 302\nHLT\n";
+const ASM:&str="LDA 100\nADD 101\nSTA 102\nHLT\n";
 const RTL:&str="# LDA 300 | program address 100\nAC ← M[300]\n\n# ADD 301 | program address 101\nAC ← AC + M[301]\n\n# STA 302 | program address 102\nM[302] ← AC\n\n# HLT | program address 103\nS ← 0\n";
 
 struct Inner{dir:PathBuf,rtl_only:bool,progress:Mutex<Progress>}
