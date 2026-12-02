@@ -162,8 +162,16 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
-fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8) {
+fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8, message:String) {
     if probe.enabled && (10..=40).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+        // Preserve the actual WebView/Tauri exception for CI diagnosis. This
+        // bounded, PID-scoped file exists only in explicit smoke-test mode.
+        let detail = message.chars().take(4_000).collect::<String>();
+        let diagnostic = std::env::temp_dir().join(format!(
+            "mano-studio-smoke-failure-{}.txt",
+            std::process::id()
+        ));
+        let _ = std::fs::write(diagnostic, format!("stage={stage}\\n{detail}"));
         app.exit(i32::from(stage));
     }
 }
