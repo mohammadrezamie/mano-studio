@@ -1,15 +1,17 @@
-## Latest continuation checkpoint — 2 December 2026 (14:48 UTC)
+## Latest continuation checkpoint — 2 December 2026 (15:15 UTC)
 
 ### Native Save As — PR #283
 
-- Feature branch: `fix/gen2-native-save-atomic`; current feature commit before base reconciliation: `a28ee4c3a29d442f3cb521e156bc050f1e90ac54`.
-- The previous exact head `c2a24c22a21a059d8936a3e3683a56a184cdd35a` passed React [46902482493](https://github.com/mohammadrezamie/mano-studio/actions/runs/46902482493) and full Windows/Ubuntu regression [46902482524](https://github.com/mohammadrezamie/mano-studio/actions/runs/46902482524): 359 targeted RTL tests and 1,717 total tests per OS.
-- Its Windows x64 NSIS package built at 289.73 MiB and lock/hash verification passed, but installed smoke exposed a harness defect: it expected a browser Blob for guided ASM while the installed desktop correctly uses native Save As IPC.
-- Commit `a28ee4c3a29d442f3cb521e156bc050f1e90ac54` corrects the smoke to exercise guided ASM through the same bounded native IPC and atomic writer, checking a literal annotated fixture and disk readback independently of the regular ASM/RTL/.mano sequence.
-- The feature branch has now been reconciled with current `develop/nextgen-v2` head `1c0c6511729bf1400adec0fbf0230dd9a9a16732`, retaining both histories. This carries forward the merged motion/reduced-motion UI, 3-day setup and 14-day evidence artifact retention, and current owner contract. Exact-head CI for the integrated tree is required; earlier green results do not qualify it.
-- Manual Windows 11 acceptance remains required for Save, Cancel, overwrite confirmation/decline, Persian paths, extension handling and write-failure behavior. No public Stable/Beta release or default-channel promotion is qualified by this PR.
+- Code under verification: `48f032eb31ae36607852164439ee4f51a6e8f28c`; the branch includes current `develop/nextgen-v2` base `1c0c6511729bf1400adec0fbf0230dd9a9a16732`.
+- React workbench passed: [46909896912](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896912).
+- Full regression passed on Windows and Ubuntu: [46909897304](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909897304), with 359 targeted RTL tests and 1,717 total tests on each OS.
+- Windows native Rust test/lock-verification step passed in [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736). Windows NSIS build is in progress; lock/hash verification and installed WebView smoke remain pending.
+- Guided ASM smoke mismatch was corrected in `a28ee4c3a29d442f3cb521e156bc050f1e90ac54`: installed desktop now tests guided export through native IPC and exact disk readback, not the browser Blob fallback.
+- Atomic writer failure safety was strengthened in `a80e2d7afa08582ac282f0bd58b1ba863af95b67` and `48f032eb31ae36607852164439ee4f51a6e8f28c`: existing targets are backed up before replacement and restored after a failed final readback; deterministic tests cover partial writes, rollback and cleanup.
+- Manual Windows 11 acceptance remains required for Save, Cancel, overwrite confirmation/decline, Persian paths, extension handling and write-failure behavior. No public Stable/Beta release or default-channel promotion is qualified yet.
 
 ---
+
 
 ## Current checkpoint — 2 December 2026, native Save As and product quality
 

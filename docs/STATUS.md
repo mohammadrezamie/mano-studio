@@ -1,10 +1,10 @@
-## Latest checkpoint — 2 December 2026, 14:48 UTC
+## Latest checkpoint — 2 December 2026, 15:15 UTC
 
-- PR #283 adds Gen 2 native Save As for ASM, RTL and .mano using bounded Tauri IPC and same-directory atomic writes.
-- On prior exact head `c2a24c22a21a059d8936a3e3683a56a184cdd35a`, React and Windows/Ubuntu regression passed (359 targeted RTL + 1,717 total tests per OS). Windows NSIS package build and lock/hash checks passed; installed smoke failed because a test incorrectly expected Blob downloads for guided ASM in the native desktop.
-- Commit `a28ee4c3a29d442f3cb521e156bc050f1e90ac54` corrects the smoke to validate guided annotated ASM through native IPC and exact on-disk readback. Fresh integrated-head CI is pending; do not merge on prior-head results.
-- The feature branch has been reconciled with current `develop/nextgen-v2` head `1c0c6511729bf1400adec0fbf0230dd9a9a16732`; exact-head CI for the integrated tree is required. Manual native-dialog acceptance (Save/Cancel/overwrite/Persian path/extensions/write failure) remains open.
-- Stable v1.0.0 and Beta v1.1.0-beta.1 remain draft releases. No public release or default-channel promotion is qualified.
+- Native Save As PR #283 is under verification on code commit `48f032eb31ae36607852164439ee4f51a6e8f28c`, integrated with current `develop/nextgen-v2` base `1c0c6511729bf1400adec0fbf0230dd9a9a16732`.
+- React passed ([46909896912](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896912)); full Windows/Ubuntu regression passed ([46909897304](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909897304)): 359 targeted RTL tests and 1,717 total tests per OS.
+- Windows Rust test and lock-verification step passed in [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736). NSIS build is running; package hash/lock verification and installed WebView smoke are not yet complete.
+- The native smoke now validates guided ASM via native IPC. The atomic writer now preserves an existing target with a same-directory rollback copy and restores it if final byte verification fails; three deterministic failure-path tests were added.
+- Manual native-dialog acceptance (Save/Cancel/overwrite/Persian paths/extensions/write failure) remains open. Stable v1.0.0 and Beta v1.1.0-beta.1 remain draft releases; no public release or default-channel promotion is qualified.
 
 ## Current checkpoint — 2 December 2026, native Save As and product quality
 
