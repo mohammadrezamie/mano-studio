@@ -343,8 +343,21 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
    Never animate body text, code, diagnostics, quiz answers or signal states. */
 :root{--motion-text-a:#E6EDF3;--motion-text-b:#DCC39B;--motion-text-c:#B6D1E2}
 :root[data-theme=light]{--motion-text-a:#263B4B;--motion-text-b:#704D23;--motion-text-c:#31566C}
-@keyframes graphite-type{0%,100%{color:var(--motion-text-a)}35%{color:var(--motion-text-b)}70%{color:var(--motion-text-c)}}
-:root[data-motion=true]:not([data-reduce=true]) .brandColorMotion{animation:graphite-type 7s ease-in-out 2}
+/* A restrained metallic color sweep travels through the hero title itself. */
+.brandColorMotion{
+ color:var(--motion-text-a);
+ background-image:linear-gradient(110deg,var(--motion-text-a) 0%,var(--motion-text-a) 24%,var(--motion-text-b) 50%,var(--motion-text-c) 72%,var(--motion-text-a) 100%);
+ background-size:240% 100%;
+ background-position:0% 50%;
+ background-repeat:no-repeat;
+ -webkit-background-clip:text;
+ background-clip:text;
+ -webkit-text-fill-color:transparent;
+}
+@keyframes graphite-type{from{background-position:0% 50%}to{background-position:100% 50%}}
+:root[data-motion=true]:not([data-reduce=true]) .brandColorMotion{animation:graphite-type 8s ease-in-out 2 alternate both}
 :root[data-motion=true]:not([data-reduce=true]) .startupMark.brandLogo img{animation:brand-settle .46s var(--ease-glass) both}
 @keyframes brand-settle{from{transform:translateY(4px) scale(.96);opacity:.7}to{transform:translateY(0) scale(1);opacity:1}}
-@media(prefers-reduced-motion:reduce),(forced-colors:active){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}}
+@supports not (background-clip:text){.brandColorMotion{background:none;color:var(--motion-text-a);-webkit-text-fill-color:var(--motion-text-a)}}
+@media(prefers-reduced-motion:reduce){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}.brandColorMotion{background-image:none;-webkit-text-fill-color:var(--motion-text-a);color:var(--motion-text-a)}}
+@media(forced-colors:active){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}.brandColorMotion{background-image:none;-webkit-text-fill-color:CanvasText;color:CanvasText}}
