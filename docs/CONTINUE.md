@@ -2,14 +2,14 @@
 
 ### Repository and release state
 
-- Public repository: `mohammadrezamie/mano-studio`; current license is MIT. Main head is `b7159cfca086284f4fdf107676a68dcb35fd43be` (merge #260, 1 December 2026 18:12:59 UTC). Gen 2 development head is `f543b80d66311ab8de259ba9eb0a8c333291a206` (2 December 2026 11:36:34 UTC).
+- Public repository: `mohammadrezamie/mano-studio`; current license is MIT. Main head is `b7159cfca086284f4fdf107676a68dcb35fd43be` (merge #260, 1 December 2026 18:12:59 UTC). Gen 2 development head is `c60e22cd0b59d550c4c4763c7b125245a5a67543` (merge of #280; 2026-12-02T12:12:47Z UTC).
 - Stable v1.0.0 and Beta v1.1.0-beta.1 remain GitHub **draft** releases. Neither is publicly published. Keep the four delivery lanes independent.
 - Standard GitHub-hosted runners on public repositories are free and unlimited. Larger runners are billed; account concurrency, artifact/cache storage, event-rate and per-job limits still apply. Do not split repositories merely to avoid the private-repository monthly minute quota. Keep satellite repositories only when they provide genuine test isolation or independent ownership. References: [billing](https://docs.github.com/en/actions/concepts/billing-and-usage), [standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [limits](https://docs.github.com/en/actions/reference/limits).
 - The repository is already public and MIT-licensed. Do not change visibility or license as an Actions workaround. Public source cannot be made non-copyable by encrypting the same source; any future licensing change requires contributor-rights and third-party-license review.
 
 ### Agent quality skill
 
-- PR [#280](https://github.com/mohammadrezamie/mano-studio/pull/280) adds the complete MIT-licensed `nattergabriel/unslop` skill, pinned to `d3af98136e7d48dbaf0e14b69bd966f06c8f07c1`, under `.agents/skills/unslop/`.
+- PR [#280](https://github.com/mohammadrezamie/mano-studio/pull/280) merged as `c60e22cd0b59d550c4c4763c7b125245a5a67543` into `develop/nextgen-v2`; the complete MIT-licensed `nattergabriel/unslop` skill is now installed under `.agents/skills/unslop/`, pinned to `d3af98136e7d48dbaf0e14b69bd966f06c8f07c1`.
 - It complements `.agents/skills/mano-quality`; `MANO-ADAPTATION.md` preserves Mano's technical terminology, RTL/Assembly contracts, security checks, offline behavior, bilingual UI and visual identity.
 - PR #280 changes only agent guidance and documentation. No tests or Actions were run or dispatched.
 
