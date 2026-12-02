@@ -79,9 +79,9 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
   await page.screenshot({path:"visual-evidence/refined-rtl-fa.png"});
-  const rtlLayout=await page.locator(".rtlEditors").evaluate(el=>{
+  const rtlLayout=await page.locator('[data-testid="rtl-panel"] .rtlEditors').evaluate(el=>{
    const [input,output]=[...el.children].map(node=>node.getBoundingClientRect());
-   const toolbar=document.querySelector(".rtlPanel .rtlActions");
+   const toolbar=el.closest('[data-testid="rtl-panel"]').querySelector(".rtlActions");
    const convert=toolbar.querySelector('[data-testid="rtl-convert"]').getBoundingClientRect();
    const bounds=toolbar.getBoundingClientRect();
    return {
