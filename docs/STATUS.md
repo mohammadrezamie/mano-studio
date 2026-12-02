@@ -1,3 +1,19 @@
+## Latest continuation checkpoint — 2 December 2026, 23:07 +0330
+
+### Active P0 — Native Save As
+- PR #283 remains open and unmerged. Exact application-code head `cb940baebce038506336cbcb47c8f5f568223f8a` passed React/Playwright (4/4 Node tests), Windows and Ubuntu full regression (359 RTL + 1,717 total tests per OS), and Windows NSIS/install/WebView smoke. Later commits on that branch only update documentation.
+- The CI smoke verifies exact bytes through the atomic writer but deliberately bypasses the real Windows Save dialog. Manual Windows 11 acceptance remains required for Save/Cancel, overwrite confirm/deny, Persian paths, extension behavior and failure handling.
+- Temporary installer artifact from run [46926359483](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483) expires 5 Dec 2026 16:49 UTC; this is an engineering preview, not Stable/Beta.
+
+### Update Center — feed routing correction
+- New branch: `feat/gen2-update-center-feed-isolation`, based on `develop/nextgen-v2`.
+- Corrected the Stable feed away from GitHub's shared `releases/latest` alias to the dedicated `gen2-stable-feed` release tag. Beta remains on `gen2-beta-feed`. Added regression tests asserting the two feed URLs are distinct, fixed-tag and never use `latest`.
+- This is feed-policy hardening only. The native Tauri updater runtime, signed manifest verification, download/install, UI and owner-controlled signing-key provisioning are still not implemented. Do not claim Update Center is working.
+- Official Tauri v2 updater supports runtime endpoint overrides via `UpdaterExt::updater_builder().endpoints(...)`; artifact signature verification remains mandatory. The project additionally requires signed metadata binding version/channel/tag to the exact artifact before install.
+- Next: verify this branch's Rust/desktop CI, then continue with the signed feed envelope and native updater integration. Do not add a fake key or unsigned fallback.
+
+---
+
 ## Current checkpoint — 2 December 2026, native Save As and product quality
 
 ### Verified merges

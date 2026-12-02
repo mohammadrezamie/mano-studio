@@ -23,7 +23,7 @@ impl Version {
  pub fn channel(self)->Channel{match self.stage{Stage::Stable=>Channel::Stable,Stage::Beta(_)=>Channel::Beta}}
 }
 pub const RELEASE_BASE:&str="https://github.com/mohammadrezamie/mano-studio/releases/download/";
-pub const STABLE_FEED:&str="https://github.com/mohammadrezamie/mano-studio/releases/latest/download/mano-gen2-stable.json";
+pub const STABLE_FEED:&str="https://github.com/mohammadrezamie/mano-studio/releases/download/gen2-stable-feed/mano-gen2-stable.json";
 // Beta is served by a separately maintained GitHub release feed; never use latest
 // (which excludes prereleases). The release workflow must provision and verify it.
 pub const BETA_FEED:&str="https://github.com/mohammadrezamie/mano-studio/releases/download/gen2-beta-feed/mano-gen2-beta.json";
