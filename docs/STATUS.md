@@ -1,3 +1,7 @@
+## Supplemental agent quality skill — 2 December 2026
+
+Added the MIT-licensed `nattergabriel/unslop` agent skill under `.agents/skills/unslop/`, pinned to upstream commit `d3af98136e7d48dbaf0e14b69bd966f06c8f07c1`. The complete router and seven reference files are included with the upstream license, provenance and a Mano-specific adaptation. It complements, rather than replaces, `.agents/skills/mano-quality`. The adaptation protects RTL/Assembly terminology, existing architecture, security checks, the standalone classroom translator, bilingual UI and the selected Mano visual identity. No runtime source, dependency, installer content or release artifact changes. Documentation/agent-guidance only; no Actions run was dispatched. PR #280 is open against `develop/nextgen-v2`.
+
 ## Gen 2 assembly grammar consistency — 2026-12-01
 
 Unify the comment grammar for the numeric encoder, symbolic assembler and reverse converter: #, /, // and ; are comments in assembly (not RTL operators). Reverse numeric conversion now uses the same encoder directly without a second preprocessing pass. Add independent literal cross-path checks for BOM/CRLF, comments containing fake directives, unresolved operands and source-line diagnostics, plus nonmonotonic ORG/source-order and data omission checks. No change to instruction opcodes or RTL syntax; fresh CI required. Stacked on #253 without changing its in-flight tested head.
