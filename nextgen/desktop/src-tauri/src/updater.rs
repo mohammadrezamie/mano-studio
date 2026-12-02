@@ -162,6 +162,8 @@ fn validate_manifest(
         .ok_or_else(|| UpdateFailure::new("MANIFEST_PRERELEASE", "Manifest prerelease state is missing."))?;
     let manifest_channel = raw.get("channel").and_then(serde_json::Value::as_str)
         .ok_or_else(|| UpdateFailure::new("MANIFEST_CHANNEL", "Manifest channel is missing."))?;
+    let manifest_version = raw.get("version").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| UpdateFailure::new("MANIFEST_VERSION", "Manifest version is missing."))?;
     let tag = raw.get("tag").and_then(serde_json::Value::as_str)
         .ok_or_else(|| UpdateFailure::new("MANIFEST_TAG", "Manifest tag is missing."))?;
     let manifest_target = raw.get("target").and_then(serde_json::Value::as_str)
@@ -177,6 +179,9 @@ fn validate_manifest(
         return Err(UpdateFailure::new("UPDATE_TARGET", "This build only accepts Windows x64 NSIS updates."));
     }
 
+    if manifest_version != version {
+        return Err(UpdateFailure::new("MANIFEST_VERSION", "Manifest version differs from the updater-selected version."));
+    }
     let expected_tag = format!("gen2-v{version}");
     if tag != expected_tag {
         return Err(UpdateFailure::new("MANIFEST_TAG", "Release tag does not match the announced version."));
@@ -265,6 +270,17 @@ async fn checked_update(
         .endpoints(vec![endpoint])
         .map_err(|error| UpdateFailure::new("UPDATER_CONFIG", error.to_string()))?
         .timeout(Duration::from_secs(20))
+        .configure_client(|client| {
+            client
+                .https_only(true)
+                .redirect(reqwest::redirect::Policy::custom(|attempt| {
+                    if attempt.previous().len() >= MAX_REDIRECTS || !allowed_download_url(attempt.url()) {
+                        attempt.stop()
+                    } else {
+                        attempt.follow()
+                    }
+                }))
+        })
         .build()
         .map_err(|error| UpdateFailure::new("UPDATER_CONFIG", error.to_string()))?;
     let update = updater.check().await
@@ -510,6 +526,16 @@ mod tests {
         assert_eq!(stable.size_bytes, 1024);
         let beta = validate(&manifest("beta", "1.0.1-beta.1"), "1.0.1-beta.1", "beta").unwrap();
         assert_eq!(beta.version, "1.0.1-beta.1");
+    }
+
+    #[test]
+    fn rejects_manifest_version_mismatch() {
+        let mut raw = manifest("stable", "1.0.1");
+        raw["version"] = serde_json::json!("1.0.2");
+        assert_eq!(validate(&raw, "1.0.1", "stable").unwrap_err().code, "MANIFEST_VERSION");
+        raw = manifest("stable", "1.0.1");
+        raw.as_object_mut().unwrap().remove("version");
+        assert_eq!(validate(&raw, "1.0.1", "stable").unwrap_err().code, "MANIFEST_VERSION");
     }
 
     #[test]
