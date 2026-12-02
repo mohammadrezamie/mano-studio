@@ -112,3 +112,9 @@ Native export acceptance follow-up (2026-12-02): repeated WebView2 blob download
 
 
 Third-party notice for native Save dialog: tauri-plugin-dialog 2.9.0 is dual-licensed MIT OR Apache-2.0. Mano Studio selects the MIT option and includes the upstream Tauri Apps Contributors MIT notice in packaged notices/. Rust toolchain from the preceding successful packaging evidence is rustc 1.100.0, satisfying plugin MSRV 1.94. Native save dialog cancel/overwrite/Unicode UX remains a manual Windows acceptance gate.
+
+
+Academy UX follow-up: exact browser evidence for #258 showed a redundant static half-adder landing and a clipped tall-element representation screenshot. Replace the duplicate static table with a compact introduction and six keyboard-accessible direct section shortcuts; focus actual destinations and preserve existing lesson controls and experiment launch. Stretch answer and bit controls to avoid scattered tiny targets. Capture live/assessment viewport screenshots rather than oversized element screenshots; verify navigation and focus in browser test. Stacked on tested React head 7d4d7ba; keep its in-flight native build unchanged. New visual/native acceptance pending.
+
+
+Owner requested animated text color. Add finite graphite/steel/bronze title color cycles on Home and Academy and one short logo settling animation at startup. No infinite pulsing, rainbow gradients, simulated state coloration or animation of code/body text; retain static fallback, respect animation preference, reduced motion and forced colors. Browser regression checks motion name, two cycles, system reduced-motion and disabled preference. Actual contrast/visual and native acceptance pending. #264 stacked path filters currently only trigger Tests; full React/browser checks required after retarget/integration, not implied by Tests success.
