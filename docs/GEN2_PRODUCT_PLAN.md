@@ -62,6 +62,9 @@ P0 RTL formatting stress: added independent literal long-program fixtures, 384 s
 Stress evidence at 613a32e: Rust job 46722079868 ran all four new stress tests successfully (54.67 s, 485,376 expected instruction outputs), but the full suite failed because rtl_untimed.rs classified the now supported same-clock reset-first CLA as invalid. The regression is reclassified explicitly under the new simultaneous-transfer contract; reset-only and cross-clock incomplete transfers remain invalid, consecutive complete instructions remain separate. Fresh exact-head suite required; no release claim.
 
 
+Independent addressed RTL integrity fix: extract the six exact source/test/localization blobs from #256 onto current develop; all six original pre-change blobs were verified identical to current develop. Prevent metadata stripping in compact/untimed (including symbolic variants) and guided fallback after a failed explicit word validation. No dependency on failing physical-download smoke, no workflow permission/filter changes. Fresh CI required; supersedes #256 only after verified integration.
+
+
 ## Academy and workspace design refresh
 
 Home is the default route, with searchable bilingual links to all five existing workspaces, clear browser/native scope, and responsive light/dark tokens across the application. New original introductory text for all thirteen third-edition chapter topics and an app-use guide augment existing practice and experiments. Planned simulators are explicitly labeled, not represented as working. Browser evidence covers dashboard search and chapter expansion; installed smoke enters the circuit lab from Home. This is a first UX/education increment, not a complete course, not new simulator engines, and not a public release. Fresh exact-head CI and visual acceptance required.
