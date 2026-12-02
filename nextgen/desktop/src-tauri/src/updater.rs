@@ -476,7 +476,7 @@ mod tests {
     fn manifest(channel: &str, version: &str) -> serde_json::Value {
         let tag = format!("gen2-v{version}");
         let url = format!("{RELEASE_BASE}{tag}/ManoStudio-Gen2-Setup-v{version}-x64.exe");
-        serde_json::json!({
+        let mut raw = serde_json::json!({
             "generation": 2,
             "channel": channel,
             "tag": tag,
@@ -486,15 +486,15 @@ mod tests {
             "version": version,
             "notes": "Release notes",
             "pub_date": "2026-12-02T18:00:00Z",
-            "platforms": {
-                TARGET: {
-                    "url": url,
-                    "signature": "test-signature-fixture",
-                    "sha256": "a".repeat(64),
-                    "size": 1024
-                }
-            }
-        })
+            "platforms": {}
+        });
+        raw["platforms"][TARGET] = serde_json::json!({
+            "url": url,
+            "signature": "test-signature-fixture",
+            "sha256": "a".repeat(64),
+            "size": 1024
+        });
+        raw
     }
 
     fn validate(raw: &serde_json::Value, version: &str, channel: &str) -> Result<ValidatedCandidate, UpdateFailure> {
@@ -548,9 +548,12 @@ mod tests {
         raw["platforms"][TARGET]["size"] = serde_json::json!(MAX_UPDATE_BYTES + 1);
         assert_eq!(validate(&raw, "1.0.1", "stable").unwrap_err().code, "UPDATE_SIZE");
 
-        let mut raw = manifest("stable", "1.0.1");
-        raw["platforms"][TARGET]["signature"] = serde_json::json!("different-signature");
-        assert_eq!(validate(&raw, "1.0.1", "stable").unwrap_err().code, "UPDATE_ASSET_BINDING");
+        let raw = manifest("stable", "1.0.1");
+        let url = raw["platforms"][TARGET]["url"].as_str().unwrap();
+        assert_eq!(
+            validate_manifest(&raw, "1.0.0", "1.0.1", TARGET, url, "different-signature", "stable").unwrap_err().code,
+            "UPDATE_ASSET_BINDING"
+        );
     }
 
     #[test]
