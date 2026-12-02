@@ -84,8 +84,10 @@ The RTL workspace adds a categorized selection-aware symbol keyboard for Monaco 
 
 ### Qt Beta circuit import
 
-Open circuit project can read the Qt Beta `mano-studio` v1 circuit envelope with a `mano-logic` v2 payload when its components and layout are representable in Gen 2. One-input NOT and two-input AND, OR, XOR, NAND, NOR and XNOR are supported. Signal names, output aliases, ordered pins and explicit positions are preserved. Missing positions receive an available grid position, and inputs start at zero because Qt's circuit file does not store input state.
+Open circuit project can read the Qt Beta `mano-studio` v1 circuit envelope and the unwrapped `.mano-logic.json` circuit design. Both use a `mano-logic` v2 payload and require components and layout representable in Gen 2. One-input NOT and two-input AND, OR, XOR, NAND, NOR and XNOR are supported. Signal names, output aliases, ordered pins and explicit positions are preserved. Missing positions receive an available grid position, and inputs start at zero because Qt's circuit file does not store input state.
 
 Other Qt document kinds, multi-input gates, output names that collide with signal names, and layouts outside the Gen 2 canvas are not converted. Keep those originals and open them in the Qt application. Invalid or unsupported imports leave the active circuit intact. Saving in Gen 2 creates a Gen 2 document; it does not rewrite the Qt source file.
 
 The browser fixture `tests/fixtures/qt-beta-full-adder.mano` was produced by `native_circuit.save_circuit` from Qt Beta commit `937d44afbab605fe81b94d8c8304cfe47dc6a6a1`, using its `full-adder-halves.mano-logic.json` sample with explicit input and output positions.
+
+The unwrapped browser fixture is the unmodified Qt Beta `full-adder-halves.mano-logic.json` sample from the same commit.

@@ -28,11 +28,7 @@ function rejectDuplicateKeys(text:string){
   if(scopes.length>64)fail();
  }
 }
-function importQtCircuit(envelope:Record<string,unknown>,text:string):Circuit{
- rejectDuplicateKeys(text);
- if(!exactKeys(envelope,["format","version","kind","payload"]))fail();
- if(envelope.version!==1||envelope.kind!=="circuit")legacyUnsupported();
- const raw=envelope.payload;
+function importQtCircuit(raw:unknown):Circuit{
  if(!record(raw)||raw.format!=="mano-logic")fail();
  if(raw.version!==2)legacyUnsupported();
  if(!exactKeys(raw,["format","version","inputs","gates","outputs","positions"])||
@@ -95,7 +91,13 @@ function importQtCircuit(envelope:Record<string,unknown>,text:string):Circuit{
 export function readProject(text:string):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
- if(record(parsed)&&parsed.format==="mano-studio")return importQtCircuit(parsed,text);
+ if(record(parsed)&&(parsed.format==="mano-studio"||parsed.format==="mano-logic")){
+  rejectDuplicateKeys(text);
+  if(parsed.format==="mano-logic")return importQtCircuit(parsed);
+  if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
+  if(parsed.version!==1||parsed.kind!=="circuit")legacyUnsupported();
+  return importQtCircuit(parsed.payload);
+ }
  // .mano is the native extension. Accept the transitional datmano envelope too.
  let raw:unknown=parsed;
  if(record(parsed)&&(parsed.format==="mano-project"||parsed.format==="datmano")){

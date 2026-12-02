@@ -286,6 +286,15 @@ test("React workbench: real interaction, separate lesson, persisted language and
    await page.waitForFunction(([s,c])=>document.querySelector('[data-probe="S"]')?.textContent===String(s)&&document.querySelector('[data-probe="Cout"]')?.textContent===String(c),[total%2,Math.floor(total/2)]);
    previous=row;
   }
+  const rawQt=await readFile(new URL("./fixtures/qt-beta-full-adder.mano-logic.json",import.meta.url));
+  await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano-logic.json",mimeType:"application/json",buffer:rawQt});
+  // Reloading the Qt design alone resets all inputs; saved Qt files hold topology, not current input values.
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+  assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
+  assert.equal(await page.locator("[data-node]").count(),10);
+  assert.equal(await page.locator(".wire").count(),12);
+  await page.locator('[data-node="Cin"]').press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="1");
   const legacy=JSON.parse(legacyBytes.toString("utf8"));
   const wide=structuredClone(legacy);
   wide.payload.gates[0].inputs.push("Cin");
@@ -296,13 +305,14 @@ test("React workbench: real interaction, separate lesson, persisted language and
    JSON.stringify(wide),
    JSON.stringify(outside),
    legacyBytes.toString("utf8").replace('"version": 1','"version": 9, "version": 1'),
+   rawQt.toString("utf8").replace('"version": 2','"version": 9, "version": 2'),
   ]){
    await pickerProject.setInputFiles({name:"unsupported-qt.mano",mimeType:"application/json",buffer:Buffer.from(payload)});
    await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
    assert.equal(await page.locator("[data-node]").count(),10);
    assert.equal(await page.locator(".wire").count(),12);
    assert.equal(await page.locator('[data-probe="S"]').textContent(),"1");
-   assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"1");
+   assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"0");
   }
   await importFixture(project);
   await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
