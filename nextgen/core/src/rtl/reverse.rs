@@ -67,8 +67,17 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
 
 // The metadata is an explicit declaration, not a trusted copy of assembly.
 // Validate the actual RTL body independently before accepting its address.
+fn address_metadata_line(source:&str)->Option<usize>{
+ source.strip_prefix('\u{feff}').unwrap_or(source).lines().position(|l|l.trim_start().starts_with("#@mano-word")).map(|i|i+1)
+}
 pub(super) fn has_address_metadata(source:&str)->bool{
- source.strip_prefix('\u{feff}').unwrap_or(source).lines().any(|l|l.trim_start().starts_with("#@mano-word"))
+ address_metadata_line(source).is_some()
+}
+pub(super) fn reject_address_metadata(source:&str)->Result<(),Diagnostic>{
+ if let Some(line)=address_metadata_line(source){
+  return Err(diag(line,1,"RTL_WORD_MODE","Addressed RTL requires automatic or timed mode; metadata cannot be ignored"));
+ }
+ Ok(())
 }
 pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedInstruction>,Diagnostic>{
  if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
