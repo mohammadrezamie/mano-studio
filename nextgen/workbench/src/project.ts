@@ -12,7 +12,7 @@ const exactKeys=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length=
 function legacyUnsupported():never{throw Error("PROJECT_LEGACY_UNSUPPORTED");}
 
 // JSON.parse validates syntax but drops duplicate object keys. Qt rejects
-// these; do not silently choose one circuit definition during migration.
+// these; do not silently choose one definition during migration.
 function rejectDuplicateKeys(text:string){
  const scopes:(Set<string>|null)[]=[];
  for(const token of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]/gs)){
@@ -27,6 +27,17 @@ function rejectDuplicateKeys(text:string){
   }
   if(scopes.length>64)fail();
  }
+}
+export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
+ if(/\.mano$/i.test(name)){
+  const parsed:unknown=JSON.parse(text);
+  rejectDuplicateKeys(text);
+  if(!record(parsed)||!exactKeys(parsed,["format","version","kind","payload"])||
+     parsed.format!=="mano-studio"||parsed.version!==1||parsed.kind!==kind||
+     typeof parsed.payload!=="string"||/[\uD800-\uDFFF]/u.test(parsed.payload))fail();
+  text=parsed.payload;
+ }
+ return text.replace(/\r\n?/g,"\n");
 }
 function importQtCircuit(raw:unknown):Circuit{
  if(!record(raw)||raw.format!=="mano-logic")fail();

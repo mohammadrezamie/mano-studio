@@ -5,6 +5,7 @@ const MonacoRtl=lazy(()=>import("./MonacoRtl"));
 class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
+import {readSourceText} from "./project";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
@@ -61,8 +62,8 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(!f)return;invalidate();const id=revision.current;
   if(f.size>1048576){setError({line:1,column:1,code:"RTL_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
-  try{const text=new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()).replace(/\r\n?/g,"\n");if(id===revision.current){const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
-  catch{if(id===revision.current)setError({line:1,column:1,code:"RTL_FILE",message:"Unable to read a UTF-8 RTL file",origin:"file"});}
+  try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"rtl");if(id===revision.current){const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
+  catch{if(id===revision.current){const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:project?"Select a valid Qt Beta RTL source project.":"Unable to read a UTF-8 RTL file",origin:"file"});}}
   finally{if(id===revision.current)setReading(false);}
  }
  function focusError(){
@@ -76,7 +77,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
  <div className="rtlDirection"><button aria-pressed="true" data-testid="direction-forward-active">{lang==="fa"?"RTL به اسمبلی":"RTL to assembly"}</button><button data-testid="direction-reverse" onClick={()=>setDirection("reverse")}>{lang==="fa"?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  {pendingReverse!==null&&<div className="rtlReplacePrompt"><p>{lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}</p><button data-testid="reverse-transfer-cancel" onClick={()=>setPendingReverse(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button data-testid="reverse-transfer-confirm" className="primary" onClick={()=>{setFileName("");edit(pendingReverse);setMode("auto");}}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
- <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||!!pendingFile||!!pendingExample||pendingReverse!==null||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
+ <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||!!pendingFile||!!pendingExample||pendingReverse!==null||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
  <RtlExamples lang={lang} onLoad={loadExample}/>
  <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||!!pendingFile||!!pendingExample||pendingReverse!==null}/>

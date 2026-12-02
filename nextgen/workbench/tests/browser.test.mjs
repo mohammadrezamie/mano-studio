@@ -411,6 +411,27 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-file-confirm").click();
   await page.waitForFunction(expected=>document.querySelector('[data-testid="rtl-source"]')?.value===expected,valid);
   assert.match(await page.getByTestId("rtl-file-name").textContent(),/bom-crlf.rtl/);
+  const qtRtl=new URL("./fixtures/qt-beta-source-rtl.mano",import.meta.url);
+  const qtAsm=new URL("./fixtures/qt-beta-source-asm.mano",import.meta.url);
+  const qtFile=async (url,name)=>({name,mimeType:"application/json",buffer:await readFile(url)});
+  await picker.setInputFiles(await qtFile(qtRtl,"lesson.MANO"));
+  await page.getByTestId("rtl-file-cancel").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
+  await picker.setInputFiles(await qtFile(qtRtl,"lesson.MANO"));
+  await page.getByTestId("rtl-file-confirm").click();
+  const qtRtlText="D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0";
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+  for(const file of [await qtFile(qtAsm,"wrong-editor.mano"),
+   {name:"duplicate.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":1,"kind":"rtl","payload":"first","payload":"last"}')},
+   {name:"wrong-version.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":2,"kind":"rtl","payload":"bad"}')}]) {
+   await picker.setInputFiles(file);
+   await page.getByTestId("rtl-error").waitFor();
+   assert.match(await page.getByTestId("rtl-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+   assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+   assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+  }
+  await picker.setInputFiles({name:"same.rtl",mimeType:"text/plain",buffer:Buffer.from(valid)});
+  await page.getByTestId("rtl-file-confirm").click();
   await picker.setInputFiles({name:"invalid.rtl",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
   await page.getByTestId("rtl-error").waitFor();
   assert.match(await page.getByTestId("rtl-error").textContent(),/RTL_FILE/);
@@ -591,6 +612,19 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("reverse-file").setInputFiles({name:"bad.asm",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
   await page.getByTestId("reverse-error").waitFor();
   assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  const reversePicker=page.getByTestId("reverse-file");
+  await reversePicker.setInputFiles(await qtFile(qtAsm,"program.mano"));
+  await page.getByTestId("reverse-file-cancel").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  await reversePicker.setInputFiles(await qtFile(qtAsm,"program.mano"));
+  await page.getByTestId("reverse-file-confirm").click();
+  const qtAsmText="// مثال آموزشی\nINC\nHLT";
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
+  await reversePicker.setInputFiles(await qtFile(qtRtl,"wrong-editor.mano"));
+  await page.getByTestId("reverse-error").waitFor();
+  assert.match(await page.getByTestId("reverse-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+  assert.equal(await page.getByTestId("reverse-error").getAttribute("role"),"alert");
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
   await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
   await page.screenshot({path:"visual-evidence/workbench-reverse-fa.png"});
   assert.deepEqual(remoteRequests,[],"Fonts and all workbench assets must be local");
