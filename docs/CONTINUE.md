@@ -1,3 +1,7 @@
+## Architecture clarification — 2 December 2026
+
+The root `rtl_translator.py` remains the single self-contained Python deliverable for academic defense. Gen 2 product core may use Rust/Tauri under the current owner-approved direction; do not force the desktop UI to invoke Python. Maintain cross-engine semantic parity with independent tests.
+
 ## Latest continuation checkpoint — 2 December 2026 (12:35 UTC)
 
 ### Branch and release state
