@@ -118,3 +118,6 @@ Academy UX follow-up: exact browser evidence for #258 showed a redundant static 
 
 
 Owner requested animated text color. Add finite graphite/steel/bronze title color cycles on Home and Academy and one short logo settling animation at startup. No infinite pulsing, rainbow gradients, simulated state coloration or animation of code/body text; retain static fallback, respect animation preference, reduced motion and forced colors. Browser regression checks motion name, two cycles, system reduced-motion and disabled preference. Actual contrast/visual and native acceptance pending. #264 stacked path filters currently only trigger Tests; full React/browser checks required after retarget/integration, not implied by Tests success.
+
+
+Installer finish-page slice (follow-up to branded NSIS header/sidebar and icon): use the supported NSIS_HOOK_PREFINISHPAGE to customize the final page title, short product explanation, Run checkbox and desktop-shortcut checkbox text. Keep Tauri's install, update, registry, shortcut, uninstall and silent behavior untouched. This is a branded finish page, not a claim that the entire NSIS wizard is custom. Verify interactive install manually at 100/125/150/200% DPI and confirm silent install remains unaffected.
