@@ -30,7 +30,7 @@ async function ready(){
    const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native export control did not become enabled");};
    const initialExport=await invoke("export_count");
    if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
-   const waitExport=async expected=>{for(let i=0;i<100;i++){const status=await invoke("export_count");if(status.failure){stage=status.failure;throw Error("Native export probe rejected output");}if(status.count===expected)return;await new Promise(r=>setTimeout(r,50));}stage=29;throw Error("Native export did not reach disk verification");};
+   const waitExport=async expected=>{for(let i=0;i<100;i++){let status;try{status=await invoke("export_count");}catch(error){stage=expected===1?38:39;throw Error("Native export status IPC failed: "+String(error?.stack||error));}if(status.failure){stage=status.failure;throw Error("Native export probe rejected output");}if(status.count===expected)return;await new Promise(r=>setTimeout(r,50));}stage=29;throw Error("Native export did not reach disk verification");};
    stage=11;
    document.querySelector('[data-testid="truth-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
@@ -56,9 +56,11 @@ async function ready(){
     // export control. Wait for the complete UI contract, not output alone.
     stage=31;
     await clickWhenEnabled('[data-testid="rtl-export"]',32);
-    stage=19;
+    stage=34;
     await waitExport(1);
-    await clickWhenEnabled('[data-testid="rtl-export"]',33);
+    stage=35;
+    await clickWhenEnabled('[data-testid="rtl-export"]',36);
+    stage=37;
     await waitExport(2);
    }
    // Exercise the actual installed file-input handler and Monaco model sync.
@@ -288,7 +290,7 @@ async function ready(){
    document.querySelector('[data-testid="project-export"]').click();
    await waitExport(initialExport.rtl_first?4:6);
    await invoke("frontend_ready");
- }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
+ }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
 const observer=new MutationObserver(()=>{void ready()});
 // Never navigate or mutate the ordinary installed user session.
