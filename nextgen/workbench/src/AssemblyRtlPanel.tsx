@@ -30,7 +30,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  }
  async function save(){
   if(!result||busy||reading||pending||exporting)return;
-  const exportName=(name.replace(/\\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\\-\\u0600-\\u06ff]/g,"_")||"program")+".rtl";
+  const exportName=(name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\-\u0600-\u06ff]/g,"_")||"program")+".rtl";
   const content=result.rtl+"\n";
   if(native){
    setExporting(true);setExportStatus(fa?"در حال ذخیره…":"Saving…");

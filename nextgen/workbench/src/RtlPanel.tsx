@@ -55,7 +55,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   const notes=result.guidance?[t.guidance,result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"?t.guidanceScratch:"",result.guidance==="MANO_SEQUENCE_WRAP16"?t.guidanceWrap:"",result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"?t.guidanceBitwise:"",result.guidance==="MANO_SEQUENCE_SHIFT_E"?t.guidanceShift:"",result.guidance.startsWith("MANO_SEQUENCE_STORE")?t.guidanceStore:"",result.guidance.endsWith("CLEARS_E")?t.guidanceClearsE:"",result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")?t.guidanceUnsigned:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"?t.guidancePreserveE:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"?t.guidanceUnsignedShift:""].filter(Boolean):[];
   const header=annotated?["# Mano Studio", "# "+(lang==="fa"?"توالی راهنما؛ خارج از دستور مستقل مانو":"Guided sequence; not a single Mano instruction"),"# "+result.guidance,...notes.map(n=>"# "+n)].join("\n")+"\n":"";
   const content=header+result.assembly+"\n";
-  const exportName=(fileName.replace(/\\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\\-\\u0600-\\u06ff]/g,"_")||"program")+(annotated?".guided":"")+".asm";
+  const exportName=(fileName.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\-\u0600-\u06ff]/g,"_")||"program")+(annotated?".guided":"")+".asm";
   if(native){
    setExporting(true);setExportStatus(lang==="fa"?"در حال ذخیره…":"Saving…");
    try{const saved=await saveExportFile(content,exportName,annotated?"guided":"asm");setExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));}
