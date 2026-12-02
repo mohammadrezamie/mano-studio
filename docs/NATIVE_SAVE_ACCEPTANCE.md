@@ -15,7 +15,7 @@ Run on a clean Windows 11 account with the packaged NSIS build. Record OS versio
 - [ ] Cancel the Save dialog; no file is created, the result remains available, and the app stays responsive.
 - [ ] Save over an existing file; the OS confirmation is shown. Canceling overwrite preserves the original bytes; confirming replaces it.
 - [ ] Save to a directory and filename containing Persian characters and spaces; the file opens correctly.
-- [ ] Enter a filename with a missing or incorrect extension; final extension is .asm or .rtl as appropriate.
+- [ ] Enter a filename with a missing or incorrect extension; the app explains the required extension and writes nothing. It must not silently rename a path after the OS overwrite prompt.
 - [ ] Test an unwritable destination and low-disk-space simulation; show a useful error and retain the generated output.
 - [ ] Confirm no network is required for either save path.
 - [ ] Confirm browser preview continues to use its Blob download fallback and never calls the native command.
