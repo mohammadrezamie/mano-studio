@@ -40,3 +40,13 @@ The native dialog owns path selection and overwrite confirmation. The WebView su
 Writes are staged in a unique temporary file in the destination directory, fully written, flushed and synced before replacement. Existing regular files are replaced through the platform's atomic replacement primitive; new files use a no-replace operation so a destination created concurrently is not silently overwritten. Any write or replacement failure leaves the prior destination untouched and cleans up the temporary file where possible.
 
 Native Save As is currently supported on Windows x64 only. Other platforms must be rejected explicitly until their native dialog and atomic replacement behavior are independently implemented and tested.
+
+
+## Automated Windows x64 package evidence — 2026-12-02
+
+Run [46890873264](https://github.com/mohammadrezamie/mano-studio/actions/runs/46890873264) built the NSIS installer successfully (289.72 MiB), verified committed npm/Cargo lockfiles unchanged and recorded installer SHA-256:
+
+`0D43FAEA6783BCC3214EFFB457C3A794FF3EE3AEC83532AB6E9D98F692D3751F`
+
+The installed WebView smoke failed at the initial ASM export readiness gate with exit code 19. The smoke waited for the output text but did not wait for React to enable the export control. Follow-up commit `121955e0a6f95a285f3a1d274500fac0ada2cfff` adds an explicit wait for the export button to become enabled. New exact-head CI is pending; this does not yet prove the race hypothesis or qualify the installer. The failed run uploaded only evidence; the installer artifact upload was skipped.
+
