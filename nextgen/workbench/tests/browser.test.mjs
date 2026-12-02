@@ -568,7 +568,7 @@ test("Update Center is fail-closed in the browser preview and makes no remote re
   await page.getByRole("dialog",{name:"Update Center"}).waitFor();
   await page.getByText("Update checks are available only in the installed desktop application.").waitFor();
   assert.equal(await page.getByRole("button",{name:"Check for updates"}).isDisabled(),true);
-  await page.getByRole("button",{name:"Close Update Center"}).click();
+  await page.getByRole("button",{name:"Close Update Center"}).first().click();
   assert.equal(await page.getByRole("dialog",{name:"Update Center"}).count(),0);
   assert.deepEqual(remoteRequests,[]);
  }finally{if(browser)await browser.close();server.kill();}
