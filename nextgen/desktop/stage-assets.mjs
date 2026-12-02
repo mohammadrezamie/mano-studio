@@ -33,6 +33,7 @@ for(const [path,meta] of Object.entries(lock.packages)){
  inventory.push({name:manifest.name,version:manifest.version,license:manifest.license,files:licenseFiles.map(f=>f.name),path});
 }
 await copyFile(resolve(root,"../prototype/vendor/logicflow/LICENSE"),resolve(notices,"LogicFlow-LICENSE.txt"));
+await copyFile(resolve(root,"third-party-notices/tauri-plugin-dialog-LICENSE-MIT.txt"),resolve(notices,"tauri-plugin-dialog-LICENSE-MIT.txt"));
 await copyFile(resolve(root,"../../LICENSE"),resolve(notices,"Mano-Studio-LICENSE.txt"));
 await writeFile(resolve(notices,"adopted-source.txt"),"LogicFlow wirePath, MIT, commit 79a81cf3c2c6b0dd5e7579097b18b13db35a605c, shared/renderer/wire-path.js\nhttps://github.com/HybridzDynamics/logicflow/blob/79a81cf3c2c6b0dd5e7579097b18b13db35a605c/shared/renderer/wire-path.js\n");
 await writeFile(resolve(notices,"npm-production-inventory.json"),JSON.stringify(inventory,null,2)+"\n");
