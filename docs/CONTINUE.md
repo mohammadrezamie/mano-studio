@@ -1,3 +1,39 @@
+## Latest continuation checkpoint — 2 December 2026 (12:35 UTC)
+
+### Branch and release state
+
+- Public repository: `mohammadrezamie/mano-studio`, MIT. Main remains at `b7159cfca086284f4fdf107676a68dcb35fd43be`; current `develop/nextgen-v2` head is `30528464e0895085b09031dfa6b96f67e41f7e30`.
+- PR #280 (pinned Unslop skill) is merged. The skill is active at `.agents/skills/unslop/`, with the Mano-specific adaptation and upstream MIT license.
+- PR [#277](https://github.com/mohammadrezamie/mano-studio/pull/277) merged as `30528464e0895085b09031dfa6b96f67e41f7e30`: selected circuit/ALU identity is now used in the deterministic NSIS header and sidebar artwork. The unused raster helper was removed without changing generated BMP bytes. PR #275 was closed as a duplicate/superseded implementation.
+- Stable v1.0.0 and Beta v1.1.0-beta.1 remain draft releases; neither is public.
+
+### Current exact-head checks
+
+- PR [#276](https://github.com/mohammadrezamie/mano-studio/pull/276), head `0f69fb6020ad876f1e1b1c5f2d05ca98552decb6`: React workbench run [46881732114](https://github.com/mohammadrezamie/mano-studio/actions/runs/46881732114) passed; full Tests run [46881732145](https://github.com/mohammadrezamie/mano-studio/actions/runs/46881732145) passed; Windows packaging [46881732606](https://github.com/mohammadrezamie/mano-studio/actions/runs/46881732606) is still in progress. The exact artifact [15603118163](https://github.com/mohammadrezamie/mano-studio/actions/runs/46881732114/artifacts/15603118163) contains separate active-motion and motion-disabled screenshots; visual review confirms the gold color sweep is visible across the heading and the disabled state is static.
+- PR [#281](https://github.com/mohammadrezamie/mano-studio/pull/281), head `8a76324eb214b8c03f54fad53874145aa802155a`: packaging run [46880901823](https://github.com/mohammadrezamie/mano-studio/actions/runs/46880901823) is still in progress. It shortens temporary offline-installer artifact retention to 3 days and small evidence retention to 14 days. The offline WebView2 installer is intentionally retained.
+- PR #277's exact-head tests [46879738682](https://github.com/mohammadrezamie/mano-studio/actions/runs/46879738682) and Windows packaging [46879738664](https://github.com/mohammadrezamie/mano-studio/actions/runs/46879738664) passed before merge.
+
+### Native Save As — blocking issue
+
+- Issue [#273](https://github.com/mohammadrezamie/mano-studio/issues/273) now records the audit: current develop still uses the WebView Blob-download path. PR #266 contains a native Tauri dialog implementation but is divergent/dirty and must be rebased/extracted before integration.
+- The reviewed `save_export_file` implementation uses `std::fs::write` directly on the destination. This can truncate an existing file before the replacement is complete. Replace it with a same-directory create-new temporary file, complete write + flush/sync, then platform-appropriate atomic replacement; preserve the old target on every failure.
+- PR #274 verifies the old WebView download event path and exact bytes; it is not acceptance for native Save As. Do not merge it as satisfying #273.
+- Manual acceptance still required: Save, Cancel, overwrite confirm/deny, Unicode/Persian paths, extension handling, and disk-full/write/replace failure behavior.
+
+### Actions and storage
+
+- Standard GitHub-hosted runners on public repositories are free and unlimited; account concurrency, storage and other limits still apply. The offline NSIS artifact is about 303 MB because it bundles WebView2. Do not split repositories just to evade private monthly minute limits. See the [billing](https://docs.github.com/en/actions/concepts/billing-and-usage), [runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and [limits](https://docs.github.com/en/actions/reference/limits) docs.
+- PR #281 reduces retention for future packaging artifacts; existing artifacts are not retroactively changed.
+
+### Next actions
+
+1. Wait for #276 exact-head Windows packaging; merge only if it passes.
+2. Wait for #281 exact-head packaging; merge only if it passes and verify the artifact `expires_at` values reflect 3/14 days.
+3. After the smaller PRs merge, extract the native Save As work from #266 onto the current develop head, fix atomic replacement, then run Windows install/launch/uninstall and the full #273 manual acceptance.
+4. Keep Stable/Beta draft releases frozen until the integrated candidate passes all acceptance gates.
+
+---
+
 ## Latest continuation checkpoint — 2 December 2026
 
 ### Repository and release state

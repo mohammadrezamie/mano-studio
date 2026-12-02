@@ -1,3 +1,10 @@
+## 2 December 2026 integration checkpoint
+
+- PR #280 (pinned Unslop agent skill) is merged; PR #277 (deterministic NSIS circuit/ALU artwork) is merged as `30528464e0895085b09031dfa6b96f67e41f7e30`; duplicate PR #275 is closed.
+- PR #276's exact head has passing React workbench and full test runs; Windows packaging remains in progress. Active color-motion and disabled-motion screenshots are separate and have been visually reviewed.
+- PR #281 reduces the 303 MB offline NSIS setup artifact retention to 3 days and small evidence retention to 14 days; exact-head Windows packaging is still in progress.
+- Native Save As is not integrated. Issue #273 records the required atomic-write fix; PR #266 is divergent/dirty, and PR #274 only validates the legacy WebView Blob-download path.
+
 ## Supplemental agent quality skill — 2 December 2026
 
 Added the MIT-licensed `nattergabriel/unslop` agent skill under `.agents/skills/unslop/`, pinned to upstream commit `d3af98136e7d48dbaf0e14b69bd966f06c8f07c1`. The complete router and seven reference files are included with the upstream license, provenance and a Mano-specific adaptation. It complements, rather than replaces, `.agents/skills/mano-quality`. The adaptation protects RTL/Assembly terminology, existing architecture, security checks, the standalone classroom translator, bilingual UI and the selected Mano visual identity. No runtime source, dependency, installer content or release artifact changes. Documentation/agent-guidance only; no Actions run was dispatched. PR #280 merged as `c60e22cd0b59d550c4c4763c7b125245a5a67543` into `develop/nextgen-v2`.
