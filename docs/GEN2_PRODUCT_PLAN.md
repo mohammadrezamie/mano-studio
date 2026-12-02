@@ -118,3 +118,6 @@ Academy UX follow-up: exact browser evidence for #258 showed a redundant static 
 
 
 Owner requested animated text color. Add finite graphite/steel/bronze title color cycles on Home and Academy and one short logo settling animation at startup. No infinite pulsing, rainbow gradients, simulated state coloration or animation of code/body text; retain static fallback, respect animation preference, reduced motion and forced colors. Browser regression checks motion name, two cycles, system reduced-motion and disabled preference. Actual contrast/visual and native acceptance pending. #264 stacked path filters currently only trigger Tests; full React/browser checks required after retarget/integration, not implied by Tests success.
+
+
+Live Basic Computer lesson: Chapter 5 now embeds a lesson-side trace view backed by the exact same Rust `trace_cpu` command used by the full Computer workspace. The lesson shows T-state RTL, PC/AR/IR/DR/AC/E/SC, memory reads/writes, single-step controls and an assessment for 16-bit overflow. Browser preview explicitly says desktop execution is required rather than faking CPU behavior. Installed smoke checks HALT, AC=0001, E=1, SUM[302]=0001 and a real next-clock action.

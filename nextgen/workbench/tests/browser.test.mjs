@@ -157,7 +157,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),6);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),7);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -176,6 +176,10 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.screenshot({path:"visual-evidence/half-adder-lesson.png"});
   await page.getByTestId("jump-academy-representation").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-representation");
+  await page.getByTestId("jump-academy-cpu").click();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-cpu");
+  assert.equal(await page.getByTestId("cpu-lesson-run").isDisabled(),true);
+  await page.getByTestId("cpu-lesson-preview-only").waitFor();
   await page.getByTestId("representation-lesson").waitFor();
   await page.screenshot({path:"visual-evidence/representation-live.png",animations:"disabled"});
   assert.equal(await page.getByTestId("repr-hex").textContent(),"80");

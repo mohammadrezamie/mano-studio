@@ -361,3 +361,21 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 @supports not (background-clip:text){.brandColorMotion{background:none;color:var(--motion-text-a);-webkit-text-fill-color:var(--motion-text-a)}}
 @media(prefers-reduced-motion:reduce){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}.brandColorMotion{background-image:none;-webkit-text-fill-color:var(--motion-text-a);color:var(--motion-text-a)}}
 @media(forced-colors:active){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}.brandColorMotion{background-image:none;-webkit-text-fill-color:CanvasText;color:CanvasText}}
+
+/* Real CPU trace lesson — the Rust microcomputer is the single source of truth. */
+.cpuCycleLesson{display:grid;gap:14px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface2)}
+.cpuCycleLesson header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cpuCycleLesson h2{margin:0}.cpuCycleLesson p{margin:0;color:var(--muted)}
+.cpuCycleSource{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);font:12px/1.65 var(--code-font);white-space:pre-wrap;overflow-wrap:anywhere}
+.cpuCycleControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cpuCycleClock{font:600 13px var(--code-font);padding:7px 10px;border-radius:9px;background:var(--accent-soft);color:var(--accent)}
+.cpuCycleRegisters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cpuCycleRegisters>div{display:grid;gap:3px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);min-width:0}
+.cpuCycleRegisters small{color:var(--muted);font:11px var(--code-font)}.cpuCycleRegisters strong{font:600 16px var(--code-font);overflow-wrap:anywhere}
+.cpuCycleMicro{display:grid;gap:7px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}
+.cpuCycleMicro code{font:600 14px/1.6 var(--code-font);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.cpuCycleEvents{display:flex;gap:8px;flex-wrap:wrap}.cpuCycleEvents span{padding:5px 8px;border-radius:8px;background:var(--accent-soft);font:11px var(--code-font);color:var(--accent)}
+.cpuCycleQuiz{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.cpuCycleChoices{display:flex;gap:8px;flex-wrap:wrap}.cpuCycleChoices button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.cpuCycleResult{padding:10px;border-radius:9px;background:var(--surface);color:var(--text)}
+@media(max-width:620px){.cpuCycleRegisters{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -1,5 +1,6 @@
 import {CaptureLesson} from "./CaptureLesson";
 import {RepresentationLesson} from "./RepresentationLesson";
+import {CpuCycleLesson} from "./CpuCycleLesson";
 import {HalfAdderLesson} from "./HalfAdderLesson";
 import {curriculum} from "./curriculum";
 import {LearningPractice} from "./LearningPractice";
@@ -16,8 +17,9 @@ export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"e
  ["academy-logic","02",fa?"منطق دیجیتال":"Digital logic",fa?"نیم‌جمع‌کننده و جدول درستی":"Half adder and truth table"],
  ["academy-capture","03",fa?"ترکیب مدار و ثبات":"Circuit and register",fa?"نمونه‌برداری با لبه ساعت":"Capture on a clock edge"],
  ["academy-representation","04",fa?"نمایش داده‌ها":"Data representation",fa?"بیت، مبنا و مکمل دو":"Bits, radices and signed words"],
- ["academy-practice","05",fa?"آزمون و تمرین":"Practice and assessment",fa?"مرور و ارزیابی":"Review and assess"],
- ["academy-chapters","06",fa?"فهرست فصل‌های مانو":"Mano chapter index",fa?"۱۳ فصل؛ وضعیت هر درس":"13 chapters with coverage status"],
+ ["academy-cpu","05",fa?"رد زنده کامپیوتر پایه":"Live Basic Computer trace",fa?"چرخه واکشی، اجرا و ثبات‌ها":"Fetch, execute and registers"],
+ ["academy-practice","06",fa?"آزمون و تمرین":"Practice and assessment",fa?"مرور و ارزیابی":"Review and assess"],
+ ["academy-chapters","07",fa?"فهرست فصل‌های مانو":"Mano chapter index",fa?"۱۳ فصل؛ وضعیت هر درس":"13 chapters with coverage status"],
  ] as const;
  return <section className="learnIndex" aria-label={fa?"مسیر یادگیری":"Learning path"}>
  <nav className="academyNav" aria-label={fa?"دسترسی سریع آموزش":"Academy quick navigation"} data-testid="academy-nav">{sections.map(([id,n,title,description])=><button key={id} data-testid={"jump-"+id} onClick={()=>jump(id)}><span className="academyNavNumber" dir="ltr">{n}</span><span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true" className="academyNavArrow">{fa?"←":"→"}</span></button>)}</nav>
@@ -25,6 +27,7 @@ export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"e
  <div id="academy-logic" className="academyAnchor" tabIndex={-1}><HalfAdderLesson lang={lang}/></div>
  <div id="academy-capture" className="academyAnchor" tabIndex={-1}><CaptureLesson lang={lang}/></div>
  <div id="academy-representation" className="academyAnchor" tabIndex={-1}><RepresentationLesson lang={lang}/></div>
+ <div id="academy-cpu" className="academyAnchor" tabIndex={-1}><CpuCycleLesson lang={lang} onOpenCpu={onCpu}/></div>
  <div id="academy-practice" className="academyAnchor" tabIndex={-1}><LearningPractice lang={lang}/></div>
  <h2 id="academy-chapters" className="academyAnchor" tabIndex={-1}>{fa?"مسیر یادگیری مانو":"Mano learning path"}</h2><p className="hint">{fa?"۱۳ درسنامه مقدماتی تألیفی مطابق موضوعات نسخه سوم؛ دوره کامل و تمام شبیه‌سازها هنوز تکمیل نشده‌اند.":"Thirteen original introductory lessons aligned with the third-edition chapter topics. Full courses and all simulations are not yet complete."}</p>
  <div className="learnChapters academyChapters">{curriculum.map(([en,faTitle,enBody,faBody,example,target],i)=><div key={i}><details data-testid={"chapter-"+(i+1)}><summary><span dir="ltr">{String(i+1).padStart(2,"0")}</span><strong>{fa?faTitle:en}</strong><small>{target==="planned"?(fa?"درس مقدماتی · شبیه‌ساز در برنامه":"Intro · simulator planned"):(fa?"درس مقدماتی":"Intro lesson")}</small></summary><p>{fa?faBody:enBody}</p><code dir="ltr">{example}</code>{target==="rtl"&&<button onClick={onRtl}>{fa?"آزمایش در مترجم":"Try translator"}</button>}{target==="cpu"&&<button onClick={onCpu}>{fa?"آزمایش در پردازنده":"Try Computer"}</button>}{target==="lab"&&(i===0?<button onClick={()=>jump("academy-logic")}>{fa?"آزمایش نیم‌جمع‌کننده":"Try half-adder"}</button>:<button onClick={()=>onExperiment("mux")}>{fa?"آزمایش مالتی‌پلکسر":"Try multiplexer"}</button>)}{i===2&&<button onClick={()=>jump("academy-representation")}>{fa?"آزمایش نمایش داده":"Try data representation"}</button>}</details></div>)}</div>

@@ -9,6 +9,10 @@ export type Values = Record<string,number|null>;
 type Invoke = <T>(cmd:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 export const native=typeof tauri?.core?.invoke==="function";
+export async function invokeNative<T>(command:string,args:unknown):Promise<T>{
+ if(!native||!tauri?.core?.invoke)throw new Error("The native desktop engine is unavailable in browser preview.");
+ return tauri.core.invoke<T>(command,args);
+}
 export type ExportFormat="asm"|"guided"|"rtl";
 export async function saveExportFile(content:string,fileName:string,format:ExportFormat):Promise<string|null>{
  if(!native)return null;

@@ -272,6 +272,20 @@ async function ready(){
    await wait(()=>{const button=document.querySelector('[data-testid="reverse-export"]');return !!button&&!button.disabled;});
    document.querySelector('[data-testid="reverse-export"]').click();
    await waitExport(initialExport.rtl_only?1:2);
+   document.querySelector('[data-testid="nav-learn"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="cpu-cycle-lesson"]'));
+   stage=34;
+   const cpuRun=document.querySelector('[data-testid="cpu-lesson-run"]');
+   if(!cpuRun||cpuRun.disabled)throw Error("Live CPU lesson did not enable the native trace");
+   cpuRun.click();
+   await wait(()=>document.querySelector('[data-testid="cpu-lesson-stop"]')?.textContent.includes("HALT"));
+   if(document.querySelector('[data-testid="cpu-lesson-final-ac"]')?.textContent!=="0001")throw Error("CPU lesson final AC mismatch");
+   if(document.querySelector('[data-testid="cpu-lesson-final-e"]')?.textContent!=="1")throw Error("CPU lesson carry E mismatch");
+   if(document.querySelector('[data-testid="cpu-lesson-sum"]')?.textContent!=="0001")throw Error("CPU lesson stored SUM mismatch");
+   stage=35;
+   const beforeClock=document.querySelector('[data-testid="cpu-lesson-clock"]')?.textContent;
+   document.querySelector('[data-testid="cpu-lesson-next"]').click();
+   if(document.querySelector('[data-testid="cpu-lesson-clock"]')?.textContent===beforeClock)throw Error("CPU lesson clock step did not advance");
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }
