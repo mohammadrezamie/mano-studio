@@ -27,6 +27,9 @@ async function ready(){
     }
    }
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   const initialExport=await invoke("export_count");
+   if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
+   const waitExport=async expected=>{for(let i=0;i<100;i++){const status=await invoke("export_count");if(status.failure){stage=status.failure;throw Error("Native export probe rejected output");}if(status.count===expected)return;await new Promise(r=>setTimeout(r,50));}stage=29;throw Error("Native export did not reach disk verification");};
    stage=11;
    document.querySelector('[data-testid="truth-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
@@ -47,6 +50,13 @@ async function ready(){
    // Convert while Monaco is mounted, before switching to the fallback.
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
+   if(!initialExport.rtl_first){
+    stage=19;
+    const asmExport=document.querySelector('[data-testid="rtl-export"]');
+    if(!asmExport||asmExport.disabled)throw Error("ASM native export unavailable");
+    asmExport.click();
+    await waitExport(1);
+   }
    // Exercise the actual installed file-input handler and Monaco model sync.
    // In-memory File fixture: this is not a native file-picker or disk export test.
    const picker=document.querySelector('[data-testid="rtl-panel"] input[type="file"]');
@@ -256,6 +266,17 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   stage=20;
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
+   await wait(()=>!!document.querySelector('[data-testid="reverse-export"]')&&!document.querySelector('[data-testid="reverse-export"]').disabled);
+   document.querySelector('[data-testid="reverse-export"]').click();
+   await waitExport(initialExport.rtl_first?1:2);
+   stage=30;
+   document.querySelector('[data-testid="nav-lab"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="project-export"]')&&!document.querySelector('[data-testid="project-export"]').disabled);
+   document.querySelector('[data-testid="project-export"]').click();
+   await waitExport(initialExport.rtl_first?2:3);
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }
