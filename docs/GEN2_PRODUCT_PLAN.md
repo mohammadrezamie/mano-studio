@@ -50,3 +50,6 @@ Native export diagnosis: both prior installed runs exited at broad stage 17 (466
 
 
 Installed disk evidence: Windows run 46724345263 exited 20, which establishes that the preceding actual ASM download passed exact disk-byte validation, but RTL export was unavailable or its request not observed. Separate reverse workspace visibility, retained exact output, enabled visible export and download event into exit stages 30/31/32/20. Fix race-prone optional-chain predicate (!undefined previously passed) and wait for committed UI state, without regenerating or weakening expected bytes. Actual RTL disk acceptance remains failed until fresh CI.
+
+
+Native export diagnostic follow-up: run 46737056413 again exited 20, after retained result and visible enabled reverse button checks. Suspect WebView automatic repeated-download handling, not yet proven. Add an independent installed RTL-first process (same full readiness suite and literal bytes, fixed smoke-only argument) ahead of the existing two-download gate. Preserve the existing failing gate: both executions must pass; no relaxed acceptance or production permissions. Fresh Windows CI required.

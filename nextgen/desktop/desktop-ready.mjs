@@ -256,11 +256,15 @@ async function ready(){
      if(status?.pending)stage=29;
      throw Error("Physical export did not complete");
    };
-   stage=19;
-   const asmButton=document.querySelector('[data-testid="rtl-export"]');
-   if(!asmButton||asmButton.disabled)throw Error("ASM export unavailable");
-   asmButton.click();
-   await waitDownload(1);
+   const initialDownload=await invoke("download_count");
+   if(initialDownload.count!==0||initialDownload.pending||initialDownload.failure)throw Error("Unexpected initial download state");
+   if(!initialDownload.rtl_only){
+     stage=19;
+     const asmButton=document.querySelector('[data-testid="rtl-export"]');
+     if(!asmButton||asmButton.disabled)throw Error("ASM export unavailable");
+     asmButton.click();
+     await waitDownload(1);
+   }
    stage=30;
    document.querySelector('[data-testid="direction-reverse"]').click();
    await wait(()=>{const panel=document.querySelector('[data-testid="reverse-panel"]');return !!panel&&!panel.hidden;});
@@ -274,7 +278,7 @@ async function ready(){
    // the previous download before submitting the second one.
    stage=20;
    document.querySelector('[data-testid="reverse-export"]').click();
-   await waitDownload(2);
+   await waitDownload(initialDownload.rtl_only?1:2);
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }

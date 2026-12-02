@@ -9,6 +9,12 @@ if ($install.ExitCode -ne 0) { throw "Setup failed: $($install.ExitCode)" }
 try {
     $exe = Join-Path $root 'mano-studio-gen2.exe'
     if (!(Test-Path $exe)) { throw "Installed executable missing" }
+    # First isolate RTL as the first actual download; then retain the original
+    # two-download acceptance gate. Never report success if either fails.
+    $rtlFirst = Start-Process -FilePath $exe -ArgumentList @('--smoke-test','--smoke-rtl-first') -PassThru
+    if (!$rtlFirst.WaitForExit(60000)) { Stop-Process -Id $rtlFirst.Id -Force; throw 'RTL-first readiness timeout' }
+    if ($rtlFirst.ExitCode -ne 0) { throw "RTL-first physical export failed: $($rtlFirst.ExitCode)" }
+    Write-Host 'RTL-first physical export passed exact disk-byte validation.'
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
     if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
     if ($process.ExitCode -ne 0) {

@@ -121,6 +121,7 @@ fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:
 }
 fn main() {
     let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
+    let rtl_only=enabled&&std::env::args().skip(1).any(|arg| arg=="--smoke-rtl-first");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
         .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, export_probe::download_count, cpu::trace_cpu])
@@ -129,7 +130,7 @@ fn main() {
                 .expect("main window configuration");
             let builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
             if enabled {
-                let probe = export_probe::Probe::new()?;
+                let probe = export_probe::Probe::new(rtl_only)?;
                 app.manage(probe.clone());
                 builder.on_download(move |_, event| probe.handle(event)).build()?;
             } else {
