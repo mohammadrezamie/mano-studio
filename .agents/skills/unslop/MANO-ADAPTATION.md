@@ -13,7 +13,7 @@ Read this file before applying any rule from the upstream Unslop references. Thi
 
 - Reuse existing code paths and the current architecture. Do not add a parallel parser, translator, state manager, compatibility layer, abstraction or dependency just to satisfy a style rule.
 - Do not remove validation, bounds checks, safe-path restrictions, error handling, fail-closed behavior, concurrency guards, rollback or migration protections merely because a rule calls them defensive. Trace callers and trust boundaries first.
-- Keep the standalone classroom `rtl_translator.py` independent and standard-library-only. The desktop application must reuse the canonical translation behavior rather than fork it.
+- Keep the root classroom `rtl_translator.py` as the self-contained, standard-library-only academic defense deliverable. The Gen 2 desktop product may use the owner-approved Rust/Tauri engine; do not force the GUI to invoke Python or duplicate translation rules. Keep the Python and Rust implementations aligned through independent cross-engine parity and regression tests.
 - Derive tests from the documented contract and independent expected results. Preserve golden, cross-engine, boundary, malformed-input, property and end-to-end coverage. Do not weaken, skip or delete a failing test to obtain a green run.
 - Follow the repository's existing test layout. Do not relocate tests solely to match an upstream preference. Mock only genuine external or nondeterministic boundaries; test pure translation and in-memory behavior directly.
 - Do not claim a behavior, test count, coverage level, security property or release state unless the exact code and evidence establish it.

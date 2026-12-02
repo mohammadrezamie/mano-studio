@@ -1,3 +1,7 @@
+## Gen 2 engine contract clarification — 2 December 2026
+
+Clarified the older conflicting Python-only wording: the root `rtl_translator.py` remains the instructor-facing, self-contained Python academic deliverable; Gen 2 product development may use the owner-approved Rust/Tauri engine. The UI must not fork translation semantics; Python/Rust behavior is guarded by independent parity and regression tests. Documentation/agent-guidance only; no runtime changes.
+
 ## 2 December 2026 integration checkpoint
 
 - PR #280 (pinned Unslop agent skill) is merged; PR #277 (deterministic NSIS circuit/ALU artwork) is merged as `30528464e0895085b09031dfa6b96f67e41f7e30`; duplicate PR #275 is closed.
