@@ -270,6 +270,42 @@ test("React workbench: real interaction, separate lesson, persisted language and
    assert.equal(await page.locator("[data-node]").count(),3);
    assert.equal(await page.locator('[data-probe="P"]').textContent(),"0");
   }
+  const legacyBytes=await readFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url));
+  await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano",mimeType:"application/json",buffer:legacyBytes});
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+  assert.equal(await page.locator("[data-node]").count(),10);
+  assert.equal(await page.locator(".wire").count(),12);
+  assert.equal(await page.locator('[data-node="A"]').getAttribute("transform"),"translate(26 35)");
+  assert.equal(await page.locator('[data-node="S"]').getAttribute("transform"),"translate(760 50)");
+  let previous=0;
+  for(let row=0;row<8;row++){
+   for(const [bit,id] of [[4,"A"],[2,"B"],[1,"Cin"]]){
+    if((row^previous)&bit)await page.locator('[data-node="'+id+'"]').press("Enter");
+   }
+   const total=Number(Boolean(row&4))+Number(Boolean(row&2))+Number(Boolean(row&1));
+   await page.waitForFunction(([s,c])=>document.querySelector('[data-probe="S"]')?.textContent===String(s)&&document.querySelector('[data-probe="Cout"]')?.textContent===String(c),[total%2,Math.floor(total/2)]);
+   previous=row;
+  }
+  const legacy=JSON.parse(legacyBytes.toString("utf8"));
+  const wide=structuredClone(legacy);
+  wide.payload.gates[0].inputs.push("Cin");
+  const outside=structuredClone(legacy);
+  outside.payload.positions[0][1]=2000;
+  for(const payload of [
+   JSON.stringify({...legacy,kind:"cpu-run",payload:{steps:[]}}),
+   JSON.stringify(wide),
+   JSON.stringify(outside),
+   legacyBytes.toString("utf8").replace('"version": 1','"version": 9, "version": 1'),
+  ]){
+   await pickerProject.setInputFiles({name:"unsupported-qt.mano",mimeType:"application/json",buffer:Buffer.from(payload)});
+   await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+   assert.equal(await page.locator("[data-node]").count(),10);
+   assert.equal(await page.locator(".wire").count(),12);
+   assert.equal(await page.locator('[data-probe="S"]').textContent(),"1");
+   assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"1");
+  }
+  await importFixture(project);
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   await page.getByRole("button",{name:"Add component INPUT"}).click();
   const ids=await page.locator("[data-node]").evaluateAll(ns=>ns.map(n=>n.dataset.node));
   assert.equal(new Set(ids).size,4);
