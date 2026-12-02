@@ -79,6 +79,19 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
   await page.screenshot({path:"visual-evidence/refined-rtl-fa.png"});
+  const rtlLayout=await page.locator('[data-testid="rtl-panel"] .rtlEditors').evaluate(el=>{
+   const [input,output]=[...el.children].map(node=>node.getBoundingClientRect());
+   const toolbar=el.closest('[data-testid="rtl-panel"]').querySelector(".rtlActions");
+   const convert=toolbar.querySelector('[data-testid="rtl-convert"]').getBoundingClientRect();
+   const bounds=toolbar.getBoundingClientRect();
+   return {
+    inputOnRight:input.left>output.left,
+    convertOnRight:convert.left>bounds.left+bounds.width/2,
+    codeStaysLtr:getComputedStyle(el.querySelector(".monacoHost")).direction==="ltr"&&getComputedStyle(el.querySelector('[data-testid="rtl-output"]')).direction==="ltr"
+   };
+  });
+  assert.deepEqual(rtlLayout,{inputOnRight:true,convertOnRight:true,codeStaysLtr:true},"Persian RTL layout must not reverse technical code");
+
   await page.getByTestId("nav-cpu").click();
   await page.getByTestId("cpu-panel").waitFor();
   await page.screenshot({path:"visual-evidence/refined-cpu-fa.png"});
