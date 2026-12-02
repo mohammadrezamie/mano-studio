@@ -2224,6 +2224,36 @@ def translate(text: str) -> TranslationResult:
 # رابط مستقل خط فرمان؛ بدون وابستگی به رابط گرافیکی یا شبیه‌ساز
 # ---------------------------------------------------------------------------
 
+def _write_assembly_file(path, assembly: str) -> None:
+    """ابتدا کل خروجی را در کنار مقصد بنویس تا خطای نوشتن فایل قبلی را ناقص نکند."""
+    import os
+    from pathlib import Path
+    from stat import S_IMODE
+    from tempfile import NamedTemporaryFile
+
+    if path.exists() and not path.is_file():
+        raise ValueError("Assembly output must be a regular file")
+
+    temporary = None
+    try:
+        # فایل موقت در همان پوشه می‌ماند تا جابه‌جایی نیاز به کپی روی دیسک دیگری نداشته باشد.
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent,
+            prefix=".mano-asm-", suffix=".tmp", delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            stream.write(assembly + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        if os.name == "posix" and path.exists():
+            temporary.chmod(S_IMODE(path.stat().st_mode) & 0o777)
+        os.replace(temporary, path)
+        temporary = None
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main() -> int:
     """
     رابط خط فرمان فایل مستقل است. فایل RTL را می‌خواند، تابع عمومی تبدیل را اجرا می‌کند،
@@ -2239,9 +2269,10 @@ def main() -> int:
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
+        destination = args.output.resolve()
         if (
-            args.input.resolve() == args.output.resolve()
-            or (args.output.exists() and args.input.samefile(args.output))
+            args.input.resolve() == destination
+            or (destination.exists() and args.input.samefile(destination))
         ):
             raise ValueError("Input and output must be different files")
         result = translate(args.input.read_text(encoding="utf-8-sig"))
@@ -2256,7 +2287,7 @@ def main() -> int:
         if not result.instructions or not result.assembly.strip():
             raise ValueError("MICROOP_NO_INSTRUCTION: No Assembly instructions to export")
         # فقط پس از موفقیت کامل، متن اسمبلی در فایل مقصد نوشته می‌شود.
-        args.output.write_text(result.assembly + "\n", encoding="utf-8")
+        _write_assembly_file(destination, result.assembly)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1

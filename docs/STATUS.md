@@ -1,3 +1,11 @@
+## Standalone RTL-to-Assembly CLI export checkpoint
+
+- Successful exports now stage and sync the Assembly text before replacing the destination. A storage failure during staging or replacement does not truncate a previous export or publish a partial new file.
+- Linux local verification: 438 passed, 2 skipped across the isolated CLI, literal classroom acceptance, RTL engine audit and decoder-qualified microoperation suites. The real CLI covered Unicode paths and exact bytes; injected storage errors covered existing and absent destinations.
+- Next: include this change in the Windows regression lane when reviewed. This does not change Gen 2 native Save As or updater readiness, and it does not publish an installer.
+
+---
+
 ## Latest continuation checkpoint — 2 December 2026, 23:07 +0330
 
 ### Active P0 — Native Save As

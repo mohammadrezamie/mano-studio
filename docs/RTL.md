@@ -268,3 +268,5 @@ The standalone [rtl_translator.py](../rtl_translator.py) contains Persian techni
 ### Standalone CLI file safety
 
 The CLI refuses identical or hard-linked input/output paths. Blank or comment-only input is not an exportable program and must not overwrite an existing Assembly file. The public `translate()` API may still represent empty editor input without a diagnostic; the export boundary is stricter. The isolated CLI tests run the real textbook fixture as a UTF-8 BOM/CRLF file and verify that invalid input preserves prior output.
+
+Successful CLI exports are staged in a temporary file beside the destination, flushed, and atomically replaced. If staging or replacement fails, an older Assembly output stays intact; the CLI reports the error and removes the temporary file. An existing output symlink still writes to its resolved target. This protects CLI exports, not the separate desktop Save As workflow.
