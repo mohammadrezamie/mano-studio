@@ -1,4 +1,4 @@
-use mano_core::updates::{Candidate,Channel,Version,Reject,eligible};
+use mano_core::updates::{Candidate,Channel,Version,Reject,eligible,STABLE_FEED,BETA_FEED};
 fn version(v:&str)->Version{Version::parse(v).unwrap()}
 fn candidate()->Candidate<'static>{Candidate{version:"1.0.1",tag:"gen2-v1.0.1",draft:false,prerelease:false,generation:2,target:"windows-x86_64-nsis",url:"https://github.com/mohammadrezamie/mano-studio/releases/download/gen2-v1.0.1/ManoStudio-Gen2-Setup-v1.0.1-x64.exe",signature:"test fixture, NOT a valid cryptographic signature"}}
 #[test]
@@ -46,4 +46,16 @@ fn explicit_channel_switch_requires_backup_and_confirmation(){
  assert_eq!(plan_switch(version("1.0.0"),Channel::Stable,&candidate()),Err(Reject::Channel));
  assert_eq!(plan_switch(version("1.1.0-beta.10"),Channel::Stable,&Candidate{signature:"",..candidate()}),Err(Reject::MissingSignature));
  assert_eq!(plan_switch(version("1.1.0-beta.10"),Channel::Stable,&Candidate{generation:1,..candidate()}),Err(Reject::Generation));
+}
+
+
+#[test]
+fn stable_and_beta_feed_routes_are_separate_and_never_use_latest_aliases(){
+ assert_eq!(STABLE_FEED,"https://github.com/mohammadrezamie/mano-studio/releases/download/gen2-stable-feed/mano-gen2-stable.json");
+ assert_eq!(BETA_FEED,"https://github.com/mohammadrezamie/mano-studio/releases/download/gen2-beta-feed/mano-gen2-beta.json");
+ assert_ne!(STABLE_FEED,BETA_FEED);
+ assert!(!STABLE_FEED.contains("/latest/"));
+ assert!(!BETA_FEED.contains("/latest/"));
+ assert!(STABLE_FEED.starts_with("https://github.com/mohammadrezamie/mano-studio/"));
+ assert!(BETA_FEED.starts_with("https://github.com/mohammadrezamie/mano-studio/"));
 }
