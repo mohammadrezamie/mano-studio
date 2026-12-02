@@ -1,9 +1,10 @@
-## Latest checkpoint — 2 December 2026, 16:24 UTC
+## Latest checkpoint — 2 December 2026, 16:49 UTC
 
-- Guided ASM duplicate-annotation root cause was fixed in `843757a3b8918b494b3745b44ed5d3339b6f8ffa`.
-- Exact-head React/Playwright and guided helper tests passed ([46923305355](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305355)); full regression passed on Windows and Ubuntu ([46923305468](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305468)): 359 targeted RTL + 1,717 total tests per OS.
-- Final review found the smoke switched the circuit to a decoder but later expected the original half-adder `.mano` fixture. The smoke now restores and verifies the six-node half-adder before .mano export. This is a smoke-fixture isolation correction, not a production circuit serialization change.
-- Fresh Windows native Rust, NSIS, hash/lock and installed WebView smoke are pending on the follow-up head. Manual native-dialog acceptance remains open; no release promotion.
+- PR #283 exact tested code head `cb940baebce038506336cbcb47c8f5f568223f8a`: React/Playwright (4/4 Node tests), full Windows and Ubuntu regression (359 targeted RTL and 1,717 total tests per OS), and Windows NSIS + installed WebView smoke all passed.
+- The installed preview was built (289.73 MiB), SHA-256 verified as `F6ECF946A7B0A70ACA2FDDF351A3DC8C68A52687B97DE582E7CBA4926578178C`, installed, launched, exercised for repeated ASM/guided ASM/RTL/.mano exact-byte exports in both normal and RTL-first orders, and uninstalled.
+- npm and Cargo lockfiles remained unchanged. Preview artifact expires 5 December 2026, 16:49 UTC: [installer](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483/artifacts/15633381186). [Evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483/artifacts/15632084131).
+- PR #283 remains open and unmerged. Manual Windows 11 native Save dialog acceptance (Save/Cancel/overwrite/Persian paths/extensions/failure UX) is the remaining P0 gate; the CI smoke intentionally bypasses the interactive dialog.
+- No Stable or Beta release promotion. GitHub Actions Node 20 deprecation warnings are non-blocking maintenance to address separately.
 
 ## Current checkpoint — 2 December 2026, native Save As and product quality
 
