@@ -1,5 +1,7 @@
 ## Current checkpoint — 2 December 2026, native Update Center implementation
 
+- Exact Windows package CI exposed a pre-existing order defect: `tauri-build` validates the configured `notices/` resource during `cargo test`, but `stage-assets.mjs` (which generates `src-tauri/notices/`, the native icon and installer artwork) was scheduled after that test. Workflow `.github/workflows/gen2-desktop-spike.yml` now stages these resources immediately after the frontend build and before either Rust test suite. Re-run the exact-head Windows native tests and NSIS installed smoke; the prior failure is not counted as a Rust updater regression.
+
 - The download ceiling was raised from 250 MiB to 512 MiB after cross-checking the actual Gen 2 Windows installer footprint; this prevents rejecting the project's current ~290 MiB NSIS package while retaining a hard upper bound. The size-boundary unit test follows the constant.
 
 - The installed Windows smoke (`desktop-ready.mjs`) now also exercises native `update_center_status`, opens the actual Update Center in the installed WebView, and asserts that unsigned Preview shows the missing-key warning with Check disabled. Exact-head NSIS + WebView smoke must pass.
