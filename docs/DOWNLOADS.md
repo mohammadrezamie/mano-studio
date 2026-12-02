@@ -1,6 +1,6 @@
 # Verified downloads
 
-Updated 1 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
+Updated 2 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
 
 **Long-term distribution:** [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) will hold versioned Setup/Portable assets after all applicable release gates pass. No public binary release is currently approved. Actions review packages are retained for a limited period; do not imply anonymous or permanent availability.
 
@@ -31,5 +31,21 @@ If an artifact is no longer available, use the exact tested source archives: [St
 | Beta Portable | `f2007ad64541671a901c12c4e16533d54815549e4635f1c0928229006660ada0` |
 
 Outer digests are from GitHub artifact metadata; inner executable and archive hashes are provided inside the candidate. Both packages passed hosted Windows packaging, installation, execution and uninstall, and include the Persian-commented root converter blob `4385d91461f80ba2d283545a45d45291d6b2f5b3`. Stable #185 and Beta #186 merged after successful exact PR-head runs. Both include corrected faculty rank and student team, guarded conversion failures and full textbook file GUI tests. These are the successful exact merged-source packages; previous PR-source packages remain historical. Retention is now 90 days, not permanent. [Release blocker #149](https://github.com/mohammadrezamie/mano-studio/issues/149).
+
+## Generation 2 engineering previews
+
+These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/6c1b7b292ed9c609a231dc943cc4ec7892e62db0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
+
+| Preview | Exact source | Windows Setup ZIP | Artifact expiry (UTC) | Verification |
+|---|---|---|---|---|
+| Integrated Gen 2 0.2.0 | [6c1b7b2](https://github.com/mohammadrezamie/mano-studio/commit/6c1b7b292ed9c609a231dc943cc4ec7892e62db0) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/6c1b7b292ed9c609a231dc943cc4ec7892e62db0.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535532/artifacts/15647258661) | 5 December 2026, 20:18:57 | [Windows NSIS, installed WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535532) · [Rust core, Windows and Ubuntu](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535581) |
+| Earlier Gen 2 0.2.0 (retained for review) | [d99c70f](https://github.com/mohammadrezamie/mano-studio/commit/d99c70f01cfa535657d6e209caeac7082aaa363d) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/d99c70f01cfa535657d6e209caeac7082aaa363d.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897/artifacts/15489867311) | 1 March 2027, 12:42:43 | [Hosted Windows package and smoke](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897); the functionality differs from the integrated preview |
+
+| Outer artifact ZIP | SHA-256 |
+|---|---|
+| Integrated Gen 2 Setup | `7ba1c6f11af0da16b90c4e67642252995b66e45b685e9a66f2f07aa725fc7983` |
+| Earlier Gen 2 Setup | `716549768d61733c7209cc2f285c2abf6c1550c5cd4f222af9115661a961f5f0` |
+
+The integrated preview is from the Gen 2 development branch, not from a review PR head. Do not expect native Save As, signed in-app installation, or full Qt project migration in this package. Physical dialog, accessibility and upgrade acceptance, provenance, dependency and licensing review, and independently verified release downloads remain separate gates. The [release policy](RELEASE_POLICY.md) and [quality transition issue](https://github.com/mohammadrezamie/mano-studio/issues/246) track those gates.
 
 Maintain this ledger and README together after verifying exact source, successful jobs, artifact existence/expiry and hashes. Do not substitute pending builds. Earlier handoff records are historical.
