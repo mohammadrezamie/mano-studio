@@ -1,3 +1,16 @@
+## Latest continuation checkpoint — 2 December 2026 (14:48 UTC)
+
+### Native Save As — PR #283
+
+- Feature branch: `fix/gen2-native-save-atomic`; current feature commit before base reconciliation: `a28ee4c3a29d442f3cb521e156bc050f1e90ac54`.
+- The previous exact head `c2a24c22a21a059d8936a3e3683a56a184cdd35a` passed React [46902482493](https://github.com/mohammadrezamie/mano-studio/actions/runs/46902482493) and full Windows/Ubuntu regression [46902482524](https://github.com/mohammadrezamie/mano-studio/actions/runs/46902482524): 359 targeted RTL tests and 1,717 total tests per OS.
+- Its Windows x64 NSIS package built at 289.73 MiB and lock/hash verification passed, but installed smoke exposed a harness defect: it expected a browser Blob for guided ASM while the installed desktop correctly uses native Save As IPC.
+- Commit `a28ee4c3a29d442f3cb521e156bc050f1e90ac54` corrects the smoke to exercise guided ASM through the same bounded native IPC and atomic writer, checking a literal annotated fixture and disk readback independently of the regular ASM/RTL/.mano sequence.
+- The feature branch has now been reconciled with current `develop/nextgen-v2` head `1c0c6511729bf1400adec0fbf0230dd9a9a16732`, retaining both histories. This carries forward the merged motion/reduced-motion UI, 3-day setup and 14-day evidence artifact retention, and current owner contract. Exact-head CI for the integrated tree is required; earlier green results do not qualify it.
+- Manual Windows 11 acceptance remains required for Save, Cancel, overwrite confirmation/decline, Persian paths, extension handling and write-failure behavior. No public Stable/Beta release or default-channel promotion is qualified by this PR.
+
+---
+
 ## Current checkpoint — 2 December 2026, native Save As and product quality
 
 ### Verified merges
@@ -334,3 +347,26 @@ The Mano RTL-to-Assembly engine repair is integrated on all three tracks. Main P
 - The reproducible full-ISA fixture is `examples/textbook_decoder_qualified.rtl`, with expected output in `examples/textbook_decoder_qualified.asm`.
 
 Next work: perform independent physical-machine acceptance and release-safety review (signing, native dependency redistribution and notices) before creating public Stable/Beta GitHub Releases. The current CI artifacts are Windows x64 development candidates, not public releases. Do not claim 32-bit Windows or macOS/Linux installer support.
+
+
+## Gen 2 native Save As — Windows packaging checkpoint (2026-12-02)
+
+PR #283 head after the first native-save CI correction: `121955e0a6f95a285f3a1d274500fac0ada2cfff` (the package run below used its parent `5fd21ae529b2666d05cd8a0821f81c9b4e5d7e09`). Exact-head React workbench passed (run 46890873060), and full repository regression passed on Ubuntu and Windows (run 46890872920). The Windows x64 NSIS preview built successfully at 289.72 MiB; frontend and Cargo lockfiles remained unchanged. The installer SHA-256 recorded in evidence is `0D43FAEA6783BCC3214EFFB457C3A794FF3EE3AEC83532AB6E9D98F692D3751F`.
+
+The installed WebView smoke then failed at its first ASM export readiness check (exit 19). The smoke had waited for the output text but immediately inspected the export button's enabled state. Follow-up commit `121955e0a6f95a285f3a1d274500fac0ada2cfff` now waits for the button to exist and become enabled before clicking it, with a distinct timeout stage. Fresh exact-head React, full regression and Windows packaging workflows are running (runs 46893837663, 46893837730 and 46893837646 respectively). This is a test-race hypothesis under verification, not yet a confirmed root cause.
+
+The failed-run artifact contains packaging evidence only; the installer upload step was skipped after the smoke failure. The installer is therefore not a downloadable verified build. Manual Windows 11 Save/Cancel/overwrite/Persian-path/write-failure acceptance remains mandatory. PR #283 is still open; do not merge or promote until the new exact-head workflows pass and the branch is reconciled with current `develop/nextgen-v2`.
+
+
+## Native Save As verification checkpoint — 2026-12-02
+
+PR #283 current code head: `f0d7825fd46b65406d7a01c941be931a60d98633`. The production atomic writer now reopens the selected destination after replacement and compares the saved bytes against the exact UTF-8 payload before returning success. The installed smoke uses the same writer and also reads each private probe file back for byte-for-byte comparison.
+
+Fresh exact-head repository regression run [46895739044](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739044) passed on Windows and Ubuntu: 359 targeted RTL tests and 1,717 full-suite tests on each OS. Desktop preview artifacts were uploaded for both operating systems. React/Playwright run [46895739201](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739201) and Windows NSIS/install/WebView smoke run [46895739111](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739111) are still running; no current-head installer has been qualified. Manual interactive Save/Cancel/overwrite/Unicode-path/write-failure acceptance remains outstanding.
+
+
+## Persian RTL visual correction — 2026-12-02
+
+Reviewed actual browser captures from run [46895739201](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739201), artifact 15612690593. The Graphite workbench, home, circuit canvas and light/dark surfaces were coherent at 1366×900. The Persian RTL screenshot exposed that the source and output panes remained in LTR column order and the Translate action appeared at the left. Updated the shared RTL editor grid and action row while preserving LTR direction inside Monaco and Assembly text. A screenshot from run [46896931150](https://github.com/mohammadrezamie/mano-studio/actions/runs/46896931150), artifact 15610679934, confirms the corrected visual order. Its first browser run failed because the new test locator matched both forward and reverse editors; scoped the assertion to the forward panel in code head `c123a63e7d9bab5cfdd7ef7d341ee748f1f9a210`.
+
+At that code head, `npm run build` passed. Full regression passed on Windows and Ubuntu: 359 targeted RTL tests and 1,717 total tests per OS. Both preview artifact uploads completed. Exact-head React/Playwright run [46897180361](https://github.com/mohammadrezamie/mano-studio/actions/runs/46897180361) and Windows NSIS/install/WebView smoke [46897180452](https://github.com/mohammadrezamie/mano-studio/actions/runs/46897180452) are still running. No installed candidate is qualified. Browser screenshots are not native Windows visual acceptance.
