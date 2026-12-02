@@ -262,3 +262,12 @@ The Mano RTL-to-Assembly engine repair is integrated on all three tracks. Main P
 - The reproducible full-ISA fixture is `examples/textbook_decoder_qualified.rtl`, with expected output in `examples/textbook_decoder_qualified.asm`.
 
 Next work: perform independent physical-machine acceptance and release-safety review (signing, native dependency redistribution and notices) before creating public Stable/Beta GitHub Releases. The current CI artifacts are Windows x64 development candidates, not public releases. Do not claim 32-bit Windows or macOS/Linux installer support.
+
+
+## Gen 2 native Save As — Windows packaging checkpoint (2026-12-02)
+
+PR #283 head after the first native-save CI correction: `121955e0a6f95a285f3a1d274500fac0ada2cfff` (the package run below used its parent `5fd21ae529b2666d05cd8a0821f81c9b4e5d7e09`). Exact-head React workbench passed (run 46890873060), and full repository regression passed on Ubuntu and Windows (run 46890872920). The Windows x64 NSIS preview built successfully at 289.72 MiB; frontend and Cargo lockfiles remained unchanged. The installer SHA-256 recorded in evidence is `0D43FAEA6783BCC3214EFFB457C3A794FF3EE3AEC83532AB6E9D98F692D3751F`.
+
+The installed WebView smoke then failed at its first ASM export readiness check (exit 19). The smoke had waited for the output text but immediately inspected the export button's enabled state. Follow-up commit `121955e0a6f95a285f3a1d274500fac0ada2cfff` now waits for the button to exist and become enabled before clicking it, with a distinct timeout stage. Fresh exact-head React, full regression and Windows packaging workflows are running (runs 46893837663, 46893837730 and 46893837646 respectively). This is a test-race hypothesis under verification, not yet a confirmed root cause.
+
+The failed-run artifact contains packaging evidence only; the installer upload step was skipped after the smoke failure. The installer is therefore not a downloadable verified build. Manual Windows 11 Save/Cancel/overwrite/Persian-path/write-failure acceptance remains mandatory. PR #283 is still open; do not merge or promote until the new exact-head workflows pass and the branch is reconciled with current `develop/nextgen-v2`.
