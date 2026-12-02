@@ -68,10 +68,10 @@ jobs:
           name: gen2-desktop-packaging-evidence
           path: nextgen/desktop/evidence/
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: gen2-0.2.0-windows-x64-setup-experiment
           path: nextgen/desktop/src-tauri/target/release/bundle/nsis/*setup.exe
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 3
