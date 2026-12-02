@@ -136,7 +136,9 @@ async fn save_export_file(app:tauri::AppHandle,content:String,file_name:String,f
     }
     let Some(selected)=app.dialog().file().set_title(title).set_file_name(safe_name).add_filter(filter,&[extension]).blocking_save_file() else{return Ok(None);};
     let mut path=selected.into_path().map_err(|e|format!("Invalid save path: {e}"))?;
-    if !path.extension().and_then(|v|v.to_str()).is_some_and(|v|v.eq_ignore_ascii_case(extension)){path.set_extension(extension);}
+    if !path.extension().and_then(|v|v.to_str()).is_some_and(|v|v.eq_ignore_ascii_case(extension)){
+        return Err(format!("Please choose a filename ending in .{extension}; no file was written"));
+    }
     std::fs::write(&path,content.as_bytes()).map_err(|e|format!("Unable to write export: {e}"))?;
     Ok(Some(path.to_string_lossy().into_owned()))
 }
