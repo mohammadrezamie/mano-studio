@@ -298,7 +298,8 @@ async function ready(){
     &&document.querySelector('[data-node="CARRY"]')
     &&!document.querySelector('[data-node="Y3"]')
     &&document.querySelector('[data-probe="SUM"]')?.textContent==="0"
-    &&document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
+    &&document.querySelector('[data-probe="CARRY"]')?.textContent==="0"
+    &&document.querySelectorAll(".wire").length===6);
    document.querySelector('[data-testid="project-export"]').click();
    await waitExport(initialExport.rtl_first?3:5);
    await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
