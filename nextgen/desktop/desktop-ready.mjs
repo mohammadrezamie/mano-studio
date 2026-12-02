@@ -56,6 +56,9 @@ async function ready(){
     if(!asmExport||asmExport.disabled)throw Error("ASM native export unavailable");
     asmExport.click();
     await waitExport(1);
+    await wait(()=>!document.querySelector('[data-testid="rtl-export"]').disabled);
+    document.querySelector('[data-testid="rtl-export"]').click();
+    await waitExport(2);
    }
    // Exercise the actual installed file-input handler and Monaco model sync.
    // In-memory File fixture: this is not a native file-picker or disk export test.
@@ -271,12 +274,18 @@ async function ready(){
    await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
    await wait(()=>!!document.querySelector('[data-testid="reverse-export"]')&&!document.querySelector('[data-testid="reverse-export"]').disabled);
    document.querySelector('[data-testid="reverse-export"]').click();
-   await waitExport(initialExport.rtl_first?1:2);
+   await waitExport(initialExport.rtl_first?1:3);
+   await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
+   document.querySelector('[data-testid="reverse-export"]').click();
+   await waitExport(initialExport.rtl_first?2:4);
    stage=30;
    document.querySelector('[data-testid="nav-lab"]').click();
    await wait(()=>!!document.querySelector('[data-testid="project-export"]')&&!document.querySelector('[data-testid="project-export"]').disabled);
    document.querySelector('[data-testid="project-export"]').click();
-   await waitExport(initialExport.rtl_first?2:3);
+   await waitExport(initialExport.rtl_first?3:5);
+   await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
+   document.querySelector('[data-testid="project-export"]').click();
+   await waitExport(initialExport.rtl_first?4:6);
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }
