@@ -17,7 +17,9 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
         Ok(lines)=>return Ok(GuidedTranslation{lines,guidance:None}),
         Err(e)=>e,
     };
-    if source.len()>1_048_576{return Err(original);}
+    // Metadata declares a machine word. Never bypass a failed verification
+    // by treating its body as an unrelated guided assignment.
+    if source.len()>1_048_576||super::reverse::has_address_metadata(source){return Err(original);}
     let mut row=None;
     for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
         let text=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");

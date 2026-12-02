@@ -197,10 +197,22 @@ pub(super) fn translate_timed_plain(source:&str)->Result<Vec<TimedInstruction>,D
         if let Some(last)=block.last_mut(){
             // A completed reset ends the instruction even if the next
             // instruction uses the same decoder and timing (e.g. CLA, INC).
-            if reset(last){
-                instructions.push(recognize(&block)?);block.clear();
-            }else if last.time==time&&last.control==control{
+            // A reset may be written first on a split physical timing line.
+            // Only continue a reset-bearing block when it is not already a
+            // complete instruction and the following line has the same label.
+            // A completed instruction still starts a fresh block, including
+            // consecutive register operations at T3.
+            let same=last.time==time&&last.control==control;
+            let ended=reset(last);
+            if same&&!ended{
                 last.transfers.extend(current);continue;
+            }
+            if ended{
+                match recognize(&block){
+                    Ok(item)=>{instructions.push(item);block.clear();}
+                    Err(_) if same=>{block.last_mut().expect("nonempty block").transfers.extend(current);continue;}
+                    Err(d)=>return Err(d),
+                }
             }else if time<=last.time{
                 return Err(error(line,"RTL_TIMING_ORDER","Timing must advance within an instruction; split same-time transfers must share the qualifier"));
             }
@@ -267,6 +279,7 @@ pub fn translate_untimed_with_symbols(source:&str,program:&crate::assembly::Prog
 }
 fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    super::reverse::reject_address_metadata(source)?;
     let rows=collect_untimed(source)?;
     if rows.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No untimed instructions provided"));}
     let rules=compiled_rules();
@@ -345,7 +358,7 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
             let first=chars.next();
             let second=chars.find(|c|!c.is_whitespace());
             matches!(first,Some('T'|'D'))&&second.is_some_and(|c|c.is_ascii_digit()||matches!(c,'₀'|'₁'|'₂'|'₃'|'₄'|'₅'|'₆'|'₇'|'₈'|'₉'))
-                &&!head.contains('←')&&!head.contains('⟵')&&!head.contains('<')&&!head.contains('=')
+                &&!head.contains(['←','⟵','⇐','⟸','≔','<','='])
         }else{false}
     });
     if labelled||super::reverse::has_address_metadata(source){

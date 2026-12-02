@@ -43,9 +43,12 @@ fn rejects_partial_invalid_and_mixed_timing_without_output(){
         "AC ← 0\nDR ← AC\nS ← 0","T4: DR ← M[AR]\nAC ← DR, SC ← 0",
         "D9T4: M[AR] ← AC, SC ← 0","T99: AC ← 0, SC ← 0",
         "D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR, SC ← 0",
-        "T3: SC ← 0\nT3: AC ← 0",
+        "T3: SC ← 0\nT4: AC ← 0", "T3: SC ← 0",
         "IF I = 1 THEN AR ← M[AR]\nAC ← 0"
     ]{assert!(translate_auto(source).is_err(),"unexpected acceptance: {source}");}
+    // Same qualified clock denotes simultaneous transfers, regardless of textual order.
+    assert_eq!(asm("T3: SC ← 0\nT3: AC ← 0"),"CLA");
+    assert_eq!(asm("T3: SC ← 0\nT3: AC ← 0\nT3: E ← 0, SC ← 0"),"CLA\nCLE");
     assert_eq!(translate_untimed("AC ← 0\nDR ← AC").unwrap_err().line,2);
     assert!(translate_timed("D2T4: DR ← M[AR]\nD2T5: AC ← DR").is_err());
 }
