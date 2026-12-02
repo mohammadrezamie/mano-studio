@@ -1,5 +1,7 @@
 ## Current checkpoint — 2 December 2026, native Update Center implementation
 
+- The installed Windows smoke (`desktop-ready.mjs`) now also exercises native `update_center_status`, opens the actual Update Center in the installed WebView, and asserts that unsigned Preview shows the missing-key warning with Check disabled. Exact-head NSIS + WebView smoke must pass.
+
 - A follow-up hardening commit (`2fb30d54f457c83351e368b72288dabc370aa2ee`) binds the manifest's explicit `version` field to the Tauri-selected version and restricts the updater's own manifest-fetch client to HTTPS plus the same GitHub release-host redirect allowlist (maximum five redirects). A new unit test covers missing/mismatched manifest versions.
 
 - PR #286 was merged into `develop/nextgen-v2` at `6c1b7b292ed9c609a231dc943cc4ec7892e62db0`. It isolates Stable and Beta feed URLs and passed all six checks, including Windows NSIS packaging.
