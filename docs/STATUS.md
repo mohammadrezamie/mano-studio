@@ -6,7 +6,7 @@
 - PR #283 remains open and unmerged. Manual Windows 11 native Save dialog acceptance (Save/Cancel/overwrite/Persian paths/extensions/failure UX) is the remaining P0 gate; the CI smoke intentionally bypasses the interactive dialog.
 - No Stable or Beta release promotion. GitHub Actions Node 20 deprecation warnings are non-blocking maintenance to address separately.
 
-## Current checkpoint — 2 December 2026, native Save As and product quality
+## Product and release context — 2 December 2026
 
 ### Verified merges
 
@@ -16,11 +16,11 @@
 ### Active P0 — native Save As
 
 - PR #283: https://github.com/mohammadrezamie/mano-studio/pull/283
-- Current exact head: 2a60be8ee8e4824f94af83421582d004faf25079.
+- Latest verified application-code head: `cb940baebce038506336cbcb47c8f5f568223f8a`; subsequent branch commits are documentation-only. Current PR branch tip: `e7363f8fa2da1836a490a562690923ba5a288869`.
 - Adds native Windows Save As for .asm, .rtl and .mano; the WebView supplies bounded content, suggested filename and a closed format enum, never an arbitrary path.
 - Atomic writer stages a sibling temp file, writes/flushes/syncs, then uses Windows ReplaceFileW for an existing file or MoveFileExW without replace-existing for a new file.
 - Exact-byte smoke now repeats each export twice in one process in normal order, and repeats RTL-first in a fresh process. Probe reads each file back and compares all bytes. Rust unit tests cover Unicode names, extension validation, reserved names, exact UTF-8, atomic replacement and non-file destinations.
-- Three fresh workflows for the current head are running: React workbench, full tests and Windows packaging/installed smoke. Do not treat older runs on earlier heads as final evidence.
+- Exact-head React/Playwright, full Windows/Ubuntu regression and Windows NSIS/install/WebView smoke all passed: [46926359430](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359430), [46926359485](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359485), [46926359483](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483).
 - Manual Windows 11 acceptance remains required: Save, Cancel, overwrite confirm/deny, Persian path, extension mismatch and write/disk failure. The smoke probe deliberately bypasses the interactive dialog.
 - PR #266 is not safe to merge as the Save As implementation because its direct destination write can truncate an existing file before the replacement is complete. Its academy/motion changes should be reconciled separately.
 - PR #274 verifies the browser download/Blob fallback; it is not native Save As.
