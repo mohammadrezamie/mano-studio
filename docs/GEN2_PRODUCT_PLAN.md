@@ -121,3 +121,5 @@ Owner requested animated text color. Add finite graphite/steel/bronze title colo
 
 
 Installer finish-page slice (follow-up to branded NSIS header/sidebar and icon): use the supported NSIS_HOOK_PREFINISHPAGE to customize the final page title, short product explanation, Run checkbox and desktop-shortcut checkbox text. Keep Tauri's install, update, registry, shortcut, uninstall and silent behavior untouched. This is a branded finish page, not a claim that the entire NSIS wizard is custom. Verify interactive install manually at 100/125/150/200% DPI and confirm silent install remains unaffected.
+
+Native save smoke now verifies the suggested filename as well as export kind and exact on-disk bytes. Smoke fixtures reject any basename/extension drift; production path still comes only from the parented native Save dialog.

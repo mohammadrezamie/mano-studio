@@ -19,7 +19,7 @@ impl Probe{
   fs::create_dir(&dir)?;
   Ok(Self(Arc::new(Inner{dir,rtl_only,progress:Mutex::new(Progress::default())})))
  }
- pub fn save(&self,kind:&str,content:&str)->Result<String,String>{
+ pub fn save(&self,kind:&str,content:&str,file_name:&str)->Result<String,String>{
   let mut state=self.0.progress.lock().map_err(|_|"Export probe lock failed".to_string())?;
   if state.failure!=0{return Err(format!("Export probe already failed: {}",state.failure));}
   let (name,expected_kind,expected)=match (self.0.rtl_only,state.count){
@@ -29,6 +29,7 @@ impl Probe{
    _=>{state.failure=21;return Err("Unexpected native export order".into());}
   };
   if kind!=expected_kind{state.failure=21;return Err("Unexpected native export type".into());}
+  if file_name!=name{state.failure=23;return Err("Native export filename differs from the literal fixture".into());}
   if content.as_bytes()!=expected.as_bytes(){state.failure=28;return Err("Native export content differs from literal fixture".into());}
   let path=self.0.dir.join(name);
   if path.exists(){state.failure=24;return Err("Native export target already exists".into());}

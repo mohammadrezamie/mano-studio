@@ -132,7 +132,7 @@ async fn save_export_file(window:tauri::WebviewWindow,app:tauri::AppHandle,conte
     let safe_name=safe_export_name(&file_name,extension)?;
     if app.state::<StartupProbe>().enabled{
         let probe=app.try_state::<export_probe::Probe>().ok_or("Native export probe unavailable")?;
-        return probe.save(&format,&content).map(Some);
+        return probe.save(&format,&content,&safe_name).map(Some);
     }
     let Some(selected)=window.dialog().file().set_parent(&window).set_title(title).set_file_name(safe_name).add_filter(filter,&[extension]).blocking_save_file() else{return Ok(None);};
     let mut path=selected.into_path().map_err(|e|format!("Invalid save path: {e}"))?;

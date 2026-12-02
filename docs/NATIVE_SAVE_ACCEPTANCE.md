@@ -8,6 +8,7 @@ Run on a clean Windows 11 account with the packaged NSIS build. Record OS versio
 
 - [ ] Open RTL to Assembly, load a known-good source, translate, export program.asm to a user-selected folder.
 - [ ] Confirm the native Windows Save dialog is owned by Mano Studio, shows the suggested filename and Assembly filter.
+- [ ] Verify the actual saved filename is the expected sanitized basename plus the required extension.
 - [ ] Open the saved file in a plain text editor; compare exact UTF-8 bytes with the output including one final LF.
 - [ ] Switch to Assembly to RTL, translate, export program.rtl to the same folder without restarting the application.
 - [ ] Verify exact UTF-8 bytes, including RTL Unicode symbols, comments, blank lines and final LF.
