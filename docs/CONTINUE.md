@@ -1,13 +1,26 @@
-## Latest continuation checkpoint — 2 December 2026 (16:24 UTC)
+## Latest continuation checkpoint — 2 December 2026 (16:49 UTC)
 
 ### Native Save As — PR #283
 
-- Exact code head: `843757a3b8918b494b3745b44ed5d3339b6f8ffa`; new smoke-fixture isolation follow-up is being committed from this head.
-- React build, Playwright and all three guided-export tests passed: [46923305355](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305355), 4/4 Node tests.
-- Full regression passed on both OSes: [46923305468](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305468), each passed 359 targeted RTL tests and 1,717 total tests.
-- Previous installed Windows smoke at [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736) identified the duplicate guided-annotation identifier; fixed in `843757a3b8918b494b3745b44ed5d3339b6f8ffa`.
-- During final review of the next smoke stages, found the smoke changed the circuit to a decoder but later expected the original half-adder `.mano` fixture. The smoke now explicitly restores and verifies the half-adder before project export, preventing a second false fixture mismatch.
-- Fresh exact-head Windows packaging/installed smoke is required after this follow-up. No merge or release until it passes and manual Windows 11 Save/Cancel/overwrite/Unicode/failure acceptance is recorded.
+- Exact tested code head: `cb940baebce038506336cbcb47c8f5f568223f8a` on `fix/gen2-native-save-atomic`. PR #283 remains open and unmerged.
+- React build, Playwright and the guided-export helper suite passed on this exact head: [46926359430](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359430), 4/4 Node tests.
+- Full regression passed on both Windows and Ubuntu: [46926359485](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359485). Each OS passed 359 targeted RTL tests and 1,717 total repository tests.
+- Windows NSIS packaging, lock verification, package SHA-256, installed WebView smoke and uninstall all passed: [46926359483](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483).
+- Installed smoke verified repeated exact-byte ASM, guided ASM, RTL and `.mano` exports in the normal sequence, then RTL-first and `.mano` exports in a fresh process. The installer was successfully installed, launched and uninstalled.
+- Preview installer SHA-256: `F6ECF946A7B0A70ACA2FDDF351A3DC8C68A52687B97DE582E7CBA4926578178C`. Package size: 289.73 MiB. Both committed npm and Cargo lockfiles remained unchanged.
+- Temporary Windows x64 preview artifact: [download installer](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483/artifacts/15633381186) (expires 5 December 2026, 16:49 UTC). Evidence artifact: [packaging evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483/artifacts/15632084131).
+- Manual interactive Windows 11 Save As acceptance is still open. The installed smoke uses a bounded test-only export sink and does not click the real Save dialog. Verify Save/Cancel, overwrite confirm/deny, Persian paths, extension behavior, unwritable paths and failure handling before merge/release qualification.
+- Do not publish this experiment as Stable or Beta. It is an engineering preview, not a public release.
+- Non-blocking CI maintenance: GitHub Actions emitted Node 20 deprecation warnings for pinned `@v4` actions while the runner forced Node 24; schedule a separate workflow-action upgrade.
+
+### Next actions
+
+1. Perform the manual native-dialog acceptance on Windows 11 and record OS build, tested SHA, date and outcomes.
+2. Fix any dialog/UX defects and repeat the exact-head package smoke.
+3. Only after manual acceptance, review and merge PR #283; keep Stable/Beta publication separate.
+4. Resume the signed Stable/Beta Update Center and academy roadmap after Save As is closed.
+
+---
 
 ---
 
