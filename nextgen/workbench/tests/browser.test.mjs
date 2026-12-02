@@ -551,3 +551,25 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });
+
+
+test("Update Center is fail-closed in the browser preview and makes no remote request",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4174","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4174")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1100,height:800}});
+  const remoteRequests=[];page.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith("http://127.0.0.1:4174/"))remoteRequests.push(r.url());});
+  await page.goto("http://127.0.0.1:4174");
+  await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("button",{name:"Updates"}).click();
+  await page.getByRole("dialog",{name:"Update Center"}).waitFor();
+  await page.getByText("Update checks are available only in the installed desktop application.").waitFor();
+  assert.equal(await page.getByRole("button",{name:"Check for updates"}).isDisabled(),true);
+  await page.getByRole("button",{name:"Close Update Center"}).first().click();
+  assert.equal(await page.getByRole("dialog",{name:"Update Center"}).count(),0);
+  assert.deepEqual(remoteRequests,[]);
+ }finally{if(browser)await browser.close();server.kill();}
+});

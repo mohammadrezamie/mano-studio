@@ -14,6 +14,21 @@ async function ready(){
  let stage=10;
  try{
    if(!await invoke("smoke_enabled"))return;
+   // The installed preview must expose native updater status but fail closed
+   // before any network request while the owner-controlled public key is absent.
+   const updaterStatus=await invoke("update_center_status");
+   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.installed_channel!=="preview"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned preview with automatic checks disabled");
+   const updateTrigger=document.querySelector('button[aria-label="Updates"],button[aria-label="به‌روزرسانی‌ها"]');
+   if(!updateTrigger)throw Error("Update Center entry point is missing");
+   updateTrigger.click();
+   for(let i=0;i<100&&!document.querySelector('[role="dialog"]')?.textContent?.includes("Minisign public key")&&!document.querySelector('[role="dialog"]')?.textContent?.includes("کلید عمومی");i++)await new Promise(r=>setTimeout(r,50));
+   const updateDialog=[...document.querySelectorAll('[role="dialog"]')].find(dialog=>dialog.textContent.includes("Minisign public key")||dialog.textContent.includes("کلید عمومی"));
+   if(!updateDialog)throw Error("Installed Update Center did not show the missing-key fail-closed state");
+   const updateCheck=[...updateDialog.querySelectorAll("button")].find(button=>button.textContent.includes("Check for updates")||button.textContent.includes("بررسی به‌روزرسانی"));
+   if(!updateCheck||!updateCheck.disabled)throw Error("Update check must remain disabled without the owner-approved public key");
+   const updateClose=[...updateDialog.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Close Update Center"||button.getAttribute("aria-label")==="بستن مرکز به‌روزرسانی");
+   if(!updateClose)throw Error("Update Center close control is missing");
+   updateClose.click();
    // A non-zero independent literal case distinguishes a constant-zero response.
    const values=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:1},{id:"B",type:"INPUT",value:1},{id:"SUM",type:"XOR"},{id:"CARRY",type:"AND"}],wires:[{from:"A",to:"SUM",pin:0},{from:"B",to:"SUM",pin:1},{from:"A",to:"CARRY",pin:0},{from:"B",to:"CARRY",pin:1}]});
    if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");
