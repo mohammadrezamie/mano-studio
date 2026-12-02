@@ -1,0 +1,41 @@
+# Mano Studio — native Save As acceptance
+
+This checklist separates automated exact-byte verification from interactive Windows dialog acceptance. Passing the installed smoke does not by itself prove cancel, overwrite confirmation, Unicode path or failure UX.
+
+## Automated Windows x64 acceptance
+
+- The installed NSIS package launches with the smoke-only probe enabled.
+- RTL-to-Assembly export writes a literal ASM fixture and reads back exact UTF-8 bytes.
+- Assembly-to-RTL export writes a literal RTL fixture and reads back exact UTF-8 bytes.
+- Circuit project export writes a literal versioned .mano fixture and reads back exact UTF-8 bytes.
+- Normal order is ASM → RTL → .mano; a second fresh process exercises RTL → .mano.
+- The probe uses the same atomic writer as production but bypasses the interactive Save dialog.
+- The smoke probe is unavailable in normal production sessions and its temporary directory is removed on exit.
+- Unit tests cover Persian filenames, path sanitization, extension validation, reserved Windows names, exact UTF-8 writes, replacement of an existing file, cleanup of temporary files and rejection of non-file destinations.
+
+## Manual Windows 11 acceptance — required before release qualification
+
+Record OS version, app version, exact commit SHA, package SHA-256, tester and date.
+
+- [ ] Export ASM using the native Save dialog and verify the suggested name and .asm filter.
+- [ ] Export RTL using the native Save dialog and verify the .rtl filter.
+- [ ] Export a circuit project using the native Save dialog and verify the .mano filter.
+- [ ] Cancel each dialog; no file is created and the editor/project remains unchanged.
+- [ ] Save over an existing file; the Windows overwrite prompt appears.
+- [ ] Decline overwrite; original bytes remain unchanged.
+- [ ] Confirm overwrite; new bytes match the generated output exactly.
+- [ ] Use Persian/Unicode filenames and directories containing spaces.
+- [ ] Enter a filename without an extension; the correct extension is applied.
+- [ ] Enter a mismatched extension; the save is rejected with a useful message.
+- [ ] Test an unwritable directory and simulated disk/write failure; the existing file remains intact and output stays available.
+- [ ] Repeat ASM and RTL saves several times in one process, in both orders.
+- [ ] Confirm no network is required and no broad filesystem permission or arbitrary-path IPC is exposed.
+- [ ] Confirm browser preview continues to use its browser-download fallback.
+
+## Security and implementation contract
+
+The native dialog owns path selection and overwrite confirmation. The WebView supplies only bounded UTF-8 content, a suggested filename and a closed format identifier (asm, guided, rtl, mano); it never supplies a filesystem path. The native side sanitizes suggested names, enforces format-specific extensions and a one-MiB payload limit.
+
+Writes are staged in a unique temporary file in the destination directory, fully written, flushed and synced before replacement. Existing regular files are replaced through the platform's atomic replacement primitive; new files use a no-replace operation so a destination created concurrently is not silently overwritten. Any write or replacement failure leaves the prior destination untouched and cleans up the temporary file where possible.
+
+Native Save As is currently supported on Windows x64 only. Other platforms must be rejected explicitly until their native dialog and atomic replacement behavior are independently implemented and tested.
