@@ -1,3 +1,37 @@
+## Latest continuation checkpoint — 2 December 2026
+
+### Repository and release state
+
+- Public repository: `mohammadrezamie/mano-studio`; current license is MIT. Main head is `b7159cfca086284f4fdf107676a68dcb35fd43be` (merge #260, 1 December 2026 18:12:59 UTC). Gen 2 development head is `f543b80d66311ab8de259ba9eb0a8c333291a206` (2 December 2026 11:36:34 UTC).
+- Stable v1.0.0 and Beta v1.1.0-beta.1 remain GitHub **draft** releases. Neither is publicly published. Keep the four delivery lanes independent.
+- Standard GitHub-hosted runners on public repositories are free and unlimited. Larger runners are billed; account concurrency, artifact/cache storage, event-rate and per-job limits still apply. Do not split repositories merely to avoid the private-repository monthly minute quota. Keep satellite repositories only when they provide genuine test isolation or independent ownership. References: [billing](https://docs.github.com/en/actions/concepts/billing-and-usage), [standard runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [limits](https://docs.github.com/en/actions/reference/limits).
+- The repository is already public and MIT-licensed. Do not change visibility or license as an Actions workaround. Public source cannot be made non-copyable by encrypting the same source; any future licensing change requires contributor-rights and third-party-license review.
+
+### Agent quality skill
+
+- PR [#280](https://github.com/mohammadrezamie/mano-studio/pull/280) adds the complete MIT-licensed `nattergabriel/unslop` skill, pinned to `d3af98136e7d48dbaf0e14b69bd966f06c8f07c1`, under `.agents/skills/unslop/`.
+- It complements `.agents/skills/mano-quality`; `MANO-ADAPTATION.md` preserves Mano's technical terminology, RTL/Assembly contracts, security checks, offline behavior, bilingual UI and visual identity.
+- PR #280 changes only agent guidance and documentation. No tests or Actions were run or dispatched.
+
+### Active Gen 2 integration work
+
+- PR [#277](https://github.com/mohammadrezamie/mano-studio/pull/277), head `8590e4d42b93c6d77bedaf98319c2f783f5ef69e`: Tests run [46876712688](https://github.com/mohammadrezamie/mano-studio/actions/runs/46876712688) passed. Windows packaging [46876712526](https://github.com/mohammadrezamie/mano-studio/actions/runs/46876712526) was still in progress at the last status read. Inspect the exact generated installer artwork before merging.
+- PR [#276](https://github.com/mohammadrezamie/mano-studio/pull/276), head `d70fe8690ec7ba87d15ee22b79d638ef23a677b2`: Tests, React workbench and Windows packaging passed. Motion is limited to two heading-highlight cycles and one startup logo settle; reduced-motion and forced-colors behavior are covered.
+- PR [#275](https://github.com/mohammadrezamie/mano-studio/pull/275), head `dc382fd48a67631bea0c9474405cbfd137160d57`: Tests and Windows packaging passed for the refined NSIS artwork. Review the produced artifact and its visual fit.
+- PR [#274](https://github.com/mohammadrezamie/mano-studio/pull/274), head `354f03245c5307421ef2d2ac058c42531dffca10`: Tests and Windows packaging passed for exact ASM/RTL disk-byte smoke verification. Interactive Save As, cancel, overwrite and Unicode-path acceptance remain tracked separately in #273.
+- PR #268 is closed and superseded by #275. PR #266 remains the broader Gen 2 integration candidate; do not merge it as a substitute for exact-head checks on the smaller acceptance PRs.
+- PR #247 remains the independent Python/Rust RTL parity comparison. Do not switch the default engine until the migration and parity gates in #246 pass on the same integrated candidate.
+
+### Next actions
+
+1. Finish #277's exact-head Windows packaging and inspect the generated installer artwork.
+2. Complete the interactive native Save As acceptance tracked in #273; keep #274's smoke-only evidence distinct from user-facing dialog acceptance.
+3. Reconcile #266 with the separately verified native-export, Academy and motion changes without losing any exact-head evidence.
+4. Keep Stable and Beta release candidates frozen until their own security, redistribution, authenticity and native acceptance gates pass. Do not publish a review draft as a release.
+5. For docs-only changes, avoid dispatching packaging workflows. For runtime changes, use targeted parallel checks and verify the exact candidate SHA.
+
+---
+
 ## Latest owner-directed checkpoint — 1 December 2026
 
 See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, evidence, RTL UX, curriculum, localization, credits and release gates. The previous Python retention mandate is superseded. Current development branch implements RTL symbol pad/file confirmation/annotated guided export, first learning practice, About and startup changes; exact fresh CI pending. Earlier checkpoints below are historical.

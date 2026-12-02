@@ -1,6 +1,6 @@
 ## Supplemental agent quality skill — 2 December 2026
 
-Added the MIT-licensed `nattergabriel/unslop` agent skill under `.agents/skills/unslop/`, pinned to upstream commit `d3af98136e7d48dbaf0e14b69bd966f06c8f07c1`. The complete router and seven reference files are included with the upstream license, provenance and a Mano-specific adaptation. It complements, rather than replaces, `.agents/skills/mano-quality`. The adaptation protects RTL/Assembly terminology, existing architecture, security checks, the standalone classroom translator, bilingual UI and the selected Mano visual identity. No runtime source, dependency, installer content or release artifact changes. Documentation/agent-guidance only; no Actions run was dispatched.
+Added the MIT-licensed `nattergabriel/unslop` agent skill under `.agents/skills/unslop/`, pinned to upstream commit `d3af98136e7d48dbaf0e14b69bd966f06c8f07c1`. The complete router and seven reference files are included with the upstream license, provenance and a Mano-specific adaptation. It complements, rather than replaces, `.agents/skills/mano-quality`. The adaptation protects RTL/Assembly terminology, existing architecture, security checks, the standalone classroom translator, bilingual UI and the selected Mano visual identity. No runtime source, dependency, installer content or release artifact changes. Documentation/agent-guidance only; no Actions run was dispatched. PR #280 is open against `develop/nextgen-v2`.
 
 ## Gen 2 assembly grammar consistency — 2026-12-01
 
