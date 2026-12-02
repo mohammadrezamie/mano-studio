@@ -1,0 +1,25 @@
+name: Gen 2 updater lock refresh
+on:
+  push:
+    branches: ['feat/gen2-native-updater']
+    paths:
+      - 'nextgen/desktop/src-tauri/Cargo.toml'
+      - '.github/workflows/gen2-updater-lock.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve the exact desktop dependency graph
+        run: cargo metadata --format-version 1 --manifest-path nextgen/desktop/src-tauri/Cargo.toml > /tmp/metadata.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-updater-cargo-lock
+          path: nextgen/desktop/src-tauri/Cargo.lock
+          if-no-files-found: error
+          retention-days: 1
