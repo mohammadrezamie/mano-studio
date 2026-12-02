@@ -247,6 +247,7 @@ pub fn translate_shorthand_with_symbols(source:&str,program:&crate::assembly::Pr
 }
 fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<Instruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds the current one MiB bound"));}
+    reverse::reject_address_metadata(source)?;
     let compiled=compiled_rules();
     let mut instructions=Vec::new();
     let source=source.strip_prefix('\u{feff}').unwrap_or(source);
