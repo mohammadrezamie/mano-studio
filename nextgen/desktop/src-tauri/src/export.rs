@@ -208,11 +208,27 @@ fn show_save_dialog(
 
 struct TempGuard {
     path: PathBuf,
+    preserve_on_drop: bool,
+}
+
+impl TempGuard {
+    fn new(path: PathBuf) -> Self {
+        Self {
+            path,
+            preserve_on_drop: false,
+        }
+    }
+
+    fn preserve(&mut self) {
+        self.preserve_on_drop = true;
+    }
 }
 
 impl Drop for TempGuard {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+        if !self.preserve_on_drop {
+            let _ = fs::remove_file(&self.path);
+        }
     }
 }
 
@@ -235,36 +251,7 @@ fn create_temp_file(parent: &Path) -> io::Result<(PathBuf, File)> {
     ))
 }
 
-pub(crate) fn write_atomically(destination: &Path, bytes: &[u8]) -> io::Result<()> {
-    let parent = destination
-        .parent()
-        .filter(|value| !value.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let (temporary_path, mut file) = create_temp_file(parent)?;
-    let guard = TempGuard {
-        path: temporary_path.clone(),
-    };
-
-    file.write_all(bytes)?;
-    file.flush()?;
-    file.sync_all()?;
-    drop(file);
-
-    let destination_exists = match fs::symlink_metadata(destination) {
-        Ok(metadata) if metadata.file_type().is_file() => true,
-        Ok(_) => {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "The selected destination is not a regular file",
-            ));
-        }
-        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
-        Err(error) => return Err(error),
-    };
-
-    replace_atomically(&temporary_path, destination, destination_exists)?;
-
-    // Verify the bytes at the user-selected path, not only the temporary file.
+fn verify_saved_bytes(destination: &Path, bytes: &[u8]) -> io::Result<()> {
     let saved = fs::read(destination)?;
     if saved.len() != bytes.len() || saved.as_slice() != bytes {
         return Err(io::Error::new(
@@ -272,8 +259,144 @@ pub(crate) fn write_atomically(destination: &Path, bytes: &[u8]) -> io::Result<(
             "Saved export failed byte-for-byte verification",
         ));
     }
+    Ok(())
+}
 
-    drop(guard);
+fn restore_after_failure(
+    backup: &mut TempGuard,
+    destination: &Path,
+    original_error: io::Error,
+) -> io::Error {
+    let destination_exists = match fs::symlink_metadata(destination) {
+        Ok(metadata) if metadata.file_type().is_file() => true,
+        Ok(_) => {
+            backup.preserve();
+            return io::Error::new(
+                original_error.kind(),
+                format!(
+                    "{original_error}; rollback blocked because the destination is not a regular file; original data retained at {}",
+                    backup.path.display()
+                ),
+            );
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => false,
+        Err(rollback_error) => {
+            backup.preserve();
+            return io::Error::new(
+                original_error.kind(),
+                format!(
+                    "{original_error}; rollback status could not be checked: {rollback_error}; original data retained at {}",
+                    backup.path.display()
+                ),
+            );
+        }
+    };
+
+    match replace_atomically(&backup.path, destination, destination_exists) {
+        Ok(()) => original_error,
+        Err(rollback_error) => {
+            backup.preserve();
+            io::Error::new(
+                original_error.kind(),
+                format!(
+                    "{original_error}; automatic rollback failed: {rollback_error}; original data retained at {}",
+                    backup.path.display()
+                ),
+            )
+        }
+    }
+}
+
+pub(crate) fn write_atomically(destination: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_atomically_with(
+        destination,
+        bytes,
+        |file, payload| {
+            file.write_all(payload)?;
+            file.flush()?;
+            file.sync_all()
+        },
+        verify_saved_bytes,
+    )
+}
+
+fn write_atomically_with<W, V>(
+    destination: &Path,
+    bytes: &[u8],
+    write_temporary: W,
+    verify: V,
+) -> io::Result<()>
+where
+    W: FnOnce(&mut File, &[u8]) -> io::Result<()>,
+    V: FnOnce(&Path, &[u8]) -> io::Result<()>,
+{
+    let parent = destination
+        .parent()
+        .filter(|value| !value.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let (temporary_path, mut file) = create_temp_file(parent)?;
+    let temporary_guard = TempGuard::new(temporary_path.clone());
+
+    write_temporary(&mut file, bytes)?;
+    drop(file);
+
+    let destination_metadata = match fs::symlink_metadata(destination) {
+        Ok(metadata) if metadata.file_type().is_file() => Some(metadata),
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "The selected destination is not a regular file",
+            ));
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    let destination_exists = destination_metadata.is_some();
+
+    // Keep a same-directory rollback copy before replacing an existing file.
+    // If the post-replacement readback fails, the previous bytes can be restored.
+    let mut backup_guard = if let Some(metadata) = destination_metadata.as_ref() {
+        let (backup_path, mut backup_file) = create_temp_file(parent)?;
+        let mut guard = TempGuard::new(backup_path.clone());
+        let mut original = File::open(destination)?;
+        let copied = io::copy(&mut original, &mut backup_file)?;
+        if copied != metadata.len() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Could not create a complete rollback copy of the existing export",
+            ));
+        }
+        backup_file.flush()?;
+        backup_file.sync_all()?;
+        drop(backup_file);
+        fs::set_permissions(&backup_path, metadata.permissions())?;
+        Some(guard)
+    } else {
+        None
+    };
+
+    if let Err(error) = replace_atomically(&temporary_path, destination, destination_exists) {
+        if let Some(backup) = backup_guard.as_mut() {
+            return Err(restore_after_failure(backup, destination, error));
+        }
+        return Err(error);
+    }
+
+    if let Err(error) = verify(destination, bytes) {
+        if let Some(backup) = backup_guard.as_mut() {
+            return Err(restore_after_failure(backup, destination, error));
+        }
+        if let Err(remove_error) = fs::remove_file(destination) {
+            return Err(io::Error::new(
+                error.kind(),
+                format!("{error}; could not remove the unverified new export: {remove_error}"),
+            ));
+        }
+        return Err(error);
+    }
+
+    drop(backup_guard);
+    drop(temporary_guard);
     Ok(())
 }
 
@@ -442,6 +565,95 @@ mod tests {
         let result = write_atomically(&destination, b"new content");
         assert!(result.is_err());
         assert!(destination.is_dir());
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn partial_temporary_write_failure_preserves_existing_file() {
+        let directory = test_dir("partial-write");
+        let destination = directory.join("protected.asm");
+        fs::write(&destination, b"original bytes").unwrap();
+
+        let result = write_atomically_with(
+            &destination,
+            b"replacement bytes",
+            |file, payload| {
+                file.write_all(&payload[..4])?;
+                Err(io::Error::new(
+                    io::ErrorKind::Other,
+                    "injected partial temporary write failure",
+                ))
+            },
+            verify_saved_bytes,
+        );
+
+        assert!(result.is_err());
+        assert_eq!(fs::read(&destination).unwrap(), b"original bytes");
+        let leftovers = fs::read_dir(&directory)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".tmp"))
+            .count();
+        assert_eq!(leftovers, 0);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn post_replacement_readback_failure_restores_existing_file() {
+        let directory = test_dir("rollback");
+        let destination = directory.join("protected.asm");
+        fs::write(&destination, b"original bytes").unwrap();
+
+        let result = write_atomically_with(
+            &destination,
+            b"replacement bytes",
+            |file, payload| {
+                file.write_all(payload)?;
+                file.flush()?;
+                file.sync_all()
+            },
+            |_path, _payload| {
+                Err(io::Error::new(
+                    io::ErrorKind::Other,
+                    "injected post-replacement readback failure",
+                ))
+            },
+        );
+
+        assert!(result.is_err());
+        assert_eq!(fs::read(&destination).unwrap(), b"original bytes");
+        let leftovers = fs::read_dir(&directory)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().ends_with(".tmp"))
+            .count();
+        assert_eq!(leftovers, 0);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn post_replacement_readback_failure_removes_unverified_new_file() {
+        let directory = test_dir("new-rollback");
+        let destination = directory.join("new.asm");
+
+        let result = write_atomically_with(
+            &destination,
+            b"new bytes",
+            |file, payload| {
+                file.write_all(payload)?;
+                file.flush()?;
+                file.sync_all()
+            },
+            |_path, _payload| {
+                Err(io::Error::new(
+                    io::ErrorKind::Other,
+                    "injected post-replacement readback failure",
+                ))
+            },
+        );
+
+        assert!(result.is_err());
+        assert!(!destination.exists());
         fs::remove_dir_all(directory).unwrap();
     }
 

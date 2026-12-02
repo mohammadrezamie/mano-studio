@@ -13,7 +13,7 @@ This checklist separates automated exact-byte verification from interactive Wind
 - Each standard and guided export uses a distinct private probe filename, then reads the file back and compares every UTF-8 byte.
 - The probe uses the same atomic writer as production but bypasses the interactive Save dialog.
 - The smoke probe is unavailable in normal production sessions and its temporary directory is removed on exit.
-- Unit tests cover Persian filenames, path sanitization, extension validation, reserved Windows names, exact UTF-8 writes, replacement of an existing file, cleanup of temporary files and rejection of non-file destinations.
+- Unit tests cover Persian filenames, path sanitization, extension validation, reserved Windows names, exact UTF-8 writes, replacement of an existing file, cleanup of temporary files, rejection of non-file destinations, partial-write preservation and rollback after a failed post-replacement readback.
 
 ## Manual Windows 11 acceptance — required before release qualification
 
