@@ -1,3 +1,11 @@
+## Latest checkpoint — 2 December 2026, 14:43 UTC
+
+- PR #283 implements Gen 2 native Save As for ASM, RTL and .mano through bounded Tauri IPC and an atomic writer; its current exact-head React and Windows/Ubuntu full regression checks passed (359 targeted RTL + 1,717 total tests per OS).
+- The Windows x64 NSIS package built successfully (289.73 MiB) and committed dependency locks remained unchanged. Installed WebView smoke failed only at the guided-export assertion: the test expected a browser Blob even though the installed desktop correctly uses native Save As IPC.
+- The smoke harness is being corrected to verify annotated guided ASM through the native probe and exact on-disk bytes. This is a test correction, not a reason to route installed exports back through Blob downloads.
+- PR #283 remains unmerged and must be reconciled with current `develop/nextgen-v2`; rerun exact-head Windows installed smoke after reconciliation. Manual native-dialog acceptance (Save/Cancel/overwrite/Unicode/failure) is still outstanding.
+- Stable v1.0.0 and Beta v1.1.0-beta.1 remain draft releases. No public release or default-channel promotion is authorized by incomplete evidence.
+
 ## 2 December 2026 integration checkpoint
 
 - PR #280 (pinned Unslop agent skill) is merged; PR #277 (deterministic NSIS circuit/ALU artwork) is merged as `30528464e0895085b09031dfa6b96f67e41f7e30`; duplicate PR #275 is closed.

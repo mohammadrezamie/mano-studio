@@ -1,3 +1,17 @@
+## Latest continuation checkpoint — 2 December 2026 (14:43 UTC)
+
+### Native Save As — PR #283
+
+- Current implementation branch: `fix/gen2-native-save-atomic`, exact head at inspection: `c2a24c22a21a059d8936a3e3683a56a184cdd35a`.
+- Exact-head React run [46902482493](https://github.com/mohammadrezamie/mano-studio/actions/runs/46902482493) passed; full Windows/Ubuntu regression [46902482524](https://github.com/mohammadrezamie/mano-studio/actions/runs/46902482524) passed 359 targeted RTL tests and 1,717 total tests on each OS.
+- Windows NSIS package construction and committed-lock/hash verification passed in [46902482496](https://github.com/mohammadrezamie/mano-studio/actions/runs/46902482496); the 289.73 MiB package was built. Installed WebView smoke then failed at `Guided ASM export missing`.
+- Root cause is a smoke-harness mismatch, not a native writer failure: the installed desktop correctly routes guided ASM through `save_export_file` native IPC, while the smoke incorrectly intercepted `URL.createObjectURL` and expected a browser Blob. The browser Blob fallback belongs to browser-preview tests, not the installed native app.
+- Corrective change: the smoke-only native probe now verifies the literal annotated guided ASM fixture through the same bounded IPC and atomic writer, with an independent guided-completion flag so it does not disturb the normal repeated ASM/RTL/.mano sequence.
+- Next: run fresh exact-head React, full regression and Windows NSIS/installed smoke; read any new diagnostic rather than guessing. Then reconcile the PR with the current `develop/nextgen-v2` head and rerun affected gates.
+- Manual Windows 11 acceptance remains mandatory for Save, Cancel, overwrite confirmation/decline, Persian paths, extension handling and write-failure behavior. No public Stable/Beta release or default-channel promotion is qualified by this PR.
+
+---
+
 ## Latest continuation checkpoint — 2 December 2026 (12:35 UTC)
 
 ### Branch and release state

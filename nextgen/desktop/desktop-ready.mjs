@@ -31,6 +31,7 @@ async function ready(){
    const initialExport=await invoke("export_count");
    if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
    const waitExport=async expected=>{for(let i=0;i<100;i++){let status;try{status=await invoke("export_count");}catch(error){stage=expected===1?38:39;throw Error("Native export status IPC failed: "+String(error?.stack||error));}if(status.failure){stage=status.failure;throw Error("Native export probe rejected output");}if(status.count===expected)return;await new Promise(r=>setTimeout(r,50));}stage=29;throw Error("Native export did not reach disk verification");};
+   const waitGuided=async()=>{for(let i=0;i<100;i++){const status=await invoke("export_count");if(status.failure){stage=status.failure;throw Error("Native guided export probe failed: "+status.failure);}if(status.guided)return;await new Promise(r=>setTimeout(r,50));}stage=40;throw Error("Native guided export did not reach exact disk verification");};
    stage=11;
    document.querySelector('[data-testid="truth-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
@@ -162,9 +163,12 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC\nSTA 200"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_STORE_CLOBBERS_AC"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided store export permitted");
-   // Intercept only the smoke fixture download, inspect the real Blob and name.
-   const oldCreate=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;let exportedBlob,exportedName;
-   try{URL.createObjectURL=blob=>{exportedBlob=blob;return oldCreate.call(URL,blob);};HTMLAnchorElement.prototype.click=function(){exportedName=this.download;};document.querySelector('[data-testid="rtl-export-guided"]').click();if(!exportedBlob||!exportedName.endsWith(".guided.asm"))throw Error("Guided ASM export missing");const contents=await exportedBlob.text();if(!contents.includes("# MANO_SEQUENCE_STORE_CLOBBERS_AC")||!contents.endsWith("CLA\nINC\nSTA 200\n"))throw Error("Guided ASM annotation/content mismatch");}finally{URL.createObjectURL=oldCreate;HTMLAnchorElement.prototype.click=oldClick;}
+   // Installed desktop guided exports use native IPC and the atomic disk writer,
+   // not the browser Blob fallback used by the browser-preview test.
+   stage=40;
+   document.querySelector('[data-testid="rtl-export-guided"]').click();
+   await waitGuided();
+   await wait(()=>document.querySelector('[data-testid="rtl-status"]')?.textContent.includes("program.guided.asm"));
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    await wait(()=>document.querySelectorAll("[data-example]").length===20);
    for(const button of document.querySelectorAll("[data-example]")){
