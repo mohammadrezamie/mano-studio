@@ -10,7 +10,7 @@ use futures_util::StreamExt;
 use mano_core::updates::{eligible, Candidate, Channel, Version, BETA_FEED, RELEASE_BASE, STABLE_FEED};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const TARGET: &str = "windows-x86_64-nsis";
@@ -304,12 +304,12 @@ pub async fn check_for_update(
     app: AppHandle,
     state: State<'_, UpdateRuntimeState>,
     channel: String,
-) -> UpdateCheckResult {
+) -> Result<UpdateCheckResult, String> {
     let current = app.package_info().version.to_string();
     if state.busy.load(Ordering::SeqCst) {
-        return check_failure("UPDATE_BUSY", "An update installation is already in progress.", &current, &channel);
+        return Ok(check_failure("UPDATE_BUSY", "An update installation is already in progress.", &current, &channel));
     }
-    match checked_update(&app, &channel).await {
+    let result = match checked_update(&app, &channel).await {
         Ok(None) => UpdateCheckResult {
             ok: true,
             code: "UP_TO_DATE".to_owned(),
@@ -335,7 +335,8 @@ pub async fn check_for_update(
             }),
         },
         Err(error) => check_failure(error.code, error.message, &current, &channel),
-    }
+    };
+    Ok(result)
 }
 
 #[derive(Serialize)]
@@ -463,17 +464,18 @@ pub async fn install_update(
     state: State<'_, UpdateRuntimeState>,
     channel: String,
     expected_version: String,
-) -> UpdateActionResult {
+) -> Result<UpdateActionResult, String> {
     if state.busy.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
-        return action_failure("UPDATE_BUSY", "An update installation is already in progress.");
+        return Ok(action_failure("UPDATE_BUSY", "An update installation is already in progress."));
     }
     state.cancelled.store(false, Ordering::SeqCst);
     let result = install_checked_update(&app, &state, &channel, &expected_version).await;
     state.busy.store(false, Ordering::SeqCst);
-    match result {
+    let response = match result {
         Ok(()) => UpdateActionResult { ok: true, code: "UPDATE_STARTED".to_owned(), message: "Installer launch requested.".to_owned() },
         Err(error) => action_failure(error.code, error.message),
-    }
+    };
+    Ok(response)
 }
 
 #[tauri::command]
