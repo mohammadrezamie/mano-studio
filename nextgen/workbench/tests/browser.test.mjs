@@ -40,8 +40,14 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.emulateMedia({reducedMotion:"no-preference"});
   assert.equal(await motionName(),"graphite-type");
   assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationIterationCount),"2");
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationDuration),"8s");
+  assert.match(await motionTitle.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).backgroundClip),"text");
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).backgroundSize),"240% 100%");
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await motionName(),"none");
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).backgroundImage),"none");
+  assert.notEqual(await motionTitle.evaluate(el=>getComputedStyle(el).webkitTextFillColor),"rgba(0, 0, 0, 0)");
   await page.emulateMedia({reducedMotion:"no-preference"});
   // Verify the global persisted animation setting's CSS contract without
   // changing any simulator state; restore the actual attribute immediately.
