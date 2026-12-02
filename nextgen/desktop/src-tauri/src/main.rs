@@ -3,6 +3,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State};
 mod cpu;
+mod export;
+mod export_probe;
 
 #[derive(serde::Deserialize)]
 struct CircuitNode {
@@ -107,6 +109,30 @@ fn translate_assembly(source:String,mode:String)->Result<ReverseOutput,RtlDiagno
  Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),data_words:result.data_words,symbolic:result.symbolic})
 }
 #[tauri::command]
+fn save_export_file(
+    app: tauri::AppHandle,
+    content: String,
+    file_name: String,
+    format: String,
+) -> Result<Option<String>, String> {
+    if app.state::<StartupProbe>().enabled {
+        let probe = app
+            .try_state::<export_probe::Probe>()
+            .ok_or("Native export probe unavailable")?;
+        return probe.save(&format, &content).map(Some);
+    }
+    export::save_export_file(&content, &file_name, &format)
+}
+
+#[tauri::command]
+fn export_count(app: tauri::AppHandle) -> Result<export_probe::Status, String> {
+    let probe = app
+        .try_state::<export_probe::Probe>()
+        .ok_or("Export count is available only in smoke mode")?;
+    probe.status()
+}
+
+#[tauri::command]
 fn smoke_enabled(probe: State<'_, StartupProbe>) -> bool { probe.enabled }
 
 struct StartupProbe {
@@ -125,20 +151,23 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
 fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8) {
-    if probe.enabled && (10..=18).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+    if probe.enabled && (10..=40).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
         app.exit(i32::from(stage));
     }
 }
 fn main() {
-    let enabled = std::env::args().skip(1).any(|arg| arg == "--smoke-test");
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let enabled = args.iter().any(|arg| arg == "--smoke-test");
+    let rtl_first = enabled && args.iter().any(|arg| arg == "--smoke-rtl-first");
     tauri::Builder::default()
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, cpu::trace_cpu])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
+                app.manage(export_probe::Probe::new(rtl_first)?);
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(30));
+                    std::thread::sleep(std::time::Duration::from_secs(60));
                     if !handle.state::<StartupProbe>().completed.load(Ordering::SeqCst) {
                         handle.exit(2);
                     }
