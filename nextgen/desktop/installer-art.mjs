@@ -20,7 +20,6 @@ function bmp(w,h,pixel,withMark){
   const px=(x,y)=>[Math.round(ox+x*scale),Math.round(oy+y*scale)];
   const put=(x,y,color)=>{if(x<0||x>=w||y<0||y>=h)return;const i=offset+(h-1-y)*stride+x*3;buf[i]=color[2];buf[i+1]=color[1];buf[i+2]=color[0];};
   const line=(a,b,color,width=1)=>{const [x0,y0]=px(...a),[x1,y1]=px(...b),n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1),rad=Math.max(0,Math.floor(width/2));for(let k=0;k<=n;k++){const x=Math.round(x0+(x1-x0)*k/n),y=Math.round(y0+(y1-y0)*k/n);for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++)put(x+dx,y+dy,color);}};
-  const rect=(x0,y0,x1,y1,color)=>{const a=px(x0,y0),b=px(x1,y1);for(let y=a[1];y<=b[1];y++)for(let x=a[0];x<=b[0];x++)put(x,y,color);};
   const roundRect=(x0,y0,x1,y1,radius,fill,edge,border=1)=>{
    const a=px(x0,y0),b=px(x1,y1),rr=radius*scale,bw=Math.max(1,border*scale);
    for(let y=a[1];y<=b[1];y++)for(let x=a[0];x<=b[0];x++){

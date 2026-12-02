@@ -115,3 +115,8 @@ Owner requested animated text color. Add finite graphite/steel/bronze title colo
 
 
 Installer brand pass: retain native NSIS wizard, but draw the exact selected circuit/ALU identity into both generated 24-bit header and sidebar BMPs using deterministic vector primitives. No external fonts, raster dependencies or network. Verify bitmap headers/dimensions and inspect rendered evidence in Windows packaging CI; this is branded artwork, not a fully custom animated installer wizard.
+
+Installer artwork review — exact source preview:
+
+The deterministic generator was run from the exact source at `8590e4d42b93c6d77bedaf98319c2f783f5ef69e`. Rendered 24-bit BMPs were inspected at their actual NSIS dimensions: header 150×57 and sidebar 164×314. SHA-256: header `f22ed416de7edb6021143444dab8edeb64109f2c5f638d84130ff13b4f3f0b0f`; sidebar `1f3a13122b6e94a7aec63510885be261d5743dc6d360ca43c8ef7442ffa5ea05`. The header mark is intentionally compact; the sidebar carries the larger Graphite Architecture tile, steel register banks, routed circuit and gold ALU. Removed one unused drawing helper; regenerated bitmap outputs were byte-identical. Previous exact-head Windows run 46876712526 passed build/install/actual WebView launch/uninstall and Tests run 46876712688 passed. The cleanup commit still requires fresh exact-head checks. This is a review of the generated artwork, not user signoff or a claim that the standard NSIS wizard is fully custom.
+
