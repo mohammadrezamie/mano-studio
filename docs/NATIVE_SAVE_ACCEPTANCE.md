@@ -75,3 +75,18 @@ Run [46895739044](https://github.com/mohammadrezamie/mano-studio/actions/runs/46
 The Persian RTL screenshot exposed incorrect pane order and a left-aligned primary Translate action. The CSS now places RTL input on the right, Assembly output on the left and Translate at the right edge, while Monaco and Assembly text remain LTR. Screenshot artifact 15610679934 from run [46896931150](https://github.com/mohammadrezamie/mano-studio/actions/runs/46896931150) visually confirms the layout. That run's first browser test failed because the new locator matched both forward and reverse editors; the test was scoped to the forward panel in code head `c123a63e7d9bab5cfdd7ef7d341ee748f1f9a210`.
 
 At this code head, `npm run build` passed, and Windows plus Ubuntu each passed 359 targeted RTL tests and 1,717 full-suite tests. React/Playwright run [46897180361](https://github.com/mohammadrezamie/mano-studio/actions/runs/46897180361) and Windows NSIS/installed WebView run [46897180452](https://github.com/mohammadrezamie/mano-studio/actions/runs/46897180452) remain pending. Manual interactive native-dialog acceptance remains mandatory.
+
+
+## Exact-head Windows x64 package verification — 2 December 2026, 16:49 UTC
+
+Exact code head: `cb940baebce038506336cbcb47c8f5f568223f8a`.
+
+- React/Playwright and guided-export helper tests: [46926359430](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359430), passed (4/4 Node tests).
+- Full Windows and Ubuntu regression: [46926359485](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359485), each passed 359 targeted RTL tests and 1,717 total tests.
+- Windows NSIS package, committed-lock verification, package hash, installed WebView smoke and uninstall: [46926359483](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483), all passed.
+- Installed smoke verified repeated exact-byte ASM, guided ASM, RTL and `.mano` exports in the normal order, then RTL-first and `.mano` exports in a fresh process.
+- Installer size: 289.73 MiB. SHA-256: `F6ECF946A7B0A70ACA2FDDF351A3DC8C68A52687B97DE582E7CBA4926578178C`.
+- Committed npm and Cargo lockfiles were unchanged.
+- Temporary installer artifact: [download](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483/artifacts/15633381186), expires 5 December 2026, 16:49 UTC. Evidence: [artifact 15632084131](https://github.com/mohammadrezamie/mano-studio/actions/runs/46926359483/artifacts/15632084131).
+
+**Still required before merge/release:** manual Windows 11 acceptance of the actual native Save dialog for ASM, RTL and `.mano`: Save, Cancel, overwrite confirmation and denial, Persian/Unicode paths, extension behavior, unwritable paths and failure handling. The CI smoke deliberately uses a test-only export sink and does not prove interactive-dialog behavior. This installer remains an engineering preview, not a Stable/Beta release.
