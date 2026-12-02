@@ -1,5 +1,7 @@
 ## Current checkpoint — 2 December 2026, native Update Center implementation
 
+- Integration ordering: PR #283 (native Save As) is still open, merge-conflicted against the current base, and deliberately blocked on real Windows 11 Save/Cancel/overwrite/Unicode/unwritable-path acceptance. PR #287 overlaps its `main.rs`, `main.tsx`, `desktop-ready.mjs`, `browser.test.mjs` and packaging workflow. Do not merge either blindly or claim #283 accepted. Resolve/rebase the Save As branch and preserve its manual acceptance gate, then rebase/revalidate #287 against the resulting base before merge; keep both exact-head checks green.
+
 - Exact Windows package CI exposed a pre-existing order defect: `tauri-build` validates the configured `notices/` resource during `cargo test`, but `stage-assets.mjs` (which generates `src-tauri/notices/`, the native icon and installer artwork) was scheduled after that test. Workflow `.github/workflows/gen2-desktop-spike.yml` now stages these resources immediately after the frontend build and before either Rust test suite. Re-run the exact-head Windows native tests and NSIS installed smoke; the prior failure is not counted as a Rust updater regression.
 
 - The download ceiling was raised from 250 MiB to 512 MiB after cross-checking the actual Gen 2 Windows installer footprint; this prevents rejecting the project's current ~290 MiB NSIS package while retaining a hard upper bound. The size-boundary unit test follows the constant.
