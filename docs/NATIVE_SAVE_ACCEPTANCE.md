@@ -21,6 +21,10 @@ The installed Windows smoke reached native guided export and failed with probe c
 
 The workbench now delegates annotation assembly to a pure helper that emits the identifier exactly once and de-duplicates supplemental notes. A dedicated Node test compares the resulting English .asm bytes to the native smoke fixture, checks Persian Unicode annotations and duplicate-note handling, and rejects an empty guidance identifier. The package test command includes this helper test alongside the Playwright browser suite.
 
+## Circuit export smoke fixture isolation — 2026-12-02
+
+The installed smoke deliberately changes the circuit workspace to a multiplexer and then a decoder to validate their truth tables. Before testing `.mano` export, it now explicitly reloads the default half-adder fixture and verifies its six nodes, probes and zeroed outputs. This keeps the literal native project fixture independent from the earlier interactive simulation sequence in both ASM-first and RTL-first smoke processes.
+
 ## Manual Windows 11 acceptance — required before release qualification
 
 Record OS version, app version, exact commit SHA, package SHA-256, tester and date.

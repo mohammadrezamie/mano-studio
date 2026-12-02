@@ -1,10 +1,9 @@
-## Latest checkpoint — 2 December 2026, 16:04 UTC
+## Latest checkpoint — 2 December 2026, 16:24 UTC
 
-- PR #283's previous code head built the Windows NSIS installer and passed committed-lock/hash verification, but installed WebView smoke failed at guided export, probe stage 28.
-- Root cause: `RtlPanel.tsx` emitted `result.guidance` twice in the annotated header (dedicated identifier line plus duplicated supplemental note). Native probe rejected content before disk write; this was not an atomic writer failure.
-- Fix committed for review: pure guided-ASM annotation builder, de-duplication, byte-exact English fixture test, Persian Unicode test and missing-label rejection test. `npm test` now includes the helper test and Playwright suite.
-- Prior exact-head React and full regression were green (359 targeted RTL tests and 1,717 total tests per OS). Fresh CI for the new fix is required; no release promotion.
-- Manual Windows native dialog acceptance remains open: Save/Cancel/overwrite, Persian paths, extension handling and write-failure behavior.
+- Guided ASM duplicate-annotation root cause was fixed in `843757a3b8918b494b3745b44ed5d3339b6f8ffa`.
+- Exact-head React/Playwright and guided helper tests passed ([46923305355](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305355)); full regression passed on Windows and Ubuntu ([46923305468](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305468)): 359 targeted RTL + 1,717 total tests per OS.
+- Final review found the smoke switched the circuit to a decoder but later expected the original half-adder `.mano` fixture. The smoke now restores and verifies the six-node half-adder before .mano export. This is a smoke-fixture isolation correction, not a production circuit serialization change.
+- Fresh Windows native Rust, NSIS, hash/lock and installed WebView smoke are pending on the follow-up head. Manual native-dialog acceptance remains open; no release promotion.
 
 ## Current checkpoint — 2 December 2026, native Save As and product quality
 

@@ -1,15 +1,16 @@
-## Latest continuation checkpoint — 2 December 2026 (16:04 UTC)
+## Latest continuation checkpoint — 2 December 2026 (16:24 UTC)
 
 ### Native Save As — PR #283
 
-- Current branch tip before this fix: `f30910b28872c9419d95087f9f3f779080236c38`; code under the failed installed-package run: `48f032eb31ae36607852164439ee4f51a6e8f28c`.
-- React workbench passed: [46909896912](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896912). Full Windows/Ubuntu regression passed: [46909897304](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909897304), with 359 targeted RTL tests and 1,717 total tests per OS.
-- Windows NSIS package build and committed-lock/hash verification passed in [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736). The installed WebView smoke failed at guided export, stage 28: native probe rejected the guided ASM content before it reached disk.
-- Root cause found by comparing `RtlPanel.tsx` with the native `GUIDED` literal: `result.guidance` was emitted once as its own header line and a second time in the supplemental notes array. The probe's stage 28 therefore indicated a content-fixture mismatch, not a file-system write failure.
-- Fix: move guided annotation assembly to pure `guided-export.js`, de-duplicate the guidance identifier and repeated notes, add byte-for-byte English fixture, Persian Unicode and missing-label tests, and include them in `npm test`.
-- Fresh exact-head React, full regression and Windows NSIS/install/WebView runs are required. No merge or release until those pass and manual Windows 11 Save/Cancel/overwrite/Unicode/failure acceptance is recorded.
+- Exact code head: `843757a3b8918b494b3745b44ed5d3339b6f8ffa`; new smoke-fixture isolation follow-up is being committed from this head.
+- React build, Playwright and all three guided-export tests passed: [46923305355](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305355), 4/4 Node tests.
+- Full regression passed on both OSes: [46923305468](https://github.com/mohammadrezamie/mano-studio/actions/runs/46923305468), each passed 359 targeted RTL tests and 1,717 total tests.
+- Previous installed Windows smoke at [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736) identified the duplicate guided-annotation identifier; fixed in `843757a3b8918b494b3745b44ed5d3339b6f8ffa`.
+- During final review of the next smoke stages, found the smoke changed the circuit to a decoder but later expected the original half-adder `.mano` fixture. The smoke now explicitly restores and verifies the half-adder before project export, preventing a second false fixture mismatch.
+- Fresh exact-head Windows packaging/installed smoke is required after this follow-up. No merge or release until it passes and manual Windows 11 Save/Cancel/overwrite/Unicode/failure acceptance is recorded.
 
 ---
+
 
 
 

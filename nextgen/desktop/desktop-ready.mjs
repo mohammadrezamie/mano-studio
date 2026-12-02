@@ -288,6 +288,17 @@ async function ready(){
    stage=30;
    document.querySelector('[data-testid="nav-lab"]').click();
    await wait(()=>!!document.querySelector('[data-testid="project-export"]')&&!document.querySelector('[data-testid="project-export"]').disabled);
+   // Earlier simulator checks deliberately switched the circuit to a decoder.
+   // Restore the literal half-adder fixture before exercising .mano export.
+   const halfAdderTab=document.querySelector('.tabs .tab');
+   if(!(halfAdderTab instanceof HTMLButtonElement))throw Error("Half-adder fixture tab unavailable");
+   halfAdderTab.click();
+   await wait(()=>document.querySelectorAll("[data-node]").length===6
+    &&document.querySelector('[data-node="SUM"]')
+    &&document.querySelector('[data-node="CARRY"]')
+    &&!document.querySelector('[data-node="Y3"]')
+    &&document.querySelector('[data-probe="SUM"]')?.textContent==="0"
+    &&document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
    document.querySelector('[data-testid="project-export"]').click();
    await waitExport(initialExport.rtl_first?3:5);
    await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
