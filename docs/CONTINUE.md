@@ -1,16 +1,16 @@
-## Latest continuation checkpoint — 2 December 2026 (15:15 UTC)
+## Latest continuation checkpoint — 2 December 2026 (16:04 UTC)
 
 ### Native Save As — PR #283
 
-- Code under verification: `48f032eb31ae36607852164439ee4f51a6e8f28c`; the branch includes current `develop/nextgen-v2` base `1c0c6511729bf1400adec0fbf0230dd9a9a16732`.
-- React workbench passed: [46909896912](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896912).
-- Full regression passed on Windows and Ubuntu: [46909897304](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909897304), with 359 targeted RTL tests and 1,717 total tests on each OS.
-- Windows native Rust test/lock-verification step passed in [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736). Windows NSIS build is in progress; lock/hash verification and installed WebView smoke remain pending.
-- Guided ASM smoke mismatch was corrected in `a28ee4c3a29d442f3cb521e156bc050f1e90ac54`: installed desktop now tests guided export through native IPC and exact disk readback, not the browser Blob fallback.
-- Atomic writer failure safety was strengthened in `a80e2d7afa08582ac282f0bd58b1ba863af95b67` and `48f032eb31ae36607852164439ee4f51a6e8f28c`: existing targets are backed up before replacement and restored after a failed final readback; deterministic tests cover partial writes, rollback and cleanup.
-- Manual Windows 11 acceptance remains required for Save, Cancel, overwrite confirmation/decline, Persian paths, extension handling and write-failure behavior. No public Stable/Beta release or default-channel promotion is qualified yet.
+- Current branch tip before this fix: `f30910b28872c9419d95087f9f3f779080236c38`; code under the failed installed-package run: `48f032eb31ae36607852164439ee4f51a6e8f28c`.
+- React workbench passed: [46909896912](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896912). Full Windows/Ubuntu regression passed: [46909897304](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909897304), with 359 targeted RTL tests and 1,717 total tests per OS.
+- Windows NSIS package build and committed-lock/hash verification passed in [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736). The installed WebView smoke failed at guided export, stage 28: native probe rejected the guided ASM content before it reached disk.
+- Root cause found by comparing `RtlPanel.tsx` with the native `GUIDED` literal: `result.guidance` was emitted once as its own header line and a second time in the supplemental notes array. The probe's stage 28 therefore indicated a content-fixture mismatch, not a file-system write failure.
+- Fix: move guided annotation assembly to pure `guided-export.js`, de-duplicate the guidance identifier and repeated notes, add byte-for-byte English fixture, Persian Unicode and missing-label tests, and include them in `npm test`.
+- Fresh exact-head React, full regression and Windows NSIS/install/WebView runs are required. No merge or release until those pass and manual Windows 11 Save/Cancel/overwrite/Unicode/failure acceptance is recorded.
 
 ---
+
 
 
 ## Current checkpoint — 2 December 2026, native Save As and product quality

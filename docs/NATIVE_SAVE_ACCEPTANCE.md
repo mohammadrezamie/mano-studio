@@ -15,6 +15,12 @@ This checklist separates automated exact-byte verification from interactive Wind
 - The smoke probe is unavailable in normal production sessions and its temporary directory is removed on exit.
 - Unit tests cover Persian filenames, path sanitization, extension validation, reserved Windows names, exact UTF-8 writes, replacement of an existing file, cleanup of temporary files, rejection of non-file destinations, partial-write preservation and rollback after a failed post-replacement readback.
 
+## Guided export regression — 2026-12-02
+
+The installed Windows smoke reached native guided export and failed with probe code 28. The probe's literal fixture was correct: the UI built the annotated header with the guidance identifier once as a dedicated line and then a second time because it also included the same identifier in the supplemental notes array. The native probe rejected the payload before writing it; this was not an atomic-writer or filesystem failure.
+
+The workbench now delegates annotation assembly to a pure helper that emits the identifier exactly once and de-duplicates supplemental notes. A dedicated Node test compares the resulting English .asm bytes to the native smoke fixture, checks Persian Unicode annotations and duplicate-note handling, and rejects an empty guidance identifier. The package test command includes this helper test alongside the Playwright browser suite.
+
 ## Manual Windows 11 acceptance — required before release qualification
 
 Record OS version, app version, exact commit SHA, package SHA-256, tester and date.

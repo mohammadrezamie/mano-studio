@@ -1,10 +1,10 @@
-## Latest checkpoint — 2 December 2026, 15:15 UTC
+## Latest checkpoint — 2 December 2026, 16:04 UTC
 
-- Native Save As PR #283 is under verification on code commit `48f032eb31ae36607852164439ee4f51a6e8f28c`, integrated with current `develop/nextgen-v2` base `1c0c6511729bf1400adec0fbf0230dd9a9a16732`.
-- React passed ([46909896912](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896912)); full Windows/Ubuntu regression passed ([46909897304](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909897304)): 359 targeted RTL tests and 1,717 total tests per OS.
-- Windows Rust test and lock-verification step passed in [46909896736](https://github.com/mohammadrezamie/mano-studio/actions/runs/46909896736). NSIS build is running; package hash/lock verification and installed WebView smoke are not yet complete.
-- The native smoke now validates guided ASM via native IPC. The atomic writer now preserves an existing target with a same-directory rollback copy and restores it if final byte verification fails; three deterministic failure-path tests were added.
-- Manual native-dialog acceptance (Save/Cancel/overwrite/Persian paths/extensions/write failure) remains open. Stable v1.0.0 and Beta v1.1.0-beta.1 remain draft releases; no public release or default-channel promotion is qualified.
+- PR #283's previous code head built the Windows NSIS installer and passed committed-lock/hash verification, but installed WebView smoke failed at guided export, probe stage 28.
+- Root cause: `RtlPanel.tsx` emitted `result.guidance` twice in the annotated header (dedicated identifier line plus duplicated supplemental note). Native probe rejected content before disk write; this was not an atomic writer failure.
+- Fix committed for review: pure guided-ASM annotation builder, de-duplication, byte-exact English fixture test, Persian Unicode test and missing-label rejection test. `npm test` now includes the helper test and Playwright suite.
+- Prior exact-head React and full regression were green (359 targeted RTL tests and 1,717 total tests per OS). Fresh CI for the new fix is required; no release promotion.
+- Manual Windows native dialog acceptance remains open: Save/Cancel/overwrite, Persian paths, extension handling and write-failure behavior.
 
 ## Current checkpoint — 2 December 2026, native Save As and product quality
 
