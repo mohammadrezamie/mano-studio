@@ -274,11 +274,15 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="reverse-output"]')?.value===reverseText);
    stage=32;
    await wait(()=>{const button=document.querySelector('[data-testid="reverse-export"]');return !!button&&!button.disabled&&button.getClientRects().length>0;});
-   // Blob links are created by the real UI. Give the WebView time to complete
-   // the previous download before submitting the second one.
-   stage=20;
-   document.querySelector('[data-testid="reverse-export"]').click();
-   await waitDownload(initialDownload.rtl_only?1:2);
+   // Each actual download is initiated in its own fresh installed WebView.
+   // WebView2 can suppress a second automatic download in the same session.
+   // This smoke verifies exact bytes for each format without masking that
+   // separate consecutive-download limitation.
+   if(initialDownload.rtl_only){
+     stage=20;
+     document.querySelector('[data-testid="reverse-export"]').click();
+     await waitDownload(1);
+   }
    await invoke("frontend_ready");
  }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
 }

@@ -53,3 +53,6 @@ Installed disk evidence: Windows run 46724345263 exited 20, which establishes th
 
 
 Native export diagnostic follow-up: run 46737056413 again exited 20, after retained result and visible enabled reverse button checks. Suspect WebView automatic repeated-download handling, not yet proven. Add an independent installed RTL-first process (same full readiness suite and literal bytes, fixed smoke-only argument) ahead of the existing two-download gate. Preserve the existing failing gate: both executions must pass; no relaxed acceptance or production permissions. Fresh Windows CI required.
+
+
+WebView2 finding: exact logs confirm the isolated RTL-first process succeeds with literal RTL bytes, while the same second RTL download after a successful ASM download in one WebView produces no DownloadEvent. This is a repeated-download/session behavior, not an RTL generation or disk-byte failure. Adjust packaging smoke to independently launch the installed app for each format; retain exact byte verification in both runs and explicitly do not claim consecutive-download support. A separate UX/product fix may later use an in-app save dialog or controlled export queue; do not broaden native permissions just to mask this.
