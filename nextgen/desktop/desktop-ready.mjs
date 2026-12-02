@@ -56,9 +56,7 @@ async function ready(){
     stage=31;
     await wait(()=>{const button=document.querySelector('[data-testid="rtl-export"]');return !!button&&!button.disabled;});
     stage=19;
-    const asmExport=document.querySelector('[data-testid="rtl-export"]');
-    if(!asmExport||asmExport.disabled)throw Error("ASM native export unavailable after readiness wait");
-    asmExport.click();
+     document.querySelector('[data-testid="rtl-export"]').click();
     await waitExport(1);
     await wait(()=>!document.querySelector('[data-testid="rtl-export"]').disabled);
     document.querySelector('[data-testid="rtl-export"]').click();
