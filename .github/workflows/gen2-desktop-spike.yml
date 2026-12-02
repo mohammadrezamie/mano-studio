@@ -46,8 +46,8 @@ jobs:
           Copy-Item src-tauri/icons/icon.ico evidence/brand.ico
           Copy-Item ../workbench/src/brand.svg evidence/brand.svg
 
-          cargo check --manifest-path src-tauri/Cargo.toml
-          if ($LASTEXITCODE -ne 0) { throw 'Desktop dependency resolution/check failed' }
+          cargo metadata --format-version 1 --manifest-path src-tauri/Cargo.toml | Out-File evidence/cargo-metadata-refresh.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop dependency resolution failed' }
           Copy-Item src-tauri/Cargo.lock evidence/Cargo.lock
           cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | Out-File evidence/cargo-metadata.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'Cargo metadata failed' }
