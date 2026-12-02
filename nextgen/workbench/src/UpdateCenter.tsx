@@ -21,6 +21,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  const [result,setResult]=useState<CheckResult|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
  const [progress,setProgress]=useState<Progress|null>(null);
  const [lastChecked,setLastChecked]=useState(()=>localStorage.getItem("mano.update.lastChecked")??"");
  const channelLabel=useMemo(()=>channel==="stable"?t.stable:t.beta,[channel,t]);
@@ -38,7 +39,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  },[]);
  async function check(){
   if(!invoke)return;
-  setBusy(true);setError("");setResult(null);setProgress(null);
+  setBusy(true);setError("");setNotice("");setResult(null);setProgress(null);
   const stamp=new Date().toISOString();setLastChecked(stamp);localStorage.setItem("mano.update.lastChecked",stamp);
   try{
    const response=await invoke<CheckResult>("check_for_update",{channel});
@@ -50,17 +51,17 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  async function install(){
   if(!invoke||!result?.update)return;
   if(!window.confirm(t.confirm.replace("{version}",result.update.version)))return;
-  setBusy(true);setError("");setProgress({phase:"download",downloaded:0,total:result.update.size_bytes});
+  setBusy(true);setError("");setNotice("");setProgress({phase:"download",downloaded:0,total:result.update.size_bytes});
   try{
    const response=await invoke<ActionResult>("install_update",{channel,expectedVersion:result.update.version});
    if(!response.ok)setError(t.codes[response.code as keyof typeof t.codes]??response.message);
-   else setError(response.message);
+   else setNotice(response.message);
   }catch(e){setError(String(e));}
   finally{setBusy(false);}
  }
  async function cancel(){
   if(!invoke)return;
-  try{const response=await invoke<ActionResult>("cancel_update");if(!response.ok)setError(response.message);}
+  try{const response=await invoke<ActionResult>("cancel_update");if(!response.ok)setError(response.message);else setNotice(t.cancelled);}
   catch(e){setError(String(e));}
  }
  const progressText=progress?.phase==="download"?t.download:progress?.phase==="verifying"?t.verify:progress?.phase==="installing"?t.launch:"";
@@ -76,7 +77,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
    {desktopAvailable&&status&&!status.supported&&<p className="updateNotice" role="status">{t.unsupported}</p>}
    {desktopAvailable&&status&&status.supported&&!status.updater_configured&&<p className="updateNotice" role="status"><ShieldCheck size={17}/>{t.keyMissing}</p>}
    {desktopAvailable&&status&&status.supported&&status.updater_configured&&status.installed_channel==="preview"&&<p className="updateNotice">{t.notReady}</p>}
-   <label className="updateChannel">{t.channel}<select value={channel} disabled={!status||status.installed_channel==="preview"||busy} onChange={e=>{const value=e.target.value as "stable"|"beta";setChannel(value);localStorage.setItem("mano.update.channel",value);setResult(null);setError("");}}><option value="stable">{t.stable}</option><option value="beta">{t.beta}</option></select></label>
+   <label className="updateChannel">{t.channel}<select value={channel} disabled={!status||status.installed_channel==="preview"||busy} onChange={e=>{const value=e.target.value as "stable"|"beta";setChannel(value);localStorage.setItem("mano.update.channel",value);setResult(null);setError("");setNotice("");}}><option value="stable">{t.stable}</option><option value="beta">{t.beta}</option></select></label>
    {status&&status.installed_channel!=="preview"&&channel!==status.installed_channel&&<p className="updateNotice">{t.channelSwitch}</p>}
    <div className="updateCheckRow"><span>{t.lastChecked}: {lastChecked?new Date(lastChecked).toLocaleString(lang==="fa"?"fa-IR":"en-US"):t.never}</span><button className="primary" onClick={()=>void check()} disabled={!status?.supported||!status.updater_configured||status.installed_channel==="preview"||channel!==status.installed_channel||busy}><RefreshCw size={15}/>{busy?t.checking:t.check}</button></div>
    {result&&result.ok&&!result.available&&<p className="updateNotice" role="status"><CheckCircle2 size={17}/>{t.noUpdate}</p>}
@@ -88,6 +89,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
    </div>}
    {progress&&<div className="updateProgress"><div><span>{progressText}</span><span dir="ltr">{formatBytes(progress.downloaded,lang)} / {formatBytes(progress.total,lang)}</span></div><progress max={progress.total||1} value={progress.downloaded}/><button className="secondary" onClick={()=>void cancel()} disabled={!busy}>{t.cancel}</button></div>}
    {error&&<p className="updateNotice" role="alert">{error}</p>}
+   {notice&&<p className="updateNotice" role="status">{notice}</p>}
    <p className="updateSafety"><ShieldCheck size={16}/>{t.safety}</p>
    <div className="updateFooter"><span>{t.desktop}</span><button onClick={onClose}>{t.close}</button></div>
   </section>
