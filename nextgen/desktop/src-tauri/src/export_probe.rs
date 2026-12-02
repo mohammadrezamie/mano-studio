@@ -65,11 +65,16 @@ impl Probe {
         }
 
         let expected = match (self.0.rtl_first, state.count, kind) {
-            (false, 0, "asm") => ("program.asm", ASM),
-            (false, 1, "rtl") => ("program.rtl", RTL),
-            (false, 2, "mano") => ("circuit.mano", MANO),
-            (true, 0, "rtl") => ("program.rtl", RTL),
-            (true, 1, "mano") => ("circuit.mano", MANO),
+            (false, 0, "asm") => ("program-first.asm", ASM),
+            (false, 1, "asm") => ("program-second.asm", ASM),
+            (false, 2, "rtl") => ("program-first.rtl", RTL),
+            (false, 3, "rtl") => ("program-second.rtl", RTL),
+            (false, 4, "mano") => ("circuit-first.mano", MANO),
+            (false, 5, "mano") => ("circuit-second.mano", MANO),
+            (true, 0, "rtl") => ("program-first.rtl", RTL),
+            (true, 1, "rtl") => ("program-second.rtl", RTL),
+            (true, 2, "mano") => ("circuit-first.mano", MANO),
+            (true, 3, "mano") => ("circuit-second.mano", MANO),
             _ => {
                 state.failure = 21;
                 return Err("Unexpected native export order or format".into());
