@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const TARGET: &str = "windows-x86_64-nsis";
-const MAX_UPDATE_BYTES: u64 = 250 * 1024 * 1024;
+const MAX_UPDATE_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
 
 pub fn embedded_public_key() -> &'static str {
