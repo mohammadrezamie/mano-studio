@@ -57,3 +57,10 @@ The installed WebView smoke failed at the initial ASM export readiness gate with
 Current code head: `f0d7825fd46b65406d7a01c941be931a60d98633`. Production `write_atomically` now reads the selected destination after replacement and compares the exact saved bytes with the requested payload before returning success. The smoke probe calls the same writer and separately checks the disk bytes.
 
 Run [46895739044](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739044) passed the targeted RTL suite (359 tests) and full repository suite (1,717 tests) on both Windows and Ubuntu. Windows and Ubuntu preview artifacts were uploaded. Exact-head React/Playwright run [46895739201](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739201) and Windows NSIS/installed WebView run [46895739111](https://github.com/mohammadrezamie/mano-studio/actions/runs/46895739111) remain in progress. This is not installer qualification: manual native dialog acceptance is still required.
+
+
+## RTL visual and regression update — 2026-12-02
+
+The Persian RTL screenshot exposed incorrect pane order and a left-aligned primary Translate action. The CSS now places RTL input on the right, Assembly output on the left and Translate at the right edge, while Monaco and Assembly text remain LTR. Screenshot artifact 15610679934 from run [46896931150](https://github.com/mohammadrezamie/mano-studio/actions/runs/46896931150) visually confirms the layout. That run's first browser test failed because the new locator matched both forward and reverse editors; the test was scoped to the forward panel in code head `c123a63e7d9bab5cfdd7ef7d341ee748f1f9a210`.
+
+At this code head, `npm run build` passed, and Windows plus Ubuntu each passed 359 targeted RTL tests and 1,717 full-suite tests. React/Playwright run [46897180361](https://github.com/mohammadrezamie/mano-studio/actions/runs/46897180361) and Windows NSIS/installed WebView run [46897180452](https://github.com/mohammadrezamie/mano-studio/actions/runs/46897180452) remain pending. Manual interactive native-dialog acceptance remains mandatory.
