@@ -121,7 +121,7 @@ fn safe_export_name(input:&str,extension:&str)->Result<String,String>{
 }
 
 #[tauri::command]
-async fn save_export_file(app:tauri::AppHandle,content:String,file_name:String,format:String)->Result<Option<String>,String>{
+async fn save_export_file(window:tauri::WebviewWindow,app:tauri::AppHandle,content:String,file_name:String,format:String)->Result<Option<String>,String>{
     if content.len()>1_048_576{return Err("Export exceeds one MiB".into());}
     let (extension,title,filter)=match format.as_str(){
         "asm"=>("asm","Save Mano assembly","Mano Assembly"),
@@ -134,7 +134,7 @@ async fn save_export_file(app:tauri::AppHandle,content:String,file_name:String,f
         let probe=app.try_state::<export_probe::Probe>().ok_or("Native export probe unavailable")?;
         return probe.save(&format,&content).map(Some);
     }
-    let Some(selected)=app.dialog().file().set_title(title).set_file_name(safe_name).add_filter(filter,&[extension]).blocking_save_file() else{return Ok(None);};
+    let Some(selected)=window.dialog().file().set_parent(&window).set_title(title).set_file_name(safe_name).add_filter(filter,&[extension]).blocking_save_file() else{return Ok(None);};
     let mut path=selected.into_path().map_err(|e|format!("Invalid save path: {e}"))?;
     if !path.extension().and_then(|v|v.to_str()).is_some_and(|v|v.eq_ignore_ascii_case(extension)){
         return Err(format!("Please choose a filename ending in .{extension}; no file was written"));
