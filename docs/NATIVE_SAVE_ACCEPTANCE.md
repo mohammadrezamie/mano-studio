@@ -8,7 +8,8 @@ This checklist separates automated exact-byte verification from interactive Wind
 - RTL-to-Assembly export writes a literal ASM fixture and reads back exact UTF-8 bytes.
 - Assembly-to-RTL export writes a literal RTL fixture and reads back exact UTF-8 bytes.
 - Circuit project export writes a literal versioned .mano fixture and reads back exact UTF-8 bytes.
-- Normal order is ASM → RTL → .mano; a second fresh process exercises RTL → .mano.
+- Normal order is ASM → ASM → RTL → RTL → .mano → .mano in one process; a second fresh process exercises RTL → RTL → .mano → .mano.
+- Each repeated export uses a distinct private probe filename, then reads the file back and compares every UTF-8 byte.
 - The probe uses the same atomic writer as production but bypasses the interactive Save dialog.
 - The smoke probe is unavailable in normal production sessions and its temporary directory is removed on exit.
 - Unit tests cover Persian filenames, path sanitization, extension validation, reserved Windows names, exact UTF-8 writes, replacement of an existing file, cleanup of temporary files and rejection of non-file destinations.
@@ -28,7 +29,7 @@ Record OS version, app version, exact commit SHA, package SHA-256, tester and da
 - [ ] Enter a filename without an extension; the correct extension is applied.
 - [ ] Enter a mismatched extension; the save is rejected with a useful message.
 - [ ] Test an unwritable directory and simulated disk/write failure; the existing file remains intact and output stays available.
-- [ ] Repeat ASM and RTL saves several times in one process, in both orders.
+- [ ] Repeat ASM, RTL and .mano saves several times in one process, in both normal and RTL-first orders.
 - [ ] Confirm no network is required and no broad filesystem permission or arbitrary-path IPC is exposed.
 - [ ] Confirm browser preview continues to use its browser-download fallback.
 
