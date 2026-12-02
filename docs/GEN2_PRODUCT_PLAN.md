@@ -106,3 +106,9 @@ Academy slice: Chapter 3 now has an original bilingual interactive 8/16-bit word
 
 
 Branded academy candidate 7d4d7ba passed all five exact-head workflows, including installed Windows package smoke 46737539670. Reconcile all six incoming stress-repair files with merged develop; only product-plan documentation overlaps. Fresh integrated CI required. This does not verify physical RTL export, signed updates or public release.
+
+
+Academy UX follow-up: exact browser evidence for #258 showed a redundant static half-adder landing and a clipped tall-element representation screenshot. Replace the duplicate static table with a compact introduction and six keyboard-accessible direct section shortcuts; focus actual destinations and preserve existing lesson controls and experiment launch. Stretch answer and bit controls to avoid scattered tiny targets. Capture live/assessment viewport screenshots rather than oversized element screenshots; verify navigation and focus in browser test. Stacked on tested React head 7d4d7ba; keep its in-flight native build unchanged. New visual/native acceptance pending.
+
+
+Owner requested animated text color. Add finite graphite/steel/bronze title color cycles on Home and Academy and one short logo settling animation at startup. No infinite pulsing, rainbow gradients, simulated state coloration or animation of code/body text; retain static fallback, respect animation preference, reduced motion and forced colors. Browser regression checks motion name, two cycles, system reduced-motion and disabled preference. Actual contrast/visual and native acceptance pending. #264 stacked path filters currently only trigger Tests; full React/browser checks required after retarget/integration, not implied by Tests success.
