@@ -32,7 +32,7 @@ For Beta, the channel must be `beta`, version must use a supported `-beta.N` pre
 
 1. Feed is fetched over HTTPS from the channel's fixed GitHub Releases feed tag, never the shared `latest` alias.
 2. Native code requires generation 2, the installed channel, a monotonic same-channel version, exact tag, exact target and exact official GitHub asset URL.
-3. Declared size must be positive and no larger than 250 MiB. Actual content length must match. Only approved HTTPS GitHub release hosts and a maximum of five redirects are accepted.
+3. Declared size must be positive and no larger than 512 MiB. Actual content length must match. Only approved HTTPS GitHub release hosts and a maximum of five redirects are accepted.
 4. SHA-256 is recomputed over the downloaded bytes and compared with `platforms.windows-x86_64-nsis.sha256`.
 5. Tauri updater Minisign verification must pass, including the signed version trusted comment (`requireSignedVersion=true`). The updater verifies again immediately before installation.
 6. Install is possible only after a second feed check confirms the same expected version and the user explicitly confirms installation.
