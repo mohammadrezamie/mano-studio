@@ -21,8 +21,8 @@ export function CpuCycleLesson({lang,onOpenCpu}:{lang:"en"|"fa";onOpenCpu:()=>vo
  const frame=trace&&index>0?trace.frames[index-1]:null;
  const registers=frame?.registers??trace?.initial;
  const finalFrame=trace?.frames.length?trace.frames[trace.frames.length-1]:null;
- const finalStore=trace?.frames.map(f=>f.memory_write).filter((w):w is [number,number]=>!!w&&w[0]===0x302);
- const sum=finalStore?.length?finalStore[finalStore.length-1][1]:null;
+ const finalStore=trace?trace.frames.map(f=>f.memory_write).filter((w):w is [number,number]=>!!w&&w[0]===0x302):[];
+ const sum=finalStore.length?finalStore[finalStore.length-1][1]:null;
  const score=(acAnswer==="0001"?1:0)+(eAnswer==="1"?1:0);
  const stop=trace?.stop??"";
  return <section className="cpuCycleLesson" data-testid="cpu-cycle-lesson">
