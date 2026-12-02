@@ -51,9 +51,13 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
    if(!initialExport.rtl_first){
+    // React may commit the output value before the enabled state of the
+    // export control. Wait for the complete UI contract, not output alone.
+    stage=31;
+    await wait(()=>{const button=document.querySelector('[data-testid="rtl-export"]');return !!button&&!button.disabled;});
     stage=19;
     const asmExport=document.querySelector('[data-testid="rtl-export"]');
-    if(!asmExport||asmExport.disabled)throw Error("ASM native export unavailable");
+    if(!asmExport||asmExport.disabled)throw Error("ASM native export unavailable after readiness wait");
     asmExport.click();
     await waitExport(1);
     await wait(()=>!document.querySelector('[data-testid="rtl-export"]').disabled);
