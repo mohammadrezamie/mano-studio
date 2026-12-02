@@ -263,6 +263,16 @@ pub(crate) fn write_atomically(destination: &Path, bytes: &[u8]) -> io::Result<(
     };
 
     replace_atomically(&temporary_path, destination, destination_exists)?;
+
+    // Verify the bytes at the user-selected path, not only the temporary file.
+    let saved = fs::read(destination)?;
+    if saved.len() != bytes.len() || saved.as_slice() != bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Saved export failed byte-for-byte verification",
+        ));
+    }
+
     drop(guard);
     Ok(())
 }
