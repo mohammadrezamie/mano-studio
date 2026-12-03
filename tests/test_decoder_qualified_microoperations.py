@@ -216,3 +216,62 @@ def test_decoder_qualified_register_and_io_fragments_require_sc_termination(sour
     assert any(d.code == "MICROOP_MISSING_TERMINATOR" for d in result.diagnostics)
     with pytest.raises(ValueError):
         _ = result.assembly
+
+
+@pytest.mark.parametrize("source", [
+    "D7IT3: AC ← M[100]",
+    "D7I'T3: M[100] ← AC",
+    "R'T0: PC ← 100",
+    "R'T1: AC ← AC + M[100]",
+    "R'T0: AC ← AC + M[M[100]]",
+    "R'T0: AC ← AC + M[100], SC ← 0",
+    "D7'IT3: PC ← M[100]",
+    "IT3: AC ← AC + M[100]",
+    "D7T3: AC ← M[100]",
+    "D7IT4: PC ← 100",
+])
+def test_control_qualifiers_never_fall_back_to_literal_shorthand(source):
+    result = translate(source)
+    assert not result.ok
+    assert not result.instructions
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("T4: AC ← M[100]", "LDA 100"),
+    ("T0: PC ← 100", "BUN 100"),
+    ("r' t0 : ac <- ac + m[00E]", "ADD 00E"),
+    ("D7IT3: IEN ← 1, SC ← 0", "ION"),
+    ("D7I'T3: AC ← 0, SC ← 0", "CLA"),
+    ("D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0", "LDA X"),
+])
+def test_shorthand_and_genuine_control_sequences_remain_recognized(source, expected):
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == expected
+
+
+@pytest.mark.parametrize("decoder", ["Decode IR", "D0...D7 ← Decode IR(12-14)"])
+@pytest.mark.parametrize("prefix", ["D7IT2", "D7'IT2", "D2T2", "RT2", "IT2", "R'T1"])
+def test_fetch_decode_marker_rejects_execution_or_mistimed_qualifier(prefix, decoder):
+    result = translate(
+        f"T0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\n"
+        f"{prefix}: {decoder}\nD7I'T3: AC ← 0, SC ← 0"
+    )
+    assert not result.ok
+    assert result.instructions == ()
+    assert [(entry.line, entry.code) for entry in result.diagnostics] == [
+        (3, "MICROOP_CONTROL_GROUP_MISMATCH" if prefix != "R'T1" else "MICROOP_DECODER_TIMING")
+    ]
+
+
+@pytest.mark.parametrize("decoder", ["Decode IR", "D0...D7 ← Decode IR(12-14)"])
+@pytest.mark.parametrize("prefix", ["T2", "R'T2", "R′T₂"])
+def test_fetch_decode_marker_accepts_plain_and_legacy_prefixes(prefix, decoder):
+    result = translate(
+        f"T0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\n"
+        f"{prefix}: {decoder}\nD7I'T3: AC ← 0, SC ← 0"
+    )
+    assert result.ok
+    assert result.assembly == "CLA"

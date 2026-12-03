@@ -2,9 +2,29 @@
 
 - Successful exports now stage and sync the Assembly text before replacing the destination. A storage failure during staging or replacement does not truncate a previous export or publish a partial new file.
 - Linux local verification: 438 passed, 2 skipped across the isolated CLI, literal classroom acceptance, RTL engine audit and decoder-qualified microoperation suites. The real CLI covered Unicode paths and exact bytes; injected storage errors covered existing and absent destinations.
-- Next: include this change in the Windows regression lane when reviewed. This does not change Gen 2 native Save As or updater readiness, and it does not publish an installer.
+- The original exact public Windows and Ubuntu regression passed before integration with the later RTL validation work. This does not change Gen 2 native Save As or updater readiness, and it does not publish an installer.
 
 ---
+
+## Python RTL control-qualifier compatibility follow-up
+
+- Exact Windows and Ubuntu CI on `ba9a9a8d` exposed one existing compatibility case missed by the initial focused suite: a single direct-literal ADD annotated with legacy R-prime T0. Retain that explicit legacy form while keeping mismatched control groups, branches, indirect reads and multi-transfer shortcuts rejected.
+- The original translator test is unchanged. The translator and decoder suites passed 166 tests locally; broader RTL/CLI checks passed 585 with 2 skips. Fresh exact-head public regression is required.
+
+## Python RTL control-qualifier checkpoint
+
+- Single-statement shorthand no longer discards decoder or control qualifiers to emit a different instruction. Plain timing-only shorthand and genuine qualified sequences remain supported.
+- Reproduced seven wrong outputs. Local Linux: 12 focused cases and 504 broad regression cases passed, with 2 regression skips. An isolated CLI check preserved the existing output on a mismatched qualifier and accepted the matching unqualified shorthand control. Public CI is separate.
+
+## Python RTL literal-address checkpoint
+
+- Do not interpret register names like AC and E as fixed addresses in standalone branch operands or direct/indirect memory expressions. Explicit zero-padded hex addresses still compile; ordinary short hexadecimal literals remain valid.
+- Reproduced six silent wrong outputs before fixing. Linux: 15 focused cases and 492 regression cases passed, with 2 regression skips. An isolated CLI check preserved the previous output on ambiguous input and emitted the expected BUN for the explicit literal. Public CI is separate.
+
+## Python RTL-to-Assembly look-alike input checkpoint
+
+- Reject Unicode look-alike letters in registers, keywords and control labels before they can become valid ASCII code through case conversion. Existing Unicode RTL notation and comments still work. Diagnostics identify the offending column.
+- Local Linux Python 3.12: 477 passed, 2 skipped across the RTL audit, decoder-qualified, standalone CLI, classroom literal and reverse suites. Public CI is separate.
 
 ## Latest continuation checkpoint — 2 December 2026, 23:07 +0330
 
@@ -46,6 +66,7 @@
 - Issue #278 remains policy-only: the update eligibility code is not yet a signed updater, download manager or in-app installer. Stable and Beta feeds must remain distinct, with signed manifests, target/hash/signature checks, downgrade/channel-switch confirmation and rollback.
 - Stable and Beta are product channels independent of architecture. Do not publish unqualified binaries. Current CI artifacts are temporary engineering previews, not public releases.
 - Keep the 13-chapter academy genuinely interactive and engine-backed. The cross-chapter Scenario Composer remains tracked in #272; do not claim all-chapter simulator coverage until each model, lesson, oracle and limitation is verified.
+- Foundation practice preserves keyboard focus after checking, retrying, advancing and restarting. If saving progress fails, practice progress and reset state remain available across workspace changes in the open window. The localized warning explains that they were not saved; it clears after the next successful save. A standalone workbench browser test exercises both languages with a simulated storage quota failure; this does not add course coverage or verify a native screen reader.
 
 ### Next actions
 
@@ -102,6 +123,11 @@ Both conversion directions now request confirmation before replacing a nonempty 
 
 See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, evidence, RTL UX, curriculum, localization, credits and release gates. The previous Python retention mandate is superseded. Current development branch implements RTL symbol pad/file confirmation/annotated guided export, first learning practice, About and startup changes; exact fresh CI pending. Earlier checkpoints below are historical.
 
+## Gen 2 RTL editor keyboard navigation
+
+The Gen 2 RTL editor lets Tab and Shift+Tab reach neighboring workbench controls in English and Persian. Monaco's separate indentation commands and the plain-text fallback remain available. Keyboard activation of the symbol pad retains focus in both editors while advancing the insertion caret. Pointer replacement and Monaco undo are unchanged. Native WebView keyboard and assistive-technology acceptance remain separate.
+
+
 ## Current checkpoint — 30 November 2026 (instructor review and foundation reset)
 
 ## Current product direction — professional public project and Gen 2
@@ -127,6 +153,10 @@ Python is no longer mandatory for new development. Preserve current Stable/Beta 
 Each verified regression includes the 359 targeted RTL cases. Stable and Beta candidate packaging, install, launch smoke and uninstall succeeded on hosted Windows. Current download links and artifact digests are in [CLASSROOM_HANDOFF.md](CLASSROOM_HANDOFF.md). The independent literal/invalid-file regression expansion from #166 is in follow-up PRs #167 (Stable) and #168 (Beta); their new tests and builds are not yet verified. #161 is closed as superseded; #127 still has unique UI acceptance work.
 
 Beta #165 remains open: initial green build had a wrong virtualenv PATH, corrected at `b3dfa35f5e65d882a18b61e16b9d9de420190f5a`. [Fresh verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46407506596) must establish the actual build interpreter and installed runtime inventory. Do not treat earlier green results as that evidence. Runtime/Qt issue #149, signing and physical Windows acceptance remain open; no public promotion.
+
+## Gen 2 CPU memory inspector validation
+
+The Basic Computer memory inspector rejects out-of-range text instead of silently truncating it to a different address. Valid 12-bit hexadecimal addresses, including an optional `0x` prefix, still show the recorded memory. Browser coverage exercises the input in English and Persian using a mocked trace; native CPU execution and package readiness are unchanged. A verified trace-to-source mapping now selects the exact Assembly line without changing the trace clock or source. Unmapped frames have no source action. Line-specific Assembly diagnostics also jump to source, localize with the current interface language, and do not invent a location for document-wide failures.
 
 ## 30 November 2026 — CLI export guard and runtime evidence
 
