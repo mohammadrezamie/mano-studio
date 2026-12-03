@@ -123,11 +123,13 @@ class InventoryTests(unittest.TestCase):
                 [
                     {
                         "path": "LICENSE-MIT",
+                        "origin": "crate",
                         "size_bytes": len(license_text),
                         "sha256": hashlib.sha256(license_text).hexdigest(),
                     },
                     {
                         "path": "NOTICE.md",
+                        "origin": "crate",
                         "size_bytes": len(notice_text),
                         "sha256": hashlib.sha256(notice_text).hexdigest(),
                     },
