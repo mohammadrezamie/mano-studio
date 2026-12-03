@@ -133,6 +133,10 @@ def build_bundle(metadata, report, output):
         json.dumps(index, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
+    sources = ROOT / "nextgen/desktop/third-party/rust-licenses/SOURCES.md"
+    if not sources.is_file():
+        raise ValueError(f"Rust license provenance file is missing: {sources}")
+    shutil.copyfile(sources, output / "SOURCES.md")
     (output / "THIRD_PARTY_RUST_NOTICES.txt").write_bytes(b"".join(notice_parts))
     return index
 
