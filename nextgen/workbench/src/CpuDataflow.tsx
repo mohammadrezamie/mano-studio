@@ -3,7 +3,7 @@ type MemoryAccess=[number,number];
 export type DataflowFrame={timing:number;rtl:string;memory_read:MemoryAccess|null;memory_write:MemoryAccess|null;source_line:number|null;registers:{ir:number;sc:number}};
 export type MemoryImage={image:MemoryAccess[];frames:DataflowFrame[]};
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
-export function CpuDataflow({lang,trace,index,source}:{lang:"en"|"fa";trace:MemoryImage;index:number;source:string}){
+export function CpuDataflow({lang,trace,index,source,onSourceLine}:{lang:"en"|"fa";trace:MemoryImage;index:number;source:string;onSourceLine:(line:number)=>void}){
  const fa=lang==="fa";
  const [address,setAddress]=useState("300");
  const entered=address.trim();
@@ -21,11 +21,11 @@ export function CpuDataflow({lang,trace,index,source}:{lang:"en"|"fa";trace:Memo
  const register=read?(frame?.timing===1?"IR":frame?.timing===3?"AR":"DR"):(write?(op===3?"AC":op===5?"PC":"DR"):null);
  const from=read?"MEMORY":register,to=read?register:"MEMORY";
  const sourceLine=frame?.source_line;
- const sourceText=sourceLine?source.split(/\r?\n/)[sourceLine-1]:null;
+ const sourceText=sourceLine&&Number.isSafeInteger(sourceLine)&&sourceLine>0?source.split(/\r?\n/)[sourceLine-1]:undefined;
  return <section className="cpuDataflow" aria-label={fa?"مسیر انتقال داده":"Data transfer"}>
  <div className="cpuFlowHeader"><h2>{fa?"مسیر انتقال داده":"Data transfer"}</h2><span className="chip">{frame?"T"+frame.timing:"READY"}</span></div>
  <div className="cpuRtlAction" data-testid="cpu-rtl-action" dir="ltr">{frame?frame.rtl:"—"}{frame&&frame.registers.sc===0?", SC ← 0":""}</div>
- {sourceLine&&<div className="cpuSourceLocation"><small>{fa?"خط متن اولیه حافظه":"Original memory-image source line"} {sourceLine}</small><code dir="ltr">{sourceText}</code></div>}
+ {sourceLine&&sourceText!==undefined?<div className="cpuSourceLocation"><small>{fa?"خط متن اولیه حافظه":"Original memory-image source line"} {sourceLine}</small><code dir="ltr">{sourceText}</code><button data-testid="cpu-jump-source" onClick={()=>onSourceLine(sourceLine)}>{fa?"رفتن به خط ":"Go to source line "}{sourceLine}</button></div>:null}
  {access&&register?<div className="cpuTransfer" dir="ltr" data-testid="cpu-transfer" aria-label={from+" to "+to}>
    <div><small>{from}</small><strong>{from==="MEMORY"?"M["+hex(access[0],3)+"]":from}</strong></div>
    <div className="cpuTransferArrow"><small>{hex(access[1])}</small><svg viewBox="0 0 100 18" aria-hidden="true"><path d="M3 9 H93 M85 2 L93 9 L85 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></div>

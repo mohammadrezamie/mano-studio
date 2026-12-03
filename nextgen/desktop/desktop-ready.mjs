@@ -186,6 +186,11 @@ async function ready(){
    document.querySelector('[data-testid="cpu-prev"]').click();
    await wait(()=>memory()==="0000");
    seek(2);await wait(()=>document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="MEMORY to IR");
+   const cpuSource=document.querySelector('[data-testid="cpu-source"]');
+   document.querySelector('[data-testid="cpu-jump-source"]').click();
+   await wait(()=>document.activeElement===cpuSource&&cpuSource.value.slice(cpuSource.selectionStart,cpuSource.selectionEnd)==="LDA A");
+   if(!document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("2 / 21"))throw Error("Source jump altered the selected CPU clock");
+
    stage=14;
    document.querySelector('[aria-label="Circuit lab"]')?.click();
    await wait(()=>!!document.querySelector('[data-testid="circuit-experiment"]'));

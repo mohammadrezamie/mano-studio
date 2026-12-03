@@ -122,7 +122,7 @@ Beta #165 remains open: initial green build had a wrong virtualenv PATH, correct
 
 ## Gen 2 CPU memory inspector validation
 
-The Basic Computer memory inspector rejects out-of-range text instead of silently truncating it to a different address. Valid 12-bit hexadecimal addresses, including an optional `0x` prefix, still show the recorded memory. Browser coverage exercises the input in English and Persian using a mocked trace; native CPU execution and package readiness are unchanged.
+The Basic Computer memory inspector rejects out-of-range text instead of silently truncating it to a different address. Valid 12-bit hexadecimal addresses, including an optional `0x` prefix, still show the recorded memory. Browser coverage exercises the input in English and Persian using a mocked trace; native CPU execution and package readiness are unchanged. A verified trace-to-source mapping now selects the exact Assembly line without changing the trace clock or source. Unmapped frames have no source action.
 
 ## 30 November 2026 — CLI export guard and runtime evidence
 

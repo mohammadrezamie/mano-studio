@@ -13,6 +13,17 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fa=lang==="fa";
  const [source,setSource]=useState(example),[limit,setLimit]=useState(128),[trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const revision=useRef(0);
+ const editor=useRef<HTMLTextAreaElement>(null);
+ function jumpToSource(line:number){
+  const element=editor.current;
+  if(!element||!Number.isSafeInteger(line)||line<1)return;
+  const lines=element.value.split("\n"),text=lines[line-1];
+  if(text===undefined)return;
+  const start=lines.slice(0,line-1).reduce((offset,row)=>offset+row.length+1,0);
+  element.focus();
+  element.setSelectionRange(start,start+text.length);
+ }
+
  function invalidate(){revision.current++;setTrace(null);setIndex(0);setBusy(false);setError("");}
  async function run(){
   if(!native||busy||!tauri?.core?.invoke)return;
@@ -31,7 +42,7 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  <div className="rtlHeading"><div className="logo"><Cpu size={23}/></div><div><h1>{fa?"پردازنده کامپیوتر پایه":"Basic Computer"}</h1><p className="hint">{fa?"ردیابی واقعی چرخه‌های ساعت از موتور Rust":"Actual clock traces from the native Rust engine"}</p></div></div>
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
- <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{[32,128,256,512].map(n=><option key={n}>{n}</option>)}</select></label><button onClick={()=>{invalidate();setSource(example);}}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="cpu-run" disabled={!native||busy||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p></div>
+ <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{[32,128,256,512].map(n=><option key={n}>{n}</option>)}</select></label><button onClick={()=>{invalidate();setSource(example);}}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="cpu-run" disabled={!native||busy||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p></div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>
  {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>setIndex(i=>i-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?"T"+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>setIndex(i=>i+1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>setIndex(trace!.frames.length)}>{fa?"پایان رد":"Last frame"}</button></div>
  <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>setIndex(Number(e.target.value))}/>
@@ -41,7 +52,7 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  <p role="status" data-testid="cpu-stop">{stopLabel}</p></>:<p className="hint">{fa?"ابتدا رد اجرا را بسازید، سپس چرخه‌ها را جلو و عقب ببرید.":"Generate a trace, then inspect each recorded clock forward or backward."}</p>}
  {error&&<p role="alert" data-testid="cpu-error" className="rtlError">{error}</p>}
  </div></div>
- {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source}/>}
+ {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source} onSourceLine={jumpToSource}/>}
  <p className="hint">{fa?"رد اجرا محدود و از پیش محاسبه‌شده است؛ برگشت فقط نمایش را تغییر می‌دهد. وقفه‌ها و دستگاه‌های ورودی/خروجی تعاملی هنوز پشتیبانی نمی‌شوند.":"Bounded precomputed trace; stepping backward changes the displayed snapshot only. Interrupt service and interactive I/O devices are not implemented."}</p>
  </section>;
 }

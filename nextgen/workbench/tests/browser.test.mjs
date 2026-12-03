@@ -552,7 +552,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
  }finally{if(browser)await browser.close();server.kill();}
 });
 
-test("CPU memory inspector rejects out-of-range input instead of showing the wrong address", async()=>{
+test("CPU inspector validates memory addresses and links verified trace frames to source", async()=>{
  const url="http://127.0.0.1:4179";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4179","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -563,13 +563,22 @@ test("CPU memory inspector rejects out-of-range input instead of showing the wro
   await page.addInitScript(()=>{
    const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
    window.__TAURI__={core:{invoke:async command=>{
-    if(command==="trace_cpu")return {image:[[0x100,0x7001],[0x302,0xCAFE],[0xFFF,0x1234]],initial,frames:[],stop:"LIMIT"};
+    if(command==="trace_cpu")return {
+     image:[[0x100,0x7001],[0x302,0xCAFE],[0xFFF,0x1234]],initial,stop:"LIMIT",
+     frames:[
+      {timing:0,registers:{...initial,ar:0x100,sc:1},memory_read:null,memory_write:null,rtl:"AR ← PC",source_line:null},
+      {timing:1,registers:{...initial,ar:0x100,ir:0x7001,pc:0x101,sc:2},memory_read:[0x100,0x7001],memory_write:null,rtl:"IR ← M[AR], PC ← PC + 1",source_line:2}
+     ]
+    };
     return {};
    }}};
   });
   await page.goto(url);
   await page.getByRole("button",{name:"Skip tour"}).click();
   await page.getByTestId("nav-cpu").click();
+  const program="ORG 100\n  HLT   ; target\nEND";
+  const source=page.getByTestId("cpu-source");
+  await source.fill(program);
   await page.getByTestId("cpu-run").click();
   const address=page.getByTestId("cpu-memory-address");
   await address.waitFor();
@@ -605,5 +614,30 @@ test("CPU memory inspector rejects out-of-range input instead of showing the wro
   await verifyAddresses();
   await type("1234");
   assert.match(await page.getByRole("alert").textContent(),/آدرس ۱۲ بیتی/);
+  const sourceLink=page.getByTestId("cpu-jump-source");
+  for(const lang of ["fa","en"]){
+   if(lang==="en"){
+    await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+    await page.getByRole("button",{name:"English"}).click();
+    await page.getByRole("button",{name:"Finish"}).click();
+   }
+   assert.equal(await sourceLink.count(),0,"Initial state has no verified source line");
+   await page.getByTestId("cpu-next").click();
+   assert.equal(await sourceLink.count(),0,"T0 has not fetched a source line");
+   await page.getByTestId("cpu-next").click();
+   assert.equal(await sourceLink.count(),1,"A verified instruction fetch should link to its source");
+   assert.match(await sourceLink.textContent(),lang==="fa"?/رفتن به خط 2/:/Go to source line 2/);
+   await sourceLink.focus();
+   await page.keyboard.press("Enter");
+   assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"  HLT   ; target");
+   assert.equal(await source.inputValue(),program);
+   assert.match(await page.getByTestId("cpu-clock").textContent(),/^2 \/ 2/);
+   await page.getByTestId("cpu-prev").click();
+   await page.getByTestId("cpu-prev").click();
+  }
+  await source.fill("ORG 100\nCLA\nEND");
+  assert.equal(await sourceLink.count(),0,"Editing source invalidates the displayed trace");
+
  }finally{await browser?.close();server.kill();}
 });
