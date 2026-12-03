@@ -397,3 +397,24 @@ The Mano RTL-to-Assembly engine repair is integrated on all three tracks. Main P
 - The reproducible full-ISA fixture is `examples/textbook_decoder_qualified.rtl`, with expected output in `examples/textbook_decoder_qualified.asm`.
 
 Next work: perform independent physical-machine acceptance and release-safety review (signing, native dependency redistribution and notices) before creating public Stable/Beta GitHub Releases. The current CI artifacts are Windows x64 development candidates, not public releases. Do not claim 32-bit Windows or macOS/Linux installer support.
+
+
+## Latest continuation checkpoint — 2026-12-03 (Mano Studio Gen 2)
+
+Project scope for this checkpoint is **Mano Studio only**.
+
+- Current development branch: `develop/nextgen-v2`.
+- Latest merged RTL QA change: PR [#305](https://github.com/mohammadrezamie/mano-studio/pull/305), merge commit `d8092b1001ebf58ac3686e42cfd26355a85e18da`.
+- PR-head parity, Windows/Ubuntu repository regression, Windows/Ubuntu Rust core and Windows NSIS installed-WebView smoke/uninstall all passed. Exact run IDs and artifact hashes are recorded in `docs/STATUS.md` and issue [#246](https://github.com/mohammadrezamie/mano-studio/issues/246).
+- Post-merge Rust core verification also passed on both Windows and Ubuntu: run [47145395818](https://github.com/mohammadrezamie/mano-studio/actions/runs/47145395818).
+- Post-merge Windows package verification is pending: run [47145395973](https://github.com/mohammadrezamie/mano-studio/actions/runs/47145395973). After it succeeds, verify the landed artifact hash and update `README.md` plus `docs/DOWNLOADS.md`. Do not use the temporary PR artifact as the landed download.
+- No public release has been published yet.
+
+### Next actions
+
+1. Finish post-merge package, lock-integrity, installed WebView and uninstall verification on the landed commit; publish its artifact link and hashes in the README/download ledger.
+2. Keep PR [#301](https://github.com/mohammadrezamie/mano-studio/pull/301) gated until the owner completes physical Windows 11 Save, Cancel, overwrite confirmation, Persian path, extension and error-path acceptance using `docs/NATIVE_SAVE_ACCEPTANCE.md`.
+3. After PR #301 is accepted and integrated, rebase and security-review Update Center PR [#287](https://github.com/mohammadrezamie/mano-studio/pull/287); it overlaps the native Save As files and is not merge-ready.
+4. Publish the first Stable/Beta release only after the required manual acceptance, dependency/license notices, signing and release-byte verification are complete.
+
+Do not remove the Python generation or label the Rust preview as a public Stable release until the complete desktop acceptance gates pass.
