@@ -32,7 +32,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
           npm run build
           if ($LASTEXITCODE -ne 0) { throw 'React build failed' }
-      - name: Record toolchain and verify committed locks
+      - name: Record toolchain, test core and bundle Rust license notices
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
@@ -42,59 +42,44 @@ jobs:
           python --version | Out-File evidence/toolchain.txt -Append
           cargo test --locked --manifest-path ../core/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Rust core tests failed' }
+
           Copy-Item ../workbench/package-lock.json evidence/package-lock.json
           node stage-assets.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Frontend staging failed' }
+
+          python -m unittest discover -s ../audit -p 'test_*.py'
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Rust inventory and notice tests failed' }
+
+          python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
+          if ($LASTEXITCODE -ne 0) { throw 'Rust third-party license notice bundle failed' }
+          Copy-Item src-tauri/notices/rust/index.json evidence/windows-rust-notice-index.json
+          Copy-Item src-tauri/notices/rust/THIRD_PARTY_RUST_NOTICES.txt evidence/THIRD_PARTY_RUST_NOTICES.txt
+          Copy-Item src-tauri/notices/rust/SOURCES.md evidence/rust-license-sources.md
+
           Copy-Item src-tauri/notices/npm-production-inventory.json evidence/npm-production-inventory.json
           Copy-Item src-tauri/icons/brand-icon-evidence.json evidence/brand-icon-evidence.json
           Copy-Item src-tauri/icons/icon.ico evidence/brand.ico
           Copy-Item ../workbench/src/brand.svg evidence/brand.svg
-
           Copy-Item src-tauri/Cargo.lock evidence/Cargo.lock
-          python -m unittest discover -s ../audit -p 'test_*.py'
-          if ($LASTEXITCODE -ne 0) { throw 'Windows Rust inventory unit tests failed' }
+
           cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | Out-File evidence/cargo-metadata.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'Cargo metadata failed' }
           python ../audit/windows_rust_inventory.py | Out-File evidence/windows-rust-inventory.json -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'Windows x64 Rust dependency inventory failed' }
+
           $inventory = Get-Content evidence/windows-rust-inventory.json -Raw | ConvertFrom-Json
           if ($inventory.target -ne 'x86_64-pc-windows-msvc') { throw 'Unexpected inventory target' }
           if ($inventory.feature_profile -ne 'default + tauri/custom-protocol') { throw 'Unexpected Tauri feature profile' }
           if ($inventory.packages.Count -lt 1) { throw 'Empty Rust dependency inventory' }
           $missing = @($inventory.packages | Where-Object { !$_.license_expression -and !$_.license_file_declared })
           if ($missing.Count -gt 0) { throw ('Packages without license declarations: ' + (($missing | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
+          $withoutText = @($inventory.packages_missing_license_text)
+          if ($withoutText.Count -gt 0) { throw ('Packages without bundled license text: ' + (($withoutText | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
           foreach ($package in $inventory.packages) {
             foreach ($licenseFile in $package.license_text_files) {
-              if ($licenseFile.sha256 -notmatch '^[0-9a-f]{64}
-        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
-      - name: Verify resolved lock unchanged and compute package hash
-        shell: pwsh
-        run: |
-          if ((Get-FileHash ../workbench/package-lock.json).Hash -ne (Get-FileHash evidence/package-lock.json).Hash) { throw 'Frontend lock changed during build' }
-          if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
-          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
-          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
-          Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
-      - name: Install, launch actual local WebView and uninstall
-        shell: pwsh
-        run: ./smoke.ps1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gen2-desktop-packaging-evidence
-          path: nextgen/desktop/evidence/
-          if-no-files-found: warn
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gen2-0.2.0-windows-x64-setup-experiment
-          path: nextgen/desktop/src-tauri/target/release/bundle/nsis/*setup.exe
-          if-no-files-found: error
-          retention-days: 3
-) { throw ('Invalid license text hash: ' + $package.name + '/' + $licenseFile.path) }
+              if ($licenseFile.sha256 -notmatch '^[0-9a-f]{64}$') { throw ('Invalid license text hash: ' + $package.name + '/' + $licenseFile.path) }
             }
           }
-          $withoutText = @($inventory.packages_missing_license_text)
           $legacySyntax = @($inventory.packages_with_legacy_license_syntax)
           @{
             target = $inventory.target
@@ -103,7 +88,10 @@ jobs:
             packages_missing_license_text = $withoutText
             packages_with_legacy_license_syntax = $legacySyntax
           } | ConvertTo-Json -Depth 8 | Out-File evidence/windows-rust-license-review.json -Encoding utf8
-          Write-Host ("Rust packages: {0}; no root license text: {1}; legacy slash declarations requiring review: {2}" -f $inventory.packages.Count, $withoutText.Count, $legacySyntax.Count)
+          Write-Host ("Rust packages: {0}; license files: {1}; legacy slash declarations requiring review: {2}" -f $inventory.packages.Count, (($inventory.packages | ForEach-Object { $_.license_text_files.Count } | Measure-Object -Sum).Sum), $legacySyntax.Count)
+
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop native export tests failed' }
       - name: Build Windows NSIS preview
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
       - name: Verify resolved lock unchanged and compute package hash
