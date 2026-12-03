@@ -16,8 +16,10 @@ await copyFile(resolve(root,"desktop-ready.mjs"),resolve(dist,"desktop-ready.mjs
 
 // Preserve notices from every resolved production npm package, plus adopted source.
 const notices=resolve(root,"src-tauri/notices");
-await rm(notices,{recursive:true,force:true});
 await mkdir(notices,{recursive:true});
+// Preserve the Rust notice bundle generated from Cargo sources by the release
+// workflow. Tauri invokes this staging script again as beforeBuildCommand.
+await rm(resolve(notices,"npm"),{recursive:true,force:true});
 const lock=JSON.parse(await readFile(resolve(workbench,"package-lock.json"),"utf8"));
 const inventory=[];
 for(const [path,meta] of Object.entries(lock.packages)){
