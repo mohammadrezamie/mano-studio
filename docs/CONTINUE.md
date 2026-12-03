@@ -1,6 +1,6 @@
 ## Current continuation checkpoint - 3 December 2026
 
-Current develop documentation head: `81f0a2a8731c5237c9790425c353366654080c88` (documentation-only parity checkpoint on code snapshot `52e9ae47e47bfc719572d8b94acd84c66921583a`). Native Save As integration code head: `76a07f73987989753b86f138985cefbe45fcdb1e`.
+Current develop/nextgen-v2 head includes PR #308, merged as `85c6577641dfe154200e9e642d999a210e343e82`. Native Save As is being rebased onto that updated base in `integrate/gen2-native-save-after-rust-notices`; exact-head CI must be rerun before merge or release qualification.
 
 ### Merged into `develop/nextgen-v2`
 
@@ -9,6 +9,7 @@ Current develop documentation head: `81f0a2a8731c5237c9790425c353366654080c88` (
 - PR #300: Qt Beta circuit/source project import and notation-aware RTL example search. The import is limited to documented compatible circuit and source formats; unsupported projects remain unchanged and must be opened in the Qt application.
 - PR #302: Chapter 3 assessment focus handling. Exact-head React/Playwright, Windows and Ubuntu regression, and Windows NSIS/install/WebView workflows passed. Windows and Ubuntu each passed 414 targeted RTL tests and 1,783 full tests. The browser test checks English and Persian keyboard flows, focus after submit/retake and best-score preservation. Merged as `52e9ae47e47bfc719572d8b94acd84c66921583a`.
 - PR #303: current-head RTL cross-engine parity audit. The 73,953-case corpus passed on source snapshot `52e9ae47e47bfc719572d8b94acd84c66921583a`: Rust classified all cases correctly, with zero false rejects, false accepts, unsafe results or regressions, and 16,396 gains over pinned Gen 1 baselines. Evidence run [47124268902](https://github.com/mohammadrezamie/mano-studio/actions/runs/47124268902), artifact [15730758932](https://github.com/mohammadrezamie/mano-studio/actions/runs/47124268902/artifacts/15730758932). Merged documentation checkpoint as `81f0a2a8731c5237c9790425c353366654080c88`. This is a strict parity gate, not proof of complete coverage.
+- PR #308: target-filtered Windows x64 Rust third-party license inventory and notice bundle. Exact-head Windows/Ubuntu tests, RTL parity, license inventory, NSIS packaging, installed notice-hash verification, WebView launch and uninstall passed on `5044dfa1759dd3633483ff56227752a5eeafae1c`; merged as `85c6577641dfe154200e9e642d999a210e343e82`. The inventory covered 132 selected package entries and 233 license/notice texts; five legacy slash-style declarations remain flagged for manual review. This is a notice bundle, not a legal opinion or complete binary SBOM.
 
 ### Native Windows Save As - PR #301 (draft)
 
