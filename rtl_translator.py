@@ -1624,7 +1624,11 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     # قالب کوتاه‌شدهٔ سطح دستور با برچسب زمانی نیز پذیرفته می‌شود؛ برای نمونه:
     # T0: AC ← AC + M[100]. این مسیر برای انتقال‌های داخلیِ تنها، مانند
     # DR ← AC یا PC ← PC + 1، به کار نمی‌رود؛ چون چنین انتقالی به‌تنهایی یک دستور کامل نیست.
-    if len(operations) == 1 and not conditions and not block.decoders:
+    # A control qualifier selects a microcycle, not an instruction shortcut.
+    if (
+        len(operations) == 1 and not conditions and not block.decoders
+        and operations[0].qualifier is None
+    ):
         only = operations[0]
         direct_candidate = ParsedBlock((only,), (), (), (), block.has_timing)
         direct, direct_errors = _recognize_shorthand(direct_candidate)
@@ -1644,8 +1648,7 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
         if direct and not direct_errors and (
             literal_memory_lvalue or literal_memory_rhs or direct_branch
             or (
-                register_shorthand and only.qualifier is None
-                and (only.timing is None or only.timing == 3)
+                register_shorthand and (only.timing is None or only.timing == 3)
             )
         ):
             return direct, []

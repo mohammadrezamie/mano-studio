@@ -216,3 +216,33 @@ def test_decoder_qualified_register_and_io_fragments_require_sc_termination(sour
     assert any(d.code == "MICROOP_MISSING_TERMINATOR" for d in result.diagnostics)
     with pytest.raises(ValueError):
         _ = result.assembly
+
+
+@pytest.mark.parametrize("source", [
+    "D7IT3: AC ← M[100]",
+    "D7I'T3: M[100] ← AC",
+    "R'T0: PC ← 100",
+    "D7'IT3: PC ← M[100]",
+    "IT3: AC ← AC + M[100]",
+    "D7T3: AC ← M[100]",
+    "D7IT4: PC ← 100",
+])
+def test_control_qualifiers_never_fall_back_to_literal_shorthand(source):
+    result = translate(source)
+    assert not result.ok
+    assert not result.instructions
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("T4: AC ← M[100]", "LDA 100"),
+    ("T0: PC ← 100", "BUN 100"),
+    ("D7IT3: IEN ← 1, SC ← 0", "ION"),
+    ("D7I'T3: AC ← 0, SC ← 0", "CLA"),
+    ("D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0", "LDA X"),
+])
+def test_shorthand_and_genuine_control_sequences_remain_recognized(source, expected):
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == expected

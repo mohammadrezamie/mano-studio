@@ -1,3 +1,8 @@
+## Python RTL control-qualifier checkpoint
+
+- Single-statement shorthand no longer discards decoder or control qualifiers to emit a different instruction. Plain timing-only shorthand and genuine qualified sequences remain supported.
+- Reproduced seven wrong outputs. Local Linux: 12 focused cases and 504 broad regression cases passed, with 2 regression skips. An isolated CLI check preserved the existing output on a mismatched qualifier and accepted the matching unqualified shorthand control. Public CI is separate.
+
 ## Python RTL literal-address checkpoint
 
 - Do not interpret register names like AC and E as fixed addresses in standalone branch operands or direct/indirect memory expressions. Explicit zero-padded hex addresses still compile; ordinary short hexadecimal literals remain valid.

@@ -81,6 +81,10 @@ microstep.
 
 ## Instruction-level shorthand
 
+A plain T label can annotate shorthand. A decoder or control prefix instead
+requires a matching control sequence; it cannot be ignored to recognize a
+literal memory or branch shorthand.
+
 The following forms represent the architectural behavior of all 25 named
 instructions. These are compact instruction templates, not a claim that every
 possible RTL program is convertible.
