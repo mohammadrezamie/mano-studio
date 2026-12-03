@@ -2,10 +2,30 @@ import {useState} from "react";
 import {BookOpen,ChevronDown,Search} from "lucide-react";
 import {rtlExamples} from "./exampleCatalog";
 import type {RtlExample} from "./exampleCatalog";
+function searchKey(value:string){
+ return value.toLowerCase()
+  .replace(/[\u0660-\u0669\u06f0-\u06f9]/g,digit=>{
+   const code=digit.charCodeAt(0);
+   return String(code-(code>=0x06f0?0x06f0:0x0660));
+  })
+  .replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\u200c/g," ")
+  .replace(/<-|<=|:=/g,"←").replace(/['’′]/g,"′")
+  .replace(/\s*([←′()[\],:+×÷∧])\s*/g,"$1")
+  .replace(/\s+/g," ").trim();
+}
+const searchIndex=rtlExamples.map(example=>({
+ example,
+ terms:[example.title.en,example.title.fa,example.source,example.expected].map(searchKey)
+}));
+
 export function RtlExamples({lang,onLoad}:{lang:"en"|"fa";onLoad:(example:RtlExample)=>void}){
  const fa=lang==="fa";
  const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[category,setCategory]=useState("all"),[selected,setSelected]=useState("clear");
- const matches=rtlExamples.filter(e=>(category==="all"||(category==="guided"?!!e.guided:String(e.chapter)===category))&&[e.title.en,e.title.fa,e.source,e.expected].some(s=>s.toLowerCase().includes(query.trim().toLowerCase())));
+ const term=searchKey(query);
+ const matches=searchIndex.filter(({example,terms})=>
+  (category==="all"||(category==="guided"?!!example.guided:String(example.chapter)===category))
+  &&terms.some(text=>text.includes(term))
+ ).map(({example})=>example);
  const example=matches.find(e=>e.id===selected)??matches[0];
  return <section className="rtlExamples" aria-label={fa?"کتابخانه مثال‌ها":"Example library"}>
  <button className="rtlExamplesHeading" data-testid="rtl-library-toggle" aria-expanded={open} aria-controls="rtl-example-content" onClick={()=>setOpen(!open)}><BookOpen size={17}/><span><strong>{fa?"کتابخانه مثال‌های مانو":"Mano example library"}</strong><small>{fa?"نمونه‌های استاندارد و توسعه‌یافته":"Standard and guided examples"}</small></span><span className="grow"/><span className="chip">{rtlExamples.length}</span><ChevronDown size={16}/></button>
