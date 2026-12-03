@@ -75,6 +75,15 @@ def observed_flags(lines, profile, switches):
     return False
 
 
+def verify_blocked_proxy(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=2):
+            raise ValueError("The denial port unexpectedly accepted a connection")
+    except (ConnectionRefusedError, TimeoutError):
+        # Windows may silently drop a SYN for an exclusively bound, non-listening socket.
+        pass
+
+
 def probe(executable, folder):
     require(sys.platform == "win32", "The live probe requires Windows and system WebView2")
     profile = folder / f"fresh-webview-{folder.name}"
@@ -84,11 +93,7 @@ def probe(executable, folder):
         denied.bind(("127.0.0.1", 0))
         proxy_port = denied.getsockname()[1]
         # Keep the port exclusively bound but never listen or forward requests.
-        try:
-            with socket.create_connection(("127.0.0.1", proxy_port), timeout=2):
-                raise ValueError("The denial port unexpectedly accepted a connection")
-        except ConnectionRefusedError:
-            pass
+        verify_blocked_proxy(proxy_port)
         switches = browser_switches(proxy_port)
         env = {k: v for k, v in os.environ.items()
                if k.upper() not in {"GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN"}
