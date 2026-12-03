@@ -1,4 +1,4 @@
-"""Read-only check for the four current review download links.
+"""Read-only check for the four current Stable/Beta review download links.
 
 This verifies GitHub metadata, not the safety/authenticity of the binaries.
 It does not publish, renew or mirror an artifact.
@@ -15,8 +15,16 @@ REPO = "mohammadrezamie/mano-studio"
 LINK = re.compile(r"https://github\.com/" + REPO + r"/actions/runs/(\d+)/artifacts/(\d+)")
 
 
+GEN2_PREVIEW_SECTION = re.compile(
+    r"^## Generation 2 engineering previews[ \t]*\r?\n.*?(?=^#{1,2}[ \t]|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+
+
 def artifact_links(markdown):
-    links = tuple(dict.fromkeys(LINK.findall(markdown)))
+    # Short-lived engineering previews have their own evidence and expiry.
+    review_markdown = GEN2_PREVIEW_SECTION.sub("", markdown)
+    links = tuple(dict.fromkeys(LINK.findall(review_markdown)))
     if len(links) != 4 or len({artifact for _, artifact in links}) != 4:
         raise ValueError("Expected four distinct current review artifacts")
     return links
