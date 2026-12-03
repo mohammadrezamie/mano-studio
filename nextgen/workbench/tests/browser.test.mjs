@@ -419,6 +419,17 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.screenshot({path:"visual-evidence/workbench-rtl.png"});
   await page.getByTestId("rtl-library-toggle").click();
   assert.equal(await page.locator("[data-example]").count(),20);
+  const exampleSearch=page.getByTestId("rtl-example-search");
+  for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
+   await exampleSearch.fill(query);
+   assert.ok(await page.locator('[data-example="'+id+'"]').isVisible(),`Expected ${id} for ${query}`);
+  }
+  await exampleSearch.fill("AC := AC'");
+  assert.equal(await page.locator('[data-preview-example="complement"] .rtlExampleCode pre').first().textContent(),"AC ← AC′");
+  await exampleSearch.fill("A C <- M[100]");
+  assert.equal(await page.locator("[data-example]").count(),0);
+  await exampleSearch.fill("");
+
   await page.getByTestId("rtl-example-category").selectOption("guided");
   assert.equal(await page.locator("[data-example]").count(),5);
   await page.getByTestId("rtl-example-search").fill("scratch");
@@ -441,6 +452,12 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
   assert.match(await page.getByTestId("rtl-library-toggle").textContent(),/کتابخانه/);
+  await page.getByTestId("rtl-example-category").selectOption("all");
+  await exampleSearch.fill("پاك كردن انباره");
+  assert.equal(await page.locator('[data-preview-example="clear"]').count(),1);
+  await exampleSearch.fill("LDA I ٢٠٠");
+  assert.equal(await page.locator('[data-preview-example="indirect"]').count(),1);
+
   await page.screenshot({path:"visual-evidence/workbench-examples-fa.png"});
   await page.setViewportSize({width:720,height:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
