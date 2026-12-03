@@ -108,8 +108,10 @@ class InventoryTests(unittest.TestCase):
             root = Path(directory)
             license_text = b"MIT license fixture"
             notice_text = b"Third-party notice fixture"
+            copyright_text = b"Copyright holder fixture"
             (root / "LICENSE-MIT").write_bytes(license_text)
             (root / "NOTICE.md").write_bytes(notice_text)
+            (root / "COPYRIGHT").write_bytes(copyright_text)
             (root / "README.md").write_text("not a license file", encoding="utf-8")
             package = {
                 "name": "bridge",
@@ -132,6 +134,12 @@ class InventoryTests(unittest.TestCase):
                         "origin": "crate",
                         "size_bytes": len(notice_text),
                         "sha256": hashlib.sha256(notice_text).hexdigest(),
+                    },
+                    {
+                        "path": "COPYRIGHT",
+                        "origin": "crate",
+                        "size_bytes": len(copyright_text),
+                        "sha256": hashlib.sha256(copyright_text).hexdigest(),
                     },
                 ],
             )
