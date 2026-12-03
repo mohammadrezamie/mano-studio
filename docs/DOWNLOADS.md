@@ -34,7 +34,7 @@ Outer digests are from GitHub artifact metadata; inner executable and archive ha
 
 ## Generation 2 engineering previews
 
-These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/6c1b7b292ed9c609a231dc943cc4ec7892e62db0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
+These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated four-link review check monitors the Stable and Beta downloads above, not the expiring previews in this section. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/6c1b7b292ed9c609a231dc943cc4ec7892e62db0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
 
 | Preview | Exact source | Windows Setup ZIP | Artifact expiry (UTC) | Verification |
 |---|---|---|---|---|
