@@ -183,7 +183,7 @@ Release remains blocked pending exact runtime/security and Qt redistribution rev
 - Stable classroom Workbench merged in [#106](https://github.com/mohammadrezamie/mano-studio/pull/106). The exact review package source is `d448863`. The reported 1,582 local tests, 163 focused Windows tests, Portable smoke, Setup installation, launch and uninstall apply to that revision. The public Stable draft still references an earlier source. [Classroom validation](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445)
 - Beta 1.1.0-beta.1 remains a private draft. Its Windows remediation pilot is documented separately. Exact runtime selection, its security and redistribution review, and native Windows acceptance remain open. [Beta pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796)
 - Stable 1.0.1 passed both operating system regressions and the Windows build. Beta 1.1.0-beta.2 includes merged onboarding and its exact-head verification was running at audit. [Stable run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188706528) · [Beta run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188707332)
-- The [project delivery plan](PROJECT_DELIVERY_PLAN_FA.md) is the current map for classroom acceptance, public release, maintenance, Beta development, curriculum and the open issue/PR backlog.
+- The [28 November delivery plan](PROJECT_DELIVERY_PLAN_FA.md) records the historical classroom, release, maintenance, Beta, curriculum, and review backlog. Use [CONTINUE](CONTINUE.md) for the current checkpoint and [DOWNLOADS](DOWNLOADS.md) for verified package evidence.
 
 ## Historical 28 November checkpoint
 
