@@ -1,6 +1,6 @@
 # Verified downloads
 
-Updated 2 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
+Updated 3 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
 
 **Long-term distribution:** [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) will hold versioned Setup/Portable assets after all applicable release gates pass. No public binary release is currently approved. Actions review packages are retained for a limited period; do not imply anonymous or permanent availability.
 
@@ -38,16 +38,18 @@ These Windows x64 packages are unsigned engineering previews, not Stable or Beta
 
 | Preview | Exact source | Windows Setup ZIP | Artifact expiry (UTC) | Verification |
 |---|---|---|---|---|
+| Gen 2 0.2.0 with Qt Beta import, RTL example search and Chapter 3 keyboard fixes | [52e9ae47](https://github.com/mohammadrezamie/mano-studio/commit/52e9ae47e47bfc719572d8b94acd84c66921583a) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/52e9ae47e47bfc719572d8b94acd84c66921583a.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/47118748986/artifacts/15730096714) | 6 December 2026, 13:59:49 | [Windows install, WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/47118748986) · [Workbench browser checks](https://github.com/mohammadrezamie/mano-studio/actions/runs/47118748740) |
 | Gen 2 0.2.0 after the editor, Academy and CPU updates | [5cf58138](https://github.com/mohammadrezamie/mano-studio/commit/5cf58138985c67cdff951bf87e1a29ee1b5208e0) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/5cf58138985c67cdff951bf87e1a29ee1b5208e0.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/47089149915/artifacts/15712265301) | 6 December 2026, 11:00:45 | [Windows NSIS, installed WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/47089149915) · [Workbench browser checks](https://github.com/mohammadrezamie/mano-studio/actions/runs/47089150322) |
 | Earlier integrated Gen 2 0.2.0 | [6c1b7b2](https://github.com/mohammadrezamie/mano-studio/commit/6c1b7b292ed9c609a231dc943cc4ec7892e62db0) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/6c1b7b292ed9c609a231dc943cc4ec7892e62db0.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535532/artifacts/15647258661) | 5 December 2026, 20:18:57 | [Windows NSIS, installed WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535532) · [Rust core, Windows and Ubuntu](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535581) |
 | Earlier Gen 2 0.2.0 (retained for review) | [d99c70f](https://github.com/mohammadrezamie/mano-studio/commit/d99c70f01cfa535657d6e209caeac7082aaa363d) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/d99c70f01cfa535657d6e209caeac7082aaa363d.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897/artifacts/15489867311) | 1 March 2027, 12:42:43 | [Hosted Windows package and smoke](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897); the functionality differs from the integrated preview |
 
 | Outer artifact ZIP | SHA-256 |
 |---|---|
+| Gen 2 Setup with Qt Beta import, RTL example search and Chapter 3 keyboard fixes | `b706a266db83187251136bca4714cdb3a7b7b9451f0441230d3a887e78881f4d` |
 | Gen 2 Setup after the editor, Academy and CPU updates | `eac6ef0123963ef74c0525cb68a0fa0ef0c2b3a18a851319c014f108f41a4ef4` |
 | Earlier integrated Gen 2 Setup | `7ba1c6f11af0da16b90c4e67642252995b66e45b685e9a66f2f07aa725fc7983` |
 | Earlier Gen 2 Setup | `716549768d61733c7209cc2f285c2abf6c1550c5cd4f222af9115661a961f5f0` |
 
-The newest listed preview is the exact post-merge Gen 2 branch build at `5cf58138`, not a review PR installer. It includes the editor and Academy keyboard fixes and CPU trace/source navigation. The separate standalone Python safeguards integrated later are not represented by this binary. Do not expect native Save As, signed in-app installation, or full Qt project migration in this package. Physical dialog, accessibility and upgrade acceptance, provenance, dependency and licensing review, and independently verified release downloads remain separate gates. The [release policy](RELEASE_POLICY.md) and [quality transition issue](https://github.com/mohammadrezamie/mano-studio/issues/246) track those gates.
+The newest listed preview is the landed Gen 2 package at `52e9ae47`, not a review PR installer. It includes import for supported Qt Beta projects, notation-aware RTL example search and Chapter 3 keyboard assessment navigation. This is not full format migration. Native Save As, signed in-app installation and independent upgrade acceptance are not included. Hosted checks do not substitute for interactive Windows, package-provenance, dependency or license acceptance. The [release policy](RELEASE_POLICY.md) and [quality transition issue](https://github.com/mohammadrezamie/mano-studio/issues/246) track those gates.
 
 Maintain this ledger and README together after verifying exact source, successful jobs, artifact existence/expiry and hashes. Do not substitute pending builds. Earlier handoff records are historical.
