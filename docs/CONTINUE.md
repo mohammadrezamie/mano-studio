@@ -38,6 +38,7 @@
 - Issue #278 remains policy-only: the update eligibility code is not yet a signed updater, download manager or in-app installer. Stable and Beta feeds must remain distinct, with signed manifests, target/hash/signature checks, downgrade/channel-switch confirmation and rollback.
 - Stable and Beta are product channels independent of architecture. Do not publish unqualified binaries. Current CI artifacts are temporary engineering previews, not public releases.
 - Keep the 13-chapter academy genuinely interactive and engine-backed. The cross-chapter Scenario Composer remains tracked in #272; do not claim all-chapter simulator coverage until each model, lesson, oracle and limitation is verified.
+- Foundation practice preserves keyboard focus after checking, retrying, advancing and restarting. If saving progress fails, practice progress and reset state remain available across workspace changes in the open window. The localized warning explains that they were not saved; it clears after the next successful save. A standalone workbench browser test exercises both languages with a simulated storage quota failure; this does not add course coverage or verify a native screen reader.
 
 ### Next actions
 
@@ -159,6 +160,11 @@ The root `rtl_translator.py` remains the single self-contained Python deliverabl
 ## Latest owner-directed checkpoint — 1 December 2026
 
 See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, evidence, RTL UX, curriculum, localization, credits and release gates. The previous Python retention mandate is superseded. Current development branch implements RTL symbol pad/file confirmation/annotated guided export, first learning practice, About and startup changes; exact fresh CI pending. Earlier checkpoints below are historical.
+
+## Gen 2 RTL editor keyboard navigation
+
+The Gen 2 RTL editor lets Tab and Shift+Tab reach neighboring workbench controls in English and Persian. Monaco's separate indentation commands and the plain-text fallback remain available. Keyboard activation of the symbol pad retains focus in both editors while advancing the insertion caret. Pointer replacement and Monaco undo are unchanged. Native WebView keyboard and assistive-technology acceptance remain separate.
+
 
 # Start here — continuation checkpoint
 
