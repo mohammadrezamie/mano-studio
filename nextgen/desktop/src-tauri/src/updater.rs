@@ -2,7 +2,7 @@
 //! Release checks are channel-bound; installation requires signed-version
 //! verification, an exact manifest/asset match and a bounded SHA-256-checked download.
 use std::{
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
     time::Duration,
 };
 
@@ -39,10 +39,16 @@ fn target_supported() -> bool {
     cfg!(all(target_os = "windows", target_arch = "x86_64"))
 }
 
+const UPDATE_IDLE: u8 = 0;
+const UPDATE_DOWNLOADING: u8 = 1;
+const UPDATE_CANCELLED: u8 = 2;
+const UPDATE_VERIFYING: u8 = 3;
+const UPDATE_INSTALLING: u8 = 4;
+
 #[derive(Default)]
 pub struct UpdateRuntimeState {
     busy: AtomicBool,
-    cancelled: AtomicBool,
+    phase: AtomicU8,
 }
 
 #[derive(Serialize)]
@@ -350,6 +356,29 @@ fn action_failure(code: &str, message: impl Into<String>) -> UpdateActionResult 
     UpdateActionResult { ok: false, code: code.to_owned(), message: message.into() }
 }
 
+fn ensure_download_active(state: &UpdateRuntimeState) -> Result<(), UpdateFailure> {
+    match state.phase.load(Ordering::SeqCst) {
+        UPDATE_DOWNLOADING => Ok(()),
+        UPDATE_CANCELLED => Err(UpdateFailure::new("DOWNLOAD_CANCELLED", "Update download was cancelled.")),
+        _ => Err(UpdateFailure::new("UPDATE_NOT_DOWNLOADING", "The update is no longer in its download phase.")),
+    }
+}
+
+fn request_cancel(state: &UpdateRuntimeState) -> UpdateActionResult {
+    if !state.busy.load(Ordering::SeqCst) {
+        return action_failure("NO_UPDATE_RUNNING", "There is no active update download to cancel.");
+    }
+    match state.phase.compare_exchange(
+        UPDATE_DOWNLOADING, UPDATE_CANCELLED, Ordering::SeqCst, Ordering::SeqCst,
+    ) {
+        Ok(_) => UpdateActionResult {
+            ok: true, code: "CANCEL_REQUESTED".to_owned(), message: "Cancellation requested.".to_owned(),
+        },
+        Err(UPDATE_CANCELLED) => action_failure("CANCEL_ALREADY_REQUESTED", "Cancellation has already been requested."),
+        Err(_) => action_failure("CANCEL_NOT_AVAILABLE", "The update can no longer be cancelled because verification or installation has started."),
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct UpdateProgress {
     phase: String,
@@ -399,7 +428,7 @@ async fn download_bounded(
     let mut bytes = Vec::with_capacity(candidate.size_bytes as usize);
     let mut downloaded = 0_u64;
     while let Some(chunk) = stream.next().await {
-        if state.cancelled.load(Ordering::SeqCst) {
+        if state.phase.load(Ordering::SeqCst) == UPDATE_CANCELLED {
             return Err(UpdateFailure::new("DOWNLOAD_CANCELLED", "Update download was cancelled."));
         }
         let chunk = chunk.map_err(|error| UpdateFailure::new("DOWNLOAD_STREAM", error.to_string()))?;
@@ -452,22 +481,24 @@ async fn install_checked_update(
         return Err(UpdateFailure::new("UPDATE_NO_LONGER_AVAILABLE", "The previously offered update is no longer available."));
     };
     ensure_confirmed_candidate(&candidate, expected_version, expected_sha256, expected_size_bytes)?;
+    ensure_download_active(state)?;
 
     let bytes = download_bounded(app, &update, &candidate, state).await?;
-    if state.cancelled.load(Ordering::SeqCst) {
-        return Err(UpdateFailure::new("DOWNLOAD_CANCELLED", "Update download was cancelled."));
-    }
-    let digest = hex::encode(Sha256::digest(&bytes));
-    if digest != candidate.sha256 {
-        return Err(UpdateFailure::new("UPDATE_DIGEST_MISMATCH", "Downloaded installer SHA-256 does not match the release manifest."));
-    }
+    state.phase.compare_exchange(
+        UPDATE_DOWNLOADING, UPDATE_VERIFYING, Ordering::SeqCst, Ordering::SeqCst,
+    ).map_err(|_| UpdateFailure::new("DOWNLOAD_CANCELLED", "Update download was cancelled."))?;
     let _ = app.emit("mano-update-progress", UpdateProgress {
         phase: "verifying".to_owned(),
         downloaded: candidate.size_bytes,
         total: candidate.size_bytes,
     });
+    let digest = hex::encode(Sha256::digest(&bytes));
+    if digest != candidate.sha256 {
+        return Err(UpdateFailure::new("UPDATE_DIGEST_MISMATCH", "Downloaded installer SHA-256 does not match the release manifest."));
+    }
     update.verify(&bytes)
         .map_err(|_| UpdateFailure::new("UPDATE_SIGNATURE_INVALID", "Minisign signature or signed-version verification failed."))?;
+    state.phase.store(UPDATE_INSTALLING, Ordering::SeqCst);
     let _ = app.emit("mano-update-progress", UpdateProgress {
         phase: "installing".to_owned(),
         downloaded: candidate.size_bytes,
@@ -490,10 +521,11 @@ pub async fn install_update(
     if state.busy.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
         return Ok(action_failure("UPDATE_BUSY", "An update installation is already in progress."));
     }
-    state.cancelled.store(false, Ordering::SeqCst);
+    state.phase.store(UPDATE_DOWNLOADING, Ordering::SeqCst);
     let result = install_checked_update(
         &app, &state, &channel, &expected_version, &expected_sha256, expected_size_bytes,
     ).await;
+    state.phase.store(UPDATE_IDLE, Ordering::SeqCst);
     state.busy.store(false, Ordering::SeqCst);
     let response = match result {
         Ok(()) => UpdateActionResult { ok: true, code: "UPDATE_STARTED".to_owned(), message: "Installer launch requested.".to_owned() },
@@ -504,11 +536,7 @@ pub async fn install_update(
 
 #[tauri::command]
 pub fn cancel_update(state: State<'_, UpdateRuntimeState>) -> UpdateActionResult {
-    if !state.busy.load(Ordering::SeqCst) {
-        return action_failure("NO_UPDATE_RUNNING", "There is no active update download to cancel.");
-    }
-    state.cancelled.store(true, Ordering::SeqCst);
-    UpdateActionResult { ok: true, code: "CANCEL_REQUESTED".to_owned(), message: "Cancellation requested.".to_owned() }
+    request_cancel(&state)
 }
 
 #[cfg(test)]
@@ -550,6 +578,24 @@ mod tests {
             _ => "1.0.0",
         };
         validate_manifest(raw, installed_version, version, TARGET, url, signature, channel)
+    }
+
+    #[test]
+    fn cancellation_is_atomic_and_only_available_during_download() {
+        let state = UpdateRuntimeState::default();
+        assert_eq!(request_cancel(&state).code, "NO_UPDATE_RUNNING");
+
+        state.busy.store(true, Ordering::SeqCst);
+        state.phase.store(UPDATE_VERIFYING, Ordering::SeqCst);
+        let rejected = request_cancel(&state);
+        assert_eq!(rejected.code, "CANCEL_NOT_AVAILABLE");
+        assert_eq!(state.phase.load(Ordering::SeqCst), UPDATE_VERIFYING);
+
+        state.phase.store(UPDATE_DOWNLOADING, Ordering::SeqCst);
+        let accepted = request_cancel(&state);
+        assert!(accepted.ok);
+        assert_eq!(state.phase.load(Ordering::SeqCst), UPDATE_CANCELLED);
+        assert_eq!(request_cancel(&state).code, "CANCEL_ALREADY_REQUESTED");
     }
 
     #[test]

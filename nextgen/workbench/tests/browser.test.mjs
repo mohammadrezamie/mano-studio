@@ -573,3 +573,46 @@ test("Update Center is fail-closed in the browser preview and makes no remote re
   assert.deepEqual(remoteRequests,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });
+
+
+test("Update Center disables cancellation once signature verification begins",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4173")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1100,height:800}});
+  await page.addInitScript(()=>{
+   window.__TAURI__={
+    core:{invoke:async(command)=>{
+     if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,automatic_checks_enabled:false};
+     if(command==="check_for_update")return {ok:true,code:"UPDATE_AVAILABLE",message:"Available",current_version:"1.0.0",channel:"stable",available:true,update:{version:"1.0.1",notes:"Test notes",published_at:null,size_bytes:1024,sha256:"a".repeat(64)}};
+     if(command==="install_update")return new Promise(resolve=>{window.__finishUpdate=resolve;});
+     if(command==="cancel_update")return {ok:false,code:"CANCEL_NOT_AVAILABLE",message:"Verification or installation has started."};
+     throw new Error("Unexpected native command: "+command);
+    }},
+    event:{listen:async(_name,handler)=>{window.__updateProgress=handler;return ()=>{};}}
+   };
+  });
+  page.on("dialog",dialog=>void dialog.accept());
+  await page.goto("http://127.0.0.1:4173");
+  await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("button",{name:"Updates"}).click();
+  await page.getByRole("dialog",{name:"Update Center"}).waitFor();
+  await page.getByRole("button",{name:"Check for updates"}).click();
+  await page.getByText("1.0.1",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Install and restart"}).click();
+  const cancel=page.getByRole("button",{name:"Cancel download"});
+  await cancel.waitFor();
+  assert.equal(await cancel.isDisabled(),false);
+  await page.evaluate(()=>window.__updateProgress?.({payload:{phase:"verifying",downloaded:1024,total:1024}}));
+  assert.equal(await cancel.isDisabled(),true);
+  await page.evaluate(()=>window.__updateProgress?.({payload:{phase:"installing",downloaded:1024,total:1024}}));
+  assert.equal(await cancel.isDisabled(),true);
+  await page.evaluate(()=>window.__finishUpdate?.({ok:false,code:"UPDATE_SIGNATURE_INVALID",message:"Signature rejected"}));
+  await page.getByText("The installer signature or signed version did not verify.").waitFor();
+  assert.equal(await cancel.isDisabled(),true);
+  await page.getByRole("button",{name:"Close Update Center"}).first().click();
+ }finally{if(browser)await browser.close();server.kill();}
+});
