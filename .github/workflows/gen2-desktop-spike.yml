@@ -47,6 +47,7 @@ jobs:
           python -m unittest discover -s ../audit -p 'test_*.py'
           if ($LASTEXITCODE -ne 0) { throw 'Windows Rust inventory and notice tests failed' }
 
+          # Generate notices before staging; stage-assets preserves them and checks Cargo.lock freshness.
           python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
           if ($LASTEXITCODE -ne 0) { throw 'Rust third-party license notice bundle failed' }
           node stage-assets.mjs
