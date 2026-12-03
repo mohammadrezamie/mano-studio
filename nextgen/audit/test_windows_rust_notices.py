@@ -48,6 +48,7 @@ class NoticeBundleTests(unittest.TestCase):
             self.assertEqual(index["license_file_count"], 1)
             self.assertEqual(index["packages"][0]["files"][0]["sha256"], hashlib.sha256(license_text).hexdigest())
             self.assertIn(b"MIT fixture license text", (output / "THIRD_PARTY_RUST_NOTICES.txt").read_bytes())
+            self.assertTrue((output / "SOURCES.md").is_file())
             saved_index = json.loads((output / "index.json").read_text(encoding="utf-8"))
             self.assertEqual(saved_index, index)
 
