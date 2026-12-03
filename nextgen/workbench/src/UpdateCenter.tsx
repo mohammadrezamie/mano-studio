@@ -53,9 +53,11 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
   if(!window.confirm(t.confirm.replace("{version}",result.update.version)))return;
   setBusy(true);setError("");setNotice("");setProgress({phase:"download",downloaded:0,total:result.update.size_bytes});
   try{
-   const response=await invoke<ActionResult>("install_update",{channel,expectedVersion:result.update.version});
-   if(!response.ok)setError(t.codes[response.code as keyof typeof t.codes]??response.message);
-   else setNotice(response.message);
+   const response=await invoke<ActionResult>("install_update",{channel,expectedVersion:result.update.version,expectedSha256:result.update.sha256,expectedSizeBytes:result.update.size_bytes});
+   if(!response.ok){
+    if(response.code==="UPDATE_CHANGED"||response.code==="UPDATE_NO_LONGER_AVAILABLE"){setResult(null);setProgress(null);}
+    setError(t.codes[response.code as keyof typeof t.codes]??response.message);
+   }else setNotice(response.message);
   }catch(e){setError(String(e));}
   finally{setBusy(false);}
  }

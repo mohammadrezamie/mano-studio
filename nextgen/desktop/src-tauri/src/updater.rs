@@ -420,18 +420,38 @@ async fn download_bounded(
     Ok(bytes)
 }
 
+// Bind the second feed check to the exact package identity shown at confirmation.
+// A release asset can be replaced without changing its semantic version.
+fn ensure_confirmed_candidate(
+    candidate: &ValidatedCandidate,
+    expected_version: &str,
+    expected_sha256: &str,
+    expected_size_bytes: u64,
+) -> Result<(), UpdateFailure> {
+    if candidate.version != expected_version
+        || candidate.sha256 != expected_sha256
+        || candidate.size_bytes != expected_size_bytes
+    {
+        return Err(UpdateFailure::new(
+            "UPDATE_CHANGED",
+            "The available installer changed after confirmation. Check again before installing.",
+        ));
+    }
+    Ok(())
+}
+
 async fn install_checked_update(
     app: &AppHandle,
     state: &UpdateRuntimeState,
     channel: &str,
     expected_version: &str,
+    expected_sha256: &str,
+    expected_size_bytes: u64,
 ) -> Result<(), UpdateFailure> {
     let Some((update, candidate)) = checked_update(app, channel).await? else {
         return Err(UpdateFailure::new("UPDATE_NO_LONGER_AVAILABLE", "The previously offered update is no longer available."));
     };
-    if update.version != expected_version {
-        return Err(UpdateFailure::new("UPDATE_CHANGED", "The available version changed after the confirmation screen. Check again before installing."));
-    }
+    ensure_confirmed_candidate(&candidate, expected_version, expected_sha256, expected_size_bytes)?;
 
     let bytes = download_bounded(app, &update, &candidate, state).await?;
     if state.cancelled.load(Ordering::SeqCst) {
@@ -464,12 +484,16 @@ pub async fn install_update(
     state: State<'_, UpdateRuntimeState>,
     channel: String,
     expected_version: String,
+    expected_sha256: String,
+    expected_size_bytes: u64,
 ) -> Result<UpdateActionResult, String> {
     if state.busy.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
         return Ok(action_failure("UPDATE_BUSY", "An update installation is already in progress."));
     }
     state.cancelled.store(false, Ordering::SeqCst);
-    let result = install_checked_update(&app, &state, &channel, &expected_version).await;
+    let result = install_checked_update(
+        &app, &state, &channel, &expected_version, &expected_sha256, expected_size_bytes,
+    ).await;
     state.busy.store(false, Ordering::SeqCst);
     let response = match result {
         Ok(()) => UpdateActionResult { ok: true, code: "UPDATE_STARTED".to_owned(), message: "Installer launch requested.".to_owned() },
@@ -556,6 +580,35 @@ mod tests {
                 .unwrap_err().code,
             "UPDATE_POLICY"
         );
+    }
+
+    #[test]
+    fn confirmation_binds_exact_package_identity_before_download() {
+        for (channel, version) in [("stable", "1.0.1"), ("beta", "1.0.1-beta.1")] {
+            let raw = manifest(channel, version);
+            let confirmed = validate(&raw, version, channel).unwrap();
+            assert!(ensure_confirmed_candidate(
+                &confirmed, version, &confirmed.sha256, confirmed.size_bytes
+            ).is_ok());
+
+            let mut changed_digest = raw.clone();
+            changed_digest["platforms"][TARGET]["sha256"] = serde_json::json!("b".repeat(64));
+            let changed = validate(&changed_digest, version, channel).unwrap();
+            assert_eq!(ensure_confirmed_candidate(
+                &changed, version, &confirmed.sha256, confirmed.size_bytes
+            ).unwrap_err().code, "UPDATE_CHANGED");
+
+            let mut changed_size = raw.clone();
+            changed_size["platforms"][TARGET]["size"] = serde_json::json!(2048);
+            let changed = validate(&changed_size, version, channel).unwrap();
+            assert_eq!(ensure_confirmed_candidate(
+                &changed, version, &confirmed.sha256, confirmed.size_bytes
+            ).unwrap_err().code, "UPDATE_CHANGED");
+
+            assert_eq!(ensure_confirmed_candidate(
+                &confirmed, "0.0.1", &confirmed.sha256, confirmed.size_bytes
+            ).unwrap_err().code, "UPDATE_CHANGED");
+        }
     }
 
     #[test]
