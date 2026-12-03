@@ -679,3 +679,29 @@ Independent Gen 2 branch: extend explicit guided conversion with constant bitwis
 
 
 Integration update: reconciled guided bitwise branch against merged #253 (f0e0216) while retaining both workspaces and all draft/transfer guards. Native smoke now checks a literal XOR-with-mask sequence through the real IPC and verifies annotated-only UI export. Fresh combined-head CI required; earlier standalone Rust/browser/parity/general success does not establish integration acceptance.
+
+
+## Gen 2 RTL QA hardening — PR #305 merged (2026-12-03)
+
+Merged into `develop/nextgen-v2` as `d8092b1001ebf58ac3686e42cfd26355a85e18da`.
+
+### Engineering changes
+
+- Timing-label diagnostics now report the original source column, accounting for indentation and Unicode subscript timing digits.
+- Regression tests cover physical source-line mapping across BOM, CRLF, comments, semicolon-separated shorthand groups, untimed microsteps and timed fetch/decode blocks.
+- All 32 blocks in `examples/textbook_decoder_qualified.rtl` are mutated one at a time to a different valid decoder qualifier; every contradictory form must be rejected with `RTL_DECODER_MISMATCH`.
+- Guided runtime offset, power-of-two shift and scratch-backed add/subtract/multiply output is assembled and executed through the actual Basic Computer. The test runs 224 CPU programs and checks AC plus the documented E/scratch effects.
+
+### Exact-head evidence
+
+- Cross-engine RTL parity passed on PR head `65b91252201ee276e4687f075135624dedb6b5a2`: [run 47141934361](https://github.com/mohammadrezamie/mano-studio/actions/runs/47141934361), evidence artifact [15742997715](https://github.com/mohammadrezamie/mano-studio/actions/runs/47141934361/artifacts/15742997715), SHA-256 `f795945c6b61aabbbb3153c2b4062fdb083a21bdf82a4ea854cc55de07509a72`.
+- Existing repository regression passed on Windows and Ubuntu: [run 47141934365](https://github.com/mohammadrezamie/mano-studio/actions/runs/47141934365). Each OS passed 414 targeted Mano RTL tests and 1,783 complete repository tests.
+- Gen 2 Rust core passed on Windows and Ubuntu: [run 47141934476](https://github.com/mohammadrezamie/mano-studio/actions/runs/47141934476). New source-map, diagnostic, 32 decoder-mutation and actual CPU tests passed on both.
+- PR-head Windows NSIS package, lock integrity, installed WebView smoke and uninstall passed: [run 47141934384](https://github.com/mohammadrezamie/mano-studio/actions/runs/47141934384). Review artifact [15745089298](https://github.com/mohammadrezamie/mano-studio/actions/runs/47141934384/artifacts/15745089298) is temporary and is not the landed download.
+
+### Post-merge verification and remaining gates
+
+- The merged commit's Rust core passed again on Windows and Ubuntu: [run 47145395818](https://github.com/mohammadrezamie/mano-studio/actions/runs/47145395818).
+- The merged commit's Windows packaging workflow is still running: [run 47145395973](https://github.com/mohammadrezamie/mano-studio/actions/runs/47145395973). Do not update the public download ledger from a PR artifact; wait for this landed-branch artifact.
+- First public release is not published. PR #301 still requires physical Windows 11 interactive Save/Cancel/overwrite/Persian-path/extension/error acceptance as specified in `docs/NATIVE_SAVE_ACCEPTANCE.md`.
+- Update Center PR #287 is stale and overlaps the native Save As changes in PR #301. Reconcile/rebase it only after the Save As branch is accepted and integrated.
