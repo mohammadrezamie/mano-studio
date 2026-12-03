@@ -46,7 +46,7 @@ export default function MonacoRtl(props:Props){
   try{
    if(!host.current)return;
    const m=monaco.editor.createModel(latest.current.value,language);model.current=m;
-   const e=monaco.editor.create(host.current,{model:m,theme:latest.current.theme==="light"?"mano-light":"mano-dark",ariaLabel:latest.current.label,automaticLayout:true,editContext:false,scrollBeyondLastLine:false,minimap:{enabled:false},fontFamily:codeFont,fontLigatures:false,fontSize:14,lineHeight:25,padding:{top:12,bottom:12},tabSize:4,wordWrap:"on",renderWhitespace:"selection",accessibilitySupport:"auto",unicodeHighlight:{ambiguousCharacters:false,invisibleCharacters:true}});
+   const e=monaco.editor.create(host.current,{model:m,theme:latest.current.theme==="light"?"mano-light":"mano-dark",ariaLabel:latest.current.label,automaticLayout:true,editContext:false,tabFocusMode:true,scrollBeyondLastLine:false,minimap:{enabled:false},fontFamily:codeFont,fontLigatures:false,fontSize:14,lineHeight:25,padding:{top:12,bottom:12},tabSize:4,wordWrap:"on",renderWhitespace:"selection",accessibilitySupport:"auto",unicodeHighlight:{ambiguousCharacters:false,invisibleCharacters:true}});
    editor.current=e;
    latest.current.insertRef.current=(text)=>{const selection=e.getSelection();if(!selection)return;e.pushUndoStop();e.executeEdits("symbol-pad",[{range:selection,text,forceMoveMarkers:true}]);e.pushUndoStop();e.focus();};
    void document.fonts.load('400 14px "JetBrains Mono Variable"',"AC ← M[100]").then(()=>{if(editor.current===e)monaco.editor.remeasureFonts();}).catch(()=>{});
