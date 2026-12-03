@@ -22,7 +22,7 @@ Branch: `feat/gen2-native-updater`.
 
 ## User experience
 
-A dedicated bilingual Update Center accessible from the application header, showing installed version, channel, package type, last successful check, offline/error/current/available states, release notes, size, progress, cancel/retry and a save-work confirmation before installation. Manual check is available on a configured production build. Optional automatic checks remain off by default; no network use by core tools, telemetry, credentials, background installation, or forced restart. Portable installation is handled separately (no automatic NSIS installation into a portable directory).
+A dedicated bilingual Update Center accessible from the application header, showing installed version, channel, package type, last successful check, offline/error/current/available states, release notes, size, progress, cancel/retry and a save-work confirmation before installation. Cancellation is available only while bytes are downloading; once signature verification starts, the cancel control is disabled. Manual check is available on a configured production build. Optional automatic checks remain off by default; no network use by core tools, telemetry, credentials, background installation, or forced restart. Portable installation is handled separately (no automatic NSIS installation into a portable directory).
 
 ## Distribution and trust
 

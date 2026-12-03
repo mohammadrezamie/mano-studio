@@ -210,7 +210,7 @@ fn validate_manifest(
     let manifest_signature = platform.get("signature").and_then(serde_json::Value::as_str)
         .ok_or_else(|| UpdateFailure::new("UPDATE_SIGNATURE", "Platform signature is missing."))?;
     if manifest_url != download_url || manifest_signature != signature {
-        return Err(UpdateFailure::new("UPDATE_ASSET_BINDING", "Updater-selected URL or signature differs from the signed release manifest entry."));
+        return Err(UpdateFailure::new("UPDATE_ASSET_BINDING", "Updater-selected URL or signature differs from the release feed entry."));
     }
 
     let size_bytes = platform.get("size").and_then(serde_json::Value::as_u64)
@@ -328,7 +328,7 @@ pub async fn check_for_update(
         Ok(Some((update, candidate))) => UpdateCheckResult {
             ok: true,
             code: "UPDATE_AVAILABLE".to_owned(),
-            message: "A verified-channel update is available. The installer will be checked again before installation.".to_owned(),
+            message: "A channel-matched update is available. The installer signature and package identity will be checked again before installation.".to_owned(),
             current_version: current,
             channel,
             available: true,
