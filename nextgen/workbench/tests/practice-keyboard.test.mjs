@@ -23,8 +23,9 @@ test("Foundation practice keeps keyboard focus and reports when progress cannot 
         localStorage.setItem("mano.lang", lang);
         localStorage.setItem("mano.learn.foundation.v1", "4");
         const setItem = Storage.prototype.setItem;
+        window.practiceWritesBlocked = true;
         Storage.prototype.setItem = function(key, value) {
-          if (key === "mano.learn.foundation.v1") throw new DOMException("Test quota", "QuotaExceededError");
+          if (key === "mano.learn.foundation.v1" && window.practiceWritesBlocked) throw new DOMException("Test quota", "QuotaExceededError");
           return setItem.call(this, key, value);
         };
       }, language);
@@ -51,9 +52,25 @@ test("Foundation practice keeps keyboard focus and reports when progress cannot 
       await focus("practice-reset");
       assert.equal(await page.getByTestId("practice-progress").textContent(), "5/5");
       assert.match(await page.getByTestId("practice-storage-warning").textContent(), language === "en" ? /Progress could not be saved/ : /ذخیره نشد/);
+      await page.getByTestId("nav-rtl").click();
+      await page.getByRole("button", {name: language === "en" ? "Learn" : "آموزش", exact: true}).first().click();
+      assert.equal(await page.getByTestId("practice-progress").textContent(), "5/5", "A blocked write must not erase progress on navigation");
+      assert.equal(await page.getByTestId("practice-storage-warning").count(), 1);
+      assert.equal(await page.evaluate(() => localStorage.getItem("mano.learn.foundation.v1")), "4");
+      await page.getByTestId("practice-reset").focus();
       await press("Enter");
       await focus("practice-option-0");
       assert.equal(await page.getByTestId("practice-progress").textContent(), "0/5");
+      await page.getByTestId("nav-rtl").click();
+      await page.getByRole("button", {name: language === "en" ? "Learn" : "آموزش", exact: true}).first().click();
+      assert.equal(await page.getByTestId("practice-progress").textContent(), "0/5", "An unsaved reset also survives navigation");
+      await page.evaluate(() => {window.practiceWritesBlocked = false;});
+      await page.getByTestId("practice-option-2").click();
+      await page.getByTestId("practice-check").click();
+      await page.getByTestId("practice-next").click();
+      assert.equal(await page.getByTestId("practice-progress").textContent(), "1/5");
+      assert.equal(await page.getByTestId("practice-storage-warning").count(), 0);
+      assert.equal(await page.evaluate(() => localStorage.getItem("mano.learn.foundation.v1")), "1");
       assert.deepEqual(errors, []);
       await page.close();
     }

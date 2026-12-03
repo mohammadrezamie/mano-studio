@@ -9,10 +9,12 @@ const questions=[
  {id:"edge",en:"A positive-edge D flip-flop has Q=1. CLK stays high while D becomes 0. What is Q?",fa:"فلیپ‌فلاپ D لبه‌بالارونده با Q=1 داریم. CLK یک می‌ماند و D صفر می‌شود. Q چیست؟",options:["0","1","?","2"],answer:1,enWhy:"Without a new rising edge, Q retains its old state.",faWhy:"بدون لبه بالارونده جدید، خروجی وضعیت قبلی را حفظ می‌کند."},
 ];
 const key="mano.learn.foundation.v1";
-function loadProgress(){try{const raw=JSON.parse(localStorage.getItem(key)??"0");return Number.isInteger(raw)?Math.max(0,Math.min(questions.length,raw)):0;}catch{return 0;}}
+// Keep an unsaved attempt across workspace changes, but never promise it after reload.
+let unsavedProgress:number|null=null;
+function loadProgress(){if(unsavedProgress!==null)return unsavedProgress;try{const raw=JSON.parse(localStorage.getItem(key)??"0");return Number.isInteger(raw)?Math.max(0,Math.min(questions.length,raw)):0;}catch{return 0;}}
 export function LearningPractice({lang}:{lang:Lang}){
  const fa=lang==="fa";const [progress,setProgress]=useState(loadProgress),[selected,setSelected]=useState<number|null>(null),[checked,setChecked]=useState(false);
- const [saveFailed,setSaveFailed]=useState(false);
+ const [saveFailed,setSaveFailed]=useState(()=>unsavedProgress!==null);
  const pendingFocus=useRef<"option"|"action"|null>(null);
  const firstOption=useRef<HTMLButtonElement>(null),action=useRef<HTMLButtonElement>(null);
  const done=progress===questions.length,q=questions[Math.min(progress,questions.length-1)],correct=selected===q.answer;
@@ -25,8 +27,10 @@ export function LearningPractice({lang}:{lang:Lang}){
    setProgress(value);
    try{
      localStorage.setItem(key,JSON.stringify(value));
+     unsavedProgress=null;
      setSaveFailed(false);
    }catch{
+     unsavedProgress=value;
      setSaveFailed(true);
    }
  }
@@ -51,6 +55,6 @@ export function LearningPractice({lang}:{lang:Lang}){
  {checked&&<div id="practice-feedback" className={"practiceFeedback "+(correct?"practiceCorrect":"practiceWrong")} role="status"><strong>{correct?(fa?"درست است!":"Correct!"):(fa?"این بار درست نبود. دوباره تلاش کنید.":"Not quite. Try again.")}</strong>{correct&&<p>{fa?q.faWhy:q.enWhy}</p>}</div>}
  {!checked?<button className="primary" data-testid="practice-check" disabled={selected===null} onClick={()=>{pendingFocus.current="action";setChecked(true);}}>{fa?"بررسی پاسخ":"Check answer"}</button>:correct?<button className="primary" ref={action} aria-describedby="practice-feedback" data-testid="practice-next" onClick={advance}>{fa?"مرحله بعد":"Next step"}<ArrowRight size={16}/></button>:<button ref={action} aria-describedby="practice-feedback" data-testid="practice-retry" onClick={retry}>{fa?"تلاش دوباره":"Try again"}</button>}
  </>}
- {saveFailed&&<p role="status" data-testid="practice-storage-warning">{fa?"پیشرفت ذخیره نشد. می‌توانید تمرین را در همین صفحه ادامه دهید.":"Progress could not be saved. You can keep practicing on this page."}</p>}
+ {saveFailed&&<p role="status" data-testid="practice-storage-warning">{fa?"پیشرفت ذخیره نشد. تا وقتی این پنجره باز است، می‌توانید تمرین را ادامه دهید.":"Progress could not be saved. You can keep practicing while this window is open."}</p>}
  <p className="hint">{fa?"این مسیر نمونه‌ای از تمرین مرحله‌ای است، نه دوره کامل کتاب.":"This is a first progressive practice unit, not the full course."}</p></section>;
 }
