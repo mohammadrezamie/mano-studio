@@ -6,6 +6,7 @@ mutation. The existing native smoke bypasses interactive Save dialogs.
 
 import argparse
 from dataclasses import dataclass
+import ctypes
 import hashlib
 import json
 import os
@@ -138,19 +139,64 @@ def probe(executable, folder):
     print("Scope: WebView2 only, existing system runtime; no disconnected install or interactive Save dialog")
 
 
+def run_candidate(candidate):
+    with tempfile.TemporaryDirectory(prefix="mano-classroom-probe-", ignore_cleanup_errors=True) as working:
+        folder = Path(working)
+        exe = extract_candidate(candidate, folder / "portable")
+        probe(exe, folder)
+
+
+def elevated():
+    return sys.platform == "win32" and bool(ctypes.windll.shell32.IsUserAnAdmin())
+
+
+def run_with_basic_user_token(candidate):
+    # WebView2 intentionally ignores browser flags from an elevated application.
+    # Use Windows' built-in Basic User trust level; no account or credential is used.
+    with tempfile.TemporaryDirectory(prefix="mano-classroom-result-") as working:
+        result = Path(working) / "result.json"
+        args = [sys.executable, str(Path(__file__).resolve()), "--portable", str(candidate.artifact.resolve()),
+                "--sha256", candidate.sha256, "--checkout", candidate.checkout, "--tree", candidate.tree,
+                "--restricted-result", str(result)]
+        launcher = Path(os.environ["SystemRoot"]) / "System32" / "runas.exe"
+        proc = subprocess.run([str(launcher), "/trustlevel:0x20000", subprocess.list2cmdline(args)],
+                              capture_output=True, text=True, timeout=20)
+        require(proc.returncode == 0, f"Basic User launch failed with code {proc.returncode}: {proc.stdout[-500:]}")
+        deadline = time.monotonic() + 120
+        while not result.is_file() and time.monotonic() < deadline:
+            time.sleep(0.2)
+        require(result.is_file(), "Basic User child did not produce smoke evidence")
+        evidence = json.loads(result.read_text(encoding="utf-8"))
+        require(evidence["pass"] is True, evidence.get("message", "Basic User smoke failed"))
+        print("PASS: exact native classroom smoke with observed WebView2 DNS and proxy denial under Basic User")
+        print("Scope: WebView2 only, existing system runtime; no disconnected install or interactive Save dialog")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--portable", type=Path, required=True)
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--checkout", required=True)
     parser.add_argument("--tree", required=True)
+    parser.add_argument("--restricted-result", type=Path, help=argparse.SUPPRESS)
     a = parser.parse_args()
+    candidate = Candidate(a.portable, a.sha256, a.checkout, a.tree)
     try:
-        with tempfile.TemporaryDirectory(prefix="mano-classroom-probe-", ignore_cleanup_errors=True) as working:
-            folder = Path(working)
-            exe = extract_candidate(Candidate(a.portable, a.sha256, a.checkout, a.tree), folder / "portable")
-            probe(exe, folder)
+        if a.restricted_result:
+            require(not elevated(), "Basic User child unexpectedly retained an elevated token")
+            run_candidate(candidate)
+            temporary = a.restricted_result.with_suffix(".tmp")
+            temporary.write_text('{"pass": true}', encoding="utf-8")
+            temporary.replace(a.restricted_result)
+        elif elevated():
+            run_with_basic_user_token(candidate)
+        else:
+            run_candidate(candidate)
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, subprocess.SubprocessError) as e:
+        if a.restricted_result:
+            temporary = a.restricted_result.with_suffix(".tmp")
+            temporary.write_text(json.dumps({"pass": False, "message": str(e)}), encoding="utf-8")
+            temporary.replace(a.restricted_result)
         parser.exit(1, f"Classroom probe failed: {e}\n")
 
 
