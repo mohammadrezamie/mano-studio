@@ -318,7 +318,7 @@ fn runtime_guided_sequences_execute_on_the_basic_computer(){
  for (source,delta,multiplier,scratch,guidance,effect) in cases{
   let translated=translate_guided(source).unwrap_or_else(|error|panic!("{source}: {error:?}"));
   assert_eq!(translated.guidance,Some(guidance),"{source}");
-  let listing=translated.lines.iter().map(|line|line.assembly.as_str()).collect::<Vec<_>>().join("\\n");
+  let listing=translated.lines.iter().map(|line|line.assembly.as_str()).collect::<Vec<_>>().join("\n");
   let words=encode_listing(&listing).unwrap().into_iter().map(|word|word.word).collect::<Vec<_>>();
   assert!(!words.is_empty(),"{source}");
   assert!(words.len()<512,"test program unexpectedly overlaps the reserved scratch region");
