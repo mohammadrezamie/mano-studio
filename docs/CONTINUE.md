@@ -162,7 +162,7 @@ See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, ev
 
 ## Gen 2 RTL editor keyboard navigation
 
-The Gen 2 RTL editor lets Tab and Shift+Tab reach neighboring workbench controls in English and Persian. Monaco's separate indentation commands and the plain-text fallback remain available. Native WebView keyboard and assistive-technology acceptance remain separate.
+The Gen 2 RTL editor lets Tab and Shift+Tab reach neighboring workbench controls in English and Persian. Monaco's separate indentation commands and the plain-text fallback remain available. Keyboard activation of the symbol pad retains focus in both editors while advancing the insertion caret. Pointer replacement and Monaco undo are unchanged. Native WebView keyboard and assistive-technology acceptance remain separate.
 
 
 # Start here — continuation checkpoint
