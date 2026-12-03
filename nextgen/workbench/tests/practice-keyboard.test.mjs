@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {chromium} from "playwright";
+
+test("Foundation practice keeps keyboard focus and reports when progress cannot be saved", async () => {
+  const url = "http://127.0.0.1:4175";
+  const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4175", "--strictPort"], {stdio: "ignore"});
+  let browser;
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 80 && !ready; attempt++) {
+      try { ready = (await fetch(url)).ok; } catch {}
+      if (!ready) await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    assert.ok(ready, "Workbench preview did not start");
+    browser = await chromium.launch();
+    for (const language of ["en", "fa"]) {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.addInitScript(lang => {
+        localStorage.setItem("mano.lang", lang);
+        localStorage.setItem("mano.learn.foundation.v1", "4");
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(key, value) {
+          if (key === "mano.learn.foundation.v1") throw new DOMException("Test quota", "QuotaExceededError");
+          return setItem.call(this, key, value);
+        };
+      }, language);
+      await page.goto(url);
+      await page.getByRole("button", {name: language === "en" ? "Skip tour" : "رد کردن راهنما"}).click();
+      await page.getByRole("button", {name: language === "en" ? "Learn" : "آموزش", exact: true}).first().click();
+      const press = async key => page.keyboard.press(key);
+      const focus = expected => page.waitForFunction(value => document.activeElement?.getAttribute("data-testid") === value, expected);
+      await page.getByTestId("practice-option-0").focus();
+      await press("Enter");
+      for (let index = 0; index < 4; index++) await press("Tab");
+      await focus("practice-check");
+      await press("Enter");
+      await focus("practice-retry");
+      await press("Enter");
+      await focus("practice-option-0");
+      await press("Tab");
+      await focus("practice-option-1");
+      await press("Enter");
+      for (let index = 0; index < 3; index++) await press("Tab");
+      await press("Enter");
+      await focus("practice-next");
+      await press("Enter");
+      await focus("practice-reset");
+      assert.equal(await page.getByTestId("practice-progress").textContent(), "5/5");
+      assert.match(await page.getByTestId("practice-storage-warning").textContent(), language === "en" ? /Progress could not be saved/ : /ذخیره نشد/);
+      await press("Enter");
+      await focus("practice-option-0");
+      assert.equal(await page.getByTestId("practice-progress").textContent(), "0/5");
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    server.kill();
+  }
+});
