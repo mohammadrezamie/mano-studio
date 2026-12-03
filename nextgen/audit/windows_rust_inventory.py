@@ -31,6 +31,41 @@ REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 TREE_ENTRY = re.compile(r"^([A-Za-z0-9_-]+) v(\S+)(?: \(.*\))?(?: \(\*\))?$")
 
 
+LICENSE_FILE = re.compile(r"^(?:LICENSE|LICENCE|COPYING|NOTICE)(?:[._-].*)?$", re.IGNORECASE)
+
+
+def license_text_inventory(package):
+    manifest_path = package.get("manifest_path")
+    if not manifest_path:
+        return []
+    package_root = Path(manifest_path).resolve().parent
+    candidates = set()
+    declared = package.get("license_file")
+    if declared:
+        declared_path = Path(declared)
+        candidate = declared_path.resolve() if declared_path.is_absolute() else (package_root / declared_path).resolve()
+        if not candidate.is_relative_to(package_root):
+            raise ValueError(f"{package['name']} {package['version']} license_file escapes its package root")
+        if not candidate.is_file():
+            raise ValueError(f"{package['name']} {package['version']} declares a missing license file: {candidate}")
+        candidates.add(candidate)
+    for candidate in package_root.iterdir():
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        if LICENSE_FILE.fullmatch(candidate.name):
+            candidates.add(candidate.resolve())
+    records = []
+    for candidate in sorted(candidates, key=lambda item: item.relative_to(package_root).as_posix().casefold()):
+        payload = candidate.read_bytes()
+        records.append({
+            "path": candidate.relative_to(package_root).as_posix(),
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        })
+    return records
+
+
+
 def selected_packages(tree):
     selected = set()
     for line in tree.strip().splitlines():
@@ -93,11 +128,15 @@ def generate(metadata, lock_bytes, tree):
                 raise ValueError(
                     "the resolved desktop graph lacks Tauri features: " + ", ".join(sorted(missing))
                 )
+        license_files = license_text_inventory(package)
         result.append({
             "name": name, "version": version,
             "source": source, "checksum": checksum,
             "license_expression": license_expression,
+            "license_declaration": license_expression,
             "license_file_declared": bool(license_file),
+            "license_text_files": license_files,
+            "license_syntax_review_required": isinstance(license_expression, str) and "/" in license_expression,
         })
     if not any(p["name"] == "tauri" for p in result):
         raise ValueError("the desktop tree does not include Tauri")
@@ -105,7 +144,15 @@ def generate(metadata, lock_bytes, tree):
     return {
         "target": TARGET, "feature_profile": f"default + {FEATURE}",
         "cargo_lock_sha256_lf": hashlib.sha256(lock_bytes.replace(b"\r\n", b"\n")).hexdigest(),
-        "scope": "Cargo target-filtered normal library dependencies; not binary or license approval",
+        "scope": "Cargo target-filtered normal library dependencies; license declarations and root license-file hashes only; not binary or license approval",
+        "packages_missing_license_text": [
+            {"name": p["name"], "version": p["version"], "license_declaration": p["license_declaration"]}
+            for p in result if not p["license_text_files"]
+        ],
+        "packages_with_legacy_license_syntax": [
+            {"name": p["name"], "version": p["version"], "license_declaration": p["license_declaration"]}
+            for p in result if p["license_syntax_review_required"]
+        ],
         "packages": sorted(result, key=lambda p: (p["name"], p["version"], p["source"] or "")),
     }
 
