@@ -1128,3 +1128,38 @@ def test_literal_unicode_notation_and_comments_remain_supported():
     result = translate("d₇i′t₃: ac <- 0, SC ← 0 ; comment ſ ı فارسی")
     assert result.ok
     assert result.assembly == "CLA"
+
+
+@pytest.mark.parametrize(("source", "column"), [
+    ("PC ← AC", 6),
+    ("  T4: PC <- e", 13),
+    ("AC ← M[AC]", 8),
+    ("M[E] ← AC", 3),
+    ("AC ← M[M[E]]", 10),
+    ("PC ← M[AC]", 8),
+    ("AC ← M [ e ]", 10),
+])
+def test_register_names_are_not_converted_to_absolute_addresses(source, column):
+    result = translate(source)
+    assert not result.ok
+    assert (result.diagnostics[0].line, result.diagnostics[0].column) == (1, column)
+    assert result.diagnostics[0].code == "MICROOP_SYNTAX"
+    assert "zero-padded" in result.diagnostics[0].message
+    with pytest.raises(ValueError):
+        _ = result.assembly
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("PC ← 0AC", "BUN 0AC"),
+    ("T4: PC <- 00e", "BUN 00E"),
+    ("AC ← M[0AC]", "LDA 0AC"),
+    ("M[00E] ← AC", "STA 00E"),
+    ("AC ← M[M[00E]]", "LDA I 00E"),
+    ("PC ← M[0AC]", "BUN I 0AC"),
+    ("PC ← A", "BUN 00A"),
+    ("PC ← DE", "BUN 0DE"),
+])
+def test_zero_padded_register_like_addresses_and_other_short_hex_remain_usable(source, expected):
+    result = translate(source)
+    assert result.ok
+    assert result.assembly == expected

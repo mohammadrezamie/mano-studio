@@ -425,17 +425,14 @@ def _validate_memory_addresses(expression: str, line: int) -> Diagnostic | None:
     آدرس‌های صریح حافظه را کنترل می‌کند. چون آدرس در کامپیوتر پایهٔ مانو ۱۲ بیتی است، مقدار
     هگزادسیمال نباید از FFF بزرگ‌تر باشد.
     """
-    for match in re.finditer(r"M\[([0-9A-F]+)\]", expression):
-        address = match.group(1)
-        if len(address) > 3:
-            return Diagnostic(
-                line, match.start(1) + 1, "ADDRESS_RANGE",
-                f"Mano effective addresses are 12-bit hexadecimal values (000–FFF); got {address}.",
-            )
+    for match in re.finditer(r"M\s*\[\s*([0-9A-F]+)\s*\]", expression, re.IGNORECASE):
+        error = _valid_address(match.group(1), line, match.start(1) + 1)
+        if error is not None:
+            return error
     return None
 
 
-def _validate_rhs(rhs: str, line: int) -> Diagnostic | None:
+def _validate_rhs(rhs: str, line: int, source: str | None = None) -> Diagnostic | None:
     """
     عبارت سمت راست انتساب را از نظر کامل بودن، نمادهای مجاز، عملگرها، پرانتزها، بازهٔ بیت و
     ارجاع حافظه بررسی می‌کند. عبارت ناشناخته یا ناقص پیش از مرحلهٔ تشخیص دستور رد می‌شود.
@@ -462,7 +459,7 @@ def _validate_rhs(rhs: str, line: int) -> Diagnostic | None:
     slice_error = _validate_slices(rhs, line)
     if slice_error:
         return slice_error
-    address_error = _validate_memory_addresses(rhs, line)
+    address_error = _validate_memory_addresses(source if source is not None else rhs, line)
     if address_error:
         return address_error
 
@@ -479,7 +476,7 @@ def _validate_rhs(rhs: str, line: int) -> Diagnostic | None:
     return None
 
 
-def _validate_lvalue(lhs: str, line: int) -> Diagnostic | None:
+def _validate_lvalue(lhs: str, line: int, source: str | None = None) -> Diagnostic | None:
     """
     مقصد سمت چپ انتساب را بررسی می‌کند تا فقط رجیستر شناخته‌شده، بخش معتبر یک رجیستر یا محل
     مجاز حافظه قابل نوشتن باشد.
@@ -487,7 +484,7 @@ def _validate_lvalue(lhs: str, line: int) -> Diagnostic | None:
     if lhs in {"E:AC", "D0...D7"}:
         return None
     if _MEMORY_LVALUE.fullmatch(lhs):
-        return _validate_memory_addresses(lhs, line)
+        return _validate_memory_addresses(source if source is not None else lhs, line)
     match = re.fullmatch(r"([A-Z][A-Z0-9_]*)(?:\[(\d+)(?::(\d+))?\])?", lhs)
     if not match:
         return Diagnostic(line, 1, "MICROOP_SYNTAX",
@@ -735,8 +732,10 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
 
             lhs = _normalize_expression(assignment.group(1))
             rhs = _normalize_expression(assignment.group(3))
-            lvalue_error = _validate_lvalue(lhs, line_number)
-            rhs_error = _validate_rhs(rhs, line_number)
+            lvalue_error = _validate_lvalue(lhs, line_number, assignment.group(1))
+            rhs_error = _validate_rhs(rhs, line_number, assignment.group(3))
+            if rhs_error is None and lhs == "PC" and rhs in REGISTER_NAMES and _HEX.fullmatch(rhs):
+                rhs_error = _valid_address(rhs, line_number)
             if lvalue_error:
                 diagnostics.append(_relocate_diagnostic(
                     lvalue_error, raw, part, assignment.group(1)
@@ -807,16 +806,21 @@ def _memory_destination(expression: str) -> tuple[str, bool] | None:
     return _memory_operand(expression)
 
 
-def _valid_address(address: str, line: int) -> Diagnostic | None:
+def _valid_address(address: str, line: int, column: int = 1) -> Diagnostic | None:
     """
     قالب هگزادسیمال و محدودهٔ ۱۲ بیتی یک آدرس را کنترل می‌کند و در صورت نامعتبر بودن، پیام
     تشخیصی مناسب می‌سازد.
     """
     if not _HEX.fullmatch(address):
-        return Diagnostic(line, 1, "MICROOP_SYNTAX",
+        return Diagnostic(line, column, "MICROOP_SYNTAX",
                           f"Expected a hexadecimal address, got '{address}'.")
+    if address.upper() in REGISTER_NAMES:
+        return Diagnostic(
+            line, column, "MICROOP_SYNTAX",
+            f"'{address}' names a register; use the zero-padded hexadecimal address '{_address_text(address)}' for a fixed address.",
+        )
     if len(address) > 3:
-        return Diagnostic(line, 1, "ADDRESS_RANGE",
+        return Diagnostic(line, column, "ADDRESS_RANGE",
                           f"Mano effective addresses are 12-bit hexadecimal values (000–FFF); got {address}.")
     return None
 
@@ -1115,7 +1119,7 @@ def _block_operand(block: ParsedBlock) -> str:
     for operation in block.operations:
         if operation.lhs == "AR" and operation.rhs == "IR[0:11]":
             return "X"
-        if operation.lhs == "AR" and _HEX.fullmatch(operation.rhs):
+        if operation.lhs == "AR" and _valid_address(operation.rhs, operation.line) is None:
             return operation.rhs
         if operation.lhs == "DR":
             memory = _memory_operand(operation.rhs)

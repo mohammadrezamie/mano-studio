@@ -1,3 +1,8 @@
+## Python RTL literal-address checkpoint
+
+- Do not interpret register names like AC and E as fixed addresses in standalone branch operands or direct/indirect memory expressions. Explicit zero-padded hex addresses still compile; ordinary short hexadecimal literals remain valid.
+- Reproduced six silent wrong outputs before fixing. Linux: 15 focused cases and 492 regression cases passed, with 2 regression skips. An isolated CLI check preserved the previous output on ambiguous input and emitted the expected BUN for the explicit literal. Public CI is separate.
+
 ## Python RTL-to-Assembly look-alike input checkpoint
 
 - Reject Unicode look-alike letters in registers, keywords and control labels before they can become valid ASCII code through case conversion. Existing Unicode RTL notation and comments still work. Diagnostics identify the offending column.

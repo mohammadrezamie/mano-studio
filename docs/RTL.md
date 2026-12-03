@@ -15,6 +15,7 @@ reported, not guessed.
 - Effective addresses are 12-bit hexadecimal values, 000 through FFF.
 - Addresses are case-insensitive and output in uppercase, zero-padded to three
   hexadecimal digits.
+- A register name that also looks hexadecimal is not a literal address. Use `0AC` or `00E` for those fixed addresses, including inside memory brackets.
 - UTF-8 input is supported, including a UTF-8 BOM. LF and CRLF are equivalent.
 
 ## Lexical rules and accepted aliases
