@@ -11,3 +11,15 @@ The Windows x64 Cargo inventory identified three registry crates whose published
 The two local workspace packages, `mano-core` and `mano-studio-gen2`, declare MIT and use the repository-root `LICENSE`, which the existing desktop staging step already copies as `Mano-Studio-LICENSE.txt`.
 
 These files are provenance-backed license texts, not a legal opinion or a conclusion that every license expression has been approved. The inventory separately flags slash-separated legacy license declarations for manual interpretation.
+
+
+## Legacy slash-style declarations flagged for review
+
+The exact Windows x64 graph contains five declarations that use slash separators instead of explicit SPDX operators. They are preserved unchanged in the inventory and are not automatically normalized:
+
+- `walkdir 2.5.1` and `same-file 1.0.6`: `Unlicense/MIT`; both `COPYING` and `LICENSE-MIT` texts are present in the crate sources.
+- `fnv 1.0.7`: `Apache-2.0 / MIT`; both Apache and MIT texts are present.
+- `json-patch 5.0.0`: `MIT/Apache-2.0`; both MIT and Apache texts are present.
+- `brotli-decompressor 6.4.1`: `BSD-3-Clause/MIT`; the crate archive contains a `LICENSE` text with the BSD-3-Clause conditions. The slash-form dual-license declaration still needs explicit upstream/legal interpretation before a public release.
+
+The notice bundle includes the exact files available in each crate. A successful build or hash check is not a legal approval.
