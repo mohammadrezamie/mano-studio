@@ -3,6 +3,63 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
+test("File imports preserve completed translations unless new source is accepted",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4177","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4177")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   window.__TAURI__={core:{invoke:async command=>{
+    if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+    return {};
+   }}};
+  });
+  await page.goto("http://127.0.0.1:4177");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const sides=[
+   {init:"AC ← 0",next:"S ← 0",output:"CLA",source:"rtl-source",target:"rtl-output",convert:"rtl-convert",picker:"rtl-file-input",cancel:"rtl-file-cancel",confirm:"rtl-file-confirm",error:"rtl-error",export:"rtl-export",kind:"rtl"},
+   {init:"CLA",next:"HLT",output:"AC ← 0",source:"reverse-source",target:"reverse-output",convert:"reverse-convert",picker:"reverse-file",cancel:"reverse-file-cancel",confirm:"reverse-file-confirm",error:"reverse-error",export:"reverse-export",kind:"asm"},
+  ];
+  for(const s of sides){
+   if(s.kind==="asm")await page.getByTestId("direction-reverse").click();
+   const source=page.getByTestId(s.source),target=page.getByTestId(s.target),picker=page.getByTestId(s.picker),exportButton=page.getByTestId(s.export);
+   const pick=(kind,text)=>picker.setInputFiles({name:"incoming.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind,payload:text}))});
+   await source.fill(s.init);
+   await page.getByTestId(s.convert).click();
+   await page.waitForFunction(([id,text])=>document.querySelector('[data-testid="'+id+'"]')?.value===text,[s.target,s.output]);
+
+   await pick(s.kind,s.next);
+   await page.getByTestId(s.cancel).waitFor();
+   assert.equal(await exportButton.isDisabled(),true);
+   await page.getByTestId(s.cancel).click();
+   assert.equal(await source.inputValue(),s.init);
+   assert.equal(await target.inputValue(),s.output);
+   assert.equal(await exportButton.isEnabled(),true);
+
+   await pick(s.kind==="rtl"?"asm":"rtl",s.next);
+   await page.getByTestId(s.error).waitFor();
+   assert.equal(await source.inputValue(),s.init);
+   assert.equal(await target.inputValue(),s.output);
+   assert.equal(await exportButton.isEnabled(),true);
+
+   await pick(s.kind,s.init);
+   await page.waitForFunction(id=>!document.querySelector('[data-testid="'+id+'"]')?.disabled&&document.querySelector('[data-testid="'+id+'"]')!==null,s.export);
+   assert.equal(await target.inputValue(),s.output);
+
+   await pick(s.kind,s.next);
+   await page.getByTestId(s.confirm).click();
+   assert.equal(await source.inputValue(),s.next);
+   assert.equal(await target.inputValue(),"");
+   assert.equal(await exportButton.isDisabled(),true);
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("React workbench: real interaction, separate lesson, persisted language and appearance",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
  let browser;

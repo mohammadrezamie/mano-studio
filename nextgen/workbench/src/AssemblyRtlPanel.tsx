@@ -14,10 +14,12 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
  function loadExample(){if(reading||busy)return;const value={name:"",text:sample};if(source.trim()&&source!==sample)setPending(value);else accept(value);}
  async function load(f?:File){
-  if(!f)return;invalidate();const id=revision.current;
+  if(!f)return;
+  // Cancel stale work, but keep the completed result until the source changes.
+  const id=++revision.current;setError(null);setBusy(false);setReading(false);setPending(null);
   if(f.size>1048576){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
-  try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"asm");if(id===revision.current){if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
+  try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
   catch{if(id===revision.current){const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:project?"Select a valid Qt Beta ASM source project.":"Unable to read a UTF-8 assembly file",origin:"file"});}}
   finally{if(id===revision.current)setReading(false);}
  }
