@@ -1,24 +1,56 @@
 import {useRef,useState} from "react";
 import {Cpu,Play,ChevronLeft,ChevronRight,RotateCcw} from "lucide-react";
 import {native} from "./model";
+import {localizeDiagnostic} from "./rtl";
 import {CpuDataflow} from "./CpuDataflow";
 import type {DataflowFrame} from "./CpuDataflow";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
 type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
+type CpuFault={line:number|null;code:string;message:string};
+const assemblyLineFaults=new Set([
+ "ASM_ADDRESS","ASM_AFTER_END","ASM_DATA","ASM_DIRECTIVE","ASM_DUPLICATE_LABEL","ASM_LABEL",
+ "ASM_OPCODE","ASM_OPERAND","ASM_OVERLAP","ASM_RANGE","ASM_UNDEFINED_LABEL","ASM_UNRESOLVED"
+]);
+const cpuMessagesFa:Readonly<Record<string,string>>={
+ CPU_INTERNAL:"اجرای برنامه ناموفق بود.",
+ CPU_LIMIT:"سقف رد اجرا باید بین ۱ تا ۵۱۲ چرخه باشد.",
+ CPU_LOAD:"بارگذاری تصویر برنامه ممکن نبود.",
+ ASM_EMPTY:"هیچ دستور اجرایی در برنامه پیدا نشد."
+};
+function readCpuFault(value:unknown):CpuFault{
+ if(typeof value==="object"&&value!==null&&"code" in value&&typeof value.code==="string"
+  &&"message" in value&&typeof value.message==="string"){
+  const line="line" in value&&typeof value.line==="number"&&Number.isSafeInteger(value.line)&&value.line>=1?value.line:null;
+  return {line:assemblyLineFaults.has(value.code)?line:null,code:value.code,message:value.message};
+ }
+ return {line:null,code:"CPU_INTERNAL",message:"Program execution failed."};
+}
+
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 const example="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND";
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fa=lang==="fa";
- const [source,setSource]=useState(example),[limit,setLimit]=useState(128),[trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [source,setSource]=useState(example),[limit,setLimit]=useState(128),[trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
  const revision=useRef(0);
- function invalidate(){revision.current++;setTrace(null);setIndex(0);setBusy(false);setError("");}
+ const editor=useRef<HTMLTextAreaElement>(null);
+ function jumpToSource(line:number){
+  const element=editor.current;
+  if(!element||!Number.isSafeInteger(line)||line<1)return;
+  const lines=element.value.split("\n"),text=lines[line-1];
+  if(text===undefined)return;
+  const start=lines.slice(0,line-1).reduce((offset,row)=>offset+row.length+1,0);
+  element.focus();
+  element.setSelectionRange(start,start+text.length);
+ }
+
+ function invalidate(){revision.current++;setTrace(null);setIndex(0);setBusy(false);setError(null);}
  async function run(){
   if(!native||busy||!tauri?.core?.invoke)return;
-  const id=++revision.current;setBusy(true);setError("");setTrace(null);setIndex(0);
+  const id=++revision.current;setBusy(true);setError(null);setTrace(null);setIndex(0);
   try{const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});if(id===revision.current)setTrace(t);}
-  catch(e){if(id===revision.current){const d=e as {line?:number;code?:string;message?:string};setError(d?.code?String(d.line??1)+" · "+d.code+" · "+d.message:(fa?"اجرای برنامه ناموفق بود.":"Program execution failed."));}}
+  catch(e){if(id===revision.current)setError(readCpuFault(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
  const frame=trace&&index>0?trace.frames[index-1]:null;
@@ -27,11 +59,15 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const registers=regs?[["PC",hex(regs.pc,3),prev?.pc!==regs.pc],["AR",hex(regs.ar,3),prev?.ar!==regs.ar],["IR",hex(regs.ir),prev?.ir!==regs.ir],["DR",hex(regs.dr),prev?.dr!==regs.dr],["AC",hex(regs.ac),prev?.ac!==regs.ac],["E",String(Number(regs.e)),prev?.e!==regs.e],["I",String(Number(regs.i)),prev?.i!==regs.i],["SC",String(regs.sc),prev?.sc!==regs.sc]] as const:[];
  const stopLabels:Record<string,string>={HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ پشتیبانی نشده":"Pending interrupt; not implemented",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
  const stopLabel=trace?(stopLabels[trace.stop]??trace.stop):"";
+ const errorLine=error?.line&&error.line<=source.split("\n").length?error.line:null;
+ const errorMessage=error?(fa&&Object.prototype.hasOwnProperty.call(cpuMessagesFa,error.code)
+  ?cpuMessagesFa[error.code]:localizeDiagnostic({...error,line:error.line??1,column:1},lang).message):"";
+
  return <section className="glass cpuPanel" data-testid="cpu-panel" hidden={!active}>
  <div className="rtlHeading"><div className="logo"><Cpu size={23}/></div><div><h1>{fa?"پردازنده کامپیوتر پایه":"Basic Computer"}</h1><p className="hint">{fa?"ردیابی واقعی چرخه‌های ساعت از موتور Rust":"Actual clock traces from the native Rust engine"}</p></div></div>
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
- <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{[32,128,256,512].map(n=><option key={n}>{n}</option>)}</select></label><button onClick={()=>{invalidate();setSource(example);}}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="cpu-run" disabled={!native||busy||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p></div>
+ <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{[32,128,256,512].map(n=><option key={n}>{n}</option>)}</select></label><button onClick={()=>{invalidate();setSource(example);}}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="cpu-run" disabled={!native||busy||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p></div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>
  {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>setIndex(i=>i-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?"T"+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>setIndex(i=>i+1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>setIndex(trace!.frames.length)}>{fa?"پایان رد":"Last frame"}</button></div>
  <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>setIndex(Number(e.target.value))}/>
@@ -39,9 +75,12 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  <div className="cpuFlags" dir="ltr">{(["fgi","fgo","ien"] as const).map(f=><span key={f}>{f.toUpperCase()} = {Number(regs[f])}</span>)}<span>INPR = {hex(regs.input,2)}</span><span>OUTR = {hex(regs.output,2)}</span></div>
  <p data-testid="cpu-write" dir="ltr" className="cpuWrite">{frame?.memory_write?"M["+hex(frame.memory_write[0],3)+"] ← "+hex(frame.memory_write[1]):"—"}</p>
  <p role="status" data-testid="cpu-stop">{stopLabel}</p></>:<p className="hint">{fa?"ابتدا رد اجرا را بسازید، سپس چرخه‌ها را جلو و عقب ببرید.":"Generate a trace, then inspect each recorded clock forward or backward."}</p>}
- {error&&<p role="alert" data-testid="cpu-error" className="rtlError">{error}</p>}
+ {error&&<div className="rtlError">
+  <p role="alert" data-testid="cpu-error" title={error.message}>{errorLine?(fa?"خط ":"Line ")+errorLine+" · ":""}<bdi dir="ltr">{error.code}</bdi> · {errorMessage}</p>
+  {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
+ </div>}
  </div></div>
- {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source}/>}
+ {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source} onSourceLine={jumpToSource}/>}
  <p className="hint">{fa?"رد اجرا محدود و از پیش محاسبه‌شده است؛ برگشت فقط نمایش را تغییر می‌دهد. وقفه‌ها و دستگاه‌های ورودی/خروجی تعاملی هنوز پشتیبانی نمی‌شوند.":"Bounded precomputed trace; stepping backward changes the displayed snapshot only. Interrupt service and interactive I/O devices are not implemented."}</p>
  </section>;
 }
