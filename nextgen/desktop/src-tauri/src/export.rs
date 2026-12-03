@@ -46,7 +46,9 @@ fn safe_export_name(input: &str, extension: &str) -> Result<String, String> {
     let cleaned = input
         .chars()
         .map(|c| {
-            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
+            // Preserve Persian ZWNJ (half-space) in suggested filenames.
+            // It is a valid NTFS filename character and is common in Persian text.
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ' | '\u{200c}') {
                 c
             } else {
                 '_'
@@ -536,6 +538,10 @@ mod tests {
         assert_eq!(
             safe_export_name("تمرین نهایی.asm", "asm").unwrap(),
             "تمرین نهایی.asm"
+        );
+        assert_eq!(
+            safe_export_name("تمرین‌نهایی.asm", "asm").unwrap(),
+            "تمرین‌نهایی.asm"
         );
         assert_eq!(
             safe_export_name("C:\\temp\\program.txt", "rtl").unwrap(),
