@@ -9,6 +9,33 @@ if ($install.ExitCode -ne 0) { throw "Setup failed: $($install.ExitCode)" }
 try {
     $exe = Join-Path $root 'mano-studio-gen2.exe'
     if (!(Test-Path $exe)) { throw "Installed executable missing" }
+
+    # Verify the actual installed resource tree contains every hash-verified Rust
+    # license/notice text, not just the pre-build evidence directory.
+    $noticeFiles = @(Get-ChildItem -Path $root -Filter 'THIRD_PARTY_RUST_NOTICES.txt' -File -Recurse)
+    if ($noticeFiles.Count -ne 1) { throw "Expected one installed Rust third-party notice bundle, found $($noticeFiles.Count)" }
+    $noticeRoot = $noticeFiles[0].Directory.FullName
+    $noticeIndexPath = Join-Path $noticeRoot 'index.json'
+    $sourcesPath = Join-Path $noticeRoot 'SOURCES.md'
+    if (!(Test-Path $noticeIndexPath) -or !(Test-Path $sourcesPath)) { throw 'Installed Rust notice index or provenance file is missing' }
+    if ($noticeFiles[0].Length -lt 10000) { throw 'Installed Rust third-party notice text is unexpectedly small' }
+    $noticeIndex = Get-Content $noticeIndexPath -Raw | ConvertFrom-Json
+    if ($noticeIndex.target -ne 'x86_64-pc-windows-msvc') { throw 'Installed Rust notice target mismatch' }
+    $noticePackageCount = @($noticeIndex.packages).Count
+    if ($noticeIndex.package_count -ne $noticePackageCount) { throw 'Installed Rust notice package count mismatch' }
+    $bundledLicenseFiles = 0
+    foreach ($package in $noticeIndex.packages) {
+        foreach ($licenseFile in $package.files) {
+            $bundledPath = Join-Path $noticeRoot $licenseFile.path
+            if (!(Test-Path $bundledPath -PathType Leaf)) { throw "Installed license file missing: $($licenseFile.path)" }
+            $actualHash = (Get-FileHash $bundledPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -ne $licenseFile.sha256) { throw "Installed license hash mismatch: $($licenseFile.path)" }
+            $bundledLicenseFiles++
+        }
+    }
+    if ($bundledLicenseFiles -ne $noticeIndex.license_file_count) { throw 'Installed Rust notice file count mismatch' }
+    Write-Host ("Installed Rust notices verified: {0} packages, {1} license/notice files." -f $noticeIndex.package_count, $bundledLicenseFiles)
+
     $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
     if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
     if ($process.ExitCode -ne 0) { throw "Native WebView smoke failed: $($process.ExitCode)" }

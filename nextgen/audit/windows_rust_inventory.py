@@ -5,12 +5,13 @@ Run with Python 3.11+ and Cargo from the release checkout:
 
 The package selection comes from Cargo tree for the desktop
 default features plus tauri/custom-protocol, not a linker map or an SBOM of
-the installer. Cargo metadata supplies license fields only, because its
+the installer. Cargo metadata supplies license declarations only, because its
 resolved graph can include host-only features. The selection excludes
-build/dev and proc-macro edges, and cannot prove
-which declarations require delivery, generate notices, validate licensing,
-or attest to any binary. Audit bundled WebView2, NSIS, npm, and installed
-files separately. Cargo may populate its local cache; lockfiles stay fixed.
+build/dev and proc-macro edges. Every selected package must declare an SPDX
+license expression or an existing license_file. This is not a license-text
+bundle, SBOM, redistribution clearance, legal approval, or attestation of any
+binary. Audit bundled WebView2, NSIS, npm, and installed files separately.
+Cargo may populate its local cache; lockfiles stay fixed.
 """
 
 import hashlib
@@ -28,6 +29,78 @@ REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
 TREE_ENTRY = re.compile(r"^([A-Za-z0-9_-]+) v(\S+)(?: \(.*\))?(?: \(\*\))?$")
+
+
+LICENSE_FILE = re.compile(r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)(?:[._-].*)?$", re.IGNORECASE)
+LICENSE_OVERRIDES = {
+    "mano-core@0.1.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
+    "mano-studio-gen2@0.2.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
+    "webview2-com@0.39.1": {
+        "path": "nextgen/desktop/third-party/rust-licenses/WebView2-RS-LICENSE.txt",
+        "origin": "upstream", "license": "MIT",
+    },
+    "webview2-com-sys@0.39.1": {
+        "path": "nextgen/desktop/third-party/rust-licenses/WebView2-RS-LICENSE.txt",
+        "origin": "upstream", "license": "MIT",
+    },
+    "alloc-stdlib@0.3.0": {
+        "path": "nextgen/desktop/third-party/rust-licenses/Dropbox-rust-alloc-no-stdlib-LICENSE.txt",
+        "origin": "upstream", "license": "BSD-3-Clause",
+    },
+}
+
+
+def license_text_inventory(package):
+    manifest_path = package.get("manifest_path")
+    package_root = Path(manifest_path).resolve().parent if manifest_path else None
+    candidates = set()
+    declared = package.get("license_file")
+    if declared:
+        if package_root is None:
+            raise ValueError(f"{package['name']} {package['version']} declares license_file without a manifest path")
+        declared_path = Path(declared)
+        candidate = declared_path.resolve() if declared_path.is_absolute() else (package_root / declared_path).resolve()
+        if not candidate.is_relative_to(package_root):
+            raise ValueError(f"{package['name']} {package['version']} license_file escapes its package root")
+        if not candidate.is_file():
+            raise ValueError(f"{package['name']} {package['version']} declares a missing license file: {candidate}")
+        candidates.add(candidate)
+    if package_root is not None:
+        for candidate in package_root.iterdir():
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            if LICENSE_FILE.fullmatch(candidate.name):
+                candidates.add(candidate.resolve())
+    records = []
+    for candidate in sorted(candidates, key=lambda item: item.relative_to(package_root).as_posix().casefold()):
+        payload = candidate.read_bytes()
+        records.append({
+            "path": candidate.relative_to(package_root).as_posix(),
+            "origin": "crate",
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        })
+    if records:
+        return records
+    key = f"{package['name']}@{package['version']}"
+    override = LICENSE_OVERRIDES.get(key)
+    if override is None:
+        return []
+    if package.get("license") != override["license"]:
+        raise ValueError(
+            f"{key} license override expects {override['license']!r}, got {package.get('license')!r}"
+        )
+    source = ROOT / override["path"]
+    if not source.is_file():
+        raise ValueError(f"{key} license override file is missing: {source}")
+    payload = source.read_bytes()
+    return [{
+        "path": override["path"],
+        "origin": override["origin"],
+        "size_bytes": len(payload),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+    }]
+
 
 
 def selected_packages(tree):
@@ -75,13 +148,32 @@ def generate(metadata, lock_bytes, tree):
         checksum = entry.get("checksum")
         if source is not None and (source != REGISTRY or not checksum):
             raise ValueError(f"{name} {version} is not a checksummed crates.io package")
-        if name == "tauri" and "custom-protocol" not in metadata_features[package["id"]]:
-            raise ValueError("the resolved desktop graph lacks tauri/custom-protocol")
+        license_expression = package.get("license")
+        license_file = package.get("license_file")
+        if not (isinstance(license_expression, str) and license_expression.strip()) and not license_file:
+            raise ValueError(f"{name} {version} has no Cargo license or license_file declaration")
+        if license_file:
+            manifest_path = Path(package["manifest_path"])
+            declared_license = Path(license_file)
+            license_path = declared_license if declared_license.is_absolute() else manifest_path.parent / declared_license
+            if not license_path.is_file():
+                raise ValueError(f"{name} {version} declares a missing license file: {license_path}")
+        if name == "tauri":
+            features = set(metadata_features[package["id"]])
+            missing = {"default", "custom-protocol"} - features
+            if missing:
+                raise ValueError(
+                    "the resolved desktop graph lacks Tauri features: " + ", ".join(sorted(missing))
+                )
+        license_files = license_text_inventory(package)
         result.append({
             "name": name, "version": version,
             "source": source, "checksum": checksum,
-            "license_expression": package.get("license"),
-            "license_file_declared": bool(package.get("license_file")),
+            "license_expression": license_expression,
+            "license_declaration": license_expression,
+            "license_file_declared": bool(license_file),
+            "license_text_files": license_files,
+            "license_syntax_review_required": isinstance(license_expression, str) and "/" in license_expression,
         })
     if not any(p["name"] == "tauri" for p in result):
         raise ValueError("the desktop tree does not include Tauri")
@@ -89,7 +181,15 @@ def generate(metadata, lock_bytes, tree):
     return {
         "target": TARGET, "feature_profile": f"default + {FEATURE}",
         "cargo_lock_sha256_lf": hashlib.sha256(lock_bytes.replace(b"\r\n", b"\n")).hexdigest(),
-        "scope": "Cargo target-filtered normal library dependencies; not binary or license approval",
+        "scope": "Cargo target-filtered normal library dependencies; license declarations and root license-file hashes only; not binary or license approval",
+        "packages_missing_license_text": [
+            {"name": p["name"], "version": p["version"], "license_declaration": p["license_declaration"]}
+            for p in result if not p["license_text_files"]
+        ],
+        "packages_with_legacy_license_syntax": [
+            {"name": p["name"], "version": p["version"], "license_declaration": p["license_declaration"]}
+            for p in result if p["license_syntax_review_required"]
+        ],
         "packages": sorted(result, key=lambda p: (p["name"], p["version"], p["source"] or "")),
     }
 

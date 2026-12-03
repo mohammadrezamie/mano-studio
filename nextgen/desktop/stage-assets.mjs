@@ -1,4 +1,5 @@
 import {mkdir,copyFile,readFile,writeFile,rm,cp,readdir} from "node:fs/promises";
+import {createHash} from "node:crypto";
 import {resolve,dirname,join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {writeInstallerArt} from "./installer-art.mjs";
@@ -16,8 +17,19 @@ await copyFile(resolve(root,"desktop-ready.mjs"),resolve(dist,"desktop-ready.mjs
 
 // Preserve notices from every resolved production npm package, plus adopted source.
 const notices=resolve(root,"src-tauri/notices");
-await rm(notices,{recursive:true,force:true});
 await mkdir(notices,{recursive:true});
+// Preserve the Rust notice bundle generated from Cargo sources by the release
+// workflow. Tauri invokes this staging script again as beforeBuildCommand.
+await rm(resolve(notices,"npm"),{recursive:true,force:true});
+// If a Rust notice bundle is present, never package it against a different Cargo.lock.
+try {
+ const rustIndex=JSON.parse(await readFile(resolve(notices,"rust/index.json"),"utf8"));
+ const cargoLock=await readFile(resolve(root,"src-tauri/Cargo.lock"));
+ const lockHash=createHash("sha256").update(cargoLock.toString("utf8").replace(/\r\n/g,"\n")).digest("hex");
+ if(rustIndex.cargo_lock_sha256_lf!==lockHash)throw Error("Rust third-party notice bundle is stale; regenerate it from the current Cargo.lock");
+} catch(error) {
+ if(error.code!=="ENOENT")throw error;
+}
 const lock=JSON.parse(await readFile(resolve(workbench,"package-lock.json"),"utf8"));
 const inventory=[];
 for(const [path,meta] of Object.entries(lock.packages)){

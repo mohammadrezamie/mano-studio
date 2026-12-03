@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from windows_rust_inventory import REGISTRY, generate, selected_packages
+from windows_rust_inventory import REGISTRY, generate, license_text_inventory, selected_packages
 
 
 def fixture():
@@ -70,9 +70,138 @@ class InventoryTests(unittest.TestCase):
         metadata, lock = fixture()
         wrong = copy.deepcopy(metadata)
         wrong["resolve"]["nodes"][1]["features"] = ["default"]
-        with self.assertRaisesRegex(ValueError, "lacks tauri/custom-protocol"):
+        with self.assertRaisesRegex(ValueError, "lacks Tauri features: custom-protocol"):
             generate(wrong, lock, TREE)
 
+
+    def test_missing_license_declaration_fails_closed(self):
+        metadata, lock = fixture()
+        package = next(p for p in metadata["packages"] if p["name"] == "bridge")
+        package["license"] = None
+        package["license_file"] = None
+        with self.assertRaisesRegex(ValueError, "no Cargo license or license_file declaration"):
+            generate(metadata, lock, TREE)
+
+    def test_declared_license_file_must_exist(self):
+        import tempfile
+        from pathlib import Path
+
+        metadata, lock = fixture()
+        package = next(p for p in metadata["packages"] if p["name"] == "bridge")
+        package["license"] = None
+        package["license_file"] = "LICENSE"
+        with tempfile.TemporaryDirectory() as directory:
+            package["manifest_path"] = str(Path(directory) / "Cargo.toml")
+            with self.assertRaisesRegex(ValueError, "declares a missing license file"):
+                generate(metadata, lock, TREE)
+            Path(directory, "LICENSE").write_text("license text", encoding="utf-8")
+            report = generate(metadata, lock, TREE)
+            bridge = next(p for p in report["packages"] if p["name"] == "bridge")
+            self.assertTrue(bridge["license_file_declared"])
+
+    def test_license_text_inventory_hashes_root_license_and_notice_files(self):
+        import hashlib
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            license_text = b"MIT license fixture"
+            notice_text = b"Third-party notice fixture"
+            copyright_text = b"Copyright holder fixture"
+            (root / "LICENSE-MIT").write_bytes(license_text)
+            (root / "NOTICE.md").write_bytes(notice_text)
+            (root / "COPYRIGHT").write_bytes(copyright_text)
+            (root / "README.md").write_text("not a license file", encoding="utf-8")
+            package = {
+                "name": "bridge",
+                "version": "1.2.3",
+                "manifest_path": str(root / "Cargo.toml"),
+                "license_file": None,
+            }
+            records = license_text_inventory(package)
+            self.assertEqual(
+                records,
+                [
+                    {
+                        "path": "COPYRIGHT",
+                        "origin": "crate",
+                        "size_bytes": len(copyright_text),
+                        "sha256": hashlib.sha256(copyright_text).hexdigest(),
+                    },
+                    {
+                        "path": "LICENSE-MIT",
+                        "origin": "crate",
+                        "size_bytes": len(license_text),
+                        "sha256": hashlib.sha256(license_text).hexdigest(),
+                    },
+                    {
+                        "path": "NOTICE.md",
+                        "origin": "crate",
+                        "size_bytes": len(notice_text),
+                        "sha256": hashlib.sha256(notice_text).hexdigest(),
+                    },
+                ],
+            )
+
+    def test_pinned_upstream_license_overrides_cover_missing_crate_text(self):
+        packages = [
+            ("webview2-com", "0.39.1", "MIT", "upstream"),
+            ("webview2-com-sys", "0.39.1", "MIT", "upstream"),
+            ("alloc-stdlib", "0.3.0", "BSD-3-Clause", "upstream"),
+            ("mano-core", "0.1.0", "MIT", "repository"),
+            ("mano-studio-gen2", "0.2.0", "MIT", "repository"),
+        ]
+        for name, version, license_expression, origin in packages:
+            with self.subTest(package=name):
+                records = license_text_inventory({
+                    "name": name,
+                    "version": version,
+                    "license": license_expression,
+                })
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0]["origin"], origin)
+                self.assertEqual(len(records[0]["sha256"]), 64)
+                self.assertGreater(records[0]["size_bytes"], 100)
+
+    def test_declared_license_file_must_stay_inside_package_root(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE.txt").write_text("license", encoding="utf-8")
+            package = {
+                "name": "bridge",
+                "version": "1.2.3",
+                "manifest_path": str(root / "Cargo.toml"),
+                "license_file": "LICENSE.txt",
+            }
+            self.assertEqual(license_text_inventory(package)[0]["path"], "LICENSE.txt")
+            package["license_file"] = "../outside.txt"
+            with self.assertRaisesRegex(ValueError, "escapes its package root"):
+                license_text_inventory(package)
+
+    def test_legacy_slash_license_declarations_are_flagged_without_rewriting(self):
+        metadata, lock = fixture()
+        package = next(p for p in metadata["packages"] if p["name"] == "bridge")
+        package["license"] = "MIT/Apache-2.0"
+        report = generate(metadata, lock, TREE)
+        bridge = next(p for p in report["packages"] if p["name"] == "bridge")
+        self.assertEqual(bridge["license_expression"], "MIT/Apache-2.0")
+        self.assertEqual(bridge["license_declaration"], "MIT/Apache-2.0")
+        self.assertTrue(bridge["license_syntax_review_required"])
+        self.assertEqual(
+            report["packages_with_legacy_license_syntax"],
+            [{"name": "bridge", "version": "1.2.3", "license_declaration": "MIT/Apache-2.0"}],
+        )
+
+    def test_tauri_default_feature_is_required(self):
+        metadata, lock = fixture()
+        wrong = copy.deepcopy(metadata)
+        wrong["resolve"]["nodes"][1]["features"] = ["custom-protocol"]
+        with self.assertRaisesRegex(ValueError, "lacks Tauri features: default"):
+            generate(wrong, lock, TREE)
 
     def test_bad_tree_or_ambiguous_source_fails_closed(self):
         metadata, lock = fixture()
