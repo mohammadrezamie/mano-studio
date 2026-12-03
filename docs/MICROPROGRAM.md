@@ -23,8 +23,6 @@ INCAC U JMP BEGIN
 
 The built-in symbolic example implements the four Chapter 7 sample machine opcodes ADD, negative conditional BRANCH, STORE and EXCHANGE, shared indirect address subroutine and fetch/mapping. It is a small original educational memory image and is not a complete 16-opcode ISA.
 
-Persian: برای نوشتن ریزبرنامه حالت نمادین را انتخاب کنید. دستور ORG آدرس ده‌دهی حافظه کنترل را تعیین می‌کند. برچسب‌ها می‌توانند به جلو ارجاع دهند. در صورت خطا هیچ تصویر ناقصی بارگذاری نمی‌شود. مدل فصل هفتم مستقل از فایل تکلیف اصلی است.
-
 Reference: Mano, Computer System Architecture, 3rd edition, chapter 7; lecture slides by Alon Schclar, https://www.carmimerimovich.net/teaching/history/2020-1/2020-1S-Architecture/chap07.pdf . Implementation written independently.
 
 

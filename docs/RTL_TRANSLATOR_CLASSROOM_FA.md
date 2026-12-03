@@ -1,47 +1,51 @@
-# راهنمای ارائهٔ کلاسی — موتور مستقل RTL به Assembly
+# Classroom guide: the standalone RTL-to-Assembly translator
 
-## هدف فایل
+This page retains its original path so existing classroom links keep working.
 
-فایل `rtl_translator.py` هستهٔ مستقل تبدیل RTL به زبان اسمبلی کامپیوتر پایهٔ موریس مانو است. این فایل به Qt، رابط گرافیکی یا ماژول‌های دیگر برنامه وابسته نیست و فقط از کتابخانه‌های استاندارد پایتون استفاده می‌کند.
+## What this file does
 
-## ترتیب توضیح در کلاس
+[`rtl_translator.py`](../rtl_translator.py) translates supported RTL for Morris Mano's Basic Computer into Assembly. It uses only Python's standard library. It does not import Qt, the GUI, or any other Mano Studio module.
 
-1. **ساختارهای نتیجه:** `Instruction`، `Diagnostic` و `TranslationResult` خروجی و خطاها را نگه می‌دارند. اگر خطایی وجود داشته باشد، ویژگی `assembly` اجازهٔ خروجی گرفتن نمی‌دهد.
-2. **نرمال‌سازی:** `_statement_line` و `_normalize_expression` تفاوت‌های فاصله، حروف کوچک و بزرگ، پیکان‌ها، پرایم، زیرنویس و بازهٔ بیت را یکسان می‌کنند.
-3. **پیشوند کنترل:** `_TIMING_PREFIX` شمارهٔ T و پیشوند D/I/R را می‌خواند. `ControlQualifier` شناسهٔ Decoder، مکمل آن، حالت I/R و گروه کنترلی را نگه می‌دارد.
-4. **تجزیه:** `_parse_block` هر انتقال را به `MicroOperation`، هر شرط را به `ConditionalSkip` و عمل Decode را به `DecodeMarker` تبدیل می‌کند.
-5. **اعتبارسنجی:** نام رجیستر، عرض بیت، آدرس ۱۲ بیتی حافظه، عملگرها، ترتیب زمانی و انتساب‌های متعارض بررسی می‌شوند.
-6. **تشخیص دستور:** `_recognize_micro_block` الگوی کامل انتقال‌ها را با دستورهای مانو تطبیق می‌دهد. `_qualified_memory_fragment` اجازه می‌دهد الگوهای D0 تا D6 حتی بدون تکرار Fetch شناخته شوند، اما همهٔ انتقال‌های لازم و SC باید وجود داشته باشند.
-7. **آدرس‌دهی غیرمستقیم:** `D7' I T3` باید واکشی اشاره‌گر `AR ← M[AR]` را مشخص کند. بارگذاری I به‌تنهایی برای تولید نشانگر I در Assembly کافی نیست.
-8. **تولید خروجی:** `translate()` تنها در صورت کامل بودن ترجمه، نتیجهٔ قابل‌صادرات می‌سازد. `main()` فایل ورودی/خروجی را مدیریت می‌کند.
+## How to explain the pipeline
 
-## جدول کنترل‌های مانو
+1. **Result records.** `Instruction`, `Diagnostic`, and `TranslationResult` record recognized instructions and errors. If any diagnostic is present, reading the `assembly` property raises an error rather than returning a partial listing.
+2. **Normalization.** `_statement_line` and `_normalize_expression` handle supported variations in spacing, case, arrows, primes, subscripts, and bit ranges.
+3. **Control prefixes.** `_TIMING_PREFIX` reads the T step and optional D/I/R controls. `ControlQualifier` records the decoder index, complement, mode bit, and control group.
+4. **Parsing.** `_parse_block` records transfers as `MicroOperation`, conditional skips as `ConditionalSkip`, and decode steps as `DecodeMarker`.
+5. **Validation.** The translator checks register names and widths, 12-bit memory addresses, operators, timing order, and conflicting writes.
+6. **Instruction recognition.** `_recognize_micro_block` matches complete transfer patterns against Mano instructions. `_qualified_memory_fragment` can recognize D0 through D6 without a repeated fetch cycle, but it still requires all execution transfers, including the correct SC reset.
+7. **Indirect addressing.** The full sequence fetches the effective address with `D7' I T3: AR ← M[AR]`. Loading I alone does not establish that the address was fetched indirectly.
+8. **Output.** `translate()` returns the recognized instructions and diagnostics. The command-line entry point, `main()`, reads and writes files and refuses to export an invalid result.
 
-| پیشوند | معنای کنترلی |
+## Mano control groups
+
+| Notation | Role |
 |---|---|
-| `D0T4` تا `D6T6` | اجرای دستورهای حافظه‌ای AND تا ISZ |
-| `D7 I' T3` | دستورهای Register-reference |
-| `D7 I T3` | دستورهای Input/Output |
-| `D7' I T3` | چرخهٔ واکشی آدرس غیرمستقیم |
-| `D0-D7 ← Decode IR(12-14)` | تولید نشانگرهای Decode؛ به معنی فعال بودن یک D مشخص نیست |
+| `D0T4` through `D6T6` | Execution steps for the AND through ISZ memory-reference instructions; the exact T steps depend on the opcode. |
+| `D7 I' T3` | Register-reference instructions. |
+| `D7 I T3` | Input/output instructions. |
+| `D7' I T3` | Indirect address fetch. |
+| `D0-D7 ← Decode IR(12-14)` | Decodes the opcode bits; it does not assert a particular D output in the source text. |
 
-## چرا X تولید می‌شود؟
+## Why an operand can be X
 
-وقتی ورودی فقط `AR ← IR(0-11)` را نشان می‌دهد، مقدار واقعی آدرس از متن RTL قابل‌استخراج نیست. بنابراین موتور از `X` استفاده می‌کند. ساختن آدرس یا نام‌های X/Y/Z بر اساس شمارهٔ دستورها حدس نادرست است.
+The transfer `AR ← IR(0-11)` describes where the address comes from, but it does not give the contents of those bits. The translator emits `X` for the unknown operand instead of inventing an address or assigning placeholders based on instruction order. Resolve `X` before using the output as an executable Assembly program.
 
-## مثال اجرای فایل
+## Run the standalone file
+
+From the repository root:
 
 ```bash
 python rtl_translator.py examples/textbook_decoder_qualified.rtl -o output.asm
 ```
 
-اگر ترجمه موفق باشد، فایل Assembly نوشته می‌شود. اگر خطایی وجود داشته باشد، شمارهٔ خط، ستون، کد خطا و توضیح آن چاپ می‌شود و خروجی ناقص نوشته نخواهد شد.
+Compare the listing with [the expected Assembly fixture](../examples/textbook_decoder_qualified.asm). On failure, the CLI prints the line, column, diagnostic code, and explanation rather than writing a partial listing.
 
-## نکته‌های مهم علمی برای دفاع
+## Details worth explaining
 
-- عملیات جداشده با ویرگول در یک گروه زمانی هم‌زمان‌اند؛ مانند انتقال جمع و انتقال Carry در ADD.
-- ADD بدون `E ← Cout` در همان T5 کامل نیست.
-- در BSA، ذخیرهٔ PC و افزایش AR در T4 هم‌زمان‌اند و انتقال PC به AR افزایش‌یافته در T5 انجام می‌شود.
-- در ISZ، خواندن، افزایش DR و نوشتن حافظه باید به ترتیب در T4، T5 و T6 انجام شوند؛ شرط صفر نیز مقدار افزایش‌یافتهٔ DR را می‌سنجد.
-- چرخش CIR و CIL یک انتقال هم‌زمان ۱۷ بیتی روی E:AC است؛ نباید به چند انتساب ترتیبی تبدیل شود.
-- خطای نحوی یا معنایی نباید به تولید Assembly حدسی منجر شود.
+- Transfers separated by commas in one timed group occur simultaneously. For ADD, the AC sum and carry update are both computed from the old values.
+- The timed ADD template is incomplete without `E ← Cout` at T5.
+- BSA writes PC to memory and increments AR at T4. At T5 it copies the incremented AR into PC.
+- ISZ reads memory into DR at T4, increments DR at T5, and writes it back at T6. Its zero test uses the incremented DR.
+- CIR and CIL rotate the combined 17-bit E:AC value. Serial assignments that read already-updated bits would change the operation.
+- Invalid syntax or unsupported behavior produces diagnostics, not guessed Assembly.

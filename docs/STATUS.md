@@ -168,7 +168,7 @@ Exact validation:
 
 Recommended classroom review candidate: Stable 1.0.1 Setup [artifact 15359130039](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15359130039), EXE SHA-256 `51fa5b04a8d64402843dc092f75bc99f0a186cc72320c8a8ecb5d31524d66be4`; Portable [artifact 15358651887](https://github.com/mohammadrezamie/mano-studio/actions/runs/46381039761/artifacts/15358651887). This is an internal unsigned CI candidate, not a public release. Its manifest says native acceptance and license review are incomplete.
 
-The engine covers all 25 Mano instruction families, D0-D7 decoder qualifiers, D7 I' register-reference, D7 I I/O, D7' I indirect pointer fetch, direct/indirect addressing, exact timing and SC termination. Persian teaching notes are in `docs/RTL_TRANSLATOR_CLASSROOM_FA.md`; reproducible full fixture is `examples/textbook_decoder_qualified.rtl` with expected output `.asm`.
+The engine covers all 25 Mano instruction families, D0-D7 decoder qualifiers, D7 I' register-reference, D7 I I/O, D7' I indirect pointer fetch, direct/indirect addressing, exact timing and SC termination. The classroom walkthrough is in `docs/RTL_TRANSLATOR_CLASSROOM_FA.md`; reproducible full fixture is `examples/textbook_decoder_qualified.rtl` with expected output `.asm`.
 
 Release remains blocked pending exact runtime/security and Qt redistribution review in [issue #149](https://github.com/mohammadrezamie/mano-studio/issues/149), plus owner physical-Windows acceptance. The latest Stable candidate's runtime probe reports OpenSSL 3.0.16, while the earlier candidate referenced in #149 reported 3.5.9; reconcile exact binary provenance and the project's patch baseline before any public promotion. All candidates are Windows x64 only and unsigned. Do not claim 32-bit, macOS or Linux installer support.
 
@@ -183,7 +183,7 @@ Release remains blocked pending exact runtime/security and Qt redistribution rev
 - Stable classroom Workbench merged in [#106](https://github.com/mohammadrezamie/mano-studio/pull/106). The exact review package source is `d448863`. The reported 1,582 local tests, 163 focused Windows tests, Portable smoke, Setup installation, launch and uninstall apply to that revision. The public Stable draft still references an earlier source. [Classroom validation](https://github.com/mohammadrezamie/mano-studio/actions/runs/46192154445)
 - Beta 1.1.0-beta.1 remains a private draft. Its Windows remediation pilot is documented separately. Exact runtime selection, its security and redistribution review, and native Windows acceptance remain open. [Beta pilot](https://github.com/mohammadrezamie/mano-studio/actions/runs/46151649796)
 - Stable 1.0.1 passed both operating system regressions and the Windows build. Beta 1.1.0-beta.2 includes merged onboarding and its exact-head verification was running at audit. [Stable run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188706528) · [Beta run](https://github.com/mohammadrezamie/mano-studio/actions/runs/46188707332)
-- The [project delivery plan](PROJECT_DELIVERY_PLAN_FA.md) is the current map for classroom acceptance, public release, maintenance, Beta development, curriculum and the open issue/PR backlog.
+- The [28 November delivery plan](PROJECT_DELIVERY_PLAN_FA.md) records the historical classroom, release, maintenance, Beta, curriculum, and review backlog. Use [CONTINUE](CONTINUE.md) for the current checkpoint and [DOWNLOADS](DOWNLOADS.md) for verified package evidence.
 
 ## Historical 28 November checkpoint
 
