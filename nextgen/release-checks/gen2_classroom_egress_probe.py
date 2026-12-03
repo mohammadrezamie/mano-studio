@@ -105,14 +105,21 @@ def probe(executable, folder):
         proc = subprocess.Popen([str(executable), "--smoke-test"], cwd=executable.parent, env=env)
         try:
             observed = False
+            observations = [False] * 6
             deadline = time.monotonic() + 90
             while proc.poll() is None and time.monotonic() < deadline:
                 lines = subprocess.check_output(wmi, text=True, encoding="utf-8", errors="replace", timeout=15).splitlines()
+                for line in lines:
+                    observations[0] |= bool(line.strip())
+                    if profile.name.lower() not in line.lower():
+                        continue
+                    observations[1] = True
+                    for index, marker in enumerate((switches["proxy"], switches["bypass"], "MAP * ~NOTFOUND", switches["udp"]), 2):
+                        observations[index] |= marker in line
                 if observed_flags(lines, profile, switches):
                     observed = True
                     break
                 time.sleep(0.1)
-            require(observed, "WebView2 did not expose the requested blocked-egress configuration on a fresh profile")
             try:
                 code = proc.wait(timeout=max(1, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
@@ -120,7 +127,9 @@ def probe(executable, folder):
             if code != 0:
                 detail = Path(tempfile.gettempdir()) / f"mano-studio-smoke-failure-{proc.pid}.txt"
                 message = detail.read_text(encoding="utf-8", errors="replace")[:1000] if detail.is_file() else ""
-                raise ValueError(f"Native classroom smoke failed with code {code}: {message}")
+                raise ValueError(f"Native classroom smoke failed with code {code}: {message}; WebView2 observations={observations}")
+            require(observed, "WebView2 did not expose the requested blocked-egress configuration on a fresh profile "
+                    f"(observed any WebView2, fresh profile, proxy, bypass, DNS and QUIC flags: {observations})")
         finally:
             if proc.poll() is None:
                 proc.kill()
