@@ -32,16 +32,32 @@ TREE_ENTRY = re.compile(r"^([A-Za-z0-9_-]+) v(\S+)(?: \(.*\))?(?: \(\*\))?$")
 
 
 LICENSE_FILE = re.compile(r"^(?:LICENSE|LICENCE|COPYING|NOTICE)(?:[._-].*)?$", re.IGNORECASE)
+LICENSE_OVERRIDES = {
+    "mano-core@0.1.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
+    "mano-studio-gen2@0.2.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
+    "webview2-com@0.39.1": {
+        "path": "nextgen/desktop/third-party/rust-licenses/WebView2-RS-LICENSE.txt",
+        "origin": "upstream", "license": "MIT",
+    },
+    "webview2-com-sys@0.39.1": {
+        "path": "nextgen/desktop/third-party/rust-licenses/WebView2-RS-LICENSE.txt",
+        "origin": "upstream", "license": "MIT",
+    },
+    "alloc-stdlib@0.3.0": {
+        "path": "nextgen/desktop/third-party/rust-licenses/Dropbox-rust-alloc-no-stdlib-LICENSE.txt",
+        "origin": "upstream", "license": "BSD-3-Clause",
+    },
+}
 
 
 def license_text_inventory(package):
     manifest_path = package.get("manifest_path")
-    if not manifest_path:
-        return []
-    package_root = Path(manifest_path).resolve().parent
+    package_root = Path(manifest_path).resolve().parent if manifest_path else None
     candidates = set()
     declared = package.get("license_file")
     if declared:
+        if package_root is None:
+            raise ValueError(f"{package['name']} {package['version']} declares license_file without a manifest path")
         declared_path = Path(declared)
         candidate = declared_path.resolve() if declared_path.is_absolute() else (package_root / declared_path).resolve()
         if not candidate.is_relative_to(package_root):
@@ -49,20 +65,41 @@ def license_text_inventory(package):
         if not candidate.is_file():
             raise ValueError(f"{package['name']} {package['version']} declares a missing license file: {candidate}")
         candidates.add(candidate)
-    for candidate in package_root.iterdir():
-        if candidate.is_symlink() or not candidate.is_file():
-            continue
-        if LICENSE_FILE.fullmatch(candidate.name):
-            candidates.add(candidate.resolve())
+    if package_root is not None:
+        for candidate in package_root.iterdir():
+            if candidate.is_symlink() or not candidate.is_file():
+                continue
+            if LICENSE_FILE.fullmatch(candidate.name):
+                candidates.add(candidate.resolve())
     records = []
     for candidate in sorted(candidates, key=lambda item: item.relative_to(package_root).as_posix().casefold()):
         payload = candidate.read_bytes()
         records.append({
             "path": candidate.relative_to(package_root).as_posix(),
+            "origin": "crate",
             "size_bytes": len(payload),
             "sha256": hashlib.sha256(payload).hexdigest(),
         })
-    return records
+    if records:
+        return records
+    key = f"{package['name']}@{package['version']}"
+    override = LICENSE_OVERRIDES.get(key)
+    if override is None:
+        return []
+    if package.get("license") != override["license"]:
+        raise ValueError(
+            f"{key} license override expects {override['license']!r}, got {package.get('license')!r}"
+        )
+    source = ROOT / override["path"]
+    if not source.is_file():
+        raise ValueError(f"{key} license override file is missing: {source}")
+    payload = source.read_bytes()
+    return [{
+        "path": override["path"],
+        "origin": override["origin"],
+        "size_bytes": len(payload),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+    }]
 
 
 
