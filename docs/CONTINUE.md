@@ -190,6 +190,10 @@ The root `rtl_translator.py` remains the single self-contained Python deliverabl
 
 ---
 
+## Gen 2 RTL example search
+
+The RTL example library finds the same teaching text when queried with ordinary keyboard assignment arrows, ASCII prime, punctuation spacing, Persian or Arabic-Indic digits, and common Persian keyboard spelling variants. Search does not rewrite the example to be loaded or change the translator grammar.
+
 ## Latest owner-directed checkpoint — 1 December 2026
 
 See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, evidence, RTL UX, curriculum, localization, credits and release gates. The previous Python retention mandate is superseded. Current development branch implements RTL symbol pad/file confirmation/annotated guided export, first learning practice, About and startup changes; exact fresh CI pending. Earlier checkpoints below are historical.
