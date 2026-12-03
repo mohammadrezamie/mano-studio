@@ -1,0 +1,181 @@
+"""Read-only preflight for Gen 2 Windows Setup plus Portable preview candidates.
+
+GitHub API snapshots and the Windows Setup job log must come from GitHub.
+This does not authenticate a publisher, sign, approve, or publish a release.
+"""
+
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path
+import re
+import struct
+import zipfile
+
+
+REPO = "mohammadrezamie/mano-studio"
+REPO_ID = 1470075767
+SETUP_WORKFLOW = ".github/workflows/gen2-desktop-spike.yml"
+PORTABLE_WORKFLOW = ".github/workflows/gen2-portable-preview.yml"
+SETUP_ARTIFACT = "gen2-0.2.0-windows-x64-setup-experiment"
+EVIDENCE_ARTIFACT = "gen2-desktop-packaging-evidence"
+PORTABLE_ARTIFACT = "gen2-windows-x64-portable-preview"
+PORTABLE = "ManoStudio-Gen2-Preview-Windows-x64.zip"
+APP = "mano-studio-gen2.exe"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(stream):
+    return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def check_run(record, workflow, head):
+    require(record["repository"]["id"] == REPO_ID
+            and record["repository"]["full_name"] == REPO
+            and record["head_repository"]["id"] == REPO_ID
+            and record["head_sha"] == head
+            and record["path"].split("@")[0] == workflow
+            and record["event"] == "pull_request"
+            and record["status"] == "completed" and record["conclusion"] == "success",
+            "Wrong repository, workflow, event, source or result")
+
+
+def check_artifact(record, name, run, path):
+    workflow_run = record["workflow_run"]
+    require(record["name"] == name and record["expired"] is False
+            and workflow_run["id"] == run["id"]
+            and workflow_run["repository_id"] == REPO_ID
+            and workflow_run["head_repository_id"] == REPO_ID
+            and workflow_run["head_sha"] == run["head_sha"]
+            and path.stat().st_size == record["size_in_bytes"],
+            f"Wrong run, source, status or length for {name}")
+    with path.open("rb") as f:
+        require(record["digest"] == "sha256:" + digest(f), f"Wrong wrapper digest for {name}")
+
+
+def exact_names(z):
+    files = z.infolist()
+    seen = set()
+    for entry in files:
+        name = entry.filename
+        parts = name.split("/")
+        require(not entry.is_dir() and name == entry.orig_filename
+                and all(part not in ("", ".", "..") and not part.endswith((".", " "))
+                        and re.fullmatch(r"[A-Za-z0-9@_. +()-]+", part) for part in parts)
+                and name.lower() not in seen,
+                "Unexpected or duplicate archive path")
+        seen.add(name.lower())
+    return {entry.filename for entry in files}
+
+
+def pe_asset(z, name, architectures):
+    with z.open(name) as f:
+        header = f.read(4096)
+    require(len(header) >= 64 and header[:2] == b"MZ", "Missing PE header")
+    pe = struct.unpack_from("<I", header, 60)[0]
+    require(pe + 24 + 152 <= len(header) and header[pe:pe+4] == b"PE\0\0",
+            "Invalid PE header")
+    variant = (header[pe+4:pe+6], header[pe+24:pe+26])
+    architecture = {(b"\x64\x86", b"\x0b\x02"): "x64", (b"\x4c\x01", b"\x0b\x01"): "x86"}.get(variant)
+    require(architecture in architectures, "Unexpected Windows PE architecture")
+    security_directory = 144 if architecture == "x64" else 128
+    cert_offset, cert_length = struct.unpack_from("<II", header, pe + 24 + security_directory)
+    with z.open(name) as f:
+        return {"name": name, "bytes": z.getinfo(name).file_size, "sha256": digest(f),
+                "pe_architecture": architecture, "certificate_table_present": bool(cert_offset and cert_length)}
+
+
+def verify(args, meta):
+    require(all(re.fullmatch(r"[a-f0-9]{40}", value) for value in (args.head, args.checkout, args.tree)),
+            "Supply full head, checkout and tree SHA-1 IDs")
+    setup_run, portable_run = meta["setup_run"], meta["portable_run"]
+    check_run(setup_run, SETUP_WORKFLOW, args.head)
+    check_run(portable_run, PORTABLE_WORKFLOW, args.head)
+    for field, name, run, path in (
+        ("setup", SETUP_ARTIFACT, setup_run, args.setup),
+        ("evidence", EVIDENCE_ARTIFACT, setup_run, args.evidence),
+        ("portable", PORTABLE_ARTIFACT, portable_run, args.portable),
+    ):
+        check_artifact(meta[field], name, run, path)
+
+    log = args.setup_log.read_text(encoding="utf-8-sig")
+    log_commits = re.findall(r"(?m)^[^\n]*git\.exe[\" ]+log -1 --format=%H[^\n]*\n[^\n]*?([a-f0-9]{40})\s*$", log)
+    require(log_commits == [args.checkout], "Could not tie Setup checkout to the expected source")
+
+    with zipfile.ZipFile(args.setup) as z, zipfile.ZipFile(args.evidence) as e:
+        names = exact_names(z)
+        exact_names(e)
+        require(len(names) == 1, "Expected exactly one Setup payload")
+        setup_name, = names
+        require(re.fullmatch(r"Mano Studio Gen2 Preview_[0-9.]+_x64-setup\.exe", setup_name), "Not a Gen 2 Setup filename")
+        # NSIS uses an x86 installer stub even when the application is x64.
+        setup = pe_asset(z, setup_name, {"x86", "x64"})
+        ci_hash = json.loads(e.read("setup-sha256.json").decode("utf-8-sig"))
+        require(ci_hash["Algorithm"] == "SHA256" and ci_hash["Hash"].lower() == setup["sha256"]
+                and ci_hash["Path"].replace("\\", "/").split("/")[-1] == setup_name,
+                "Setup binary disagrees with CI digest record")
+
+    with zipfile.ZipFile(args.portable) as z:
+        require(exact_names(z) == {PORTABLE, PORTABLE + ".sha256"}, "Unexpected Portable wrapper contents")
+        payload = z.read(PORTABLE)
+        zip_hash = hashlib.sha256(payload).hexdigest()
+        require(z.read(PORTABLE + ".sha256").decode().split() == [zip_hash, PORTABLE],
+                "Portable ZIP does not match CI checksum")
+        with zipfile.ZipFile(io.BytesIO(payload)) as p:
+            names = exact_names(p)
+            m = json.loads(p.read("preview-manifest.json"))
+            require(m["schema"] == 1 and m["channel"] == "preview"
+                    and m["platform"] == "windows-x64"
+                    and m["source_commit"] == args.checkout and m["source_tree"] == args.tree
+                    and m["public_release_approved"] is False and m["requires_system_webview2"] is True,
+                    "Unexpected Portable release or source identity")
+            entries = {item["path"]: item for item in m["files"]}
+            require(len(entries) == len(m["files"]) and names == entries.keys() | {"preview-manifest.json"}
+                    and {name for name in names if name.lower().endswith(".exe")} == {APP},
+                    "Portable payload missing, extra or duplicated")
+            require("OPEN-FIRST.txt" in names and "notices/rust/index.json" in names
+                    and "notices/npm-production-inventory.json" in names,
+                    "Portable prerequisite notes or license inventory missing")
+            for name, entry in sorted(entries.items()):
+                with p.open(name) as f:
+                    require(p.getinfo(name).file_size == entry["bytes"] and digest(f) == entry["sha256"],
+                            f"Portable manifest mismatch: {name}")
+            portable_app = pe_asset(p, APP, {"x64"})
+
+    return {
+        "schema": 1,
+        "public_release_approved": False,
+        "publisher_authenticity_verified": False,
+        "source": {"pr_head": args.head, "checkout": args.checkout, "tree": args.tree},
+        "setup": {**setup, "run": setup_run["id"], "artifact": meta["setup"]["id"],
+                  "evidence_artifact": meta["evidence"]["id"]},
+        "portable": {"name": PORTABLE, "bytes": len(payload), "sha256": zip_hash, "app": portable_app,
+                     "run": portable_run["id"], "artifact": meta["portable"]["id"], "requires_system_webview2": True},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("setup", "evidence", "portable", "metadata", "setup-log"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    for name in ("head", "checkout", "tree"):
+        parser.add_argument("--" + name, required=True)
+    args = parser.parse_args()
+    try:
+        report = verify(args, read_json(args.metadata))
+    except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile) as e:
+        parser.exit(1, f"Preview pair preflight failed: {e}\n")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

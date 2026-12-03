@@ -1,0 +1,139 @@
+"""Offline regression tests for exact Gen 2 preview pair verification."""
+
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+import zipfile
+
+import gen2_candidate_pair as pair
+
+
+def sha(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def archive(files):
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return stream.getvalue()
+
+
+class PreviewPairTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.args = SimpleNamespace(
+            head="a"*40, checkout="b"*40, tree="c"*40,
+            setup=root/"setup.zip", evidence=root/"evidence.zip", portable=root/"portable.zip",
+            setup_log=root/"job.log",
+        )
+        self.setup_name = "Mano Studio Gen2 Preview_0.2.0_x64-setup.exe"
+        self.meta = {"setup_run": self.run_data(1, pair.SETUP_WORKFLOW),
+                     "portable_run": self.run_data(2, pair.PORTABLE_WORKFLOW)}
+        pe = bytearray(512)
+        pe[:2] = b"MZ"
+        pe[60:64] = (64).to_bytes(4, "little")
+        pe[64:70] = b"PE\0\0\x64\x86"
+        pe[88:90] = b"\x0b\x02"
+        self.exe = bytes(pe)
+        pe[68:70] = b"\x4c\x01"
+        pe[88:90] = b"\x0b\x01"
+        self.setup_exe = bytes(pe)
+        self.set_artifact("setup", pair.SETUP_ARTIFACT, 1, archive({self.setup_name: self.setup_exe}))
+        self.setup_digest = {"Algorithm": "SHA256", "Hash": sha(self.setup_exe), "Path": self.setup_name}
+        self.evidence()
+        self.files = {pair.APP: self.exe, "OPEN-FIRST.txt": b"Preview only", "notices/rust/index.json": b"{}",
+                      "notices/npm-production-inventory.json": b"[]"}
+        self.manifest = {
+            "schema": 1, "channel": "preview", "platform": "windows-x64",
+            "source_commit": self.args.checkout, "source_tree": self.args.tree,
+            "public_release_approved": False, "requires_system_webview2": True,
+            "files": [{"path": name, "bytes": len(data), "sha256": sha(data)} for name, data in self.files.items()],
+        }
+        self.portable()
+        self.write_log(self.args.checkout)
+
+    def write_log(self, checkout):
+        self.args.setup_log.write_text(f'2026-12-03T20:49:56Z [command]"C:\\Git\\bin\\git.exe" log -1 --format=%H\n'
+                                       f'2026-12-03T20:49:56Z {checkout}\n', encoding="utf-8")
+
+    def run_data(self, run_id, workflow):
+        return {"id": run_id, "repository": {"id": pair.REPO_ID, "full_name": pair.REPO},
+                "head_repository": {"id": pair.REPO_ID}, "head_sha": self.args.head,
+                "path": workflow, "event": "pull_request", "status": "completed", "conclusion": "success"}
+
+    def set_artifact(self, key, name, run, contents):
+        getattr(self.args, key).write_bytes(contents)
+        self.meta[key] = {"id": 100 + len(self.meta), "name": name, "expired": False, "size_in_bytes": len(contents),
+                          "digest": "sha256:" + sha(contents), "workflow_run": {
+                              "id": run, "repository_id": pair.REPO_ID, "head_repository_id": pair.REPO_ID,
+                              "head_sha": self.args.head}}
+
+    def evidence(self):
+        self.set_artifact("evidence", pair.EVIDENCE_ARTIFACT, 1,
+                          archive({"setup-sha256.json": json.dumps(self.setup_digest)}))
+
+    def portable(self):
+        payload = archive({**self.files, "preview-manifest.json": json.dumps(self.manifest)})
+        self.set_artifact("portable", pair.PORTABLE_ARTIFACT, 2, archive({
+            pair.PORTABLE: payload, pair.PORTABLE + ".sha256": f"{sha(payload)}  {pair.PORTABLE}\n"}))
+
+    def test_exact_pair_without_release_or_publisher_approval(self):
+        result = pair.verify(self.args, self.meta)
+        self.assertEqual(result["source"]["checkout"], self.args.checkout)
+        self.assertEqual(result["setup"]["sha256"], sha(self.setup_exe))
+        self.assertEqual(result["setup"]["pe_architecture"], "x86")
+        self.assertEqual(result["portable"]["app"]["pe_architecture"], "x64")
+        self.assertEqual(result["portable"]["app"]["sha256"], sha(self.exe))
+        self.assertFalse(result["setup"]["certificate_table_present"])
+        self.assertFalse(result["publisher_authenticity_verified"])
+        self.assertFalse(result["public_release_approved"])
+
+    def test_rejects_mixed_setup_checkout(self):
+        self.write_log("d"*40)
+        with self.assertRaisesRegex(ValueError, "tie Setup checkout"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_mixed_portable_tree(self):
+        self.manifest["source_tree"] = "d"*40
+        self.portable()
+        with self.assertRaisesRegex(ValueError, "Portable release or source identity"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_wrong_artifact_run_or_outer_hash(self):
+        self.meta["setup"]["workflow_run"]["id"] = 2
+        with self.assertRaisesRegex(ValueError, "Wrong run"):
+            pair.verify(self.args, self.meta)
+        self.meta["setup"]["workflow_run"]["id"] = 1
+        self.meta["setup"]["digest"] = "sha256:" + "d"*64
+        with self.assertRaisesRegex(ValueError, "Wrong wrapper digest"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_setup_from_wrong_ci_digest_record(self):
+        self.setup_digest["Hash"] = "d"*64
+        self.evidence()
+        with self.assertRaisesRegex(ValueError, "Setup binary disagrees"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_portable_bytes_after_manifest(self):
+        self.files["OPEN-FIRST.txt"] = b"Different"
+        self.portable()
+        with self.assertRaisesRegex(ValueError, "Portable manifest mismatch"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_case_collision_in_portable(self):
+        self.files["open-first.txt"] = self.files["OPEN-FIRST.txt"]
+        self.portable()
+        with self.assertRaisesRegex(ValueError, "duplicate archive path"):
+            pair.verify(self.args, self.meta)
+
+
+if __name__ == "__main__":
+    unittest.main()
