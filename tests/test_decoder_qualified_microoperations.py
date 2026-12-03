@@ -250,3 +250,28 @@ def test_shorthand_and_genuine_control_sequences_remain_recognized(source, expec
     result = translate(source)
     assert result.ok
     assert result.assembly == expected
+
+
+@pytest.mark.parametrize("decoder", ["Decode IR", "D0...D7 ← Decode IR(12-14)"])
+@pytest.mark.parametrize("prefix", ["D7IT2", "D7'IT2", "D2T2", "RT2", "IT2", "R'T1"])
+def test_fetch_decode_marker_rejects_execution_or_mistimed_qualifier(prefix, decoder):
+    result = translate(
+        f"T0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\n"
+        f"{prefix}: {decoder}\nD7I'T3: AC ← 0, SC ← 0"
+    )
+    assert not result.ok
+    assert result.instructions == ()
+    assert [(entry.line, entry.code) for entry in result.diagnostics] == [
+        (3, "MICROOP_CONTROL_GROUP_MISMATCH" if prefix != "R'T1" else "MICROOP_DECODER_TIMING")
+    ]
+
+
+@pytest.mark.parametrize("decoder", ["Decode IR", "D0...D7 ← Decode IR(12-14)"])
+@pytest.mark.parametrize("prefix", ["T2", "R'T2", "R′T₂"])
+def test_fetch_decode_marker_accepts_plain_and_legacy_prefixes(prefix, decoder):
+    result = translate(
+        f"T0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\n"
+        f"{prefix}: {decoder}\nD7I'T3: AC ← 0, SC ← 0"
+    )
+    assert result.ok
+    assert result.assembly == "CLA"

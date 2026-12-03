@@ -700,11 +700,22 @@ def _parse_block(source: str, line_offset: int = 0) -> ParsedBlock:
                 ), raw, part))
                 continue
             canonical_part = _normalize_expression(part)
-            if re.fullmatch(r"DECODE\s+IR", canonical_part, re.IGNORECASE):
-                decoders.append(DecodeMarker(line_number, timing, part, group, order, qualifier))
-                continue
-            if _DECODER_ASSIGNMENT.fullmatch(canonical_part):
-                decoders.append(DecodeMarker(line_number, timing, part, group, order))
+            if (
+                re.fullmatch(r"DECODE\s+IR", canonical_part, re.IGNORECASE)
+                or _DECODER_ASSIGNMENT.fullmatch(canonical_part)
+            ):
+                if qualifier is not None and qualifier.control_group != "fetch":
+                    diagnostics.append(_relocate_diagnostic(Diagnostic(
+                        line_number, 1, "MICROOP_CONTROL_GROUP_MISMATCH",
+                        "Decoding IR belongs to fetch/decode; use T2 or the legacy R'T2 prefix.",
+                    ), raw, part))
+                elif qualifier is not None and timing != 2:
+                    diagnostics.append(_relocate_diagnostic(Diagnostic(
+                        line_number, 1, "MICROOP_DECODER_TIMING",
+                        "The legacy R' prefix decodes IR at T2.",
+                    ), raw, part))
+                else:
+                    decoders.append(DecodeMarker(line_number, timing, part, group, order, qualifier))
                 continue
             if re.match(r"^IF\b", part, re.IGNORECASE):
                 guarded, guarded_error = _parse_guarded_indirect_fetch(
