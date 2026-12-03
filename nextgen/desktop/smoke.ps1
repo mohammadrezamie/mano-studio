@@ -21,7 +21,8 @@ try {
     if ($noticeFiles[0].Length -lt 10000) { throw 'Installed Rust third-party notice text is unexpectedly small' }
     $noticeIndex = Get-Content $noticeIndexPath -Raw | ConvertFrom-Json
     if ($noticeIndex.target -ne 'x86_64-pc-windows-msvc') { throw 'Installed Rust notice target mismatch' }
-    if ($noticeIndex.package_count -ne @($noticeIndex.packages).Count) { throw 'Installed Rust notice package count mismatch' }
+    $noticePackageCount = @($noticeIndex.packages).Count
+    if ($noticeIndex.package_count -ne $noticePackageCount) { throw 'Installed Rust notice package count mismatch' }
     $bundledLicenseFiles = 0
     foreach ($package in $noticeIndex.packages) {
         foreach ($licenseFile in $package.files) {
