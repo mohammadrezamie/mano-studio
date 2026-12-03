@@ -48,7 +48,33 @@ await copyFile(resolve(root,"../prototype/vendor/logicflow/LICENSE"),resolve(not
 await copyFile(resolve(root,"../../LICENSE"),resolve(notices,"Mano-Studio-LICENSE.txt"));
 await writeFile(resolve(notices,"adopted-source.txt"),"LogicFlow wirePath, MIT, commit 79a81cf3c2c6b0dd5e7579097b18b13db35a605c, shared/renderer/wire-path.js\nhttps://github.com/HybridzDynamics/logicflow/blob/79a81cf3c2c6b0dd5e7579097b18b13db35a605c/shared/renderer/wire-path.js\n");
 await writeFile(resolve(notices,"npm-production-inventory.json"),JSON.stringify(inventory,null,2)+"\n");
-// These are frontend notices only, not a complete native redistribution clearance.
+// The Rust wrapper license is distinct from the SDK's native static loader.
+const sdkRoot=resolve(root,"third-party/webview2-sdk");
+const sdkNoticeRoot=resolve(notices,"webview2-sdk");
+const lockText=await readFile(resolve(root,"src-tauri/Cargo.lock"),"utf8");
+const webviewLoaderPackages=lockText.split(/^\[\[package\]\]\r?$/m).filter(section=>/^name = "webview2-com-sys"\r?$/m.test(section));
+const loaderLockFields=new Set(webviewLoaderPackages[0]?.split(/\r?\n/)??[]);
+if(webviewLoaderPackages.length!==1||![
+ 'version = "0.39.1"',
+ 'source = "registry+https://github.com/rust-lang/crates.io-index"',
+ 'checksum = "b3a07132775117d6065853d9d1178157b8c90e228de47129d6bce2c7edebedfb"',
+].every(field=>loaderLockFields.has(field))){
+ throw Error("WebView2 loader dependency changed; review and update the pinned Microsoft SDK notices");
+}
+const sdkNotices={
+ "LICENSE.txt":"0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+ "NOTICE.txt":"106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90",
+};
+const sdkTexts=await Promise.all(Object.entries(sdkNotices).map(async([name,expected])=>{
+ const text=(await readFile(resolve(sdkRoot,name),"utf8")).replace(/\r\n/g,"\n");
+ if(createHash("sha256").update(text,"utf8").digest("hex")!==expected)throw Error("WebView2 SDK notice hash mismatch: "+name);
+ return [name,text];
+}));
+await rm(sdkNoticeRoot,{recursive:true,force:true});
+await mkdir(sdkNoticeRoot,{recursive:true});
+await Promise.all(sdkTexts.map(([name,text])=>writeFile(resolve(sdkNoticeRoot,name),text,"utf8")));
+await copyFile(resolve(sdkRoot,"SOURCES.md"),resolve(sdkNoticeRoot,"SOURCES.md"));
+// The SDK texts do not clear the separate Evergreen runtime or full native redistribution.
 // The selected SVG is the only source of the native icon.
 await generateBrandIcons(root);
 
