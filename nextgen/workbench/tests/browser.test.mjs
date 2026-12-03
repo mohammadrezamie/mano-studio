@@ -10,6 +10,16 @@ test("React workbench: real interaction, separate lesson, persisted language and
   for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4173")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
   const page=await browser.newPage({viewport:{width:1366,height:900}});
+  async function assertEditorTabNavigation(){
+    const input=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+    await input.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-output","Tab should leave the RTL editor");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await input.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-editor-toggle","Shift+Tab should leave the RTL editor");
+  }
   const errors=[],remoteRequests=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith("http://127.0.0.1:4173/"))remoteRequests.push(r.url());});
   await page.goto("http://127.0.0.1:4173");
   await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
@@ -79,6 +89,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
   await page.screenshot({path:"visual-evidence/refined-rtl-fa.png"});
+  await assertEditorTabNavigation();
   await page.getByTestId("nav-cpu").click();
   await page.getByTestId("cpu-panel").waitFor();
   await page.screenshot({path:"visual-evidence/refined-cpu-fa.png"});
@@ -312,11 +323,21 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
   assert.equal(await page.getByTestId("rtl-mode").inputValue(),"auto");
   const codeInput=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+  await assertEditorTabNavigation();
   await codeInput.focus();
   await page.keyboard.press("Control+a");
   await page.keyboard.insertText("AC ← 0");
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
   await page.getByTestId("rtl-pad-toggle").click();
+  const drKey=page.locator('[data-symbol="DR"]');
+  await codeInput.focus();await page.keyboard.press("End");await page.keyboard.press("Shift+ArrowLeft");
+  await drKey.focus();await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←DR");
+  assert.equal(await drKey.evaluate(el=>document.activeElement===el),true,"Keyboard symbol insertion should retain pad focus");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←DRDR");
+  await codeInput.focus();await page.keyboard.press("Control+z");await page.keyboard.press("Control+z");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←0");
   await codeInput.focus();await page.keyboard.press("End");await page.keyboard.press("Shift+ArrowLeft");
   await page.locator('[data-symbol="DR"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←DR"));
@@ -332,6 +353,13 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(5,6);});
   await page.locator('[data-symbol="DR"]').click();
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← DR");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(5,7);});
+  const acKey=page.locator('[data-symbol="AC"]');
+  await acKey.focus();await page.keyboard.press("Enter");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC");
+  assert.equal(await acKey.evaluate(el=>document.activeElement===el),true,"Plain text insertion should retain keyboard focus");
+  await page.keyboard.press("Space");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← ACAC");
   await page.getByTestId("rtl-source").fill("AC ← 0");
   await page.getByTestId("rtl-pad-toggle").click();
   await page.getByTestId("rtl-editor-toggle").click();
@@ -550,4 +578,125 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.deepEqual(remoteRequests,[],"Fonts and all workbench assets must be local");
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
+});
+
+test("CPU inspector validates memory addresses and links verified trace frames to source", async()=>{
+ const url="http://127.0.0.1:4179";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4179","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
+   window.__TAURI__={core:{invoke:async (command,args)=>{
+    if(command==="trace_cpu"){
+     if(args.source.includes("UNKNOWN"))throw {line:2,code:"ASM_OPCODE",message:"Unknown named Basic Computer instruction"};
+     if(args.source.startsWith(";"))throw {line:1,code:"ASM_EMPTY",message:"No words provided"};
+     return {
+     image:[[0x100,0x7001],[0x302,0xCAFE],[0xFFF,0x1234]],initial,stop:"LIMIT",
+     frames:[
+      {timing:0,registers:{...initial,ar:0x100,sc:1},memory_read:null,memory_write:null,rtl:"AR ← PC",source_line:null},
+      {timing:1,registers:{...initial,ar:0x100,ir:0x7001,pc:0x101,sc:2},memory_read:[0x100,0x7001],memory_write:null,rtl:"IR ← M[AR], PC ← PC + 1",source_line:2}
+     ]
+    };}
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-cpu").click();
+  const program="ORG 100\n  HLT   ; target\nEND";
+  const source=page.getByTestId("cpu-source");
+  await source.fill(program);
+  await page.getByTestId("cpu-run").click();
+  const address=page.getByTestId("cpu-memory-address");
+  await address.waitFor();
+  async function type(value){
+   await address.focus();
+   await page.keyboard.press("Control+a");
+   await page.keyboard.insertText(value);
+  }
+  async function verifyAddresses(){
+   await type("1000");
+   assert.equal(await address.inputValue(),"1000","Do not truncate an unsupported address to 100");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   assert.equal(await page.getByTestId("cpu-memory-table").count(),0);
+   await type("0x302");
+   assert.equal(await address.getAttribute("aria-invalid"),"false");
+   assert.match(await page.locator('[data-memory-address="302"]').textContent(),/CAFE/);
+   await type("FFF");
+   assert.equal(await page.locator("[data-memory-address]").count(),1);
+   assert.match(await page.locator('[data-memory-address="FFF"]').textContent(),/1234/);
+   await type("0x1000");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   assert.equal(await page.getByTestId("cpu-memory-table").count(),0);
+   await type("0x");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   await type("100");
+   assert.equal(await address.getAttribute("aria-invalid"),"false");
+   assert.match(await page.locator('[data-memory-address="100"]').textContent(),/7001/);
+  }
+  await verifyAddresses();
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  await verifyAddresses();
+  await type("1234");
+  assert.match(await page.getByRole("alert").textContent(),/آدرس ۱۲ بیتی/);
+  const sourceLink=page.getByTestId("cpu-jump-source");
+  for(const lang of ["fa","en"]){
+   if(lang==="en"){
+    await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+    await page.getByRole("button",{name:"English"}).click();
+    await page.getByRole("button",{name:"Finish"}).click();
+   }
+   assert.equal(await sourceLink.count(),0,"Initial state has no verified source line");
+   await page.getByTestId("cpu-next").click();
+   assert.equal(await sourceLink.count(),0,"T0 has not fetched a source line");
+   await page.getByTestId("cpu-next").click();
+   assert.equal(await sourceLink.count(),1,"A verified instruction fetch should link to its source");
+   assert.match(await sourceLink.textContent(),lang==="fa"?/رفتن به خط 2/:/Go to source line 2/);
+   await sourceLink.focus();
+   await page.keyboard.press("Enter");
+   assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"  HLT   ; target");
+   assert.equal(await source.inputValue(),program);
+   assert.match(await page.getByTestId("cpu-clock").textContent(),/^2 \/ 2/);
+   await page.getByTestId("cpu-prev").click();
+   await page.getByTestId("cpu-prev").click();
+  }
+  await source.fill("ORG 100\nCLA\nEND");
+  assert.equal(await sourceLink.count(),0,"Editing source invalidates the displayed trace");
+  const invalidProgram="ORG 100\n  UNKNOWN ; invalid\nEND";
+  await source.fill(invalidProgram);
+  await page.getByTestId("cpu-run").click();
+  const error=page.getByTestId("cpu-error");
+  await error.waitFor();
+  assert.match(await error.textContent(),/Line 2.*ASM_OPCODE.*Unknown named/);
+  const errorLink=page.getByTestId("cpu-jump-error");
+  assert.equal(await errorLink.count(),1,"A line-specific assembler fault should offer a source action");
+  await errorLink.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+  assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"  UNKNOWN ; invalid");
+  assert.equal(await source.inputValue(),invalidProgram);
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await error.textContent(),/خط 2.*ASM_OPCODE.*دستور اسمبلی/);
+  assert.doesNotMatch(await error.textContent(),/Unknown named/);
+  assert.match(await errorLink.textContent(),/رفتن به خط 2/);
+  await source.fill("; comment only");
+  assert.equal(await error.count(),0);
+  await page.getByTestId("cpu-run").click();
+  await error.waitFor();
+  assert.match(await error.textContent(),/ASM_EMPTY/);
+  assert.doesNotMatch(await error.textContent(),/خط 1/);
+  assert.equal(await errorLink.count(),0,"A document-level fault must not claim line 1");
+
+
+ }finally{await browser?.close();server.kill();}
 });

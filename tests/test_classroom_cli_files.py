@@ -104,3 +104,43 @@ def test_cli_refuses_directory_destination(isolated_cli, tmp_path):
     result = run_cli(isolated_cli, source, destination)
     assert result.returncode != 0
     assert marker.read_bytes() == b"existing directory contents"
+
+
+def test_cli_replaces_existing_output_via_unicode_path(isolated_cli, tmp_path):
+    source, output = tmp_path / "ورودی.rtl", tmp_path / "نتیجه.asm"
+    source.write_text("AC ← 0\nS ← 0", encoding="utf-8")
+    output.write_bytes(b"old assembly")
+    if os.name == "posix":
+        output.chmod(0o640)
+    result = run_cli(isolated_cli, source, output)
+    assert result.returncode == 0, result.stderr
+    assert output.read_bytes() == ("CLA" + os.linesep + "HLT" + os.linesep).encode()
+    assert not list(tmp_path.glob(".mano-asm-*.tmp"))
+    if os.name == "posix":
+        assert output.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.parametrize("operation", ["fsync", "replace"])
+@pytest.mark.parametrize("existing", [False, True])
+def test_cli_storage_failure_does_not_publish_partial_output(tmp_path, monkeypatch, capsys, operation, existing):
+    from rtl_translator import main
+
+    source, output = tmp_path / "input.rtl", tmp_path / "result.asm"
+    source.write_text("AC ← 0\nS ← 0", encoding="utf-8")
+    old_bytes = b"previous assembly"
+    if existing:
+        output.write_bytes(old_bytes)
+
+    def fail(*args):
+        raise OSError("injected storage failure")
+
+    monkeypatch.setattr(os, operation, fail)
+    monkeypatch.setattr(sys, "argv", ["rtl_translator.py", str(source), "-o", str(output)])
+    assert main() == 1
+    assert "injected storage failure" in capsys.readouterr().err
+    assert not list(tmp_path.glob(".mano-asm-*.tmp"))
+    if existing:
+        assert output.read_bytes() == old_bytes
+    else:
+        assert not output.exists()
+    assert source.read_text(encoding="utf-8") == "AC ← 0\nS ← 0"
