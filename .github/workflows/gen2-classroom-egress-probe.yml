@@ -1,0 +1,35 @@
+name: Gen 2 classroom WebView egress-denial probe
+on:
+  pull_request:
+    branches: [develop/nextgen-v2]
+    paths:
+      - .github/workflows/gen2-classroom-egress-probe.yml
+      - nextgen/release-checks/**
+permissions:
+  actions: read
+  contents: read
+jobs:
+  pinned-preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test candidate and browser-proof boundaries
+        run: python -m unittest discover -s nextgen/release-checks -p 'test_*.py' -v
+      - name: Read the previously verified exact Portable engineering preview
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 47204542726
+          name: gen2-windows-x64-portable-preview
+          path: pinned-portable
+          github-token: ${{ github.token }}
+      - name: Run the exact native classroom smoke with WebView2 egress denied
+        shell: pwsh
+        run: |
+          python nextgen/release-checks/gen2_classroom_egress_probe.py --portable pinned-portable/ManoStudio-Gen2-Preview-Windows-x64.zip --sha256 7d7d2f563ef47b81d4bfb12825b75521c59ee370cf31cf414cdd83d349ce3f5f --checkout 9c3342e56dff3d1ed52cba1ca557850b0aa2c2f5 --tree ffb1b6d7952bacbd1e767d5f7df3d58916ce0f93
