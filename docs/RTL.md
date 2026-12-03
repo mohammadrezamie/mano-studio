@@ -15,6 +15,7 @@ reported, not guessed.
 - Effective addresses are 12-bit hexadecimal values, 000 through FFF.
 - Addresses are case-insensitive and output in uppercase, zero-padded to three
   hexadecimal digits.
+- A register name that also looks hexadecimal is not a literal address. Use `0AC` or `00E` for those fixed addresses, including inside memory brackets.
 - UTF-8 input is supported, including a UTF-8 BOM. LF and CRLF are equivalent.
 
 ## Lexical rules and accepted aliases
@@ -33,7 +34,7 @@ reported, not guessed.
 | Decoder group | D0-D7, D0...D7, D0, ..., D7 | All denote the Mano decoder outputs. |
 | Decoder marker | Decode IR | May be used as a standalone decode marker. |
 
-Keywords and register names are case-insensitive. Whitespace may vary around
+Keywords and register names are case-insensitive ASCII. Unicode letters that case-fold into ASCII are invalid in code; the documented Unicode symbols and comments remain supported. Whitespace may vary around
 operators, commas, brackets and parentheses, but whitespace inside an
 identifier or numeric address is never deleted.
 
@@ -79,6 +80,12 @@ microstep.
 - T labels are timing metadata, not Assembly symbols or instruction labels.
 
 ## Instruction-level shorthand
+
+A plain T label can annotate shorthand. A decoder or control prefix otherwise
+requires a matching control sequence. The one legacy exception is a standalone
+`R′T₀: AC ← AC + M[address]` with a direct literal address, retained for
+existing ADD input. It does not apply to branches, indirect reads, other
+timing steps, or additional transfers.
 
 The following forms represent the architectural behavior of all 25 named
 instructions. These are compact instruction templates, not a claim that every

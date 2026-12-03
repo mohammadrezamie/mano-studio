@@ -1,3 +1,23 @@
+## Python RTL control-qualifier compatibility follow-up
+
+- Exact Windows and Ubuntu CI on `ba9a9a8d` exposed one existing compatibility case missed by the initial focused suite: a single direct-literal ADD annotated with legacy R-prime T0. Retain that explicit legacy form while keeping mismatched control groups, branches, indirect reads and multi-transfer shortcuts rejected.
+- The original translator test is unchanged. The translator and decoder suites passed 166 tests locally; broader RTL/CLI checks passed 585 with 2 skips. Fresh exact-head public regression is required.
+
+## Python RTL control-qualifier checkpoint
+
+- Single-statement shorthand no longer discards decoder or control qualifiers to emit a different instruction. Plain timing-only shorthand and genuine qualified sequences remain supported.
+- Reproduced seven wrong outputs. Local Linux: 12 focused cases and 504 broad regression cases passed, with 2 regression skips. An isolated CLI check preserved the existing output on a mismatched qualifier and accepted the matching unqualified shorthand control. Public CI is separate.
+
+## Python RTL literal-address checkpoint
+
+- Do not interpret register names like AC and E as fixed addresses in standalone branch operands or direct/indirect memory expressions. Explicit zero-padded hex addresses still compile; ordinary short hexadecimal literals remain valid.
+- Reproduced six silent wrong outputs before fixing. Linux: 15 focused cases and 492 regression cases passed, with 2 regression skips. An isolated CLI check preserved the previous output on ambiguous input and emitted the expected BUN for the explicit literal. Public CI is separate.
+
+## Python RTL-to-Assembly look-alike input checkpoint
+
+- Reject Unicode look-alike letters in registers, keywords and control labels before they can become valid ASCII code through case conversion. Existing Unicode RTL notation and comments still work. Diagnostics identify the offending column.
+- Local Linux Python 3.12: 477 passed, 2 skipped across the RTL audit, decoder-qualified, standalone CLI, classroom literal and reverse suites. Public CI is separate.
+
 ## Latest continuation checkpoint — 2 December 2026, 23:07 +0330
 
 ### Active P0 — Native Save As
