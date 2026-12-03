@@ -3,9 +3,11 @@
 Run with Python 3.11+ and Cargo from the release checkout:
     python nextgen/audit/windows_rust_inventory.py > windows-rust-inventory.json
 
-This is Cargo's Windows-filtered declared dependency graph for the desktop
+The package selection comes from Cargo tree for the desktop
 default features plus tauri/custom-protocol, not a linker map or an SBOM of
-the installer. It excludes build/dev and proc-macro edges, and cannot prove
+the installer. Cargo metadata supplies license fields only, because its
+resolved graph can include host-only features. The selection excludes
+build/dev and proc-macro edges, and cannot prove
 which declarations require delivery, generate notices, validate licensing,
 or attest to any binary. Audit bundled WebView2, NSIS, npm, and installed
 files separately. Cargo may populate its local cache; lockfiles stay fixed.
@@ -14,6 +16,7 @@ files separately. Cargo may populate its local cache; lockfiles stay fixed.
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import tomllib
 
@@ -24,32 +27,47 @@ MANIFEST = ROOT / "nextgen/desktop/src-tauri/Cargo.toml"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 
 
-def generate(metadata, lock_bytes):
+TREE_ENTRY = re.compile(r"^([A-Za-z0-9_-]+) v(\S+)(?: \(.*\))?(?: \(\*\))?$")
+
+
+def selected_packages(tree):
+    selected = set()
+    for line in tree.strip().splitlines():
+        match = TREE_ENTRY.fullmatch(line)
+        if not match:
+            raise ValueError(f"unrecognized Cargo tree package line: {line!r}")
+        selected.add(match.groups())
+    if not selected:
+        raise ValueError("Cargo tree contains no packages")
+    return selected
+
+
+def generate(metadata, lock_bytes, tree):
     lock = {
         (p["name"], p["version"], p.get("source")): p
         for p in tomllib.loads(lock_bytes.decode())["package"]
     }
     resolve = metadata["resolve"]
-    root_id = resolve["root"]
-    packages = {p["id"]: p for p in metadata["packages"]}
-    nodes = {p["id"]: p for p in resolve["nodes"]}
-    if packages[root_id]["name"] != "mano-studio-gen2":
-        raise ValueError("metadata root must be the Mano Studio Gen 2 desktop crate")
+    package_id = {p["id"]: p for p in metadata["packages"]}
+    root = package_id[resolve["root"]]
+    selected = selected_packages(tree)
+    if root["name"] != "mano-studio-gen2" or (root["name"], root["version"]) not in selected:
+        raise ValueError("metadata and tree must include the Mano Studio Gen 2 desktop crate")
 
-    def runtime_library(package):
-        kinds = {kind for target in package["targets"] for kind in target["kind"]}
-        return bool(kinds & {"lib", "rlib", "dylib", "cdylib", "staticlib"})
+    metadata_features = {
+        n["id"]: n["features"] for n in resolve["nodes"]
+    }
+    index = {}
+    for package in package_id.values():
+        key = (package["name"], package["version"])
+        index.setdefault(key, []).append(package)
 
     result = []
-    visited = set()
-    queue = [root_id]
-    while queue:
-        pid = queue.pop()
-        if pid in visited:
-            continue
-        visited.add(pid)
-        package = packages[pid]
-        node = nodes[pid]
+    for key in selected:
+        matches = index.get(key, [])
+        if len(matches) != 1:
+            raise ValueError(f"Cargo tree package must match exactly one metadata record: {key}")
+        package = matches[0]
         name, version, source = package["name"], package["version"], package["source"]
         entry = lock.get((name, version, source))
         if entry is None:
@@ -57,22 +75,16 @@ def generate(metadata, lock_bytes):
         checksum = entry.get("checksum")
         if source is not None and (source != REGISTRY or not checksum):
             raise ValueError(f"{name} {version} is not a checksummed crates.io package")
-        license_file = package.get("license_file")
+        if name == "tauri" and "custom-protocol" not in metadata_features[package["id"]]:
+            raise ValueError("the resolved desktop graph lacks tauri/custom-protocol")
         result.append({
             "name": name, "version": version,
             "source": source, "checksum": checksum,
             "license_expression": package.get("license"),
-            "license_file_declared": bool(license_file),
-            "features": sorted(node["features"]),
+            "license_file_declared": bool(package.get("license_file")),
         })
-        for edge in node["deps"]:
-            if any(k["kind"] is None for k in edge["dep_kinds"]):
-                dep = edge["pkg"]
-                if runtime_library(packages[dep]):
-                    queue.append(dep)
-
-    if not any(p["name"] == "tauri" and "custom-protocol" in p["features"] for p in result):
-        raise ValueError("the resolved desktop graph lacks tauri/custom-protocol")
+    if not any(p["name"] == "tauri" for p in result):
+        raise ValueError("the desktop tree does not include Tauri")
 
     return {
         "target": TARGET, "feature_profile": f"default + {FEATURE}",
@@ -85,15 +97,22 @@ def generate(metadata, lock_bytes):
 def main():
     lock = MANIFEST.with_name("Cargo.lock")
     lock_before = lock.read_bytes()
-    cargo = [
-        "cargo", "metadata", "--locked", "--format-version", "1",
-        "--manifest-path", str(MANIFEST), "--filter-platform", TARGET,
-        "--features", FEATURE,
+    common = [
+        "--locked", "--manifest-path", str(MANIFEST), "--features", FEATURE,
     ]
-    metadata = json.loads(subprocess.check_output(cargo, cwd=MANIFEST.parent))
+    tree_command = [
+        "cargo", "tree", *common, "--target", TARGET,
+        "--edges", "normal,no-proc-macro", "--prefix", "none", "--format", "{p}",
+    ]
+    metadata_command = [
+        "cargo", "metadata", *common, "--format-version", "1",
+        "--filter-platform", TARGET,
+    ]
+    tree = subprocess.check_output(tree_command, cwd=MANIFEST.parent, text=True)
+    metadata = json.loads(subprocess.check_output(metadata_command, cwd=MANIFEST.parent))
     if lock_before != lock.read_bytes():
         raise ValueError("Cargo.lock changed during the audit")
-    report = generate(metadata, lock_before)
+    report = generate(metadata, lock_before, tree)
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

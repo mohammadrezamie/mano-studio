@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from windows_rust_inventory import REGISTRY, generate
+from windows_rust_inventory import REGISTRY, generate, selected_packages
 
 
 def fixture():
@@ -44,10 +44,13 @@ def fixture():
     }, "\n".join(lock).encode()
 
 
+TREE = "mano-studio-gen2 v1.2.3 (/checkout)\ntauri v1.2.3\nbridge v1.2.3\ntauri v1.2.3 (*)\n"
+
+
 class InventoryTests(unittest.TestCase):
     def test_only_reachable_normal_libraries_and_desktop_root(self):
         metadata, lock = fixture()
-        report = generate(metadata, lock)
+        report = generate(metadata, lock, TREE)
         self.assertEqual(report["target"], "x86_64-pc-windows-msvc")
         self.assertEqual(
             [p["name"] for p in report["packages"]],
@@ -56,19 +59,29 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(report["packages"][0]["checksum"], "a" * 64)
         self.assertEqual(report["packages"][0]["license_expression"], "MIT")
         self.assertEqual(len(report["cargo_lock_sha256_lf"]), 64)
-        self.assertEqual(report, generate(metadata, lock.replace(b"\n", b"\r\n")))
+        self.assertEqual(report, generate(metadata, lock.replace(b"\n", b"\r\n"), TREE))
 
     def test_missing_locked_package_fails(self):
         metadata, lock = fixture()
         with self.assertRaisesRegex(ValueError, "does not match Cargo.lock"):
-            generate(metadata, lock.replace(b'name = "bridge"', b'name = "different"'))
+            generate(metadata, lock.replace(b'name = "bridge"', b'name = "different"'), TREE)
 
     def test_wrong_feature_profile_fails(self):
         metadata, lock = fixture()
         wrong = copy.deepcopy(metadata)
         wrong["resolve"]["nodes"][1]["features"] = ["default"]
         with self.assertRaisesRegex(ValueError, "lacks tauri/custom-protocol"):
-            generate(wrong, lock)
+            generate(wrong, lock, TREE)
+
+
+    def test_bad_tree_or_ambiguous_source_fails_closed(self):
+        metadata, lock = fixture()
+        with self.assertRaisesRegex(ValueError, "unrecognized Cargo tree"):
+            selected_packages("warning: unexpected output")
+        duplicate = dict(metadata["packages"][1], id="tauri-duplicate")
+        metadata["packages"].append(duplicate)
+        with self.assertRaisesRegex(ValueError, "exactly one metadata record"):
+            generate(metadata, lock, TREE)
 
 
 if __name__ == "__main__":
