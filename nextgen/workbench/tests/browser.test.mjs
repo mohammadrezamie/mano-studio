@@ -634,7 +634,7 @@ test("Update Center localizes release-feed rejection in Persian",async()=>{
      if(command==="check_for_update")return {ok:false,code:"MANIFEST_IDENTITY",message:"Internal English diagnostic",current_version:"1.0.0",channel:"stable",available:false,update:null};
      throw new Error("Unexpected native command: "+command);
     }},
-    event:{listen:async()=>()=>{};}
+    event:{listen:async()=>()=>{}}
    };
   });
   await page.goto("http://127.0.0.1:4172");
