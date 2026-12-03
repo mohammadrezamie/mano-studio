@@ -165,7 +165,7 @@ fn decoder_qualifiers_are_checked_for_all_32_textbook_forms(){
   };
   let mut lines=block.iter().map(|line|line.to_string()).collect::<Vec<_>>();
   lines[execution_index]=format!("{wrong}T{time}:{body}");
-  let mutated=lines.join("\\n");
+  let mutated=lines.join("\n");
   let error=translate_timed(&mutated).expect_err("a valid but contradictory decoder must not be accepted");
   assert_eq!(error.code,"RTL_DECODER_MISMATCH","fixture block {block_index}: {mutated}");
   assert_eq!(error.line,execution_index+1,"fixture block {block_index}: {mutated}");
