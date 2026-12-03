@@ -3,6 +3,63 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
+test("File imports preserve completed translations unless new source is accepted",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4177","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4177")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   window.__TAURI__={core:{invoke:async command=>{
+    if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+    return {};
+   }}};
+  });
+  await page.goto("http://127.0.0.1:4177");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const sides=[
+   {init:"AC ← 0",next:"S ← 0",output:"CLA",source:"rtl-source",target:"rtl-output",convert:"rtl-convert",picker:"rtl-file-input",cancel:"rtl-file-cancel",confirm:"rtl-file-confirm",error:"rtl-error",export:"rtl-export",kind:"rtl"},
+   {init:"CLA",next:"HLT",output:"AC ← 0",source:"reverse-source",target:"reverse-output",convert:"reverse-convert",picker:"reverse-file",cancel:"reverse-file-cancel",confirm:"reverse-file-confirm",error:"reverse-error",export:"reverse-export",kind:"asm"},
+  ];
+  for(const s of sides){
+   if(s.kind==="asm")await page.getByTestId("direction-reverse").click();
+   const source=page.getByTestId(s.source),target=page.getByTestId(s.target),picker=page.getByTestId(s.picker),exportButton=page.getByTestId(s.export);
+   const pick=(kind,text)=>picker.setInputFiles({name:"incoming.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind,payload:text}))});
+   await source.fill(s.init);
+   await page.getByTestId(s.convert).click();
+   await page.waitForFunction(([id,text])=>document.querySelector('[data-testid="'+id+'"]')?.value===text,[s.target,s.output]);
+
+   await pick(s.kind,s.next);
+   await page.getByTestId(s.cancel).waitFor();
+   assert.equal(await exportButton.isDisabled(),true);
+   await page.getByTestId(s.cancel).click();
+   assert.equal(await source.inputValue(),s.init);
+   assert.equal(await target.inputValue(),s.output);
+   assert.equal(await exportButton.isEnabled(),true);
+
+   await pick(s.kind==="rtl"?"asm":"rtl",s.next);
+   await page.getByTestId(s.error).waitFor();
+   assert.equal(await source.inputValue(),s.init);
+   assert.equal(await target.inputValue(),s.output);
+   assert.equal(await exportButton.isEnabled(),true);
+
+   await pick(s.kind,s.init);
+   await page.waitForFunction(id=>!document.querySelector('[data-testid="'+id+'"]')?.disabled&&document.querySelector('[data-testid="'+id+'"]')!==null,s.export);
+   assert.equal(await target.inputValue(),s.output);
+
+   await pick(s.kind,s.next);
+   await page.getByTestId(s.confirm).click();
+   assert.equal(await source.inputValue(),s.next);
+   assert.equal(await target.inputValue(),"");
+   assert.equal(await exportButton.isDisabled(),true);
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("React workbench: real interaction, separate lesson, persisted language and appearance",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -281,6 +338,52 @@ test("React workbench: real interaction, separate lesson, persisted language and
    assert.equal(await page.locator("[data-node]").count(),3);
    assert.equal(await page.locator('[data-probe="P"]').textContent(),"0");
   }
+  const legacyBytes=await readFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url));
+  await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano",mimeType:"application/json",buffer:legacyBytes});
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+  assert.equal(await page.locator("[data-node]").count(),10);
+  assert.equal(await page.locator(".wire").count(),12);
+  assert.equal(await page.locator('[data-node="A"]').getAttribute("transform"),"translate(26 35)");
+  assert.equal(await page.locator('[data-node="S"]').getAttribute("transform"),"translate(760 50)");
+  let previous=0;
+  for(let row=0;row<8;row++){
+   for(const [bit,id] of [[4,"A"],[2,"B"],[1,"Cin"]]){
+    if((row^previous)&bit)await page.locator('[data-node="'+id+'"]').press("Enter");
+   }
+   const total=Number(Boolean(row&4))+Number(Boolean(row&2))+Number(Boolean(row&1));
+   await page.waitForFunction(([s,c])=>document.querySelector('[data-probe="S"]')?.textContent===String(s)&&document.querySelector('[data-probe="Cout"]')?.textContent===String(c),[total%2,Math.floor(total/2)]);
+   previous=row;
+  }
+  const rawQt=await readFile(new URL("./fixtures/qt-beta-full-adder.mano-logic.json",import.meta.url));
+  await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano-logic.json",mimeType:"application/json",buffer:rawQt});
+  // Reloading the Qt design alone resets all inputs; saved Qt files hold topology, not current input values.
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+  assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
+  assert.equal(await page.locator("[data-node]").count(),10);
+  assert.equal(await page.locator(".wire").count(),12);
+  await page.locator('[data-node="Cin"]').press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="1");
+  const legacy=JSON.parse(legacyBytes.toString("utf8"));
+  const wide=structuredClone(legacy);
+  wide.payload.gates[0].inputs.push("Cin");
+  const outside=structuredClone(legacy);
+  outside.payload.positions[0][1]=2000;
+  for(const payload of [
+   JSON.stringify({...legacy,kind:"cpu-run",payload:{steps:[]}}),
+   JSON.stringify(wide),
+   JSON.stringify(outside),
+   legacyBytes.toString("utf8").replace('"version": 1','"version": 9, "version": 1'),
+   rawQt.toString("utf8").replace('"version": 2','"version": 9, "version": 2'),
+  ]){
+   await pickerProject.setInputFiles({name:"unsupported-qt.mano",mimeType:"application/json",buffer:Buffer.from(payload)});
+   await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+   assert.equal(await page.locator("[data-node]").count(),10);
+   assert.equal(await page.locator(".wire").count(),12);
+   assert.equal(await page.locator('[data-probe="S"]').textContent(),"1");
+   assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"0");
+  }
+  await importFixture(project);
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   await page.getByRole("button",{name:"Add component INPUT"}).click();
   const ids=await page.locator("[data-node]").evaluateAll(ns=>ns.map(n=>n.dataset.node));
   assert.equal(new Set(ids).size,4);
@@ -393,6 +496,27 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-file-confirm").click();
   await page.waitForFunction(expected=>document.querySelector('[data-testid="rtl-source"]')?.value===expected,valid);
   assert.match(await page.getByTestId("rtl-file-name").textContent(),/bom-crlf.rtl/);
+  const qtRtl=new URL("./fixtures/qt-beta-source-rtl.mano",import.meta.url);
+  const qtAsm=new URL("./fixtures/qt-beta-source-asm.mano",import.meta.url);
+  const qtFile=async (url,name)=>({name,mimeType:"application/json",buffer:await readFile(url)});
+  await picker.setInputFiles(await qtFile(qtRtl,"lesson.MANO"));
+  await page.getByTestId("rtl-file-cancel").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
+  await picker.setInputFiles(await qtFile(qtRtl,"lesson.MANO"));
+  await page.getByTestId("rtl-file-confirm").click();
+  const qtRtlText="D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0";
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+  for(const file of [await qtFile(qtAsm,"wrong-editor.mano"),
+   {name:"duplicate.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":1,"kind":"rtl","payload":"first","payload":"last"}')},
+   {name:"wrong-version.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":2,"kind":"rtl","payload":"bad"}')}]) {
+   await picker.setInputFiles(file);
+   await page.getByTestId("rtl-error").waitFor();
+   assert.match(await page.getByTestId("rtl-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+   assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+   assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+  }
+  await picker.setInputFiles({name:"same.rtl",mimeType:"text/plain",buffer:Buffer.from(valid)});
+  await page.getByTestId("rtl-file-confirm").click();
   await picker.setInputFiles({name:"invalid.rtl",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
   await page.getByTestId("rtl-error").waitFor();
   assert.match(await page.getByTestId("rtl-error").textContent(),/RTL_FILE/);
@@ -573,6 +697,19 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("reverse-file").setInputFiles({name:"bad.asm",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
   await page.getByTestId("reverse-error").waitFor();
   assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  const reversePicker=page.getByTestId("reverse-file");
+  await reversePicker.setInputFiles(await qtFile(qtAsm,"program.mano"));
+  await page.getByTestId("reverse-file-cancel").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  await reversePicker.setInputFiles(await qtFile(qtAsm,"program.mano"));
+  await page.getByTestId("reverse-file-confirm").click();
+  const qtAsmText="// مثال آموزشی\nINC\nHLT";
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
+  await reversePicker.setInputFiles(await qtFile(qtRtl,"wrong-editor.mano"));
+  await page.getByTestId("reverse-error").waitFor();
+  assert.match(await page.getByTestId("reverse-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+  assert.equal(await page.getByTestId("reverse-error").getAttribute("role"),"alert");
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
   await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
   await page.screenshot({path:"visual-evidence/workbench-reverse-fa.png"});
   assert.deepEqual(remoteRequests,[],"Fonts and all workbench assets must be local");
