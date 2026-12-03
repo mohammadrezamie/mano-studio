@@ -3,9 +3,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 import zipfile
 
-from gen2_classroom_egress_probe import Candidate, browser_switches, extract_candidate, observed_flags, sha
+from gen2_classroom_egress_probe import Candidate, browser_switches, extract_candidate, observed_flags, sha, verify_blocked_proxy
 
 
 def zipped(files):
@@ -56,6 +57,14 @@ class ProbeBoundaries(unittest.TestCase):
         for name in ("unexpected.exe", "../outside.txt"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 extract_candidate(self.bundle(extras={name: b"not part of the candidate"}), self.root/"bad")
+
+    def test_proxy_preflight_rejects_a_listening_service(self):
+        for denial in (ConnectionRefusedError, TimeoutError):
+            with self.subTest(denial=denial), patch("socket.create_connection", side_effect=denial):
+                verify_blocked_proxy(49217)
+        with patch("socket.create_connection", return_value=MagicMock()):
+            with self.assertRaisesRegex(ValueError, "unexpectedly accepted"):
+                verify_blocked_proxy(49217)
 
     def test_browser_proof_requires_correct_profile_and_denial_flags(self):
         profile = self.root/"probe-profile"
