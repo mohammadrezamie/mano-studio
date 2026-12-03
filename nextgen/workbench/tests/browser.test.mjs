@@ -551,3 +551,59 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.kill();}
 });
+
+test("CPU memory inspector rejects out-of-range input instead of showing the wrong address", async()=>{
+ const url="http://127.0.0.1:4179";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4179","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
+   window.__TAURI__={core:{invoke:async command=>{
+    if(command==="trace_cpu")return {image:[[0x100,0x7001],[0x302,0xCAFE],[0xFFF,0x1234]],initial,frames:[],stop:"LIMIT"};
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-run").click();
+  const address=page.getByTestId("cpu-memory-address");
+  await address.waitFor();
+  async function type(value){
+   await address.focus();
+   await page.keyboard.press("Control+a");
+   await page.keyboard.insertText(value);
+  }
+  async function verifyAddresses(){
+   await type("1000");
+   assert.equal(await address.inputValue(),"1000","Do not truncate an unsupported address to 100");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   assert.equal(await page.getByTestId("cpu-memory-table").count(),0);
+   await type("0x302");
+   assert.equal(await address.getAttribute("aria-invalid"),"false");
+   assert.match(await page.locator('[data-memory-address="302"]').textContent(),/CAFE/);
+   await type("FFF");
+   assert.equal(await page.locator("[data-memory-address]").count(),1);
+   assert.match(await page.locator('[data-memory-address="FFF"]').textContent(),/1234/);
+   await type("0x1000");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   assert.equal(await page.getByTestId("cpu-memory-table").count(),0);
+   await type("0x");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   await type("100");
+   assert.equal(await address.getAttribute("aria-invalid"),"false");
+   assert.match(await page.locator('[data-memory-address="100"]').textContent(),/7001/);
+  }
+  await verifyAddresses();
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  await verifyAddresses();
+  await type("1234");
+  assert.match(await page.getByRole("alert").textContent(),/آدرس ۱۲ بیتی/);
+ }finally{await browser?.close();server.kill();}
+});

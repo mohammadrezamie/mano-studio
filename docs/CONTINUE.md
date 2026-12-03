@@ -189,6 +189,10 @@ Each verified regression includes the 359 targeted RTL cases. Stable and Beta ca
 Beta #165 remains open: initial green build had a wrong virtualenv PATH, corrected at `b3dfa35f5e65d882a18b61e16b9d9de420190f5a`. [Fresh verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46407506596) must establish the actual build interpreter and installed runtime inventory. Do not treat earlier green results as that evidence. Runtime/Qt issue #149, signing and physical Windows acceptance remain open; no public promotion.
 
 
+## Gen 2 CPU memory inspector validation
+
+The Basic Computer memory inspector rejects out-of-range text instead of silently truncating it to a different address. Valid 12-bit hexadecimal addresses, including an optional `0x` prefix, still show the recorded memory. Browser coverage exercises the input in English and Persian using a mocked trace; native CPU execution and package readiness are unchanged.
+
 ## 30 November 2026 — CLI export guard and runtime evidence
 
 Main #162 merged at `a67c17cda6ded020230b3c12de717c94443a63f4` after [Tests](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121517) passed 1,647 full and 359 targeted tests per OS and [Windows development packaging](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477) passed. [Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370449873) and [Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46405121477/artifacts/15370059808) are temporary unsigned development artifacts, not a public release.
