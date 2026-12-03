@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+$compare = Join-Path $PSScriptRoot 'verify_tauri_bundle_marker.py'
 # Explicit source pins from #246's local merge-tree review. Never use a moving ref.
 $gen2 = '2e24f42bb2aad72b31c353e25f516d72fc17e336'
 $native = '8fa79534ee1ba7a8479076b9be5aaf475b310a78'
@@ -64,9 +65,12 @@ try {
     if (!(Test-Path -LiteralPath $sevenZipPath -PathType Leaf)) { throw '7-Zip is unavailable for Setup payload verification' }
     & $sevenZipPath x -y "-o$inspection" $setup.FullName 'mano-studio-gen2.exe' 'notices/webview2-sdk/*'
     Assert-Exit 'Read-only NSIS payload extraction'
-    if ((Sha256 (Join-Path $inspection 'mano-studio-gen2.exe')) -ne $applicationHash) {
-        throw 'The packaged Setup application disagrees with the compiled application'
-    }
+    python $compare --self-test
+    Assert-Exit 'Exact Tauri marker boundary tests'
+    $comparisonJson = python $compare --unmodified $application --nsis-app (Join-Path $inspection 'mano-studio-gen2.exe')
+    Assert-Exit 'One-compilation application proof (Tauri NSIS marker only)'
+    $comparison = $comparisonJson | ConvertFrom-Json
+    if ($comparison.portable_app_sha256 -ne $applicationHash) { throw 'Unexpected application checksum during comparison' }
 
     New-Item -ItemType Directory -Path $output | Out-Null
     $portable = Join-Path $output 'ManoStudio-Gen2-Preview-Windows-x64.zip'
@@ -107,11 +111,11 @@ try {
         source = [ordered]@{ gen2_parent = $gen2; native_save_parent = $native; local_checkout = $commit; tree = $tree }
         evidence_workflow = [ordered]@{ run_id = $env:GITHUB_RUN_ID; attempt = $env:GITHUB_RUN_ATTEMPT; wrapper_commit = $env:GITHUB_SHA }
         locks = [ordered]@{ cargo_sha256 = $cargoHash; npm_sha256 = $npmHash }
-        application_sha256 = $applicationHash
+        application_comparison = $comparison
         setup = [ordered]@{ file = $setup.Name; bytes = $setup.Length; sha256 = $setupHash; installed_smoke = 'passed' }
         portable = [ordered]@{ file = $portableFile.Name; bytes = $portableFile.Length; sha256 = $portableHash; smoke = 'passed'; requires_system_webview2 = $true }
         not_verified = @('manual Windows Save dialog', 'disconnected clean Windows install', 'upgrade and rollback', 'publisher authenticity', 'runtime redistribution')
     }
     $manifest | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $output 'review-manifest.json')
-    Write-Host "Matching Setup and Portable application SHA-256: $applicationHash"
+    Write-Host "One compiled application verified: the documented Tauri NSIS marker is the only byte difference."
 } finally { Pop-Location }
