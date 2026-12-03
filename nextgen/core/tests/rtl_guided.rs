@@ -299,3 +299,50 @@ fn all_mask_values_and_invalid_bitwise_forms(){
   ("AC ← AC ^ 3 USING M[300]","RTL_RUNTIME_FORM"),
  ]{assert_eq!(translate_guided(source).unwrap_err().code,code, "{source}");}
 }
+
+
+#[test]
+fn runtime_guided_sequences_execute_on_the_basic_computer(){
+ use mano_core::{assembly::encode_listing,basic::Computer};
+ let cases=[
+  ("AC ← AC + 12",12u16,1u16,None,"MANO_SEQUENCE_WRAP16","preserve"),
+  ("AC ← AC - 12",0xfff4,1,None,"MANO_SEQUENCE_WRAP16","preserve"),
+  ("AC ← AC × 4",0,4,None,"MANO_SEQUENCE_SHIFT_E","carry"),
+  ("AC ← AC * 0x8000",0,0x8000,None,"MANO_SEQUENCE_SHIFT_E","carry"),
+  ("AC ← AC + 12 USING M[F00]",12,1,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+  ("AC ← AC - 12 USING M[F00]",0xfff4,1,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+  ("AC ← AC * 3 USING M[F00]",0,3,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+  ("AC ← AC * 7 USING M[F00]",0,7,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+ ];
+ let initial_values=[0u16,1,11,12,0x3fff,0x4000,0x7fff,0x8000,0xfff3,0xfff4,0xfffe,0xffff,0x5555,0xaaaa];
+ for (source,delta,multiplier,scratch,guidance,effect) in cases{
+  let translated=translate_guided(source).unwrap_or_else(|error|panic!("{source}: {error:?}"));
+  assert_eq!(translated.guidance,Some(guidance),"{source}");
+  let listing=translated.lines.iter().map(|line|line.assembly.as_str()).collect::<Vec<_>>().join("\n");
+  let words=encode_listing(&listing).unwrap().into_iter().map(|word|word.word).collect::<Vec<_>>();
+  assert!(!words.is_empty(),"{source}");
+  assert!(words.len()<512,"test program unexpectedly overlaps the reserved scratch region");
+  for initial_ac in initial_values{
+   for initial_e in [false,true]{
+    let mut cpu=Computer::default();
+    cpu.ac=initial_ac;
+    cpu.e=initial_e;
+    if let Some(address)=scratch{cpu.memory[usize::from(address)]=0xa55a;}
+    cpu.load_words(0x100,&words).unwrap();
+    cpu.set_pc(0x100).unwrap();
+    for _ in &words{cpu.step().unwrap();}
+    let expected_wide=u32::from(initial_ac)*u32::from(multiplier)+u32::from(delta);
+    assert_eq!(cpu.ac,expected_wide as u16,"{source}, AC={initial_ac:04X}, E={initial_e}");
+    match effect{
+     "preserve"=>assert_eq!(cpu.e,initial_e,"{source}, AC={initial_ac:04X}"),
+     "carry"=>assert_eq!(cpu.e,(expected_wide>>16)&1!=0,"{source}, AC={initial_ac:04X}"),
+     "unchecked"=>{},
+     other=>panic!("unknown E effect {other}"),
+    }
+    if let Some(address)=scratch{
+     assert_eq!(cpu.memory[usize::from(address)],initial_ac,"scratch word changed for {source}");
+    }
+   }
+  }
+ }
+}

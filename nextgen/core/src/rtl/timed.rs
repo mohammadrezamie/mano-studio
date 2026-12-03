@@ -19,18 +19,24 @@ impl TimedInstruction {
 }
 fn error(line:usize,code:&'static str,message:&'static str)->Diagnostic {diag(line,1,code,message)}
 fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
+    let label_column=raw.chars().take_while(|c|c.is_whitespace()).count()+1;
+    let timing_column=raw.char_indices().filter(|(_,c)|c.eq_ignore_ascii_case(&'T')).last()
+        .map(|(index,_)|raw[..index].chars().count()+1).unwrap_or(label_column);
     let s:String=raw.chars().filter(|c|!c.is_whitespace()).map(|c|match c {
         '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
         _=>c.to_ascii_uppercase(),
     }).collect();
-    let (control,t)=s.rsplit_once('T').ok_or_else(||error(line,"RTL_TIMING","Expected a T timing label"))?;
-    if t.is_empty()||!t.bytes().all(|c|c.is_ascii_digit()){return Err(error(line,"RTL_TIMING","Invalid sequence-counter label"));}
-    let time=t.parse::<u8>().ok().filter(|n|*n<=15).ok_or_else(||error(line,"RTL_TIMING","Sequence counter must be T0 through T15"))?;
+    let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
+    if t.is_empty()||!t.bytes().all(|c|c.is_ascii_digit()){
+        return Err(diag(line,timing_column+1,"RTL_TIMING","Invalid sequence-counter label"));
+    }
+    let time=t.parse::<u8>().ok().filter(|n|*n<=15)
+        .ok_or_else(||diag(line,timing_column,"RTL_TIMING","Sequence counter must be T0 through T15"))?;
     let control=match control{
         ""=>Control::Bare,"D0"=>Control::Memory(0),"D1"=>Control::Memory(1),"D2"=>Control::Memory(2),
         "D3"=>Control::Memory(3),"D4"=>Control::Memory(4),"D5"=>Control::Memory(5),"D6"=>Control::Memory(6),
         "D7I'"=>Control::Register,"D7I"=>Control::Io,"D7'I"=>Control::Indirect,
-        _=>return Err(error(line,"RTL_CONTROL","Unsupported or ambiguous decoder qualifier")),
+        _=>return Err(diag(line,label_column,"RTL_CONTROL","Unsupported or ambiguous decoder qualifier")),
     };
     Ok((control,time))
 }
