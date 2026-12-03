@@ -81,9 +81,11 @@ microstep.
 
 ## Instruction-level shorthand
 
-A plain T label can annotate shorthand. A decoder or control prefix instead
-requires a matching control sequence; it cannot be ignored to recognize a
-literal memory or branch shorthand.
+A plain T label can annotate shorthand. A decoder or control prefix otherwise
+requires a matching control sequence. The one legacy exception is a standalone
+`R′T₀: AC ← AC + M[address]` with a direct literal address, retained for
+existing ADD input. It does not apply to branches, indirect reads, other
+timing steps, or additional transfers.
 
 The following forms represent the architectural behavior of all 25 named
 instructions. These are compact instruction templates, not a claim that every

@@ -1578,6 +1578,16 @@ def _validate_control_qualifiers(
     return errors
 
 
+def _allows_single_transfer_shorthand(operation: MicroOperation) -> bool:
+    """Allow plain shorthand and the legacy single R' T0 direct-literal ADD."""
+    qualifier = operation.qualifier
+    return qualifier is None or (
+        qualifier.control_group == "fetch" and operation.timing == 0
+        and operation.lhs == "AC"
+        and re.fullmatch(r"AC\+M\[[0-9A-F]{1,3}\]", operation.rhs) is not None
+    )
+
+
 def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[Diagnostic]]:
     """
     ریزعملیات یک بلوک را از نظر ترتیب، هم‌زمانی، اثرهای جانبی و پیشوندهای کنترلی کنار هم
@@ -1624,10 +1634,9 @@ def _recognize_micro_block(block: ParsedBlock) -> tuple[list[Instruction], list[
     # قالب کوتاه‌شدهٔ سطح دستور با برچسب زمانی نیز پذیرفته می‌شود؛ برای نمونه:
     # T0: AC ← AC + M[100]. این مسیر برای انتقال‌های داخلیِ تنها، مانند
     # DR ← AC یا PC ← PC + 1، به کار نمی‌رود؛ چون چنین انتقالی به‌تنهایی یک دستور کامل نیست.
-    # A control qualifier selects a microcycle, not an instruction shortcut.
     if (
         len(operations) == 1 and not conditions and not block.decoders
-        and operations[0].qualifier is None
+        and _allows_single_transfer_shorthand(operations[0])
     ):
         only = operations[0]
         direct_candidate = ParsedBlock((only,), (), (), (), block.has_timing)

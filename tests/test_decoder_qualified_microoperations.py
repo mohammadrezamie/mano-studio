@@ -222,6 +222,9 @@ def test_decoder_qualified_register_and_io_fragments_require_sc_termination(sour
     "D7IT3: AC ← M[100]",
     "D7I'T3: M[100] ← AC",
     "R'T0: PC ← 100",
+    "R'T1: AC ← AC + M[100]",
+    "R'T0: AC ← AC + M[M[100]]",
+    "R'T0: AC ← AC + M[100], SC ← 0",
     "D7'IT3: PC ← M[100]",
     "IT3: AC ← AC + M[100]",
     "D7T3: AC ← M[100]",
@@ -238,6 +241,7 @@ def test_control_qualifiers_never_fall_back_to_literal_shorthand(source):
 @pytest.mark.parametrize(("source", "expected"), [
     ("T4: AC ← M[100]", "LDA 100"),
     ("T0: PC ← 100", "BUN 100"),
+    ("r' t0 : ac <- ac + m[00E]", "ADD 00E"),
     ("D7IT3: IEN ← 1, SC ← 0", "ION"),
     ("D7I'T3: AC ← 0, SC ← 0", "CLA"),
     ("D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0", "LDA X"),

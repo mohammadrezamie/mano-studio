@@ -1,3 +1,8 @@
+## Python RTL control-qualifier compatibility follow-up
+
+- Exact Windows and Ubuntu CI on `ba9a9a8d` exposed one existing compatibility case missed by the initial focused suite: a single direct-literal ADD annotated with legacy R-prime T0. Retain that explicit legacy form while keeping mismatched control groups, branches, indirect reads and multi-transfer shortcuts rejected.
+- The original translator test is unchanged. The translator and decoder suites passed 166 tests locally; broader RTL/CLI checks passed 585 with 2 skips. Fresh exact-head public regression is required.
+
 ## Python RTL control-qualifier checkpoint
 
 - Single-statement shorthand no longer discards decoder or control qualifiers to emit a different instruction. Plain timing-only shorthand and genuine qualified sequences remain supported.
