@@ -25,7 +25,7 @@ await rm(resolve(notices,"npm"),{recursive:true,force:true});
 try {
  const rustIndex=JSON.parse(await readFile(resolve(notices,"rust/index.json"),"utf8"));
  const cargoLock=await readFile(resolve(root,"src-tauri/Cargo.lock"));
- const lockHash=createHash("sha256").update(cargoLock.toString("utf8").replace(/\\r\\n/g,"\\n")).digest("hex");
+ const lockHash=createHash("sha256").update(cargoLock.toString("utf8").replace(/\r\n/g,"\n")).digest("hex");
  if(rustIndex.cargo_lock_sha256_lf!==lockHash)throw Error("Rust third-party notice bundle is stale; regenerate it from the current Cargo.lock");
 } catch(error) {
  if(error.code!=="ENOENT")throw error;
