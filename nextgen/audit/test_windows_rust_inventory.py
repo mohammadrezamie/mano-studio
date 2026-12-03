@@ -74,6 +74,38 @@ class InventoryTests(unittest.TestCase):
             generate(wrong, lock, TREE)
 
 
+    def test_missing_license_declaration_fails_closed(self):
+        metadata, lock = fixture()
+        package = next(p for p in metadata["packages"] if p["name"] == "bridge")
+        package["license"] = None
+        package["license_file"] = None
+        with self.assertRaisesRegex(ValueError, "no Cargo license or license_file declaration"):
+            generate(metadata, lock, TREE)
+
+    def test_declared_license_file_must_exist(self):
+        import tempfile
+        from pathlib import Path
+
+        metadata, lock = fixture()
+        package = next(p for p in metadata["packages"] if p["name"] == "bridge")
+        package["license"] = None
+        package["license_file"] = "LICENSE"
+        with tempfile.TemporaryDirectory() as directory:
+            package["manifest_path"] = str(Path(directory) / "Cargo.toml")
+            with self.assertRaisesRegex(ValueError, "declares a missing license file"):
+                generate(metadata, lock, TREE)
+            Path(directory, "LICENSE").write_text("license text", encoding="utf-8")
+            report = generate(metadata, lock, TREE)
+            bridge = next(p for p in report["packages"] if p["name"] == "bridge")
+            self.assertTrue(bridge["license_file_declared"])
+
+    def test_tauri_default_feature_is_required(self):
+        metadata, lock = fixture()
+        wrong = copy.deepcopy(metadata)
+        wrong["resolve"]["nodes"][1]["features"] = ["custom-protocol"]
+        with self.assertRaisesRegex(ValueError, "lacks Tauri features: default"):
+            generate(wrong, lock, TREE)
+
     def test_bad_tree_or_ambiguous_source_fails_closed(self):
         metadata, lock = fixture()
         with self.assertRaisesRegex(ValueError, "unrecognized Cargo tree"):
