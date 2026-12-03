@@ -309,10 +309,10 @@ fn runtime_guided_sequences_execute_on_the_basic_computer(){
   ("AC ← AC - 12",0xfff4,1,None,"MANO_SEQUENCE_WRAP16","preserve"),
   ("AC ← AC × 4",0,4,None,"MANO_SEQUENCE_SHIFT_E","carry"),
   ("AC ← AC * 0x8000",0,0x8000,None,"MANO_SEQUENCE_SHIFT_E","carry"),
-  ("AC ← AC + 12 USING M[F00]",12,1,Some(0x0f00),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
-  ("AC ← AC - 12 USING M[F00]",0xfff4,1,Some(0x0f00),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
-  ("AC ← AC * 3 USING M[F00]",0,3,Some(0x0f00),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
-  ("AC ← AC * 7 USING M[F00]",0,7,Some(0x0f00),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+  ("AC ← AC + 12 USING M[F00]",12,1,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+  ("AC ← AC - 12 USING M[F00]",0xfff4,1,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+  ("AC ← AC * 3 USING M[F00]",0,3,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
+  ("AC ← AC * 7 USING M[F00]",0,7,Some(0x0f00u16),"MANO_SEQUENCE_SCRATCH_WRAP16","unchecked"),
  ];
  let initial_values=[0u16,1,11,12,0x3fff,0x4000,0x7fff,0x8000,0xfff3,0xfff4,0xfffe,0xffff,0x5555,0xaaaa];
  for (source,delta,multiplier,scratch,guidance,effect) in cases{
