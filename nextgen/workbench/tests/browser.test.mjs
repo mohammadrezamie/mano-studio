@@ -10,6 +10,16 @@ test("React workbench: real interaction, separate lesson, persisted language and
   for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4173")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
   const page=await browser.newPage({viewport:{width:1366,height:900}});
+  async function assertEditorTabNavigation(){
+    const input=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+    await input.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-output","Tab should leave the RTL editor");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await input.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-editor-toggle","Shift+Tab should leave the RTL editor");
+  }
   const errors=[],remoteRequests=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith("http://127.0.0.1:4173/"))remoteRequests.push(r.url());});
   await page.goto("http://127.0.0.1:4173");
   await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
@@ -79,6 +89,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
   await page.screenshot({path:"visual-evidence/refined-rtl-fa.png"});
+  await assertEditorTabNavigation();
   await page.getByTestId("nav-cpu").click();
   await page.getByTestId("cpu-panel").waitFor();
   await page.screenshot({path:"visual-evidence/refined-cpu-fa.png"});
@@ -312,11 +323,21 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
   assert.equal(await page.getByTestId("rtl-mode").inputValue(),"auto");
   const codeInput=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+  await assertEditorTabNavigation();
   await codeInput.focus();
   await page.keyboard.press("Control+a");
   await page.keyboard.insertText("AC ← 0");
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
   await page.getByTestId("rtl-pad-toggle").click();
+  const drKey=page.locator('[data-symbol="DR"]');
+  await codeInput.focus();await page.keyboard.press("End");await page.keyboard.press("Shift+ArrowLeft");
+  await drKey.focus();await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←DR");
+  assert.equal(await drKey.evaluate(el=>document.activeElement===el),true,"Keyboard symbol insertion should retain pad focus");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←DRDR");
+  await codeInput.focus();await page.keyboard.press("Control+z");await page.keyboard.press("Control+z");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←0");
   await codeInput.focus();await page.keyboard.press("End");await page.keyboard.press("Shift+ArrowLeft");
   await page.locator('[data-symbol="DR"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←DR"));
@@ -332,6 +353,13 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(5,6);});
   await page.locator('[data-symbol="DR"]').click();
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← DR");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(5,7);});
+  const acKey=page.locator('[data-symbol="AC"]');
+  await acKey.focus();await page.keyboard.press("Enter");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC");
+  assert.equal(await acKey.evaluate(el=>document.activeElement===el),true,"Plain text insertion should retain keyboard focus");
+  await page.keyboard.press("Space");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← ACAC");
   await page.getByTestId("rtl-source").fill("AC ← 0");
   await page.getByTestId("rtl-pad-toggle").click();
   await page.getByTestId("rtl-editor-toggle").click();
