@@ -9,6 +9,11 @@ export type Values = Record<string,number|null>;
 type Invoke = <T>(cmd:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 export const native=typeof tauri?.core?.invoke==="function";
+export type ExportFormat="asm"|"guided"|"rtl"|"mano";
+export async function saveExportFile(content:string,fileName:string,format:ExportFormat):Promise<string|null>{
+ if(!native)return null;
+ return tauri!.core!.invoke!<string|null>("save_export_file",{content,fileName,format});
+}
 export const initial=():Circuit=>structuredClone(halfAdder()) as Circuit;
 export async function evaluate(doc:Circuit):Promise<Values>{
   if(native) return tauri!.core!.invoke!<Values>("simulate_circuit",{nodes:doc.nodes,wires:doc.wires});
