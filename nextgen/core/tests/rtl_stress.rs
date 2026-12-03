@@ -79,14 +79,14 @@ fn adversarial_address_and_partial_programs_384_cases(){
 
 #[test]
 fn source_lines_survive_bom_crlf_comments_and_sequential_groups(){
- let shorthand_source="\\u{FEFF}# header\\r\\n\\r\\n  AC ← M[020] ; AC ← AC + M[021]  // pair\\r\\n\\tAC ← 0\\r\\n";
+ let shorthand_source="\u{FEFF}# header\r\n\r\n  AC ← M[020] ; AC ← AC + M[021]  // pair\r\n\tAC ← 0\r\n";
  let shorthand=translate_shorthand(shorthand_source).unwrap().into_iter()
   .map(|instruction|(instruction.line,instruction.assembly())).collect::<Vec<_>>();
  assert_eq!(shorthand,vec![
   (3,"LDA 020".to_owned()),(3,"ADD 021".to_owned()),(4,"CLA".to_owned())
  ]);
 
- let untimed_source="\\u{FEFF}# header\\r\\n\\r\\n  AC ← M[020] ; AC ← AC + M[021]  // pair\\r\\nDR ← M[AR]\\r\\nAC ← DR, SC ← 0\\r\\n";
+ let untimed_source="\u{FEFF}# header\r\n\r\n  AC ← M[020] ; AC ← AC + M[021]  // pair\r\nDR ← M[AR]\r\nAC ← DR, SC ← 0\r\n";
  let untimed=translate_untimed(untimed_source).unwrap().into_iter()
   .map(|line|(line.line,line.assembly)).collect::<Vec<_>>();
  assert_eq!(untimed,vec![
@@ -94,19 +94,19 @@ fn source_lines_survive_bom_crlf_comments_and_sequential_groups(){
  ]);
 
  let timed_source=concat!(
-  "\\u{FEFF}# header\\r\\n",
-  "\\r\\n",
-  "T0: AR ← PC\\r\\n",
-  "T1: IR ← M[AR], PC ← PC + 1\\r\\n",
-  "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\\r\\n",
-  "D2T4: DR ← M[AR]\\r\\n",
-  "D2T5: AC ← DR, SC ← 0\\r\\n",
-  "# next instruction\\r\\n",
-  "T0: AR ← PC\\r\\n",
-  "T1: IR ← M[AR], PC ← PC + 1\\r\\n",
-  "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\\r\\n",
-  "D1T4: DR ← M[AR]\\r\\n",
-  "D1T5: AC ← AC + DR, E ← Cout, SC ← 0\\r\\n"
+  "\u{FEFF}# header\r\n",
+  "\r\n",
+  "T0: AR ← PC\r\n",
+  "T1: IR ← M[AR], PC ← PC + 1\r\n",
+  "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\r\n",
+  "D2T4: DR ← M[AR]\r\n",
+  "D2T5: AC ← DR, SC ← 0\r\n",
+  "# next instruction\r\n",
+  "T0: AR ← PC\r\n",
+  "T1: IR ← M[AR], PC ← PC + 1\r\n",
+  "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\r\n",
+  "D1T4: DR ← M[AR]\r\n",
+  "D1T5: AC ← AC + DR, E ← Cout, SC ← 0\r\n"
  );
  let timed=translate_timed(timed_source).unwrap().into_iter()
   .map(|instruction|(instruction.line,instruction.assembly())).collect::<Vec<_>>();
@@ -115,17 +115,17 @@ fn source_lines_survive_bom_crlf_comments_and_sequential_groups(){
 
 #[test]
 fn diagnostics_keep_physical_lines_and_unicode_columns(){
- let address_source="\\u{FEFF}# header\\r\\n\\r\\n\\tAC ← M[1000] // bad address\\r\\n";
+ let address_source="\u{FEFF}# header\r\n\r\n\tAC ← M[1000] // bad address\r\n";
  let address=translate_auto(address_source).unwrap_err();
  assert_eq!((address.line,address.column,address.code),(3,9,"ADDRESS_RANGE"));
 
  let timed_source=concat!(
-  "\\u{FEFF}# header\\r\\n",
-  "T0: AR ← PC\\r\\n",
-  "T1: IR ← M[AR], PC ← PC + 1\\r\\n",
-  "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\\r\\n",
-  "\\tD₂T₄: DR ← M[AR]\\r\\n",
-  "\\tD₂T₅: AC ← DR, ? SC ← 0\\r\\n"
+  "\u{FEFF}# header\r\n",
+  "T0: AR ← PC\r\n",
+  "T1: IR ← M[AR], PC ← PC + 1\r\n",
+  "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\r\n",
+  "\tD₂T₄: DR ← M[AR]\r\n",
+  "\tD₂T₅: AC ← DR, ? SC ← 0\r\n"
  );
  let error=translate_auto(timed_source).unwrap_err();
  let bad_line=timed_source.lines().nth(5).unwrap();
