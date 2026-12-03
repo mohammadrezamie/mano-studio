@@ -85,3 +85,17 @@ The previous rounded blue glass panels and low-density layout were explicitly re
 ## Owner-directed RTL usability and learning slice
 
 The RTL workspace adds a categorized selection-aware symbol keyboard for Monaco and plain text, UTF-8 RTL/TXT import with deliberate replacement confirmation, source-name based ASM download, and a separate explicitly annotated guided ASM export (raw guided export remains disabled). Imported invalid/oversize text never overwrites the draft. Standard listings may still contain unresolved X operands; resolve before assembling. The installed smoke inspects generated Blob bytes; physical native disk saving and file-picker acceptance are not yet proven. Learn adds five original foundation challenges with wrong-answer retry, explanations, next-step gating and local progress persistence. About credits all four student contributors and the instructor; English transliterations of three names are provisional pending owner confirmation. Existing license notices are retained. The first-launch branded splash precedes the existing persisted language-first guide. Brighter controlled accents preserve technical readability. Browser/native acceptance of this slice is pending. See docs/GEN2_PRODUCT_PLAN.md for chapter coverage, evidence and next milestones.
+
+### Qt Beta circuit import
+
+Open circuit project can read the Qt Beta `mano-studio` v1 circuit envelope and the unwrapped `.mano-logic.json` circuit design. Both use a `mano-logic` v2 payload and require components and layout representable in Gen 2. One-input NOT and two-input AND, OR, XOR, NAND, NOR and XNOR are supported. Signal names, output aliases, ordered pins and explicit positions are preserved. Missing positions receive an available grid position, and inputs start at zero because Qt's circuit file does not store input state.
+
+Other Qt document kinds, multi-input gates, output names that collide with signal names, and layouts outside the Gen 2 canvas are not converted. Keep those originals and open them in the Qt application. Invalid or unsupported imports leave the active circuit intact. Saving in Gen 2 creates a Gen 2 document; it does not rewrite the Qt source file.
+
+The browser fixture `tests/fixtures/qt-beta-full-adder.mano` was produced by `native_circuit.save_circuit` from Qt Beta commit `937d44afbab605fe81b94d8c8304cfe47dc6a6a1`, using its `full-adder-halves.mano-logic.json` sample with explicit input and output positions.
+
+The unwrapped browser fixture is the unmodified Qt Beta `full-adder-halves.mano-logic.json` sample from the same commit.
+
+The RTL and Assembly file pickers also accept matching Qt Beta v1 source projects (.mano) up to one MiB. Import loads only the source text, normalizes line endings like plain-text import, and asks for confirmation before replacing a different non-empty draft. The original file is never changed. Version, document kind, payload type and duplicate keys are checked; open the appropriate editor for each source kind. The two source fixtures were written by Qt Beta's `mano_file.save` at the same commit as the circuit fixture.
+
+In both translator directions, opening a file keeps the current source and completed translation until different source is accepted. Canceling replacement, rejecting an invalid or mismatched project, or reopening identical source retains the existing output.
