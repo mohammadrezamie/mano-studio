@@ -124,6 +124,12 @@ class InventoryTests(unittest.TestCase):
                 records,
                 [
                     {
+                        "path": "COPYRIGHT",
+                        "origin": "crate",
+                        "size_bytes": len(copyright_text),
+                        "sha256": hashlib.sha256(copyright_text).hexdigest(),
+                    },
+                    {
                         "path": "LICENSE-MIT",
                         "origin": "crate",
                         "size_bytes": len(license_text),
@@ -134,12 +140,6 @@ class InventoryTests(unittest.TestCase):
                         "origin": "crate",
                         "size_bytes": len(notice_text),
                         "sha256": hashlib.sha256(notice_text).hexdigest(),
-                    },
-                    {
-                        "path": "COPYRIGHT",
-                        "origin": "crate",
-                        "size_bytes": len(copyright_text),
-                        "sha256": hashlib.sha256(copyright_text).hexdigest(),
                     },
                 ],
             )
