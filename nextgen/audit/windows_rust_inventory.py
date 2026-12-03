@@ -5,12 +5,13 @@ Run with Python 3.11+ and Cargo from the release checkout:
 
 The package selection comes from Cargo tree for the desktop
 default features plus tauri/custom-protocol, not a linker map or an SBOM of
-the installer. Cargo metadata supplies license fields only, because its
+the installer. Cargo metadata supplies license declarations only, because its
 resolved graph can include host-only features. The selection excludes
-build/dev and proc-macro edges, and cannot prove
-which declarations require delivery, generate notices, validate licensing,
-or attest to any binary. Audit bundled WebView2, NSIS, npm, and installed
-files separately. Cargo may populate its local cache; lockfiles stay fixed.
+build/dev and proc-macro edges. Every selected package must declare an SPDX
+license expression or an existing license_file. This is not a license-text
+bundle, SBOM, redistribution clearance, legal approval, or attestation of any
+binary. Audit bundled WebView2, NSIS, npm, and installed files separately.
+Cargo may populate its local cache; lockfiles stay fixed.
 """
 
 import hashlib
@@ -75,13 +76,28 @@ def generate(metadata, lock_bytes, tree):
         checksum = entry.get("checksum")
         if source is not None and (source != REGISTRY or not checksum):
             raise ValueError(f"{name} {version} is not a checksummed crates.io package")
-        if name == "tauri" and "custom-protocol" not in metadata_features[package["id"]]:
-            raise ValueError("the resolved desktop graph lacks tauri/custom-protocol")
+        license_expression = package.get("license")
+        license_file = package.get("license_file")
+        if not (isinstance(license_expression, str) and license_expression.strip()) and not license_file:
+            raise ValueError(f"{name} {version} has no Cargo license or license_file declaration")
+        if license_file:
+            manifest_path = Path(package["manifest_path"])
+            declared_license = Path(license_file)
+            license_path = declared_license if declared_license.is_absolute() else manifest_path.parent / declared_license
+            if not license_path.is_file():
+                raise ValueError(f"{name} {version} declares a missing license file: {license_path}")
+        if name == "tauri":
+            features = set(metadata_features[package["id"]])
+            missing = {"default", "custom-protocol"} - features
+            if missing:
+                raise ValueError(
+                    "the resolved desktop graph lacks Tauri features: " + ", ".join(sorted(missing))
+                )
         result.append({
             "name": name, "version": version,
             "source": source, "checksum": checksum,
-            "license_expression": package.get("license"),
-            "license_file_declared": bool(package.get("license_file")),
+            "license_expression": license_expression,
+            "license_file_declared": bool(license_file),
         })
     if not any(p["name"] == "tauri" for p in result):
         raise ValueError("the desktop tree does not include Tauri")
