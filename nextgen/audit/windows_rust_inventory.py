@@ -31,7 +31,7 @@ REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 TREE_ENTRY = re.compile(r"^([A-Za-z0-9_-]+) v(\S+)(?: \(.*\))?(?: \(\*\))?$")
 
 
-LICENSE_FILE = re.compile(r"^(?:LICENSE|LICENCE|COPYING|NOTICE)(?:[._-].*)?$", re.IGNORECASE)
+LICENSE_FILE = re.compile(r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)(?:[._-].*)?$", re.IGNORECASE)
 LICENSE_OVERRIDES = {
     "mano-core@0.1.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
     "mano-studio-gen2@0.2.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
