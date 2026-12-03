@@ -61,7 +61,7 @@ def build_bundle(metadata, report, output):
     output.mkdir(parents=True)
     package_records = []
     notice_parts = [
-        b"MANO STUDIO GEN 2 — THIRD-PARTY RUST LICENSE NOTICES\n",
+        b"MANO STUDIO GEN 2 - THIRD-PARTY RUST LICENSE NOTICES\n",
         b"Generated from the locked Windows x64 normal-library dependency graph.\n",
         b"Preserve each included copyright notice and license text.\n\n",
     ]
