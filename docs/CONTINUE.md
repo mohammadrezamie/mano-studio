@@ -58,6 +58,7 @@
 - Issue #278 remains policy-only: the update eligibility code is not yet a signed updater, download manager or in-app installer. Stable and Beta feeds must remain distinct, with signed manifests, target/hash/signature checks, downgrade/channel-switch confirmation and rollback.
 - Stable and Beta are product channels independent of architecture. Do not publish unqualified binaries. Current CI artifacts are temporary engineering previews, not public releases.
 - Keep the 13-chapter academy genuinely interactive and engine-backed. The cross-chapter Scenario Composer remains tracked in #272; do not claim all-chapter simulator coverage until each model, lesson, oracle and limitation is verified.
+- Foundation practice preserves keyboard focus after checking, retrying, advancing and restarting. If saving progress fails, practice progress and reset state remain available across workspace changes in the open window. The localized warning explains that they were not saved; it clears after the next successful save. A standalone workbench browser test exercises both languages with a simulated storage quota failure; this does not add course coverage or verify a native screen reader.
 
 ### Next actions
 
@@ -180,6 +181,11 @@ The root `rtl_translator.py` remains the single self-contained Python deliverabl
 
 See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, evidence, RTL UX, curriculum, localization, credits and release gates. The previous Python retention mandate is superseded. Current development branch implements RTL symbol pad/file confirmation/annotated guided export, first learning practice, About and startup changes; exact fresh CI pending. Earlier checkpoints below are historical.
 
+## Gen 2 RTL editor keyboard navigation
+
+The Gen 2 RTL editor lets Tab and Shift+Tab reach neighboring workbench controls in English and Persian. Monaco's separate indentation commands and the plain-text fallback remain available. Keyboard activation of the symbol pad retains focus in both editors while advancing the insertion caret. Pointer replacement and Monaco undo are unchanged. Native WebView keyboard and assistive-technology acceptance remain separate.
+
+
 # Start here — continuation checkpoint
 
 ## Current product direction — professional public project and Gen 2
@@ -208,6 +214,10 @@ Each verified regression includes the 359 targeted RTL cases. Stable and Beta ca
 
 Beta #165 remains open: initial green build had a wrong virtualenv PATH, corrected at `b3dfa35f5e65d882a18b61e16b9d9de420190f5a`. [Fresh verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/46407506596) must establish the actual build interpreter and installed runtime inventory. Do not treat earlier green results as that evidence. Runtime/Qt issue #149, signing and physical Windows acceptance remain open; no public promotion.
 
+
+## Gen 2 CPU memory inspector validation
+
+The Basic Computer memory inspector rejects out-of-range text instead of silently truncating it to a different address. Valid 12-bit hexadecimal addresses, including an optional `0x` prefix, still show the recorded memory. Browser coverage exercises the input in English and Persian using a mocked trace; native CPU execution and package readiness are unchanged. A verified trace-to-source mapping now selects the exact Assembly line without changing the trace clock or source. Unmapped frames have no source action. Line-specific Assembly diagnostics also jump to source, localize with the current interface language, and do not invent a location for document-wide failures.
 
 ## 30 November 2026 — CLI export guard and runtime evidence
 

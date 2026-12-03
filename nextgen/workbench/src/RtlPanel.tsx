@@ -26,18 +26,18 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [pendingExample,setPendingExample]=useState<Pick<RtlExample,"source"|"mode">|null>(null);
  const [fileName,setFileName]=useState(""),[pendingFile,setPendingFile]=useState<{name:string;text:string}|null>(null);
- const insertRef=useRef<((text:string)=>void)|null>(null);
+ const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function invalidate(){setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
  function edit(text:string){invalidate();setSource(text);}
- function insertSymbol(text:string){
+ function insertSymbol(text:string,focusEditor:boolean){
   if(reading||pendingFile||pendingExample||pendingReverse!==null)return;
-  if(!plain){insertRef.current?.(text);return;}
+  if(!plain){insertRef.current?.(text,focusEditor);return;}
   const el=editor.current;if(!el)return;
   const start=el.selectionStart,end=el.selectionEnd;
   // Commit before restoring the caret; a delayed animation frame can overwrite a newer selection.
   flushSync(()=>edit(source.slice(0,start)+text+source.slice(end)));
-  if(editor.current===el){el.focus();el.setSelectionRange(start+text.length,start+text.length);}
+  if(editor.current===el){if(focusEditor)el.focus();el.setSelectionRange(start+text.length,start+text.length);}
  }
  function changeMode(value:Mode){invalidate();setMode(value);}
  function loadExample(example:Pick<RtlExample,"source"|"mode">){if(reading||busy)return;if(source.trim()&&source!==example.source){setPendingReverse(null);setPendingFile(null);setPendingExample(example);return;}applyExample(example);}
