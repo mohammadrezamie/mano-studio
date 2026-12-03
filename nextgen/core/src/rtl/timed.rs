@@ -23,7 +23,7 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     let timing_column=raw.char_indices().filter(|(_,c)|c.eq_ignore_ascii_case(&'T')).last()
         .map(|(index,_)|raw[..index].chars().count()+1).unwrap_or(label_column);
     let s:String=raw.chars().filter(|c|!c.is_whitespace()).map(|c|match c {
-        '′'|'’'=>'\\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
+        '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
         _=>c.to_ascii_uppercase(),
     }).collect();
     let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
