@@ -562,14 +562,17 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   const page=await browser.newPage();
   await page.addInitScript(()=>{
    const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
-   window.__TAURI__={core:{invoke:async command=>{
-    if(command==="trace_cpu")return {
+   window.__TAURI__={core:{invoke:async (command,args)=>{
+    if(command==="trace_cpu"){
+     if(args.source.includes("UNKNOWN"))throw {line:2,code:"ASM_OPCODE",message:"Unknown named Basic Computer instruction"};
+     if(args.source.startsWith(";"))throw {line:1,code:"ASM_EMPTY",message:"No words provided"};
+     return {
      image:[[0x100,0x7001],[0x302,0xCAFE],[0xFFF,0x1234]],initial,stop:"LIMIT",
      frames:[
       {timing:0,registers:{...initial,ar:0x100,sc:1},memory_read:null,memory_write:null,rtl:"AR ← PC",source_line:null},
       {timing:1,registers:{...initial,ar:0x100,ir:0x7001,pc:0x101,sc:2},memory_read:[0x100,0x7001],memory_write:null,rtl:"IR ← M[AR], PC ← PC + 1",source_line:2}
      ]
-    };
+    };}
     return {};
    }}};
   });
@@ -638,6 +641,34 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   }
   await source.fill("ORG 100\nCLA\nEND");
   assert.equal(await sourceLink.count(),0,"Editing source invalidates the displayed trace");
+  const invalidProgram="ORG 100\n  UNKNOWN ; invalid\nEND";
+  await source.fill(invalidProgram);
+  await page.getByTestId("cpu-run").click();
+  const error=page.getByTestId("cpu-error");
+  await error.waitFor();
+  assert.match(await error.textContent(),/Line 2.*ASM_OPCODE.*Unknown named/);
+  const errorLink=page.getByTestId("cpu-jump-error");
+  assert.equal(await errorLink.count(),1,"A line-specific assembler fault should offer a source action");
+  await errorLink.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+  assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"  UNKNOWN ; invalid");
+  assert.equal(await source.inputValue(),invalidProgram);
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await error.textContent(),/خط 2.*ASM_OPCODE.*دستور اسمبلی/);
+  assert.doesNotMatch(await error.textContent(),/Unknown named/);
+  assert.match(await errorLink.textContent(),/رفتن به خط 2/);
+  await source.fill("; comment only");
+  assert.equal(await error.count(),0);
+  await page.getByTestId("cpu-run").click();
+  await error.waitFor();
+  assert.match(await error.textContent(),/ASM_EMPTY/);
+  assert.doesNotMatch(await error.textContent(),/خط 1/);
+  assert.equal(await errorLink.count(),0,"A document-level fault must not claim line 1");
+
 
  }finally{await browser?.close();server.kill();}
 });

@@ -190,6 +190,19 @@ async function ready(){
    document.querySelector('[data-testid="cpu-jump-source"]').click();
    await wait(()=>document.activeElement===cpuSource&&cpuSource.value.slice(cpuSource.selectionStart,cpuSource.selectionEnd)==="LDA A");
    if(!document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("2 / 21"))throw Error("Source jump altered the selected CPU clock");
+   const originalCpuSource=cpuSource.value;
+   const setCpuSource=value=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(cpuSource,value);cpuSource.dispatchEvent(new Event("input",{bubbles:true}));};
+   setCpuSource("ORG 100\n  LDA MISSING\nEND");
+   document.querySelector('[data-testid="cpu-run"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("Line 2 · ASM_UNDEFINED_LABEL"));
+   document.querySelector('[data-testid="cpu-jump-error"]').click();
+   await wait(()=>document.activeElement===cpuSource&&cpuSource.value.slice(cpuSource.selectionStart,cpuSource.selectionEnd)==="  LDA MISSING");
+   setCpuSource("ORG 100\nEND");
+   document.querySelector('[data-testid="cpu-run"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("ASM_EMPTY"));
+   if(document.querySelector('[data-testid="cpu-jump-error"]'))throw Error("Document-level CPU diagnostic points to a source line");
+   setCpuSource(originalCpuSource);
+
 
    stage=14;
    document.querySelector('[aria-label="Circuit lab"]')?.click();
