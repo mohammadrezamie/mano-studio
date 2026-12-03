@@ -1,0 +1,75 @@
+import copy
+import unittest
+
+from windows_rust_inventory import REGISTRY, generate
+
+
+def fixture():
+    names = {
+        "mano-studio-gen2": ("bin", None),
+        "tauri": ("lib", REGISTRY),
+        "bridge": ("lib", REGISTRY),
+        "derive": ("proc-macro", REGISTRY),
+        "builder": ("lib", REGISTRY),
+        "tester": ("lib", REGISTRY),
+        "linux": ("lib", REGISTRY),
+        "hidden-behind-macro": ("lib", REGISTRY),
+    }
+
+    def edge(name, kind=None):
+        return {"pkg": name, "dep_kinds": [{"kind": kind, "target": None}]}
+
+    edges = {
+        "mano-studio-gen2": [edge("tauri"), edge("builder", "build"), edge("tester", "dev")],
+        "tauri": [edge("bridge"), edge("derive"), edge("bridge", "dev")],
+        "bridge": [edge("tauri")],
+        "derive": [edge("hidden-behind-macro")],
+    }
+    lock = ["version = 4"]
+    packages, nodes = [], []
+    for name, (kind, source) in names.items():
+        lock += ["[[package]]", f'name = "{name}"', 'version = "1.2.3"']
+        if source:
+            lock += [f'source = "{source}"', 'checksum = "' + "a" * 64 + '"']
+        packages.append({
+            "id": name, "name": name, "version": "1.2.3", "source": source,
+            "license": "MIT", "license_file": None, "targets": [{"kind": [kind]}],
+        })
+        nodes.append({
+            "id": name, "deps": edges.get(name, []),
+            "features": ["custom-protocol", "default"] if name == "tauri" else [],
+        })
+    return {
+        "packages": packages, "resolve": {"root": "mano-studio-gen2", "nodes": nodes},
+    }, "\n".join(lock).encode()
+
+
+class InventoryTests(unittest.TestCase):
+    def test_only_reachable_normal_libraries_and_desktop_root(self):
+        metadata, lock = fixture()
+        report = generate(metadata, lock)
+        self.assertEqual(report["target"], "x86_64-pc-windows-msvc")
+        self.assertEqual(
+            [p["name"] for p in report["packages"]],
+            ["bridge", "mano-studio-gen2", "tauri"],
+        )
+        self.assertEqual(report["packages"][0]["checksum"], "a" * 64)
+        self.assertEqual(report["packages"][0]["license_expression"], "MIT")
+        self.assertEqual(len(report["cargo_lock_sha256_lf"]), 64)
+        self.assertEqual(report, generate(metadata, lock.replace(b"\n", b"\r\n")))
+
+    def test_missing_locked_package_fails(self):
+        metadata, lock = fixture()
+        with self.assertRaisesRegex(ValueError, "does not match Cargo.lock"):
+            generate(metadata, lock.replace(b'name = "bridge"', b'name = "different"'))
+
+    def test_wrong_feature_profile_fails(self):
+        metadata, lock = fixture()
+        wrong = copy.deepcopy(metadata)
+        wrong["resolve"]["nodes"][1]["features"] = ["default"]
+        with self.assertRaisesRegex(ValueError, "lacks tauri/custom-protocol"):
+            generate(wrong, lock)
+
+
+if __name__ == "__main__":
+    unittest.main()
