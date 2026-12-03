@@ -5,3 +5,18 @@ Compare pinned Gen 1 Stable `c965a65ad6b864801385a5bc31f24a0721e4e25f`, Beta `93
 This is an initial migration gate, not proof of complete coverage: extend with every existing Python RTL regression, richer aliases, control qualifiers, long mixed input, diagnostics and source mapping assertions, randomized semantic tests, and guided-only effects verified by independent CPU execution. Do not treat guided extensions as strict named instructions. Owner override #246/#248: no Python/Qt, standalone academic converter or independent Gen1 preservation requirement. Baselines are diagnostic only. Production architecture is quality-first; use independent semantic tests, verified native UX, offline behavior, safe user-data migration, security/license acceptance and rollback before promotion. No public promotion based only on this workflow. The new adapter is test tooling, not a desktop runtime feature.
 
 Sequential semicolons are accepted only in untimed/compact groups; commas remain simultaneous. Empty semicolon groups and semicolons inside timed steps reject; comments are stripped before splitting, physical line and Unicode column mapping preserved. Commuted ADD/AND support covers numeric direct/indirect and exact AC/DR timed/untimed patterns; no broader algebraic guessing, no omission of explicit carry in timed ADD.
+
+
+## Current develop-head verification - 3 December 2026
+
+This verification is intentionally triggered against the current `develop/nextgen-v2` source snapshot `52e9ae47e47bfc719572d8b94acd84c66921583a`, after PR #302. The PR that adds this section changes audit documentation only; it does not change `nextgen/core`, the parser, the compiler or the expected corpus.
+
+The old PR #247 parity result is historical evidence from its stale source branch. Do not copy its `gate_pass=true` result to current develop. The current-head workflow must independently report:
+
+- 73,953 independently expected cases.
+- Per-engine category counts for pinned Gen 1 Stable, pinned Gen 1 Beta and current Gen 2 Rust.
+- Zero regressions, zero unsafe results and zero false accepts.
+- No missing valid-case outputs in the strict Rust result.
+- Raw discrepancy evidence and provenance artifact.
+
+The run is the current-head parity gate, not proof of complete language coverage. It does not replace Windows/Ubuntu Rust regression, source-map and diagnostic assertions, timed/control-qualifier stress, randomized semantic mutation, or independent execution checks for guided-only lowering. Do not use this audit alone to qualify a Stable/Beta release.
