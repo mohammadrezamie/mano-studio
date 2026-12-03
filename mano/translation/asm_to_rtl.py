@@ -34,13 +34,15 @@ def reverse_translate(text):
     lines=[]
     source_lines=[]
     errors=[]
-    for n,raw in enumerate(text.splitlines(),1):
+    for n,raw in enumerate(text.removeprefix("\ufeff").splitlines(),1):
         statement=re.split(r"[;#/]",raw,maxsplit=1)[0].strip()
         if not statement:
             continue
-        tokens=statement.upper().split()
-        mnemonic,args=tokens[0],tokens[1:]
         try:
+            tokens = statement.split()
+            if any(not token.isascii() for token in tokens):
+                raise ValueError("Assembly mnemonics and operands must use ASCII characters.")
+            mnemonic, *args = (token.upper() for token in tokens)
             if mnemonic not in TEMPLATES:
                 raise ValueError("Only named instructions are supported; labels and directives cannot be reconstructed.")
             memory="{a}" in TEMPLATES[mnemonic]

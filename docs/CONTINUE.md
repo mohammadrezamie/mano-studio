@@ -1,3 +1,8 @@
+## Python Assembly-to-RTL input checkpoint
+
+- The Python reverse translator accepts one initial BOM in pasted or imported Assembly. ASCII mnemonics remain case-insensitive; Unicode look-alike letters in code are rejected before uppercase conversion, and Unicode comments still work.
+- Local Linux Python 3.12: 466 passed, 2 skipped across the reverse, classroom, decoder-qualified and RTL audit suites. The original exact public Windows and Ubuntu regression passed before integration with later standalone engine changes. This does not change the Rust converter, standalone forward translator or packaging.
+
 ## Standalone RTL-to-Assembly CLI export checkpoint
 
 - Successful exports now stage and sync the Assembly text before replacing the destination. A storage failure during staging or replacement does not truncate a previous export or publish a partial new file.

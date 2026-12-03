@@ -114,7 +114,7 @@ The engine recognizes complete, documented Basic Computer instruction
 semantics. It is not a universal microcode-to-ISA compiler. Unsupported
 operations and incomplete sequences remain diagnostics; they are never
 silently ignored or replaced with guessed opcodes. The optional Assembly-to-RTL
-path is a separate component and does not broaden the forward RTL grammar.
+path is a separate component and does not broaden the forward RTL grammar. The Python reverse translator accepts one leading UTF-8 BOM and Unicode comments. Mnemonics and operands use ASCII; Unicode look-alike letters are rejected rather than uppercased into valid instructions.
 
 
 ## Canonical Assembly operand convention

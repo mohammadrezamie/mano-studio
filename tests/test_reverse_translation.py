@@ -28,3 +28,27 @@ def test_reverse_translation_accepts_canonical_and_legacy_indirect_syntax(assemb
     result=reverse_translate(assembly)
     assert result.ok
     assert translate(result.rtl).assembly=="LDA I 100"
+
+
+def test_reverse_translation_accepts_initial_bom_crlf_and_unicode_comments():
+    source = "\ufeff; توضیح\r\n\tlda i 2a  / آدرس غیرمستقیم\r\nhlt"
+    result = reverse_translate(source)
+    assert result.ok
+    assert result.source_lines == (2, 3)
+    assert translate(result.rtl).assembly == "LDA I 02A\nHLT"
+
+
+def test_reverse_translation_accepts_bom_before_first_instruction():
+    result = reverse_translate("\ufeffCLA")
+    assert result.ok
+    assert result.source_lines == (1,)
+    assert result.rtl == "AC ← 0\n"
+
+
+@pytest.mark.parametrize("line", ["ſta 12", "ﬆa 12", "LDA ١٢", "\ufeffINC"])
+def test_reverse_translation_rejects_non_ascii_code_without_partial_output(line):
+    result = reverse_translate(f"CLA\n{line}\nHLT")
+    assert not result.ok
+    assert result.rtl == ""
+    assert result.source_lines == ()
+    assert [error.line for error in result.errors] == [2]
