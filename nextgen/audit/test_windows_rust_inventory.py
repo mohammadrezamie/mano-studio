@@ -134,6 +134,26 @@ class InventoryTests(unittest.TestCase):
                 ],
             )
 
+    def test_pinned_upstream_license_overrides_cover_missing_crate_text(self):
+        packages = [
+            ("webview2-com", "0.39.1", "MIT", "upstream"),
+            ("webview2-com-sys", "0.39.1", "MIT", "upstream"),
+            ("alloc-stdlib", "0.3.0", "BSD-3-Clause", "upstream"),
+            ("mano-core", "0.1.0", "MIT", "repository"),
+            ("mano-studio-gen2", "0.2.0", "MIT", "repository"),
+        ]
+        for name, version, license_expression, origin in packages:
+            with self.subTest(package=name):
+                records = license_text_inventory({
+                    "name": name,
+                    "version": version,
+                    "license": license_expression,
+                })
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0]["origin"], origin)
+                self.assertEqual(len(records[0]["sha256"]), 64)
+                self.assertGreater(records[0]["size_bytes"], 100)
+
     def test_declared_license_file_must_stay_inside_package_root(self):
         import tempfile
         from pathlib import Path
