@@ -70,7 +70,7 @@ class InventoryTests(unittest.TestCase):
         metadata, lock = fixture()
         wrong = copy.deepcopy(metadata)
         wrong["resolve"]["nodes"][1]["features"] = ["default"]
-        with self.assertRaisesRegex(ValueError, "lacks tauri/custom-protocol"):
+        with self.assertRaisesRegex(ValueError, "lacks Tauri features: custom-protocol"):
             generate(wrong, lock, TREE)
 
 
