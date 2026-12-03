@@ -44,19 +44,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Rust core tests failed' }
 
           Copy-Item ../workbench/package-lock.json evidence/package-lock.json
-          node stage-assets.mjs
-          if ($LASTEXITCODE -ne 0) { throw 'Frontend staging failed' }
-
           python -m unittest discover -s ../audit -p 'test_*.py'
           if ($LASTEXITCODE -ne 0) { throw 'Windows Rust inventory and notice tests failed' }
 
           python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
           if ($LASTEXITCODE -ne 0) { throw 'Rust third-party license notice bundle failed' }
+          node stage-assets.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend staging or Rust notice lock verification failed' }
+
+          Copy-Item src-tauri/notices/npm-production-inventory.json evidence/npm-production-inventory.json
           Copy-Item src-tauri/notices/rust/index.json evidence/windows-rust-notice-index.json
           Copy-Item src-tauri/notices/rust/THIRD_PARTY_RUST_NOTICES.txt evidence/THIRD_PARTY_RUST_NOTICES.txt
           Copy-Item src-tauri/notices/rust/SOURCES.md evidence/rust-license-sources.md
-
-          Copy-Item src-tauri/notices/npm-production-inventory.json evidence/npm-production-inventory.json
           Copy-Item src-tauri/icons/brand-icon-evidence.json evidence/brand-icon-evidence.json
           Copy-Item src-tauri/icons/icon.ico evidence/brand.ico
           Copy-Item ../workbench/src/brand.svg evidence/brand.svg
