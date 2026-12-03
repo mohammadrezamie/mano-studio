@@ -1,3 +1,11 @@
+## Standalone RTL-to-Assembly CLI export checkpoint
+
+- Successful exports now stage and sync the Assembly text before replacing the destination. A storage failure during staging or replacement does not truncate a previous export or publish a partial new file.
+- Linux local verification: 438 passed, 2 skipped across the isolated CLI, literal classroom acceptance, RTL engine audit and decoder-qualified microoperation suites. The real CLI covered Unicode paths and exact bytes; injected storage errors covered existing and absent destinations.
+- The original exact public Windows and Ubuntu regression passed before integration with the later RTL validation work. This does not change Gen 2 native Save As or updater readiness, and it does not publish an installer.
+
+---
+
 ## Python RTL control-qualifier compatibility follow-up
 
 - Exact Windows and Ubuntu CI on `ba9a9a8d` exposed one existing compatibility case missed by the initial focused suite: a single direct-literal ADD annotated with legacy R-prime T0. Retain that explicit legacy form while keeping mismatched control groups, branches, indirect reads and multi-transfer shortcuts rejected.
