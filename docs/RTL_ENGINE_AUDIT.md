@@ -197,7 +197,7 @@ All listed test runs completed with zero failed tests.
 
 - The standalone `rtl_translator.py` remains the only RTL-to-Assembly engine and uses only Python's standard library.
 - Persian comments were added to the engine's classes and functions.
-- `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` provides a Persian explanation of the pipeline, control qualifiers and textbook semantic rules.
+- `docs/RTL_TRANSLATOR_CLASSROOM_FA.md` explains the pipeline, control qualifiers, and textbook semantic rules.
 - `examples/textbook_decoder_qualified.rtl` and `.asm` are reproducible fixtures covering all 25 instruction families, direct/indirect memory paths and the register/I/O groups.
 - CI runs focused RTL tests before the complete repository suite on Main and Stable.
 
