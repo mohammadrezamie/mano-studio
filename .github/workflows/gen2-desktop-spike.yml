@@ -63,6 +63,47 @@ jobs:
           if ($inventory.packages.Count -lt 1) { throw 'Empty Rust dependency inventory' }
           $missing = @($inventory.packages | Where-Object { !$_.license_expression -and !$_.license_file_declared })
           if ($missing.Count -gt 0) { throw ('Packages without license declarations: ' + (($missing | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
+          foreach ($package in $inventory.packages) {
+            foreach ($licenseFile in $package.license_text_files) {
+              if ($licenseFile.sha256 -notmatch '^[0-9a-f]{64}
+        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
+      - name: Verify resolved lock unchanged and compute package hash
+        shell: pwsh
+        run: |
+          if ((Get-FileHash ../workbench/package-lock.json).Hash -ne (Get-FileHash evidence/package-lock.json).Hash) { throw 'Frontend lock changed during build' }
+          if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
+          Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
+      - name: Install, launch actual local WebView and uninstall
+        shell: pwsh
+        run: ./smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-desktop-packaging-evidence
+          path: nextgen/desktop/evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-0.2.0-windows-x64-setup-experiment
+          path: nextgen/desktop/src-tauri/target/release/bundle/nsis/*setup.exe
+          if-no-files-found: error
+          retention-days: 3
+) { throw ('Invalid license text hash: ' + $package.name + '/' + $licenseFile.path) }
+            }
+          }
+          $withoutText = @($inventory.packages_missing_license_text)
+          $legacySyntax = @($inventory.packages_with_legacy_license_syntax)
+          @{
+            target = $inventory.target
+            feature_profile = $inventory.feature_profile
+            package_count = $inventory.packages.Count
+            packages_missing_license_text = $withoutText
+            packages_with_legacy_license_syntax = $legacySyntax
+          } | ConvertTo-Json -Depth 8 | Out-File evidence/windows-rust-license-review.json -Encoding utf8
+          Write-Host ("Rust packages: {0}; no root license text: {1}; legacy slash declarations requiring review: {2}" -f $inventory.packages.Count, $withoutText.Count, $legacySyntax.Count)
       - name: Build Windows NSIS preview
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
       - name: Verify resolved lock unchanged and compute package hash
