@@ -38,6 +38,7 @@
 - Issue #278 remains policy-only: the update eligibility code is not yet a signed updater, download manager or in-app installer. Stable and Beta feeds must remain distinct, with signed manifests, target/hash/signature checks, downgrade/channel-switch confirmation and rollback.
 - Stable and Beta are product channels independent of architecture. Do not publish unqualified binaries. Current CI artifacts are temporary engineering previews, not public releases.
 - Keep the 13-chapter academy genuinely interactive and engine-backed. The cross-chapter Scenario Composer remains tracked in #272; do not claim all-chapter simulator coverage until each model, lesson, oracle and limitation is verified.
+- Foundation practice preserves keyboard focus after checking, retrying, advancing and restarting. If saving progress fails, practice progress and reset state remain available across workspace changes in the open window. The localized warning explains that they were not saved; it clears after the next successful save. A standalone workbench browser test exercises both languages with a simulated storage quota failure; this does not add course coverage or verify a native screen reader.
 
 ### Next actions
 
