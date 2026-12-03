@@ -1,0 +1,80 @@
+name: Gen 2 Windows x64 portable preview
+on:
+  pull_request:
+    branches: [develop/nextgen-v2]
+    paths:
+      - nextgen/desktop/**
+      - nextgen/workbench/**
+      - nextgen/core/**
+      - nextgen/prototype/**
+      - nextgen/audit/**
+      - .github/workflows/gen2-portable-preview.yml
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: nextgen/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test portable packaging
+        run: python -m unittest -v test_portable_candidate
+      - name: Build the locked workbench
+        working-directory: nextgen/workbench
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'React build failed' }
+      - name: Stage notices and build the application without an installer
+        run: |
+          python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
+          if ($LASTEXITCODE -ne 0) { throw 'Notice staging failed' }
+          npx --yes @tauri-apps/cli@2.12.6 build --no-bundle -- --locked
+          if ($LASTEXITCODE -ne 0) { throw 'No-bundle build failed' }
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
+      - name: Package exact preview bytes and smoke test the extracted application
+        run: |
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source commit not available' }
+          $tree = git rev-parse 'HEAD^{tree}'
+          if ($LASTEXITCODE -ne 0) { throw 'Source tree not available' }
+          New-Item -ItemType Directory -Path portable-output | Out-Null
+          $zip = 'portable-output/ManoStudio-Gen2-Preview-Windows-x64.zip'
+          python portable_candidate.py --exe src-tauri/target/release/mano-studio-gen2.exe --notices src-tauri/notices --commit $commit --tree $tree --output $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Portable preview verification failed' }
+          # Use a fresh path with spaces. The runner must already provide system WebView2.
+          $root = Join-Path $env:RUNNER_TEMP 'Mano Gen2 Portable Extract'
+          if (Test-Path $root) { throw 'Unexpected existing extraction path' }
+          try {
+            Expand-Archive -LiteralPath $zip -DestinationPath $root
+            $process = Start-Process -FilePath (Join-Path $root 'mano-studio-gen2.exe') -WorkingDirectory $root -ArgumentList '--smoke-test' -PassThru
+            if (!$process.WaitForExit(90000)) {
+              Stop-Process -Id $process.Id -Force
+              throw 'Portable WebView smoke timed out'
+            }
+            if ($process.ExitCode -ne 0) { throw "Portable WebView smoke failed: $($process.ExitCode)" }
+          } finally {
+            if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+          }
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ManoStudio-Gen2-Preview-Windows-x64.zip" | Set-Content -Encoding ascii "$zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-windows-x64-portable-preview
+          path: nextgen/desktop/portable-output/
+          if-no-files-found: error
+          retention-days: 3
