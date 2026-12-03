@@ -518,7 +518,14 @@ mod tests {
     fn validate(raw: &serde_json::Value, version: &str, channel: &str) -> Result<ValidatedCandidate, UpdateFailure> {
         let url = raw["platforms"][TARGET]["url"].as_str().unwrap();
         let signature = raw["platforms"][TARGET]["signature"].as_str().unwrap();
-        validate_manifest(raw, "1.0.0", version, TARGET, url, signature, channel)
+        // A Beta installation must carry a Beta version. The updater intentionally
+        // rejects cross-channel updates until the explicit backup/rollback flow exists.
+        let installed_version = match channel {
+            "stable" => "1.0.0",
+            "beta" => "1.0.0-beta.1",
+            _ => "1.0.0",
+        };
+        validate_manifest(raw, installed_version, version, TARGET, url, signature, channel)
     }
 
     #[test]
@@ -528,6 +535,27 @@ mod tests {
         assert_eq!(stable.size_bytes, 1024);
         let beta = validate(&manifest("beta", "1.0.1-beta.1"), "1.0.1-beta.1", "beta").unwrap();
         assert_eq!(beta.version, "1.0.1-beta.1");
+    }
+
+    #[test]
+    fn rejects_cross_channel_update_without_explicit_backup_flow() {
+        let beta = manifest("beta", "1.0.1-beta.1");
+        let beta_url = beta["platforms"][TARGET]["url"].as_str().unwrap();
+        let beta_signature = beta["platforms"][TARGET]["signature"].as_str().unwrap();
+        assert_eq!(
+            validate_manifest(&beta, "1.0.0", "1.0.1-beta.1", TARGET, beta_url, beta_signature, "beta")
+                .unwrap_err().code,
+            "UPDATE_POLICY"
+        );
+
+        let stable = manifest("stable", "1.0.1");
+        let stable_url = stable["platforms"][TARGET]["url"].as_str().unwrap();
+        let stable_signature = stable["platforms"][TARGET]["signature"].as_str().unwrap();
+        assert_eq!(
+            validate_manifest(&stable, "1.0.0-beta.1", "1.0.1", TARGET, stable_url, stable_signature, "stable")
+                .unwrap_err().code,
+            "UPDATE_POLICY"
+        );
     }
 
     #[test]
