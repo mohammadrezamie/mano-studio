@@ -90,6 +90,10 @@ Both conversion directions now request confirmation before replacing a nonempty 
 
 #251 previous head `d64158cb704e1bfb07665d079ea0bb8d1433fe69`: Windows installed smoke 46675648691, Rust 46675648687, general 46675648716 and parity 46675648605 succeeded; browser 46675648874 failed a symbol insertion caret race. Current changes restore the caret synchronously, test Monaco replacement and undo, and implement unsigned power-of-two division/remainder with explicit effect notes and independent exhaustive checks. Fresh exact CI required. Next: resolve remaining tests, verify physical native file operations, advance locale separation and lesson coverage; no public replacement yet. See [current product plan](GEN2_PRODUCT_PLAN.md).
 
+## Gen 2 RTL example search
+
+The RTL example library finds the same teaching text when queried with ordinary keyboard assignment arrows, ASCII prime, punctuation spacing, Persian or Arabic-Indic digits, and common Persian keyboard spelling variants. Search does not rewrite the example to be loaded or change the translator grammar.
+
 ## Latest owner-directed checkpoint — 1 December 2026
 
 See [current product plan](GEN2_PRODUCT_PLAN.md) for the authoritative scope, evidence, RTL UX, curriculum, localization, credits and release gates. The previous Python retention mandate is superseded. Current development branch implements RTL symbol pad/file confirmation/annotated guided export, first learning practice, About and startup changes; exact fresh CI pending. Earlier checkpoints below are historical.
