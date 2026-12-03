@@ -44,7 +44,11 @@ jobs:
           if ($report.packages.Count -lt 1) { throw 'Empty Rust dependency inventory' }
           $missing = @($report.packages | Where-Object { !$_.license_expression -and !$_.license_file_declared })
           if ($missing.Count -gt 0) { throw ('Packages without license declarations: ' + (($missing | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
+          $withoutText = @($report.packages_missing_license_text)
+          $legacySyntax = @($report.packages_with_legacy_license_syntax)
           Write-Host ("Inventory contains {0} target-filtered package records." -f $report.packages.Count)
+          Write-Host ("Packages with no discovered root license/notice text: {0}" -f $withoutText.Count)
+          Write-Host ("Legacy slash-style license declarations requiring manual review: {0}" -f $legacySyntax.Count)
       - uses: actions/upload-artifact@v4
         with:
           name: windows-rust-license-inventory
