@@ -616,3 +616,32 @@ test("Update Center disables cancellation once signature verification begins",as
   await page.getByRole("button",{name:"Close Update Center"}).first().click();
  }finally{if(browser)await browser.close();server.kill();}
 });
+
+
+test("Update Center localizes release-feed rejection in Persian",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4172","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4172")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1100,height:800}});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","fa");
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={
+    core:{invoke:async(command)=>{
+     if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,automatic_checks_enabled:false};
+     if(command==="check_for_update")return {ok:false,code:"MANIFEST_IDENTITY",message:"Internal English diagnostic",current_version:"1.0.0",channel:"stable",available:false,update:null};
+     throw new Error("Unexpected native command: "+command);
+    }},
+    event:{listen:async()=>()=>{};}
+   };
+  });
+  await page.goto("http://127.0.0.1:4172");
+  await page.getByRole("button",{name:"به‌روزرسانی‌ها"}).click();
+  await page.getByRole("dialog",{name:"مرکز به‌روزرسانی"}).waitFor();
+  await page.getByRole("button",{name:"بررسی به‌روزرسانی"}).click();
+  await page.getByText("اطلاعات انتشار یا فایل نصب با سیاست اعتبارسنجی مطابقت ندارد.").waitFor();
+  assert.equal(await page.getByText("Internal English diagnostic").count(),0);
+ }finally{if(browser)await browser.close();server.kill();}
+});
