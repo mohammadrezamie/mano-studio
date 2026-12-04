@@ -61,7 +61,7 @@ function Click-Named($scope, [string]$name) {
 }
 function Open-SaveAs {
     Click-Named $main 'Export assembly'
-    $dialog = Wait-Probe { Find-NativeModal 'Save As' } 'real native Save As #32770 dialog in the app process'
+    $dialog = Wait-Probe { Find-NativeModal 'Save Mano assembly' } 'real native Save As #32770 dialog in the app process'
     Write-Host "Observed native Save As class=$($dialog.Current.ClassName) process=$($dialog.Current.ProcessId)."
     return $dialog
 }
@@ -129,14 +129,14 @@ try {
     $save = Open-SaveAs
     Set-NativeFileName $save $target
     Click-Named $save 'Save'
-    Wait-Closed 'Save As'
+    Wait-Closed 'Save Mano assembly'
     Wait-Probe { (Test-Path -LiteralPath $target -PathType Leaf) -and (DiskBytes $target) -ceq $expected } 'exact ASM bytes in Persian Unicode path' | Out-Null
     $report.save_unicode = $true
 
     $save = Open-SaveAs
     Set-NativeFileName $save $cancelled
     Click-Named $save 'Cancel'
-    Wait-Closed 'Save As'
+    Wait-Closed 'Save Mano assembly'
     if ((Test-Path -LiteralPath $cancelled) -or (DiskBytes $target) -cne $expected) { throw 'Cancel altered test files' }
     $report.cancel_no_file = $true
 
@@ -147,8 +147,8 @@ try {
     $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } 'native overwrite confirmation'
     Click-Named $confirm 'No'
     Wait-Closed 'Confirm Save As'
-    $stillOpen = Find-NativeModal 'Save As'
-    if ($null -ne $stillOpen) { Click-Named $stillOpen 'Cancel'; Wait-Closed 'Save As' }
+    $stillOpen = Find-NativeModal 'Save Mano assembly'
+    if ($null -ne $stillOpen) { Click-Named $stillOpen 'Cancel'; Wait-Closed 'Save Mano assembly' }
     if ((DiskBytes $target) -cne [Convert]::ToBase64String($sentinel)) { throw 'Decline did not preserve original file bytes' }
     $report.decline_preserves_original = $true
 
@@ -158,7 +158,7 @@ try {
     $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } 'second native overwrite confirmation'
     Click-Named $confirm 'Yes'
     Wait-Closed 'Confirm Save As'
-    Wait-Closed 'Save As'
+    Wait-Closed 'Save Mano assembly'
     Wait-Probe { (DiskBytes $target) -ceq $expected } 'exact ASM replacement bytes' | Out-Null
     $report.confirm_replaces_exactly = $true
 } catch {
