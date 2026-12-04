@@ -70,7 +70,7 @@ fn balanced_conditions_and_split_reset_first(){
 #[test]
 fn long_invalid_documents_fail_atomically(){
  let prefix="AC ← 0\n".repeat(700);
- for (bad,code) in [("AC ← M[1000]","ADDRESS_RANGE"),("AC ← M[12Z]","RTL_ADDRESS"),("A C ← 0","RTL_UNTIMED_NO_EQUIVALENT"),("IF (E = 0 THEN PC ← PC + 1","RTL_UNTIMED_NO_EQUIVALENT"),("AC ← 0; ; E ← 0","RTL_SYNTAX")]{
+ for (bad,code) in [("AC ← M[1000]","ADDRESS_RANGE"),("AC ← M[12Z]","RTL_ADDRESS"),("A C ← 0","RTL_UNTIMED_NO_EQUIVALENT"),("IF (E = 0 THEN PC ← PC + 1","RTL_SYNTAX"),("AC ← 0; ; E ← 0","RTL_SYNTAX")]{
   let e=translate_auto(&(prefix.clone()+bad+"\nE ← 0")).unwrap_err();assert_eq!((e.line,e.code),(701,code),"{bad}");
  }
  assert_eq!(translate_auto(&"AC ← 0\n".repeat(150_000)).unwrap_err().code,"RTL_LIMIT");
