@@ -147,3 +147,6 @@ The exact-head workflow passed NSIS packaging, committed-lock verification, actu
 The Rust filename sanitizer already preserves U+200C ZERO WIDTH NON-JOINER, but a full source-to-native review found that both React export panels sanitized the same character before IPC. The RTL-to-ASM and ASM-to-RTL suggested-name filters now explicitly allow U+200C. A new Playwright regression loads a Persian-named source file in each direction and asserts the exact suggested `fileName` sent to the native `save_export_file` IPC, including the half-space and the format-specific extension.
 
 This closes the previously missed frontend/native boundary. The native sanitizer remains authoritative and still rejects path separators and Windows-reserved names. The new browser regression is committed on the held #301 branch; exact-head CI must run before this refinement is considered validated. It does not replace the required interactive Windows Save-dialog checklist above.
+
+
+The end-to-end filename fixture also includes an ordinary space, matching the native sanitizer's accepted character set. Both the half-space (U+200C) and space are preserved through the React filename suggestion; path separators remain replaced.
