@@ -140,3 +140,10 @@ Use the Windows x64 preview from PR #301:
 - Setup EXE SHA-256: `2908B154C8DA56053EFA5E1AD686843CA82CD483B1753E0479C47365AC1773B5`.
 
 The exact-head workflow passed NSIS packaging, committed-lock verification, actual local WebView launch, native export probe and uninstall. The automated probe bypasses the interactive Save dialog by design. Record the OS build, installed app version, tested commit, installer hash, tester and date when completing the manual checklist above. This artifact is an engineering preview, not a public release.
+
+
+## Persian half-space preservation through the complete export UI — 2026-12-04
+
+The Rust filename sanitizer already preserves U+200C ZERO WIDTH NON-JOINER, but a full source-to-native review found that both React export panels sanitized the same character before IPC. The RTL-to-ASM and ASM-to-RTL suggested-name filters now explicitly allow U+200C. A new Playwright regression loads a Persian-named source file in each direction and asserts the exact suggested `fileName` sent to the native `save_export_file` IPC, including the half-space and the format-specific extension.
+
+This closes the previously missed frontend/native boundary. The native sanitizer remains authoritative and still rejects path separators and Windows-reserved names. The new browser regression is committed on the held #301 branch; exact-head CI must run before this refinement is considered validated. It does not replace the required interactive Windows Save-dialog checklist above.
