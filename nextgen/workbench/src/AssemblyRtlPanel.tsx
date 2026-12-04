@@ -2,12 +2,14 @@ import {useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native} from "./model";
 import {readSourceText} from "./project";
+import {useSessionDraft} from "./sessionDraft";
 import {reverseTranslate,diagnostic,localizeDiagnostic} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
  const fa=lang==="fa";
- const [source,setSource]=useState(sample),[mode,setMode]=useState<ReverseMode>("compact"),[result,setResult]=useState<ReverseTranslation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
+ const {mode,setMode,source,setSource}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed"]);
+ const [result,setResult]=useState<ReverseTranslation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
  function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);}
  function edit(text:string){invalidate();setSource(text);}

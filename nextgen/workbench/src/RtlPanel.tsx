@@ -6,6 +6,7 @@ class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
 import {readSourceText} from "./project";
+import {useSessionDraft} from "./sessionDraft";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
@@ -19,7 +20,8 @@ const labels={
  fa:{title:"تبدیل RTL به اسمبلی",desc:"دستورهای کامل مانو را با موتور بومی Rust تبدیل کنید.",auto:"تشخیص خودکار",guided:"تبدیل راهنما (غیراستاندارد)",guidanceScratch:"محاسبه به پیمانه ۶۵۵۳۶ است. خانه حافظه کمکی معرفی‌شده با مقدار اولیه AC بازنویسی می‌شود و E ممکن است تغییر کند. آدرس کمکی نباید با کد یا داده‌های موردنیاز تداخل داشته باشد.",guidanceWrap:"محاسبه به پیمانه ۶۵۵۳۶ انجام می‌شود؛ E بدون تغییر می‌ماند.",guidanceBitwise:"ماسک ثابت ۱۶ بیتی با دستورهای استاندارد CIR، CLE و CME اعمال می‌شود. مقدار E حفظ می‌شود و حافظه کمکی لازم نیست. این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidanceShift:"محاسبه به پیمانه ۶۵۵۳۶ انجام می‌شود؛ E آخرین بیت خارج‌شده در شیفت را نگه می‌دارد.",guidanceUnsigned:"مقدار AC عدد صحیح ۱۶ بیتی بدون علامت است و مقسوم‌علیه توان مثبت دو یا یک است. مرجع: دستورهای ثباتی CLE، CIL و CIR کامپیوتر پایه مانو؛ این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidancePreserveE:"مقدار E حفظ می‌شود.",guidanceUnsignedShift:"E آخرین بیت کم‌ارزش خارج‌شده را نگه می‌دارد.",guidanceStore:"مقصد باید حافظه داده قابل‌نوشتن باشد. مقدار قبلی AC از بین می‌رود.",guidanceClearsE:"هشدار: این توالی ثبات E را نیز صفر می‌کند و مقدار قبلی آن از بین می‌رود.",guidance:"این ریزعملیات یک دستور مستقل مانو نیست. توالی پیشنهادی با دستورهای استاندارد نتیجه داده‌ای موردنظر را ایجاد می‌کند؛ زمان‌بندی، PC، SC و رفتار وقفه معادل نیستند.",untimed:"ریزعملیات بدون زمان",short:"دستور فشرده",timed:"ریزعملیات زمان‌دار",sample:"بارگذاری مثال",input:"ورودی RTL",output:"خروجی اسمبلی",convert:"تبدیل",download:"خروجی اسمبلی",ready:"آماده",busy:"در حال تبدیل…",reading:"در حال خواندن فایل…",noNative:"تبدیل در برنامه دسکتاپ قابل نصب انجام می‌شود. پیش‌نمایش مرورگر موتور را شبیه‌سازی نمی‌کند.",scope:"حالت خودکار ساختار کل متن را زمان‌دار یا بدون زمان (شامل دستور فشرده) تشخیص می‌دهد. فقط الگوهای کامل پشتیبانی می‌شوند. ترکیب بلوک زمان‌دار و بدون زمان و ریزعملیات دلخواه پشتیبانی نمی‌شوند. X نشان‌دهنده آدرس نامشخص است.",line:"خط",column:"ستون",clear:"پاک کردن",open:"باز کردن فایل RTL"}
 };
 export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;theme:string}){
- const t=labels[lang], [mode,setMode]=useState<Mode>("auto"),[source,setSource]=useState(samples.shorthand),[result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
+ const {mode,setMode,source,setSource}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
+ const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
  const forwardActive=active&&direction==="forward";
  const displayedError=useMemo(()=>error?localizeDiagnostic(error,lang):null,[error,lang]);
