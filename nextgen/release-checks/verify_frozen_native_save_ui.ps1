@@ -110,37 +110,64 @@ function Write-ExactDialogInventory($dialog) {
         ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $EvidenceDirectory 'native-save-dialog-controls.json')
     Write-Host "Exact native dialog control inventory written ($($controls.Count) elements)."
 }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class ManoDialogControls {
+    [DllImport("user32.dll")] public static extern bool IsChild(IntPtr parent, IntPtr child);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wparam, IntPtr lparam);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageTimeoutW")]
+    public static extern IntPtr SetText(IntPtr hwnd, uint msg, IntPtr wparam, string text, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, EntryPoint="SendMessageTimeoutW")]
+    public static extern IntPtr GetText(IntPtr hwnd, uint msg, IntPtr wparam, StringBuilder text, uint flags, uint timeout, out IntPtr result);
+}
+'@
+function Assert-NativeControl($dialog, [IntPtr]$handle) {
+    $expectedRoot = [IntPtr]$dialog.Current.NativeWindowHandle
+    [uint32]$owner = 0
+    [void][ManoDialogControls]::GetWindowThreadProcessId($handle, [ref]$owner)
+    if ($expectedRoot -eq [IntPtr]::Zero -or $dialog.Current.ProcessId -ne $app.Id -or
+        $handle -eq [IntPtr]::Zero -or $owner -ne $app.Id -or
+        ![ManoDialogControls]::IsChild($expectedRoot, $handle) -or
+        ![ManoDialogControls]::IsWindowVisible($handle) -or ![ManoDialogControls]::IsWindowEnabled($handle)) {
+        throw 'Expected an enabled, visible native control within the exact owned modal'
+    }
+}
 function Set-NativeFileName($dialog, [string]$path) {
-    $id = [System.Windows.Automation.AutomationElement]::AutomationIdProperty
-    $control = [System.Windows.Automation.AutomationElement]::ControlTypeProperty
-    $kind = Match-Property $control ([System.Windows.Automation.ControlType]::Edit)
-    # The shell dialog can publish the filename field after its outer HWND appears.
-    # An unlabeled inner edit is valid only under the dialog's filename combo.
-    $field = Wait-Probe {
-        $containers = @($dialog.FindAll($descendants, (Match-Property $id '1148')))
-        $matches = @($dialog.FindAll($descendants, $kind) | Where-Object {
-            $_.Current.ProcessId -eq $app.Id -and $_.Current.IsEnabled -and
-                ($_.Current.Name -match '^File name\s*:?$' -or $_.Current.AutomationId -eq '1001')
-        })
-        foreach ($container in $containers) {
-            if ($container.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) {
-                $matches += $container
-            } else {
-                $matches += @($container.FindAll($descendants, $kind))
-            }
+    # Hosted raw inventory (run 47250421660): filename is a Win32 Edit exposed
+    # only as a raw Pane, directly under FileNameControlHost, with no ValuePattern.
+    $raw = [System.Windows.Automation.TreeWalker]::RawViewWalker
+    $condition = Match-Property ([System.Windows.Automation.AutomationElement]::AutomationIdProperty) 'FileNameControlHost'
+    $fileHost = Wait-Probe { $dialog.FindFirst($descendants, $condition) } 'native FileNameControlHost'
+    $edit = Wait-Probe {
+        $element = $raw.GetFirstChild($fileHost)
+        while ($null -ne $element) {
+            if ($element.Current.ClassName -eq 'Edit' -and $element.Current.AutomationId -eq '1001') { return $element }
+            $element = $raw.GetNextSibling($element)
         }
-        $patterns = @{}
-        foreach ($candidate in $matches) {
-            if ($candidate.Current.ProcessId -ne $app.Id -or !$candidate.Current.IsEnabled -or $candidate.Current.IsOffscreen) { continue }
-            $value = $null
-            if ($candidate.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value) -and !$value.Current.IsReadOnly) {
-                $patterns[($candidate.GetRuntimeId() -join ',')] = $value
-            }
-        }
-        if ($patterns.Count -eq 1) { return @($patterns.Values)[0] }
-    } 'one ready writable File name control in native Save As'
-    $field.SetValue($path)
-    if ($field.Current.Value -cne $path) { throw 'Visible Save As filename did not retain the exact test path' }
+    } 'native Edit 1001 within FileNameControlHost'
+    $handle = [IntPtr]$edit.Current.NativeWindowHandle
+    Assert-NativeControl $dialog $handle
+    $result = [IntPtr]::Zero
+    if ([ManoDialogControls]::SetText($handle, 0x000C, [IntPtr]::Zero, $path, 2, 2000, [ref]$result) -eq [IntPtr]::Zero -or $result -eq [IntPtr]::Zero) {
+        throw 'Native Edit rejected WM_SETTEXT'
+    }
+    $buffer = [Text.StringBuilder]::new(2048)
+    if ([ManoDialogControls]::GetText($handle, 0x000D, [IntPtr]$buffer.Capacity, $buffer, 2, 2000, [ref]$result) -eq [IntPtr]::Zero -or $buffer.ToString() -cne $path) {
+        throw 'Visible Save As filename did not retain the exact test path'
+    }
+}
+function Click-NativeButton($dialog, [int]$id) {
+    $handle = [ManoDialogControls]::GetDlgItem([IntPtr]$dialog.Current.NativeWindowHandle, $id)
+    Assert-NativeControl $dialog $handle
+    $element = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+    if ($element.Current.ClassName -ne 'Button' -or $element.Current.AutomationId -ne [string]$id) { throw 'Unexpected native dialog button' }
+    if (![ManoDialogControls]::PostMessage($handle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'Native button rejected BM_CLICK' }
 }
 function DiskBytes([string]$p) {
     return [Convert]::ToBase64String([IO.File]::ReadAllBytes($p))
@@ -190,14 +217,14 @@ try {
     $save = Open-SaveAs
     Write-ExactDialogInventory $save
     Set-NativeFileName $save $target
-    Click-Named $save 'Save'
+    Click-NativeButton $save 1
     Wait-Closed 'Save Mano assembly'
     Wait-Probe { (Test-Path -LiteralPath $target -PathType Leaf) -and (DiskBytes $target) -ceq $expected } 'exact ASM bytes in Persian Unicode path' | Out-Null
     $report.save_unicode = $true
 
     $save = Open-SaveAs
     Set-NativeFileName $save $cancelled
-    Click-Named $save 'Cancel'
+    Click-NativeButton $save 2
     Wait-Closed 'Save Mano assembly'
     if ((Test-Path -LiteralPath $cancelled) -or (DiskBytes $target) -cne $expected) { throw 'Cancel altered test files' }
     $report.cancel_no_file = $true
@@ -205,20 +232,20 @@ try {
     [IO.File]::WriteAllBytes($target, $sentinel)
     $save = Open-SaveAs
     Set-NativeFileName $save $target
-    Click-Named $save 'Save'
+    Click-NativeButton $save 1
     $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } 'native overwrite confirmation'
-    Click-Named $confirm 'No'
+    Click-NativeButton $confirm 7
     Wait-Closed 'Confirm Save As'
     $stillOpen = Find-NativeModal 'Save Mano assembly'
-    if ($null -ne $stillOpen) { Click-Named $stillOpen 'Cancel'; Wait-Closed 'Save Mano assembly' }
+    if ($null -ne $stillOpen) { Click-NativeButton $stillOpen 2; Wait-Closed 'Save Mano assembly' }
     if ((DiskBytes $target) -cne [Convert]::ToBase64String($sentinel)) { throw 'Decline did not preserve original file bytes' }
     $report.decline_preserves_original = $true
 
     $save = Open-SaveAs
     Set-NativeFileName $save $target
-    Click-Named $save 'Save'
+    Click-NativeButton $save 1
     $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } 'second native overwrite confirmation'
-    Click-Named $confirm 'Yes'
+    Click-NativeButton $confirm 6
     Wait-Closed 'Confirm Save As'
     Wait-Closed 'Save Mano assembly'
     Wait-Probe { (DiskBytes $target) -ceq $expected } 'exact ASM replacement bytes' | Out-Null
