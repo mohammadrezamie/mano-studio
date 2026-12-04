@@ -44,10 +44,15 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
 function importQtCircuit(raw:unknown):Circuit{
  if(!record(raw)||raw.format!=="mano-logic")fail();
  if(raw.version!==2)legacyUnsupported();
- if(!exactKeys(raw,["format","version","inputs","gates","outputs","positions"])||
-    !Array.isArray(raw.inputs)||!Array.isArray(raw.gates)||!Array.isArray(raw.outputs)||!Array.isArray(raw.positions))fail();
+ const fields=["format","version","inputs","gates","outputs"];
+ // The Qt v2 reader treats an omitted positions field as an empty layout.
+ const hasPositions=Object.hasOwn(raw,"positions");
+ const savedPositions=hasPositions?raw.positions:[];
+ if(hasPositions)fields.push("positions");
+ if(!exactKeys(raw,fields)||
+    !Array.isArray(raw.inputs)||!Array.isArray(raw.gates)||!Array.isArray(raw.outputs)||!Array.isArray(savedPositions))fail();
  if(raw.inputs.length<1||raw.inputs.length>10||raw.gates.length>96||raw.outputs.length<1||raw.outputs.length>16||
-    raw.positions.length>raw.inputs.length+raw.gates.length+raw.outputs.length)fail();
+    savedPositions.length>raw.inputs.length+raw.gates.length+raw.outputs.length)fail();
 
  const nodes:Part[]=[],wires:Wire[]=[],signals=new Set<string>(),ids=new Set<string>(),layoutIds=new Map<string,string>();
  function add(name:unknown,type:Kind,layoutPrefix=""):string{
@@ -77,7 +82,7 @@ function importQtCircuit(raw:unknown):Circuit{
  if(wires.some(w=>!signals.has(w.from)))fail();
 
  const positions=new Map<string,{x:number;y:number}>();
- for(const entry of raw.positions){
+ for(const entry of savedPositions){
   if(!Array.isArray(entry)||entry.length!==3||typeof entry[0]!=="string")fail();
   const [name,x,y]=entry,key=layoutIds.get(name);
   if(key===undefined||positions.has(key))fail();
