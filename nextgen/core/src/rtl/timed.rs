@@ -91,7 +91,7 @@ fn normalize_condition(mut t:Vec<String>)->Vec<String>{
     // A bare '=' assignment is allowed only at the destination boundary.
     // IF conditions retain their equality token.
     if t.first().is_some_and(|s|s!="IF"){
-        let mut depth=0;
+        let mut depth=0usize;
         for token in &mut t{
             if token=="["||token=="("{depth+=1;}
             else if token=="]"||token==")"{depth=depth.saturating_sub(1);}
