@@ -150,3 +150,13 @@ This closes the previously missed frontend/native boundary. The native sanitizer
 
 
 The end-to-end filename fixture also includes an ordinary space, matching the native sanitizer's accepted character set. Both the half-space (U+200C) and space are preserved through the React filename suggestion; path separators remain replaced.
+
+
+
+## Current-base integration and frontend boundary — 4 December 2026
+
+The Native Save As integration is being reconstructed on current `develop/nextgen-v2` in draft PR #322 rather than merging the diverged historical #301 branch. This preserves the current session-backed RTL/ASM draft recovery and the circuit-import navigation guard. Both translation panels call the same typed native export IPC; the circuit workbench uses the same command for `.mano` projects. Browser preview continues to use its Blob/download fallback.
+
+The Playwright regression `Native Save As UI preserves Persian filenames and exact payloads in both translation directions` checks the exact IPC filename, format and UTF-8 content, including U+200C and ordinary spaces. The installed Windows smoke additionally exercises the production native atomic writer against isolated literal fixtures, repeats saves in normal and RTL-first orders, and verifies bytes after writing. It deliberately bypasses the interactive Save dialog.
+
+Do not treat this automated coverage as physical dialog acceptance. The manual Windows 11 checklist above remains mandatory. This implementation is Windows x64 only; it is not a public release or a qualified Stable/Beta replacement.
