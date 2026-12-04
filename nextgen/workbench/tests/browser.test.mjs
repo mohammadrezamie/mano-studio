@@ -1002,6 +1002,44 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
  } finally {await browser?.close();server.kill();}
 });
 
+test("Circuit import rejects ambiguous project keys without replacing the active circuit",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4196","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4196")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.goto("http://127.0.0.1:4196");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("complementary",{name:"Activities"}).getByRole("button",{name:"Circuit lab",exact:true}).click();
+  const picker=page.getByTestId("project-file");
+  const pick=(name,text)=>picker.setInputFiles({name,mimeType:"application/json",buffer:Buffer.from(text)});
+  const project=(id,format="mano-project")=>({format,version:1,kind:"circuit",payload:{
+    nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id,type:"PROBE",x:230,y:70}],
+    wires:[{from:"A",to:id,pin:0}],
+  }});
+  await pick("current.mano",JSON.stringify(project("CURRENT")));
+  await page.waitForFunction(()=>document.querySelector('[data-probe="CURRENT"]')?.textContent==="1");
+  const replacement=JSON.stringify(project("SHADOWED"));
+  const ambiguous=[
+   ["conflicting-format.mano",'{"format":"mano-studio",'+replacement.slice(1)],
+   ["duplicate-payload.mano",replacement.replace('"payload":','"payload":{"nodes":[],"wires":[]},"payload":')],
+   ["duplicate-bit.datmano",JSON.stringify(project("SHADOWED","datmano")).replace('"value":1','"value":0,"value":1')],
+  ];
+  for (const [name,text] of ambiguous) {
+   await pick(name,text);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert"||!!document.querySelector('[data-probe="SHADOWED"]'));
+   assert.equal(await page.getByTestId("project-status").getAttribute("role"),"alert","ambiguous circuit JSON must not be loaded");
+   assert.equal(await page.locator('[data-probe="CURRENT"]').textContent(),"1");
+   assert.equal(await page.locator('[data-probe="SHADOWED"]').count(),0);
+  }
+  await pick("clean.datmano",JSON.stringify(project("RECOVERED","datmano")));
+  await page.waitForFunction(()=>document.querySelector('[data-probe="RECOVERED"]')?.textContent==="1");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="CURRENT"]')?.textContent==="1");
+ }finally{await browser?.close();server.kill();}
+});
+
 test("A circuit import finishing in the background does not interrupt a newer workspace choice",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4192","--strictPort"],{stdio:"ignore"});
  let browser;
