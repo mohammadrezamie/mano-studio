@@ -22,7 +22,12 @@ git fetch --no-tags --depth=50 origin $gen2 $native
 Assert-Exit 'Pinned public source fetch'
 $base = '85c6577641dfe154200e9e642d999a210e343e82'
 if ((git merge-base $gen2 $native) -ne $base) { throw 'Unexpected source merge base' }
-$patch = Join-Path $PSScriptRoot 'current_review_resolution.patch'
+# Windows checkout can rewrite text line endings. Recover exact reviewed Git
+# object bytes into the disposable runner directory before hashing or applying.
+$patch = Join-Path $env:RUNNER_TEMP 'current_review_resolution.patch'
+if (Test-Path -LiteralPath $patch) { throw 'Unexpected preexisting resolution patch' }
+python -c 'from pathlib import Path; import subprocess,sys; Path(sys.argv[1]).write_bytes(subprocess.check_output(["git","show",sys.argv[2]]))' $patch 'HEAD:nextgen/release-checks/current_review_resolution.patch'
+Assert-Exit 'Restore reviewed patch object bytes'
 if ((Sha256 $patch) -ne 'b2da987432e4fbe3e2020f74b13884baca2f39f2280369f3463ab6dc4412b8fe') { throw 'Unexpected review resolution patch bytes' }
 $mergeWork = Join-Path $env:RUNNER_TEMP 'mano-current-review-resolve'
 if (Test-Path -LiteralPath $mergeWork) { throw 'Unexpected preexisting resolution worktree' }
