@@ -1,0 +1,36 @@
+name: Gen 2 exact native Save As UI Automation review
+on:
+  pull_request:
+    branches: [develop/nextgen-v2]
+    paths:
+      - nextgen/release-checks/verify_frozen_native_save_ui.ps1
+      - .github/workflows/gen2-native-save-uia-review.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  portable-native-dialog:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/exact-gen2-native-save-modal'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read verified exact Portable review candidate
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 47227635439
+          name: gen2-frozen-windows-pair-review-only
+          path: pin
+          github-token: ${{ github.token }}
+      - name: Exercise the real Windows Save As modal from normal app execution
+        shell: powershell
+        run: ./nextgen/release-checks/verify_frozen_native_save_ui.ps1 -ArtifactDirectory pin -EvidenceDirectory "$env:RUNNER_TEMP/mano-native-uia-report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-native-save-uia-report
+          path: ${{ runner.temp }}/mano-native-uia-report/
+          if-no-files-found: ignore
+          retention-days: 7
