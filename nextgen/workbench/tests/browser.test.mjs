@@ -49,7 +49,10 @@ test("File imports preserve completed translations unless new source is accepted
    await pick(s.kind,s.next);
    await page.getByTestId(s.cancel).waitFor();
    assert.equal(await exportButton.isDisabled(),true);
-   await page.getByTestId(s.cancel).click();
+   if(s.kind==="asm"){
+    await page.getByTestId(s.cancel).press("Enter");
+    assert.equal(await source.evaluate(el=>el===document.activeElement),true,"Keeping an Assembly draft returns keyboard focus to the editor");
+   }else await page.getByTestId(s.cancel).click();
    assert.equal(await source.inputValue(),s.init);
    assert.equal(await target.inputValue(),s.output);
    assert.equal(await exportButton.isEnabled(),true);
@@ -65,7 +68,10 @@ test("File imports preserve completed translations unless new source is accepted
    assert.equal(await target.inputValue(),s.output);
 
    await pick(s.kind,s.next);
-   await page.getByTestId(s.confirm).click();
+   if(s.kind==="asm"){
+    await page.getByTestId(s.confirm).press("Enter");
+    assert.equal(await source.evaluate(el=>el===document.activeElement),true,"Replacing an Assembly draft returns keyboard focus to the editor");
+   }else await page.getByTestId(s.confirm).click();
    assert.equal(await source.inputValue(),s.next);
    assert.equal(await target.inputValue(),"");
    assert.equal(await exportButton.isDisabled(),true);
