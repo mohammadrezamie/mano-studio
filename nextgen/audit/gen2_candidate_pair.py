@@ -25,6 +25,10 @@ EVIDENCE_ARTIFACT = "gen2-desktop-packaging-evidence"
 PORTABLE_ARTIFACT = "gen2-windows-x64-portable-preview"
 PORTABLE = "ManoStudio-Gen2-Preview-Windows-x64.zip"
 APP = "mano-studio-gen2.exe"
+SETUP_BUILD_LOCKS = {
+    "Cargo.lock": "nextgen/desktop/src-tauri/Cargo.lock",
+    "package-lock.json": "nextgen/workbench/package-lock.json",
+}
 
 
 def require(condition, message):
@@ -40,8 +44,8 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def check_git_source(source_repo, head, checkout, tree):
-    """Tie expected source IDs to existing local objects, without network."""
+def trusted_git(source_repo):
+    """Read only local Git objects from the explicitly reviewed clone."""
     root = source_repo.resolve()
     # Do not let caller-provided Git environment or replace refs redirect the
     # trusted source path or reinterpret an exact commit's object contents.
@@ -59,6 +63,11 @@ def check_git_source(source_repo, head, checkout, tree):
 
     top = os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\r\n"))
     require(Path(top).resolve() == root, "Select the root of the reviewed local Git clone")
+    return git
+
+
+def check_git_source(git, head, checkout, tree):
+    """Tie expected source IDs to existing local objects, without network."""
     for sha in {head, checkout}:
         require(git("cat-file", "-t", sha).rstrip(b"\r\n") == b"commit",
                 "Expected a local Git object of type commit")
@@ -129,10 +138,32 @@ def pe_asset(z, name, architectures):
                 "pe_architecture": architecture, "certificate_table_present": bool(cert_offset and cert_length)}
 
 
+def check_setup_build_locks(evidence, names, git, checkout):
+    records = {}
+    for name, source_path in SETUP_BUILD_LOCKS.items():
+        require(name in names, f"Setup evidence is missing {name}")
+        source = git("cat-file", "blob", f"{checkout}:{source_path}")
+        entry = evidence.getinfo(name)
+        # A standard Windows checkout can add exactly one CR per source LF.
+        # Bound the read before opening the member; don't normalize arbitrary text.
+        max_size = len(source) + source.count(b"\n")
+        require(len(source) <= entry.file_size <= max_size, f"Setup evidence disagrees with reviewed {name}")
+        with evidence.open(entry) as f:
+            raw = f.read(max_size + 1)
+        same = raw == source
+        require(same or (b"\r" not in source and raw == source.replace(b"\n", b"\r\n")),
+                f"Setup evidence disagrees with reviewed {name}")
+        records[name] = {"source_path": source_path, "source_sha256": hashlib.sha256(source).hexdigest(),
+                         "evidence_sha256": hashlib.sha256(raw).hexdigest(),
+                         "representation": "exact_git_bytes" if same else "windows_crlf_checkout"}
+    return records
+
+
 def verify(args, meta):
     require(all(re.fullmatch(r"[a-f0-9]{40}", value) for value in (args.head, args.checkout, args.tree)),
             "Supply full head, checkout and tree SHA-1 IDs")
-    checkout_kind = check_git_source(args.source_repo, args.head, args.checkout, args.tree)
+    git = trusted_git(args.source_repo)
+    checkout_kind = check_git_source(git, args.head, args.checkout, args.tree)
     setup_run, portable_run = meta["setup_run"], meta["portable_run"]
     check_run(setup_run, SETUP_WORKFLOW, args.head)
     check_run(portable_run, PORTABLE_WORKFLOW, args.head)
@@ -149,7 +180,8 @@ def verify(args, meta):
 
     with zipfile.ZipFile(args.setup) as z, zipfile.ZipFile(args.evidence) as e:
         names = exact_names(z)
-        exact_names(e)
+        evidence_names = exact_names(e)
+        setup_build_locks = check_setup_build_locks(e, evidence_names, git, args.checkout)
         require(len(names) == 1, "Expected exactly one Setup payload")
         setup_name, = names
         require(re.fullmatch(r"Mano Studio Gen2 Preview_[0-9.]+_x64-setup\.exe", setup_name), "Not a Gen 2 Setup filename")
@@ -194,7 +226,7 @@ def verify(args, meta):
         "source": {"pr_head": args.head, "checkout": args.checkout, "tree": args.tree,
                    "checkout_kind": checkout_kind, "local_git_binding_verified": True},
         "setup": {**setup, "run": setup_run["id"], "artifact": meta["setup"]["id"],
-                  "evidence_artifact": meta["evidence"]["id"]},
+                  "evidence_artifact": meta["evidence"]["id"], "build_locks": setup_build_locks},
         "portable": {"name": PORTABLE, "bytes": len(payload), "sha256": zip_hash, "app": portable_app,
                      "run": portable_run["id"], "artifact": meta["portable"]["id"], "requires_system_webview2": True},
     }

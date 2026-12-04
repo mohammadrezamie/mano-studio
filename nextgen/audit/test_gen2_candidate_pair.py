@@ -35,8 +35,16 @@ class PreviewPairTests(unittest.TestCase):
         self.git("init", "--quiet")
         self.base_tree = self.git("mktree", input="")
         self.base = self.git("commit-tree", self.base_tree, "-m", "Base")
-        blob = self.git("hash-object", "-w", "--stdin", input="Current reviewed object")
-        tree = self.git("mktree", input=f"100644 blob {blob}\treviewed.txt\n")
+        self.locks = {
+            "Cargo.lock": ("nextgen/desktop/src-tauri/Cargo.lock", b'version = 4\n'),
+            "package-lock.json": ("nextgen/workbench/package-lock.json", b'{"lockfileVersion":3}\n'),
+        }
+        for name, data in self.locks.values():
+            file = self.source_repo / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(data)
+        self.git("add", ".")
+        tree = self.git("write-tree")
         head = self.git("commit-tree", tree, "-p", self.base, "-m", "PR head")
         checkout = self.git("commit-tree", tree, "-p", self.base, "-p", head, "-m", "CI PR merge")
         self.args = SimpleNamespace(
@@ -92,9 +100,11 @@ class PreviewPairTests(unittest.TestCase):
                               "id": run, "repository_id": pair.REPO_ID, "head_repository_id": pair.REPO_ID,
                               "head_sha": self.args.head}}
 
-    def evidence(self):
+    def evidence(self, locks=None):
+        if locks is None:
+            locks = {name: data for name, (_, data) in self.locks.items()}
         self.set_artifact("evidence", pair.EVIDENCE_ARTIFACT, 1,
-                          archive({"setup-sha256.json": json.dumps(self.setup_digest)}))
+                          archive({"setup-sha256.json": json.dumps(self.setup_digest), **locks}))
 
     def portable(self):
         payload = archive({**self.files, "preview-manifest.json": json.dumps(self.manifest)})
@@ -108,11 +118,43 @@ class PreviewPairTests(unittest.TestCase):
         self.assertEqual(result["source"]["checkout_kind"], "pr_merge_of_expected_head")
         self.assertEqual(result["setup"]["sha256"], sha(self.setup_exe))
         self.assertEqual(result["setup"]["pe_architecture"], "x86")
+        for name, (source_path, data) in self.locks.items():
+            self.assertEqual(result["setup"]["build_locks"][name], {
+                "source_path": source_path, "source_sha256": sha(data),
+                "evidence_sha256": sha(data), "representation": "exact_git_bytes",
+            })
         self.assertEqual(result["portable"]["app"]["pe_architecture"], "x64")
         self.assertEqual(result["portable"]["app"]["sha256"], sha(self.exe))
         self.assertFalse(result["setup"]["certificate_table_present"])
         self.assertFalse(result["publisher_authenticity_verified"])
         self.assertFalse(result["public_release_approved"])
+
+    def test_rejects_setup_build_lock_that_disagrees_with_reviewed_tree(self):
+        locks = {name: data for name, (_, data) in self.locks.items()}
+        locks["package-lock.json"] = b'{"lockfileVersion":2}\n'
+        self.evidence(locks)
+        with self.assertRaisesRegex(ValueError, "package-lock.json"):
+            pair.verify(self.args, self.meta)
+
+    def test_accepts_only_complete_windows_checkout_line_endings(self):
+        locks = {name: data.replace(b"\n", b"\r\n") for name, (_, data) in self.locks.items()}
+        self.evidence(locks)
+        result = pair.verify(self.args, self.meta)
+        for name, (_, data) in self.locks.items():
+            record = result["setup"]["build_locks"][name]
+            self.assertEqual(record["representation"], "windows_crlf_checkout")
+            self.assertEqual(record["source_sha256"], sha(data))
+            self.assertEqual(record["evidence_sha256"], sha(locks[name]))
+        # A lone CR is not the exact Git blob or a standard Windows checkout.
+        locks["Cargo.lock"] = self.locks["Cargo.lock"][1].replace(b"\n", b"\r")
+        self.evidence(locks)
+        with self.assertRaisesRegex(ValueError, "Cargo.lock"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_missing_setup_build_lock(self):
+        self.evidence({"Cargo.lock": self.locks["Cargo.lock"][1]})
+        with self.assertRaisesRegex(ValueError, "package-lock.json"):
+            pair.verify(self.args, self.meta)
 
     def test_rejects_pair_with_self_consistent_but_stale_git_tree(self):
         self.args.tree = self.base_tree

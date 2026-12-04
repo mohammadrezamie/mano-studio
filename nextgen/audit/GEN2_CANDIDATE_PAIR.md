@@ -41,6 +41,11 @@ pins, GitHub metadata and job log still need to come from trusted review.
 The check binds both assets to the same checkout and authorized workflow
 identities; reconciles wrapper hashes, CI inner checksums, and all Portable
 manifest entries; and reports PE architecture and certificate-table presence.
+It also ties the Setup evidence's Rust and npm lockfiles to the reviewed Git
+blobs and reports their original evidence SHA-256s and Git-blob SHA-256s.
+An exact byte match or a Windows checkout's complete LF-to-CRLF conversion is
+required; missing or different lockfiles fail the preflight. This binds the
+recorded dependency inputs, not the installed contents or a signed build.
 The Setup PE is the NSIS stub, which can be x86 even when the application is
 Windows x64. Certificate-table presence is not signature verification.
 
