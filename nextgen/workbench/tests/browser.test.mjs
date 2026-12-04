@@ -380,6 +380,33 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
   assert.equal(await page.locator("[data-node]").count(),10);
   assert.equal(await page.locator(".wire").count(),12);
+  // Qt v2 also accepts an omitted positions field, which is equivalent to an empty layout.
+  const layoutless=JSON.parse(rawQt.toString("utf8"));
+  delete layoutless.positions;
+  let generatedPositions;
+  for(const [name,payload] of [
+   ["layoutless.mano-logic.json",layoutless],
+   ["layoutless.mano",{format:"mano-studio",version:1,kind:"circuit",payload:layoutless}],
+  ]){
+   await pickerProject.setInputFiles({name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(payload))});
+   await page.waitForFunction(()=>{
+    const status=document.querySelector('[data-testid="project-status"]');
+    return status?.textContent==="Project loaded"||status?.getAttribute("role")==="alert";
+   });
+   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded",name);
+   await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+   const capture=page.waitForEvent("download");
+   await page.getByTestId("project-export").click();
+   const migrated=JSON.parse(await readFile(await (await capture).path(),"utf8")).payload;
+   assert.deepEqual(migrated.wires,[
+    ...layoutless.gates.flatMap(gate=>gate.inputs.map((from,pin)=>({from,to:gate.output,pin}))),
+    ...layoutless.outputs.map(([to,from])=>({from,to,pin:0})),
+   ]);
+   assert.equal(new Set(migrated.nodes.map(n=>n.x+":"+n.y)).size,10);
+   assert.ok(migrated.nodes.filter(n=>n.type==="INPUT").every(n=>n.value===0));
+   if(generatedPositions)assert.deepEqual(migrated.nodes,generatedPositions);
+   generatedPositions=migrated.nodes;
+  }
   await page.locator('[data-node="Cin"]').press("Enter");
   await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="1");
   const legacy=JSON.parse(legacyBytes.toString("utf8"));
@@ -391,6 +418,8 @@ test("React workbench: real interaction, separate lesson, persisted language and
    JSON.stringify({...legacy,kind:"cpu-run",payload:{steps:[]}}),
    JSON.stringify(wide),
    JSON.stringify(outside),
+   JSON.stringify({...layoutless,positions:null}),
+   JSON.stringify({...layoutless,unexpected:true}),
    legacyBytes.toString("utf8").replace('"version": 1','"version": 9, "version": 1'),
    rawQt.toString("utf8").replace('"version": 2','"version": 9, "version": 2'),
   ]){
