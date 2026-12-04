@@ -59,7 +59,7 @@ function Click-Named($scope, [string]$name) {
     $button = Wait-Probe { Find-Button $scope $name } "enabled $name button"
     Invoke-Button $button
 }
-function Read-ExportOutcome($scope) {
+function Read-ExportOutcome($scope, [string]$expectedPath) {
     $tick = [Diagnostics.Stopwatch]::StartNew()
     do {
         $hits = @()
@@ -70,7 +70,19 @@ function Read-ExportOutcome($scope) {
                 $label = $node.Current.Name
                 if ($label -ceq 'Save cancelled') { $hits += 'cancelled' }
                 elseif ($label -clike 'Save failed: *') { $hits += 'failed' }
-                elseif ($label -clike 'Saved: *') { $hits += 'saved' }
+                elseif ($label -clike 'Saved: *') {
+                    # Compare only the app's returned label, never log it or open that path.
+                    $returned = $label.Substring(7)
+                    try {
+                        $sameTarget = [IO.Path]::GetFullPath($returned) -ieq [IO.Path]::GetFullPath($expectedPath)
+                        $sameDirectory = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($returned)) -ieq [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($expectedPath))
+                        $sameName = [IO.Path]::GetFileName($returned) -ceq [IO.Path]::GetFileName($expectedPath)
+                        if ($sameTarget) { $hits += 'saved_requested_target' }
+                        elseif ($sameDirectory) { $hits += 'saved_other_name_in_synthetic_directory' }
+                        elseif ($sameName) { $hits += 'saved_requested_name_in_other_directory' }
+                        else { $hits += 'saved_other_name_and_directory' }
+                    } catch { $hits += 'saved_path_format_unclassified' }
+                }
             } catch [System.Windows.Automation.ElementNotAvailableException] { }
         }
         $distinct = @($hits | Sort-Object -Unique)
@@ -247,7 +259,7 @@ try {
     Click-NativeButton $save 1
     Wait-Closed 'Save Mano assembly'
     $report['first_dialog_closed'] = $true
-    $report['first_ui_export_outcome'] = Read-ExportOutcome $main
+    $report['first_ui_export_outcome'] = Read-ExportOutcome $main $target
     $report['first_expected_asm_sha256'] = [BitConverter]::ToString(
         [Security.Cryptography.SHA256]::Create().ComputeHash([Convert]::FromBase64String($expected))
     ).Replace('-', '').ToLowerInvariant()
