@@ -48,7 +48,7 @@ fn untimed_unmatched_and_mismatched_delimiters_fail_closed(){
 fn delimiter_diagnostics_keep_physical_line_and_unicode_columns(){
     let timed="T0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nD2T4: DR ← M[AR]\nD2T5: AC ← 0)";
     let error=translate_timed(timed).unwrap_err();
-    assert_eq!((error.line,error.column,error.code),(5,18,"RTL_SYNTAX"));
+    assert_eq!((error.line,error.column,error.code),(5,13,"RTL_SYNTAX"));
 
     let untimed="\n\tAC) ← 0";
     let error=translate_untimed(untimed).unwrap_err();
