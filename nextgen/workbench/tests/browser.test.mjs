@@ -933,6 +933,85 @@ test("CPU inspector validates memory addresses and links verified trace frames t
  }finally{await browser?.close();server.kill();}
 });
 
+test("The active RTL editor keeps its undo history across workspace navigation",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4198","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4198")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  // Fixture only for the native reverse result; all editor interactions are real.
+  await page.addInitScript(()=>{
+   window.__TAURI__={core:{invoke:async command=>command==="translate_assembly"
+    ? {rtl:"AC \u2190 0",lines:[1],data_words:0,symbolic:false}
+    : {}}};
+  });
+  const flushFrames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.goto("http://127.0.0.1:4198");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  assert.equal(await page.getByTestId("rtl-monaco").count(),0,"do not load the editor before visiting it");
+  await page.getByTestId("nav-rtl").click();
+  const editor=page.getByTestId("rtl-monaco");
+  const input=editor.locator("textarea.inputarea");
+  const lines=editor.locator(".view-lines");
+  const expectText=async expected=>{
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")===text,expected);
+  };
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("100"));
+  const original=await lines.textContent();
+  await editor.evaluate(el=>{el.dataset.testInstanceMarker="first mount";});
+  await input.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("s");
+  await expectText("s");
+  await page.getByTestId("nav-home").click();
+  assert.equal(await editor.isVisible(),false);
+  assert.equal(await page.getByRole("textbox",{name:"RTL source",exact:true}).count(),0);
+  await page.keyboard.press("Tab");
+  assert.equal(await editor.evaluate(el=>el.contains(document.activeElement)),false);
+  await page.getByTestId("nav-rtl").click();
+  assert.equal(await editor.getAttribute("data-test-instance-marker"),"first mount","the same editor must survive navigation");
+  await input.focus();
+  await page.keyboard.press("Control+z");
+  await flushFrames();
+  await expectText(original.replace(/\s/g,""));
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("e");
+  await expectText("e");
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await editor.isVisible(),false);
+  await page.getByTestId("direction-forward").click();
+  await input.focus();
+  await page.keyboard.press("Control+z");
+  await flushFrames();
+  await expectText(original.replace(/\s/g,""));
+
+  const undoMustKeepReplacement=async expected=>{
+   await expectText(expected);
+   await input.focus();
+   await page.keyboard.press("Control+z");
+   await flushFrames();
+   assert.equal((await lines.textContent()).replace(/\s/g,""),expected,"Undo must not revive the source before a confirmed replacement");
+  };
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-source").fill("CLA");
+  await page.getByTestId("reverse-convert").click();
+  await page.getByTestId("reverse-transfer").click();
+  await expectText(original.replace(/\s/g,""));
+  await page.getByTestId("reverse-transfer-confirm").click();
+  await undoMustKeepReplacement("AC\u21900");
+
+  await page.getByTestId("rtl-file-input").setInputFiles({name:"class.rtl",mimeType:"text/plain",buffer:Buffer.from("E \u2190 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  await undoMustKeepReplacement("E\u21900");
+
+  await page.getByTestId("rtl-example").click();
+  await page.getByTestId("rtl-example-confirm").click();
+  await undoMustKeepReplacement(original.replace(/\s/g,""));
+ }finally{await browser?.close();server.kill();}
+});
+
 test("RTL and Assembly drafts survive reload only in their current browser session",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4191","--strictPort"],{stdio:"ignore"});
  let browser;

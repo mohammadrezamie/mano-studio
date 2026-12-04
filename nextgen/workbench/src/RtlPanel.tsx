@@ -1,4 +1,4 @@
-import {Component,lazy,Suspense,useMemo,useRef,useState} from "react";
+import {Component,lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {flushSync} from "react-dom";
 const MonacoRtl=lazy(()=>import("./MonacoRtl"));
@@ -23,7 +23,13 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const {mode,setMode,source,setSource}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
- const forwardActive=active&&direction==="forward";
+ const forwardVisible=active&&direction==="forward";
+ const [hasOpenedEditor,setHasOpenedEditor]=useState(false);
+ useEffect(()=>{
+  if(forwardVisible)setHasOpenedEditor(true);
+ },[forwardVisible]);
+ // Once opened, keep Monaco mounted while the workspace hides its panel.
+ const forwardActive=forwardVisible||hasOpenedEditor;
  const displayedError=useMemo(()=>error?localizeDiagnostic(error,lang):null,[error,lang]);
  const [reading,setReading]=useState(false);
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
@@ -83,7 +89,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   const lines=source.split("\n");const offset=lines.slice(0,error.line-1).reduce((n,s)=>n+s.length+1,0)+Array.from(lines[error.line-1]??"").slice(0,Math.max(0,error.column-1)).join("").length;
   editor.current.focus();editor.current.setSelectionRange(Math.min(offset,source.length),Math.min(offset+1,source.length));
  }
- return <><section className="glass rtlPanel" hidden={!forwardActive} data-testid="rtl-panel">
+ return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
  <div className="rtlDirection"><button aria-pressed="true" data-testid="direction-forward-active">{lang==="fa"?"RTL به اسمبلی":"RTL to assembly"}</button><button data-testid="direction-reverse" onClick={()=>setDirection("reverse")}>{lang==="fa"?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  {pendingReverse!==null&&<div className="rtlReplacePrompt"><p>{lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}</p><button data-testid="reverse-transfer-cancel" onClick={()=>setPendingReverse(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button data-testid="reverse-transfer-confirm" className="primary" onClick={()=>{setFileName("");edit(pendingReverse);setMode("auto");}}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
