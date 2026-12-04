@@ -104,8 +104,10 @@ function importQtCircuit(raw:unknown):Circuit{
 export function readProject(text:string):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
+ // Reject ambiguity before choosing a format; JSON.parse already selected
+ // the last value of any duplicate key, including the format discriminator.
+ rejectDuplicateKeys(text);
  if(record(parsed)&&(parsed.format==="mano-studio"||parsed.format==="mano-logic")){
-  rejectDuplicateKeys(text);
   if(parsed.format==="mano-logic")return importQtCircuit(parsed);
   if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
   if(parsed.version!==1||parsed.kind!=="circuit")legacyUnsupported();
