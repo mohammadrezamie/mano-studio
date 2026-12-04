@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -29,8 +30,17 @@ class PreviewPairTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
+        self.source_repo = root / "source"
+        self.source_repo.mkdir()
+        self.git("init", "--quiet")
+        self.base_tree = self.git("mktree", input="")
+        self.base = self.git("commit-tree", self.base_tree, "-m", "Base")
+        blob = self.git("hash-object", "-w", "--stdin", input="Current reviewed object")
+        tree = self.git("mktree", input=f"100644 blob {blob}\treviewed.txt\n")
+        head = self.git("commit-tree", tree, "-p", self.base, "-m", "PR head")
+        checkout = self.git("commit-tree", tree, "-p", self.base, "-p", head, "-m", "CI PR merge")
         self.args = SimpleNamespace(
-            head="a"*40, checkout="b"*40, tree="c"*40,
+            head=head, checkout=checkout, tree=tree, source_repo=self.source_repo,
             setup=root/"setup.zip", evidence=root/"evidence.zip", portable=root/"portable.zip",
             setup_log=root/"job.log",
         )
@@ -60,6 +70,12 @@ class PreviewPairTests(unittest.TestCase):
         self.portable()
         self.write_log(self.args.checkout)
 
+    def git(self, *args, input=None):
+        return subprocess.run(
+            ["git", "-c", "user.name=Preview Test", "-c", "user.email=preview-test@example.invalid", *args],
+            cwd=self.source_repo, input=input, text=True, capture_output=True, check=True,
+        ).stdout.strip()
+
     def write_log(self, checkout):
         self.args.setup_log.write_text(f'2026-12-03T20:49:56Z [command]"C:\\Git\\bin\\git.exe" log -1 --format=%H\n'
                                        f'2026-12-03T20:49:56Z {checkout}\n', encoding="utf-8")
@@ -88,6 +104,8 @@ class PreviewPairTests(unittest.TestCase):
     def test_exact_pair_without_release_or_publisher_approval(self):
         result = pair.verify(self.args, self.meta)
         self.assertEqual(result["source"]["checkout"], self.args.checkout)
+        self.assertTrue(result["source"]["local_git_binding_verified"])
+        self.assertEqual(result["source"]["checkout_kind"], "pr_merge_of_expected_head")
         self.assertEqual(result["setup"]["sha256"], sha(self.setup_exe))
         self.assertEqual(result["setup"]["pe_architecture"], "x86")
         self.assertEqual(result["portable"]["app"]["pe_architecture"], "x64")
@@ -95,6 +113,37 @@ class PreviewPairTests(unittest.TestCase):
         self.assertFalse(result["setup"]["certificate_table_present"])
         self.assertFalse(result["publisher_authenticity_verified"])
         self.assertFalse(result["public_release_approved"])
+
+    def test_rejects_pair_with_self_consistent_but_stale_git_tree(self):
+        self.args.tree = self.base_tree
+        self.manifest["source_tree"] = self.base_tree
+        self.portable()
+        with self.assertRaisesRegex(ValueError, "checkout tree"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_checkout_from_a_different_pr_head(self):
+        other = self.git("commit-tree", self.args.tree, "-p", self.base, "-m", "Different PR")
+        self.args.checkout = self.git("commit-tree", self.args.tree, "-p", self.base, "-p", other, "-m", "Other merge")
+        self.manifest["source_commit"] = self.args.checkout
+        self.write_log(self.args.checkout)
+        self.portable()
+        with self.assertRaisesRegex(ValueError, "expected PR head"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_missing_local_checkout_object(self):
+        self.args.checkout = "d"*40
+        self.manifest["source_commit"] = self.args.checkout
+        self.write_log(self.args.checkout)
+        self.portable()
+        with self.assertRaisesRegex(ValueError, "local Git object"):
+            pair.verify(self.args, self.meta)
+
+    def test_accepts_direct_pr_head_checkout(self):
+        self.args.checkout = self.args.head
+        self.manifest["source_commit"] = self.args.head
+        self.write_log(self.args.head)
+        self.portable()
+        self.assertEqual(pair.verify(self.args, self.meta)["source"]["checkout"], self.args.head)
 
     def test_rejects_mixed_setup_checkout(self):
         self.write_log("d"*40)
