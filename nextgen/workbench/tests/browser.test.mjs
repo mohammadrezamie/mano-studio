@@ -1031,5 +1031,19 @@ test("Native Save As UI preserves Persian filenames and exact payloads in both t
   assert.equal(reverse.fileName,"تمرین‌نهایی نهایی.rtl");
   assert.equal(reverse.format,"rtl");
   assert.equal(reverse.content,"AC ← 0\n");
+
+  await page.getByTestId("nav-lab").click();
+  await page.getByTestId("project-export").click();
+  await page.waitForFunction(()=>window.__manoSaveCalls?.length===3);
+  const project=await page.evaluate(()=>window.__manoSaveCalls[2].args);
+  assert.equal(project.fileName,"circuit.mano");
+  assert.equal(project.format,"mano");
+  assert.ok(project.content.endsWith("\n"));
+  const envelope=JSON.parse(project.content);
+  assert.equal(envelope.format,"mano-project");
+  assert.equal(envelope.version,1);
+  assert.equal(envelope.kind,"circuit");
+  assert.equal(envelope.payload.nodes.length,6);
+  assert.equal(envelope.payload.wires.length,6);
  }finally{await browser?.close();server.kill();}
 });
