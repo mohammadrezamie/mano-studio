@@ -46,7 +46,7 @@ def check_git_source(source_repo, head, checkout, tree):
     # Do not let caller-provided Git environment or replace refs redirect the
     # trusted source path or reinterpret an exact commit's object contents.
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    env.update(GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="", GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
 
     def git(*args):
         try:
