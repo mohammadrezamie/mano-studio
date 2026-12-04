@@ -65,6 +65,51 @@ function Open-SaveAs {
     Write-Host "Observed native Save As class=$($dialog.Current.ClassName) process=$($dialog.Current.ProcessId)."
     return $dialog
 }
+function Write-ExactDialogInventory($dialog) {
+    $metadata = $dialog.Current
+    if ($metadata.ProcessId -ne $app.Id -or $metadata.ClassName -ne '#32770' -or
+        $metadata.Name -ne 'Save Mano assembly' -or $metadata.NativeWindowHandle -eq 0) {
+        throw 'Inventory target is not the expected application dialog'
+    }
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$metadata.NativeWindowHandle)
+    if ($window.Current.ProcessId -ne $app.Id -or $window.Current.NativeWindowHandle -ne $metadata.NativeWindowHandle) {
+        throw 'Dialog HWND ownership was not revalidated'
+    }
+    $raw = [System.Windows.Automation.TreeWalker]::RawViewWalker
+    $pending = New-Object System.Collections.Queue
+    $pending.Enqueue([pscustomobject]@{ node = $window; parent = -1 })
+    $controls = New-Object System.Collections.ArrayList
+    while ($pending.Count -gt 0 -and $controls.Count -lt 240) {
+        $item = $pending.Dequeue()
+        try {
+            $info = $item.node.Current
+            if ($info.ProcessId -ne $app.Id) { continue }
+            $index = $controls.Count
+            [void]$controls.Add([ordered]@{
+                index = $index
+                parent = $item.parent
+                automation_id = $info.AutomationId
+                class_name = $info.ClassName
+                control_type = $info.ControlType.ProgrammaticName
+                has_hwnd = $info.NativeWindowHandle -ne 0
+                enabled = $info.IsEnabled
+                offscreen = $info.IsOffscreen
+                patterns = @($item.node.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
+            })
+            $child = $raw.GetFirstChild($item.node)
+            $siblings = 0
+            while ($null -ne $child -and $siblings -lt 240) {
+                $pending.Enqueue([pscustomobject]@{ node = $child; parent = $index })
+                $child = $raw.GetNextSibling($child)
+                $siblings++
+            }
+        } catch [System.Windows.Automation.ElementNotAvailableException] { }
+    }
+    New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
+    [ordered]@{ schema = 1; scope = 'exact same-process native assembly Save As dialog'; controls = @($controls.ToArray()); truncated = ($pending.Count -gt 0) } |
+        ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $EvidenceDirectory 'native-save-dialog-controls.json')
+    Write-Host "Exact native dialog control inventory written ($($controls.Count) elements)."
+}
 function Set-NativeFileName($dialog, [string]$path) {
     $id = [System.Windows.Automation.AutomationElement]::AutomationIdProperty
     $control = [System.Windows.Automation.AutomationElement]::ControlTypeProperty
@@ -143,6 +188,7 @@ try {
     Click-Named $main 'Translate'
 
     $save = Open-SaveAs
+    Write-ExactDialogInventory $save
     Set-NativeFileName $save $target
     Click-Named $save 'Save'
     Wait-Closed 'Save Mano assembly'
