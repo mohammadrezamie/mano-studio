@@ -31,6 +31,12 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function invalidate(){setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
  function edit(text:string){invalidate();setSource(text);}
+ function requestReverseTransfer(text:string){
+  // Supersede older pending work without clearing the current draft or result.
+  revision.current++;
+  setReading(false);setBusy(false);setPendingFile(null);setPendingExample(null);
+  setDirection("forward");setPendingReverse(text);
+ }
  function insertSymbol(text:string,focusEditor:boolean){
   if(reading||pendingFile||pendingExample||pendingReverse!==null)return;
   if(!plain){insertRef.current?.(text,focusEditor);return;}
@@ -92,5 +98,5 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  {result&&!result.guidance&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو؛ اگر X در خروجی است، آدرس باید پیش از اسمبل مشخص شود.":"Standard Mano Basic Computer instructions; resolve any X operand before assembling."}</p>}
  {displayedError&&(displayedError.origin==="file"?<p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>:<button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{t.line} {displayedError.line}, {t.column} {displayedError.column} · {displayedError.code} · {displayedError.message}</button>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")&&t.guidanceUnsigned} {result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"&&t.guidancePreserveE} {result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"&&t.guidanceUnsignedShift} {result.guidance==="MANO_SEQUENCE_UNSIGNED_CLEARS_E"&&t.guidanceClearsE} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"&&t.guidanceBitwise} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}
- <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={text=>{invalidate();setDirection("forward");setPendingReverse(text);}}/></>;
+ <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={requestReverseTransfer}/></>;
 }
