@@ -59,6 +59,27 @@ function Click-Named($scope, [string]$name) {
     $button = Wait-Probe { Find-Button $scope $name } "enabled $name button"
     Invoke-Button $button
 }
+function Read-ExportOutcome($scope) {
+    $tick = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $hits = @()
+        $kind = Match-Property ([System.Windows.Automation.AutomationElement]::ControlTypeProperty) ([System.Windows.Automation.ControlType]::Text)
+        foreach ($node in $scope.FindAll($descendants, $kind)) {
+            try {
+                if ($node.Current.IsOffscreen) { continue }
+                $label = $node.Current.Name
+                if ($label -ceq 'Save cancelled') { $hits += 'cancelled' }
+                elseif ($label -clike 'Save failed: *') { $hits += 'failed' }
+                elseif ($label -clike 'Saved: *') { $hits += 'saved' }
+            } catch [System.Windows.Automation.ElementNotAvailableException] { }
+        }
+        $distinct = @($hits | Sort-Object -Unique)
+        if ($distinct.Count -eq 1) { return $distinct[0] }
+        if ($distinct.Count -gt 1) { return 'ambiguous' }
+        Start-Sleep -Milliseconds 250
+    } while ($tick.Elapsed.TotalSeconds -lt 6)
+    return 'no_terminal_label_observed'
+}
 function Open-SaveAs {
     Click-Named $main 'Export assembly'
     $dialog = Wait-Probe { Find-NativeModal 'Save Mano assembly' } 'real native Save As #32770 dialog in the app process'
@@ -210,7 +231,13 @@ try {
             [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
         }
     } 'normal Mano desktop window' 30
-    Click-Named $main 'Skip tour'
+    $entry = Wait-Probe {
+        $skip = Find-Button $main 'Skip tour'
+        if ($null -ne $skip -and !$skip.Current.IsOffscreen) { return 'tour' }
+        $rtl = Find-Button $main 'RTL / ASM'
+        if ($null -ne $rtl -and !$rtl.Current.IsOffscreen) { return 'workspace' }
+    } 'normal onboarding or visible RTL / ASM workspace' 35
+    if ($entry -eq 'tour') { Click-Named $main 'Skip tour' }
     Click-Named $main 'RTL / ASM'
     Click-Named $main 'Translate'
 
@@ -220,6 +247,7 @@ try {
     Click-NativeButton $save 1
     Wait-Closed 'Save Mano assembly'
     $report['first_dialog_closed'] = $true
+    $report['first_ui_export_outcome'] = Read-ExportOutcome $main
     $report['first_expected_asm_sha256'] = [BitConverter]::ToString(
         [Security.Cryptography.SHA256]::Create().ComputeHash([Convert]::FromBase64String($expected))
     ).Replace('-', '').ToLowerInvariant()
