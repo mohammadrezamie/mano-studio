@@ -346,3 +346,18 @@ fn runtime_guided_sequences_execute_on_the_basic_computer(){
   }
  }
 }
+
+#[test]
+fn guided_assignments_recognize_the_standard_arrow_aliases() {
+    for arrow in ["\u{2190}", "\u{27f5}", "\u{21d0}", "\u{27f8}", "\u{2254}", "<-", "<=", ":="] {
+        let standard = translate_auto(&format!("AC {arrow} 0")).expect(arrow);
+        assert_eq!(standard[0].assembly, "CLA", "{arrow}");
+        let assignment = format!("AC {arrow} 2");
+        assert!(translate_auto(&assignment).is_err(), "{arrow}");
+        let guided = translate_guided(&assignment).expect(arrow);
+        assert_eq!(guided.guidance, Some("MANO_SEQUENCE_DATA_STATE_ONLY"), "{arrow}");
+        assert_eq!(guided.lines.iter().map(|line| line.assembly.as_str()).collect::<Vec<_>>(),
+                   ["CLA", "INC", "INC"], "{arrow}");
+    }
+    assert!(translate_guided("AC \u{21d2} 2").is_err(), "rightward arrow is not assignment syntax");
+}
