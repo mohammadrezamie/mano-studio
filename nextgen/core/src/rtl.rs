@@ -28,6 +28,13 @@ fn diag(line:usize,column:usize,code:&'static str,message:&'static str)->Diagnos
 #[derive(Clone,Debug)]
 struct Token { text:String, column:usize }
 
+fn single_assignment_arrow(c:char)->bool{
+    matches!(c,'\u{2190}'|'\u{27f5}'|'\u{21d0}'|'\u{27f8}'|'\u{2254}')
+}
+fn double_assignment_arrow(first:char,second:Option<char>)->bool{
+    matches!((first,second),('<',Some('-'|'='))|(':',Some('=')))
+}
+
 // Preserve token boundaries: "A C" is not "AC". Columns count Unicode scalar values.
 fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
     let chars:Vec<char>=line.chars().collect();
@@ -41,12 +48,12 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
             while i<chars.len()&&(chars[i].is_ascii_alphanumeric()||chars[i]=='_'){i+=1;}
             let word=chars[start..i].iter().collect::<String>().to_ascii_uppercase();
             if word=="AND" {"&".into()} else {word}
-        }else if matches!(c,'<'|':')&&matches!((c,chars.get(i+1)),('<',Some('-'|'='))|(':',Some('='))){
+        }else if double_assignment_arrow(c,chars.get(i+1).copied()){
             i+=2;"←".into()
         }else{
             i+=1;
             match c{
-                '←'|'⟵'|'⇐'|'⟸'|'≔'=>"←".into(),'∧'|'&'=>"&".into(),'−'|'–'=>"-".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
+                arrow if single_assignment_arrow(arrow)=>"←".into(),'∧'|'&'=>"&".into(),'−'|'–'=>"-".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
                 '='|'+'|'-'|'('|')'|'['|']'|':'|','=>c.to_string(),
                 '@' if template=>"@".into(),
                 _=>return Err(diag(number,col,"RTL_SYNTAX","Unrecognized token in instruction-level RTL")),
