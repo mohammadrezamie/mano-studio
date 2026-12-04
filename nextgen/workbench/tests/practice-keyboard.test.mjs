@@ -118,3 +118,43 @@ test("Chapter 3 assessment restores keyboard focus after submit and retake", asy
     server.kill();
   }
 });
+
+test("Half-adder assessment keeps keyboard focus through submit and retake", async () => {
+  const url = "http://127.0.0.1:4175";
+  const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4175", "--strictPort"], {stdio: "ignore"});
+  let browser;
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 80 && !ready; attempt++) {
+      try { ready = (await fetch(url)).ok; } catch {}
+      if (!ready) await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    assert.ok(ready, "Workbench preview did not start");
+    browser = await chromium.launch();
+    for (const language of ["en", "fa"]) {
+      const page = await browser.newPage();
+      await page.addInitScript(lang => localStorage.setItem("mano.lang", lang), language);
+      await page.goto(url);
+      await page.getByRole("button", {name: language === "en" ? "Skip tour" : "رد کردن راهنما"}).click();
+      await page.getByRole("button", {name: language === "en" ? "Learn" : "آموزش", exact: true}).first().click();
+      for (const choice of ["half-q-0-2", "half-q-1-1", "half-q-2-0"]) {
+        await page.getByTestId(choice).focus();
+        await page.keyboard.press("Enter");
+      }
+      await page.getByTestId("half-submit").focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await page.getByTestId("half-score").textContent(), "3/3");
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "half-score",
+                   "Submitting must move focus to the score instead of the document body");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      assert.equal(await page.getByTestId("half-score").count(), 0);
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "half-q-0-0");
+      assert.equal(await page.getByTestId("half-best").textContent(), "3/3");
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    server.kill();
+  }
+});

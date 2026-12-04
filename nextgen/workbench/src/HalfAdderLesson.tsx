@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {GateGraphic} from "./GateGraphic";
 import {evaluate,initial,makeTruthTable} from "./model";
 import type {Values,TruthTable} from "./model";
@@ -16,6 +16,12 @@ export function HalfAdderLesson({lang}:{lang:Lang}){
  const [values,setValues]=useState<{a:number;b:number;v:Values}|null>(null),[failure,setFailure]=useState(false);
  const [table,setTable]=useState<TruthTable|null>(null),[tableError,setTableError]=useState(false);
  const [answers,setAnswers]=useState<(number|null)[]>(questions.map(()=>null)),[submitted,setSubmitted]=useState(false),[best,setBest]=useState(readBest);
+ const firstChoice=useRef<HTMLButtonElement>(null),scoreElement=useRef<HTMLElement>(null),pendingFocus=useRef(false);
+ useLayoutEffect(()=>{
+  if(!pendingFocus.current)return;
+  pendingFocus.current=false;
+  (submitted?scoreElement.current:firstChoice.current)?.focus();
+ },[submitted]);
  useEffect(()=>{let active=true;setFailure(false);const doc=initial();doc.nodes=doc.nodes.map(n=>n.id==="A"?{...n,value:a}:n.id==="B"?{...n,value:b}:n);
   evaluate(doc).then(v=>{if(active)setValues({a,b,v});}).catch(()=>{if(active){setValues(null);setFailure(true);}});return()=>{active=false;};
  },[a,b]);
@@ -25,7 +31,7 @@ export function HalfAdderLesson({lang}:{lang:Lang}){
  const ready=current!==null&&(sum===0||sum===1)&&(carry===0||carry===1);
  const score=answers.reduce<number>((total,v,i)=>total+(v===questions[i].answer?1:0),0);
  const choose=(input:"a"|"b",v:number)=>{setReveal(false);setPrediction(null);if(input==="a")setA(v);else setB(v);};
- function submit(){if(answers.some(v=>v===null)||submitted)return;setSubmitted(true);const next=Math.max(best,score);setBest(next);try{localStorage.setItem(storage,String(next));}catch{/* Local progress may be unavailable. */}}
+ function submit(){if(answers.some(v=>v===null)||submitted)return;pendingFocus.current=true;setSubmitted(true);const next=Math.max(best,score);setBest(next);try{localStorage.setItem(storage,String(next));}catch{/* Local progress may be unavailable. */}}
  const options=["SUM=0 · CARRY=0","SUM=0 · CARRY=1","SUM=1 · CARRY=0","SUM=1 · CARRY=1"];
  return <section className="interactiveLesson" data-testid="half-lesson" aria-label={fa?"درس تعاملی نیم‌جمع‌کننده":"Interactive half-adder lesson"}>
  <div className="lessonBanner"><div><span className="eyebrow">{fa?"فصل ۱ · آزمایش تعاملی":"CHAPTER 1 · LIVE EXPERIMENT"}</span><h2>{fa?"نیم‌جمع‌کننده را کشف کنید":"Discover the half adder"}</h2><p>{fa?"هدف: تفاوت XOR و AND را بفهمید و مجموع و نقلی جمع دو بیت را پیش‌بینی کنید. پیش‌نیاز: صفر و یک.":"Objective: distinguish XOR from AND and predict the sum and carry of two bits. Prerequisite: binary 0 and 1."}</p></div><strong dir="ltr" data-testid="half-best">{best}/{questions.length}</strong></div>
@@ -40,7 +46,7 @@ export function HalfAdderLesson({lang}:{lang:Lang}){
  <p className="hint">{fa?"سیگنال‌ها با موتور مدار محاسبه می‌شوند؛ خروجی تا ثبت پیش‌بینی پنهان است.":"Signals are computed by the circuit engine; outputs remain hidden until prediction is recorded."}</p>
  {failure?<p role="alert">{fa?"محاسبه مدار ناموفق بود. ورودی را تغییر دهید و دوباره تلاش کنید.":"Circuit evaluation failed. Change an input and retry."}</p>:reveal&&ready?<div role="status" data-testid="half-feedback" className="lessonFeedback"><strong dir="ltr" data-testid="half-result">SUM={sum} · CARRY={carry}</strong><p>{prediction===Number(sum)*2+Number(carry)?(fa?"پیش‌بینی درست بود.":"Correct prediction."):(fa?"پیش‌بینی را با خروجی واقعی مقایسه کنید.":"Compare your prediction with the actual output.")} {fa?"XOR فقط برای ورودی‌های متفاوت یک است؛ AND فقط وقتی هر دو ورودی یک‌اند.":"XOR is high only for different inputs; AND is high only when both are high."}</p></div>:null}</div></div>
  <details className="lessonTruth"><summary>{fa?"مثال حل‌شده و جدول درستی":"Worked example and truth table"}</summary><p>{fa?"در جمع دودویی ۱+۱، حاصل ۱۰ است: بیت مجموع صفر و بیت نقلی یک.":"Binary 1+1 is 10: the sum bit is zero and the carry bit is one."}</p>{table?<table dir="ltr"><thead><tr>{[...table.inputs,...table.probes].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{table.rows.map((row,i)=><tr key={i}>{[...row.inputs,...row.outputs].map((v,j)=><td key={j}>{v??"?"}</td>)}</tr>)}</tbody></table>:<p>{tableError?(fa?"جدول درستی محاسبه نشد.":"Truth table unavailable."):(fa?"در حال محاسبه…":"Calculating…")}</p>}</details>
- <div className="lessonExam"><h3>{fa?"آزمون مستقل درس":"Lesson assessment"}</h3><p className="hint">{fa?"هر سه سؤال را پاسخ دهید؛ نتیجه و توضیح پس از ارسال نمایش داده می‌شود.":"Answer all three questions; results and explanations appear after submission."}</p>{questions.map((q,i)=><fieldset key={i}><legend dir="ltr">{i+1}. A={q.a}, B={q.b} → SUM, CARRY?</legend><div className="lessonChoices">{options.map((option,k)=><button key={k} dir="ltr" data-testid={"half-q-"+i+"-"+k} aria-pressed={answers[i]===k} disabled={submitted} onClick={()=>setAnswers(prev=>prev.map((v,j)=>j===i?k:v))}>{option}</button>)}</div>{submitted&&<p>{answers[i]===q.answer?(fa?"درست: ":"Correct: "):(fa?"نادرست: ":"Incorrect: ")}{fa?q.fa:q.en}</p>}</fieldset>)}
- {submitted?<><strong role="status" data-testid="half-score" dir="ltr">{score}/{questions.length}</strong><button onClick={()=>{setSubmitted(false);setAnswers(questions.map(()=>null));}}>{fa?"آزمون دوباره":"Try again"}</button></>:<button className="primary" data-testid="half-submit" disabled={answers.some(v=>v===null)} onClick={submit}>{fa?"ارسال آزمون":"Submit assessment"}</button>}</div>
+ <div className="lessonExam"><h3>{fa?"آزمون مستقل درس":"Lesson assessment"}</h3><p className="hint">{fa?"هر سه سؤال را پاسخ دهید؛ نتیجه و توضیح پس از ارسال نمایش داده می‌شود.":"Answer all three questions; results and explanations appear after submission."}</p>{questions.map((q,i)=><fieldset key={i}><legend dir="ltr">{i+1}. A={q.a}, B={q.b} → SUM, CARRY?</legend><div className="lessonChoices">{options.map((option,k)=><button key={k} dir="ltr" data-testid={"half-q-"+i+"-"+k} ref={i===0&&k===0?firstChoice:undefined} aria-pressed={answers[i]===k} disabled={submitted} onClick={()=>setAnswers(prev=>prev.map((v,j)=>j===i?k:v))}>{option}</button>)}</div>{submitted&&<p>{answers[i]===q.answer?(fa?"درست: ":"Correct: "):(fa?"نادرست: ":"Incorrect: ")}{fa?q.fa:q.en}</p>}</fieldset>)}
+ {submitted?<><strong role="status" data-testid="half-score" ref={scoreElement} tabIndex={-1} aria-label={fa?`نمره: ${score} از ${questions.length}`:`Score: ${score} of ${questions.length}`} dir="ltr">{score}/{questions.length}</strong><button onClick={()=>{pendingFocus.current=true;setSubmitted(false);setAnswers(questions.map(()=>null));}}>{fa?"آزمون دوباره":"Try again"}</button></>:<button className="primary" data-testid="half-submit" disabled={answers.some(v=>v===null)} onClick={submit}>{fa?"ارسال آزمون":"Submit assessment"}</button>}</div>
  </section>;
 }
