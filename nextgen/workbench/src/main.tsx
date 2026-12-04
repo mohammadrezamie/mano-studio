@@ -38,7 +38,9 @@ function Workbench(){
  const [theme,setTheme]=useState(()=>localStorage.getItem("mano.theme")==="light"?"light":"dark");
  const [reduce,setReduce]=useState(()=>localStorage.getItem("mano.reduce")==="true");
  const [motion,setMotion]=useState(()=>localStorage.getItem("mano.motion")!=="false");
- const [route,setRoute]=useState<Workspace>("home");
+ const [route,setRouteState]=useState<Workspace>("home");
+ const navigationRequest=useRef(0);
+ function setRoute(next:Workspace){navigationRequest.current++;setRouteState(next);}
  const [doc,setDoc]=useState<Circuit>(initial); const [history,setHistory]=useState<{doc:Circuit;example:ExampleKind;baseline:Circuit}[]>([]);
  const [example,setExample]=useState<ExampleKind>("half");
  const [baseline,setBaseline]=useState<Circuit>(initial);
@@ -105,7 +107,7 @@ function Workbench(){
  function drop(e:ReactDragEvent<SVGSVGElement>){e.preventDefault();const kind=e.dataTransfer.getData("application/x-mano-part");if(Object.hasOwn(pins,kind)){const p=point(e.clientX,e.clientY);add(kind as Kind,p.x-NW/2,p.y-NH/2);}}
  async function importProject(file:File|undefined){
   if(!file)return;
-  const request=++projectRequest.current,revision=editRevision.current;
+  const request=++projectRequest.current,revision=editRevision.current,navigation=navigationRequest.current;
   wireRevision.current++;setReplacement(null);setSource(null);
   if(file.size>PROJECT_LIMIT){setProjectState("limit");return;}
   setProjectState("reading");
@@ -113,7 +115,10 @@ function Workbench(){
    const next=readProject(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
    await evaluate(next);
    if(request!==projectRequest.current||revision!==editRevision.current)return;
-   commit(next);setExample("custom");setBaseline(next);setSelected(null);setHighlightedNet(null);setSource(null);setRoute("lab");setProjectState("loaded");
+   commit(next);setExample("custom");setBaseline(next);setSelected(null);setHighlightedNet(null);setSource(null);
+   // Completing a file import must not undo newer deliberate navigation.
+   if(navigationRequest.current===navigation)setRoute("lab");
+   setProjectState("loaded");
   }catch(e){if(request===projectRequest.current&&revision===editRevision.current)setProjectState(e instanceof Error&&e.message==="PROJECT_LIMIT"?"limit":"error");}
  }
  function exportProject(){

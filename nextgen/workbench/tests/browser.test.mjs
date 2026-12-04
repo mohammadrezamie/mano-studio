@@ -936,3 +936,48 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
   assert.equal(await damaged.getByTestId("rtl-mode").inputValue(),"auto");
  } finally {await browser?.close();server.kill();}
 });
+
+test("A circuit import finishing in the background does not interrupt a newer workspace choice",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4192","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4192")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   let resume;
+   const pending=new Promise(resolve=>{resume=resolve;});
+   const read=File.prototype.arrayBuffer;
+   File.prototype.arrayBuffer=function(){
+    if(this.name==="delayed-example.mano")return read.call(this).then(bytes=>pending.then(()=>bytes));
+    return read.call(this);
+   };
+   window.finishDelayedManoRead=resume;
+  });
+  await page.goto("http://127.0.0.1:4192");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  const circuitNav=page.getByRole("complementary",{name:"Activities"}).getByRole("button",{name:"Circuit lab",exact:true});
+  await circuitNav.click();
+  const fixture={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"WAIT_OUTPUT",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"WAIT_OUTPUT",pin:0}]};
+  await page.getByTestId("project-file").setInputFiles({name:"delayed-example.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))});
+  await page.getByTestId("project-status").waitFor();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const draft="T4: S \u2190 0";
+  await page.getByTestId("rtl-source").fill(draft);
+  // Release only the synthetic file read and allow React to commit the result.
+  await page.evaluate(()=>new Promise(resolve=>{
+   window.finishDelayedManoRead();
+   requestAnimationFrame(()=>requestAnimationFrame(resolve));
+  }));
+  assert.equal(await page.getByTestId("rtl-source").isVisible(),true,"completed circuit import must not switch away from the latest workspace");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),draft);
+  await circuitNav.click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="WAIT_OUTPUT"]')?.textContent==="1");
+  assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await page.locator('[data-probe="WAIT_OUTPUT"]').count(),0);
+ }finally{await browser?.close();server.kill();}
+});
