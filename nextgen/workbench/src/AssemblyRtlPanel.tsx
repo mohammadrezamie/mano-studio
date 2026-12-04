@@ -20,7 +20,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   if(f.size>1048576){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
   try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
-  catch{if(id===revision.current){const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:project?"Select a valid Qt Beta ASM source project.":"Unable to read a UTF-8 assembly file",origin:"file"});}}
+  catch(cause){if(id===revision.current){const binary=cause instanceof Error&&cause.message==="SOURCE_FILE_BINARY";const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:binary?"SOURCE_FILE_BINARY":project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:binary?"File contains NUL characters. Save the source as UTF-8 text and try again.":project?"Select a valid Qt Beta ASM source project.":"Unable to read a UTF-8 assembly file",origin:"file"});}}
   finally{if(id===revision.current)setReading(false);}
  }
  async function convert(){

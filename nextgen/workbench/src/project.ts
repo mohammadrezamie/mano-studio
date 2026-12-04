@@ -37,6 +37,8 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
      typeof parsed.payload!=="string"||/[\uD800-\uDFFF]/u.test(parsed.payload))fail();
   text=parsed.payload;
  }
+ // UTF-8 decoding alone accepts NUL bytes, including common BOM-less UTF-16 inputs.
+ if(text.includes("\u0000"))throw Error("SOURCE_FILE_BINARY");
  return text.replace(/\r\n?/g,"\n");
 }
 function importQtCircuit(raw:unknown):Circuit{

@@ -71,7 +71,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(f.size>1048576){setError({line:1,column:1,code:"RTL_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
   try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
-  catch{if(id===revision.current){const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:project?"Select a valid Qt Beta RTL source project.":"Unable to read a UTF-8 RTL file",origin:"file"});}}
+  catch(cause){if(id===revision.current){const binary=cause instanceof Error&&cause.message==="SOURCE_FILE_BINARY";const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:binary?"SOURCE_FILE_BINARY":project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:binary?"File contains NUL characters. Save the source as UTF-8 text and try again.":project?"Select a valid Qt Beta RTL source project.":"Unable to read a UTF-8 RTL file",origin:"file"});}}
   finally{if(id===revision.current)setReading(false);}
  }
  function focusError(){
