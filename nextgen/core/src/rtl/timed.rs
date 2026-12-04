@@ -71,7 +71,8 @@ fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Di
         if token.text==","{
             if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Empty transfer"));}
             validate_delimiters(&group,line)?;
-            groups.push(normalize_condition(std::mem::take(&mut group)));
+            let transfers=std::mem::take(&mut group).into_iter().map(|token|token.text).collect();
+            groups.push(normalize_condition(transfers));
         }else{group.push(token.clone());}
     }
     if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Missing transfer after timing label or comma"));}
