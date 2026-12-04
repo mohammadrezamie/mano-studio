@@ -33,6 +33,19 @@ test("File imports preserve completed translations unless new source is accepted
    await page.getByTestId(s.convert).click();
    await page.waitForFunction(([id,text])=>document.querySelector('[data-testid="'+id+'"]')?.value===text,[s.target,s.output]);
 
+   for (const invalid of [
+    {name:"utf16-no-bom."+s.kind,mimeType:"text/plain",buffer:Buffer.from("HLT","utf16le")},
+    {name:"binary-payload.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind:s.kind,payload:"draft\u0000binary"}))},
+   ]) {
+    await picker.setInputFiles(invalid);
+    await page.waitForFunction(([errorId,promptId])=>document.querySelector('[data-testid="'+errorId+'"]')||document.querySelector('[data-testid="'+promptId+'"]'),[s.error,s.confirm]);
+    assert.equal(await page.getByTestId(s.confirm).count(),0,"NUL-containing input must not offer to replace the draft");
+    assert.match(await page.getByTestId(s.error).innerText(),/SOURCE_FILE_BINARY.*UTF-8/);
+    assert.equal(await source.inputValue(),s.init);
+    assert.equal(await target.inputValue(),s.output);
+    assert.equal(await exportButton.isEnabled(),true);
+   }
+
    await pick(s.kind,s.next);
    await page.getByTestId(s.cancel).waitFor();
    assert.equal(await exportButton.isDisabled(),true);
