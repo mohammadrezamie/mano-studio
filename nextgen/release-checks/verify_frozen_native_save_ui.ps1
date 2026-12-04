@@ -219,7 +219,21 @@ try {
     Set-NativeFileName $save $target
     Click-NativeButton $save 1
     Wait-Closed 'Save Mano assembly'
-    Wait-Probe { (Test-Path -LiteralPath $target -PathType Leaf) -and (DiskBytes $target) -ceq $expected } 'exact ASM bytes in Persian Unicode path' | Out-Null
+    $report['first_dialog_closed'] = $true
+    $report['first_expected_asm_sha256'] = [BitConverter]::ToString(
+        [Security.Cryptography.SHA256]::Create().ComputeHash([Convert]::FromBase64String($expected))
+    ).Replace('-', '').ToLowerInvariant()
+    $report['first_target_exists'] = $false
+    try {
+        Wait-Probe { Test-Path -LiteralPath $target -PathType Leaf } 'ASM file present at the requested Unicode path' | Out-Null
+        $report['first_target_exists'] = $true
+        $report['first_target_bytes'] = (Get-Item -LiteralPath $target).Length
+        $report['first_target_sha256'] = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ((DiskBytes $target) -cne $expected) { throw 'Saved ASM at the exact Unicode path did not equal the source fixture' }
+    } finally {
+        # Only count synthetic files in the disposable target directory. Do not retain paths or contents.
+        $report['synthetic_output_file_count'] = @(Get-ChildItem -LiteralPath $documents -File -Force).Count
+    }
     $report.save_unicode = $true
 
     $save = Open-SaveAs
