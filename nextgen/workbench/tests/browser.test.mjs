@@ -780,6 +780,17 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   await page.getByTestId("cpu-run").click();
   const address=page.getByTestId("cpu-memory-address");
   await address.waitFor();
+  await page.getByTestId("cpu-next").click();
+  await page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true}).click();
+  assert.equal(await source.inputValue(),program,"Requesting an example must not discard the current Assembly draft");
+  assert.match(await page.getByTestId("cpu-clock").textContent(),/^1 \/ 2/);
+  assert.equal(await page.getByTestId("cpu-run").isDisabled(),true);
+  await page.getByTestId("cpu-example-cancel").click();
+  assert.equal(await page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true}).evaluate(el=>document.activeElement===el),true);
+  assert.equal(await source.inputValue(),program);
+  assert.match(await page.getByTestId("cpu-clock").textContent(),/^1 \/ 2/);
+  assert.equal(await page.getByTestId("cpu-run").isEnabled(),true);
+  await page.getByTestId("cpu-prev").click();
   async function type(value){
    await address.focus();
    await page.keyboard.press("Control+a");
@@ -863,6 +874,13 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   assert.match(await error.textContent(),/ASM_EMPTY/);
   assert.doesNotMatch(await error.textContent(),/خط 1/);
   assert.equal(await errorLink.count(),0,"A document-level fault must not claim line 1");
+  await page.getByTestId("cpu-panel").getByRole("button",{name:"مثال",exact:true}).click();
+  assert.equal(await source.inputValue(),"; comment only");
+  await page.getByTestId("cpu-example-confirm").click();
+  assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+  assert.match(await source.inputValue(),/^ORG 100\nLDA A\n/);
+  assert.equal(await error.count(),0);
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
 
 
  }finally{await browser?.close();server.kill();}
