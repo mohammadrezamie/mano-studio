@@ -9,7 +9,7 @@
 - Native Windows x64 Save As is wired for standard ASM, annotated guided ASM, reverse-translated RTL and circuit `.mano` projects. The WebView supplies bounded content, suggested filename and a closed format enum; the native dialog owns destination selection and overwrite confirmation.
 - The native writer stages and syncs a same-directory temporary file, performs atomic replacement/create, verifies exact saved bytes and attempts rollback on post-write verification failure.
 - UI sanitization preserves Persian letters, spaces and U+200C ZWNJ. Rust validation additionally rejects reserved Windows device names and invalid/path characters.
-- Added a guided-ASM annotation helper, Rust writer tests, a two-direction Playwright IPC contract test, and installed WebView smoke coverage for repeated ASM/RTL/.mano exports in normal and RTL-first orders.
+- Added a guided-ASM annotation helper, Rust writer tests, a Playwright IPC contract test for both translation directions and `.mano` project export, and installed WebView smoke coverage for repeated ASM/RTL/.mano exports in normal and RTL-first orders.
 - PR #322 exact-head workflows were triggered after opening the draft. Results must be read against the latest PR head; a later commit invalidates older run evidence.
 - The installed smoke deliberately uses an isolated probe sink and bypasses the real Windows Save dialog. Manual Windows 11 acceptance is still required for Save, Cancel, overwrite confirm/deny, Persian paths, extension handling, write failures and repeated saves.
 - Native Save As is Windows x64 only. Browser preview retains its download fallback. No public Stable/Beta release, README download cutover or artifact promotion is authorized by this PR.
