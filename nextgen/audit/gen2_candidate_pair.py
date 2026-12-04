@@ -8,9 +8,11 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import struct
+import subprocess
 import zipfile
 
 
@@ -36,6 +38,39 @@ def digest(stream):
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def check_git_source(source_repo, head, checkout, tree):
+    """Tie expected source IDs to existing local objects, without network."""
+    root = source_repo.resolve()
+    # Do not let caller-provided Git environment or replace refs redirect the
+    # trusted source path or reinterpret an exact commit's object contents.
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
+
+    def git(*args):
+        try:
+            return subprocess.run(
+                ["git", "--no-replace-objects", "-C", str(root), *args],
+                env=env, capture_output=True, check=True, timeout=15,
+            ).stdout
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ValueError("Missing or unreadable local Git object in the reviewed source clone") from error
+
+    top = os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\r\n"))
+    require(Path(top).resolve() == root, "Select the root of the reviewed local Git clone")
+    for sha in {head, checkout}:
+        require(git("cat-file", "-t", sha).rstrip(b"\r\n") == b"commit",
+                "Expected a local Git object of type commit")
+    headers = git("cat-file", "commit", checkout).split(b"\n\n", 1)[0].split(b"\n")
+    require(headers[0] == b"tree " + tree.encode("ascii"), "Local Git checkout tree disagrees with expected source")
+    require(git("cat-file", "-t", tree).rstrip(b"\r\n") == b"tree", "Expected a local Git object of type tree")
+    if checkout == head:
+        return "pr_head"
+    parents = [line[7:] for line in headers[1:] if line.startswith(b"parent ")]
+    require(len(parents) == 2 and parents[1] == head.encode("ascii"),
+            "Local Git checkout is not a PR merge of the expected PR head")
+    return "pr_merge_of_expected_head"
 
 
 def check_run(record, workflow, head):
@@ -97,6 +132,7 @@ def pe_asset(z, name, architectures):
 def verify(args, meta):
     require(all(re.fullmatch(r"[a-f0-9]{40}", value) for value in (args.head, args.checkout, args.tree)),
             "Supply full head, checkout and tree SHA-1 IDs")
+    checkout_kind = check_git_source(args.source_repo, args.head, args.checkout, args.tree)
     setup_run, portable_run = meta["setup_run"], meta["portable_run"]
     check_run(setup_run, SETUP_WORKFLOW, args.head)
     check_run(portable_run, PORTABLE_WORKFLOW, args.head)
@@ -155,7 +191,8 @@ def verify(args, meta):
         "schema": 1,
         "public_release_approved": False,
         "publisher_authenticity_verified": False,
-        "source": {"pr_head": args.head, "checkout": args.checkout, "tree": args.tree},
+        "source": {"pr_head": args.head, "checkout": args.checkout, "tree": args.tree,
+                   "checkout_kind": checkout_kind, "local_git_binding_verified": True},
         "setup": {**setup, "run": setup_run["id"], "artifact": meta["setup"]["id"],
                   "evidence_artifact": meta["evidence"]["id"]},
         "portable": {"name": PORTABLE, "bytes": len(payload), "sha256": zip_hash, "app": portable_app,
@@ -167,6 +204,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("setup", "evidence", "portable", "metadata", "setup-log"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--source-repo", type=Path, required=True,
+                        help="Root of a trusted clone with the exact source objects already fetched")
     for name in ("head", "checkout", "tree"):
         parser.add_argument("--" + name, required=True)
     args = parser.parse_args()

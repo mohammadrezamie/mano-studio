@@ -17,19 +17,26 @@ checkouts, even if they show the same version.
    artifact selections must come from the official repository. Never accept
    substituted metadata or log text from the download source.
 3. Download the Setup run's **package** job log from GitHub, and find its
-   checkout commit. Confirm that commit and its tree independently using the
-   repository's Git commit record; do not infer them from the artifact name
-   or from the API run's head SHA. Use the complete SHA values.
+   checkout commit. Get the expected PR head, checkout and tree from the
+   reviewed GitHub source record, never from archive metadata alone. Make
+   those exact Git objects available in a trusted local clone before running
+   the preflight; it does not fetch objects. Use the complete SHA values.
 
 From the repository root:
 
 ```sh
 python nextgen/audit/gen2_candidate_pair.py \
+  --source-repo . \
   --head PR_HEAD_SHA --checkout BUILD_CHECKOUT_SHA --tree SOURCE_TREE_SHA \
   --setup setup-wrapper.zip --evidence setup-evidence-wrapper.zip \
   --portable portable-wrapper.zip --metadata actions-metadata.json \
   --setup-log setup-job.log
 ```
+
+The check requires the local checkout object to contain the expected tree. A
+checkout other than the exact PR head must be a two-parent PR merge with that
+head as its second parent. This object check is not an attestation: the source
+pins, GitHub metadata and job log still need to come from trusted review.
 
 The check binds both assets to the same checkout and authorized workflow
 identities; reconciles wrapper hashes, CI inner checksums, and all Portable
