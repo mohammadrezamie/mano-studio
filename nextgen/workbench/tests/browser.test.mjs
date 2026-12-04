@@ -867,3 +867,72 @@ test("CPU inspector validates memory addresses and links verified trace frames t
 
  }finally{await browser?.close();server.kill();}
 });
+
+test("RTL and Assembly drafts survive reload only in their current browser session",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4191","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4191")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const url="http://127.0.0.1:4191";
+  const page=await browser.newPage();
+  const enterForward=async p=>{
+   await p.getByTestId("nav-rtl").click();
+   await p.getByTestId("rtl-editor-toggle").click();
+  };
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await enterForward(page);
+  const rtl="T4: S \u2190 0",asm="ORG 100\nCLA\nHLT\nEND";
+  await page.getByTestId("rtl-mode").selectOption("timed");
+  await page.getByTestId("rtl-source").fill(rtl);
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-mode").selectOption("addressed");
+  await page.getByTestId("reverse-source").fill(asm);
+  await page.reload();
+  await enterForward(page);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),rtl,"reload must keep the active RTL draft");
+  assert.equal(await page.getByTestId("rtl-mode").inputValue(),"timed");
+  assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),asm);
+  assert.equal(await page.getByTestId("reverse-mode").inputValue(),"addressed");
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+  await page.getByTestId("reverse-source").fill("");
+  await page.reload();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"","clear must not revive an earlier draft");
+
+  const fresh=await browser.newPage();
+  await fresh.goto(url);
+  await fresh.getByRole("button",{name:"Skip tour"}).click();
+  await enterForward(fresh);
+  assert.notEqual(await fresh.getByTestId("rtl-source").inputValue(),rtl);
+  assert.equal(await fresh.getByTestId("rtl-mode").inputValue(),"auto");
+  await fresh.getByTestId("direction-reverse").click();
+  assert.notEqual(await fresh.getByTestId("reverse-source").inputValue(),asm);
+  assert.equal(await fresh.getByTestId("reverse-mode").inputValue(),"compact");
+
+  const damaged=await browser.newPage();
+  await damaged.addInitScript(()=>{
+   const key="mano.classroom.session-draft.v1.rtl";
+   sessionStorage.setItem(key,JSON.stringify({version:1,source:"should not restore",mode:"unknown"}));
+   const write=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(name,value){
+    if(this===sessionStorage&&name.startsWith("mano.classroom.session-draft.v1."))throw new DOMException("Test quota","QuotaExceededError");
+    return write.call(this,name,value);
+   };
+  });
+  await damaged.goto(url);
+  await damaged.getByRole("button",{name:"Skip tour"}).click();
+  await enterForward(damaged);
+  assert.notEqual(await damaged.getByTestId("rtl-source").inputValue(),"should not restore");
+  await damaged.getByTestId("rtl-source").fill(rtl);
+  assert.equal(await damaged.getByTestId("rtl-source").inputValue(),rtl,"quota failure must not block editing");
+  await damaged.reload();
+  await enterForward(damaged);
+  assert.notEqual(await damaged.getByTestId("rtl-source").inputValue(),rtl);
+  assert.equal(await damaged.getByTestId("rtl-mode").inputValue(),"auto");
+ } finally {await browser?.close();server.kill();}
+});
