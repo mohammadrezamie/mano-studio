@@ -2,6 +2,8 @@
 
 Updated 3 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
 
+**No GitHub account or desktop installer needed for RTL-to-Assembly review:** Use Python 3 and the public examples in the [Quick review](INSTRUCTOR_REVIEW.md). This exercises the standalone converter, not the Windows desktop app.
+
 **Long-term distribution:** [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) will hold versioned Setup/Portable assets after all applicable release gates pass. No public binary release is currently approved. Actions review packages are retained for a limited period; do not imply anonymous or permanent availability.
 
 If an artifact is no longer available, use the exact tested source archives: [Stable source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/c965a65ad6b864801385a5bc31f24a0721e4e25f.zip), [Beta source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/937d44afbab605fe81b94d8c8304cfe47dc6a6a1.zip). These are source code, not installers. [Source setup](../README.md#run-from-source). Track durable binary availability in [#181](https://github.com/mohammadrezamie/mano-studio/issues/181).
