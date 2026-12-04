@@ -21,6 +21,8 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 ## Download
 
+**Try RTL to Assembly without a GitHub account or desktop installer:** Follow the [Quick review](docs/INSTRUCTOR_REVIEW.md) with Python 3 to compare the example output.
+
 **Permanent entry point:** [Download center](docs/DOWNLOADS.md). It tracks the latest verified builds and source fallback. Official binary releases will be linked here once the release gates pass; current Actions ZIP links are temporary.
 
 **Try the Rust/Tauri Windows x64 engineering preview:** [Download Setup ZIP](docs/DOWNLOADS.md#generation-2-engineering-previews) · [exact source](https://github.com/mohammadrezamie/mano-studio/archive/52e9ae47e47bfc719572d8b94acd84c66921583a.zip) · [Windows verification run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47118748986). GitHub sign-in is required; this build expires on 6 December 2026 at 13:59 UTC. It passed hosted Windows installation, WebView smoke and uninstall. It is unsigned, not a public release or a verified upgrade. Keep your existing installation and original files.
