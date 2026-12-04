@@ -894,7 +894,7 @@ test("Native export suggested filenames preserve Persian half-space in both dire
   await page.getByTestId("nav-rtl").click();
   await page.getByTestId("rtl-editor-toggle").click();
 
-  const halfSpaceName="تمرین‌نهایی.rtl";
+  const halfSpaceName="تمرین‌نهایی نهایی.rtl";
   await page.getByTestId("rtl-file-input").setInputFiles({name:halfSpaceName,mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
   await page.getByTestId("rtl-file-confirm").click();
   await page.getByTestId("rtl-convert").click();
@@ -902,16 +902,16 @@ test("Native export suggested filenames preserve Persian half-space in both dire
   await page.getByTestId("rtl-export").click();
   await page.waitForFunction(()=>window.__manoSaveCalls?.length===1);
   const forwardName=await page.evaluate(()=>window.__manoSaveCalls[0].args.fileName);
-  assert.equal(forwardName,"تمرین‌نهایی.asm");
+  assert.equal(forwardName,"تمرین‌نهایی نهایی.asm");
 
   await page.getByTestId("direction-reverse").click();
-  await page.getByTestId("reverse-file").setInputFiles({name:"تمرین‌نهایی.asm",mimeType:"text/plain",buffer:Buffer.from("CLA")});
+  await page.getByTestId("reverse-file").setInputFiles({name:"تمرین‌نهایی نهایی.asm",mimeType:"text/plain",buffer:Buffer.from("CLA")});
   await page.getByTestId("reverse-file-confirm").click();
   await page.getByTestId("reverse-convert").click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="AC ← 0");
   await page.getByTestId("reverse-export").click();
   await page.waitForFunction(()=>window.__manoSaveCalls?.length===2);
   const reverseName=await page.evaluate(()=>window.__manoSaveCalls[1].args.fileName);
-  assert.equal(reverseName,"تمرین‌نهایی.rtl");
+  assert.equal(reverseName,"تمرین‌نهایی نهایی.rtl");
  }finally{await browser?.close();server.kill();}
 });
