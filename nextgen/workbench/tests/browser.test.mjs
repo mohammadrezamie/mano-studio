@@ -747,6 +747,53 @@ test("React workbench: real interaction, separate lesson, persisted language and
  }finally{if(browser)await browser.close();server.kill();}
 });
 
+test("CPU Assembly and clock limit survive a same-session reload",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4195","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4195")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const url="http://127.0.0.1:4195";
+  const page=await browser.newPage();
+  const program="ORG 120\nCLA\nHLT\nEND";
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-source").fill(program);
+  await page.getByTestId("cpu-limit").selectOption("512");
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-source").fill("CLA\nEND");
+  await page.reload();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nEND","CPU and translator drafts must remain separate");
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),program,"reload must keep the CPU Assembly draft");
+  assert.equal(await page.getByTestId("cpu-limit").inputValue(),"512");
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
+  await page.getByTestId("cpu-source").fill("");
+  await page.reload();
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),"");
+  const fresh=await browser.newPage();
+  await fresh.goto(url);
+  await fresh.getByRole("button",{name:"Skip tour"}).click();
+  await fresh.getByTestId("nav-cpu").click();
+  assert.match(await fresh.getByTestId("cpu-source").inputValue(),/^ORG 100\nLDA A\n/);
+  assert.equal(await fresh.getByTestId("cpu-limit").inputValue(),"128");
+
+  const damaged=await browser.newPage();
+  await damaged.addInitScript(()=>sessionStorage.setItem("mano.classroom.session-draft.v1.cpu",
+    JSON.stringify({version:1,source:"do not restore",mode:1024})));
+  await damaged.goto(url);
+  await damaged.getByRole("button",{name:"Skip tour"}).click();
+  await damaged.getByTestId("nav-cpu").click();
+  assert.notEqual(await damaged.getByTestId("cpu-source").inputValue(),"do not restore");
+  assert.equal(await damaged.getByTestId("cpu-limit").inputValue(),"128");
+ }finally{await browser?.close();server.kill();}
+});
+
 test("CPU inspector validates memory addresses and links verified trace frames to source", async()=>{
  const url="http://127.0.0.1:4179";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4179","--strictPort"],{stdio:"ignore"});

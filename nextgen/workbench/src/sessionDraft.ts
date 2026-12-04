@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState} from "react";
 
-type Draft<M extends string>={source:string;mode:M};
+type Draft<M extends string|number>={source:string;mode:M};
 const MAX_DRAFT_BYTES=1024*1024;
-const modeIsAllowed=<M extends string>(input:unknown,modes:readonly M[]):input is M=>
- typeof input==="string"&&modes.some(mode=>mode===input);
+const modeIsAllowed=<M extends string|number>(input:unknown,modes:readonly M[]):input is M=>
+ modes.some(mode=>mode===input);
 
-function readDraft<M extends string>(key:string,fallback:Draft<M>,modes:readonly M[]):Draft<M>{
+function readDraft<M extends string|number>(key:string,fallback:Draft<M>,modes:readonly M[]):Draft<M>{
  try{
   const raw=window.sessionStorage.getItem(key);
   if(!raw||raw.length>MAX_DRAFT_BYTES||new TextEncoder().encode(raw).length>MAX_DRAFT_BYTES)return fallback;
@@ -16,7 +16,7 @@ function readDraft<M extends string>(key:string,fallback:Draft<M>,modes:readonly
 }
 
 /** Best-effort recovery across reloads in this tab, not a document save. */
-export function useSessionDraft<M extends string>(kind:"rtl"|"asm",sourceDefault:string,modeDefault:M,modes:readonly M[]){
+export function useSessionDraft<M extends string|number>(kind:"rtl"|"asm"|"cpu",sourceDefault:string,modeDefault:M,modes:readonly M[]){
  const key="mano.classroom.session-draft.v1."+kind;
  const [draft,setDraft]=useState(()=>readDraft(key,{source:sourceDefault,mode:modeDefault},modes));
  const latest=useRef(draft);
