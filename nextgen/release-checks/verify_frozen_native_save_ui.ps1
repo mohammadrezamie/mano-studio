@@ -1,6 +1,5 @@
 param([string]$ArtifactDirectory, [string]$EvidenceDirectory, [switch]$InstalledReview)
 $ErrorActionPreference = 'Stop'
-if ($InstalledReview) { throw 'Installed review unavailable until the matching exact Setup and build evidence are pinned.' }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
@@ -492,8 +491,8 @@ $report = [ordered]@{
 }
 if ($InstalledReview) {
     $report.acceptance_kind = 'hosted Windows UI Automation; installed NSIS, ASM/RTL/circuit dialogs'
-    $report['setup_outer_artifact_id'] = 15934220330
-    $report['setup_outer_artifact_sha256'] = 'a06b6c0797887f829a2dea2ddd55f1f3de3601d6f4bab7e7853a659c287058e4'
+    $report['setup_outer_artifact_id'] = 15935495069
+    $report['setup_outer_artifact_sha256'] = 'ef805303a97d423ba8f3b08b764906d13659d866549cda4ec250a5b1cd10f7b8'
 }
 $app = $null
 $previousProfile = $env:WEBVIEW2_USER_DATA_FOLDER
@@ -742,20 +741,57 @@ try {
             }
         }
     } 'forward plain source editor'
-    $value = $null
-    if (!$edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$value)) { throw 'No forward editor value readback' }
-    $edit.SetFocus()
-    Wait-Probe {
-        [ManoDialogControls]::GetForegroundWindow() -eq $handle -and
-        [System.Windows.Automation.Automation]::Compare($edit,[System.Windows.Automation.AutomationElement]::FocusedElement)
-    } 'verified guided editor keyboard focus' 5 | Out-Null
     $source = "M[200] " + [char]0x2190 + " 1"
-    [System.Windows.Forms.Clipboard]::SetText($source)
-    try {
-        [System.Windows.Forms.SendKeys]::SendWait('^a')
-        [System.Windows.Forms.SendKeys]::SendWait('^v')
-        Wait-Probe { $value.Current.Value -ceq $source } 'exact guided RTL source readback' 5 | Out-Null
-    } finally { [System.Windows.Forms.Clipboard]::Clear() }
+    $report['guided_input_attempts'] = @()
+    # Reacquire the live WebView edit and its value pattern after each paste.
+    # A provider may replace its accessibility node on a React render.
+    # Retain exact readback, verified foreground/focus and the real keyboard path.
+    $readback = $false
+    for ($attempt=1; $attempt -le 3; $attempt++) {
+        $edit = Wait-Probe {
+            foreach ($candidate in $main.FindAll($descendants,$name)) {
+                if ($candidate.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and
+                    $candidate.Current.IsEnabled -and $candidate.Current.IsKeyboardFocusable -and
+                    !$candidate.Current.IsOffscreen) { return $candidate }
+            }
+        } 'live visible guided editor'
+        [void][ManoDialogControls]::SetForegroundWindow($handle)
+        $edit.SetFocus()
+        Wait-Probe {
+            [ManoDialogControls]::GetForegroundWindow() -eq $handle -and
+            [System.Windows.Automation.Automation]::Compare($edit,[System.Windows.Automation.AutomationElement]::FocusedElement)
+        } 'verified guided editor keyboard focus' 5 | Out-Null
+        $observation = [ordered]@{attempt=$attempt;exact=$false;last_value=$null}
+        $report.guided_input_attempts += $observation
+        [System.Windows.Forms.Clipboard]::SetText($source)
+        try {
+            [System.Windows.Forms.SendKeys]::SendWait('^a')
+            [System.Windows.Forms.SendKeys]::SendWait('^v')
+            try {
+                Wait-Probe {
+                    foreach ($candidate in $main.FindAll($descendants,$name)) {
+                        if ($candidate.Current.ControlType -ne [System.Windows.Automation.ControlType]::Edit -or
+                            $candidate.Current.IsOffscreen -or !$candidate.Current.IsEnabled) { continue }
+                        $liveValue = $null
+                        if ($candidate.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$liveValue) -and !$liveValue.Current.IsReadOnly) {
+                            $observation.last_value = $liveValue.Current.Value
+                            if ($observation.last_value -ceq $source -and
+                                [ManoDialogControls]::GetForegroundWindow() -eq $handle -and
+                                [System.Windows.Automation.Automation]::Compare($candidate,[System.Windows.Automation.AutomationElement]::FocusedElement)) {
+                                return $true
+                            }
+                        }
+                    }
+                } 'exact guided RTL source readback with verified focus' 5 | Out-Null
+                $observation.exact = $true
+                $readback = $true
+            } catch {
+                if (!$_.Exception.Message.Contains('UI Automation did not observe: exact guided RTL source readback')) { throw }
+            }
+        } finally { [System.Windows.Forms.Clipboard]::Clear() }
+        if ($readback) { break }
+    }
+    if (!$readback) { throw 'Exact guided RTL source readback failed after bounded keyboard retries' }
     [System.Windows.Forms.SendKeys]::SendWait('^{ENTER}')
     Wait-Probe { Find-Button $main 'Export annotated guided ASM' } 'enabled annotated export' | Out-Null
     if ($null -ne (Find-Button $main 'Export assembly')) { throw 'Unannotated export enabled for guided result' }

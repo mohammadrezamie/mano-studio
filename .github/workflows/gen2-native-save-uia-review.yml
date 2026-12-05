@@ -39,3 +39,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  installed-native-dialog:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/current-gen2-native-save-modal'
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download independently pinned candidate and build evidence archives
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pins = @(
+            @{id=15935016837; sha='5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9'; directory='pin'},
+            @{id=15935495069; sha='ef805303a97d423ba8f3b08b764906d13659d866549cda4ec250a5b1cd10f7b8'; directory='setup-pin'},
+            @{id=15935275677; sha='f2dfa4b22a33e2aed2d6e51c0281afc3266b922fb63aff76d03e65e2551d97e0'; directory='evidence-pin'}
+          )
+          foreach ($pin in $pins) {
+            $archive = Join-Path $env:RUNNER_TEMP ("mano-pinned-" + $pin.id + ".zip")
+            curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 240 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/$($pin.id)/zip"
+            if ($LASTEXITCODE -ne 0) { throw 'Pinned GitHub artifact download failed' }
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.sha) { throw 'Wrong outer artifact bytes' }
+            Expand-Archive -LiteralPath $archive -DestinationPath $pin.directory
+          }
+      - name: Install exact Setup, run normal native dialogs, uninstall
+        shell: powershell
+        run: ./nextgen/release-checks/verify_frozen_installed_save_ui.ps1 -PortableDirectory pin -SetupDirectory setup-pin -BuildEvidenceDirectory evidence-pin -EvidenceDirectory "$env:RUNNER_TEMP/mano-installed-uia-report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-installed-native-save-uia-report
+          path: ${{ runner.temp }}/mano-installed-uia-report/
+          if-no-files-found: ignore
+          retention-days: 7
