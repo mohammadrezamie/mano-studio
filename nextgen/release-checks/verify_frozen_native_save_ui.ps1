@@ -1,5 +1,6 @@
 param([string]$ArtifactDirectory, [string]$EvidenceDirectory, [switch]$InstalledReview)
 $ErrorActionPreference = 'Stop'
+if ($InstalledReview) { throw 'Installed review unavailable until the matching exact Setup and build evidence are pinned.' }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
@@ -21,8 +22,8 @@ Expand-Archive -LiteralPath $portable -DestinationPath $unpacked
 $manifest = Get-Content -LiteralPath (Join-Path $unpacked 'preview-manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.schema -ne 1 -or $manifest.channel -cne 'preview' -or
     $manifest.platform -cne 'windows-x64' -or $manifest.public_release_approved -ne $false -or
-    $manifest.source_commit -cne 'd69218a02e0ed5463fb3f448ca3cf6abe71fc1bd' -or
-    $manifest.source_tree -cne '421b6eb8b8d08d1a4bb2bc5368f58a8f0afb103f') {
+    $manifest.source_commit -cne '389bcb41a89076433026f904a2e96bd77ffa9514' -or
+    $manifest.source_tree -cne '0bb505a003b43c32c17fa365ae6854bfa3fa014f') {
     throw 'Portable source identity mismatch'
 }
 $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
@@ -32,6 +33,7 @@ if ($entry.Count -ne 1 -or $entry[0].sha256 -cne $exeHash -or $entry[0].bytes -n
     throw 'Extracted executable does not match the pinned archive manifest'
 }
 
+if ($exeHash -cne 'e463a7562221e97a31a7a4499dec91bda0d92e73d4e60f1a21b1ed609d7a891d') { throw 'Portable executable differs from independently reviewed native RTL executable' }
 $portableExeHash = $exeHash
 if ($InstalledReview) {
     # The wrapper independently pins and verifies the NSIS archive and setup
@@ -472,8 +474,8 @@ $expected = [Convert]::ToBase64String($encoding.GetBytes("LDA 100`nADD 101`nSTA 
 $sentinel = $encoding.GetBytes("ORIGINAL TEST BYTES`n")
 $report = [ordered]@{
     schema = 1
-    outer_artifact_id = 15933513893
-    outer_artifact_sha256 = 'c61c2eb06e0956e665337704a714b674ce664fe11196e2f684449426541fccd5'
+    outer_artifact_id = 15935016837
+    outer_artifact_sha256 = '5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9'
     source_commit = $manifest.source_commit
     source_tree = $manifest.source_tree
     portable_sha256 = $portableHash
