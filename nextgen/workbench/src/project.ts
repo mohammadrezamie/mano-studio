@@ -28,7 +28,20 @@ function rejectDuplicateKeys(text:string){
   if(scopes.length>64)fail();
  }
 }
+const BOM="\uFEFF";
+function rejectRepeatedSourceBom(text:string){
+ if(text.startsWith(BOM+BOM))throw Error("SOURCE_FILE_BOM");
+}
+
+export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):string{
+ // Retain every marker on decode so this boundary can distinguish one from two.
+ const text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);
+ return readSourceText(text,name,kind);
+}
+
 export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
+ rejectRepeatedSourceBom(text);
+ if(text.startsWith(BOM))text=text.slice(1);
  if(/\.mano$/i.test(name)){
   const parsed:unknown=JSON.parse(text);
   rejectDuplicateKeys(text);
@@ -36,6 +49,7 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
      parsed.format!=="mano-studio"||parsed.version!==1||parsed.kind!==kind||
      typeof parsed.payload!=="string"||/[\uD800-\uDFFF]/u.test(parsed.payload))fail();
   text=parsed.payload;
+  rejectRepeatedSourceBom(text);
  }
  // UTF-8 decoding alone accepts NUL bytes, including common BOM-less UTF-16 inputs.
  if(text.includes("\u0000"))throw Error("SOURCE_FILE_BINARY");
