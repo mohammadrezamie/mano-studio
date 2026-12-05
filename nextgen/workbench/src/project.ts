@@ -37,15 +37,22 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
      typeof parsed.payload!=="string"||/[\uD800-\uDFFF]/u.test(parsed.payload))fail();
   text=parsed.payload;
  }
+ // UTF-8 decoding alone accepts NUL bytes, including common BOM-less UTF-16 inputs.
+ if(text.includes("\u0000"))throw Error("SOURCE_FILE_BINARY");
  return text.replace(/\r\n?/g,"\n");
 }
 function importQtCircuit(raw:unknown):Circuit{
  if(!record(raw)||raw.format!=="mano-logic")fail();
  if(raw.version!==2)legacyUnsupported();
- if(!exactKeys(raw,["format","version","inputs","gates","outputs","positions"])||
-    !Array.isArray(raw.inputs)||!Array.isArray(raw.gates)||!Array.isArray(raw.outputs)||!Array.isArray(raw.positions))fail();
+ const fields=["format","version","inputs","gates","outputs"];
+ // The Qt v2 reader treats an omitted positions field as an empty layout.
+ const hasPositions=Object.hasOwn(raw,"positions");
+ const savedPositions=hasPositions?raw.positions:[];
+ if(hasPositions)fields.push("positions");
+ if(!exactKeys(raw,fields)||
+    !Array.isArray(raw.inputs)||!Array.isArray(raw.gates)||!Array.isArray(raw.outputs)||!Array.isArray(savedPositions))fail();
  if(raw.inputs.length<1||raw.inputs.length>10||raw.gates.length>96||raw.outputs.length<1||raw.outputs.length>16||
-    raw.positions.length>raw.inputs.length+raw.gates.length+raw.outputs.length)fail();
+    savedPositions.length>raw.inputs.length+raw.gates.length+raw.outputs.length)fail();
 
  const nodes:Part[]=[],wires:Wire[]=[],signals=new Set<string>(),ids=new Set<string>(),layoutIds=new Map<string,string>();
  function add(name:unknown,type:Kind,layoutPrefix=""):string{
@@ -75,7 +82,7 @@ function importQtCircuit(raw:unknown):Circuit{
  if(wires.some(w=>!signals.has(w.from)))fail();
 
  const positions=new Map<string,{x:number;y:number}>();
- for(const entry of raw.positions){
+ for(const entry of savedPositions){
   if(!Array.isArray(entry)||entry.length!==3||typeof entry[0]!=="string")fail();
   const [name,x,y]=entry,key=layoutIds.get(name);
   if(key===undefined||positions.has(key))fail();
@@ -102,8 +109,10 @@ function importQtCircuit(raw:unknown):Circuit{
 export function readProject(text:string):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
+ // Reject ambiguity before choosing a format; JSON.parse already selected
+ // the last value of any duplicate key, including the format discriminator.
+ rejectDuplicateKeys(text);
  if(record(parsed)&&(parsed.format==="mano-studio"||parsed.format==="mano-logic")){
-  rejectDuplicateKeys(text);
   if(parsed.format==="mano-logic")return importQtCircuit(parsed);
   if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
   if(parsed.version!==1||parsed.kind!=="circuit")legacyUnsupported();

@@ -1,6 +1,6 @@
 """Read-only preflight for Gen 2 Windows Setup plus Portable preview candidates.
 
-GitHub API snapshots and the Windows Setup job log must come from GitHub.
+GitHub API snapshots and both Windows package job logs must come from GitHub.
 This does not authenticate a publisher, sign, approve, or publish a release.
 """
 
@@ -8,9 +8,11 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import struct
+import subprocess
 import zipfile
 
 
@@ -23,6 +25,10 @@ EVIDENCE_ARTIFACT = "gen2-desktop-packaging-evidence"
 PORTABLE_ARTIFACT = "gen2-windows-x64-portable-preview"
 PORTABLE = "ManoStudio-Gen2-Preview-Windows-x64.zip"
 APP = "mano-studio-gen2.exe"
+SETUP_BUILD_LOCKS = {
+    "Cargo.lock": "nextgen/desktop/src-tauri/Cargo.lock",
+    "package-lock.json": "nextgen/workbench/package-lock.json",
+}
 
 
 def require(condition, message):
@@ -36,6 +42,44 @@ def digest(stream):
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def trusted_git(source_repo):
+    """Read only local Git objects from the explicitly reviewed clone."""
+    root = source_repo.resolve()
+    # Do not let caller-provided Git environment or replace refs redirect the
+    # trusted source path or reinterpret an exact commit's object contents.
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="", GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
+
+    def git(*args):
+        try:
+            return subprocess.run(
+                ["git", "--no-replace-objects", "-C", str(root), *args],
+                env=env, capture_output=True, check=True, timeout=15,
+            ).stdout
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ValueError("Missing or unreadable local Git object in the reviewed source clone") from error
+
+    top = os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\r\n"))
+    require(Path(top).resolve() == root, "Select the root of the reviewed local Git clone")
+    return git
+
+
+def check_git_source(git, head, checkout, tree):
+    """Tie expected source IDs to existing local objects, without network."""
+    for sha in {head, checkout}:
+        require(git("cat-file", "-t", sha).rstrip(b"\r\n") == b"commit",
+                "Expected a local Git object of type commit")
+    headers = git("cat-file", "commit", checkout).split(b"\n\n", 1)[0].split(b"\n")
+    require(headers[0] == b"tree " + tree.encode("ascii"), "Local Git checkout tree disagrees with expected source")
+    require(git("cat-file", "-t", tree).rstrip(b"\r\n") == b"tree", "Expected a local Git object of type tree")
+    if checkout == head:
+        return "pr_head"
+    parents = [line[7:] for line in headers[1:] if line.startswith(b"parent ")]
+    require(len(parents) == 2 and parents[1] == head.encode("ascii"),
+            "Local Git checkout is not a PR merge of the expected PR head")
+    return "pr_merge_of_expected_head"
 
 
 def check_run(record, workflow, head):
@@ -94,9 +138,39 @@ def pe_asset(z, name, architectures):
                 "pe_architecture": architecture, "certificate_table_present": bool(cert_offset and cert_length)}
 
 
+def check_setup_build_locks(evidence, names, git, checkout):
+    records = {}
+    for name, source_path in SETUP_BUILD_LOCKS.items():
+        require(name in names, f"Setup evidence is missing {name}")
+        source = git("cat-file", "blob", f"{checkout}:{source_path}")
+        entry = evidence.getinfo(name)
+        # A standard Windows checkout can add exactly one CR per source LF.
+        # Bound the read before opening the member; don't normalize arbitrary text.
+        max_size = len(source) + source.count(b"\n")
+        require(len(source) <= entry.file_size <= max_size, f"Setup evidence disagrees with reviewed {name}")
+        with evidence.open(entry) as f:
+            raw = f.read(max_size + 1)
+        same = raw == source
+        require(same or (b"\r" not in source and raw == source.replace(b"\n", b"\r\n")),
+                f"Setup evidence disagrees with reviewed {name}")
+        records[name] = {"source_path": source_path, "source_sha256": hashlib.sha256(source).hexdigest(),
+                         "evidence_sha256": hashlib.sha256(raw).hexdigest(),
+                         "representation": "exact_git_bytes" if same else "windows_crlf_checkout"}
+    return records
+
+
+def check_checkout_log(contents, expected, label):
+    log = contents.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    log_commits = re.findall(r"(?m)^[^\n]*git\.exe[\" ]+log -1 --format=%H[^\n]*\n[^\n]*?([a-f0-9]{40})\s*$", log)
+    require(log_commits == [expected], f"Could not tie {label} checkout to the expected source")
+
+
+
 def verify(args, meta):
     require(all(re.fullmatch(r"[a-f0-9]{40}", value) for value in (args.head, args.checkout, args.tree)),
             "Supply full head, checkout and tree SHA-1 IDs")
+    git = trusted_git(args.source_repo)
+    checkout_kind = check_git_source(git, args.head, args.checkout, args.tree)
     setup_run, portable_run = meta["setup_run"], meta["portable_run"]
     check_run(setup_run, SETUP_WORKFLOW, args.head)
     check_run(portable_run, PORTABLE_WORKFLOW, args.head)
@@ -107,13 +181,16 @@ def verify(args, meta):
     ):
         check_artifact(meta[field], name, run, path)
 
-    log = args.setup_log.read_text(encoding="utf-8-sig")
-    log_commits = re.findall(r"(?m)^[^\n]*git\.exe[\" ]+log -1 --format=%H[^\n]*\n[^\n]*?([a-f0-9]{40})\s*$", log)
-    require(log_commits == [args.checkout], "Could not tie Setup checkout to the expected source")
+    require(not args.setup_log.samefile(args.portable_log), "Setup and Portable need separate job logs")
+    setup_log, portable_log = args.setup_log.read_bytes(), args.portable_log.read_bytes()
+    require(setup_log != portable_log, "Setup and Portable have identical job log contents")
+    check_checkout_log(setup_log, args.checkout, "Setup")
+    check_checkout_log(portable_log, args.checkout, "Portable")
 
     with zipfile.ZipFile(args.setup) as z, zipfile.ZipFile(args.evidence) as e:
         names = exact_names(z)
-        exact_names(e)
+        evidence_names = exact_names(e)
+        setup_build_locks = check_setup_build_locks(e, evidence_names, git, args.checkout)
         require(len(names) == 1, "Expected exactly one Setup payload")
         setup_name, = names
         require(re.fullmatch(r"Mano Studio Gen2 Preview_[0-9.]+_x64-setup\.exe", setup_name), "Not a Gen 2 Setup filename")
@@ -155,9 +232,11 @@ def verify(args, meta):
         "schema": 1,
         "public_release_approved": False,
         "publisher_authenticity_verified": False,
-        "source": {"pr_head": args.head, "checkout": args.checkout, "tree": args.tree},
+        "source": {"pr_head": args.head, "checkout": args.checkout, "tree": args.tree,
+                   "checkout_kind": checkout_kind, "local_git_binding_verified": True,
+                   "setup_checkout_log_matches": True, "portable_checkout_log_matches": True},
         "setup": {**setup, "run": setup_run["id"], "artifact": meta["setup"]["id"],
-                  "evidence_artifact": meta["evidence"]["id"]},
+                  "evidence_artifact": meta["evidence"]["id"], "build_locks": setup_build_locks},
         "portable": {"name": PORTABLE, "bytes": len(payload), "sha256": zip_hash, "app": portable_app,
                      "run": portable_run["id"], "artifact": meta["portable"]["id"], "requires_system_webview2": True},
     }
@@ -165,8 +244,10 @@ def verify(args, meta):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("setup", "evidence", "portable", "metadata", "setup-log"):
+    for name in ("setup", "evidence", "portable", "metadata", "setup-log", "portable-log"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--source-repo", type=Path, required=True,
+                        help="Root of a trusted clone with the exact source objects already fetched")
     for name in ("head", "checkout", "tree"):
         parser.add_argument("--" + name, required=True)
     args = parser.parse_args()

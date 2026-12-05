@@ -42,6 +42,10 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  }else{
   encode_listing(source).map_err(asm_error)?.into_iter().map(|w|(w.line,None,w.word)).collect()
  };
+ // Re-assembling a bare instruction listing starts at zero and allocates
+ // consecutive words. Explanatory address comments are not ORG directives.
+ let layout_differs=input.iter().enumerate().any(|(index,(_,address,_))|
+  address.is_some_and(|address|usize::from(address)!=index));
  let mut blocks=Vec::new();let mut rtl=String::new();
  for (line,address,word) in input{
   let op=(word>>12)&7;
@@ -60,7 +64,17 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   if !rtl.is_empty(){rtl.push_str("\n\n");}rtl.push_str(&block);
   blocks.push(ReverseBlock{line,address,word,assembly,rtl:block});
  }
- if blocks.is_empty(){return Err(diag(1,1,"ASM_EMPTY","No executable instruction provided"));}
+ let last=blocks.last().ok_or_else(||diag(1,1,"ASM_EMPTY","No executable instruction provided"))?;
+ if data_words>0||layout_differs{
+  let mut omissions=Vec::new();
+  if data_words>0{
+   omissions.push(format!("{data_words} data word{}",if data_words==1{""}else{"s"}));
+  }
+  if layout_differs{omissions.push("non-default program layout".to_owned());}
+  let note=format!("\n\n# Incomplete program listing: {} not reproduced. Keep the original assembly to rebuild the complete program.",omissions.join(" and "));
+  if rtl.len()+note.len()>1_048_576{return Err(diag(last.line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
+  rtl.push_str(&note);
+ }
  Ok(ReverseTranslation{rtl,blocks,data_words,symbolic})
 }
 

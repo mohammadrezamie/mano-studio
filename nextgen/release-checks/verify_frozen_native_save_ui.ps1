@@ -2,20 +2,32 @@ param([string]$ArtifactDirectory, [string]$EvidenceDirectory)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms
 $root = [System.Windows.Automation.AutomationElement]::RootElement
 $children = [System.Windows.Automation.TreeScope]::Children
 $descendants = [System.Windows.Automation.TreeScope]::Descendants
 $portable = Join-Path $ArtifactDirectory 'ManoStudio-Gen2-Preview-Windows-x64.zip'
-if ((Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'a8afbd1e7339a362f5bddd8bee9c612e22b970e7b2d96166211b4c516e443944') {
-    throw 'Wrong frozen Portable bytes'
+$portableHash = (Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant()
+$sidecar = (Get-Content -LiteralPath "$portable.sha256" -Raw).Trim()
+if ($sidecar -cne "$portableHash  ManoStudio-Gen2-Preview-Windows-x64.zip") {
+    throw 'Portable hash sidecar mismatch'
 }
 $base = Join-Path $env:RUNNER_TEMP 'mano-exact-native-save-ui'
 if (Test-Path -LiteralPath $base) { throw 'Unexpected previous test path' }
 $unpacked = Join-Path $base 'Portable app'
 Expand-Archive -LiteralPath $portable -DestinationPath $unpacked
+$manifest = Get-Content -LiteralPath (Join-Path $unpacked 'preview-manifest.json') -Raw | ConvertFrom-Json
+if ($manifest.schema -ne 1 -or $manifest.channel -cne 'preview' -or
+    $manifest.platform -cne 'windows-x64' -or $manifest.public_release_approved -ne $false -or
+    $manifest.source_commit -cne '051e870af00f74379ff1694db3c4a7ea1d18a118' -or
+    $manifest.source_tree -cne 'c5673e0929181c6fda4d0baa701570c76bc068fe') {
+    throw 'Portable source identity mismatch'
+}
 $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
-if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne '5e460cd24ddd723bd7987e4e3bb0f7b026e7d7c037b487a7bea88a8ad35ebddb') {
-    throw 'Wrong extracted portable application bytes'
+$entry = @($manifest.files | Where-Object { $_.path -ceq 'mano-studio-gen2.exe' })
+$exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($entry.Count -ne 1 -or $entry[0].sha256 -cne $exeHash -or $entry[0].bytes -ne (Get-Item -LiteralPath $exe).Length) {
+    throw 'Extracted executable does not match the pinned archive manifest'
 }
 
 function Wait-Probe([scriptblock]$probe, [string]$description, [int]$seconds=20) {
@@ -149,6 +161,22 @@ using System.Runtime.InteropServices;
 using System.Text;
 public static class ManoDialogControls {
     [DllImport("user32.dll")] public static extern bool IsChild(IntPtr parent, IntPtr child);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+    [StructLayout(LayoutKind.Sequential)] public struct GuiThreadInfo {
+        public uint cbSize, flags;
+        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+        public int left, top, right, bottom;
+    }
+    [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
+    public static bool FocusMatches(IntPtr dialog, IntPtr edit) {
+        if (GetForegroundWindow() != dialog) return false;
+        uint owner;
+        uint thread = GetWindowThreadProcessId(dialog, out owner);
+        GuiThreadInfo info = new GuiThreadInfo();
+        info.cbSize = (uint)Marshal.SizeOf(typeof(GuiThreadInfo));
+        return thread != 0 && GetGUIThreadInfo(thread, ref info) && info.hwndFocus == edit;
+    }
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
@@ -186,13 +214,27 @@ function Set-NativeFileName($dialog, [string]$path) {
     } 'native Edit 1001 within FileNameControlHost'
     $handle = [IntPtr]$edit.Current.NativeWindowHandle
     Assert-NativeControl $dialog $handle
-    $result = [IntPtr]::Zero
-    if ([ManoDialogControls]::SetText($handle, 0x000C, [IntPtr]::Zero, $path, 2, 2000, [ref]$result) -eq [IntPtr]::Zero -or $result -eq [IntPtr]::Zero) {
-        throw 'Native Edit rejected WM_SETTEXT'
-    }
-    $buffer = [Text.StringBuilder]::new(2048)
-    if ([ManoDialogControls]::GetText($handle, 0x000D, [IntPtr]$buffer.Capacity, $buffer, 2, 2000, [ref]$result) -eq [IntPtr]::Zero -or $buffer.ToString() -cne $path) {
-        throw 'Visible Save As filename did not retain the exact test path'
+    # WM_SETTEXT changed the visible Edit in the earlier probe but the dialog
+    # accepted a different destination. Exercise normal keyboard paste instead.
+    # This runs only on a disposable hosted Windows runner with synthetic paths.
+    $dialogHandle = [IntPtr]$dialog.Current.NativeWindowHandle
+    [void][ManoDialogControls]::SetForegroundWindow($dialogHandle)
+    $edit.SetFocus()
+    Wait-Probe { [ManoDialogControls]::FocusMatches($dialogHandle, $handle) } 'foreground native filename Edit focus' 5 | Out-Null
+    [System.Windows.Forms.Clipboard]::SetText($path)
+    try {
+        [System.Windows.Forms.SendKeys]::SendWait('^a')
+        if (![ManoDialogControls]::FocusMatches($dialogHandle, $handle)) { throw 'Native filename focus changed before paste' }
+        [System.Windows.Forms.SendKeys]::SendWait('^v')
+        Wait-Probe {
+            $buffer = [Text.StringBuilder]::new(2048)
+            $result = [IntPtr]::Zero
+            $read = [ManoDialogControls]::GetText($handle, 0x000D, [IntPtr]$buffer.Capacity, $buffer, 2, 2000, [ref]$result)
+            $read -ne [IntPtr]::Zero -and $buffer.ToString() -ceq $path
+        } 'exact Unicode filename after keyboard paste' 5 | Out-Null
+        if (![ManoDialogControls]::FocusMatches($dialogHandle, $handle)) { throw 'Native filename focus changed after paste' }
+    } finally {
+        [System.Windows.Forms.Clipboard]::Clear()
     }
 }
 function Click-NativeButton($dialog, [int]$id) {
@@ -220,8 +262,13 @@ $expected = [Convert]::ToBase64String($encoding.GetBytes("LDA 100`nADD 101`nSTA 
 $sentinel = $encoding.GetBytes("ORIGINAL TEST BYTES`n")
 $report = [ordered]@{
     schema = 1
-    portable_sha256 = 'a8afbd1e7339a362f5bddd8bee9c612e22b970e7b2d96166211b4c516e443944'
-    executable_sha256 = '5e460cd24ddd723bd7987e4e3bb0f7b026e7d7c037b487a7bea88a8ad35ebddb'
+    outer_artifact_id = 15918721075
+    outer_artifact_sha256 = '6dadd940d47b262ae020976f8c575d6a9efe6cc5e6a8d7ae73c9ea174f7d1764'
+    source_commit = $manifest.source_commit
+    source_tree = $manifest.source_tree
+    portable_sha256 = $portableHash
+    executable_sha256 = $exeHash
+    input_method = 'foreground filename focus, select all and Unicode clipboard paste'
     acceptance_kind = 'hosted Windows UI Automation; exact Portable, ASM dialog only'
     launched_without_smoke_arguments = $false
     save_unicode = $false

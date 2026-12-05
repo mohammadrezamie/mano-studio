@@ -17,13 +17,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Read verified exact Portable review candidate
-        uses: actions/download-artifact@v4
-        with:
-          run-id: 47227635439
-          name: gen2-frozen-windows-pair-review-only
-          path: pin
-          github-token: ${{ github.token }}
+      - name: Download and independently hash the pinned Portable artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'mano-pinned-portable.zip'
+          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 120 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/15918721075/zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned GitHub artifact download failed' }
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne '6dadd940d47b262ae020976f8c575d6a9efe6cc5e6a8d7ae73c9ea174f7d1764') { throw 'Wrong outer artifact bytes' }
+          Expand-Archive -LiteralPath $archive -DestinationPath pin
       - name: Exercise the real Windows Save As modal from normal app execution
         shell: powershell
         run: ./nextgen/release-checks/verify_frozen_native_save_ui.ps1 -ArtifactDirectory pin -EvidenceDirectory "$env:RUNNER_TEMP/mano-native-uia-report"

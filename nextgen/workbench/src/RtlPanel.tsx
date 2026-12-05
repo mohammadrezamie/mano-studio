@@ -1,4 +1,4 @@
-import {Component,lazy,Suspense,useMemo,useRef,useState} from "react";
+import {Component,lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {flushSync} from "react-dom";
 const MonacoRtl=lazy(()=>import("./MonacoRtl"));
@@ -6,6 +6,7 @@ class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
 import {readSourceText} from "./project";
+import {useSessionDraft} from "./sessionDraft";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
@@ -19,9 +20,16 @@ const labels={
  fa:{title:"تبدیل RTL به اسمبلی",desc:"دستورهای کامل مانو را با موتور بومی Rust تبدیل کنید.",auto:"تشخیص خودکار",guided:"تبدیل راهنما (غیراستاندارد)",guidanceScratch:"محاسبه به پیمانه ۶۵۵۳۶ است. خانه حافظه کمکی معرفی‌شده با مقدار اولیه AC بازنویسی می‌شود و E ممکن است تغییر کند. آدرس کمکی نباید با کد یا داده‌های موردنیاز تداخل داشته باشد.",guidanceWrap:"محاسبه به پیمانه ۶۵۵۳۶ انجام می‌شود؛ E بدون تغییر می‌ماند.",guidanceBitwise:"ماسک ثابت ۱۶ بیتی با دستورهای استاندارد CIR، CLE و CME اعمال می‌شود. مقدار E حفظ می‌شود و حافظه کمکی لازم نیست. این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidanceShift:"محاسبه به پیمانه ۶۵۵۳۶ انجام می‌شود؛ E آخرین بیت خارج‌شده در شیفت را نگه می‌دارد.",guidanceUnsigned:"مقدار AC عدد صحیح ۱۶ بیتی بدون علامت است و مقسوم‌علیه توان مثبت دو یا یک است. مرجع: دستورهای ثباتی CLE، CIL و CIR کامپیوتر پایه مانو؛ این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidancePreserveE:"مقدار E حفظ می‌شود.",guidanceUnsignedShift:"E آخرین بیت کم‌ارزش خارج‌شده را نگه می‌دارد.",guidanceStore:"مقصد باید حافظه داده قابل‌نوشتن باشد. مقدار قبلی AC از بین می‌رود.",guidanceClearsE:"هشدار: این توالی ثبات E را نیز صفر می‌کند و مقدار قبلی آن از بین می‌رود.",guidance:"این ریزعملیات یک دستور مستقل مانو نیست. توالی پیشنهادی با دستورهای استاندارد نتیجه داده‌ای موردنظر را ایجاد می‌کند؛ زمان‌بندی، PC، SC و رفتار وقفه معادل نیستند.",untimed:"ریزعملیات بدون زمان",short:"دستور فشرده",timed:"ریزعملیات زمان‌دار",sample:"بارگذاری مثال",input:"ورودی RTL",output:"خروجی اسمبلی",convert:"تبدیل",download:"خروجی اسمبلی",ready:"آماده",busy:"در حال تبدیل…",reading:"در حال خواندن فایل…",noNative:"تبدیل در برنامه دسکتاپ قابل نصب انجام می‌شود. پیش‌نمایش مرورگر موتور را شبیه‌سازی نمی‌کند.",scope:"حالت خودکار ساختار کل متن را زمان‌دار یا بدون زمان (شامل دستور فشرده) تشخیص می‌دهد. فقط الگوهای کامل پشتیبانی می‌شوند. ترکیب بلوک زمان‌دار و بدون زمان و ریزعملیات دلخواه پشتیبانی نمی‌شوند. X نشان‌دهنده آدرس نامشخص است.",line:"خط",column:"ستون",clear:"پاک کردن",open:"باز کردن فایل RTL"}
 };
 export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;theme:string}){
- const t=labels[lang], [mode,setMode]=useState<Mode>("auto"),[source,setSource]=useState(samples.shorthand),[result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
+ const {mode,setMode,source,setSource}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
+ const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
- const forwardActive=active&&direction==="forward";
+ const forwardVisible=active&&direction==="forward";
+ const [hasOpenedEditor,setHasOpenedEditor]=useState(false);
+ useEffect(()=>{
+  if(forwardVisible)setHasOpenedEditor(true);
+ },[forwardVisible]);
+ // Once opened, keep Monaco mounted while the workspace hides its panel.
+ const forwardActive=forwardVisible||hasOpenedEditor;
  const displayedError=useMemo(()=>error?localizeDiagnostic(error,lang):null,[error,lang]);
  const [reading,setReading]=useState(false);
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
@@ -31,6 +39,12 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function invalidate(){setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
  function edit(text:string){invalidate();setSource(text);}
+ function requestReverseTransfer(text:string){
+  // Supersede older pending work without clearing the current draft or result.
+  revision.current++;
+  setReading(false);setBusy(false);setPendingFile(null);setPendingExample(null);
+  setDirection("forward");setPendingReverse(text);
+ }
  function insertSymbol(text:string,focusEditor:boolean){
   if(reading||pendingFile||pendingExample||pendingReverse!==null)return;
   if(!plain){insertRef.current?.(text,focusEditor);return;}
@@ -65,7 +79,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(f.size>1048576){setError({line:1,column:1,code:"RTL_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
   try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
-  catch{if(id===revision.current){const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:project?"Select a valid Qt Beta RTL source project.":"Unable to read a UTF-8 RTL file",origin:"file"});}}
+  catch(cause){if(id===revision.current){const binary=cause instanceof Error&&cause.message==="SOURCE_FILE_BINARY";const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:binary?"SOURCE_FILE_BINARY":project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:binary?"File contains NUL characters. Save the source as UTF-8 text and try again.":project?"Select a valid Qt Beta RTL source project.":"Unable to read a UTF-8 RTL file",origin:"file"});}}
   finally{if(id===revision.current)setReading(false);}
  }
  function focusError(){
@@ -75,7 +89,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   const lines=source.split("\n");const offset=lines.slice(0,error.line-1).reduce((n,s)=>n+s.length+1,0)+Array.from(lines[error.line-1]??"").slice(0,Math.max(0,error.column-1)).join("").length;
   editor.current.focus();editor.current.setSelectionRange(Math.min(offset,source.length),Math.min(offset+1,source.length));
  }
- return <><section className="glass rtlPanel" hidden={!forwardActive} data-testid="rtl-panel">
+ return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
  <div className="rtlDirection"><button aria-pressed="true" data-testid="direction-forward-active">{lang==="fa"?"RTL به اسمبلی":"RTL to assembly"}</button><button data-testid="direction-reverse" onClick={()=>setDirection("reverse")}>{lang==="fa"?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  {pendingReverse!==null&&<div className="rtlReplacePrompt"><p>{lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}</p><button data-testid="reverse-transfer-cancel" onClick={()=>setPendingReverse(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button data-testid="reverse-transfer-confirm" className="primary" onClick={()=>{setFileName("");edit(pendingReverse);setMode("auto");}}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
@@ -92,5 +106,5 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  {result&&!result.guidance&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو؛ اگر X در خروجی است، آدرس باید پیش از اسمبل مشخص شود.":"Standard Mano Basic Computer instructions; resolve any X operand before assembling."}</p>}
  {displayedError&&(displayedError.origin==="file"?<p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>:<button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{t.line} {displayedError.line}, {t.column} {displayedError.column} · {displayedError.code} · {displayedError.message}</button>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")&&t.guidanceUnsigned} {result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"&&t.guidancePreserveE} {result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"&&t.guidanceUnsignedShift} {result.guidance==="MANO_SEQUENCE_UNSIGNED_CLEARS_E"&&t.guidanceClearsE} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"&&t.guidanceBitwise} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}
- <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={text=>{invalidate();setDirection("forward");setPendingReverse(text);}}/></>;
+ <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={requestReverseTransfer}/></>;
 }

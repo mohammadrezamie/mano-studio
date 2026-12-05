@@ -51,7 +51,12 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     let rest=&trimmed[destination_end..];
     let spaces=rest.chars().take_while(|c|c.is_whitespace()).count();
     let rest=rest.trim_start();
-    let Some(arrow)=["←","⟵","<-","<=",":=","="].into_iter().find(|a|rest.starts_with(a)) else{return Err(original);};
+    let mut arrow_chars=rest.chars();
+    let Some(first)=arrow_chars.next() else{return Err(original);};
+    let arrow_bytes=if first=='='||super::single_assignment_arrow(first){first.len_utf8()}
+        else if super::double_assignment_arrow(first,arrow_chars.next()){2}
+        else{return Err(original);};
+    let arrow=&rest[..arrow_bytes];
     let rhs=&rest[arrow.len()..];
     let offset=leading+trimmed[..destination_end].chars().count()+spaces+arrow.chars().count();
     if head=="AC"{
