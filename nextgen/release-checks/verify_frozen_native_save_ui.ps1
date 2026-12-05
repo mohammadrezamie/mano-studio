@@ -9,7 +9,8 @@ $descendants = [System.Windows.Automation.TreeScope]::Descendants
 $portable = Join-Path $ArtifactDirectory 'ManoStudio-Gen2-Preview-Windows-x64.zip'
 $portableHash = (Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant()
 $sidecar = (Get-Content -LiteralPath "$portable.sha256" -Raw).Trim()
-if ($sidecar -cne "$portableHash  ManoStudio-Gen2-Preview-Windows-x64.zip") {
+if ($portableHash -cne '8ecf2ba4fc57e0540a0561ca9f3f88aa76f7a4dfea54e4d613a6c211749ba81e' -or
+    $sidecar -cne "$portableHash  ManoStudio-Gen2-Preview-Windows-x64.zip") {
     throw 'Portable hash sidecar mismatch'
 }
 $base = Join-Path $env:RUNNER_TEMP 'mano-exact-native-save-ui'
@@ -26,7 +27,8 @@ if ($manifest.schema -ne 1 -or $manifest.channel -cne 'preview' -or
 $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
 $entry = @($manifest.files | Where-Object { $_.path -ceq 'mano-studio-gen2.exe' })
 $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($entry.Count -ne 1 -or $entry[0].sha256 -cne $exeHash -or $entry[0].bytes -ne (Get-Item -LiteralPath $exe).Length) {
+if ($exeHash -cne '1d882946e6c24564dbd02ea3f7baa05b29f9c3d20e39b0567c4afa20888ef933' -or
+    $entry.Count -ne 1 -or $entry[0].sha256 -cne $exeHash -or $entry[0].bytes -ne (Get-Item -LiteralPath $exe).Length) {
     throw 'Extracted executable does not match the pinned archive manifest'
 }
 
@@ -219,8 +221,13 @@ function Set-NativeFileName($dialog, [string]$path) {
     # This runs only on a disposable hosted Windows runner with synthetic paths.
     $dialogHandle = [IntPtr]$dialog.Current.NativeWindowHandle
     [void][ManoDialogControls]::SetForegroundWindow($dialogHandle)
-    $edit.SetFocus()
-    Wait-Probe { [ManoDialogControls]::FocusMatches($dialogHandle, $handle) } 'foreground native filename Edit focus' 5 | Out-Null
+    Wait-Probe { [ManoDialogControls]::GetForegroundWindow() -eq $dialogHandle } 'foreground owned Save As dialog' 5 | Out-Null
+    # The raw Edit has no UIA keyboard-focus support on hosted Windows.
+    # Alt+N is the English common dialog's File name accelerator.
+    if (![ManoDialogControls]::FocusMatches($dialogHandle, $handle)) {
+        [System.Windows.Forms.SendKeys]::SendWait('%n')
+    }
+    Wait-Probe { [ManoDialogControls]::FocusMatches($dialogHandle, $handle) } 'native filename Edit focus after File name accelerator' 5 | Out-Null
     [System.Windows.Forms.Clipboard]::SetText($path)
     try {
         [System.Windows.Forms.SendKeys]::SendWait('^a')
@@ -268,7 +275,7 @@ $report = [ordered]@{
     source_tree = $manifest.source_tree
     portable_sha256 = $portableHash
     executable_sha256 = $exeHash
-    input_method = 'foreground filename focus, select all and Unicode clipboard paste'
+    input_method = 'foreground dialog File name accelerator, select all and Unicode clipboard paste'
     acceptance_kind = 'hosted Windows UI Automation; exact Portable, ASM dialog only'
     launched_without_smoke_arguments = $false
     save_unicode = $false
