@@ -1,6 +1,6 @@
 """Read-only preflight for Gen 2 Windows Setup plus Portable preview candidates.
 
-GitHub API snapshots and the Windows Setup job log must come from GitHub.
+GitHub API snapshots and both Windows package job logs must come from GitHub.
 This does not authenticate a publisher, sign, approve, or publish a release.
 """
 
@@ -159,6 +159,13 @@ def check_setup_build_locks(evidence, names, git, checkout):
     return records
 
 
+def check_checkout_log(path, expected, label):
+    log = path.read_text(encoding="utf-8-sig")
+    log_commits = re.findall(r"(?m)^[^\n]*git\.exe[\" ]+log -1 --format=%H[^\n]*\n[^\n]*?([a-f0-9]{40})\s*$", log)
+    require(log_commits == [expected], f"Could not tie {label} checkout to the expected source")
+
+
+
 def verify(args, meta):
     require(all(re.fullmatch(r"[a-f0-9]{40}", value) for value in (args.head, args.checkout, args.tree)),
             "Supply full head, checkout and tree SHA-1 IDs")
@@ -174,9 +181,9 @@ def verify(args, meta):
     ):
         check_artifact(meta[field], name, run, path)
 
-    log = args.setup_log.read_text(encoding="utf-8-sig")
-    log_commits = re.findall(r"(?m)^[^\n]*git\.exe[\" ]+log -1 --format=%H[^\n]*\n[^\n]*?([a-f0-9]{40})\s*$", log)
-    require(log_commits == [args.checkout], "Could not tie Setup checkout to the expected source")
+    require(not args.setup_log.samefile(args.portable_log), "Setup and Portable need separate job logs")
+    check_checkout_log(args.setup_log, args.checkout, "Setup")
+    check_checkout_log(args.portable_log, args.checkout, "Portable")
 
     with zipfile.ZipFile(args.setup) as z, zipfile.ZipFile(args.evidence) as e:
         names = exact_names(z)
@@ -224,7 +231,8 @@ def verify(args, meta):
         "public_release_approved": False,
         "publisher_authenticity_verified": False,
         "source": {"pr_head": args.head, "checkout": args.checkout, "tree": args.tree,
-                   "checkout_kind": checkout_kind, "local_git_binding_verified": True},
+                   "checkout_kind": checkout_kind, "local_git_binding_verified": True,
+                   "setup_checkout_log_matches": True, "portable_checkout_log_matches": True},
         "setup": {**setup, "run": setup_run["id"], "artifact": meta["setup"]["id"],
                   "evidence_artifact": meta["evidence"]["id"], "build_locks": setup_build_locks},
         "portable": {"name": PORTABLE, "bytes": len(payload), "sha256": zip_hash, "app": portable_app,
@@ -234,7 +242,7 @@ def verify(args, meta):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("setup", "evidence", "portable", "metadata", "setup-log"):
+    for name in ("setup", "evidence", "portable", "metadata", "setup-log", "portable-log"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--source-repo", type=Path, required=True,
                         help="Root of a trusted clone with the exact source objects already fetched")
