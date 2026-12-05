@@ -91,14 +91,23 @@ function Inspect-Settings([bool]$first) {
                 [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
             }
         } 'normal main window'
-        $entry = Wait-For {
-            if (Find-Named $main 'Skip tour' ([System.Windows.Automation.ControlType]::Button)) { return 'tour' }
-            if (Find-Named $main 'RTL / ASM' ([System.Windows.Automation.ControlType]::Button)) { return 'workspace' }
-        } 'normal tour or workspace' 40
+        # The main navigation is rendered beneath the initial splash before
+        # the tour exists. Do not treat early navigation as proof of onboarding.
         if ($first) {
-            if ($entry -ne 'tour') { throw 'Fresh profile did not show onboarding' }
+            Wait-For { Find-Named $main 'Skip tour' ([System.Windows.Automation.ControlType]::Button) } 'fresh profile onboarding' 40 | Out-Null
             Click-Named $main 'Skip tour'
-        } elseif ($entry -eq 'tour') { throw 'Completed onboarding lost across replacement' }
+        } else {
+            Wait-For { Find-Named $main 'RTL / ASM' ([System.Windows.Automation.ControlType]::Button) } 'normal workspace' 40 | Out-Null
+            # The first-run splash lasts less than this observation window.
+            # Observe any reappearing onboarding rather than racing the splash.
+            $observe = [Diagnostics.Stopwatch]::StartNew()
+            do {
+                if (Find-Named $main 'Skip tour' ([System.Windows.Automation.ControlType]::Button)) {
+                    throw 'Completed onboarding lost across replacement'
+                }
+                Start-Sleep -Milliseconds 180
+            } while ($observe.Elapsed.TotalSeconds -lt 4)
+        }
         Click-Named $main 'Settings'
         Read-Setting $main 'Reduce transparency' $true $first
         Read-Setting $main 'Interface animations' $false $first
@@ -127,6 +136,7 @@ try {
     $older = Resolve-Setup 'older'
     $newer = Resolve-Setup 'newer'
     if ($older.sha -ceq $newer.sha) { throw 'Two distinct packages required' }
+    if ($older.sha -cne '38206a94c47fb9e8ed1575c88e385b2d4b3c4df5c278f55484a1e0e5a4413fd7') { throw 'Unexpected older setup identity' }
     if ($newer.sha -cne '4f8841ef0aa7a0febd934f9126f78dd18e8ec79ba07e57256c5e0a4f197ed813') { throw 'Unexpected newer setup identity' }
     $env:WEBVIEW2_USER_DATA_FOLDER = $profile
     $oldExe = Replace-Package $older 'initial older security-fixed preview' $true
