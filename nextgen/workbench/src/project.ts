@@ -1,0 +1,155 @@
+import {pins} from "./model";
+import type {Circuit,Part,Wire,Kind} from "./model";
+
+export const PROJECT_LIMIT=1024*1024;
+const MAX_PARTS=500,MAX_WIRES=1000;
+const record=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
+const id=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v);
+function fail():never{throw Error("PROJECT_FORMAT");}
+function position(v:unknown,max:number):v is number{return typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max;}
+const legacyName=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(v);
+const exactKeys=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+function legacyUnsupported():never{throw Error("PROJECT_LEGACY_UNSUPPORTED");}
+
+// JSON.parse validates syntax but drops duplicate object keys. Qt rejects
+// these; do not silently choose one definition during migration.
+function rejectDuplicateKeys(text:string){
+ const scopes:(Set<string>|null)[]=[];
+ for(const token of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]/gs)){
+  const value=token[0];
+  if(value==="{")scopes.push(new Set());
+  else if(value==="[")scopes.push(null);
+  else if(value==="}"||value==="]")scopes.pop();
+  else if(value.endsWith(":")){
+   const keys=scopes.at(-1),key=JSON.parse(value.slice(0,-1).trimEnd()) as string;
+   if(keys?.has(key))fail();
+   keys?.add(key);
+  }
+  if(scopes.length>64)fail();
+ }
+}
+export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
+ if(/\.mano$/i.test(name)){
+  const parsed:unknown=JSON.parse(text);
+  rejectDuplicateKeys(text);
+  if(!record(parsed)||!exactKeys(parsed,["format","version","kind","payload"])||
+     parsed.format!=="mano-studio"||parsed.version!==1||parsed.kind!==kind||
+     typeof parsed.payload!=="string"||/[\uD800-\uDFFF]/u.test(parsed.payload))fail();
+  text=parsed.payload;
+ }
+ // UTF-8 decoding alone accepts NUL bytes, including common BOM-less UTF-16 inputs.
+ if(text.includes("\u0000"))throw Error("SOURCE_FILE_BINARY");
+ return text.replace(/\r\n?/g,"\n");
+}
+function importQtCircuit(raw:unknown):Circuit{
+ if(!record(raw)||raw.format!=="mano-logic")fail();
+ if(raw.version!==2)legacyUnsupported();
+ const fields=["format","version","inputs","gates","outputs"];
+ // The Qt v2 reader treats an omitted positions field as an empty layout.
+ const hasPositions=Object.hasOwn(raw,"positions");
+ const savedPositions=hasPositions?raw.positions:[];
+ if(hasPositions)fields.push("positions");
+ if(!exactKeys(raw,fields)||
+    !Array.isArray(raw.inputs)||!Array.isArray(raw.gates)||!Array.isArray(raw.outputs)||!Array.isArray(savedPositions))fail();
+ if(raw.inputs.length<1||raw.inputs.length>10||raw.gates.length>96||raw.outputs.length<1||raw.outputs.length>16||
+    savedPositions.length>raw.inputs.length+raw.gates.length+raw.outputs.length)fail();
+
+ const nodes:Part[]=[],wires:Wire[]=[],signals=new Set<string>(),ids=new Set<string>(),layoutIds=new Map<string,string>();
+ function add(name:unknown,type:Kind,layoutPrefix=""):string{
+  if(!legacyName(name))fail();
+  if(ids.has(name)){if(type==="PROBE"&&signals.has(name))legacyUnsupported();fail();}
+  if(type!=="PROBE")signals.add(name);
+  ids.add(name);layoutIds.set(layoutPrefix+name,name);
+  nodes.push({id:name,type,x:0,y:0,...(type==="INPUT"?{value:0}:{})});
+  return name;
+ }
+ raw.inputs.forEach(name=>add(name,"INPUT"));
+ for(const gate of raw.gates){
+  if(!record(gate)||!exactKeys(gate,["output","op","inputs"])||typeof gate.op!=="string"||!Array.isArray(gate.inputs))fail();
+  if(!Object.hasOwn(pins,gate.op)||gate.op==="INPUT"||gate.op==="PROBE")legacyUnsupported();
+  const type=gate.op as Kind;
+  if(gate.inputs.length!==pins[type])legacyUnsupported();
+  const target=add(gate.output,type);
+  gate.inputs.forEach((source,pin)=>{
+   if(!legacyName(source))fail();
+   wires.push({from:source,to:target,pin});
+  });
+ }
+ for(const out of raw.outputs){
+  if(!Array.isArray(out)||out.length!==2||!legacyName(out[1])||!signals.has(out[1]))fail();
+  wires.push({from:out[1],to:add(out[0],"PROBE","@"),pin:0});
+ }
+ if(wires.some(w=>!signals.has(w.from)))fail();
+
+ const positions=new Map<string,{x:number;y:number}>();
+ for(const entry of savedPositions){
+  if(!Array.isArray(entry)||entry.length!==3||typeof entry[0]!=="string")fail();
+  const [name,x,y]=entry,key=layoutIds.get(name);
+  if(key===undefined||positions.has(key))fail();
+  if(!position(x,820)||!position(y,384))legacyUnsupported();
+  positions.set(key,{x,y});
+ }
+ // Qt stores no input values and may omit positions. Start inputs at zero
+ // and fill only absent positions; never clamp or drop an explicit position.
+ for(const node of nodes){
+  let placed=positions.get(node.id);
+  if(!placed){
+   for(let y=10;y<=370&&!placed;y+=60){
+    for(let x=10;x<=780&&!placed;x+=110){
+     if(![...positions.values()].some(p=>Math.abs(p.x-x)<100&&Math.abs(p.y-y)<56))placed={x,y};
+    }
+   }
+   if(!placed)legacyUnsupported();
+   positions.set(node.id,placed);
+  }
+  Object.assign(node,placed);
+ }
+ return {nodes,wires};
+}
+export function readProject(text:string):Circuit{
+ if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
+ const parsed:unknown=JSON.parse(text);
+ // Reject ambiguity before choosing a format; JSON.parse already selected
+ // the last value of any duplicate key, including the format discriminator.
+ rejectDuplicateKeys(text);
+ if(record(parsed)&&(parsed.format==="mano-studio"||parsed.format==="mano-logic")){
+  if(parsed.format==="mano-logic")return importQtCircuit(parsed);
+  if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
+  if(parsed.version!==1||parsed.kind!=="circuit")legacyUnsupported();
+  return importQtCircuit(parsed.payload);
+ }
+ // .mano is the native extension. Accept the transitional datmano envelope too.
+ let raw:unknown=parsed;
+ if(record(parsed)&&(parsed.format==="mano-project"||parsed.format==="datmano")){
+  if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload)||!exactKeys(parsed.payload,["nodes","wires"]))fail();
+  raw={format:"mano-circuit",version:1,nodes:parsed.payload.nodes,wires:parsed.payload.wires};
+ }
+ if(!record(raw)||!exactKeys(raw,["format","version","nodes","wires"])||raw.format!=="mano-circuit"||raw.version!==1||!Array.isArray(raw.nodes)||!Array.isArray(raw.wires))fail();
+ if(raw.nodes.length>MAX_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
+ const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>();
+ for(const n of raw.nodes){
+  if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,820)||!position(n.y,384))fail();
+  const type=n.type as Kind;
+  // Older Gen 2 editors also wrote value:0 on newly placed non-input gates.
+  const fields=["id","type","x","y"];
+  if(type==="INPUT"){
+   if(n.value!==0&&n.value!==1)fail();
+   fields.push("value");
+  }else if(Object.hasOwn(n,"value")){
+   if(n.value!==0)fail();
+   fields.push("value");
+  }
+  if(!exactKeys(n,fields))fail();
+  ids.add(n.id);nodes.push({id:n.id,type,x:n.x,y:n.y,...(type==="INPUT"?{value:n.value as number}:{})});
+ }
+ for(const w of raw.wires){
+  if(!record(w)||!exactKeys(w,["from","to","pin"])||!id(w.from)||!id(w.to)||!ids.has(w.from)||!ids.has(w.to)||typeof w.pin!=="number"||!Number.isInteger(w.pin)||w.pin<0||w.pin>1)fail();
+  wires.push({from:w.from,to:w.to,pin:w.pin});
+ }
+ return {nodes,wires};
+}
+export function writeProject(doc:Circuit):string{
+ const text=JSON.stringify({format:"mano-project",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires}},null,2)+"\n";
+ readProject(text);
+ return text;
+}

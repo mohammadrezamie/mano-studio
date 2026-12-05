@@ -1,0 +1,16 @@
+[package]
+name = "mano-studio-gen2"
+version = "1.0.0"
+description = "Mano Studio Generation 2 desktop workbench"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.0", features = [] }
+
+mano-core = { path = "../../core" }
+serde = { version = "1", features = ["derive"] }

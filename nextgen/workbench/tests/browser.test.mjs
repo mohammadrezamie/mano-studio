@@ -1,0 +1,1597 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {mkdir,readFile} from "node:fs/promises";
+import {chromium} from "playwright";
+test("Clearing an RTL draft asks first and preserves the translation when cancelled",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4199","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4199")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async command=>command==="translate_rtl"?{assembly:"CLA",lines:[1],guidance:null}:{}}};
+  });
+  await page.goto("http://127.0.0.1:4199");
+  await page.getByTestId("nav-rtl").click();
+  const output=page.getByTestId("rtl-output"),convert=page.getByTestId("rtl-convert"),exportButton=page.getByTestId("rtl-export");
+  const clear=page.getByRole("button",{name:"Clear",exact:true});
+  const keep=page.getByRole("button",{name:"Keep source",exact:true});
+  const confirm=page.getByRole("button",{name:"Clear source",exact:true});
+  // The actual file picker establishes the filename that accompanies the draft.
+  await page.getByTestId("rtl-file-input").setInputFiles({name:"class.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  const monaco=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+  await monaco.waitFor();
+  for(const [which,sourceBox] of [["Monaco",monaco],["plain",page.getByTestId("rtl-source")]]){
+   if(which==="plain")await page.getByTestId("rtl-editor-toggle").click();
+   await convert.click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   await clear.click();
+   assert.equal(await output.inputValue(),"CLA","the first Clear request must not discard the result or draft");
+   await keep.waitFor();
+   assert.equal(await keep.evaluate(e=>document.activeElement===e),true,"the safe action receives keyboard focus");
+   assert.equal(await convert.isDisabled(),true);
+   assert.equal(await exportButton.isDisabled(),true);
+   await keep.press("Escape");
+   assert.equal(await keep.count(),0);
+   assert.equal(await sourceBox.evaluate(e=>document.activeElement===e),true,"cancel returns focus to the active editor");
+   assert.equal(await output.inputValue(),"CLA");
+   assert.equal(await exportButton.isEnabled(),true);
+   assert.match(await page.getByTestId("rtl-file-name").innerText(),/class\.rtl/);
+  }
+  await clear.click();
+  await confirm.click();
+  const source=page.getByTestId("rtl-source");
+  assert.equal(await source.inputValue(),"");
+  assert.equal(await output.inputValue(),"");
+  assert.equal(await page.getByTestId("rtl-file-name").count(),0);
+  assert.equal(await exportButton.isDisabled(),true);
+  assert.equal(await source.evaluate(e=>document.activeElement===e),true);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("File imports preserve completed translations unless new source is accepted",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4177","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4177")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   window.__TAURI__={core:{invoke:async command=>{
+    if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+    return {};
+   }}};
+  });
+  await page.goto("http://127.0.0.1:4177");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const sides=[
+   {init:"AC ← 0",next:"S ← 0",output:"CLA",source:"rtl-source",target:"rtl-output",convert:"rtl-convert",picker:"rtl-file-input",cancel:"rtl-file-cancel",confirm:"rtl-file-confirm",error:"rtl-error",export:"rtl-export",kind:"rtl"},
+   {init:"CLA",next:"HLT",output:"AC ← 0",source:"reverse-source",target:"reverse-output",convert:"reverse-convert",picker:"reverse-file",cancel:"reverse-file-cancel",confirm:"reverse-file-confirm",error:"reverse-error",export:"reverse-export",kind:"asm"},
+  ];
+  for(const s of sides){
+   if(s.kind==="asm")await page.getByTestId("direction-reverse").click();
+   const source=page.getByTestId(s.source),target=page.getByTestId(s.target),picker=page.getByTestId(s.picker),exportButton=page.getByTestId(s.export);
+   const pick=(kind,text)=>picker.setInputFiles({name:"incoming.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind,payload:text}))});
+   await source.fill(s.init);
+   await page.getByTestId(s.convert).click();
+   await page.waitForFunction(([id,text])=>document.querySelector('[data-testid="'+id+'"]')?.value===text,[s.target,s.output]);
+
+   for (const invalid of [
+    {name:"utf16-no-bom."+s.kind,mimeType:"text/plain",buffer:Buffer.from("HLT","utf16le")},
+    {name:"binary-payload.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind:s.kind,payload:"draft\u0000binary"}))},
+   ]) {
+    await picker.setInputFiles(invalid);
+    await page.waitForFunction(([errorId,promptId])=>document.querySelector('[data-testid="'+errorId+'"]')||document.querySelector('[data-testid="'+promptId+'"]'),[s.error,s.confirm]);
+    assert.equal(await page.getByTestId(s.confirm).count(),0,"NUL-containing input must not offer to replace the draft");
+    assert.match(await page.getByTestId(s.error).innerText(),/SOURCE_FILE_BINARY.*UTF-8/);
+    assert.equal(await source.inputValue(),s.init);
+    assert.equal(await target.inputValue(),s.output);
+    assert.equal(await exportButton.isEnabled(),true);
+   }
+
+   await pick(s.kind,s.next);
+   await page.getByTestId(s.cancel).waitFor();
+   assert.equal(await exportButton.isDisabled(),true);
+   if(s.kind==="asm"){
+    await page.getByTestId(s.cancel).press("Enter");
+    assert.equal(await source.evaluate(el=>el===document.activeElement),true,"Keeping an Assembly draft returns keyboard focus to the editor");
+   }else await page.getByTestId(s.cancel).click();
+   assert.equal(await source.inputValue(),s.init);
+   assert.equal(await target.inputValue(),s.output);
+   assert.equal(await exportButton.isEnabled(),true);
+
+   await pick(s.kind==="rtl"?"asm":"rtl",s.next);
+   await page.getByTestId(s.error).waitFor();
+   assert.equal(await source.inputValue(),s.init);
+   assert.equal(await target.inputValue(),s.output);
+   assert.equal(await exportButton.isEnabled(),true);
+
+   await pick(s.kind,s.init);
+   await page.waitForFunction(id=>!document.querySelector('[data-testid="'+id+'"]')?.disabled&&document.querySelector('[data-testid="'+id+'"]')!==null,s.export);
+   assert.equal(await target.inputValue(),s.output);
+
+   await pick(s.kind,s.next);
+   if(s.kind==="asm"){
+    await page.getByTestId(s.confirm).press("Enter");
+    assert.equal(await source.evaluate(el=>el===document.activeElement),true,"Replacing an Assembly draft returns keyboard focus to the editor");
+   }else await page.getByTestId(s.confirm).click();
+   assert.equal(await source.inputValue(),s.next);
+   assert.equal(await target.inputValue(),"");
+   assert.equal(await exportButton.isDisabled(),true);
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Assembly BOM diagnostics retain their source line and explain the fix in both languages",async()=>{
+ const url="http://127.0.0.1:4143";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4143","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const message="Only one BOM at the beginning of the assembly file is supported";
+  const malformed="ORG 100\n\uFEFFCLA\nHLT";
+  // A native IPC fixture exercises localization, not Rust correctness.
+  // The actual assembler boundary is independently covered in #345.
+  await page.addInitScript(({message,malformed})=>{
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if((command==="translate_assembly"||command==="trace_cpu")&&args.source===malformed){
+     throw {line:2,column:1,code:"ASM_BOM",message};
+    }
+    throw Error("Unexpected native request: "+command);
+   }}};
+  },{message,malformed});
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  const reverse=page.getByTestId("reverse-source");
+  await reverse.fill(malformed);
+  await page.getByTestId("reverse-convert").click();
+  const reverseError=page.getByTestId("reverse-error");
+  await reverseError.waitFor();
+  assert.match(await reverseError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+  assert.equal(await page.getByTestId("reverse-export").isDisabled(),true);
+  await reverseError.press("Enter");
+  assert.equal(await reverse.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await reverseError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
+  assert.doesNotMatch(await reverseError.textContent(),/خطای ناشناخته|Only one BOM/);
+  assert.equal(await reverse.inputValue(),malformed);
+  await page.getByTestId("nav-cpu").click();
+  const cpu=page.getByTestId("cpu-source");
+  await cpu.fill(malformed);
+  await page.getByTestId("cpu-run").click();
+  const cpuError=page.getByTestId("cpu-error");
+  await cpuError.waitFor();
+  assert.match(await cpuError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
+  await page.getByTestId("cpu-jump-error").press("Enter");
+  assert.equal(await cpu.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Finish"}).click();
+  assert.match(await cpuError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.equal(await cpu.inputValue(),malformed);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("A circuit import cannot carry an in-progress gesture into the replacement",async()=>{
+ const url="http://127.0.0.1:4142";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const read=File.prototype.arrayBuffer;
+   File.prototype.arrayBuffer=function(){
+    if(this.name!=="gesture-fixture.mano")return read.call(this);
+    return read.call(this).then(bytes=>new Promise(resolve=>{window.finishGestureRead=()=>resolve(bytes);}));
+   };
+  });
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("complementary",{name:"Activities"}).getByRole("button",{name:"Circuit lab",exact:true}).click();
+  const input=page.locator('[data-node="A"]');
+  const fixture={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"AFTER",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"AFTER",pin:0}]};
+  for(const move of [false,true]){
+   await page.getByTestId("project-file").setInputFiles({name:"gesture-fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))});
+   await page.waitForFunction(()=>typeof window.finishGestureRead==="function");
+   const center=await input.evaluate(el=>{
+    const p=new DOMPoint(50,30).matrixTransform(el.getScreenCTM());
+    return {x:p.x,y:p.y};
+   });
+   await page.mouse.move(center.x,center.y);
+   await page.mouse.down();
+   await page.evaluate(()=>{window.finishGestureRead();delete window.finishGestureRead;});
+   await page.waitForFunction(()=>document.querySelector('[data-probe="AFTER"]')?.textContent==="1");
+   if(move)await page.mouse.move(center.x+35,center.y,{steps:3});
+   await page.mouse.up();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await input.getAttribute("transform"),"translate(40 70)","stale pointer movement must not reposition the new part");
+   assert.equal(await page.locator('[data-probe="AFTER"]').textContent(),"1","stale pointer release must not toggle the new input");
+   await page.getByRole("button",{name:"Undo",exact:true}).click();
+   assert.equal(await page.locator('[data-probe="AFTER"]').count(),0,"Undo should restore the prior circuit in one step");
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Startup and the quick tour keep the underlying workspace out of keyboard navigation",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4199","--strictPort"],{stdio:"ignore"});
+ const url="http://127.0.0.1:4199";
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const schedule=window.setTimeout.bind(window);
+   window.setTimeout=(callback,delay,...args)=>{
+    if(delay!==1100||typeof callback!=="function")return schedule(callback,delay,...args);
+    const id=schedule(callback,60_000,...args);
+    window.releaseStartupSplash=()=>{clearTimeout(id);callback(...args);};
+    return id;
+   };
+  });
+  const workspace=page.getByTestId("nav-rtl");
+  const quickTour=page.getByRole("dialog",{name:"Quick tour"});
+  async function assertWorkspaceBlocked(){
+   assert.equal(await page.getByRole("button",{name:"RTL / ASM",exact:true}).count(),0);
+   await workspace.evaluate(button=>button.focus());
+   assert.equal(await workspace.evaluate(button=>document.activeElement===button),false);
+  }
+  await page.goto(url);
+  await page.getByTestId("startup-splash").waitFor();
+  await assertWorkspaceBlocked();
+  await page.evaluate(()=>window.releaseStartupSplash());
+  await quickTour.waitFor();
+  await assertWorkspaceBlocked();
+  for(let i=0;i<6;i++){
+   await page.keyboard.press("Tab");
+   assert.equal(await page.evaluate(()=>Boolean(document.activeElement?.closest("header, main"))),false);
+  }
+  await quickTour.getByRole("button",{name:"Skip tour"}).press("Enter");
+  await quickTour.waitFor({state:"detached"});
+  await workspace.waitFor({state:"visible"});
+  await workspace.focus();
+  assert.equal(await workspace.evaluate(button=>document.activeElement===button),true);
+  await page.getByRole("button",{name:"Quick tour",exact:true}).press("Enter");
+  await quickTour.waitFor();
+  await assertWorkspaceBlocked();
+  await quickTour.getByRole("button",{name:"Skip tour"}).press("Enter");
+  await page.reload();
+  await workspace.waitFor();
+  assert.equal(await page.getByTestId("startup-splash").count(),0);
+  assert.equal(await quickTour.count(),0);
+  assert.ok(await page.getByRole("button",{name:"RTL / ASM",exact:true}).count()>0);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("React workbench: real interaction, separate lesson, persisted language and appearance",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4173")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1366,height:900}});
+  async function assertEditorTabNavigation(){
+    const input=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+    await input.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-output","Tab should leave the RTL editor");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await input.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-editor-toggle","Shift+Tab should leave the RTL editor");
+  }
+  const errors=[],remoteRequests=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith("http://127.0.0.1:4173/"))remoteRequests.push(r.url());});
+  await page.goto("http://127.0.0.1:4173");
+  await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
+  assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 14px "Vazirmatn Variable"',"آزمایشگاه");return f.length>0&&f.every(x=>x.status==="loaded")&&getComputedStyle(document.documentElement).fontFamily.includes("Vazirmatn");}));
+  await page.getByRole("button",{name:"رد کردن راهنما"}).click();
+  await page.reload();
+  assert.equal(await page.getByRole("dialog").count(),0);
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Light",exact:true}).click();
+  await page.getByRole("button",{name:"Finish"}).click();
+  assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
+  assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 13px "Inter Variable"',"Mano Studio");return f.length>0&&f.every(x=>x.status==="loaded")&&getComputedStyle(document.documentElement).fontFamily.includes("Inter");}));
+  assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 14px "JetBrains Mono Variable"',"AC 123");return f.length>0&&f.every(x=>x.status==="loaded");}));
+  await mkdir("visual-evidence",{recursive:true});
+  await page.getByTestId("home-panel").waitFor();
+  assert.equal(await page.locator(".homeTile").count(),5);
+  await page.getByTestId("home-search").fill("decoder");
+  assert.equal(await page.locator(".homeTile").count(),1);
+  await page.getByTestId("home-search").fill("no-such-tool");
+  assert.equal(await page.locator(".homeTile").count(),0);
+  await page.getByTestId("home-search").fill("");
+  // Contrast must hold immediately after switching themes, not just after a delay.
+  const motionTitle=page.getByTestId("home-motion-title");
+  const motionName=()=>motionTitle.evaluate(el=>getComputedStyle(el).animationName);
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  assert.equal(await motionName(),"graphite-type");
+  assert.equal(await motionTitle.evaluate(el=>getComputedStyle(el).animationIterationCount),"2");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await motionName(),"none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  // Verify the global persisted animation setting's CSS contract without
+  // changing any simulator state; restore the actual attribute immediately.
+  const preference=await page.locator("html").getAttribute("data-motion");
+  await page.evaluate(()=>document.documentElement.dataset.motion="false");
+  assert.equal(await motionName(),"none");
+  await page.evaluate(v=>{if(v===null)delete document.documentElement.dataset.motion;else document.documentElement.dataset.motion=v;},preference);
+  const homeContrast=()=>page.evaluate(()=>{
+    const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
+    const luminance=s=>rgb(s).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+    const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+    return [...document.querySelectorAll(".homeTile")].flatMap(tile=>[tile.querySelector("strong"),...tile.querySelectorAll(":scope > span:not(.homeTileIcon)")].map(el=>ratio(getComputedStyle(el).color,getComputedStyle(tile).backgroundColor)));
+  });
+  await page.locator(".homeSectionHead h2").click();
+  assert.ok((await homeContrast()).every(v=>v>=4.5),"Light home card contrast");
+  await page.screenshot({path:"visual-evidence/home-light.png",animations:"disabled"});
+  await page.getByTestId("theme-toggle").click();
+  assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
+  assert.ok((await homeContrast()).every(v=>v>=4.5),"Dark home card contrast immediately after switch");
+  await page.screenshot({path:"visual-evidence/home-dark.png",animations:"disabled"});
+  await page.getByTestId("theme-toggle").click();
+  assert.ok((await homeContrast()).every(v=>v>=4.5),"Light home card contrast immediately after switch");
+  await page.getByTestId("home-lab").click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="SUM"]')?.textContent==="0");
+  await page.screenshot({path:"visual-evidence/refined-lab-light.png"});
+  assert.ok(await page.evaluate(()=>{const r=document.querySelector(".resultsHead").getBoundingClientRect(),c=document.querySelector(".canvasWrap").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&c.height>=235;}));
+  await page.getByTestId("theme-toggle").click();
+  assert.equal(await page.locator("html").getAttribute("data-theme"),"dark");
+  await page.screenshot({path:"visual-evidence/refined-lab-dark.png"});
+  await page.getByTestId("nav-rtl").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  assert.equal(await page.getByTestId("nav-rtl").getAttribute("aria-current"),"page");
+  await page.screenshot({path:"visual-evidence/refined-rtl-dark.png"});
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  await page.screenshot({path:"visual-evidence/refined-rtl-fa.png"});
+  await assertEditorTabNavigation();
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-panel").waitFor();
+  await page.screenshot({path:"visual-evidence/refined-cpu-fa.png"});
+  await page.getByTestId("nav-sequential").click();
+  await page.getByTestId("seq-panel").waitFor();
+  await page.screenshot({path:"visual-evidence/refined-sequential-fa.png"});
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  await page.screenshot({path:"visual-evidence/refined-learn-fa.png"});
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Light",exact:true}).click();
+  await page.getByRole("button",{name:"Finish",exact:true}).click();
+  await page.getByRole("button",{name:"Circuit lab",exact:true}).first().click();
+  await page.getByTestId("truth-toggle").click();
+  await page.getByTestId("truth-generate").click();
+  await page.getByTestId("truth-table").waitFor();
+  assert.equal(await page.locator("[data-truth-row]").count(),4);
+  const truthRows=await page.locator("[data-truth-row]").evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll("td")].slice(0,4).map(c=>c.textContent)));
+  assert.deepEqual(truthRows,[["0","0","0","0"],["0","1","1","0"],["1","0","1","0"],["1","1","0","1"]]);
+  await page.getByTestId("truth-apply-3").click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="1");
+  assert.equal(await page.locator('[data-truth-row="3"]').getAttribute("data-current"),"true");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
+  assert.equal(await page.locator('[data-truth-row="0"]').getAttribute("data-current"),"true");
+  await mkdir("visual-evidence",{recursive:true});
+  await page.screenshot({path:"visual-evidence/workbench-truth-table.png"});
+  await page.getByTestId("truth-toggle").click();
+  await page.locator('[data-node="A"] rect').click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
+  await page.locator('[data-node="X"]').focus();
+  await page.waitForFunction(()=>document.querySelector('[data-inspect-pin="0"]')?.dataset.signal==="1"&&document.querySelector('[data-inspect-pin="1"]')?.dataset.signal==="0");
+  assert.equal(await page.locator("[data-inspect-output]").getAttribute("data-signal"),"1");
+  await page.getByRole("button",{name:"Trace net A",exact:true}).click();
+  assert.equal(await page.locator('.tracedWire[data-wire-source="A"]').count(),2);
+  assert.equal(await page.locator(".dimmedWire").count(),4);
+  assert.equal(await page.locator('.tracedWire[data-signal="1"]').count(),2);
+  await page.getByTestId("clear-net-trace").click();
+  assert.equal(await page.locator(".tracedWire,.dimmedWire").count(),0);
+  // Replace only after explicit confirmation; cancel and rejected cycles preserve original net.
+  const wireCount=await page.locator(".wire").count();
+  const xPin=page.locator('[data-in="X"][data-pin="0"]');
+  const wireDriver=()=>page.locator('[data-wire-target="X"][data-wire-pin="0"]').getAttribute("data-wire-source");
+  await page.locator('[data-out="B"]').focus();await page.keyboard.press("Enter");
+  await xPin.focus();await page.keyboard.press("Enter");
+  await page.getByTestId("keep-wire").waitFor();
+  assert.equal(await wireDriver(),"A");
+  await page.getByTestId("keep-wire").click();
+  assert.equal(await wireDriver(),"A");
+  await page.locator('[data-out="B"]').focus();await page.keyboard.press("Enter");
+  await xPin.focus();await page.keyboard.press("Enter");
+  await page.getByTestId("replace-wire").click();
+  await page.waitForFunction(()=>document.querySelector('[data-wire-target="X"][data-wire-pin="0"]')?.dataset.wireSource==="B");
+  assert.equal(await page.locator(".wire").count(),wireCount);
+  await page.waitForFunction(()=>document.querySelector('[data-probe="SUM"]')?.textContent==="0");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await wireDriver(),"A");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="SUM"]')?.textContent==="1");
+  await page.locator('[data-out="X"]').focus();await page.keyboard.press("Enter");
+  await xPin.focus();await page.keyboard.press("Enter");
+  await page.getByTestId("replace-wire").click();
+  await page.locator(".resultsHead .error").waitFor();
+  assert.equal(await wireDriver(),"A");
+  assert.equal(await page.locator(".wire").count(),wireCount);
+  await page.locator(".cancelWire").click();
+  const path=page.locator(".wire").first(),before=await path.getAttribute("d");
+  const box=await page.locator('[data-node="X"] rect').boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+40,box.y+box.height/2+40,{steps:8});await page.mouse.up();
+  assert.notEqual(await path.getAttribute("d"),before);
+  await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
+  await page.getByRole("button",{name:"Learn",exact:true}).first().click();
+  await page.getByTestId("academy-nav").waitFor();
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),6);
+  await page.getByTestId("jump-academy-logic").click();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
+  assert.equal(await page.locator(".learnChapters > div").count(),13);
+  await page.getByTestId("half-lesson").waitFor();
+  await page.getByTestId("half-a-1").click();
+  await page.getByTestId("half-b-1").click();
+  await page.getByTestId("half-predict-0").click();
+  await page.getByTestId("half-reveal").click();
+  assert.equal(await page.getByTestId("half-result").textContent(),"SUM=0 · CARRY=1");
+  await page.getByTestId("half-q-0-2").click();
+  await page.getByTestId("half-q-1-1").click();
+  await page.getByTestId("half-q-2-0").click();
+  await page.getByTestId("half-submit").click();
+  assert.equal(await page.getByTestId("half-score").textContent(),"3/3");
+  assert.equal(await page.getByTestId("half-best").textContent(),"3/3");
+  await page.screenshot({path:"visual-evidence/half-adder-lesson.png"});
+  await page.getByTestId("jump-academy-representation").click();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-representation");
+  await page.getByTestId("representation-lesson").waitFor();
+  await page.screenshot({path:"visual-evidence/representation-live.png",animations:"disabled"});
+  assert.equal(await page.getByTestId("repr-hex").textContent(),"80");
+  assert.equal(await page.getByTestId("repr-unsigned").textContent(),"128");
+  assert.equal(await page.getByTestId("repr-signed").textContent(),"?");
+  await page.getByTestId("repr-negative").click();
+  await page.getByTestId("repr-reveal").click();
+  assert.equal(await page.getByTestId("repr-signed").textContent(),"-128");
+  await page.getByTestId("repr-all").click();
+  assert.equal(await page.getByTestId("repr-signed").textContent(),"?");
+  await page.getByTestId("repr-negative").click();
+  await page.getByTestId("repr-reveal").click();
+  assert.equal(await page.getByTestId("repr-signed").textContent(),"-1");
+  await page.getByTestId("repr-16").click();
+  await page.getByTestId("repr-all").click();
+  assert.equal(await page.getByTestId("repr-hex").textContent(),"FFFF");
+  assert.equal(await page.getByTestId("repr-unsigned").textContent(),"65535");
+  await page.getByTestId("repr-bit-15").click();
+  assert.equal(await page.getByTestId("repr-hex").textContent(),"7FFF");
+  await page.getByTestId("repr-nonnegative").click();
+  await page.getByTestId("repr-reveal").click();
+  assert.equal(await page.getByTestId("repr-signed").textContent(),"32767");
+  await page.getByTestId("repr-q-0-1").click();
+  await page.getByTestId("repr-q-1-2").click();
+  await page.getByTestId("repr-q-2-0").click();
+  await page.getByTestId("repr-submit").click();
+  assert.equal(await page.getByTestId("repr-score").textContent(),"3/3");
+  assert.equal(await page.getByTestId("repr-best").textContent(),"3/3");
+  // Capture the visible app viewport, not a tall element clipped by the inner scroll container.
+  await page.screenshot({path:"visual-evidence/representation-assessment.png",animations:"disabled"});
+  await page.getByTestId("chapter-7").locator("summary").click();
+  assert.equal(await page.getByTestId("chapter-7").getAttribute("open"),"");
+  assert.equal(await page.getByTestId("chapter-7").getByRole("button").count(),0);
+  await page.getByTestId("chapter-7").locator("summary").click();
+  await page.getByRole("button",{name:"Open RTL workbench and examples"}).click();
+  await page.getByTestId("rtl-panel").waitFor();
+  await page.getByRole("button",{name:"Learn",exact:true}).first().click();
+  await page.getByRole("button",{name:"Open experiment"}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
+  await page.getByRole("button",{name:"Full adder",exact:true}).click();
+  await page.getByTestId("truth-toggle").click();
+  assert.equal(await page.getByTestId("truth-table").count(),0);
+  await page.getByTestId("truth-generate").click();
+  await page.getByTestId("truth-table").waitFor();
+  assert.equal(await page.locator("[data-truth-row]").count(),8);
+  await page.getByTestId("truth-toggle").click();
+  await page.locator('[data-node="A"] rect').click();await page.locator('[data-node="B"] rect').click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("CARRY1"));
+  await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+  await page.getByRole("button",{name:"Add component INPUT"}).click();
+  await page.getByRole("button",{name:"Add component PROBE"}).click();
+  await page.locator("[data-out]").click();await page.locator("[data-in]").click();
+  await page.waitForFunction(()=>document.querySelectorAll(".wire").length===1);
+  const probe=page.locator("[data-in]").locator("..");
+  await probe.focus();
+  await page.getByRole("button",{name:/^Disconnect /}).click();
+  await page.waitForFunction(()=>document.querySelectorAll(".wire").length===0);
+  await page.waitForFunction(()=>document.querySelector("[data-inspect-pin]")?.dataset.signal==="?");
+  assert.match(await page.locator("[data-inspect-pin]").textContent(),/Unconnected/);
+  const outputPin=page.locator("[data-out]"),inputPin=page.locator("[data-in]");
+  await outputPin.focus();await page.keyboard.press("Enter");
+  assert.equal(await outputPin.getAttribute("aria-pressed"),"true");
+  await page.keyboard.press("Escape");
+  assert.equal(await outputPin.getAttribute("aria-pressed"),"false");
+  await outputPin.focus();await page.keyboard.press("Space");
+  await inputPin.focus();await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>document.querySelectorAll(".wire").length===1);
+  const inputPart=outputPin.locator(".."),position=await inputPart.getAttribute("transform");
+  await inputPart.focus();await page.keyboard.press("ArrowRight");
+  assert.notEqual(await inputPart.getAttribute("transform"),position);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-probe]')?.textContent==="1");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe]')?.textContent==="0");
+  // Import and export a versioned offline project; malformed input cannot replace it.
+  const project={format:"mano-circuit",version:1,nodes:[{id:"N1",type:"INPUT",x:40,y:70,value:1},{id:"N2",type:"NOT",x:230,y:70},{id:"P",type:"PROBE",x:430,y:70}],wires:[{from:"N1",to:"N2",pin:0},{from:"N2",to:"P",pin:0}]};
+  const pickerProject=page.getByTestId("project-file");
+  const importFixture=async value=>pickerProject.setInputFiles({name:"fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(value))});
+  await importFixture(project);
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
+  assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
+  const download=page.waitForEvent("download");
+  await page.getByTestId("project-export").click();
+  const saved=await download;
+  assert.equal(saved.suggestedFilename(),"circuit.mano");
+  const {readFile}=await import("node:fs/promises");
+  const manoProject=JSON.parse(await readFile(await saved.path(),"utf8"));
+  assert.deepEqual(manoProject,{format:"mano-project",version:1,kind:"circuit",payload:{nodes:project.nodes,wires:project.wires}});
+  await pickerProject.setInputFiles({name:"fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(manoProject))});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.textContent==="Project loaded");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
+  await pickerProject.setInputFiles({name:"transitional.datmano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({...manoProject,format:"datmano"}))});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.textContent==="Project loaded");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
+  for(const bad of [{...manoProject,kind:"rtl"},{...manoProject,version:2},{...manoProject,payload:null},{...project,version:2},{...project,nodes:[...project.nodes,project.nodes[0]]},{...project,wires:[...project.wires,{from:"N2",to:"N2",pin:0}]},{...project,wires:[{from:"N2",to:"N2",pin:0}]}]){
+   await importFixture(bad);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+   assert.equal(await page.locator("[data-node]").count(),3);
+   assert.equal(await page.locator('[data-probe="P"]').textContent(),"0");
+  }
+  const legacyBytes=await readFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url));
+  await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano",mimeType:"application/json",buffer:legacyBytes});
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+  assert.equal(await page.locator("[data-node]").count(),10);
+  assert.equal(await page.locator(".wire").count(),12);
+  assert.equal(await page.locator('[data-node="A"]').getAttribute("transform"),"translate(26 35)");
+  assert.equal(await page.locator('[data-node="S"]').getAttribute("transform"),"translate(760 50)");
+  let previous=0;
+  for(let row=0;row<8;row++){
+   for(const [bit,id] of [[4,"A"],[2,"B"],[1,"Cin"]]){
+    if((row^previous)&bit)await page.locator('[data-node="'+id+'"]').press("Enter");
+   }
+   const total=Number(Boolean(row&4))+Number(Boolean(row&2))+Number(Boolean(row&1));
+   await page.waitForFunction(([s,c])=>document.querySelector('[data-probe="S"]')?.textContent===String(s)&&document.querySelector('[data-probe="Cout"]')?.textContent===String(c),[total%2,Math.floor(total/2)]);
+   previous=row;
+  }
+  const rawQt=await readFile(new URL("./fixtures/qt-beta-full-adder.mano-logic.json",import.meta.url));
+  await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano-logic.json",mimeType:"application/json",buffer:rawQt});
+  // Reloading the Qt design alone resets all inputs; saved Qt files hold topology, not current input values.
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+  assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
+  assert.equal(await page.locator("[data-node]").count(),10);
+  assert.equal(await page.locator(".wire").count(),12);
+  // Qt v2 also accepts an omitted positions field, which is equivalent to an empty layout.
+  const layoutless=JSON.parse(rawQt.toString("utf8"));
+  delete layoutless.positions;
+  let generatedPositions;
+  for(const [name,payload] of [
+   ["layoutless.mano-logic.json",layoutless],
+   ["layoutless.mano",{format:"mano-studio",version:1,kind:"circuit",payload:layoutless}],
+  ]){
+   await pickerProject.setInputFiles({name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(payload))});
+   await page.waitForFunction(()=>{
+    const status=document.querySelector('[data-testid="project-status"]');
+    return status?.textContent==="Project loaded"||status?.getAttribute("role")==="alert";
+   });
+   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded",name);
+   await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
+   const capture=page.waitForEvent("download");
+   await page.getByTestId("project-export").click();
+   const migrated=JSON.parse(await readFile(await (await capture).path(),"utf8")).payload;
+   assert.deepEqual(migrated.wires,[
+    ...layoutless.gates.flatMap(gate=>gate.inputs.map((from,pin)=>({from,to:gate.output,pin}))),
+    ...layoutless.outputs.map(([to,from])=>({from,to,pin:0})),
+   ]);
+   assert.equal(new Set(migrated.nodes.map(n=>n.x+":"+n.y)).size,10);
+   assert.ok(migrated.nodes.filter(n=>n.type==="INPUT").every(n=>n.value===0));
+   if(generatedPositions)assert.deepEqual(migrated.nodes,generatedPositions);
+   generatedPositions=migrated.nodes;
+  }
+  await page.locator('[data-node="Cin"]').press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="1");
+  const legacy=JSON.parse(legacyBytes.toString("utf8"));
+  const atEdge=structuredClone(legacy);
+  const aPosition=atEdge.payload.positions.find(([id])=>id==="A");
+  aPosition.splice(1,2,820,384);
+  await importFixture(atEdge);
+  const edgeGate=page.locator('[data-node="A"]');
+  await page.waitForFunction(()=>document.querySelector('[data-node="A"]')?.getAttribute("transform")==="translate(820 384)");
+  await edgeGate.press("ArrowRight");
+  await edgeGate.press("ArrowDown");
+  assert.equal(await edgeGate.getAttribute("transform"),"translate(820 384)","outward arrow keys must not move an edge part inward");
+  await edgeGate.press("ArrowLeft");
+  assert.equal(await edgeGate.getAttribute("transform"),"translate(810 384)","a horizontal movement must preserve the imported vertical coordinate");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await edgeGate.getAttribute("transform"),"translate(820 384)");
+  const center=await edgeGate.evaluate(el=>{
+   const matrix=el.getScreenCTM();
+   const origin=new DOMPoint(50,30).matrixTransform(matrix);
+   return {x:origin.x,y:origin.y};
+  });
+  const dragFromEdge=async(dx)=>{
+   await page.mouse.move(center.x,center.y);
+   await page.mouse.down();
+   await page.mouse.move(center.x+dx,center.y,{steps:4});
+   await page.mouse.up();
+  };
+  await dragFromEdge(18);
+  assert.equal(await edgeGate.getAttribute("transform"),"translate(820 384)");
+  assert.equal(await edgeGate.locator(".nodeValue").textContent(),"0","an outward drag is not an input click");
+  await dragFromEdge(-18);
+  const moved=await edgeGate.getAttribute("transform");
+  assert.notEqual(moved,"translate(820 384)");
+  assert.match(moved,/ 384\)$/,"a horizontal drag must preserve the imported vertical coordinate");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await edgeGate.getAttribute("transform"),"translate(820 384)");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.notEqual(await edgeGate.getAttribute("transform"),"translate(820 384)","outward no-ops must not add undo entries");
+  const wide=structuredClone(legacy);
+  wide.payload.gates[0].inputs.push("Cin");
+  const outside=structuredClone(legacy);
+  outside.payload.positions[0][1]=2000;
+  for(const payload of [
+   JSON.stringify({...legacy,kind:"cpu-run",payload:{steps:[]}}),
+   JSON.stringify(wide),
+   JSON.stringify(outside),
+   JSON.stringify({...layoutless,positions:null}),
+   JSON.stringify({...layoutless,unexpected:true}),
+   legacyBytes.toString("utf8").replace('"version": 1','"version": 9, "version": 1'),
+   rawQt.toString("utf8").replace('"version": 2','"version": 9, "version": 2'),
+  ]){
+   await pickerProject.setInputFiles({name:"unsupported-qt.mano",mimeType:"application/json",buffer:Buffer.from(payload)});
+   await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+   assert.equal(await page.locator("[data-node]").count(),10);
+   assert.equal(await page.locator(".wire").count(),12);
+   assert.equal(await page.locator('[data-probe="S"]').textContent(),"1");
+   assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"0");
+  }
+  await importFixture(project);
+  await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
+  await page.getByRole("button",{name:"Add component INPUT"}).click();
+  const ids=await page.locator("[data-node]").evaluateAll(ns=>ns.map(n=>n.dataset.node));
+  assert.equal(new Set(ids).size,4);
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await page.locator("[data-node]").count(),3);
+  await page.getByRole("button",{name:"Half adder",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
+  await mkdir("visual-evidence",{recursive:true});await page.screenshot({path:"visual-evidence/workbench-light.png"});
+  await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+  for(const kind of ["INPUT","AND","OR","XOR","NAND","NOR","XNOR","NOT","PROBE"]){
+   await page.getByRole("button",{name:"Add component "+kind,exact:true}).click();
+   const part=page.locator('[data-node]').last();
+   assert.equal(await part.locator('[data-symbol]').getAttribute("data-symbol"),kind);
+   assert.equal(await part.locator('[data-in]').count(),kind==="INPUT"?0:["NOT","PROBE"].includes(kind)?1:2);
+   assert.equal(await part.locator('[data-out]').count(),kind==="PROBE"?0:1);
+   assert.equal(await part.locator('[data-symbol-detail="inversion"]').count(),["NOT","NAND","NOR","XNOR"].includes(kind)?1:0);
+   assert.equal(await part.locator('[data-symbol-detail="xor-curve"]').count(),["XOR","XNOR"].includes(kind)?1:0);
+   if(["AND","OR","XOR","NAND","NOR","XNOR","NOT"].includes(kind))assert.equal(await part.locator('.gateGraphic path.node').count(),1);
+  }
+  await page.screenshot({path:"visual-evidence/workbench-gate-symbols.png"});
+  for(const [kind,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
+   await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+   for(const type of ["INPUT","INPUT",kind,"PROBE"])await page.getByRole("button",{name:"Add component "+type,exact:true}).click();
+   const parts=page.locator("[data-node]");
+   for(const [from,to,pin] of [[0,2,0],[1,2,1],[2,3,0]]){
+    await parts.nth(from).locator("[data-out]").focus();await page.keyboard.press("Enter");
+    await parts.nth(to).locator('[data-in][data-pin="'+pin+'"]').focus();await page.keyboard.press("Enter");
+    await page.waitForFunction(count=>document.querySelectorAll(".wire").length===count,from+1);
+   }
+   for(const [i,toggle] of [[0,-1],[1,1],[3,0],[2,1]]){
+    if(toggle>=0){await parts.nth(toggle).focus();await page.keyboard.press("Enter");}
+    await page.waitForFunction(v=>document.querySelector("[data-probe]")?.textContent===String(v),expected[i]);
+   }
+  }
+  await page.getByRole("button",{name:"Half adder",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();await page.getByRole("button",{name:"Dark",exact:true}).click();await page.getByRole("button",{name:"Finish"}).click();
+  await page.screenshot({path:"visual-evidence/workbench-dark.png"});
+  await page.getByTestId("nav-rtl").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  assert.equal(await page.getByTestId("rtl-mode").inputValue(),"auto");
+  const codeInput=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+  await assertEditorTabNavigation();
+  await codeInput.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("AC ← 0");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
+  await page.getByTestId("rtl-pad-toggle").click();
+  const drKey=page.locator('[data-symbol="DR"]');
+  await codeInput.focus();await page.keyboard.press("End");await page.keyboard.press("Shift+ArrowLeft");
+  await drKey.focus();await page.keyboard.press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←DR");
+  assert.equal(await drKey.evaluate(el=>document.activeElement===el),true,"Keyboard symbol insertion should retain pad focus");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←DRDR");
+  await codeInput.focus();await page.keyboard.press("Control+z");await page.keyboard.press("Control+z");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")==="AC←0");
+  await codeInput.focus();await page.keyboard.press("End");await page.keyboard.press("Shift+ArrowLeft");
+  await page.locator('[data-symbol="DR"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←DR"));
+  await page.keyboard.press("Control+z");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0"));
+  await page.getByTestId("rtl-pad-toggle").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-pad-toggle").click();
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(3,4);});
+  await page.locator('[data-symbol="←"]').click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(5,6);});
+  await page.locator('[data-symbol="DR"]').click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← DR");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();el.setSelectionRange(5,7);});
+  const acKey=page.locator('[data-symbol="AC"]');
+  await acKey.focus();await page.keyboard.press("Enter");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC");
+  assert.equal(await acKey.evaluate(el=>document.activeElement===el),true,"Plain text insertion should retain keyboard focus");
+  await page.keyboard.press("Space");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← ACAC");
+  await page.getByTestId("rtl-source").fill("AC ← 0");
+  await page.getByTestId("rtl-pad-toggle").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  await page.screenshot({path:"visual-evidence/workbench-monaco.png"});
+  await page.getByTestId("rtl-editor-toggle").click();
+  await page.getByTestId("rtl-source").fill("AC ← 0");
+  assert.equal(await page.getByTestId("rtl-convert").isDisabled(),true);
+  assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+  await page.getByRole("button",{name:"Learn",exact:true}).first().click();
+  await page.getByTestId("nav-rtl").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-mode").selectOption("untimed");
+  await page.getByTestId("rtl-example").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-example-cancel").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-example").click();
+  await page.getByTestId("rtl-example-confirm").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"DR ← M[AR]\nAC ← DR");
+  await page.getByTestId("rtl-mode").selectOption("timed");
+  await page.getByTestId("rtl-example").click();
+  await page.getByTestId("rtl-example-confirm").click();
+  assert.match(await page.getByTestId("rtl-source").inputValue(),/D2T4/);
+  const picker=page.locator('[data-testid="rtl-panel"] input[type="file"]');
+  const valid="D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR, E ← Cout, SC ← 0";
+  await picker.setInputFiles({name:"bom-crlf.rtl",mimeType:"text/plain",buffer:Buffer.from("\uFEFF"+valid.replace(/\n/g,"\r\n"))});
+  await page.getByTestId("rtl-file-cancel").click();
+  assert.match(await page.getByTestId("rtl-source").inputValue(),/D2T4/);
+  await picker.setInputFiles({name:"bom-crlf.rtl",mimeType:"text/plain",buffer:Buffer.from("\uFEFF"+valid.replace(/\n/g,"\r\n"))});
+  await page.getByTestId("rtl-file-confirm").click();
+  await page.waitForFunction(expected=>document.querySelector('[data-testid="rtl-source"]')?.value===expected,valid);
+  assert.match(await page.getByTestId("rtl-file-name").textContent(),/bom-crlf.rtl/);
+  const qtRtl=new URL("./fixtures/qt-beta-source-rtl.mano",import.meta.url);
+  const qtAsm=new URL("./fixtures/qt-beta-source-asm.mano",import.meta.url);
+  const qtFile=async (url,name)=>({name,mimeType:"application/json",buffer:await readFile(url)});
+  await picker.setInputFiles(await qtFile(qtRtl,"lesson.MANO"));
+  await page.getByTestId("rtl-file-cancel").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
+  await picker.setInputFiles(await qtFile(qtRtl,"lesson.MANO"));
+  await page.getByTestId("rtl-file-confirm").click();
+  const qtRtlText="D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0";
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+  for(const file of [await qtFile(qtAsm,"wrong-editor.mano"),
+   {name:"duplicate.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":1,"kind":"rtl","payload":"first","payload":"last"}')},
+   {name:"wrong-version.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":2,"kind":"rtl","payload":"bad"}')}]) {
+   await picker.setInputFiles(file);
+   await page.getByTestId("rtl-error").waitFor();
+   assert.match(await page.getByTestId("rtl-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+   assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+   assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+  }
+  await picker.setInputFiles({name:"same.rtl",mimeType:"text/plain",buffer:Buffer.from(valid)});
+  await page.getByTestId("rtl-file-confirm").click();
+  await picker.setInputFiles({name:"invalid.rtl",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
+  await page.getByTestId("rtl-error").waitFor();
+  assert.match(await page.getByTestId("rtl-error").textContent(),/RTL_FILE/);
+  assert.equal(await page.getByTestId("rtl-error").getAttribute("role"),"alert");
+  assert.match(await page.getByTestId("rtl-error").textContent(),/Unable to read/);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await page.getByTestId("rtl-error").textContent(),/خواندن فایل UTF-8/);
+  assert.match(await page.getByTestId("rtl-error").getAttribute("title"),/Unable to read/);
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Finish"}).click();
+  assert.match(await page.getByTestId("rtl-error").textContent(),/Unable to read/);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
+  assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+  await picker.setInputFiles({name:"oversize.rtl",mimeType:"text/plain",buffer:Buffer.alloc(1048577,65)});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_LIMIT"));
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
+  await picker.setInputFiles({name:"recovered.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0");
+  assert.equal(await page.getByTestId("rtl-error").count(),0);
+  await page.screenshot({path:"visual-evidence/workbench-rtl.png"});
+  await page.getByTestId("rtl-library-toggle").click();
+  assert.equal(await page.locator("[data-example]").count(),20);
+  const exampleSearch=page.getByTestId("rtl-example-search");
+  for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
+   await exampleSearch.fill(query);
+   assert.ok(await page.locator('[data-example="'+id+'"]').isVisible(),`Expected ${id} for ${query}`);
+  }
+  await exampleSearch.fill("AC := AC'");
+  assert.equal(await page.locator('[data-preview-example="complement"] .rtlExampleCode pre').first().textContent(),"AC ← AC′");
+  await exampleSearch.fill("A C <- M[100]");
+  assert.equal(await page.locator("[data-example]").count(),0);
+  await exampleSearch.fill("");
+
+  await page.getByTestId("rtl-example-category").selectOption("guided");
+  assert.equal(await page.locator("[data-example]").count(),5);
+  await page.getByTestId("rtl-example-search").fill("scratch");
+  assert.equal(await page.locator("[data-example]").count(),1);
+  await page.getByTestId("rtl-library-load").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-example-cancel").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+  await page.getByTestId("rtl-library-load").click();
+  await page.getByTestId("rtl-example-confirm").click();
+  assert.equal(await page.getByTestId("rtl-mode").inputValue(),"guided");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC × 5 USING M[300]");
+  assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+  await page.screenshot({path:"visual-evidence/workbench-examples.png"});
+  await page.getByTestId("rtl-example-search").fill("nonexistent fixture");
+  assert.equal(await page.locator("[data-example]").count(),0);
+  await page.getByTestId("rtl-example-search").fill("ضرب");
+  assert.equal(await page.locator("[data-example]").count(),1);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await page.getByTestId("rtl-library-toggle").textContent(),/کتابخانه/);
+  await page.getByTestId("rtl-example-category").selectOption("all");
+  await exampleSearch.fill("پاك كردن انباره");
+  assert.equal(await page.locator('[data-preview-example="clear"]').count(),1);
+  await exampleSearch.fill("LDA I ٢٠٠");
+  assert.equal(await page.locator('[data-preview-example="indirect"]').count(),1);
+
+  await page.screenshot({path:"visual-evidence/workbench-examples-fa.png"});
+  await page.setViewportSize({width:720,height:900});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.getByTestId("rtl-library-toggle").click();
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-panel").waitFor();
+  assert.equal(await page.getByTestId("cpu-run").isDisabled(),true);
+  assert.match(await page.getByTestId("cpu-source").inputValue(),/ORG 100/);
+  await page.getByTestId("cpu-source").fill("CLA\nHLT");
+  await page.getByTestId("cpu-limit").selectOption("32");
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),"CLA\nHLT");
+  assert.equal(await page.getByTestId("cpu-limit").inputValue(),"32");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.screenshot({path:"visual-evidence/workbench-cpu-fa.png"});
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  await page.getByTestId("learn-mux").click();
+  await page.getByTestId("circuit-experiment").waitFor();
+  assert.equal(await page.getByTestId("circuit-experiment").inputValue(),"mux");
+  await page.getByTestId("truth-toggle").click();
+  await page.getByTestId("truth-generate").click();
+  await page.getByTestId("truth-table").waitFor();
+  const mux=await page.locator("[data-truth-row]").evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll("td")].slice(0,4).map(c=>Number(c.textContent))));
+  assert.deepEqual(mux,[[0,0,0,0],[0,0,1,0],[0,1,0,0],[0,1,1,1],[1,0,0,1],[1,0,1,1],[1,1,0,0],[1,1,1,1]]);
+  await page.getByTestId("truth-apply-7").click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="Y"]')?.textContent==="1");
+  await page.getByTestId("circuit-experiment").selectOption("decoder");
+  assert.equal(await page.getByTestId("truth-table").count(),0);
+  await page.getByTestId("truth-generate").click();
+  await page.getByTestId("truth-table").waitFor();
+  const dec=await page.locator("[data-truth-row]").evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll("td")].slice(0,6).map(c=>Number(c.textContent))));
+  assert.deepEqual(dec,[[0,0,1,0,0,0],[0,1,0,1,0,0],[1,0,0,0,1,0],[1,1,0,0,0,1]]);
+  await page.getByRole("button",{name:"بازگشت",exact:true}).click();
+  assert.equal(await page.getByTestId("circuit-experiment").inputValue(),"mux");
+  await page.waitForFunction(()=>document.querySelector('[data-probe="Y"]')?.textContent==="1");
+  await page.getByRole("button",{name:"بازنشانی",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="Y"]')?.textContent==="0");
+  await page.setViewportSize({width:1366,height:900});
+  await page.screenshot({path:"visual-evidence/workbench-mux-fa.png"});
+  await page.getByTestId("circuit-experiment").selectOption("decoder");
+  await page.screenshot({path:"visual-evidence/workbench-decoder-fa.png"});
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  await page.getByTestId("learn-sequential").click();
+  await page.getByTestId("seq-panel").waitFor();
+  assert.equal(await page.getByTestId("seq-run").isDisabled(),true);
+  assert.equal(await page.locator("[data-seq-row]").count(),5);
+  await page.getByTestId("seq-kind").selectOption("JK");
+  await page.getByTestId("seq-b-0").click();
+  assert.equal(await page.getByTestId("seq-b-0").textContent(),"1");
+  await page.getByTestId("seq-add").click();
+  assert.equal(await page.locator("[data-seq-row]").count(),6);
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("nav-sequential").click();
+  assert.equal(await page.getByTestId("seq-kind").inputValue(),"JK");
+  assert.equal(await page.locator("[data-seq-row]").count(),6);
+  await page.getByTestId("seq-example").click();
+  assert.equal(await page.locator("[data-seq-row]").count(),5);
+  await page.setViewportSize({width:720,height:900});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.screenshot({path:"visual-evidence/workbench-sequential-fa.png"});
+  await page.getByTestId("seq-register-tab").click();
+  assert.equal(await page.getByTestId("reg-run").isDisabled(),true);
+  assert.equal(await page.locator("[data-reg-row]").count(),6);
+  await page.getByTestId("reg-width").selectOption("3");
+  assert.match(await page.getByRole("alert").filter({hasText:"مقادیر اولیه"}).textContent(),/7/);
+  await page.getByTestId("reg-initial").fill("5");
+  await page.getByTestId("reg-kind").selectOption("RIGHT");
+  await page.getByTestId("reg-serial-0").click();
+  await page.getByTestId("reg-add").click();
+  assert.equal(await page.locator("[data-reg-row]").count(),7);
+  await page.getByRole("button",{name:"فلیپ‌فلاپ",exact:true}).click();
+  await page.getByTestId("seq-register-tab").click();
+  assert.equal(await page.getByTestId("reg-initial").inputValue(),"5");
+  assert.equal(await page.getByTestId("reg-kind").inputValue(),"RIGHT");
+  assert.equal(await page.locator("[data-reg-row]").count(),7);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  await page.screenshot({path:"visual-evidence/workbench-register-fa.png"});
+  await page.getByTestId("nav-about").click();
+  assert.equal(await page.locator(".aboutTeam>div").count(),4);
+  assert.match(await page.getByRole("dialog",{name:"درباره مانو استودیو"}).textContent(),/سیاوش اسحقی/);
+  await page.getByTestId("about-close").click();
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  await page.getByTestId("practice-option-0").click();
+  await page.getByTestId("practice-check").click();
+  await page.getByTestId("practice-retry").click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"0/5");
+  await page.getByTestId("practice-option-2").click();
+  await page.getByTestId("practice-check").click();
+  await page.getByTestId("practice-next").click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"1/5");
+  await page.getByTestId("nav-rtl").click();
+  await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"1/5");
+  for(const answer of [1,2,3,1]){
+    await page.getByTestId("practice-option-"+answer).click();
+    await page.getByTestId("practice-check").click();
+    await page.getByTestId("practice-next").click();
+  }
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"5/5");
+  await page.getByTestId("practice-reset").click();
+  assert.equal(await page.getByTestId("practice-progress").textContent(),"0/5");
+  await page.setViewportSize({width:1366,height:900});
+  await page.screenshot({path:"visual-evidence/learning-practice-fa.png"});
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-panel").waitFor();
+  assert.equal(await page.getByTestId("reverse-convert").isDisabled(),true);
+  assert.equal(await page.getByTestId("reverse-export").isDisabled(),true);
+  await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
+  await page.getByTestId("reverse-example").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"LDA 100\nINC\nHLT");
+  await page.getByTestId("reverse-file-cancel").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"LDA 100\nINC\nHLT");
+  await page.getByTestId("reverse-example").click();
+  await page.getByTestId("reverse-file-confirm").click();
+  assert.match(await page.getByTestId("reverse-source").inputValue(),/^ORG 100/);
+  await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
+  await page.getByTestId("reverse-mode").selectOption("timed");
+  await page.getByTestId("direction-forward").click();
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"LDA 100\nINC\nHLT");
+  assert.equal(await page.getByTestId("reverse-mode").inputValue(),"timed");
+  await page.getByTestId("reverse-file").setInputFiles({name:"demo.asm",mimeType:"text/plain",buffer:Buffer.from("\uFEFFCLA\r\nHLT")});
+  await page.getByTestId("reverse-file-cancel").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"LDA 100\nINC\nHLT");
+  await page.getByTestId("reverse-file").setInputFiles({name:"demo.asm",mimeType:"text/plain",buffer:Buffer.from("\uFEFFCLA\r\nHLT")});
+  await page.getByTestId("reverse-file-confirm").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  await page.getByTestId("reverse-file").setInputFiles({name:"bad.asm",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
+  await page.getByTestId("reverse-error").waitFor();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  const reversePicker=page.getByTestId("reverse-file");
+  await reversePicker.setInputFiles(await qtFile(qtAsm,"program.mano"));
+  await page.getByTestId("reverse-file-cancel").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nHLT");
+  await reversePicker.setInputFiles(await qtFile(qtAsm,"program.mano"));
+  await page.getByTestId("reverse-file-confirm").click();
+  const qtAsmText="// مثال آموزشی\nINC\nHLT";
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
+  await reversePicker.setInputFiles(await qtFile(qtRtl,"wrong-editor.mano"));
+  await page.getByTestId("reverse-error").waitFor();
+  assert.match(await page.getByTestId("reverse-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+  assert.equal(await page.getByTestId("reverse-error").getAttribute("role"),"alert");
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
+  await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
+  await page.screenshot({path:"visual-evidence/workbench-reverse-fa.png"});
+  assert.deepEqual(remoteRequests,[],"Fonts and all workbench assets must be local");
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();server.kill();}
+});
+
+test("CPU Assembly and clock limit survive a same-session reload",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4195","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4195")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const url="http://127.0.0.1:4195";
+  const page=await browser.newPage();
+  const program="ORG 120\nCLA\nHLT\nEND";
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-source").fill(program);
+  await page.getByTestId("cpu-limit").selectOption("512");
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-source").fill("CLA\nEND");
+  await page.reload();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"CLA\nEND","CPU and translator drafts must remain separate");
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),program,"reload must keep the CPU Assembly draft");
+  assert.equal(await page.getByTestId("cpu-limit").inputValue(),"512");
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
+  await page.getByTestId("cpu-source").fill("");
+  await page.reload();
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),"");
+  const fresh=await browser.newPage();
+  await fresh.goto(url);
+  await fresh.getByRole("button",{name:"Skip tour"}).click();
+  await fresh.getByTestId("nav-cpu").click();
+  assert.match(await fresh.getByTestId("cpu-source").inputValue(),/^ORG 100\nLDA A\n/);
+  assert.equal(await fresh.getByTestId("cpu-limit").inputValue(),"128");
+
+  const damaged=await browser.newPage();
+  await damaged.addInitScript(()=>sessionStorage.setItem("mano.classroom.session-draft.v1.cpu",
+    JSON.stringify({version:1,source:"do not restore",mode:1024})));
+  await damaged.goto(url);
+  await damaged.getByRole("button",{name:"Skip tour"}).click();
+  await damaged.getByTestId("nav-cpu").click();
+  assert.notEqual(await damaged.getByTestId("cpu-source").inputValue(),"do not restore");
+  assert.equal(await damaged.getByTestId("cpu-limit").inputValue(),"128");
+ }finally{await browser?.close();server.kill();}
+});
+
+test("CPU inspector validates memory addresses and links verified trace frames to source", async()=>{
+ const url="http://127.0.0.1:4179";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4179","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
+   window.__TAURI__={core:{invoke:async (command,args)=>{
+    if(command==="trace_cpu"){
+     if(args.source.includes("UNKNOWN"))throw {line:2,code:"ASM_OPCODE",message:"Unknown named Basic Computer instruction"};
+     if(args.source.startsWith(";"))throw {line:1,code:"ASM_EMPTY",message:"No words provided"};
+     return {
+     image:[[0x100,0x7001],[0x302,0xCAFE],[0xFFF,0x1234]],initial,stop:"LIMIT",
+     frames:[
+      {timing:0,registers:{...initial,ar:0x100,sc:1},memory_read:null,memory_write:null,rtl:"AR ← PC",source_line:null},
+      {timing:1,registers:{...initial,ar:0x100,ir:0x7001,pc:0x101,sc:2},memory_read:[0x100,0x7001],memory_write:null,rtl:"IR ← M[AR], PC ← PC + 1",source_line:2}
+     ]
+    };}
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-cpu").click();
+  const program="ORG 100\n  HLT   ; target\nEND";
+  const source=page.getByTestId("cpu-source");
+  await source.fill(program);
+  await page.getByTestId("cpu-run").click();
+  const address=page.getByTestId("cpu-memory-address");
+  await address.waitFor();
+  await page.getByTestId("cpu-next").click();
+  await page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true}).click();
+  assert.equal(await source.inputValue(),program,"Requesting an example must not discard the current Assembly draft");
+  assert.match(await page.getByTestId("cpu-clock").textContent(),/^1 \/ 2/);
+  assert.equal(await page.getByTestId("cpu-run").isDisabled(),true);
+  await page.getByTestId("cpu-example-cancel").click();
+  assert.equal(await page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true}).evaluate(el=>document.activeElement===el),true);
+  assert.equal(await source.inputValue(),program);
+  assert.match(await page.getByTestId("cpu-clock").textContent(),/^1 \/ 2/);
+  assert.equal(await page.getByTestId("cpu-run").isEnabled(),true);
+  await page.getByTestId("cpu-prev").click();
+  async function type(value){
+   await address.focus();
+   await page.keyboard.press("Control+a");
+   await page.keyboard.insertText(value);
+  }
+  async function verifyAddresses(){
+   await type("1000");
+   assert.equal(await address.inputValue(),"1000","Do not truncate an unsupported address to 100");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   assert.equal(await page.getByTestId("cpu-memory-table").count(),0);
+   await type("0x302");
+   assert.equal(await address.getAttribute("aria-invalid"),"false");
+   assert.match(await page.locator('[data-memory-address="302"]').textContent(),/CAFE/);
+   await type("FFF");
+   assert.equal(await page.locator("[data-memory-address]").count(),1);
+   assert.match(await page.locator('[data-memory-address="FFF"]').textContent(),/1234/);
+   await type("0x1000");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   assert.equal(await page.getByTestId("cpu-memory-table").count(),0);
+   await type("0x");
+   assert.equal(await address.getAttribute("aria-invalid"),"true");
+   await type("100");
+   assert.equal(await address.getAttribute("aria-invalid"),"false");
+   assert.match(await page.locator('[data-memory-address="100"]').textContent(),/7001/);
+  }
+  await verifyAddresses();
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  await verifyAddresses();
+  await type("1234");
+  assert.match(await page.getByRole("alert").textContent(),/آدرس ۱۲ بیتی/);
+  const sourceLink=page.getByTestId("cpu-jump-source");
+  for(const lang of ["fa","en"]){
+   if(lang==="en"){
+    await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+    await page.getByRole("button",{name:"English"}).click();
+    await page.getByRole("button",{name:"Finish"}).click();
+   }
+   assert.equal(await sourceLink.count(),0,"Initial state has no verified source line");
+   await page.getByTestId("cpu-next").click();
+   assert.equal(await sourceLink.count(),0,"T0 has not fetched a source line");
+   await page.getByTestId("cpu-next").click();
+   assert.equal(await sourceLink.count(),1,"A verified instruction fetch should link to its source");
+   assert.match(await sourceLink.textContent(),lang==="fa"?/رفتن به خط 2/:/Go to source line 2/);
+   await sourceLink.focus();
+   await page.keyboard.press("Enter");
+   assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"  HLT   ; target");
+   assert.equal(await source.inputValue(),program);
+   assert.match(await page.getByTestId("cpu-clock").textContent(),/^2 \/ 2/);
+   await page.getByTestId("cpu-prev").click();
+   await page.getByTestId("cpu-prev").click();
+  }
+  await source.fill("ORG 100\nCLA\nEND");
+  assert.equal(await sourceLink.count(),0,"Editing source invalidates the displayed trace");
+  const invalidProgram="ORG 100\n  UNKNOWN ; invalid\nEND";
+  await source.fill(invalidProgram);
+  await page.getByTestId("cpu-run").click();
+  const error=page.getByTestId("cpu-error");
+  await error.waitFor();
+  assert.match(await error.textContent(),/Line 2.*ASM_OPCODE.*Unknown named/);
+  const errorLink=page.getByTestId("cpu-jump-error");
+  assert.equal(await errorLink.count(),1,"A line-specific assembler fault should offer a source action");
+  await errorLink.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+  assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"  UNKNOWN ; invalid");
+  assert.equal(await source.inputValue(),invalidProgram);
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await error.textContent(),/خط 2.*ASM_OPCODE.*دستور اسمبلی/);
+  assert.doesNotMatch(await error.textContent(),/Unknown named/);
+  assert.match(await errorLink.textContent(),/رفتن به خط 2/);
+  await source.fill("; comment only");
+  assert.equal(await error.count(),0);
+  await page.getByTestId("cpu-run").click();
+  await error.waitFor();
+  assert.match(await error.textContent(),/ASM_EMPTY/);
+  assert.doesNotMatch(await error.textContent(),/خط 1/);
+  assert.equal(await errorLink.count(),0,"A document-level fault must not claim line 1");
+  await page.getByTestId("cpu-panel").getByRole("button",{name:"مثال",exact:true}).click();
+  assert.equal(await source.inputValue(),"; comment only");
+  await page.getByTestId("cpu-example-confirm").click();
+  assert.equal(await source.evaluate(el=>document.activeElement===el),true);
+  assert.match(await source.inputValue(),/^ORG 100\nLDA A\n/);
+  assert.equal(await error.count(),0);
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
+
+
+ }finally{await browser?.close();server.kill();}
+});
+
+test("The active RTL editor keeps its undo history across workspace navigation",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4198","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4198")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  // Fixture only for the native reverse result; all editor interactions are real.
+  await page.addInitScript(()=>{
+   window.__TAURI__={core:{invoke:async command=>command==="translate_assembly"
+    ? {rtl:"AC \u2190 0",lines:[1],data_words:0,symbolic:false}
+    : {}}};
+  });
+  const flushFrames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.goto("http://127.0.0.1:4198");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  assert.equal(await page.getByTestId("rtl-monaco").count(),0,"do not load the editor before visiting it");
+  await page.getByTestId("nav-rtl").click();
+  const editor=page.getByTestId("rtl-monaco");
+  const input=editor.locator("textarea.inputarea");
+  const lines=editor.locator(".view-lines");
+  const expectText=async expected=>{
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"")===text,expected);
+  };
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("100"));
+  const original=await lines.textContent();
+  await editor.evaluate(el=>{el.dataset.testInstanceMarker="first mount";});
+  await input.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("s");
+  await expectText("s");
+  await page.getByTestId("nav-home").click();
+  assert.equal(await editor.isVisible(),false);
+  assert.equal(await page.getByRole("textbox",{name:"RTL source",exact:true}).count(),0);
+  await page.keyboard.press("Tab");
+  assert.equal(await editor.evaluate(el=>el.contains(document.activeElement)),false);
+  await page.getByTestId("nav-rtl").click();
+  assert.equal(await editor.getAttribute("data-test-instance-marker"),"first mount","the same editor must survive navigation");
+  await input.focus();
+  await page.keyboard.press("Control+z");
+  await flushFrames();
+  await expectText(original.replace(/\s/g,""));
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("e");
+  await expectText("e");
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await editor.isVisible(),false);
+  await page.getByTestId("direction-forward").click();
+  await input.focus();
+  await page.keyboard.press("Control+z");
+  await flushFrames();
+  await expectText(original.replace(/\s/g,""));
+
+  const undoMustKeepReplacement=async expected=>{
+   await expectText(expected);
+   await input.focus();
+   await page.keyboard.press("Control+z");
+   await flushFrames();
+   assert.equal((await lines.textContent()).replace(/\s/g,""),expected,"Undo must not revive the source before a confirmed replacement");
+  };
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-source").fill("CLA");
+  await page.getByTestId("reverse-convert").click();
+  await page.getByTestId("reverse-transfer").click();
+  await expectText(original.replace(/\s/g,""));
+  await page.getByTestId("reverse-transfer-confirm").click();
+  await undoMustKeepReplacement("AC\u21900");
+
+  await page.getByTestId("rtl-file-input").setInputFiles({name:"class.rtl",mimeType:"text/plain",buffer:Buffer.from("E \u2190 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  await undoMustKeepReplacement("E\u21900");
+
+  await page.getByTestId("rtl-example").click();
+  await page.getByTestId("rtl-example-confirm").click();
+  await undoMustKeepReplacement(original.replace(/\s/g,""));
+ }finally{await browser?.close();server.kill();}
+});
+
+test("RTL and Assembly drafts survive reload only in their current browser session",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4191","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4191")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const url="http://127.0.0.1:4191";
+  const page=await browser.newPage();
+  const enterForward=async p=>{
+   await p.getByTestId("nav-rtl").click();
+   await p.getByTestId("rtl-editor-toggle").click();
+  };
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await enterForward(page);
+  const rtl="T4: S \u2190 0",asm="ORG 100\nCLA\nHLT\nEND";
+  await page.getByTestId("rtl-mode").selectOption("timed");
+  await page.getByTestId("rtl-source").fill(rtl);
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-mode").selectOption("addressed");
+  await page.getByTestId("reverse-source").fill(asm);
+  await page.reload();
+  await enterForward(page);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),rtl,"reload must keep the active RTL draft");
+  assert.equal(await page.getByTestId("rtl-mode").inputValue(),"timed");
+  assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),asm);
+  assert.equal(await page.getByTestId("reverse-mode").inputValue(),"addressed");
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+
+  await page.getByTestId("reverse-source").fill("");
+  await page.reload();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),"","clear must not revive an earlier draft");
+
+  const escapeHeavy=('/ Class notes: '+'"'.repeat(65)+' ←\n').repeat(10_000)+"HLT\n";
+  assert.ok(Buffer.byteLength(escapeHeavy)<1024*1024);
+  assert.ok(Buffer.byteLength(JSON.stringify(escapeHeavy))>1024*1024);
+  await page.getByTestId("reverse-file").setInputFiles({name:"class-notes.asm",mimeType:"text/plain",buffer:Buffer.from(escapeHeavy)});
+  await page.waitForFunction(length=>document.querySelector('[data-testid="reverse-source"]')?.value.length===length,escapeHeavy.length);
+  await page.reload();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  const recovered=await page.getByTestId("reverse-source").inputValue();
+  assert.equal(recovered.length,escapeHeavy.length,"the UTF-8 source limit does not count JSON escaping");
+  assert.ok(recovered===escapeHeavy,"all original text must survive unchanged");
+  assert.equal(await page.getByTestId("reverse-mode").inputValue(),"addressed");
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+
+  const fresh=await browser.newPage();
+  await fresh.goto(url);
+  await fresh.getByRole("button",{name:"Skip tour"}).click();
+  await enterForward(fresh);
+  assert.notEqual(await fresh.getByTestId("rtl-source").inputValue(),rtl);
+  assert.equal(await fresh.getByTestId("rtl-mode").inputValue(),"auto");
+  await fresh.getByTestId("direction-reverse").click();
+  assert.notEqual(await fresh.getByTestId("reverse-source").inputValue(),asm);
+  assert.equal(await fresh.getByTestId("reverse-mode").inputValue(),"compact");
+
+  const tooLarge=await browser.newPage();
+  await tooLarge.addInitScript(()=>{
+   const source="\u2190".repeat(349_526);
+   sessionStorage.setItem("mano.classroom.session-draft.v1.asm",JSON.stringify({version:1,source,mode:"addressed"}));
+  });
+  await tooLarge.goto(url);
+  await tooLarge.getByRole("button",{name:"Skip tour"}).click();
+  await tooLarge.getByTestId("nav-rtl").click();
+  await tooLarge.getByTestId("direction-reverse").click();
+  assert.ok((await tooLarge.getByTestId("reverse-source").inputValue()).length<349_526,"reject UTF-8 source above one MiB even when its character count fits");
+  assert.equal(await tooLarge.getByTestId("reverse-mode").inputValue(),"compact");
+
+  const damaged=await browser.newPage();
+  await damaged.addInitScript(()=>{
+   const key="mano.classroom.session-draft.v1.rtl";
+   sessionStorage.setItem(key,JSON.stringify({version:1,source:"should not restore",mode:"unknown"}));
+   const write=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(name,value){
+    if(this===sessionStorage&&name.startsWith("mano.classroom.session-draft.v1."))throw new DOMException("Test quota","QuotaExceededError");
+    return write.call(this,name,value);
+   };
+  });
+  await damaged.goto(url);
+  await damaged.getByRole("button",{name:"Skip tour"}).click();
+  await enterForward(damaged);
+  assert.notEqual(await damaged.getByTestId("rtl-source").inputValue(),"should not restore");
+  await damaged.getByTestId("rtl-source").fill(rtl);
+  assert.equal(await damaged.getByTestId("rtl-source").inputValue(),rtl,"quota failure must not block editing");
+  await damaged.reload();
+  await enterForward(damaged);
+  assert.notEqual(await damaged.getByTestId("rtl-source").inputValue(),rtl);
+  assert.equal(await damaged.getByTestId("rtl-mode").inputValue(),"auto");
+ } finally {await browser?.close();server.kill();}
+});
+
+test("Circuit import rejects ambiguous or unsupported project fields without replacing the active circuit",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4196","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4196")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.goto("http://127.0.0.1:4196");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("complementary",{name:"Activities"}).getByRole("button",{name:"Circuit lab",exact:true}).click();
+  const picker=page.getByTestId("project-file");
+  const pick=(name,text)=>picker.setInputFiles({name,mimeType:"application/json",buffer:Buffer.from(text)});
+  const project=(id,format="mano-project")=>({format,version:1,kind:"circuit",payload:{
+    nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id,type:"PROBE",x:230,y:70}],
+    wires:[{from:"A",to:id,pin:0}],
+  }});
+  await pick("current.mano",JSON.stringify(project("CURRENT")));
+  await page.waitForFunction(()=>document.querySelector('[data-probe="CURRENT"]')?.textContent==="1");
+  const replacement=JSON.stringify(project("SHADOWED"));
+  const ambiguous=[
+   ["conflicting-format.mano",'{"format":"mano-studio",'+replacement.slice(1)],
+   ["duplicate-payload.mano",replacement.replace('"payload":','"payload":{"nodes":[],"wires":[]},"payload":')],
+   ["duplicate-bit.datmano",JSON.stringify(project("SHADOWED","datmano")).replace('"value":1','"value":0,"value":1')],
+   ["unknown-envelope.mano",JSON.stringify({...project("SHADOWED"),notes:"Keep this annotation"})],
+   ["unknown-payload.mano",JSON.stringify({...project("SHADOWED"),payload:{...project("SHADOWED").payload,clock:1}})],
+   ["unknown-node.mano",replacement.replace('"type":"PROBE"','"type":"PROBE","label":"Keep this label"')],
+   ["unknown-wire.mano",replacement.replace('"pin":0','"pin":0,"delay":10')],
+   ["unsupported-gate-value.mano",replacement.replace('"type":"PROBE"','"type":"PROBE","value":1')],
+   ["unknown-transitional.datmano",JSON.stringify({...project("SHADOWED","datmano"),extra:true})],
+   ["unknown-raw.json",JSON.stringify({format:"mano-circuit",version:1,...project("SHADOWED").payload,notes:"Keep this"})],
+  ];
+  for (const [name,text] of ambiguous) {
+   await pick(name,text);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert"||!!document.querySelector('[data-probe="SHADOWED"]'));
+   assert.equal(await page.getByTestId("project-status").getAttribute("role"),"alert","unsupported circuit JSON must not be loaded");
+   assert.equal(await page.locator('[data-probe="CURRENT"]').textContent(),"1");
+   assert.equal(await page.locator('[data-probe="SHADOWED"]').count(),0);
+  }
+  // Older editors saved zero placeholders on non-input components.
+  const compatible=project("RECOVERED","datmano");
+  compatible.payload.nodes[1].value=0;
+  await pick("clean.datmano",JSON.stringify(compatible));
+  await page.waitForFunction(()=>document.querySelector('[data-probe="RECOVERED"]')?.textContent==="1");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="CURRENT"]')?.textContent==="1");
+ }finally{await browser?.close();server.kill();}
+});
+
+test("A circuit import finishing in the background does not interrupt a newer workspace choice",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4192","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4192")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   let resume;
+   const pending=new Promise(resolve=>{resume=resolve;});
+   const read=File.prototype.arrayBuffer;
+   File.prototype.arrayBuffer=function(){
+    if(this.name==="delayed-example.mano")return read.call(this).then(bytes=>pending.then(()=>bytes));
+    return read.call(this);
+   };
+   window.finishDelayedManoRead=resume;
+  });
+  await page.goto("http://127.0.0.1:4192");
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  const circuitNav=page.getByRole("complementary",{name:"Activities"}).getByRole("button",{name:"Circuit lab",exact:true});
+  await circuitNav.click();
+  const fixture={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"WAIT_OUTPUT",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"WAIT_OUTPUT",pin:0}]};
+  await page.getByTestId("project-file").setInputFiles({name:"delayed-example.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))});
+  await page.getByTestId("project-status").waitFor();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const draft="T4: S \u2190 0";
+  await page.getByTestId("rtl-source").fill(draft);
+  // Release only the synthetic file read and allow React to commit the result.
+  await page.evaluate(()=>new Promise(resolve=>{
+   window.finishDelayedManoRead();
+   requestAnimationFrame(()=>requestAnimationFrame(resolve));
+  }));
+  assert.equal(await page.getByTestId("rtl-source").isVisible(),true,"completed circuit import must not switch away from the latest workspace");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),draft);
+  await circuitNav.click();
+  await page.waitForFunction(()=>document.querySelector('[data-probe="WAIT_OUTPUT"]')?.textContent==="1");
+  assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await page.locator('[data-probe="WAIT_OUTPUT"]').count(),0);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Desktop smoke respects first-run startup while an ordinary launch keeps the tour",async()=>{
+ const url="http://127.0.0.1:4141";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4141","--strictPort"],{stdio:"ignore"});
+ const probe=await readFile(new URL("../../desktop/desktop-ready.mjs",import.meta.url),"utf8");
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const enabled of [true,false]){
+   const page=await browser.newPage();
+   await page.addInitScript(enabled=>{
+    const schedule=window.setTimeout.bind(window);
+    window.setTimeout=(callback,delay,...args)=>{
+     if(delay!==1100||typeof callback!=="function")return schedule(callback,delay,...args);
+     const id=schedule(callback,60_000,...args);
+     window.releaseStartupSplash=()=>{clearTimeout(id);callback(...args);};
+     return id;
+    };
+    window.smokeRequests=0;
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="smoke_enabled"){window.smokeRequests++;return enabled;}
+     if(command==="simulate_circuit"){
+      if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
+       window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
+       return new Promise(()=>{}); // Stop at the native boundary, not a Windows smoke pass.
+      }
+      return {SUM:0,CARRY:0};
+     }
+     throw Error("Unexpected native request: "+command);
+    }}};
+   },enabled);
+   await page.goto(url);
+   await page.getByTestId("startup-splash").waitFor();
+   await page.addScriptTag({content:probe,type:"module"});
+   await page.waitForFunction(()=>window.smokeRequests>0);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await page.getByTestId("home-lab").count(),1,"smoke must not navigate behind the splash");
+   assert.equal(await page.evaluate(()=>window.probeStart),undefined);
+   await page.evaluate(()=>window.releaseStartupSplash());
+   if(enabled){
+    await page.waitForFunction(()=>window.probeStart);
+    assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false});
+    assert.equal(await page.getByRole("dialog",{name:"Quick tour"}).count(),0);
+    await page.reload();
+    await page.getByTestId("startup-splash").waitFor();
+    await page.evaluate(()=>window.releaseStartupSplash());
+    await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+   }else{
+    await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+    assert.equal(await page.getByTestId("home-lab").count(),1);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("mano.tour")),null);
+   }
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+
+test("Native Save As UI preserves Persian filenames and exact payloads in both translation directions",async()=>{
+ const url="http://127.0.0.1:4193";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4193","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   window.__manoSaveCalls=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+    if(command==="save_export_file"){
+     window.__manoSaveCalls.push({command,args});
+     return "saved-path";
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+
+  const halfSpaceName="تمرین‌نهایی نهایی.rtl";
+  await page.getByTestId("rtl-file-input").setInputFiles({name:halfSpaceName,mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  await page.getByTestId("rtl-convert").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+  await page.getByTestId("rtl-export").click();
+  await page.waitForFunction(()=>window.__manoSaveCalls?.length===1);
+  const forward=await page.evaluate(()=>window.__manoSaveCalls[0].args);
+  assert.equal(forward.fileName,"تمرین‌نهایی نهایی.asm");
+  assert.equal(forward.format,"asm");
+  assert.equal(forward.content,"CLA\n");
+
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-file").setInputFiles({name:"تمرین‌نهایی نهایی.asm",mimeType:"text/plain",buffer:Buffer.from("CLA")});
+  await page.getByTestId("reverse-file-confirm").click();
+  await page.getByTestId("reverse-convert").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="AC ← 0");
+  await page.getByTestId("reverse-export").click();
+  await page.waitForFunction(()=>window.__manoSaveCalls?.length===2);
+  const reverse=await page.evaluate(()=>window.__manoSaveCalls[1].args);
+  assert.equal(reverse.fileName,"تمرین‌نهایی نهایی.rtl");
+  assert.equal(reverse.format,"rtl");
+  assert.equal(reverse.content,"AC ← 0\n");
+
+  await page.getByTestId("nav-lab").click();
+  await page.getByTestId("project-export").click();
+  await page.waitForFunction(()=>window.__manoSaveCalls?.length===3);
+  const project=await page.evaluate(()=>window.__manoSaveCalls[2].args);
+  assert.equal(project.fileName,"circuit.mano");
+  assert.equal(project.format,"mano");
+  assert.ok(project.content.endsWith("\n"));
+  const envelope=JSON.parse(project.content);
+  assert.equal(envelope.format,"mano-project");
+  assert.equal(envelope.version,1);
+  assert.equal(envelope.kind,"circuit");
+  assert.equal(envelope.payload.nodes.length,6);
+  assert.equal(envelope.payload.wires.length,6);
+ }finally{await browser?.close();server.kill();}
+});

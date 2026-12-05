@@ -1,0 +1,351 @@
+// The installed smoke must see the React shell, rendered circuit and native result.
+const invoke=window.__TAURI__?.core?.invoke;
+let checked=false;
+let smoke=false;
+async function ready(){
+ if(!smoke||checked)return;
+ const shell=document.querySelector('[data-workbench="react"]');
+ if(!shell||shell.querySelector('[data-testid="startup-splash"]'))return;
+ // A test profile must leave onboarding through its real button. Synthetic
+ // click events can bypass inert, but later focus checks cannot and should not.
+ const skip=shell.querySelector('[data-testid="startup-tour-skip"]');
+ if(skip){
+  const before=localStorage.getItem("mano.tour");
+  skip.click();
+  // Only the React session is needed for this probe, not a preference change.
+  if(before===null)localStorage.removeItem("mano.tour");else localStorage.setItem("mano.tour",before);
+  return;
+ }
+ if(shell.querySelector(':scope > [inert]'))return;
+ const home=shell.querySelector('[data-testid="home-lab"]');
+ if(home){home.click();return;}
+ const output=document.querySelector('[data-testid="outputs"]');
+ if(!invoke||checked||!document.querySelector('[data-workbench="react"]')||output?.dataset.engine!=="rust"||document.querySelectorAll(".wire").length!==6)return;
+ const probes=Object.fromEntries([...output.querySelectorAll("[data-probe]")].map(el=>[el.dataset.probe,el.textContent]));
+ if(probes.SUM!=="0"||probes.CARRY!=="0")return;
+ checked=true;observer.disconnect();
+ let stage=10;
+ try{
+   if(!await invoke("smoke_enabled"))return;
+   // A non-zero independent literal case distinguishes a constant-zero response.
+   const values=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:1},{id:"B",type:"INPUT",value:1},{id:"SUM",type:"XOR"},{id:"CARRY",type:"AND"}],wires:[{from:"A",to:"SUM",pin:0},{from:"B",to:"SUM",pin:1},{from:"A",to:"CARRY",pin:0},{from:"B",to:"CARRY",pin:1}]});
+   if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");
+   const capture=await invoke("capture_circuit",{nodes:[{id:"A",type:"INPUT",value:0},{id:"B",type:"INPUT",value:0},{id:"G",type:"XOR"}],wires:[{from:"A",to:"G",pin:0},{from:"B",to:"G",pin:1}],net:"G",initial:false,samples:[{clock:false,inputs:{A:0,B:1}},{clock:true,inputs:{A:0,B:1}},{clock:true,inputs:{A:1,B:1}},{clock:false,inputs:{A:1,B:1}},{clock:true,inputs:{A:1,B:1}}]});
+   if(capture.map(f=>Number(f.q)).join("")!=="01110"||capture.map(f=>Number(f.rising)).join("")!=="01001")throw Error("Native composed trace mismatch");
+   // Literal independent truth tables through the installed native IPC.
+   for(const [type,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
+    for(let i=0;i<4;i++){
+     const v=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:i>>1},{id:"B",type:"INPUT",value:i&1},{id:"G",type}],wires:[{from:"A",to:"G",pin:0},{from:"B",to:"G",pin:1}]});
+     if(v.G!==expected[i])throw Error("Native "+type+" truth table failed");
+    }
+   }
+   const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native export control did not become enabled");};
+   const initialExport=await invoke("export_count");
+   if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
+   const waitExport=async expected=>{let lastStatus;for(let i=0;i<100;i++){try{lastStatus=await invoke("export_count");}catch(error){stage=expected===1?38:39;throw Error("Native export status IPC failed: "+String(error?.stack||error));}if(lastStatus.failure){stage=lastStatus.failure;throw Error("Native export probe rejected output");}if(lastStatus.count===expected)return;if(lastStatus.count>expected){stage=29;throw Error(`Native export count exceeded expected ${expected}: ${lastStatus.count}`);}await new Promise(r=>setTimeout(r,50));}stage=29;const nativeFlag=document.querySelector('[data-testid="reverse-export"]')?.getAttribute("data-native")??document.querySelector('[data-testid="rtl-export"]')?.getAttribute("data-native")??"missing";const reverseStatus=document.querySelector('[data-testid="reverse-status"]')?.textContent??"missing";const reverseDisabled=document.querySelector('[data-testid="reverse-export"]')?.disabled??"missing";throw Error(`Native export did not reach disk verification (expected=${expected}; observed=${lastStatus?.count??"unavailable"}; failure=${lastStatus?.failure??"unavailable"}; native=${nativeFlag}; reverseDisabled=${reverseDisabled}; reverseStatus=${reverseStatus})`);};
+   const waitGuided=async()=>{for(let i=0;i<100;i++){const status=await invoke("export_count");if(status.failure){stage=status.failure;throw Error("Native guided export probe failed: "+status.failure);}if(status.guided)return;await new Promise(r=>setTimeout(r,50));}stage=40;throw Error("Native guided export did not reach exact disk verification");};
+   stage=11;
+   document.querySelector('[data-testid="truth-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
+   const rows=[...document.querySelectorAll("[data-truth-row]")].map(r=>[...r.querySelectorAll("td")].slice(0,4).map(c=>c.textContent).join(""));
+   if(rows.join(",")!=="0000,0110,1010,1101")throw Error("Native truth-table mismatch");
+   document.querySelector('[data-testid="truth-apply-3"]').click();
+   await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="1");
+   document.querySelector('[data-testid="truth-apply-0"]').click();
+   await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
+   stage=12;
+   stage=18;
+   document.querySelector('[data-testid="nav-rtl"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
+   await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
+   if(document.querySelector('[data-testid="rtl-mode"]').value!=="auto")throw Error("Automatic RTL must be the default");
+   // Convert while Monaco is mounted, before switching to the fallback.
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
+   if(!initialExport.rtl_first){
+    // React may commit the output value before the enabled state of the
+    // export control. Wait for the complete UI contract, not output alone.
+    stage=31;
+    await clickWhenEnabled('[data-testid="rtl-export"]',32);
+    stage=34;
+    await waitExport(1);
+    stage=35;
+    await clickWhenEnabled('[data-testid="rtl-export"]',36);
+    stage=37;
+    await waitExport(2);
+   }
+   // Exercise the actual installed file-input handler and Monaco model sync.
+   // In-memory File fixture: this is not a native file-picker or disk export test.
+   const picker=document.querySelector('[data-testid="rtl-panel"] input[type="file"]');
+   const files=new DataTransfer();
+   files.items.add(new File(["\uFEFFAC ← 0\r\nS ← 0"],"smoke.rtl",{type:"text/plain"}));
+   picker.files=files.files;
+   picker.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>!!document.querySelector('[data-testid="rtl-file-confirm"]'));
+   document.querySelector('[data-testid="rtl-file-confirm"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0S←0")&&document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nHLT");
+   document.querySelector('[data-testid="rtl-editor-toggle"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0\nS ← 0");
+   document.querySelector('[data-testid="rtl-pad-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-symbol="←"]'));
+   const plainSource=document.querySelector('[data-testid="rtl-source"]');plainSource.focus();plainSource.setSelectionRange(3,4);
+   document.querySelector('[data-symbol="←"]').click();
+   await wait(()=>plainSource.value==="AC ← 0\nS ← 0");
+   document.querySelector('[data-testid="rtl-pad-toggle"]').click();
+   const mode=document.querySelector('[data-testid="rtl-mode"]');
+   mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-cancel"]'));
+   if(plainSource.value!=="AC ← 0\nS ← 0")throw new Error("Example replaced the draft before confirmation");
+   document.querySelector('[data-testid="rtl-example-cancel"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-example-cancel"]'));
+   document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-confirm"]'));
+   document.querySelector('[data-testid="rtl-example-confirm"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value.startsWith("D2T4"));
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
+   const input=document.querySelector('[data-testid="rtl-source"]');
+   const setSource=text=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,text);input.dispatchEvent(new Event("input",{bubbles:true}));};
+   mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
+   setSource("DR ← M[AR]\nAC ← AC + DR, E ← Cout");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ADD X");
+   mode.value="untimed";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ADD X");
+   mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,"D2T4: DR ← M[AR]");
+   input.dispatchEvent(new Event("input",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INCOMPLETE"));
+   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Partial output exposed");
+   // Exercise the new notation and structured errors through actual native IPC.
+   const notation=await invoke("translate_rtl",{source:"ac ⟵ m(0xAC)\nAC ← M(M(0x123))",mode:"auto"});
+   if(notation.assembly!=="LDA 0AC\nLDA I 123")throw Error("Native notation normalization failed");
+   setSource("D1T4: DR ← M(AR)\nD1T5: AC ← AC + DR, SC ← 0");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_MISSING_CARRY"));
+   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Incomplete carry emitted assembly");
+   mode.value="guided";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   setSource("AC ← 1");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_DATA_STATE_ONLY"));
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided export permitted");
+   setSource("AC ← 0b101");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled clobbering export permitted");
+   setSource("AC ← 0o2 + (0x1 × 3)");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
+   setSource("AC ← ۰o۲ + (0x١ × ٣)");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
+   setSource("AC ← 10 ÷ 0");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_DIV_ZERO"));
+   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Invalid expression emitted assembly");
+   setSource("AC ← AC ⊕ 0x0001");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_BITWISE_PRESERVES_E"));
+   const bitwiseOutput=document.querySelector('[data-testid="rtl-output"]').value;
+   if(bitwiseOutput!==["CIR","CME",...Array(16).fill("CIR")].join("\n"))throw Error("Native bitwise sequence differs from literal expected");
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled||document.querySelector('[data-testid="rtl-export-guided"]').disabled)throw Error("Bitwise export classification mismatch");
+   setSource("AC ← AC - 2");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CMA\nINC\nINC\nCMA"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_WRAP16"));
+   setSource("M[200] ← 1");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC\nSTA 200"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_STORE_CLOBBERS_AC"));
+   if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided store export permitted");
+   // Installed desktop guided exports use native IPC and the atomic disk writer,
+   // not the browser Blob fallback used by the browser-preview test.
+   stage=40;
+   document.querySelector('[data-testid="rtl-export-guided"]').click();
+   await waitGuided();
+   await wait(()=>document.querySelector('[data-testid="rtl-status"]')?.textContent.includes("program.guided.asm"));
+   document.querySelector('[data-testid="rtl-library-toggle"]').click();
+   await wait(()=>document.querySelectorAll("[data-example]").length===20);
+   for(const button of document.querySelectorAll("[data-example]")){
+    button.click();
+    await wait(()=>document.querySelector("[data-preview-example]")?.dataset.previewExample===button.dataset.example);
+    const preview=document.querySelector("[data-preview-example]");
+    const [source,expected]=[...preview.querySelectorAll("pre")].map(p=>p.textContent);
+    const result=await invoke("translate_rtl",{source,mode:preview.dataset.previewMode});
+    if(result.assembly!==expected)throw Error("Catalog mismatch: "+button.dataset.example+" got "+result.assembly);
+   }
+   stage=13;
+   document.querySelector('[data-testid="nav-cpu"]').click();
+   await wait(()=>!document.querySelector('[data-testid="cpu-panel"]')?.hidden);
+   document.querySelector('[data-testid="cpu-run"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-clock"]')?.textContent.includes("0 / 21"));
+   document.querySelector('[data-testid="cpu-next"]').click();
+   await wait(()=>document.querySelector('[data-register="AR"] strong')?.textContent==="100");
+   document.querySelector('[data-testid="cpu-last"]').click();
+   await wait(()=>document.querySelector('[data-register="AC"] strong')?.textContent==="0001"&&document.querySelector('[data-register="E"] strong')?.textContent==="1");
+   document.querySelector('[data-testid="cpu-prev"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("20 / 21"));
+   const bounded=await invoke("trace_cpu",{source:"ORG 100\nBUN 100\nEND",limit:32});
+   if(bounded.stop!=="LIMIT"||bounded.frames.length!==32)throw Error("CPU trace bound failed");
+   const actual=await invoke("trace_cpu",{source:"ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND",limit:128});
+   if(actual.stop!=="HALT"||actual.frames.length!==21||!actual.frames.some(f=>f.memory_write?.[0]===0x302&&f.memory_write?.[1]===1))throw Error("Native trace semantics failed");
+   if(actual.frames[1].memory_read?.[0]!==0x100||actual.frames[1].memory_read?.[1]!==0x2300||actual.frames[1].source_line!==2)throw Error("Fetch event/source mismatch");
+   if(actual.frames[4].memory_read?.[0]!==0x300||actual.frames[4].memory_read?.[1]!==0xffff)throw Error("Operand event mismatch");
+   if(actual.frames[16].memory_write?.[0]!==0x302||actual.frames[16].rtl!=="M[AR] ← AC")throw Error("Store event mismatch");
+   const memory=()=>document.querySelector('[data-memory-address="302"] strong')?.textContent;
+   const slider=document.querySelector('[data-testid="cpu-panel"] input[type="range"]');
+   const seek=n=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(slider,String(n));slider.dispatchEvent(new Event("input",{bubbles:true}));slider.dispatchEvent(new Event("change",{bubbles:true}));};
+   seek(16);await wait(()=>memory()==="0000");
+   document.querySelector('[data-testid="cpu-next"]').click();
+   await wait(()=>memory()==="0001"&&document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="AC to MEMORY");
+   document.querySelector('[data-testid="cpu-prev"]').click();
+   await wait(()=>memory()==="0000");
+   seek(2);await wait(()=>document.querySelector('[data-testid="cpu-transfer"]')?.getAttribute("aria-label")==="MEMORY to IR");
+   const cpuSource=document.querySelector('[data-testid="cpu-source"]');
+   document.querySelector('[data-testid="cpu-jump-source"]').click();
+   await wait(()=>document.activeElement===cpuSource&&cpuSource.value.slice(cpuSource.selectionStart,cpuSource.selectionEnd)==="LDA A");
+   if(!document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("2 / 21"))throw Error("Source jump altered the selected CPU clock");
+   const originalCpuSource=cpuSource.value;
+   const setCpuSource=value=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(cpuSource,value);cpuSource.dispatchEvent(new Event("input",{bubbles:true}));};
+   setCpuSource("ORG 100\n  LDA MISSING\nEND");
+   document.querySelector('[data-testid="cpu-run"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("Line 2 · ASM_UNDEFINED_LABEL"));
+   document.querySelector('[data-testid="cpu-jump-error"]').click();
+   await wait(()=>document.activeElement===cpuSource&&cpuSource.value.slice(cpuSource.selectionStart,cpuSource.selectionEnd)==="  LDA MISSING");
+   setCpuSource("ORG 100\nEND");
+   document.querySelector('[data-testid="cpu-run"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("ASM_EMPTY"));
+   if(document.querySelector('[data-testid="cpu-jump-error"]'))throw Error("Document-level CPU diagnostic points to a source line");
+   setCpuSource(originalCpuSource);
+
+
+   stage=14;
+   document.querySelector('[aria-label="Circuit lab"]')?.click();
+   await wait(()=>!!document.querySelector('[data-testid="circuit-experiment"]'));
+   const selectExperiment=kind=>{const el=document.querySelector('[data-testid="circuit-experiment"]');el.value=kind;el.dispatchEvent(new Event("change",{bubbles:true}));};
+   selectExperiment("mux");
+   await wait(()=>document.querySelector('[data-node="G2"]')&&document.querySelector('[data-probe="Y"]')?.textContent==="0");
+   document.querySelector('[data-testid="truth-toggle"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="truth-generate"]')&&!document.querySelector('[data-testid="truth-generate"]').disabled);
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===8);
+   const getRows=n=>[...document.querySelectorAll("[data-truth-row]")].map(r=>[...r.querySelectorAll("td")].slice(0,n).map(c=>c.textContent).join("")).join(",");
+   if(getRows(4)!=="0000,0010,0100,0111,1001,1011,1100,1111")throw Error("Native multiplexer table mismatch");
+   selectExperiment("decoder");
+   await wait(()=>document.querySelector('[data-node="Y3"]')&&document.querySelectorAll("[data-truth-row]").length===0);
+   document.querySelector('[data-testid="truth-generate"]').click();
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
+   if(getRows(6)!=="001000,010100,100010,110001")throw Error("Native decoder table mismatch");
+   stage=15;
+   document.querySelector('[data-testid="nav-sequential"]').click();
+   await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
+   document.querySelector('[data-testid="seq-run"]').click();
+   const qBits=()=>[...document.querySelectorAll("[data-seq-q]")].map(e=>e.textContent).join("");
+   await wait(()=>qBits()==="01110");
+   document.querySelector('[data-testid="seq-a-2"]').click();
+   await wait(()=>qBits()==="—————");
+   document.querySelector('[data-testid="seq-run"]').click();
+   await wait(()=>qBits()==="01110");
+   const sr=await invoke("trace_flip_flop",{kind:"SR",initial:false,samples:[{clock:true,a:true,b:true},{clock:false,a:false,b:true},{clock:true,a:false,b:true}]});
+   if(sr[0].q!==null||!sr[0].forbidden||sr[1].q!==null||sr[2].q!==false)throw Error("SR unknown/recovery mismatch");
+   const jk=await invoke("trace_flip_flop",{kind:"JK",initial:false,samples:[{clock:true,a:true,b:true},{clock:true,a:true,b:true},{clock:false,a:true,b:true},{clock:true,a:true,b:true}]});
+   if(jk.map(f=>Number(f.q)).join("")!=="1110")throw Error("JK rising-edge mismatch");
+   stage=16;
+   document.querySelector('[data-testid="seq-register-tab"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="reg-run"]')?.getClientRects().length);
+   document.querySelector('[data-testid="reg-run"]').click();
+   await wait(()=>[...document.querySelectorAll("[data-reg-value]")].map(e=>e.textContent).join(",")==="1110,1111,1111,0000,0000,0001");
+   const sample={clock:true,reset:false,load:false,enable:true,data:0,serial:true,down:false};
+   const left=await invoke("trace_register",{kind:"LEFT",width:4,initial:9,samples:[sample]});
+   if(left[0].value!==3||left[0].shifted_out!==true)throw Error("Left register shift mismatch");
+   const right=await invoke("trace_register",{kind:"RIGHT",width:4,initial:9,samples:[sample]});
+   if(right[0].value!==12||right[0].shifted_out!==true)throw Error("Right register shift mismatch");
+   stage=17;
+   for(const [font,text] of [["Inter Variable","Mano Studio"],["Vazirmatn Variable","مانو استودیو"],["JetBrains Mono Variable","AC 123"]]){
+    const faces=await document.fonts.load('400 14px "'+font+'"',text);
+    if(!faces.length||faces.some(f=>f.status!=="loaded"))throw Error("Bundled font not loaded: "+font);
+   }
+   document.querySelector('[data-testid="nav-rtl"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
+   document.querySelector('[data-testid="reverse-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="reverse-output"]')?.value.includes("AC ← AC + M[301]"));
+   const reverseText=document.querySelector('[data-testid="reverse-output"]').value;
+   if(!reverseText.includes("AC ← M[300]")||!reverseText.includes("M[302] ← AC")||!document.querySelector('[data-testid="reverse-data-note"]')?.textContent.includes("3"))throw Error("Reverse symbolic output mismatch");
+   const roundtrip=await invoke("translate_rtl",{source:reverseText,mode:"auto"});
+   if(roundtrip.assembly!=="LDA 300\nADD 301\nSTA 302\nHLT")throw Error("Reverse round trip mismatch");
+   const reverseTimed=await invoke("translate_assembly",{source:"ADD 123 I",mode:"timed"});
+   if(!reverseTimed.rtl.includes("D7' I T3: AR ← M[AR]")||!reverseTimed.rtl.includes("D1T5: AC ← AC + DR, E ← COUT, SC ← 0"))throw Error("Reverse timed output mismatch");
+   const addressed=await invoke("translate_assembly",{source:"ADD 123 I\nCLA",mode:"addressed"});
+   if(!addressed.rtl.startsWith("#@mano-word 9123\n"))throw Error("Address metadata missing");
+   const exact=await invoke("translate_rtl",{source:addressed.rtl,mode:"timed"});
+   if(exact.assembly!=="ADD I 123\nCLA")throw Error("Addressed round trip mismatch");
+   let conflict=false;try{await invoke("translate_rtl",{source:addressed.rtl.replace("9123","1123"),mode:"auto"});}catch(e){conflict=e?.code==="RTL_WORD_MISMATCH";}
+   if(!conflict)throw Error("Conflicting address metadata accepted");
+   document.querySelector('[data-testid="reverse-transfer"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="reverse-transfer-confirm"]'));
+   document.querySelector('[data-testid="reverse-transfer-confirm"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   stage=20;
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
+   await wait(()=>!!document.querySelector('[data-testid="reverse-export"]')&&!document.querySelector('[data-testid="reverse-export"]').disabled);
+   document.querySelector('[data-testid="reverse-export"]').click();
+   await waitExport(initialExport.rtl_first?1:3);
+   await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
+   if(!((document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("Saved:")||(document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("ذخیره شد:")))throw Error("Reverse RTL export did not report a successful save");
+   document.querySelector('[data-testid="reverse-export"]').click();
+   await waitExport(initialExport.rtl_first?2:4);
+   await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
+   if(!((document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("Saved:")||(document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("ذخیره شد:")))throw Error("Second reverse RTL export did not report a successful save");
+   stage=30;
+   document.querySelector('[data-testid="nav-lab"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="project-export"]')&&!document.querySelector('[data-testid="project-export"]').disabled);
+   // Earlier simulator checks deliberately switched the circuit to a decoder.
+   // Restore the literal half-adder fixture before exercising .mano export.
+   const halfAdderTab=document.querySelector('.tabs .tab');
+   if(!(halfAdderTab instanceof HTMLButtonElement))throw Error("Half-adder fixture tab unavailable");
+   halfAdderTab.click();
+   await wait(()=>document.querySelectorAll("[data-node]").length===6
+    &&document.querySelector('[data-node="SUM"]')
+    &&document.querySelector('[data-node="CARRY"]')
+    &&!document.querySelector('[data-node="Y3"]')
+    &&document.querySelector('[data-probe="SUM"]')?.textContent==="0"
+    &&document.querySelector('[data-probe="CARRY"]')?.textContent==="0"
+    &&document.querySelectorAll(".wire").length===6);
+   document.querySelector('[data-testid="project-export"]').click();
+   await waitExport(initialExport.rtl_first?3:5);
+   await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
+   document.querySelector('[data-testid="project-export"]').click();
+   await waitExport(initialExport.rtl_first?4:6);
+   await invoke("frontend_ready");
+ }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
+}
+const observer=new MutationObserver(()=>{void ready()});
+// Never navigate or mutate the ordinary installed user session.
+if(invoke)void invoke("smoke_enabled").then(enabled=>{if(enabled===true){smoke=true;observer.observe(document.documentElement,{attributes:true,childList:true,subtree:true});void ready();}}).catch(console.error);

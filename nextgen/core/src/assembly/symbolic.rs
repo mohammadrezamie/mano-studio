@@ -1,0 +1,111 @@
+//! Two-pass symbolic assembler for the Basic Computer's named instructions.
+//! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
+use super::{assembly_body,assembly_source,encode_listing,fault,EncodeError,MEMORY,FIXED};
+use std::collections::{BTreeMap,BTreeSet};
+
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct LocatedWord{pub line:usize,pub address:u16,pub word:u16}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct Program{
+    pub entry:u16,
+    pub words:Vec<LocatedWord>,
+    pub symbols:BTreeMap<String,u16>,
+}
+struct Pending{line:usize,address:u16,text:String}
+fn hex(s:&str,max:u16,line:usize)->Result<u16,EncodeError>{
+    let s=s.strip_prefix("0X").unwrap_or(s);
+    if s.is_empty()||!s.bytes().all(|c|c.is_ascii_hexdigit()){
+        return Err(fault(line,"ASM_ADDRESS","Expected hexadecimal digits"));
+    }
+    u16::from_str_radix(s,16).ok().filter(|v|*v<=max)
+        .ok_or_else(||fault(line,"ASM_RANGE","Hexadecimal value out of range"))
+}
+fn valid_label(s:&str)->bool{
+    let mut chars=s.bytes();
+    matches!(chars.next(),Some(b'A'..=b'Z'))&&s.len()<=32&&chars.all(|c|c.is_ascii_alphanumeric()||c==b'_')
+        &&!matches!(s,"I"|"X"|"ORG"|"DEC"|"HEX"|"END")
+        &&!MEMORY.contains(&s)&&!FIXED.iter().any(|(n,_)|*n==s)
+}
+/// Assemble a complete source with optional ORG, DEC, HEX, and final END.
+/// Unprefixed all-hex operands resolve as symbols first if declared;
+/// explicit 0x literals always denote numeric addresses.
+pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
+    if source.len()>1_048_576{return Err(fault(1,"ASM_LIMIT","Assembly input exceeds one MiB"));}
+    let mut location=0usize;
+    let mut symbols=BTreeMap::new();
+    let mut used=BTreeSet::new();
+    let mut pending=Vec::new();
+    let mut ended=false;
+    for (i,raw) in assembly_source(source)?.lines().enumerate(){
+        let line=i+1;
+        // Slash comments are traditional Mano assembly syntax.
+        let text=assembly_body(raw).to_ascii_uppercase();
+        if text.is_empty(){continue;}
+        if ended{return Err(fault(line,"ASM_AFTER_END","Unexpected source after END"));}
+        let (label,body)=if let Some((a,b))=text.split_once([',',':']){
+            let name=a.trim();
+            if !valid_label(name){return Err(fault(line,"ASM_LABEL","Invalid or reserved label"));}
+            (Some(name),b.trim())
+        }else{(None,text.as_str())};
+        let tokens=body.split_whitespace().collect::<Vec<_>>();
+        let opcode=tokens.first().copied().unwrap_or("");
+        if opcode=="ORG"||opcode=="END"{
+            if label.is_some(){return Err(fault(line,"ASM_LABEL","ORG and END cannot have labels"));}
+            if opcode=="ORG"{
+                if tokens.len()!=2{return Err(fault(line,"ASM_DIRECTIVE","ORG requires one hexadecimal address"));}
+                location=usize::from(hex(tokens[1],0xfff,line)?);
+            }else{
+                if tokens.len()!=1{return Err(fault(line,"ASM_DIRECTIVE","END takes no operand"));}
+                ended=true;
+            }
+            continue;
+        }
+        if location>=4096{return Err(fault(line,"ASM_RANGE","Program exceeds 4096 memory words"));}
+        if let Some(name)=label{
+            if symbols.insert(name.to_owned(),location as u16).is_some(){
+                return Err(fault(line,"ASM_DUPLICATE_LABEL","Duplicate label"));
+            }
+        }
+        if body.is_empty(){continue;}
+        if !used.insert(location){return Err(fault(line,"ASM_OVERLAP","Memory address already allocated by this program"));}
+        pending.push(Pending{line,address:location as u16,text:body.to_owned()});
+        location+=1;
+    }
+    if pending.is_empty(){return Err(fault(1,"ASM_EMPTY","No words provided"));}
+    let mut words=Vec::with_capacity(pending.len());
+    let mut entry=None;
+    for p in pending{
+        let t=p.text.split_whitespace().collect::<Vec<_>>();
+        let word=match t.as_slice(){
+            ["DEC",v]=>{
+                let n=v.parse::<i32>().ok().filter(|n|(-32768..=65535).contains(n))
+                    .ok_or_else(||fault(p.line,"ASM_DATA","DEC requires a signed or unsigned 16-bit decimal value"))?;
+                n as u16
+            }
+            ["HEX",v]=>hex(v,0xffff,p.line)?,
+            ["DEC"|"HEX",..]=>return Err(fault(p.line,"ASM_DIRECTIVE","Data directive requires exactly one value")),
+            _=>{
+                let mut listing=p.text.clone();
+                if MEMORY.contains(&t[0]){
+                    let (operand,indirect)=match t.as_slice(){
+                        [_,a] if *a!="I"=>(*a,false),
+                        [_,"I",a] if *a!="I"=>(*a,true),
+                        [_,a,"I"] if *a!="I"=>(*a,true),
+                        _=>return Err(fault(p.line,"ASM_OPERAND","Expected one address and optional I")),
+                    };
+                    if let Some(a)=symbols.get(operand){
+                        listing=format!("{} {}{:03X}",t[0],if indirect{"I "}else{""},a);
+                    }else if operand!="X"&&!operand.starts_with("0X")&&!operand.bytes().all(|c|c.is_ascii_hexdigit()){
+                        return Err(fault(p.line,"ASM_UNDEFINED_LABEL","Undefined label"));
+                    }
+                }
+                let encoded=encode_listing(&listing).map_err(|mut d|{d.line=p.line;d})?;
+                entry.get_or_insert(p.address);
+                encoded[0].word
+            }
+        };
+        words.push(LocatedWord{line:p.line,address:p.address,word});
+    }
+    let entry=entry.ok_or_else(||fault(1,"ASM_EMPTY","No executable instruction provided"))?;
+    Ok(Program{entry,words,symbols})
+}
