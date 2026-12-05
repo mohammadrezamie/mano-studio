@@ -27,14 +27,16 @@ fn opcode(raw:&str)->String{
 /// traces retain original operands in comments only; forward matching emits X.
 pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,Diagnostic>{
  if source.len()>1_048_576{return Err(diag(1,1,"ASM_LIMIT","Assembly input exceeds one MiB"));}
- let source=source.strip_prefix('\u{feff}').unwrap_or(source);
- let symbolic=source.lines().any(|raw|{
+ // Inspect the BOM-stripped view, but pass the original bytes to the assembler.
+ // Each assembler already removes one initial BOM; stripping twice accepts malformed input.
+ let body=source.strip_prefix('\u{feff}').unwrap_or(source);
+ let symbolic=body.lines().any(|raw|{
   let c=assembly_body(raw);c.contains([',',':'])||matches!(opcode(raw).as_str(),"ORG"|"DEC"|"HEX"|"END")
  });
  let mut data_words=0;
  let input=if symbolic{
   let program=assemble_program(source).map_err(asm_error)?;
-  let lines=source.lines().collect::<Vec<_>>();
+  let lines=body.lines().collect::<Vec<_>>();
   program.words.into_iter().filter_map(|w|{
    if matches!(opcode(lines[w.line-1]).as_str(),"DEC"|"HEX"){data_words+=1;None}
    else{Some((w.line,Some(w.address),w.word))}
