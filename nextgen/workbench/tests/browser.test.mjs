@@ -1594,3 +1594,51 @@ test("Circuit import explains Qt migration limits without changing the open circ
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Assembly-to-RTL reports only the program content that is not reproduced",async()=>{
+ const url="http://127.0.0.1:4202";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4202","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const cases=[
+   {source:"ORG 000\nENTRY, CLA\nHLT\nEND",data_words:0,layout_omitted:false},
+   {source:"ORG 100\nCLA\nHLT\nEND",data_words:0,layout_omitted:true},
+   {source:"ORG 000\nCLA\nHLT\nDATA, DEC 2\nEND",data_words:1,layout_omitted:false},
+   {source:"ORG 100\nCLA\nHLT\nDATA, DEC 2\nEND",data_words:1,layout_omitted:true},
+  ];
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   await page.addInitScript(({lang,cases})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command!=="translate_assembly")return {};
+     const result=cases.find(c=>c.source===args.source);
+     if(!result)throw new Error("Missing test source");
+     return {rtl:"AC ← 0\nS ← 0",lines:[2,3],symbolic:true,data_words:result.data_words,layout_omitted:result.layout_omitted};
+    }}};
+   },{lang,cases});
+   await page.goto(url);
+   await page.getByTestId("nav-rtl").click();
+   await page.getByTestId("direction-reverse").click();
+   const source=page.getByTestId("reverse-source"),warning=page.getByTestId("reverse-data-note");
+   for(const c of cases){
+    await source.fill(c.source);
+    await page.getByTestId("reverse-convert").click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value.includes("AC"));
+    const losesData=c.data_words>0;
+    assert.equal(await warning.count(),Number(losesData||c.layout_omitted));
+    if(losesData||c.layout_omitted){
+     const copy=await warning.textContent();
+     assert.equal((lang==="fa"?/کلمهٔ داده/:/data word/).test(copy),losesData);
+     assert.equal((lang==="fa"?/چیدمان اصلی حافظه/:/original memory layout/).test(copy),c.layout_omitted);
+    }
+    await page.getByTestId("reverse-symbols-note").waitFor();
+    assert.equal(await page.getByTestId("reverse-export").isEnabled(),true);
+    assert.equal(await page.getByTestId("reverse-transfer").isEnabled(),true);
+   }
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

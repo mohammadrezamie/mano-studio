@@ -279,6 +279,9 @@ async function ready(){
    if(roundtrip.assembly!=="LDA 300\nADD 301\nSTA 302\nHLT")throw Error("Reverse round trip mismatch");
    const reverseTimed=await invoke("translate_assembly",{source:"ADD 123 I",mode:"timed"});
    if(!reverseTimed.rtl.includes("D7' I T3: AR ← M[AR]")||!reverseTimed.rtl.includes("D1T5: AC ← AC + DR, E ← COUT, SC ← 0"))throw Error("Reverse timed output mismatch");
+   const exactLayout=await invoke("translate_assembly",{source:"ORG 000\nCLA\nHLT\nEND",mode:"compact"});
+   const shiftedLayout=await invoke("translate_assembly",{source:"ORG 100\nCLA\nHLT\nEND",mode:"compact"});
+   if(exactLayout.layout_omitted!==false||shiftedLayout.layout_omitted!==true||shiftedLayout.data_words!==0)throw Error("Reverse omission metadata mismatch");
    const addressed=await invoke("translate_assembly",{source:"ADD 123 I\nCLA",mode:"addressed"});
    if(!addressed.rtl.startsWith("#@mano-word 9123\n"))throw Error("Address metadata missing");
    const exact=await invoke("translate_rtl",{source:addressed.rtl,mode:"timed"});

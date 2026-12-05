@@ -1,7 +1,7 @@
 import {native} from "./model";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
 export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed";
-export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean};
+export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean;layout_omitted:boolean};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
  return tauri.core.invoke<ReverseTranslation>("translate_assembly",{source,mode});

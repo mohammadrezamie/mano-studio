@@ -1,3 +1,9 @@
+## Reverse conversion program-content notices, 5 December 2026
+
+- The Rust reverse converter now reports layout omission separately from the count of omitted data words. The desktop workbench shows only the applicable warning; a contiguous symbolic program with no data words is not described as an incomplete instruction listing. Named operands still resolve to numeric addresses. The output is not an edit of the source file, and the existing export/microoperation semantics are unchanged.
+
+---
+
 ## RTL and Assembly file byte-order markers, 5 December 2026
 
 - Both source file pickers retain markers during UTF-8 decoding, then reject a repeated initial marker before it can create a replacement prompt or be hidden from the Rust engine. A single outer marker still works for plain text and Qt JSON envelopes. Malformed files preserve the current source, output and export availability; code-level diagnostics remain in the Rust engine.
