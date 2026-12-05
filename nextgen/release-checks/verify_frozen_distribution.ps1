@@ -42,7 +42,7 @@ function Read-Signature([string]$path) {
         thumbprint = if ($sig.SignerCertificate) { $sig.SignerCertificate.Thumbprint } else { $null }
     }
 }
-# Normalize object key ordering only; preserve scalar types, values and array order.
+# Normalize object key ordering; preserve scalar types, values and array order here.
 # Do not discard fields or treat differing license declarations as equivalent.
 function Convert-Canonical($value) {
     if ($null -eq $value) { return $null }
@@ -62,6 +62,17 @@ function Convert-Canonical($value) {
 }
 function Read-CanonicalJson([string]$path) {
     $data = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+    # This one field is an unordered review inventory, not an ordered program.
+    # Preserve complete rows, multiplicity and every other array's order.
+    $key = 'packages_with_legacy_license_syntax'
+    if (!$data.Contains($key) -or $data[$key] -isnot [System.Collections.IList]) { throw 'Legacy license review list missing or invalid' }
+    $rows = [Collections.Generic.List[string]]::new()
+    foreach ($row in $data[$key]) {
+        $rows.Add((ConvertTo-Json -InputObject (Convert-Canonical $row) -Depth 100 -Compress))
+    }
+    $sortedRows = $rows.ToArray()
+    [Array]::Sort($sortedRows,[StringComparer]::Ordinal)
+    $data[$key] = @($sortedRows | ForEach-Object { ConvertFrom-Json -InputObject $_ -AsHashtable -Depth 100 })
     return (ConvertTo-Json -InputObject (Convert-Canonical $data) -Depth 100 -Compress)
 }
 if (Test-Path -LiteralPath $root) { throw 'Unexpected previous workspace' }
@@ -124,6 +135,7 @@ try {
     Copy-Item -LiteralPath $installedIndex -Destination (Join-Path $EvidenceDirectory 'installed-rust-index.json')
     Copy-Item -LiteralPath $portableIndex -Destination (Join-Path $EvidenceDirectory 'portable-rust-index.json')
     Copy-Item -LiteralPath $buildIndex -Destination (Join-Path $EvidenceDirectory 'build-rust-index.json')
+    $report.rust_index_comparison_scope = 'All fields and arrays exact except ordering of complete legacy-license review rows'
     $report.rust_index_structural_match = (Read-CanonicalJson $installedIndex) -ceq (Read-CanonicalJson $portableIndex)
     if (!$report.installed_index_matches_build) { throw 'Installed Rust index does not match exact build evidence bytes' }
     if (!$report.rust_index_structural_match) { throw 'Rust index content differs across packages; inspect the retained three indexes' }
