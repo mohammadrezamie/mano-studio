@@ -1112,11 +1112,26 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
   assert.equal(await page.getByTestId("reverse-source").inputValue(),asm);
   assert.equal(await page.getByTestId("reverse-mode").inputValue(),"addressed");
   assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+
   await page.getByTestId("reverse-source").fill("");
   await page.reload();
   await page.getByTestId("nav-rtl").click();
   await page.getByTestId("direction-reverse").click();
   assert.equal(await page.getByTestId("reverse-source").inputValue(),"","clear must not revive an earlier draft");
+
+  const escapeHeavy=('/ Class notes: '+'"'.repeat(65)+' ←\n').repeat(10_000)+"HLT\n";
+  assert.ok(Buffer.byteLength(escapeHeavy)<1024*1024);
+  assert.ok(Buffer.byteLength(JSON.stringify(escapeHeavy))>1024*1024);
+  await page.getByTestId("reverse-file").setInputFiles({name:"class-notes.asm",mimeType:"text/plain",buffer:Buffer.from(escapeHeavy)});
+  await page.waitForFunction(length=>document.querySelector('[data-testid="reverse-source"]')?.value.length===length,escapeHeavy.length);
+  await page.reload();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  const recovered=await page.getByTestId("reverse-source").inputValue();
+  assert.equal(recovered.length,escapeHeavy.length,"the UTF-8 source limit does not count JSON escaping");
+  assert.ok(recovered===escapeHeavy,"all original text must survive unchanged");
+  assert.equal(await page.getByTestId("reverse-mode").inputValue(),"addressed");
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
 
   const fresh=await browser.newPage();
   await fresh.goto(url);
@@ -1127,6 +1142,18 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
   await fresh.getByTestId("direction-reverse").click();
   assert.notEqual(await fresh.getByTestId("reverse-source").inputValue(),asm);
   assert.equal(await fresh.getByTestId("reverse-mode").inputValue(),"compact");
+
+  const tooLarge=await browser.newPage();
+  await tooLarge.addInitScript(()=>{
+   const source="\u2190".repeat(349_526);
+   sessionStorage.setItem("mano.classroom.session-draft.v1.asm",JSON.stringify({version:1,source,mode:"addressed"}));
+  });
+  await tooLarge.goto(url);
+  await tooLarge.getByRole("button",{name:"Skip tour"}).click();
+  await tooLarge.getByTestId("nav-rtl").click();
+  await tooLarge.getByTestId("direction-reverse").click();
+  assert.ok((await tooLarge.getByTestId("reverse-source").inputValue()).length<349_526,"reject UTF-8 source above one MiB even when its character count fits");
+  assert.equal(await tooLarge.getByTestId("reverse-mode").inputValue(),"compact");
 
   const damaged=await browser.newPage();
   await damaged.addInitScript(()=>{
