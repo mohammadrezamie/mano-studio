@@ -1,3 +1,7 @@
+## 2026-12-06 — forward Beta RTL baseline reconciliation
+
+Public Gen 2 Stable v1.0.0 is the release baseline. This change imports its independently tested RTL numeric-radix, instruction-selector, parallel-timing and guided runtime implementation and regression tests into the forward development branch. Compared both trees against common ancestor cca97018214271aa4c91696e4e1e953c40420292; all 8 imported core paths are non-conflicting. The forward branch's independent assembly line-ending and reverse-engine improvements are retained byte-for-byte. This is a core-only integration step; native export/workbench reconciliation, Beta packaging/version identity and release qualification are still separate. No public binary changed. Run fresh independent parity, core and full regression gates on this combined tree.
+
 ## Reverse conversion program-content notices, 5 December 2026
 
 - The Rust reverse converter now reports layout omission separately from the count of omitted data words. The desktop workbench shows only the applicable warning; a contiguous symbolic program with no data words is not described as an incomplete instruction listing. Named operands still resolve to numeric addresses. The output is not an edit of the source file, and the existing export/microoperation semantics are unchanged.
