@@ -1,0 +1,74 @@
+use mano_core::{
+    assembly::{assemble_program, encode_listing},
+    rtl::{assembly_to_rtl, ReverseMode},
+};
+
+fn endings(rows: &[&str], mask: usize) -> String {
+    let boundaries = ["\n", "\r\n", "\r"];
+    let mut source = String::from("\u{feff}");
+    let mut n = mask;
+    for (i, row) in rows.iter().enumerate() {
+        source.push_str(row);
+        if i + 1 != rows.len() {
+            source.push_str(boundaries[n % boundaries.len()]);
+            n /= boundaries.len();
+        }
+    }
+    source
+}
+
+#[test]
+fn numeric_assembly_and_all_reverse_modes_preserve_instructions_and_lines() {
+    let rows = ["CLA / first", "LDA 0ABC I # second", "; spacer", "HLT", ""];
+    let standard = endings(&rows, 0);
+    let modes = [ReverseMode::Compact, ReverseMode::Timed, ReverseMode::Execution,
+        ReverseMode::Untimed, ReverseMode::Addressed];
+    let expected = vec![(1, 0x7800), (2, 0xaabc), (4, 0x7001)];
+    for variant in 0..3_usize.pow(4) {
+        let source = endings(&rows, variant);
+        let encoded = encode_listing(&source).unwrap().into_iter()
+            .map(|w| (w.line, w.word)).collect::<Vec<_>>();
+        assert_eq!(encoded, expected, "variant {variant}");
+        for mode in modes {
+            let reversed = assembly_to_rtl(&source, mode).unwrap();
+            assert_eq!(reversed, assembly_to_rtl(&standard, mode).unwrap(), "variant {variant}");
+            assert_eq!(reversed.blocks.into_iter().map(|b| (b.line, b.word)).collect::<Vec<_>>(), expected);
+        }
+    }
+}
+
+#[test]
+fn symbolic_dispatch_and_data_omission_use_the_same_physical_lines() {
+    let rows = ["# heading", "ORG 100 / start", "LDA VALUE ; read", "HLT",
+        "ORG 203", "VALUE, DEC 7", "END"];
+    let baseline = endings(&rows, 0);
+    for variant in 0..3_usize.pow(6) {
+        let source = endings(&rows, variant);
+        let program = assemble_program(&source).unwrap();
+        assert_eq!(program.words.into_iter().map(|w| (w.line,w.address,w.word)).collect::<Vec<_>>(),
+            vec![(3,0x100,0x2203),(4,0x101,0x7001),(6,0x203,7)]);
+        let result=assembly_to_rtl(&source, ReverseMode::Addressed).unwrap();
+        assert_eq!(result, assembly_to_rtl(&baseline, ReverseMode::Addressed).unwrap(), "variant {variant}");
+        assert!(result.symbolic);
+        assert_eq!(result.data_words, 1);
+    }
+}
+
+#[test]
+fn diagnostics_after_legacy_comments_keep_their_own_line() {
+    for input in ["CLA # comment\r\u{feff}HLT", "# comment\r\n\r\u{feff}HLT", "# comment\r\r\n\u{feff}HLT"] {
+        let line = if input.starts_with('#') { 3 } else { 2 };
+        let numeric = encode_listing(input).unwrap_err();
+        let reverse = assembly_to_rtl(input, ReverseMode::Compact).unwrap_err();
+        assert_eq!((numeric.code,numeric.line), ("ASM_BOM",line));
+        assert_eq!((reverse.code,reverse.line), ("ASM_BOM",line));
+    }
+    let unexpected = "HLT\rEND # finish\rCLA";
+    let symbol = assemble_program(unexpected).unwrap_err();
+    let reverse = assembly_to_rtl(unexpected, ReverseMode::Compact).unwrap_err();
+    assert_eq!((symbol.code,symbol.line), ("ASM_AFTER_END",3));
+    assert_eq!((reverse.code,reverse.line), ("ASM_AFTER_END",3));
+    let unknown = "CLA ; heading\rWAT";
+    let numeric = encode_listing(unknown).unwrap_err();
+    assert_eq!((numeric.code,numeric.line), ("ASM_OPCODE",2));
+}

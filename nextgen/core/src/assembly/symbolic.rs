@@ -1,6 +1,6 @@
 //! Two-pass symbolic assembler for the Basic Computer's named instructions.
 //! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
-use super::{assembly_body,assembly_source,encode_listing,fault,EncodeError,MEMORY,FIXED};
+use super::{assembly_body,assembly_lines,assembly_source,encode_listing,fault,EncodeError,MEMORY,FIXED};
 use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -36,7 +36,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
     let mut used=BTreeSet::new();
     let mut pending=Vec::new();
     let mut ended=false;
-    for (i,raw) in assembly_source(source)?.lines().enumerate(){
+    for (i,raw) in assembly_lines(assembly_source(source)?).enumerate(){
         let line=i+1;
         // Slash comments are traditional Mano assembly syntax.
         let text=assembly_body(raw).to_ascii_uppercase();
