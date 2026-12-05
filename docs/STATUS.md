@@ -1,3 +1,7 @@
+## External RTL notation review checkpoint
+
+- Reviewed the pinned MIT Rust and Java implementations, with source and license decisions in `docs/GEN2_EXTERNAL_RTL_REFERENCES.md`. Added strict explicit rB/pB instruction-bit selectors to the timed engine using the existing machine-word table and the mandatory transfer pattern; also recognize one parenthesized canonical skip action. No imported runtime dependency or copied upstream implementation. 72 positive and 211 negative case instances authored, each using both timed and automatic public APIs. Exact-head tests pending; no claim of arbitrary RTL coverage or release acceptance. Keep #342's verified package bytes frozen until a qualified combined candidate exists.
+
 ## Shared assembly BOM validation follow-up
 
 - Exact-head Ubuntu Rust run 47490012505 exposed a second normalization path: the symbolic assembler forwarded each instruction as an independent numeric listing, accepting an embedded BOM. The failing regression was retained. Both public assemblers now validate the entire source before per-line delegation, with `ASM_BOM` and an accurate line number for BOM characters in code after the one permitted initial marker. Unicode comments remain supported. Direct numeric/symbolic tests cover malformed code, labels and valid comments.
