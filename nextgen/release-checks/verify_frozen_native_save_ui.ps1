@@ -112,10 +112,10 @@ function Open-SaveAs {
     Write-Host "Observed native Save As class=$($dialog.Current.ClassName) process=$($dialog.Current.ProcessId)."
     return $dialog
 }
-function Write-ExactDialogInventory($dialog) {
+function Write-ExactDialogInventory($dialog, [string]$title='Save Mano assembly', [string]$fileName='native-save-dialog-controls.json') {
     $metadata = $dialog.Current
     if ($metadata.ProcessId -ne $app.Id -or $metadata.ClassName -ne '#32770' -or
-        $metadata.Name -ne 'Save Mano assembly' -or $metadata.NativeWindowHandle -eq 0) {
+        $metadata.Name -cne $title -or $metadata.NativeWindowHandle -eq 0) {
         throw 'Inventory target is not the expected application dialog'
     }
     $window = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$metadata.NativeWindowHandle)
@@ -153,8 +153,8 @@ function Write-ExactDialogInventory($dialog) {
         } catch [System.Windows.Automation.ElementNotAvailableException] { }
     }
     New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
-    [ordered]@{ schema = 1; scope = 'exact same-process native assembly Save As dialog'; controls = @($controls.ToArray()); truncated = ($pending.Count -gt 0) } |
-        ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $EvidenceDirectory 'native-save-dialog-controls.json')
+    [ordered]@{ schema = 1; scope = $title; controls = @($controls.ToArray()); truncated = ($pending.Count -gt 0) } |
+        ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $EvidenceDirectory $fileName)
     Write-Host "Exact native dialog control inventory written ($($controls.Count) elements)."
 }
 Add-Type -TypeDefinition @'
@@ -251,6 +251,29 @@ function Click-NativeButton($dialog, [int]$id) {
     if ($element.Current.ClassName -ne 'Button' -or $element.Current.AutomationId -ne [string]$id) { throw 'Unexpected native dialog button' }
     if (![ManoDialogControls]::PostMessage($handle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'Native button rejected BM_CLICK' }
 }
+function Click-OverwriteChoice($dialog, [string]$choice) {
+    if ($choice -cne 'Yes' -and $choice -cne 'No') { throw 'Unexpected overwrite choice' }
+    $metadata = $dialog.Current
+    if ($metadata.Name -cne 'Confirm Save As' -or $metadata.ClassName -ne '#32770' -or
+        $metadata.ProcessId -ne $app.Id -or $metadata.NativeWindowHandle -eq 0) {
+        throw 'Overwrite modal identity mismatch'
+    }
+    $handle = [IntPtr]$metadata.NativeWindowHandle
+    [void][ManoDialogControls]::SetForegroundWindow($handle)
+    Wait-Probe { [ManoDialogControls]::GetForegroundWindow() -eq $handle } 'foreground overwrite modal' 5 | Out-Null
+    # Shell confirmations need not expose the legacy IDYES/IDNO direct child HWNDs.
+    # Resolve the named accessible button within this exact modal instead.
+    $button = Wait-Probe { Find-Button $dialog $choice } "overwrite choice $choice"
+    $info = $button.Current
+    if ($info.ProcessId -ne $app.Id -or $info.Name -cne $choice -or
+        $info.IsOffscreen -or !$info.IsEnabled) { throw 'Unexpected overwrite button identity' }
+    if ($info.NativeWindowHandle -ne 0) {
+        Assert-NativeControl $dialog ([IntPtr]$info.NativeWindowHandle)
+    }
+    if ([ManoDialogControls]::GetForegroundWindow() -ne $handle) { throw 'Overwrite modal lost foreground' }
+    Write-Host "Invoking owned overwrite choice: $choice."
+    Invoke-Button $button
+}
 function DiskBytes([string]$p) {
     return [Convert]::ToBase64String([IO.File]::ReadAllBytes($p))
 }
@@ -335,6 +358,7 @@ try {
     Click-NativeButton $save 2
     Wait-Closed 'Save Mano assembly'
     if ((Test-Path -LiteralPath $cancelled) -or (DiskBytes $target) -cne $expected) { throw 'Cancel altered test files' }
+    if ((Read-ExportOutcome $main $cancelled) -cne 'cancelled') { throw 'Cancel did not report cancellation in the app' }
     $report.cancel_no_file = $true
 
     [IO.File]::WriteAllBytes($target, $sentinel)
@@ -342,7 +366,9 @@ try {
     Set-NativeFileName $save $target
     Click-NativeButton $save 1
     $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } 'native overwrite confirmation'
-    Click-NativeButton $confirm 7
+    $report['overwrite_prompt_observed'] = $true
+    Write-ExactDialogInventory $confirm 'Confirm Save As' 'overwrite-dialog-controls.json'
+    Click-OverwriteChoice $confirm 'No'
     Wait-Closed 'Confirm Save As'
     $stillOpen = Find-NativeModal 'Save Mano assembly'
     if ($null -ne $stillOpen) { Click-NativeButton $stillOpen 2; Wait-Closed 'Save Mano assembly' }
@@ -353,7 +379,7 @@ try {
     Set-NativeFileName $save $target
     Click-NativeButton $save 1
     $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } 'second native overwrite confirmation'
-    Click-NativeButton $confirm 6
+    Click-OverwriteChoice $confirm 'Yes'
     Wait-Closed 'Confirm Save As'
     Wait-Closed 'Save Mano assembly'
     Wait-Probe { (DiskBytes $target) -ceq $expected } 'exact ASM replacement bytes' | Out-Null
