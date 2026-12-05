@@ -180,6 +180,57 @@ test("A circuit import cannot carry an in-progress gesture into the replacement"
  }finally{await browser?.close();server.kill();}
 });
 
+test("Startup and the quick tour keep the underlying workspace out of keyboard navigation",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4199","--strictPort"],{stdio:"ignore"});
+ const url="http://127.0.0.1:4199";
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const schedule=window.setTimeout.bind(window);
+   window.setTimeout=(callback,delay,...args)=>{
+    if(delay!==1100||typeof callback!=="function")return schedule(callback,delay,...args);
+    const id=schedule(callback,60_000,...args);
+    window.releaseStartupSplash=()=>{clearTimeout(id);callback(...args);};
+    return id;
+   };
+  });
+  const workspace=page.getByTestId("nav-rtl");
+  const quickTour=page.getByRole("dialog",{name:"Quick tour"});
+  async function assertWorkspaceBlocked(){
+   assert.equal(await page.getByRole("button",{name:"RTL / ASM",exact:true}).count(),0);
+   await workspace.evaluate(button=>button.focus());
+   assert.equal(await workspace.evaluate(button=>document.activeElement===button),false);
+  }
+  await page.goto(url);
+  await page.getByTestId("startup-splash").waitFor();
+  await assertWorkspaceBlocked();
+  await page.evaluate(()=>window.releaseStartupSplash());
+  await quickTour.waitFor();
+  await assertWorkspaceBlocked();
+  for(let i=0;i<6;i++){
+   await page.keyboard.press("Tab");
+   assert.equal(await page.evaluate(()=>Boolean(document.activeElement?.closest("header, main"))),false);
+  }
+  await quickTour.getByRole("button",{name:"Skip tour"}).press("Enter");
+  await quickTour.waitFor({state:"detached"});
+  await workspace.waitFor({state:"visible"});
+  await workspace.focus();
+  assert.equal(await workspace.evaluate(button=>document.activeElement===button),true);
+  await page.getByRole("button",{name:"Quick tour",exact:true}).press("Enter");
+  await quickTour.waitFor();
+  await assertWorkspaceBlocked();
+  await quickTour.getByRole("button",{name:"Skip tour"}).press("Enter");
+  await page.reload();
+  await workspace.waitFor();
+  assert.equal(await page.getByTestId("startup-splash").count(),0);
+  assert.equal(await quickTour.count(),0);
+  assert.ok(await page.getByRole("button",{name:"RTL / ASM",exact:true}).count()>0);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("React workbench: real interaction, separate lesson, persisted language and appearance",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
  let browser;
