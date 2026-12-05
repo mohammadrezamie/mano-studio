@@ -151,6 +151,7 @@ class InventoryTests(unittest.TestCase):
             ("alloc-stdlib", "0.3.0", "BSD-3-Clause", "upstream"),
             ("mano-core", "0.1.0", "MIT", "repository"),
             ("mano-studio-gen2", "0.2.0", "MIT", "repository"),
+            ("mano-studio-gen2", "1.0.0", "MIT", "repository"),
         ]
         for name, version, license_expression, origin in packages:
             with self.subTest(package=name):
@@ -195,6 +196,23 @@ class InventoryTests(unittest.TestCase):
             report["packages_with_legacy_license_syntax"],
             [{"name": "bridge", "version": "1.2.3", "license_declaration": "MIT/Apache-2.0"}],
         )
+
+    def test_all_inventory_lists_are_deterministic_for_different_selection_orders(self):
+        from unittest.mock import patch
+
+        metadata, lock = fixture()
+        names = ["bridge", "mano-studio-gen2", "tauri"]
+        for item in metadata["packages"]:
+            if item["name"] in names:
+                item["license"] = "MIT/Apache-2.0"
+        selections = [(name, "1.2.3") for name in names]
+        with patch("windows_rust_inventory.selected_packages", return_value=selections):
+            first = generate(metadata, lock, TREE)
+        with patch("windows_rust_inventory.selected_packages", return_value=list(reversed(selections))):
+            second = generate(metadata, lock, TREE)
+        self.assertEqual(first, second)
+        for key in ("packages", "packages_missing_license_text", "packages_with_legacy_license_syntax"):
+            self.assertEqual([p["name"] for p in first[key]], names)
 
     def test_tauri_default_feature_is_required(self):
         metadata, lock = fixture()

@@ -35,6 +35,7 @@ LICENSE_FILE = re.compile(r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)(?:[._-
 LICENSE_OVERRIDES = {
     "mano-core@0.1.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
     "mano-studio-gen2@0.2.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
+    "mano-studio-gen2@1.0.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
     "webview2-com@0.39.1": {
         "path": "nextgen/desktop/third-party/rust-licenses/WebView2-RS-LICENSE.txt",
         "origin": "upstream", "license": "MIT",
@@ -136,7 +137,7 @@ def generate(metadata, lock_bytes, tree):
         index.setdefault(key, []).append(package)
 
     result = []
-    for key in selected:
+    for key in sorted(selected):
         matches = index.get(key, [])
         if len(matches) != 1:
             raise ValueError(f"Cargo tree package must match exactly one metadata record: {key}")

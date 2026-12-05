@@ -1776,7 +1776,7 @@ version = "0.1.0"
 
 [[package]]
 name = "mano-studio-gen2"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "mano-core",
  "serde",

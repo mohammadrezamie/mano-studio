@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mano Studio Gen2 Preview",
-  "version": "0.2.0",
-  "identifier": "io.manostudio.gen2.preview",
+  "productName": "Mano Studio Gen2",
+  "version": "1.0.0",
+  "identifier": "io.manostudio.gen2",
   "build": {
     "beforeBuildCommand": "node stage-assets.mjs",
     "frontendDist": "../dist"
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Mano Studio — Gen 2 Preview",
+        "title": "Mano Studio — 1.0.0",
         "width": 1200,
         "height": 800,
         "minWidth": 760,
@@ -33,14 +33,13 @@
     ],
     "windows": {
       "webviewInstallMode": {
-        "type": "offlineInstaller",
-        "silent": true
+        "type": "skip"
       },
       "nsis": {
         "installMode": "currentUser",
         "headerImage": "icons/header.bmp",
         "sidebarImage": "icons/sidebar.bmp",
-        "startMenuFolder": "Mano Studio",
+        "startMenuFolder": "Mano Studio Gen2",
         "installerIcon": "icons/icon.ico"
       }
     },
