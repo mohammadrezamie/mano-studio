@@ -1,0 +1,36 @@
+name: Gen 2 exact vendor Windows trust review
+on:
+  pull_request:
+    branches: [develop/nextgen-v2]
+    paths:
+      - nextgen/release-checks/verify_frozen_vendor_trust.ps1
+      - .github/workflows/gen2-vendor-trust-review.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify-exact-vendor:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/exact-gen2-vendor-winverifytrust'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the exact, already-reviewed same-repository artifact
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 47227635439
+          name: gen2-frozen-windows-pair-review-only
+          path: pinned-review
+          github-token: ${{ github.token }}
+      - name: Verify the embedded Microsoft file without execution or network retrieval
+        shell: pwsh
+        run: ./nextgen/release-checks/verify_frozen_vendor_trust.ps1 -ArtifactDirectory pinned-review -EvidenceDirectory "$env:RUNNER_TEMP/mano-vendor-trust-report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-frozen-vendor-trust-report
+          path: ${{ runner.temp }}/mano-vendor-trust-report/
+          if-no-files-found: ignore
+          retention-days: 7
