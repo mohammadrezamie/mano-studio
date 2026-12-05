@@ -136,7 +136,8 @@ def generate(metadata, lock_bytes, tree):
         index.setdefault(key, []).append(package)
 
     result = []
-    for key in selected:
+    # A set's randomized iteration order must not leak into summary lists.
+    for key in sorted(selected):
         matches = index.get(key, [])
         if len(matches) != 1:
             raise ValueError(f"Cargo tree package must match exactly one metadata record: {key}")
