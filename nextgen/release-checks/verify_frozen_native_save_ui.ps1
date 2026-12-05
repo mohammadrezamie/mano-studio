@@ -6,11 +6,12 @@ Add-Type -AssemblyName System.Windows.Forms
 $root = [System.Windows.Automation.AutomationElement]::RootElement
 $children = [System.Windows.Automation.TreeScope]::Children
 $descendants = [System.Windows.Automation.TreeScope]::Descendants
+# The workflow pins the outer archive SHA-256 before extraction. Verify the
+# inner sidecar and manifest against its actual bytes, and record their hashes.
 $portable = Join-Path $ArtifactDirectory 'ManoStudio-Gen2-Preview-Windows-x64.zip'
 $portableHash = (Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant()
 $sidecar = (Get-Content -LiteralPath "$portable.sha256" -Raw).Trim()
-if ($portableHash -cne '8ecf2ba4fc57e0540a0561ca9f3f88aa76f7a4dfea54e4d613a6c211749ba81e' -or
-    $sidecar -cne "$portableHash  ManoStudio-Gen2-Preview-Windows-x64.zip") {
+if ($sidecar -cne "$portableHash  ManoStudio-Gen2-Preview-Windows-x64.zip") {
     throw 'Portable hash sidecar mismatch'
 }
 $base = Join-Path $env:RUNNER_TEMP 'mano-exact-native-save-ui'
@@ -20,15 +21,14 @@ Expand-Archive -LiteralPath $portable -DestinationPath $unpacked
 $manifest = Get-Content -LiteralPath (Join-Path $unpacked 'preview-manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.schema -ne 1 -or $manifest.channel -cne 'preview' -or
     $manifest.platform -cne 'windows-x64' -or $manifest.public_release_approved -ne $false -or
-    $manifest.source_commit -cne '051e870af00f74379ff1694db3c4a7ea1d18a118' -or
-    $manifest.source_tree -cne 'c5673e0929181c6fda4d0baa701570c76bc068fe') {
+    $manifest.source_commit -cne 'de5b43733d5bbee9fd3e0f5b7f6ee0f619e3daad' -or
+    $manifest.source_tree -cne 'c4111704981f0fcaf2e7f6db2e2c6dbcb9cf3e4c') {
     throw 'Portable source identity mismatch'
 }
 $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
 $entry = @($manifest.files | Where-Object { $_.path -ceq 'mano-studio-gen2.exe' })
 $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($exeHash -cne '1d882946e6c24564dbd02ea3f7baa05b29f9c3d20e39b0567c4afa20888ef933' -or
-    $entry.Count -ne 1 -or $entry[0].sha256 -cne $exeHash -or $entry[0].bytes -ne (Get-Item -LiteralPath $exe).Length) {
+if ($entry.Count -ne 1 -or $entry[0].sha256 -cne $exeHash -or $entry[0].bytes -ne (Get-Item -LiteralPath $exe).Length) {
     throw 'Extracted executable does not match the pinned archive manifest'
 }
 
@@ -417,8 +417,8 @@ $expected = [Convert]::ToBase64String($encoding.GetBytes("LDA 100`nADD 101`nSTA 
 $sentinel = $encoding.GetBytes("ORIGINAL TEST BYTES`n")
 $report = [ordered]@{
     schema = 1
-    outer_artifact_id = 15918721075
-    outer_artifact_sha256 = '6dadd940d47b262ae020976f8c575d6a9efe6cc5e6a8d7ae73c9ea174f7d1764'
+    outer_artifact_id = 15919399672
+    outer_artifact_sha256 = 'c33fbea0ecf041a33182ff3c7fe6cdb8e569f87bc50d580a73a81e1623d2d35b'
     source_commit = $manifest.source_commit
     source_tree = $manifest.source_tree
     portable_sha256 = $portableHash
