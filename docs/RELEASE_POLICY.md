@@ -1,3 +1,9 @@
+# Initial release acceptance — owner override, 5 December 2026
+
+The owner explicitly waives a separate physical/disconnected Windows VM or laptop test as a prerequisite for the first public release. The owner accepts ordinary residual product defects to be corrected in subsequent updates. Use the exact successful hosted Windows install, launch, native export, and uninstall evidence as the initial install/smoke baseline. Record physical offline acceptance as not performed; do not claim clean offline bootstrap was verified. The offline test protocol remains useful for subsequent qualification, not an initial-release blocker. Do not wait for the owner to have a laptop available.
+
+This supersedes only the separate manual offline acceptance requirement for the initial release. Keep applicable security, redistribution, artifact integrity/provenance, honest version/channel labels, and data-preservation requirements. Gen 1 must not be silently overwritten; where complete migration is unverified, use a distinct application identity and document the limitation. Manual unsigned downloads may be considered under the existing authenticity rule below; signed automated updates remain disabled until their own trust and upgrade gates pass. Prioritize a correctly branded initial release over unrelated feature development or gratuitous rebuilds. The current 0.2.0 engineering Preview must not be relabeled as v1 Stable without a correctly identified release package.
+
 # Release execution route — verified 2026-11-28
 
 **Owner override (1 December 2026):** Stable and Beta are architecture-independent product channels. Gen 1 need not be maintained or published separately; migrate to the best qualified architecture. No legacy Python/Qt or standalone-source preservation gate. No unsafe publication, bypass of security/redistribution/native acceptance, or silent data loss. Historical Gen 1 instructions below no longer impose permanent parallel implementation lanes.
