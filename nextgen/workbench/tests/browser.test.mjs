@@ -218,30 +218,43 @@ test("RTL diagnostic selection allows replacing an entire unsupported Unicode ch
   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
   const page=await browser.newPage();
-  const bad="AC ← 0\nAC ← 🧪",fixed="AC ← 0\nAC ← 0";
-  await page.addInitScript(({bad,fixed})=>{
+  const cases=[
+   {bad:"AC ← 0\nAC ← 🧪 # keep",fixed:"AC ← 0\nAC ← 0 # keep",selection:"🧪"},
+   {bad:"AC ← 0\nAC ← ",fixed:"AC ← 0\nAC ← 0",selection:""},
+  ];
+  await page.addInitScript(cases=>{
    localStorage.setItem("mano.tour","done");
    window.__TAURI__={core:{invoke:async(command,args)=>{
-    if(command==="translate_rtl"&&args.source===bad)throw {line:2,column:6,code:"RTL_SYNTAX",message:"Unrecognized token in instruction-level RTL"};
-    if(command==="translate_rtl"&&args.source===fixed)return {assembly:"CLA\nCLA",lines:[1,2]};
-    throw Error("Unexpected native request");
+    if(command!=="translate_rtl")throw Error("Unexpected native request");
+    window.lastDiagnosticInput=args.source;
+    if(cases.some(({bad})=>args.source===bad))throw {line:2,column:6,code:"RTL_SYNTAX",message:"Unrecognized token in instruction-level RTL"};
+    if(cases.some(({fixed})=>args.source===fixed))return {assembly:"CLA\nCLA",lines:[1,2]};
+    throw Error("Unexpected RTL input");
    }}};
-  },{bad,fixed});
+  },cases);
   await page.goto(url);
   await page.getByTestId("nav-rtl").click();
-  await page.getByTestId("rtl-editor-toggle").click();
-  const source=page.getByTestId("rtl-source");
-  await source.fill(bad);
-  await page.getByTestId("rtl-convert").click();
-  const diagnostic=page.getByTestId("rtl-error");
-  await diagnostic.waitFor();
-  assert.match(await diagnostic.textContent(),/Line 2, Column 6.*RTL_SYNTAX/);
-  await diagnostic.press("Enter");
-  assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"🧪");
-  await page.keyboard.insertText("0");
-  assert.equal(await source.inputValue(),fixed);
-  await page.getByTestId("rtl-convert").click();
-  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLA");
+  for(const editor of ["Monaco","plain"]){
+   if(editor==="plain")await page.getByTestId("rtl-editor-toggle").click();
+   const source=editor==="plain"?page.getByTestId("rtl-source"):page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+   await source.waitFor();
+   for(const {bad,fixed,selection} of cases){
+    await page.getByTestId("rtl-file-input").setInputFiles({name:"diagnostic.rtl",mimeType:"text/plain",buffer:Buffer.from(bad)});
+    await page.getByTestId("rtl-file-confirm").click();
+    await page.getByTestId("rtl-convert").click();
+    const diagnostic=page.getByTestId("rtl-error");
+    await diagnostic.waitFor();
+    assert.match(await diagnostic.textContent(),/Line 2, Column 6.*RTL_SYNTAX/);
+    await diagnostic.press("Enter");
+    assert.equal(await source.evaluate(el=>document.activeElement===el),true,editor);
+    if(editor==="plain")assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),selection);
+    await page.keyboard.insertText("0");
+    await page.getByTestId("rtl-convert").click();
+    await page.waitForFunction(bad=>window.lastDiagnosticInput!==bad,bad);
+    assert.equal(await page.evaluate(()=>window.lastDiagnosticInput),fixed,editor);
+    await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLA");
+   }
+  }
  }finally{await browser?.close();server.kill();}
 });
 

@@ -37,6 +37,14 @@ monaco.languages.registerCompletionItemProvider(language,{
   return {suggestions:["AC","DR","AR","PC","IR","SC","E","INPR","OUTR","FGI","FGO","IEN","IF","THEN","SHR","SHL","COUT"].map(label=>({label,kind:monaco.languages.CompletionItemKind.Keyword,insertText:label,range}))};
  }
 });
+// Native diagnostics count Unicode scalars, while Monaco columns count UTF-16 code units.
+function diagnosticRange(model:monaco.editor.ITextModel,diagnostic:Diagnostic):monaco.Range{
+ const line=Math.max(1,Math.min(model.getLineCount(),diagnostic.line));
+ const scalars=Array.from(model.getLineContent(line));
+ const index=Math.max(0,diagnostic.column-1);
+ const start=scalars.slice(0,index).join("").length+1;
+ return new monaco.Range(line,start,line,start+(scalars[index]?.length??0));
+}
 type Props={focusEditorRef:{current:(()=>void)|null};insertRef:{current:((text:string,focusEditor:boolean)=>void)|null};value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};
 export default function MonacoRtl(props:Props){
  const host=useRef<HTMLDivElement>(null),editor=useRef<monaco.editor.IStandaloneCodeEditor|null>(null),model=useRef<monaco.editor.ITextModel|null>(null),sync=useRef(false),latest=useRef(props);
@@ -63,16 +71,14 @@ export default function MonacoRtl(props:Props){
   const m=model.current;if(!m)return;
   const d=props.error;
   if(!d){monaco.editor.setModelMarkers(m,"mano-native",[]);return;}
-  const line=Math.max(1,Math.min(m.getLineCount(),d.line));
-  const col=Math.min(m.getLineMaxColumn(line),Array.from(m.getLineContent(line)).slice(0,Math.max(0,d.column-1)).join("").length+1);
-  monaco.editor.setModelMarkers(m,"mano-native",[{startLineNumber:line,endLineNumber:line,startColumn:col,endColumn:Math.min(col+1,m.getLineMaxColumn(line)),severity:monaco.MarkerSeverity.Error,message:d.code+": "+d.message}]);
-  editor.current?.revealLineInCenter(line);
+  const range=diagnosticRange(m,d);
+  monaco.editor.setModelMarkers(m,"mano-native",[{...range,severity:monaco.MarkerSeverity.Error,message:d.code+": "+d.message}]);
+  editor.current?.revealLineInCenter(range.startLineNumber);
  },[props.error]);
  useEffect(()=>{
   if(!props.focusRequest||!props.error||!editor.current||!model.current)return;
-  const m=model.current,d=props.error,line=Math.max(1,Math.min(m.getLineCount(),d.line));
-  const column=Math.min(m.getLineMaxColumn(line),Array.from(m.getLineContent(line)).slice(0,Math.max(0,d.column-1)).join("").length+1);
-  editor.current.setPosition({lineNumber:line,column});editor.current.revealLineInCenter(line);editor.current.focus();
+  const range=diagnosticRange(model.current,props.error);
+  editor.current.setSelection(range);editor.current.revealLineInCenter(range.startLineNumber);editor.current.focus();
  },[props.focusRequest]);
  return <div ref={host} className="monacoHost" data-testid="rtl-monaco" dir="ltr"/>;
 }
