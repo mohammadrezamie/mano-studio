@@ -44,16 +44,40 @@ fn transfers(raw:&str,line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let tokens=canonicalize(lex(raw,line,false)?);
     transfers_from_tokens(&tokens,line)
 }
+fn validate_delimiters(tokens:&[Token],line:usize)->Result<(),Diagnostic>{
+    let mut stack:Vec<(&str,usize)>=Vec::new();
+    for token in tokens{
+        match token.text.as_str(){
+            "("|"["=>stack.push((token.text.as_str(),token.column)),
+            ")"|"]"=>{
+                let Some((opening,_))=stack.pop() else{
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Unmatched closing delimiter"));
+                };
+                if !matches!((opening,token.text.as_str()),("(",")")|("[","]")){
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Mismatched closing delimiter"));
+                }
+            }
+            _=>{}
+        }
+    }
+    if let Some((_,column))=stack.last(){
+        return Err(diag(line,*column,"RTL_SYNTAX","Unclosed opening delimiter"));
+    }
+    Ok(())
+}
 fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let mut groups=Vec::new();let mut group=Vec::new();
     for token in tokens{
         if token.text==","{
             if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Empty transfer"));}
-            groups.push(normalize_condition(std::mem::take(&mut group)));
-        }else{group.push(token.text.clone());}
+            validate_delimiters(&group,line)?;
+            let transfers=std::mem::take(&mut group).into_iter().map(|token|token.text).collect();
+            groups.push(normalize_condition(transfers));
+        }else{group.push(token.clone());}
     }
     if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Missing transfer after timing label or comma"));}
-    groups.push(normalize_condition(group));Ok(groups)
+    validate_delimiters(&group,line)?;
+    groups.push(normalize_condition(group.into_iter().map(|token|token.text).collect()));Ok(groups)
 }
 fn normalize_condition(mut t:Vec<String>)->Vec<String>{
     // Only unwrap IF (condition) THEN, not nested expressions or register slices.
@@ -67,10 +91,10 @@ fn normalize_condition(mut t:Vec<String>)->Vec<String>{
     // A bare '=' assignment is allowed only at the destination boundary.
     // IF conditions retain their equality token.
     if t.first().is_some_and(|s|s!="IF"){
-        let mut depth=0;
+        let mut depth=0usize;
         for token in &mut t{
             if token=="["||token=="("{depth+=1;}
-            else if token=="]"||token==")"{depth-=1;}
+            else if token=="]"||token==")"{depth=depth.saturating_sub(1);}
             else if depth==0&&(token=="←"||token=="="){*token="←".into();break;}
         }
     }else if let Some(i)=t.iter().position(|s|s=="THEN"){
