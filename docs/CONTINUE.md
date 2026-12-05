@@ -1,3 +1,12 @@
+## RTL safety integration checkpoint — 5 December 2026
+
+- Reconstructed the delimiter safety repair from #328 (`408070cf0bec4a2887e585ecd35ea11c806816ae`) and the 747-case decoder mutation suite from #327 (`3dfe6ead10ddd16b05b2a5f6b66cc6a02ca449d3`) on develop snapshot `c6e4d4be51b8cf7fcc7c3e4c4bc42626f2933c18`.
+- Both modified pre-existing source/test blobs were identical between the old and new base; all four integrated source/test blobs were verified byte-identical to their previously tested PR versions. The newer reverse engine, workbench and packaging audit changes remain untouched.
+- Both original exact-head public workflow sets completed successfully (Rust core, repository tests, cross-engine parity, Windows Portable and NSIS packaging). These are not test results for the combined branch. Fresh exact-head checks and an up-to-date base comparison are required before merge. No local execution was available in this chat runtime.
+- No release, installer promotion, dependency or workflow changes. Native Save As and independent manual/offline/publisher acceptance remain separate gates under #322 and #246.
+
+---
+
 ## Python Assembly-to-RTL input checkpoint
 
 - The Python reverse translator accepts one initial BOM in pasted or imported Assembly. ASCII mnemonics remain case-insensitive; Unicode look-alike letters in code are rejected before uppercase conversion, and Unicode comments still work.
