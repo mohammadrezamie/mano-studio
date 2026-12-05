@@ -39,11 +39,28 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
         let inner=after.trim_start();
         let Some(open)=inner.chars().next() else{return Err(original);};
         let close=match open{'['=>']','('=>')',_=>return Err(original)};
-        let Some(end)=inner.find(close) else{return Err(original);};
-        let literal=inner[1..end].trim().to_ascii_uppercase();
-        let token=super::Token{text:literal,column:leading+head.chars().count()+after.chars().take_while(|c|c.is_whitespace()).count()+2};
+        // Find the matching outer memory delimiter, including an explicit
+        // radix wrapper inside M(...). Validate the same token shape as the
+        // strict engine; nested indirect stores are still not guided targets.
+        let mut depth=0usize;
+        let mut end=None;
+        for (index,c) in inner.char_indices(){
+            if c==open{depth+=1;}
+            else if c==close{
+                depth-=1;
+                if depth==0{end=Some(index);break;}
+            }
+        }
+        let Some(end)=end else{return Err(original);};
+        let destination_end=head_end+after.len()-inner.len()+end+1;
+        let tokens=super::canonicalize(super::lex(&trimmed[..destination_end],line,false)
+            .map_err(|mut d|{d.column+=leading;d})?);
+        if tokens.len()!=4||tokens[0].text!="M"||tokens[1].text!="["||tokens[3].text!="]"{
+            return Err(original);
+        }
+        let mut token=tokens[2].clone();token.column+=leading;
         let address=super::address(&token,line,None)?;
-        (head_end+after.len()-inner.len()+end+1,Some(address))
+        (destination_end,Some(address))
     }else{
         if head!="AC"&&head!="E"{return Err(original);}
         (head_end,None)

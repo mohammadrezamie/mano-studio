@@ -109,6 +109,20 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         out.push(tokens[i].clone());i+=1;
     }
+    // Explicit radix wrappers are a single literal token. Bare addresses keep
+    // their historic hexadecimal meaning: 0B10 is a valid hex address, not binary.
+    // Only a matching address operand may interpret this synthetic token.
+    let mut i=0;
+    while i+3<out.len(){
+        if matches!(out[i].text.as_str(),"HEX"|"DEC"|"BIN"|"OCT")&&
+            out[i+1].text=="("&&out[i+3].text==")"&&
+            !out[i+2].text.is_empty()&&out[i+2].text.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_'){
+            let literal=format!("{}({})",out[i].text,out[i+2].text);
+            out[i].text=literal;
+            out.drain(i+1..i+4);
+        }
+        i+=1;
+    }
     // Remove exactly one balanced outer pair around an IF condition.
     // Keep source columns and do not rewrite arithmetic or nested expressions.
     let mut i=0;
@@ -182,6 +196,18 @@ fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{
 }
 fn address(token:&Token,number:usize,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<u16,Diagnostic>{
     let original=&token.text;
+    // Explicit wrappers bypass symbol resolution, but never width validation.
+    if let Some((name,rest))=original.split_once('('){
+        let radix=match name{"HEX"=>16,"DEC"=>10,"BIN"=>2,"OCT"=>8,_=>0};
+        if radix!=0{
+            let digits=rest.strip_suffix(')').unwrap_or("");
+            if digits.is_empty()||!digits.bytes().all(|c|(c as char).is_digit(radix)){
+                return Err(diag(number,token.column,"RTL_ADDRESS","Invalid digits for the explicit address radix"));
+            }
+            return u16::from_str_radix(digits,radix).ok().filter(|n|*n<=0xfff)
+                .ok_or_else(||diag(number,token.column,"ADDRESS_RANGE","Effective address exceeds 12 bits"));
+        }
+    }
     let s=original.strip_prefix("0X").unwrap_or(original);
     // Register names can also look hexadecimal; never guess in this initial dialect.
     if matches!(original.as_str(),"AC"|"DR"|"AR"|"PC"|"IR"|"TR"|"E"|"I"|"S"){
