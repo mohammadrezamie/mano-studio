@@ -1,3 +1,11 @@
+## Native Save As Portable smoke follow-up — 5 December 2026
+
+- Frozen #342 head `5b6e5ee072cf62964c7e55cfc1a54e2cedd87696` passed React and repository tests, but [Portable run 47484522505](https://github.com/mohammadrezamie/mano-studio/actions/runs/47484522505) compiled successfully and failed extracted WebView smoke with exit 28 (exact-byte content/readback mismatch). No artifact was uploaded.
+- Source comparison identified a stale literal RTL export fixture: the newer reverse engine intentionally includes an incomplete-program warning for the sample's three omitted data words and non-default memory layout. Updated only the probe expectation and added a Rust test that compares actual reverse conversion to the literal exported bytes and verifies the four instructions still round-trip. Do not remove the warning or relax exact-byte checks. The precise failing export was not recorded in the old Portable log; this diagnosis requires fresh Windows verification.
+- Portable CI now reports and removes the existing PID-scoped WebView diagnostic file, including failing exit codes; unexpected diagnostics on success fail closed. No production engine, dependencies, release assets or signing changed. Fresh exact-head checks required.
+
+---
+
 ## Native Save As reconciliation — 5 December 2026
 
 - Reconstructed #322 on develop snapshot `c6e4d4be51b8cf7fcc7c3e4c4bc42626f2933c18`. Four overlapping workbench files were reconciled using exact change blocks with unique context; replay against the original base reproduced the frozen #322 files before applying to the newer base. Other modified source blobs were unchanged between bases. No intervening workbench or Rust reverse changes were intentionally reverted.
