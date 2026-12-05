@@ -18,6 +18,7 @@ import {AboutPanel} from "./AboutPanel";
 import {BrandMark} from "./BrandMark";
 import {GateGraphic} from "./GateGraphic";
 import {readProject,writeProject,PROJECT_LIMIT} from "./project";
+import {readCircuitDraft,useRememberCircuitDraft} from "./circuitSessionDraft";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/vazirmatn";
 import "@fontsource-variable/jetbrains-mono";
@@ -43,9 +44,12 @@ function Workbench({mount}:{mount:HTMLElement}){
  const [route,setRouteState]=useState<Workspace>("home");
  const navigationRequest=useRef(0);
  function setRoute(next:Workspace){navigationRequest.current++;setRouteState(next);}
- const [doc,setDoc]=useState<Circuit>(initial); const [history,setHistory]=useState<{doc:Circuit;example:ExampleKind;baseline:Circuit}[]>([]);
- const [example,setExample]=useState<ExampleKind>("half");
- const [baseline,setBaseline]=useState<Circuit>(initial);
+ const [recoveredCircuit]=useState(readCircuitDraft);
+ const [doc,setDoc]=useState<Circuit>(()=>recoveredCircuit?.doc??initial());
+ const [history,setHistory]=useState<{doc:Circuit;example:ExampleKind;baseline:Circuit}[]>([]);
+ const [example,setExample]=useState<ExampleKind>(()=>recoveredCircuit?.example??"half");
+ const [baseline,setBaseline]=useState<Circuit>(()=>recoveredCircuit?.baseline??initial());
+ useRememberCircuitDraft(doc,baseline,example);
  const [selected,setSelected]=useState<string|null>(null),[source,setSource]=useState<string|null>(null);
  const [replacement,setReplacement]=useState<{from:string;to:string;pin:number;oldFrom:string}|null>(null);
  const [projectState,setProjectState]=useState<"reading"|"error"|"limit"|"legacy"|"rtl"|"asm"|"loaded"|null>(null);
