@@ -60,7 +60,7 @@ jobs:
           Upstream: https://crates.io/crates/option-ext/0.2.0
           License: https://www.mozilla.org/MPL/2.0/
           DOMPurify 3.5.1 is used under the Apache-2.0 alternative in its dual license.
-          Microsoft WebView2 Evergreen is a system prerequisite obtained from Microsoft, not redistributed in this Setup.
+          Setup embeds the unmodified Microsoft WebView2 Evergreen Standalone Installer and installs it only when needed. Portable requires the installed shared runtime. See Microsoft distribution guidance: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
           '@ | Set-Content -Encoding utf8 (Join-Path $mpl 'SOURCES.txt')
           node stage-assets.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Frontend staging or Rust notice lock verification failed' }
@@ -104,6 +104,11 @@ jobs:
 
           cargo test --locked --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Desktop native export tests failed' }
+      - name: Verify offline WebView2 configuration
+        shell: pwsh
+        run: |
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.bundle.windows.webviewInstallMode.type -cne 'offlineInstaller' -or $config.bundle.windows.webviewInstallMode.silent -ne $true) { throw 'Offline WebView2 installer configuration required' }
       - name: Build Windows NSIS stable candidate
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
       - name: Verify resolved lock unchanged and compute package hash
@@ -126,37 +131,50 @@ jobs:
           $tree = git rev-parse 'HEAD^{tree}'
           New-Item -ItemType Directory -Path release-output | Out-Null
           $zip = 'release-output/ManoStudio-v1.0.0-Windows-x64.zip'
-          python portable_candidate.py --exe src-tauri/target/release/mano-studio-gen2.exe --notices src-tauri/notices --commit $commit --tree $tree --output $zip --channel stable
-          if ($LASTEXITCODE -ne 0) { throw 'Portable packaging failed' }
           $setup = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
           if ($setup.Count -ne 1 -or $setup[0].Name -notmatch '1\.0\.0.*x64-setup\.exe$') { throw 'Unexpected Setup identity' }
+          # An offline installer is substantially larger than a bootstrapper.
+          if ($setup[0].Length -lt 100MB) { throw 'Setup unexpectedly small for embedded Evergreen standalone runtime' }
           Copy-Item $setup[0].FullName 'release-output/ManoStudio-Setup-v1.0.0-x64.exe'
           $root = Join-Path $env:RUNNER_TEMP 'Mano Stable Exact Pair'
           $portable = Join-Path $root 'portable'
           $installed = Join-Path $root 'installed'
-          Expand-Archive -LiteralPath $zip -DestinationPath $portable
-          $exe = Join-Path $portable 'mano-studio-gen2.exe'
-          $proc = Start-Process -FilePath $exe -WorkingDirectory $portable -ArgumentList '--smoke-test' -PassThru
-          if (!$proc.WaitForExit(90000) -or $proc.ExitCode -ne 0) { throw 'Portable smoke failed' }
-          if (Test-Path (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($proc.Id).txt")) { throw 'Portable smoke diagnostic' }
           $install = Start-Process -FilePath $setup[0].FullName -ArgumentList @('/S',"/D=$installed") -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw 'Pair Setup failed' }
           try {
             $installedExe = Join-Path $installed 'mano-studio-gen2.exe'
-            if ((Get-FileHash $exe).Hash -cne (Get-FileHash $installedExe).Hash) { throw 'Setup and Portable executable mismatch' }
             $index = @(Get-ChildItem $installed -Recurse -File -Filter 'THIRD_PARTY_RUST_NOTICES.txt')
             if ($index.Count -ne 1) { throw 'Installed notices missing' }
             $notices = $index[0].Directory.Parent.FullName
+            # Verify installed resources against the reviewed staged resource tree before packaging.
+            $staged = (Resolve-Path 'src-tauri/notices').Path
+            $stagedFiles = @(Get-ChildItem $staged -Recurse -File)
+            if ($stagedFiles.Count -ne @(Get-ChildItem $notices -Recurse -File).Count) { throw 'Installed notice count mismatch' }
+            foreach ($file in $stagedFiles) {
+              $rel = [IO.Path]::GetRelativePath($staged,$file.FullName)
+              if ((Get-FileHash $file.FullName).Hash -cne (Get-FileHash (Join-Path $notices $rel)).Hash) { throw ('Installed notice mismatch: ' + $rel) }
+            }
+            # Package the actual installed executable, not the pre-bundler output.
+            # Tauri/NSIS may alter executable metadata during bundling.
+            python portable_candidate.py --exe $installedExe --notices $notices --commit $commit --tree $tree --output $zip --channel stable
+            if ($LASTEXITCODE -ne 0) { throw 'Portable packaging failed' }
+            Expand-Archive -LiteralPath $zip -DestinationPath $portable
+            $exe = Join-Path $portable 'mano-studio-gen2.exe'
+            if ((Get-FileHash $exe).Hash -cne (Get-FileHash $installedExe).Hash) { throw 'Setup and Portable executable mismatch' }
             $files = @(Get-ChildItem (Join-Path $portable 'notices') -Recurse -File)
-            if ($files.Count -ne @(Get-ChildItem $notices -Recurse -File).Count) { throw 'Notice count mismatch' }
+            if ($files.Count -ne $stagedFiles.Count) { throw 'Portable notice count mismatch' }
             foreach ($file in $files) {
               $rel = [IO.Path]::GetRelativePath((Join-Path $portable 'notices'),$file.FullName)
-              if ((Get-FileHash $file.FullName).Hash -cne (Get-FileHash (Join-Path $notices $rel)).Hash) { throw ('Notice mismatch: ' + $rel) }
+              if ((Get-FileHash $file.FullName).Hash -cne (Get-FileHash (Join-Path $notices $rel)).Hash) { throw ('Portable notice mismatch: ' + $rel) }
             }
+            $proc = Start-Process -FilePath $exe -WorkingDirectory $portable -ArgumentList '--smoke-test' -PassThru
+            if (!$proc.WaitForExit(90000) -or $proc.ExitCode -ne 0) { throw 'Portable smoke failed' }
+            if (Test-Path (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($proc.Id).txt")) { throw 'Portable smoke diagnostic' }
             $report = [ordered]@{
               version='1.0.0'; channel='stable'; source_commit=$commit; source_tree=$tree
               exact_pair=$true; notice_files=$files.Count; hosted_install=$true
               portable_smoke=$true; disconnected_vm_performed=$false; gen1_migration_performed=$false
+              webview2_install_mode='offlineInstaller'; setup_bytes=$setup[0].Length; missing_runtime_bootstrap_performed=$false
               setup_signature=(Get-AuthenticodeSignature $setup[0].FullName).Status.ToString()
               executable_signature=(Get-AuthenticodeSignature $exe).Status.ToString()
               exe_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
