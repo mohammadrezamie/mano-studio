@@ -95,6 +95,17 @@ def verify_payload(files, approval):
     return q
 
 
+def verify_draft(draft, approval, notes):
+    need(draft.get("draft") is True and draft.get("prerelease") is False
+         and draft.get("tag_name") == TAG and draft.get("target_commitish") == approval["head_sha"]
+         and draft.get("name") == "Mano Studio " + TAG, "Unexpected draft identity")
+    need(draft.get("body", "").strip() == notes.strip(), "Draft notes differ from reviewed notes")
+    expected = {name: "sha256:" + d for name, d in approval["assets"].items()}
+    need(len(draft["assets"]) == len(expected) and {x["name"]: x["digest"] for x in draft["assets"]} == expected
+         and all(x.get("state") == "uploaded" for x in draft["assets"]), "Remote draft assets mismatch; keep draft private")
+    return expected
+
+
 def run():
     a = json.loads(Path("release-approvals/gen2-v1.json").read_text(encoding="utf-8"))
     need(a.get("tag") == TAG and a.get("channel") == "stable" and a.get("automatic_install_approved") is False, "Approval identity mismatch")
@@ -130,18 +141,30 @@ def run():
         need(phrase.lower() in notes.lower(), "Missing release disclosure: " + phrase)
     need(not any(ref["ref"] == "refs/tags/" + TAG for ref in api(API + "/git/matching-refs/tags/" + TAG)), "Tag already exists; inspect instead of replacing")
     releases = json.loads(gh("api", "--paginate", "--slurp", API + "/releases?per_page=100"))
-    need(not any(x["tag_name"] == TAG for page in releases for x in page), "Release already exists; do not overwrite")
+    matching = [x for page in releases for x in page if x["tag_name"] == TAG]
+    resume_id = a.get("resume_draft_id")
+    if resume_id is not None:
+        need(type(resume_id) is int and resume_id > 0, "Invalid approved draft ID")
+        need(len(matching) == 1 and matching[0]["id"] == resume_id, "Approved draft absent or ambiguous")
+        draft = api(API + "/releases/" + str(resume_id))
+        verify_draft(draft, a, notes)
+    else:
+        need(not matching, "Release already exists; do not overwrite")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name, data in files.items():
             (root / name).write_bytes(data)
         notes_path = root / "notes.md"
         notes_path.write_text(notes, encoding="utf-8")
-        gh("release", "create", TAG, "--repo", REPO, "--draft", "--target", a["head_sha"], "--title", "Mano Studio " + TAG, "--notes-file", str(notes_path), *[str(root / name) for name in sorted(FILES)])
-        draft = api(API + "/releases/tags/" + TAG)
-        need(draft["draft"] is True and draft["prerelease"] is False and draft["tag_name"] == TAG and draft["target_commitish"] == a["head_sha"], "Unexpected draft identity")
-        expected = {name: "sha256:" + d for name, d in a["assets"].items()}
-        need(len(draft["assets"]) == len(expected) and {x["name"]: x["digest"] for x in draft["assets"]} == expected, "Remote draft assets mismatch; keep draft private")
+        if resume_id is None:
+            gh("release", "create", TAG, "--repo", REPO, "--draft", "--target", a["head_sha"], "--title", "Mano Studio " + TAG, "--notes-file", str(notes_path), *[str(root / name) for name in sorted(FILES)])
+            releases = json.loads(gh("api", "--paginate", "--slurp", API + "/releases?per_page=100"))
+            matches = [x for page in releases for x in page if x["tag_name"] == TAG]
+            need(len(matches) == 1, "New draft absent or ambiguous")
+            draft = api(API + "/releases/" + str(matches[0]["id"]))
+        else:
+            draft = api(API + "/releases/" + str(resume_id))
+        expected = verify_draft(draft, a, notes)
         payload = root / "publish.json"
         payload.write_text(json.dumps({"draft": False, "prerelease": False, "make_latest": "true"}), encoding="utf-8")
         published = json.loads(gh("api", "--method", "PATCH", API + "/releases/" + str(draft["id"]), "--input", str(payload)))
@@ -174,6 +197,22 @@ def self_test():
         pass
     else:
         raise AssertionError("Unexpected inventory accepted")
+    from copy import deepcopy
+    approved = {"head_sha": "a" * 40, "assets": {"example.exe": "b" * 64}}
+    draft = {"draft": True, "prerelease": False, "tag_name": TAG, "target_commitish": approved["head_sha"],
+             "name": "Mano Studio " + TAG, "body": "notes", "assets": [
+                 {"name": "example.exe", "digest": "sha256:" + "b" * 64, "state": "uploaded"}]}
+    assert verify_draft(draft, approved, "notes") == {"example.exe": "sha256:" + "b" * 64}
+    for path, value in (("draft", False), ("tag_name", "v2.0.0"), ("body", "other notes"),
+                        ("target_commitish", "c" * 40), ("assets", [])):
+        broken = deepcopy(draft)
+        broken[path] = value
+        try:
+            verify_draft(broken, approved, "notes")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid draft accepted: " + path)
     print("Release validation smoke contract passed; no API writes")
 
 
