@@ -361,3 +361,71 @@ fn guided_assignments_recognize_the_standard_arrow_aliases() {
     }
     assert!(translate_guided("AC \u{21d2} 2").is_err(), "rightward arrow is not assignment syntax");
 }
+
+#[test]
+fn guided_integer_literals_accept_persian_and_arabic_indic_digits(){
+ for (source,want) in [
+  ("AC ← ۱۲ + ٣",15u16),
+  ("AC ← ۰x١F + ۰o۱٧ + ۰b۱۰۱",51),
+  ("AC ← −۳۲۷۶۸",32768),
+  ("AC ← ۶۵۵۳۵",65535),
+ ]{
+  let result=translate_guided(source).unwrap_or_else(|e|panic!("{source}: {e:?}"));
+  assert!(result.guidance.is_some(),"{source}");
+  for e in [0,1]{
+   assert_eq!(execute(&result.lines,0xa55a,e).0,want,"{source}");
+  }
+  assert!(translate_auto(source).is_err(),"strict mode accepted {source}");
+ }
+ let result=translate_guided("AC ← AC + ۲").unwrap();
+ assert_eq!(execute(&result.lines,0xffff,1),(1,1));
+ let result=translate_guided("E ← ١").unwrap();
+ assert_eq!(execute(&result.lines,0xa55a,0),(0xa55a,1));
+}
+
+#[test]
+fn localized_integer_errors_keep_the_original_source_columns(){
+ let source="# a classroom comment\r  AC ← ۱۰ ÷ ۰";
+ let error=translate_guided(source).unwrap_err();
+ assert_eq!((error.line,error.column,error.code),(2,11,"RTL_DIV_ZERO"));
+ for (source,code) in [
+  ("AC ← ۰b١٢","RTL_CONSTANT"),
+  ("AC ← ۰o۸","RTL_CONSTANT"),
+  ("AC ← ۰x","RTL_CONSTANT"),
+  ("AC ← ۶۵۵۳۶","RTL_VALUE_RANGE"),
+  ("AC ← −۳۲۷۶۹","RTL_VALUE_RANGE"),
+  ("AC ← ۱ ۲","RTL_EXPR_SYNTAX"),
+  ("AC ← ۱٬۲۳۴","RTL_EXPR_SYNTAX"),
+  ("AC ← １","RTL_EXPR_SYNTAX"),
+ ]{
+  let error=translate_guided(source).unwrap_err();
+  assert_eq!(error.code,code,"{source}: {error:?}");
+ }
+ for source in ["T۴: S ← ۰","AC ← M[۱۰۰]","AC ← ۰; S ← ۰","AC ← ۱\rAC ← ۲"]{
+  assert!(translate_guided(source).is_err(),"{source}");
+ }
+}
+
+#[test]
+fn localized_integer_matrix_keeps_value_diagnostics_and_export_classification(){
+ for source in ["AC ← ۰","E ← ٠","AC ← ۰x۰۰۰۰"]{
+  let result=translate_guided(source).unwrap();
+  assert_eq!(result.guidance,None,"{source}");
+ }
+ assert!(translate_guided("AC ← ۰ + ۰").unwrap().guidance.is_some());
+ for i in 0..384u16{
+  let factor=i%11+1;
+  let subtract=i%31;
+  let source=format!("AC ← (0x{i:X} + 0o{:o}) * {factor} - 0b{subtract:b}",i%15);
+  let ascii=translate_guided(&source).unwrap();
+  let want=(i+i%15)*factor;
+  for zero in [0x0660,0x06f0]{
+   let localized:String=source.chars().map(|c|if c.is_ascii_digit(){
+    char::from_u32(zero+u32::from(c as u8-b'0')).unwrap()
+   }else{c}).collect();
+   let result=translate_guided(&localized).unwrap_or_else(|e|panic!("{localized}: {e:?}"));
+   assert_eq!(result,ascii,"{localized}");
+   assert_eq!(execute(&result.lines,0xace1,1).0,want.wrapping_sub(subtract),"{localized}");
+  }
+ }
+}
