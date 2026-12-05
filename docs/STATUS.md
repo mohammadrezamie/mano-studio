@@ -1,3 +1,7 @@
+## 2026-12-06 — forward Beta RTL baseline reconciliation
+
+Public Gen 2 Stable v1.0.0 is the release baseline. This change imports its independently tested RTL numeric-radix, instruction-selector, parallel-timing and guided runtime implementation and regression tests into the forward development branch. Compared both trees against common ancestor cca97018214271aa4c91696e4e1e953c40420292; all 8 imported core paths are non-conflicting. The forward branch's independent assembly line-ending and reverse-engine improvements are retained byte-for-byte. This is a core-only integration step; native export/workbench reconciliation, Beta packaging/version identity and release qualification are still separate. No public binary changed. Run fresh independent parity, core and full regression gates on this combined tree.
+
 ## 2026-12-06 — owner-approved minimal IC/M identity
 
 The owner selected a simple integrated-circuit silhouette with one M, replacing the former detailed ALU mark. The vector has twelve symmetric pins, a navy/steel palette and no decorative circuit traces, orbit or text dependencies. The workbench SVG, generated Windows ICO and deterministic NSIS header/sidebar use the same geometric identity. Brand tests verify exact SVG equality, raster color samples, repeatable BMPs and rejection of stale SVG. No new runtime dependency or release asset mutation; public v1.0.0 keeps its historical branding. New artwork is for the next qualified Gen 2 build.
