@@ -261,18 +261,51 @@ function Click-OverwriteChoice($dialog, [string]$choice) {
     $handle = [IntPtr]$metadata.NativeWindowHandle
     [void][ManoDialogControls]::SetForegroundWindow($handle)
     Wait-Probe { [ManoDialogControls]::GetForegroundWindow() -eq $handle } 'foreground overwrite modal' 5 | Out-Null
-    # Shell confirmations need not expose the legacy IDYES/IDNO direct child HWNDs.
-    # Resolve the named accessible button within this exact modal instead.
-    $button = Wait-Probe { Find-Button $dialog $choice } "overwrite choice $choice"
-    $info = $button.Current
-    if ($info.ProcessId -ne $app.Id -or $info.Name -cne $choice -or
-        $info.IsOffscreen -or !$info.IsEnabled) { throw 'Unexpected overwrite button identity' }
-    if ($info.NativeWindowHandle -ne 0) {
-        Assert-NativeControl $dialog ([IntPtr]$info.NativeWindowHandle)
+    # The control-view name lookup failed in the previous hosted run. Inspect
+    # raw-view controls (including access-key prefixes), not dialog message text.
+    $raw = [System.Windows.Automation.TreeWalker]::RawViewWalker
+    $queue = New-Object System.Collections.Queue
+    $queue.Enqueue($dialog)
+    $matches = @()
+    $seen = 0
+    while ($queue.Count -gt 0 -and $seen -lt 100) {
+        $node = $queue.Dequeue()
+        $seen++
+        $info = $node.Current
+        if ($info.ProcessId -ne $app.Id) { continue }
+        $label = $info.Name.Replace('&','').Trim()
+        if ($label -ceq 'Yes' -or $label -ceq 'No') {
+            Write-Host ("Overwrite choice control: {0}, class={1}, id={2}, type={3}, enabled={4}, offscreen={5}" -f $label,$info.ClassName,$info.AutomationId,$info.ControlType.ProgrammaticName,$info.IsEnabled,$info.IsOffscreen)
+            if ($label -ceq $choice -and $info.IsEnabled -and !$info.IsOffscreen) {
+                $matches += $node
+            }
+        }
+        $child = $raw.GetFirstChild($node)
+        while ($null -ne $child) {
+            $queue.Enqueue($child)
+            $child = $raw.GetNextSibling($child)
+        }
     }
+    if ($queue.Count -gt 0 -or $matches.Count -gt 1) { throw 'Ambiguous overwrite choice inventory' }
     if ([ManoDialogControls]::GetForegroundWindow() -ne $handle) { throw 'Overwrite modal lost foreground' }
-    Write-Host "Invoking owned overwrite choice: $choice."
-    Invoke-Button $button
+    if ($matches.Count -eq 1) {
+        $button = $matches[0]
+        if ($button.Current.NativeWindowHandle -ne 0) {
+            Assert-NativeControl $dialog ([IntPtr]$button.Current.NativeWindowHandle)
+        }
+        $invoke = $null
+        if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+            Write-Host "Invoking owned raw-view overwrite choice: $choice."
+            $invoke.Invoke()
+            return
+        }
+    }
+    # The English shell dialog also exposes Yes/No keyboard mnemonics.
+    # This is allowed only on the already identified foreground modal in
+    # the disposable test session. Disk assertions determine the outcome.
+    Write-Host "Using foreground overwrite keyboard accelerator: $choice."
+    $keys = if ($choice -ceq 'Yes') { '%y' } else { '%n' }
+    [System.Windows.Forms.SendKeys]::SendWait($keys)
 }
 function DiskBytes([string]$p) {
     return [Convert]::ToBase64String([IO.File]::ReadAllBytes($p))
@@ -372,6 +405,7 @@ try {
     Wait-Closed 'Confirm Save As'
     $stillOpen = Find-NativeModal 'Save Mano assembly'
     if ($null -ne $stillOpen) { Click-NativeButton $stillOpen 2; Wait-Closed 'Save Mano assembly' }
+    if ((Read-ExportOutcome $main $target) -cne 'cancelled') { throw 'Decline did not return cancellation in the app' }
     if ((DiskBytes $target) -cne [Convert]::ToBase64String($sentinel)) { throw 'Decline did not preserve original file bytes' }
     $report.decline_preserves_original = $true
 
@@ -383,6 +417,7 @@ try {
     Wait-Closed 'Confirm Save As'
     Wait-Closed 'Save Mano assembly'
     Wait-Probe { (DiskBytes $target) -ceq $expected } 'exact ASM replacement bytes' | Out-Null
+    if ((Read-ExportOutcome $main $target) -cne 'saved_requested_target') { throw 'Confirmed overwrite did not report the requested destination' }
     $report.confirm_replaces_exactly = $true
 } catch {
     $report['failure'] = $_.Exception.Message
