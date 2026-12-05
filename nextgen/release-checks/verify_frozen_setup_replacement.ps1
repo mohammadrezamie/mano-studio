@@ -148,9 +148,15 @@ try {
     if ($returned -cne $oldExe) { throw 'Original executable not restored byte-for-byte' }
     $uninstaller = Join-Path $installed 'uninstall.exe'
     if (!(Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Uninstaller missing' }
-    $remove = Start-Process -FilePath $uninstaller -ArgumentList '/S' -PassThru
-    if (!$remove.WaitForExit(120000) -or $remove.ExitCode -ne 0 -or
-        (Test-Path -LiteralPath (Join-Path $installed 'mano-studio-gen2.exe'))) { throw 'Uninstall failed' }
+    # NSIS may hand removal to a child process. Start-Process -Wait observes
+    # the process tree, unlike WaitForExit on the initial launcher alone.
+    # The enclosing workflow provides the hard timeout. Record both checks
+    # independently rather than treating an early launcher exit as removal.
+    $remove = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+    $report['uninstall_exit_code'] = $remove.ExitCode
+    $report['executable_absent_after_uninstall'] = !(Test-Path -LiteralPath (Join-Path $installed 'mano-studio-gen2.exe'))
+    if ($remove.ExitCode -ne 0) { throw "Uninstaller exited with code $($remove.ExitCode)" }
+    if (!$report.executable_absent_after_uninstall) { throw 'Executable remained after uninstall process tree exited' }
     Assert-Documents
     $report['uninstall_passed'] = $true
     $report['external_documents_preserved_after_uninstall'] = $true
