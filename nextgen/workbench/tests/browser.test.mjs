@@ -3,6 +3,56 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {mkdir,readFile} from "node:fs/promises";
 import {chromium} from "playwright";
+test("Clearing an RTL draft asks first and preserves the translation when cancelled",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4199","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4199")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async command=>command==="translate_rtl"?{assembly:"CLA",lines:[1],guidance:null}:{}}};
+  });
+  await page.goto("http://127.0.0.1:4199");
+  await page.getByTestId("nav-rtl").click();
+  const output=page.getByTestId("rtl-output"),convert=page.getByTestId("rtl-convert"),exportButton=page.getByTestId("rtl-export");
+  const clear=page.getByRole("button",{name:"Clear",exact:true});
+  const keep=page.getByRole("button",{name:"Keep source",exact:true});
+  const confirm=page.getByRole("button",{name:"Clear source",exact:true});
+  // The actual file picker establishes the filename that accompanies the draft.
+  await page.getByTestId("rtl-file-input").setInputFiles({name:"class.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  const monaco=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+  await monaco.waitFor();
+  for(const [which,sourceBox] of [["Monaco",monaco],["plain",page.getByTestId("rtl-source")]]){
+   if(which==="plain")await page.getByTestId("rtl-editor-toggle").click();
+   await convert.click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   await clear.click();
+   assert.equal(await output.inputValue(),"CLA","the first Clear request must not discard the result or draft");
+   await keep.waitFor();
+   assert.equal(await keep.evaluate(e=>document.activeElement===e),true,"the safe action receives keyboard focus");
+   assert.equal(await convert.isDisabled(),true);
+   assert.equal(await exportButton.isDisabled(),true);
+   await keep.press("Escape");
+   assert.equal(await keep.count(),0);
+   assert.equal(await sourceBox.evaluate(e=>document.activeElement===e),true,"cancel returns focus to the active editor");
+   assert.equal(await output.inputValue(),"CLA");
+   assert.equal(await exportButton.isEnabled(),true);
+   assert.match(await page.getByTestId("rtl-file-name").innerText(),/class\.rtl/);
+  }
+  await clear.click();
+  await confirm.click();
+  const source=page.getByTestId("rtl-source");
+  assert.equal(await source.inputValue(),"");
+  assert.equal(await output.inputValue(),"");
+  assert.equal(await page.getByTestId("rtl-file-name").count(),0);
+  assert.equal(await exportButton.isDisabled(),true);
+  assert.equal(await source.evaluate(e=>document.activeElement===e),true);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("File imports preserve completed translations unless new source is accepted",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4177","--strictPort"],{stdio:"ignore"});
  let browser;
