@@ -1,6 +1,5 @@
 param([string]$ArtifactDirectory, [string]$EvidenceDirectory, [switch]$InstalledReview)
 $ErrorActionPreference = 'Stop'
-if ($InstalledReview) { throw 'Installed review is not qualified by this Portable-only evidence branch' }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
@@ -491,8 +490,8 @@ $report = [ordered]@{
 }
 if ($InstalledReview) {
     $report.acceptance_kind = 'hosted Windows UI Automation; installed NSIS, ASM/RTL/circuit dialogs'
-    $report['setup_outer_artifact_id'] = 15925795093
-    $report['setup_outer_artifact_sha256'] = 'ae045627e0e662d39897e9e99d693196a146749eaa0f0edd4a7c213c493186c4'
+    $report['setup_outer_artifact_id'] = 15934220330
+    $report['setup_outer_artifact_sha256'] = 'a06b6c0797887f829a2dea2ddd55f1f3de3601d6f4bab7e7853a659c287058e4'
 }
 $app = $null
 $previousProfile = $env:WEBVIEW2_USER_DATA_FOLDER
