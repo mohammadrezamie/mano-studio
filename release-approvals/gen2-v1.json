@@ -101,5 +101,6 @@
       },
       "scope": "Exact outer digest, all six asset hashes, all 265 manifest entries, installed/Portable executable hash equality; both app and Setup NotSigned. Manual unsigned distribution only; checksums are not signatures."
     }
-  }
+  },
+  "resume_draft_id": 470656723
 }

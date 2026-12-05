@@ -20,3 +20,7 @@ point to the approved source tree. No signed automatic update authorization.
 After a successful public release, independently check public downloads and
 update the main README and download ledger with permanent GitHub Release URLs.
 Until then, do not claim v1.0.0 is downloadable as a public release.
+
+## Exact draft recovery — 5 December 2026
+
+Run 47569081807 uploaded all six approved files to draft ID 470656723, but GitHub returned 404 when looking up an unpublished release by tag. Independently verified all six remote asset digests, the target commit and unpublished state through its numeric ID. Resume only this explicitly pinned draft after revalidating all original evidence and its exact notes, complete uploaded asset inventory, and target. No replacement, re-upload, deletion, or rebuild. Draft lookup by numeric ID also applies to newly created drafts. The initial manual unsigned release scope is unchanged. See [Windows signing plan](WINDOWS_CODE_SIGNING.md) for a genuinely trusted publisher signature on future packages.
