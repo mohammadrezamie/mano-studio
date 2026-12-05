@@ -88,7 +88,7 @@ fn preserve_hex_and_resolve_explicit_mixed_bases_without_guessing(){
         assert_eq!(translate_auto(source).unwrap()[0].assembly,want,"{source}");
         assert_eq!(translate_shorthand(source).unwrap()[0].assembly(),want,"{source}");
     }
-    let p=assemble_program("ORG 300\nDECIMAL, DEC 0\nEND").unwrap();
+    let p=assemble_program("ORG 100\nHLT\nORG 300\nDECIMAL, DEC 0\nEND").unwrap();
     assert_eq!(translate_auto_with_symbols("AC ← M[DECIMAL]",&p).unwrap()[0].assembly,"LDA 300");
     assert_eq!(translate_auto_with_symbols("AC ← M[DEC(100)]",&p).unwrap()[0].assembly,"LDA 064");
     for source in [

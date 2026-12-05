@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,DragEvent as ReactDragEvent,KeyboardEvent as ReactKeyboardEvent} from "react";
 import {createRoot} from "react-dom/client";
 import {CircuitBoard,Cpu,Activity,BookOpen,Settings,Play,Undo2,Plus,Menu,ChevronRight,Sun,Moon,RotateCcw,HelpCircle,Check,Trash2,FileText,Search,FolderOpen,Download,MousePointer2,ChevronDown} from "lucide-react";
@@ -35,7 +35,7 @@ const input=(n:Part,i:number)=>({x:n.x,y:n.y+(i+1)*NH/(pins[n.type]+1)});
 const fit=(v:number,max:number)=>Math.max(8,Math.min(max,Math.round(v/5)*5));
 // Moving an existing part uses the same full bounds as project import.
 const moveAxis=(origin:number,delta:number,max:number)=>Math.max(0,Math.min(max,origin+Math.round(delta/5)*5));
-function Workbench(){
+function Workbench({mount}:{mount:HTMLElement}){
  const [lang,setLang]=useState<Lang>(()=>localStorage.getItem("mano.lang")==="fa"?"fa":"en");
  const [theme,setTheme]=useState(()=>localStorage.getItem("mano.theme")==="light"?"light":"dark");
  const [reduce,setReduce]=useState(()=>localStorage.getItem("mano.reduce")==="true");
@@ -56,6 +56,15 @@ function Workbench(){
  useEffect(()=>{if(!splash)return;const timer=window.setTimeout(()=>setSplash(false),1100);return ()=>window.clearTimeout(timer);},[splash]);
  const [filter,setFilter]=useState(""),[settings,setSettings]=useState(false),[about,setAbout]=useState(false),[tour,setTour]=useState<number|null>(()=>localStorage.getItem("mano.tour")==="done"?null:0);
  const editRevision=useRef(0),wireRevision=useRef(0);
+ const workspaceLocked=splash||tour!==null;
+ useLayoutEffect(()=>{
+  // The dialog and startup status are siblings of these regions. Leave
+  // those overlays reachable and block only the workspace behind them.
+  mount.querySelectorAll<HTMLElement>(':scope > [data-workbench="react"] > :is(header, main, footer)').forEach(region=>{
+   region.inert=workspaceLocked;
+   if(workspaceLocked)region.setAttribute("aria-hidden","true");else region.removeAttribute("aria-hidden");
+  });
+ },[mount,workspaceLocked]);
  const seq=useRef(0),canvas=useRef<SVGSVGElement>(null);
  const drag=useRef<{id:string;startX:number;startY:number;ox:number;oy:number;x:number;y:number;old:Circuit;revision:number;dragged:boolean;moved:boolean}|null>(null);
  const t=words[lang]; const exampleTitle=example==="half"?t.half:example==="full"?t.full:example==="blank"?t.blank:example==="custom"?(lang==="fa"?"مدار واردشده":"Imported circuit"):experiments.find(e=>e.id===example)![lang]; const component=doc.nodes.find(n=>n.id===selected);
@@ -164,7 +173,8 @@ function Workbench(){
  {about&&<AboutPanel lang={lang} onClose={()=>setAbout(false)}/>}
  {settings&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")setSettings(false)}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.settings}><h2>{t.settings}</h2><h3>{t.choose}</h3><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><h3>{t.appearance}</h3><div className="choices"><button aria-pressed={theme==="light"} onClick={()=>setTheme("light")}><Sun size={18}/>{t.light}</button><button aria-pressed={theme==="dark"} onClick={()=>setTheme("dark")}><Moon size={18}/>{t.dark}</button></div><label className="check"><input data-testid="reduce-toggle" type="checkbox" checked={reduce} onChange={e=>setReduce(e.target.checked)}/>{t.reduce}</label><label className="check"><input data-testid="motion-toggle" type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/>{lang==="fa"?"انیمیشن‌های نرم رابط":"Interface animations"}</label><button autoFocus className="primary" onClick={()=>setSettings(false)}>{t.finish}</button></section></div>}
  {splash&&<div className="startupSplash" data-testid="startup-splash" role="status" aria-label={lang==="fa"?"آماده‌سازی مانو استودیو":"Preparing Mano Studio"}><div className="startupCard"><div className="startupMark brandLogo"><BrandMark size={88}/></div><h1>{lang==="fa"?"مانو استودیو":"Mano Studio"}</h1><p>{lang==="fa"?"محیط مهندسی و یادگیری معماری کامپیوتر":"Computer architecture engineering & learning"}</p><div className="startupTrack" aria-hidden="true"><div/></div><span className="hint">{lang==="fa"?"آماده‌سازی محیط کار…":"Preparing the workbench…"}</span></div></div>}
- {tour!==null&&!splash&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")finishTour()}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.guide}><div className="logo big brandLogo"><BrandMark size={58}/></div><span className="eyebrow">MANO STUDIO · {tour+1}/4</span><h1>{tourPages[lang][tour][0]}</h1><p>{tourPages[lang][tour][1]}</p>{tour===0&&<><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><p className="credit">{t.credit}</p></>}<div className="tourActions"><button onClick={finishTour}>{t.skip}</button><div className="grow"/><button disabled={tour===0} onClick={()=>setTour(tour-1)}>{t.back}</button><button autoFocus className="primary" onClick={()=>tour===3?finishTour():setTour(tour+1)}>{tour===3?t.finish:t.next}</button></div></section></div>}
+ {tour!==null&&!splash&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")finishTour()}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.guide}><div className="logo big brandLogo"><BrandMark size={58}/></div><span className="eyebrow">MANO STUDIO · {tour+1}/4</span><h1>{tourPages[lang][tour][0]}</h1><p>{tourPages[lang][tour][1]}</p>{tour===0&&<><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><p className="credit">{t.credit}</p></>}<div className="tourActions"><button data-testid="startup-tour-skip" onClick={finishTour}>{t.skip}</button><div className="grow"/><button disabled={tour===0} onClick={()=>setTour(tour-1)}>{t.back}</button><button autoFocus className="primary" onClick={()=>tour===3?finishTour():setTour(tour+1)}>{tour===3?t.finish:t.next}</button></div></section></div>}
  </div>
 }
-createRoot(document.getElementById("root")!).render(<Workbench/>);
+const mount=document.getElementById("root")!;
+createRoot(mount).render(<Workbench mount={mount}/>);
