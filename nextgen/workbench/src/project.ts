@@ -121,20 +121,29 @@ export function readProject(text:string):Circuit{
  // .mano is the native extension. Accept the transitional datmano envelope too.
  let raw:unknown=parsed;
  if(record(parsed)&&(parsed.format==="mano-project"||parsed.format==="datmano")){
-  if(parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload))fail();
+  if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload)||!exactKeys(parsed.payload,["nodes","wires"]))fail();
   raw={format:"mano-circuit",version:1,nodes:parsed.payload.nodes,wires:parsed.payload.wires};
  }
- if(!record(raw)||raw.format!=="mano-circuit"||raw.version!==1||!Array.isArray(raw.nodes)||!Array.isArray(raw.wires))fail();
+ if(!record(raw)||!exactKeys(raw,["format","version","nodes","wires"])||raw.format!=="mano-circuit"||raw.version!==1||!Array.isArray(raw.nodes)||!Array.isArray(raw.wires))fail();
  if(raw.nodes.length>MAX_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
  const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>();
  for(const n of raw.nodes){
   if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,820)||!position(n.y,384))fail();
   const type=n.type as Kind;
-  if(type==="INPUT"&&n.value!==0&&n.value!==1)fail();
+  // Older Gen 2 editors also wrote value:0 on newly placed non-input gates.
+  const fields=["id","type","x","y"];
+  if(type==="INPUT"){
+   if(n.value!==0&&n.value!==1)fail();
+   fields.push("value");
+  }else if(Object.hasOwn(n,"value")){
+   if(n.value!==0)fail();
+   fields.push("value");
+  }
+  if(!exactKeys(n,fields))fail();
   ids.add(n.id);nodes.push({id:n.id,type,x:n.x,y:n.y,...(type==="INPUT"?{value:n.value as number}:{})});
  }
  for(const w of raw.wires){
-  if(!record(w)||!id(w.from)||!id(w.to)||!ids.has(w.from)||!ids.has(w.to)||typeof w.pin!=="number"||!Number.isInteger(w.pin)||w.pin<0||w.pin>1)fail();
+  if(!record(w)||!exactKeys(w,["from","to","pin"])||!id(w.from)||!id(w.to)||!ids.has(w.from)||!ids.has(w.to)||typeof w.pin!=="number"||!Number.isInteger(w.pin)||w.pin<0||w.pin>1)fail();
   wires.push({from:w.from,to:w.to,pin:w.pin});
  }
  return {nodes,wires};
