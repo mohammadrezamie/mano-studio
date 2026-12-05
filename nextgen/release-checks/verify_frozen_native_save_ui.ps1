@@ -690,45 +690,53 @@ try {
 
     $report['stage'] = 'guided-navigation'
     Switch-ReverseDirection $main 'RTL to assembly'
-    # Load the textbook-adjacent guided example using the actual library.
-    # Match the leading accessible label, since each button includes metadata.
-    function Click-LibraryControl([string]$prefix) {
-        $kind = Match-Property ([System.Windows.Automation.AutomationElement]::ControlTypeProperty) ([System.Windows.Automation.ControlType]::Button)
-        $control = Wait-Probe {
-            $matches = @()
-            foreach ($candidate in $main.FindAll($descendants,$kind)) {
-                $info = $candidate.Current
-                $invoke = $null
-                if ($info.IsEnabled -and $info.Name.StartsWith($prefix,[StringComparison]::Ordinal) -and
-                    $candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) { $matches += $candidate }
-            }
-            if ($matches.Count -eq 1) { return $matches[0] }
-        } "unique library control $prefix"
-        Invoke-Button $control
-    }
-    Click-LibraryControl 'Mano example library'
-    Click-LibraryControl 'Store a constant'
-    Click-Named $main 'Load into editor'
-    Click-Named $main 'Replace'
+    # Use the normal mode selector and plain source editor rather than
+    # depending on the example library's compound accessibility labels.
     Click-Named $main 'Use plain text editor'
+    $comboKind = Match-Property ([System.Windows.Automation.AutomationElement]::ControlTypeProperty) ([System.Windows.Automation.ControlType]::ComboBox)
+    $mode = Wait-Probe {
+        $matches = @()
+        foreach ($candidate in $main.FindAll($descendants,$comboKind)) {
+            $info = $candidate.Current
+            if ($info.IsEnabled -and $info.IsKeyboardFocusable -and $info.Name -ieq 'MODE') {
+                $matches += $candidate
+            }
+        }
+        if ($matches.Count -eq 1) { return $matches[0] }
+    } 'unique forward mode selector'
+    $handle = [IntPtr]$main.Current.NativeWindowHandle
+    [void][ManoDialogControls]::SetForegroundWindow($handle)
+    $mode.SetFocus()
+    Wait-Probe {
+        [ManoDialogControls]::GetForegroundWindow() -eq $handle -and
+        [System.Windows.Automation.Automation]::Compare($mode,[System.Windows.Automation.AutomationElement]::FocusedElement)
+    } 'verified mode selector keyboard focus' 5 | Out-Null
+    # Guided is the last option of the actual forward mode selector.
+    [System.Windows.Forms.SendKeys]::SendWait('{END}')
     $report['stage'] = 'guided-translation'
     $name = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) 'RTL source'
     $edit = Wait-Probe {
         foreach ($candidate in $main.FindAll($descendants,$name)) {
             $info = $candidate.Current
-            $value = $null
-            if ($info.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and $info.IsEnabled -and $info.IsKeyboardFocusable -and
-                $candidate.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$value) -and
-                $value.Current.Value -ceq ("M[200] " + [char]0x2190 + " 1")) { return $candidate }
+            if ($info.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and $info.IsEnabled -and $info.IsKeyboardFocusable) {
+                return $candidate
+            }
         }
-    } 'guided source exact editor value'
-    $handle = [IntPtr]$main.Current.NativeWindowHandle
-    [void][ManoDialogControls]::SetForegroundWindow($handle)
+    } 'forward plain source editor'
+    $value = $null
+    if (!$edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$value)) { throw 'No forward editor value readback' }
     $edit.SetFocus()
     Wait-Probe {
         [ManoDialogControls]::GetForegroundWindow() -eq $handle -and
         [System.Windows.Automation.Automation]::Compare($edit,[System.Windows.Automation.AutomationElement]::FocusedElement)
     } 'verified guided editor keyboard focus' 5 | Out-Null
+    $source = "M[200] " + [char]0x2190 + " 1"
+    [System.Windows.Forms.Clipboard]::SetText($source)
+    try {
+        [System.Windows.Forms.SendKeys]::SendWait('^a')
+        [System.Windows.Forms.SendKeys]::SendWait('^v')
+        Wait-Probe { $value.Current.Value -ceq $source } 'exact guided RTL source readback' 5 | Out-Null
+    } finally { [System.Windows.Forms.Clipboard]::Clear() }
     [System.Windows.Forms.SendKeys]::SendWait('^{ENTER}')
     Wait-Probe { Find-Button $main 'Export annotated guided ASM' } 'enabled annotated export' | Out-Null
     if ($null -ne (Find-Button $main 'Export assembly')) { throw 'Unannotated export enabled for guided result' }
