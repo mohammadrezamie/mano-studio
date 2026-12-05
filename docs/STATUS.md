@@ -1,3 +1,10 @@
+## Qt project migration guidance, 5 December 2026
+
+- The Gen 2 circuit file picker distinguishes incompatible Qt projects from malformed files. It directs valid legacy RTL and Assembly files to their own workspaces and unsupported Qt circuit or simulation projects to the Qt edition. Rejection never changes the open circuit or rewrites the selected file. Compatible Qt circuits still open normally.
+- The bilingual browser regression uses an actual Qt-exported enabled-low decoder and full adder, valid legacy source files, unsupported simulation data, and malformed envelopes. No additional import format or release approval.
+
+---
+
 ## Shared assembly BOM validation follow-up
 
 - Exact-head Ubuntu Rust run 47490012505 exposed a second normalization path: the symbolic assembler forwarded each instruction as an independent numeric listing, accepting an embedded BOM. The failing regression was retained. Both public assemblers now validate the entire source before per-line delegation, with `ASM_BOM` and an accurate line number for BOM characters in code after the one permitted initial marker. Unicode comments remain supported. Direct numeric/symbolic tests cover malformed code, labels and valid comments.
