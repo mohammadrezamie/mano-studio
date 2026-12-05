@@ -13,7 +13,7 @@ fn scratch_operand(tail:&str,line:usize,offset:usize)->Result<(&str,Option<u16>)
  let suffix_offset=offset+tail[..at+5].chars().count();
  let tokens=super::super::canonicalize(super::super::lex(suffix,line,false).map_err(|mut d|{d.column+=suffix_offset;d})?);
  if tokens.len()!=4||tokens[0].text!="M"||tokens[1].text!="["||tokens[3].text!="]"{
-  return Err(diag(line,suffix_offset+1,"RTL_SCRATCH","Use explicit USING M[hex-address]"));
+  return Err(diag(line,suffix_offset+1,"RTL_SCRATCH","Use explicit USING M[address]"));
  }
  let mut token=tokens[2].clone();token.column+=suffix_offset;
  let address=super::super::address(&token,line,None)?;
@@ -122,7 +122,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   let delta=if op=='+'{value}else{0u16.wrapping_sub(value)};
   let backward=0u16.wrapping_sub(delta);
   let cost=usize::from(delta.min(backward));
-  if cost>256{return Err(diag(line,value_offset+1,"RTL_RUNTIME_LIMIT","Offset requires more than 256 increments; reserve a data word using USING M[hex-address]"));}
+  if cost>256{return Err(diag(line,value_offset+1,"RTL_RUNTIME_LIMIT","Offset requires more than 256 increments; reserve a data word using USING M[address]"));}
   if delta==0{seq.extend(["CMA".into(),"CMA".into()]);}
   else if delta<=backward{seq.extend(std::iter::repeat("INC".to_owned()).take(cost));}
   else{seq.push("CMA".into());seq.extend(std::iter::repeat("INC".to_owned()).take(cost));seq.push("CMA".into());}
@@ -131,7 +131,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   if value==0{seq.push("CLA".into());"MANO_SEQUENCE_WRAP16"}
   else if value==1{seq.extend(["CMA".into(),"CMA".into()]);"MANO_SEQUENCE_WRAP16"}
   else{
-   if !value.is_power_of_two(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Runtime multiplication without scratch requires a power of two; reserve a data word using USING M[hex-address]"));}
+   if !value.is_power_of_two(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Runtime multiplication without scratch requires a power of two; reserve a data word using USING M[address]"));}
    for _ in 0..value.trailing_zeros(){seq.push("CLE".into());seq.push("CIL".into());}
    "MANO_SEQUENCE_SHIFT_E"
   }
