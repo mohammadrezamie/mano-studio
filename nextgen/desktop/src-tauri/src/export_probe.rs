@@ -10,7 +10,7 @@ use crate::export::write_atomically;
 
 const ASM: &str = "LDA 100\nADD 101\nSTA 102\nHLT\n";
 const GUIDED: &str = "# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_STORE_CLOBBERS_AC\n# This is not one named Mano instruction. The sequence reproduces the stated data result using standard instructions; timing, PC, SC and interrupt behavior are not equivalent.\n# The destination must be writable data memory. AC is overwritten.\nCLA\nINC\nSTA 200\n";
-const RTL: &str = "# LDA 300 | program address 100\nAC ← M[300]\n\n# ADD 301 | program address 101\nAC ← AC + M[301]\n\n# STA 302 | program address 102\nM[302] ← AC\n\n# HLT | program address 103\nS ← 0\n";
+const RTL: &str = "# LDA 300 | program address 100\nAC ← M[300]\n\n# ADD 301 | program address 101\nAC ← AC + M[301]\n\n# STA 302 | program address 102\nM[302] ← AC\n\n# HLT | program address 103\nS ← 0\n\n# Incomplete program listing: 3 data words and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.\n";
 const MANO: &str = "{\n  \"format\": \"mano-project\",\n  \"version\": 1,\n  \"kind\": \"circuit\",\n  \"payload\": {\n    \"nodes\": [\n      {\n        \"id\": \"A\",\n        \"type\": \"INPUT\",\n        \"x\": 70,\n        \"y\": 110,\n        \"value\": 0\n      },\n      {\n        \"id\": \"B\",\n        \"type\": \"INPUT\",\n        \"x\": 70,\n        \"y\": 250,\n        \"value\": 0\n      },\n      {\n        \"id\": \"X\",\n        \"type\": \"XOR\",\n        \"x\": 300,\n        \"y\": 100\n      },\n      {\n        \"id\": \"G\",\n        \"type\": \"AND\",\n        \"x\": 300,\n        \"y\": 260\n      },\n      {\n        \"id\": \"SUM\",\n        \"type\": \"PROBE\",\n        \"x\": 550,\n        \"y\": 100\n      },\n      {\n        \"id\": \"CARRY\",\n        \"type\": \"PROBE\",\n        \"x\": 550,\n        \"y\": 260\n      }\n    ],\n    \"wires\": [\n      {\n        \"from\": \"A\",\n        \"to\": \"X\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"B\",\n        \"to\": \"X\",\n        \"pin\": 1\n      },\n      {\n        \"from\": \"A\",\n        \"to\": \"G\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"B\",\n        \"to\": \"G\",\n        \"pin\": 1\n      },\n      {\n        \"from\": \"X\",\n        \"to\": \"SUM\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"G\",\n        \"to\": \"CARRY\",\n        \"pin\": 0\n      }\n    ]\n  }\n}\n";
 
 struct Inner {
@@ -152,5 +152,20 @@ impl Probe {
             rtl_first: self.0.rtl_first,
             guided: state.guided,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RTL;
+    use mano_core::rtl::{assembly_to_rtl, translate_auto, ReverseMode};
+
+    #[test]
+    fn reverse_export_fixture_preserves_incomplete_program_warning() {
+        let source = "ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
+        let result = assembly_to_rtl(source, ReverseMode::Compact).unwrap();
+        assert_eq!(format!("{}\n", result.rtl).as_bytes(), RTL.as_bytes());
+        assert_eq!(result.data_words, 3);
+        assert_eq!(translate_auto(RTL).unwrap().iter().map(|line| line.assembly.as_str()).collect::<Vec<_>>(), ["LDA 300", "ADD 301", "STA 302", "HLT"]);
     }
 }
