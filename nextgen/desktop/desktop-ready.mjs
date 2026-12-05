@@ -27,6 +27,11 @@ async function ready(){
     }
    }
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native export control did not become enabled");};
+   const initialExport=await invoke("export_count");
+   if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
+   const waitExport=async expected=>{let lastStatus;for(let i=0;i<100;i++){try{lastStatus=await invoke("export_count");}catch(error){stage=expected===1?38:39;throw Error("Native export status IPC failed: "+String(error?.stack||error));}if(lastStatus.failure){stage=lastStatus.failure;throw Error("Native export probe rejected output");}if(lastStatus.count===expected)return;if(lastStatus.count>expected){stage=29;throw Error(`Native export count exceeded expected ${expected}: ${lastStatus.count}`);}await new Promise(r=>setTimeout(r,50));}stage=29;const nativeFlag=document.querySelector('[data-testid="reverse-export"]')?.getAttribute("data-native")??document.querySelector('[data-testid="rtl-export"]')?.getAttribute("data-native")??"missing";const reverseStatus=document.querySelector('[data-testid="reverse-status"]')?.textContent??"missing";const reverseDisabled=document.querySelector('[data-testid="reverse-export"]')?.disabled??"missing";throw Error(`Native export did not reach disk verification (expected=${expected}; observed=${lastStatus?.count??"unavailable"}; failure=${lastStatus?.failure??"unavailable"}; native=${nativeFlag}; reverseDisabled=${reverseDisabled}; reverseStatus=${reverseStatus})`);};
+   const waitGuided=async()=>{for(let i=0;i<100;i++){const status=await invoke("export_count");if(status.failure){stage=status.failure;throw Error("Native guided export probe failed: "+status.failure);}if(status.guided)return;await new Promise(r=>setTimeout(r,50));}stage=40;throw Error("Native guided export did not reach exact disk verification");};
    stage=11;
    document.querySelector('[data-testid="truth-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="truth-generate"]'));
@@ -47,6 +52,18 @@ async function ready(){
    // Convert while Monaco is mounted, before switching to the fallback.
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100\nADD 101\nSTA 102\nHLT");
+   if(!initialExport.rtl_first){
+    // React may commit the output value before the enabled state of the
+    // export control. Wait for the complete UI contract, not output alone.
+    stage=31;
+    await clickWhenEnabled('[data-testid="rtl-export"]',32);
+    stage=34;
+    await waitExport(1);
+    stage=35;
+    await clickWhenEnabled('[data-testid="rtl-export"]',36);
+    stage=37;
+    await waitExport(2);
+   }
    // Exercise the actual installed file-input handler and Monaco model sync.
    // In-memory File fixture: this is not a native file-picker or disk export test.
    const picker=document.querySelector('[data-testid="rtl-panel"] input[type="file"]');
@@ -146,9 +163,12 @@ async function ready(){
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nINC\nSTA 200"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_STORE_CLOBBERS_AC"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled guided store export permitted");
-   // Intercept only the smoke fixture download, inspect the real Blob and name.
-   const oldCreate=URL.createObjectURL,oldClick=HTMLAnchorElement.prototype.click;let exportedBlob,exportedName;
-   try{URL.createObjectURL=blob=>{exportedBlob=blob;return oldCreate.call(URL,blob);};HTMLAnchorElement.prototype.click=function(){exportedName=this.download;};document.querySelector('[data-testid="rtl-export-guided"]').click();if(!exportedBlob||!exportedName.endsWith(".guided.asm"))throw Error("Guided ASM export missing");const contents=await exportedBlob.text();if(!contents.includes("# MANO_SEQUENCE_STORE_CLOBBERS_AC")||!contents.endsWith("CLA\nINC\nSTA 200\n"))throw Error("Guided ASM annotation/content mismatch");}finally{URL.createObjectURL=oldCreate;HTMLAnchorElement.prototype.click=oldClick;}
+   // Installed desktop guided exports use native IPC and the atomic disk writer,
+   // not the browser Blob fallback used by the browser-preview test.
+   stage=40;
+   document.querySelector('[data-testid="rtl-export-guided"]').click();
+   await waitGuided();
+   await wait(()=>document.querySelector('[data-testid="rtl-status"]')?.textContent.includes("program.guided.asm"));
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    await wait(()=>document.querySelectorAll("[data-example]").length===20);
    for(const button of document.querySelectorAll("[data-example]")){
@@ -274,8 +294,40 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   stage=20;
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
+   await wait(()=>!!document.querySelector('[data-testid="reverse-export"]')&&!document.querySelector('[data-testid="reverse-export"]').disabled);
+   document.querySelector('[data-testid="reverse-export"]').click();
+   await waitExport(initialExport.rtl_first?1:3);
+   await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
+   if(!((document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("Saved:")||(document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("ذخیره شد:")))throw Error("Reverse RTL export did not report a successful save");
+   document.querySelector('[data-testid="reverse-export"]').click();
+   await waitExport(initialExport.rtl_first?2:4);
+   await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
+   if(!((document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("Saved:")||(document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("ذخیره شد:")))throw Error("Second reverse RTL export did not report a successful save");
+   stage=30;
+   document.querySelector('[data-testid="nav-lab"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="project-export"]')&&!document.querySelector('[data-testid="project-export"]').disabled);
+   // Earlier simulator checks deliberately switched the circuit to a decoder.
+   // Restore the literal half-adder fixture before exercising .mano export.
+   const halfAdderTab=document.querySelector('.tabs .tab');
+   if(!(halfAdderTab instanceof HTMLButtonElement))throw Error("Half-adder fixture tab unavailable");
+   halfAdderTab.click();
+   await wait(()=>document.querySelectorAll("[data-node]").length===6
+    &&document.querySelector('[data-node="SUM"]')
+    &&document.querySelector('[data-node="CARRY"]')
+    &&!document.querySelector('[data-node="Y3"]')
+    &&document.querySelector('[data-probe="SUM"]')?.textContent==="0"
+    &&document.querySelector('[data-probe="CARRY"]')?.textContent==="0"
+    &&document.querySelectorAll(".wire").length===6);
+   document.querySelector('[data-testid="project-export"]').click();
+   await waitExport(initialExport.rtl_first?3:5);
+   await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
+   document.querySelector('[data-testid="project-export"]').click();
+   await waitExport(initialExport.rtl_first?4:6);
    await invoke("frontend_ready");
- }catch(e){console.error("Native readiness probe failed",e);try{await invoke("frontend_failed",{stage});}catch{}}
+ }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
 const observer=new MutationObserver(()=>{void ready()});
 // Never navigate or mutate the ordinary installed user session.
