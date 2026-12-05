@@ -1,0 +1,38 @@
+name: Publish approved Gen 2 v1.0.0
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/publish-gen2-v1.yml', 'scripts/publish_gen2_v1.py']
+  push:
+    branches: [main]
+    paths: ['release-approvals/gen2-v1.json']
+permissions: {}
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/publish_gen2_v1.py --self-test
+  publish:
+    needs: contract
+    if: github.event_name == 'push' && github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: gen2-v1-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate approval, stage fresh release and verify exact assets before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish_gen2_v1.py
