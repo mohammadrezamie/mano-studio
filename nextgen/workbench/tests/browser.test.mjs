@@ -1796,3 +1796,65 @@ test("Circuit drafts recover the current circuit and Reset baseline within one s
   }
  }finally{await browser?.close();server.kill();}
 });
+
+for(const workspace of ["rtl","assembly","circuit"]){
+ test("A pending export does not mark a newer "+workspace+" draft as saved",async()=>{
+  const url="http://127.0.0.1:4197";
+  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4197","--strictPort"],{stdio:"ignore"});
+  let browser;
+  try{
+   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+   browser=await chromium.launch();
+   const page=await browser.newPage();
+   await page.addInitScript(()=>{
+    localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+    window.__saveSnapshotCount=0;
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+     if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+     if(command==="save_export_file"){
+      window.__saveSnapshotCount++;
+      return new Promise((resolve,reject)=>{
+       window.__finishSnapshot=success=>{
+        window.__finishSnapshot=null;
+        if(success)resolve(args.fileName);else reject(new Error("Earlier snapshot failed"));
+       };
+      });
+     }
+     return {};
+    }}};
+   });
+   await page.goto(url);
+   const get=id=>page.getByTestId(id);
+   const waitForSave=count=>page.waitForFunction(count=>window.__saveSnapshotCount===count&&typeof window.__finishSnapshot==="function",count);
+   const finish=success=>page.evaluate(success=>window.__finishSnapshot(success),success);
+   let save,status,change;
+   if(workspace==="circuit"){
+    await get("nav-lab").click();
+    save=get("project-export");status=get("project-export-status");
+    change=()=>page.getByRole("button",{name:"Add component PROBE"}).click();
+   }else{
+    await get("nav-rtl").click();
+    if(workspace==="rtl")await get("rtl-editor-toggle").click();
+    else await get("direction-reverse").click();
+    const [convert,output,source,exportId,statusId]=workspace==="rtl"
+     ?["rtl-convert","rtl-output","rtl-source","rtl-export","rtl-status"]
+     :["reverse-convert","reverse-output","reverse-source","reverse-export","reverse-status"];
+    save=get(exportId);status=get(statusId);
+    await get(convert).click();
+    await page.waitForFunction(id=>!!document.querySelector('[data-testid="'+id+'"]')?.value,output);
+    change=async()=>{
+     await get(source).fill(workspace==="rtl"?"AC ← 0":"CLA");
+     await get(convert).click();
+     await page.waitForFunction(id=>!!document.querySelector('[data-testid="'+id+'"]')?.value,output);
+    };
+   }
+   await save.click();await waitForSave(1);await change();
+   await finish(workspace!=="assembly");
+   await page.waitForFunction(node=>!node.disabled,await save.elementHandle());
+   assert.doesNotMatch((await status.allTextContents()).join(" "),/Saved:|Saving|Earlier snapshot failed/);
+   await save.click();await waitForSave(2);await finish(true);
+   await status.filter({hasText:"Saved:"}).waitFor();
+  }finally{await browser?.close();server.kill();}
+ });
+}

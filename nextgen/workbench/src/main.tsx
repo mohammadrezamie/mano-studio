@@ -128,7 +128,7 @@ function Workbench({mount}:{mount:HTMLElement}){
   const x=moveAxis(d.ox,dx,W-NW),y=moveAxis(d.oy,dy,H-NH);
   if(x===d.x&&y===d.y)return;
   d.x=x;d.y=y;
-  if(!d.moved){projectRequest.current++;setProjectState(null);remember(d.old);d.moved=true;setReplacement(null);}
+  if(!d.moved){projectRequest.current++;setProjectState(null);setProjectExportStatus("");remember(d.old);d.moved=true;setReplacement(null);}
   d.revision=++editRevision.current;wireRevision.current++;
   setDoc(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===d.id?{...n,x,y}:n)}));
  }
@@ -161,19 +161,20 @@ function Workbench({mount}:{mount:HTMLElement}){
  }
  async function exportProject(){
   if(projectExporting)return;
+  const savedRevision=editRevision.current;
   setProjectExporting(true);setProjectExportStatus(lang==="fa"?"در حال ذخیره…":"Saving project…");
   try{
    const content=writeProject(doc);
    if(native){
     const saved=await saveExportFile(content,"circuit.mano","mano");
-    setProjectExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));
+    if(editRevision.current===savedRevision)setProjectExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));
    }else{
     const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));
     const a=document.createElement("a");a.href=url;a.download="circuit.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     setProjectExportStatus(lang==="fa"?"دانلود پروژه آغاز شد":"Browser project download started");
    }
   }catch(e){
-   setProjectExportStatus((lang==="fa"?"خطای ذخیره پروژه: ":"Project save failed: ")+(e instanceof Error?e.message:String(e)));
+   if(editRevision.current===savedRevision)setProjectExportStatus((lang==="fa"?"خطای ذخیره پروژه: ":"Project save failed: ")+(e instanceof Error?e.message:String(e)));
   }finally{setProjectExporting(false);}
  }
  function finishTour(){localStorage.setItem("mano.tour","done");setTour(null);}
