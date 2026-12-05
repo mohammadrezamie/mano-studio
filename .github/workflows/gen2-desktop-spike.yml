@@ -40,8 +40,14 @@ jobs:
           cargo --version | Out-File evidence/toolchain.txt -Append
           node --version | Out-File evidence/toolchain.txt -Append
           python --version | Out-File evidence/toolchain.txt -Append
-          cargo test --locked --manifest-path ../core/Cargo.toml
+          # Run the same full suite with optimization, retaining debug assertions and overflow checks.
+          # The separate cross-platform Rust core workflow still tests the default profile.
+          $coreTestClock = [Diagnostics.Stopwatch]::StartNew()
+          cargo test --config 'profile.test.opt-level=3' --config 'profile.test.debug-assertions=true' --config 'profile.test.overflow-checks=true' --locked --manifest-path ../core/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Rust core tests failed' }
+          $coreTestClock.Stop()
+          ("Full Rust core tests with optimization and checks: {0} ms" -f $coreTestClock.ElapsedMilliseconds) |
+            Tee-Object -FilePath evidence/core-tests-timing.txt
 
           Copy-Item ../workbench/package-lock.json evidence/package-lock.json
           python -m unittest discover -s ../audit -p 'test_*.py'
