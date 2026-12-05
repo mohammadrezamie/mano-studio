@@ -1,0 +1,105 @@
+{
+  "tag": "v1.0.0",
+  "channel": "stable",
+  "head_sha": "cf1e21e068610d1d8c5369d2be50d31cd57c9ed6",
+  "checkout_sha": "a9261f65102a17196694a62fc74c79c77cc6f7b0",
+  "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+  "artifact_id": 15952857726,
+  "artifact_sha256": "287aef51630ff899b12ecbbfe99b7dadaef35ce444010a54de0b24bc8e61a94e",
+  "offline_manual_waived": true,
+  "automatic_install_approved": false,
+  "assets": {
+    "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+    "ManoStudio-Setup-v1.0.0-x64.exe.sha256": "d803a79d53ad6a12ed181d192f63e55cbf32464327d15eb8b9e725379852f431",
+    "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc",
+    "ManoStudio-v1.0.0-Windows-x64.zip.sha256": "78a9d0c933bcde1b2173cbba30964cc428ac4730e16c1098fdb6e39a0cc154f0",
+    "option-ext-0.2.0.crate": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+    "qualification.json": "f1b983410eff62af65f8f6a533043a1f41d69d0560e2333d29dd0ce0e2a2965b"
+  },
+  "runs": {
+    "Gen 2 Windows v1.0.0 release candidate": 47566159906,
+    "Gen 2 React workbench": 47566159786,
+    "Gen 2 RTL cross-engine parity": 47566159722,
+    "Gen 2 Rust core": 47566159768,
+    "Tests": 47566159798
+  },
+  "gates": {
+    "security": {
+      "approved": true,
+      "reviewer": "ChatGPT engineering review under owner standing release authorization",
+      "evidence": "https://github.com/mohammadrezamie/mano-studio/pull/347",
+      "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+      "distribution_sha256": {
+        "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+        "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      "scope": "Known editor remediation retained; audited version-only/runtime-packaging delta, local IPC-only CSP, no network plugin or automated installation. No claim of comprehensive security certification or current independent vulnerability scan."
+    },
+    "redistribution": {
+      "approved": true,
+      "reviewer": "ChatGPT engineering review under owner standing release authorization",
+      "evidence": "https://github.com/mohammadrezamie/mano-studio/actions/runs/47566159906",
+      "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+      "distribution_sha256": {
+        "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+        "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      "scope": "Reviewed exact 263 notice resources and matching installed/Portable payload; 132 Rust packages, 236 license files, 14 npm packages, 15 npm license files; official Microsoft SDK notice hashes; Microsoft documentation explicitly supports bundling standalone Evergreen. Permissive dual-license alternatives where offered; option-ext MPL source supplied. Technical license compliance review, not legal counsel."
+    },
+    "corresponding_source": {
+      "approved": true,
+      "reviewer": "ChatGPT engineering review under owner standing release authorization",
+      "evidence": "https://github.com/mohammadrezamie/mano-studio/actions/runs/47566159906",
+      "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+      "distribution_sha256": {
+        "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+        "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      "scope": "Exact unmodified option-ext 0.2.0 crate equals Cargo.lock digest; archive includes license and source, accompanies installed and Portable distributions and separate asset."
+    },
+    "native_acceptance": {
+      "approved": true,
+      "reviewer": "ChatGPT engineering review under owner standing release authorization",
+      "evidence": "https://github.com/mohammadrezamie/mano-studio/actions/runs/47566159906",
+      "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+      "distribution_sha256": {
+        "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+        "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      "scope": "Exact hosted Windows Setup install, WebView launch, both repeated native export smoke orders, Portable execution and uninstall passed. Owner waived separate physical disconnected acceptance; missing-runtime bootstrap not performed."
+    },
+    "regression": {
+      "approved": true,
+      "reviewer": "ChatGPT engineering review under owner standing release authorization",
+      "evidence": "https://github.com/mohammadrezamie/mano-studio/actions/runs/47566159722",
+      "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+      "distribution_sha256": {
+        "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+        "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      "scope": "All five exact candidate workflows succeeded; independent RTL corpus 73,953/73,953, 16,396 gains, zero regressions or unsafe results in corpus."
+    },
+    "data_preservation": {
+      "approved": true,
+      "reviewer": "ChatGPT engineering review under owner standing release authorization",
+      "evidence": "https://github.com/mohammadrezamie/mano-studio/pull/373",
+      "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+      "distribution_sha256": {
+        "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+        "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      "scope": "Distinct Gen 2 application identity and installation/start menu name; manual side-by-side installation, no Gen 1 migration claim or automatic replacement. Prior same-version recovery evidence is not a Gen 1 migration test; retain original files."
+    },
+    "authenticity": {
+      "approved": true,
+      "reviewer": "ChatGPT engineering review under owner standing release authorization",
+      "evidence": "https://github.com/mohammadrezamie/mano-studio/actions/runs/47566159906",
+      "source_tree": "1c5dea3bc55d0667bbe1ca4f64bee904e715cae7",
+      "distribution_sha256": {
+        "ManoStudio-Setup-v1.0.0-x64.exe": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+        "ManoStudio-v1.0.0-Windows-x64.zip": "bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      "scope": "Exact outer digest, all six asset hashes, all 265 manifest entries, installed/Portable executable hash equality; both app and Setup NotSigned. Manual unsigned distribution only; checksums are not signatures."
+    }
+  }
+}
