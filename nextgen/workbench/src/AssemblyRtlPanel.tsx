@@ -1,6 +1,6 @@
 import {useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
-import {native} from "./model";
+import {native,saveExportFile} from "./model";
 import {readSourceFile} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
@@ -9,9 +9,10 @@ const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\n
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
  const fa=lang==="fa";
  const {mode,setMode,source,setSource}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed"]);
+ const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const [result,setResult]=useState<ReverseTranslation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
- function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);}
+ function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
  function loadExample(){if(reading||busy)return;const value={name:"",text:sample};if(source.trim()&&source!==sample)setPending(value);else accept(value);}
@@ -37,10 +38,19 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   catch(e){if(id===revision.current)setError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
- function save(){
-  if(!result||busy||reading||pending)return;
-  const url=URL.createObjectURL(new Blob([result.rtl+"\n"],{type:"text/plain;charset=utf-8"}));
-  const a=document.createElement("a");a.href=url;a.download=(name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\-\u0600-\u06ff]/g,"_")||"program")+".rtl";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ async function save(){
+  if(!result||busy||reading||pending||exporting)return;
+  const exportName=(name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+".rtl";
+  const content=result.rtl+"\n";
+  if(native){
+   setExporting(true);setExportStatus(fa?"در حال ذخیره…":"Saving…");
+   try{const saved=await saveExportFile(content,exportName,"rtl");setExportStatus(saved?(fa?"ذخیره شد: ":"Saved: ")+saved:(fa?"ذخیره لغو شد":"Save cancelled"));}
+   catch(e){setExportStatus((fa?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
+   finally{setExporting(false);}
+   return;
+  }
+  const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=exportName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function focusError(){
   if(!error||error.origin==="file"||!editor.current)return;
@@ -56,7 +66,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  {!native&&<p className="hint">{fa?"تبدیل واقعی در نسخه دسکتاپ انجام می‌شود.":"Actual translation is available in the desktop app."}</p>}
  {pending&&<div className="rtlReplacePrompt"><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
  <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
- <div className="rtlActions"><span role="status">{reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready"}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||busy||reading||!!pending} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" disabled={!result||busy||reading||!!pending} onClick={save}><Download size={16}/>{fa?"خروجی فایل RTL":"Export RTL file"}</button></div>
+ <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||busy||reading||!!pending} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={()=>void save()}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
  {error&&(error.origin==="file"?<p data-testid="reverse-error" className="rtlError" role="alert">{error.code} · {localizeDiagnostic(error,lang).message}</p>:<button data-testid="reverse-error" className="rtlError" onClick={focusError}>{fa?"خط":"Line"} {error.line} · {error.code} · {localizeDiagnostic(error,lang).message}</button>)}
  {result?.symbolic&&<p className="hint" data-testid="reverse-symbols-note">{fa?"برچسب‌های آدرس در صورت وجود به آدرس عددی تبدیل می‌شوند.":"Named operands, when present, are resolved to numeric addresses."}</p>}
  {result&&(result.data_words>0||result.layout_omitted)&&<p className="hint" data-testid="reverse-data-note">
