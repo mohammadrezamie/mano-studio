@@ -21,8 +21,8 @@ Expand-Archive -LiteralPath $portable -DestinationPath $unpacked
 $manifest = Get-Content -LiteralPath (Join-Path $unpacked 'preview-manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.schema -ne 1 -or $manifest.channel -cne 'preview' -or
     $manifest.platform -cne 'windows-x64' -or $manifest.public_release_approved -ne $false -or
-    $manifest.source_commit -cne 'b5e75818169422577acade80926bca68f63accb5' -or
-    $manifest.source_tree -cne '3d602b982ecfb1257f2a7df1c75ccf0dc0e0d5aa') {
+    $manifest.source_commit -cne 'c818e53c6f8bc79a69fa5b87b9178f4a9cf08abd' -or
+    $manifest.source_tree -cne '7df9d2aa513fb79503ad5d3cf92b53e01490dfb7') {
     throw 'Portable source identity mismatch'
 }
 $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
@@ -461,8 +461,8 @@ $expected = [Convert]::ToBase64String($encoding.GetBytes("LDA 100`nADD 101`nSTA 
 $sentinel = $encoding.GetBytes("ORIGINAL TEST BYTES`n")
 $report = [ordered]@{
     schema = 1
-    outer_artifact_id = 15923992374
-    outer_artifact_sha256 = '9cae34af2aaa71be0f9865282e7c912b25271935bfefb339a348bad9f074e750'
+    outer_artifact_id = 15924538746
+    outer_artifact_sha256 = 'b82822bcf900986fac77a908d40d3b4eb2e061fe699829cd7a5c9b05b56c2dea'
     source_commit = $manifest.source_commit
     source_tree = $manifest.source_tree
     portable_sha256 = $portableHash

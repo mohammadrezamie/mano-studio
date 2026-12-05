@@ -23,9 +23,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'mano-pinned-portable.zip'
-          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 120 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/15923992374/zip"
+          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 120 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/15924538746/zip"
           if ($LASTEXITCODE -ne 0) { throw 'Pinned GitHub artifact download failed' }
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9cae34af2aaa71be0f9865282e7c912b25271935bfefb339a348bad9f074e750') { throw 'Wrong outer artifact bytes' }
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b82822bcf900986fac77a908d40d3b4eb2e061fe699829cd7a5c9b05b56c2dea') { throw 'Wrong outer artifact bytes' }
           Expand-Archive -LiteralPath $archive -DestinationPath pin
       - name: Exercise the real Windows Save As modal from normal app execution
         shell: powershell

@@ -10,7 +10,7 @@ type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {re
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 type CpuFault={line:number|null;code:string;message:string};
 const assemblyLineFaults=new Set([
- "ASM_ADDRESS","ASM_AFTER_END","ASM_DATA","ASM_DIRECTIVE","ASM_DUPLICATE_LABEL","ASM_LABEL",
+ "ASM_ADDRESS","ASM_AFTER_END","ASM_BOM","ASM_DATA","ASM_DIRECTIVE","ASM_DUPLICATE_LABEL","ASM_LABEL",
  "ASM_OPCODE","ASM_OPERAND","ASM_OVERLAP","ASM_RANGE","ASM_UNDEFINED_LABEL","ASM_UNRESOLVED"
 ]);
 const cpuMessagesFa:Readonly<Record<string,string>>={
