@@ -1304,3 +1304,69 @@ test("A circuit import finishing in the background does not interrupt a newer wo
   assert.equal(await page.locator('[data-probe="WAIT_OUTPUT"]').count(),0);
  }finally{await browser?.close();server.kill();}
 });
+
+
+test("Native Save As UI preserves Persian filenames and exact payloads in both translation directions",async()=>{
+ const url="http://127.0.0.1:4193";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4193","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   window.__manoSaveCalls=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+    if(command==="save_export_file"){
+     window.__manoSaveCalls.push({command,args});
+     return "saved-path";
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+
+  const halfSpaceName="تمرین‌نهایی نهایی.rtl";
+  await page.getByTestId("rtl-file-input").setInputFiles({name:halfSpaceName,mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  await page.getByTestId("rtl-convert").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+  await page.getByTestId("rtl-export").click();
+  await page.waitForFunction(()=>window.__manoSaveCalls?.length===1);
+  const forward=await page.evaluate(()=>window.__manoSaveCalls[0].args);
+  assert.equal(forward.fileName,"تمرین‌نهایی نهایی.asm");
+  assert.equal(forward.format,"asm");
+  assert.equal(forward.content,"CLA\n");
+
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-file").setInputFiles({name:"تمرین‌نهایی نهایی.asm",mimeType:"text/plain",buffer:Buffer.from("CLA")});
+  await page.getByTestId("reverse-file-confirm").click();
+  await page.getByTestId("reverse-convert").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="AC ← 0");
+  await page.getByTestId("reverse-export").click();
+  await page.waitForFunction(()=>window.__manoSaveCalls?.length===2);
+  const reverse=await page.evaluate(()=>window.__manoSaveCalls[1].args);
+  assert.equal(reverse.fileName,"تمرین‌نهایی نهایی.rtl");
+  assert.equal(reverse.format,"rtl");
+  assert.equal(reverse.content,"AC ← 0\n");
+
+  await page.getByTestId("nav-lab").click();
+  await page.getByTestId("project-export").click();
+  await page.waitForFunction(()=>window.__manoSaveCalls?.length===3);
+  const project=await page.evaluate(()=>window.__manoSaveCalls[2].args);
+  assert.equal(project.fileName,"circuit.mano");
+  assert.equal(project.format,"mano");
+  assert.ok(project.content.endsWith("\n"));
+  const envelope=JSON.parse(project.content);
+  assert.equal(envelope.format,"mano-project");
+  assert.equal(envelope.version,1);
+  assert.equal(envelope.kind,"circuit");
+  assert.equal(envelope.payload.nodes.length,6);
+  assert.equal(envelope.payload.wires.length,6);
+ }finally{await browser?.close();server.kill();}
+});
