@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/mano-studio.svg" width="100" alt="Mano Studio logo">
+<img src="nextgen/workbench/src/brand.svg" width="100" alt="Mano Studio logo">
 
 # Mano Studio
 
@@ -11,11 +11,11 @@ An offline-first engineering laboratory and structured learning environment for 
 Design circuits, translate register-transfer notation, inspect processor execution, and learn architecture from first principles.
 
 [![Windows x64](https://img.shields.io/badge/Windows-x64-2563EB?style=flat-square)](#download)
-[![Rust](https://img.shields.io/badge/Rust-Gen%202%20engine-CE412B?style=flat-square)](#rtl-to-assembly)
-[![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#current-capabilities)
+[![Rust](https://img.shields.io/badge/Rust-Gen%202%20engine-CE412B?style=flat-square)](#workspaces)
+[![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#workspaces)
 [![License](https://img.shields.io/badge/Source-MIT-287D65?style=flat-square)](LICENSE)
 
-[Download](#download) · [RTL to Assembly](#rtl-to-assembly) · [Quick review](docs/INSTRUCTOR_REVIEW.md) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/FOUNDATION_RESET.md)
+[Download](#download) · [Workspaces](#workspaces) · [Gallery](docs/GEN2_GALLERY.md) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/FOUNDATION_RESET.md)
 
 </div>
 
@@ -40,6 +40,8 @@ Setup includes the offline WebView2 Evergreen installer and reuses an existing r
 | Learning | Chapter-linked exercises and demonstrations; full curriculum in progress |
 
 The independent RTL corpus reported 73,953 correct Rust outcomes, 16,396 gains over each pinned Python baseline, zero regressions and zero unsafe outcomes in that corpus. Unsupported RTL is diagnosed rather than guessed. This is not a universal HDL compiler.
+
+[View 12 actual Gen 2 workbench captures](docs/GEN2_GALLERY.md).
 
 ## Source and development
 
