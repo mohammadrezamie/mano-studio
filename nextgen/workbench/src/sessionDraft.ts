@@ -2,15 +2,20 @@ import {useEffect,useRef,useState} from "react";
 
 type Draft<M extends string|number>={source:string;mode:M};
 const MAX_DRAFT_BYTES=1024*1024;
+// A JSON escape can use six code units per source byte (e.g. a control character).
+// Bound the record before parsing, separately from the UTF-8 source limit.
+const MAX_RECORD_CODE_UNITS=MAX_DRAFT_BYTES*6+128;
+const sourceFits=(source:string)=>
+ source.length<=MAX_DRAFT_BYTES&&new TextEncoder().encode(source).length<=MAX_DRAFT_BYTES;
 const modeIsAllowed=<M extends string|number>(input:unknown,modes:readonly M[]):input is M=>
  modes.some(mode=>mode===input);
 
 function readDraft<M extends string|number>(key:string,fallback:Draft<M>,modes:readonly M[]):Draft<M>{
  try{
   const raw=window.sessionStorage.getItem(key);
-  if(!raw||raw.length>MAX_DRAFT_BYTES||new TextEncoder().encode(raw).length>MAX_DRAFT_BYTES)return fallback;
+  if(!raw||raw.length>MAX_RECORD_CODE_UNITS)return fallback;
   const value=JSON.parse(raw);
-  if(value?.version!==1||typeof value.source!=="string"||!modeIsAllowed(value.mode,modes))return fallback;
+  if(value?.version!==1||typeof value.source!=="string"||!modeIsAllowed(value.mode,modes)||!sourceFits(value.source))return fallback;
   return {source:value.source,mode:value.mode};
  }catch{return fallback;}
 }
@@ -28,13 +33,8 @@ export function useSessionDraft<M extends string|number>(kind:"rtl"|"asm"|"cpu",
   const remember=()=>{
    try{
     // Do not revive an older copy if the current source no longer fits.
-    if(latest.current.source.length>MAX_DRAFT_BYTES){window.sessionStorage.removeItem(key);return;}
-    const raw=JSON.stringify({version:1,...latest.current});
-    if(raw.length>MAX_DRAFT_BYTES||new TextEncoder().encode(raw).length>MAX_DRAFT_BYTES){
-     window.sessionStorage.removeItem(key);
-    }else{
-     window.sessionStorage.setItem(key,raw);
-    }
+    if(!sourceFits(latest.current.source)){window.sessionStorage.removeItem(key);return;}
+    window.sessionStorage.setItem(key,JSON.stringify({version:1,...latest.current}));
    }catch{
     try{window.sessionStorage.removeItem(key);}catch{/* Storage is optional. */}
    }
