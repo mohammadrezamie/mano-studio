@@ -4,7 +4,8 @@ import {flushSync} from "react-dom";
 const MonacoRtl=lazy(()=>import("./MonacoRtl"));
 class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
-import {native} from "./model";
+import {native,saveExportFile} from "./model";
+import {buildGuidedAssembly} from "./guided-export.js";
 import {readSourceText} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {RtlExamples} from "./RtlExamples";
@@ -35,12 +36,13 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [pendingExample,setPendingExample]=useState<Pick<RtlExample,"source"|"mode">|null>(null);
  const [fileName,setFileName]=useState(""),[pendingFile,setPendingFile]=useState<{name:string;text:string}|null>(null);
+ const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const [pendingClear,setPendingClear]=useState(false);
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;
  const focusEditorRef=useRef<(()=>void)|null>(null);
  const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
- function invalidate(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);}
+ function invalidate(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  function resolveClear(confirmed:boolean){
   if(!pendingClear)return;
@@ -73,12 +75,20 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   catch(e){if(id===revision.current)setError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
- function exportFile(annotated=false){
-  if(!result||busy||reading||replacementPending||(!annotated&&result.guidance))return;
+ async function exportFile(annotated=false){
+  if(!result||busy||reading||exporting||replacementPending||(!annotated&&result.guidance))return;
   const notes=result.guidance?[t.guidance,result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"?t.guidanceScratch:"",result.guidance==="MANO_SEQUENCE_WRAP16"?t.guidanceWrap:"",result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"?t.guidanceBitwise:"",result.guidance==="MANO_SEQUENCE_SHIFT_E"?t.guidanceShift:"",result.guidance.startsWith("MANO_SEQUENCE_STORE")?t.guidanceStore:"",result.guidance.endsWith("CLEARS_E")?t.guidanceClearsE:"",result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")?t.guidanceUnsigned:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"?t.guidancePreserveE:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"?t.guidanceUnsignedShift:""].filter(Boolean):[];
-  const header=annotated?["# Mano Studio", "# "+(lang==="fa"?"توالی راهنما؛ خارج از دستور مستقل مانو":"Guided sequence; not a single Mano instruction"),"# "+result.guidance,...notes.map(n=>"# "+n)].join("\n")+"\n":"";
-  const url=URL.createObjectURL(new Blob([header+result.assembly+"\n"],{type:"text/plain;charset=utf-8"}));
-  const link=document.createElement("a");link.href=url;link.download=(fileName.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\-\u0600-\u06ff]/g,"_")||"program")+(annotated?".guided":"")+".asm";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const content=annotated?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
+  const exportName=(fileName.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+(annotated?".guided":"")+".asm";
+  if(native){
+   setExporting(true);setExportStatus(lang==="fa"?"در حال ذخیره…":"Saving…");
+   try{const saved=await saveExportFile(content,exportName,annotated?"guided":"asm");setExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));}
+   catch(e){setExportStatus((lang==="fa"?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
+   finally{setExporting(false);}
+   return;
+  }
+  const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+  const link=document.createElement("a");link.href=url;link.download=exportName;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function acceptFile(value:{name:string;text:string}){edit(value.text);setFileName(value.name);}
  async function loadFile(f:File|undefined){
@@ -116,7 +126,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  </div>}
  <div className="rtlEditorChoice"><button data-testid="rtl-editor-toggle" onClick={()=>setPlain(v=>!v)} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
  <div className="rtlEditors"><label><span>{t.input}</span>{(!plain&&forwardActive)?<EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary>:<textarea ref={editor} data-testid="rtl-source" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
- <div className="rtlActions"><span role="status" data-testid="rtl-status">{reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready}</span><div className="grow"/><button disabled={!source.length||reading||busy||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button data-testid="rtl-export" disabled={!result||busy||reading||replacementPending||!!result.guidance} onClick={()=>exportFile()}><Download size={16}/>{t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" disabled={busy||reading||replacementPending} onClick={()=>exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
+ <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button data-testid="rtl-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {result&&!result.guidance&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو؛ اگر X در خروجی است، آدرس باید پیش از اسمبل مشخص شود.":"Standard Mano Basic Computer instructions; resolve any X operand before assembling."}</p>}
  {displayedError&&(displayedError.origin==="file"?<p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>:<button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{t.line} {displayedError.line}, {t.column} {displayedError.column} · {displayedError.code} · {displayedError.message}</button>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")&&t.guidanceUnsigned} {result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"&&t.guidancePreserveE} {result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"&&t.guidanceUnsignedShift} {result.guidance==="MANO_SEQUENCE_UNSIGNED_CLEARS_E"&&t.guidanceClearsE} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"&&t.guidanceBitwise} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}

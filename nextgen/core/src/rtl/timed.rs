@@ -4,7 +4,7 @@
 use super::{canonicalize,diag,lex,Diagnostic};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-enum Control { Bare, Memory(u8), Register, Io, Indirect }
+enum Control { Bare, Memory(u8), Register, Io, Indirect, RegisterBit(u8), IoBit(u8) }
 #[derive(Clone,Debug)]
 struct Step { time:u8, control:Control, line:usize, transfers:Vec<Vec<String>> }
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -27,6 +27,13 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
         _=>c.to_ascii_uppercase(),
     }).collect();
     let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
+    // Explicit textbook instruction-bit selectors must not be discarded.
+    // rB is register-reference; pB is I/O. See upstream reference review.
+    let (t,selector)=if let Some((clock,bit))=t.split_once("RB"){
+        (clock,Some(("RB",bit)))
+    }else if let Some((clock,bit))=t.split_once("PB"){
+        (clock,Some(("PB",bit)))
+    }else{(t,None)};
     if t.is_empty()||!t.bytes().all(|c|c.is_ascii_digit()){
         return Err(diag(line,timing_column+1,"RTL_TIMING","Invalid sequence-counter label"));
     }
@@ -38,6 +45,15 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
         "D7I'"=>Control::Register,"D7I"=>Control::Io,"D7'I"=>Control::Indirect,
         _=>return Err(diag(line,label_column,"RTL_CONTROL","Unsupported or ambiguous decoder qualifier")),
     };
+    let control=if let Some((kind,raw_bit))=selector{
+        let bit=raw_bit.parse::<u8>().ok().filter(|b|raw_bit.bytes().all(|c|c.is_ascii_digit())&&*b<=11)
+            .ok_or_else(||diag(line,label_column,"RTL_CONTROL","Invalid instruction-bit selector; use B0 through B11"))?;
+        match (control,kind){
+            (Control::Register,"RB")=>Control::RegisterBit(bit),
+            (Control::Io,"PB") if bit>=6=>Control::IoBit(bit),
+            _=>return Err(diag(line,label_column,"RTL_CONTROL","Instruction-bit selector contradicts the decoder group")),
+        }
+    }else{control};
     Ok((control,time))
 }
 fn transfers(raw:&str,line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
@@ -85,6 +101,17 @@ fn normalize_condition(mut t:Vec<String>)->Vec<String>{
         if let Some(i)=t.iter().position(|s|s=="THEN"){
             if i>=4&&t[i-1]==")"&&!t[2..i-1].iter().any(|s|s=="("||s==")"){
                 t.remove(i-1);t.remove(1);
+            }
+        }
+    }
+    // A parenthesized single skip action is another textbook-style notation.
+    // Do not unwrap arbitrary expressions or multiple assignments.
+    if t.first().is_some_and(|s|s=="IF"){
+        if let Some(i)=t.iter().position(|s|s=="THEN"){
+            if t.len()==i+8&&t[i+1]=="("&&t[i+2]=="PC"&&
+                matches!(t[i+3].as_str(),"←"|"=")&&t[i+4]=="PC"&&
+                t[i+5]=="+"&&t[i+6]=="1"&&t[i+7]==")"{
+                t.pop();t.remove(i+1);
             }
         }
     }
@@ -150,6 +177,17 @@ const REG_IO:&[Pattern]=&[
     Pattern{name:"ION",control:Control::Io,steps:&[(3,"IEN ← 1, SC ← 0")]},
     Pattern{name:"IOF",control:Control::Io,steps:&[(3,"IEN ← 0, SC ← 0")]},
 ];
+// Share the assembler's fixed machine words, not another opcode-bit table.
+// The transfer pattern remains mandatory: a bit label alone never translates.
+fn control_matches(control:Control,pattern:&Pattern)->bool{
+    if control==pattern.control{return true;}
+    let bit=match (control,pattern.control){
+        (Control::RegisterBit(bit),Control::Register)|(Control::IoBit(bit),Control::Io)=>bit,
+        _=>return false,
+    };
+    crate::assembly::FIXED.iter().find(|(name,_)|*name==pattern.name)
+        .is_some_and(|(_,word)|(*word&0x0fff)==(1u16<<bit))
+}
 fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     let line=block[0].line;
     let mut exec=block;let mut indirect=false;
@@ -180,8 +218,8 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             if exec.len()!=pattern.steps.len(){continue;}
             // Do not mix qualified and bare execution steps: the decoder must be
             // consistent throughout a qualified instruction.
-            let uniform=exec.iter().all(|s|s.control==Control::Bare)||exec.iter().all(|s|s.control==pattern.control);
-            if uniform&&exec.iter().zip(pattern.steps).all(|(s,(t,body))|exact(s,*t,pattern.control,body)){
+            let uniform=exec.iter().all(|s|s.control==Control::Bare)||exec.iter().all(|s|control_matches(s.control,pattern));
+            if uniform&&exec.iter().zip(pattern.steps).all(|(s,(t,body))|s.time==*t&&matches(s,body)){
                 return Ok(TimedInstruction{line:exec[0].line,mnemonic:pattern.name,memory,indirect,operand:None});
             }
         }
@@ -195,8 +233,8 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             if let Some((s,_))=exec.iter().zip(pattern.steps).find(|(s,(t,_))|s.time!=*t){
                 return Err(error(s.line,"RTL_STEP_TIMING","Transfers match a known instruction but occur at the wrong timing step"));
             }
-            if let Some(s)=exec.iter().find(|s|s.control!=Control::Bare&&s.control!=pattern.control){
-                return Err(error(s.line,"RTL_DECODER_MISMATCH","Decoder qualifier contradicts the instruction's actual transfers"));
+            if let Some(s)=exec.iter().find(|s|s.control!=Control::Bare&&!control_matches(s.control,pattern)){
+                return Err(error(s.line,"RTL_DECODER_MISMATCH","Decoder or instruction-bit qualifier contradicts the instruction's actual transfers"));
             }
             return Err(error(exec[0].line,"RTL_CONTROL_MIXED","Use consistent decoder qualifiers throughout the instruction"));
         }
