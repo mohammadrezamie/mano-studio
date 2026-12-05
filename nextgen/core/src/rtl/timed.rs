@@ -218,7 +218,7 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
 pub(super) fn translate_timed_plain(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
-    for (idx,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+    for (idx,raw) in super::source_lines(source).enumerate(){
         let line=idx+1;let raw=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
         if raw.trim().is_empty(){continue;}
         let (head,body)=raw.split_once(':').ok_or_else(||error(line,"RTL_TIMING","Timed input requires a label on each transfer line"))?;
@@ -270,7 +270,7 @@ pub struct AssemblyLine {
 }
 fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
     let mut rows=Vec::new();
-    for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+    for (i,raw) in super::source_lines(source).enumerate(){
         let line=i+1;
         for tokens in super::sequential_groups(raw,line)?{
             rows.push((Step{time:0,control:Control::Bare,line,transfers:transfers_from_tokens(&tokens,line)?},tokens));
@@ -377,7 +377,7 @@ pub fn translate_auto_with_symbols(source:&str,program:&crate::assembly::Program
 }
 fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
-    let labelled=source.strip_prefix('\u{feff}').unwrap_or(source).lines().any(|raw|{
+    let labelled=super::source_lines(source).any(|raw|{
         let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("").trim();
         if let Some((head,body))=clean.split_once(':'){
             // A colon immediately followed by '=' is the assignment token :=, not a timing label.

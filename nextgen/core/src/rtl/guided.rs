@@ -21,7 +21,7 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     // by treating its body as an unrelated guided assignment.
     if source.len()>1_048_576||super::reverse::has_address_metadata(source){return Err(original);}
     let mut row=None;
-    for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+    for (i,raw) in super::source_lines(source).enumerate(){
         let text=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
         if text.trim().is_empty(){continue;}
         if row.is_some(){return Err(original);}
