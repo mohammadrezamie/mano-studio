@@ -58,13 +58,22 @@ def main():
     record = json.loads(Path("docs/archive/legacy-release-retirement.json").read_text())
     need({x["id"] for x in record["retire"]} == RETIRE and len(record["retire"]) == 2,
          "Wrong retirement inventory")
+    for item in record["retire"]:
+        need(item["draft"] is True and item["published_at"] is None
+             and item["tag_name"].startswith("untagged-"),
+             "Unexpected retirement record")
+    need(record["preserve"]["id"] == PRESERVE and record["preserve"]["draft"] is False,
+         "Wrong public release record")
     check_published(record["preserve"])
+    if not args.delete:
+        # GitHub requires contents:write to retrieve unpublished draft releases.
+        # The PR has no write token. The protected main-only job rechecks BOTH
+        # exact drafts before performing either deletion.
+        print("Read-only record and public Stable verification passed")
+        return
     for item in record["retire"]:
         check_draft(item)
         print("Verified legacy draft", item["id"], "assets", len(item["assets"]), flush=True)
-    if not args.delete:
-        print("Read-only verification passed")
-        return
     for item in record["retire"]:
         check_published(record["preserve"])
         check_draft(item)
