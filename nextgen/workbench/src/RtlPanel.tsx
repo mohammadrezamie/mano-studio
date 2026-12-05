@@ -94,9 +94,14 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  function focusError(){
   if(!error||error.origin==="file")return;
   if(!plain){setFocusRequest(n=>n+1);return;}
-  if(!editor.current)return;
-  const lines=source.split("\n");const offset=lines.slice(0,error.line-1).reduce((n,s)=>n+s.length+1,0)+Array.from(lines[error.line-1]??"").slice(0,Math.max(0,error.column-1)).join("").length;
-  editor.current.focus();editor.current.setSelectionRange(Math.min(offset,source.length),Math.min(offset+1,source.length));
+  const element=editor.current;
+  if(!element)return;
+  const lines=element.value.split("\n"),row=lines[error.line-1];
+  if(row===undefined)return;
+  // Rust columns count Unicode scalars, while textarea offsets count UTF-16 code units.
+  const scalars=Array.from(row),index=error.column-1;
+  const start=lines.slice(0,error.line-1).reduce((n,line)=>n+line.length+1,0)+scalars.slice(0,index).join("").length;
+  element.focus();element.setSelectionRange(start,start+(scalars[index]?.length??0));
  }
  return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
