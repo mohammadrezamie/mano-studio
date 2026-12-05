@@ -1222,7 +1222,7 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
  } finally {await browser?.close();server.kill();}
 });
 
-test("Circuit import rejects ambiguous project keys without replacing the active circuit",async()=>{
+test("Circuit import rejects ambiguous or unsupported project fields without replacing the active circuit",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4196","--strictPort"],{stdio:"ignore"});
  let browser;
  try {
@@ -1245,15 +1245,25 @@ test("Circuit import rejects ambiguous project keys without replacing the active
    ["conflicting-format.mano",'{"format":"mano-studio",'+replacement.slice(1)],
    ["duplicate-payload.mano",replacement.replace('"payload":','"payload":{"nodes":[],"wires":[]},"payload":')],
    ["duplicate-bit.datmano",JSON.stringify(project("SHADOWED","datmano")).replace('"value":1','"value":0,"value":1')],
+   ["unknown-envelope.mano",JSON.stringify({...project("SHADOWED"),notes:"Keep this annotation"})],
+   ["unknown-payload.mano",JSON.stringify({...project("SHADOWED"),payload:{...project("SHADOWED").payload,clock:1}})],
+   ["unknown-node.mano",replacement.replace('"type":"PROBE"','"type":"PROBE","label":"Keep this label"')],
+   ["unknown-wire.mano",replacement.replace('"pin":0','"pin":0,"delay":10')],
+   ["unsupported-gate-value.mano",replacement.replace('"type":"PROBE"','"type":"PROBE","value":1')],
+   ["unknown-transitional.datmano",JSON.stringify({...project("SHADOWED","datmano"),extra:true})],
+   ["unknown-raw.json",JSON.stringify({format:"mano-circuit",version:1,...project("SHADOWED").payload,notes:"Keep this"})],
   ];
   for (const [name,text] of ambiguous) {
    await pick(name,text);
    await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert"||!!document.querySelector('[data-probe="SHADOWED"]'));
-   assert.equal(await page.getByTestId("project-status").getAttribute("role"),"alert","ambiguous circuit JSON must not be loaded");
+   assert.equal(await page.getByTestId("project-status").getAttribute("role"),"alert","unsupported circuit JSON must not be loaded");
    assert.equal(await page.locator('[data-probe="CURRENT"]').textContent(),"1");
    assert.equal(await page.locator('[data-probe="SHADOWED"]').count(),0);
   }
-  await pick("clean.datmano",JSON.stringify(project("RECOVERED","datmano")));
+  // Older editors saved zero placeholders on non-input components.
+  const compatible=project("RECOVERED","datmano");
+  compatible.payload.nodes[1].value=0;
+  await pick("clean.datmano",JSON.stringify(compatible));
   await page.waitForFunction(()=>document.querySelector('[data-probe="RECOVERED"]')?.textContent==="1");
   await page.getByRole("button",{name:"Undo",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="CURRENT"]')?.textContent==="1");
