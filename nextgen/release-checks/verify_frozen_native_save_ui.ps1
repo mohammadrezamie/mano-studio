@@ -51,33 +51,38 @@ function Find-Button($scope, [string]$name) {
     $named = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) $name
     $enabled = Match-Property ([System.Windows.Automation.AutomationElement]::IsEnabledProperty) $true
     $filter = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($kind, $named, $enabled))
-    # WebView2 can mark scroll-clipped but usable controls as offscreen.
-    # Prefer visible controls, and accept a unique invokable clipped control.
-    $visible = @()
-    $clipped = @()
-    foreach ($candidate in $scope.FindAll($descendants, $filter)) {
-        $pattern = $null
-        $canInvoke = $candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)
-        $canToggle = $false
-        if (!$canInvoke -and $name -ceq 'Assembly to RTL') {
-            $canToggle = $candidate.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern) -and
-                $pattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off
-        }
-        if (!$canInvoke -and !$canToggle) { continue }
-        if ($candidate.Current.IsOffscreen) { $clipped += $candidate } else { $visible += $candidate }
-    }
-    if ($visible.Count -eq 1) { return $visible[0] }
-    if ($visible.Count -eq 0 -and $clipped.Count -eq 1) { return $clipped[0] }
+    return $scope.FindFirst($descendants, $filter)
 }
 function Invoke-Button($button) {
-    $pattern = $null
-    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
-        $pattern.Invoke()
-    } elseif ($button.Current.Name -ceq 'Assembly to RTL' -and
-        $button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern) -and
-        $pattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) {
-        $pattern.Toggle()
-    } else { throw 'Application button is no longer actionable' }
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+function Switch-ReverseDirection($scope) {
+    # Preserve the application control lookup used by the passing ASM probe.
+    # Only the direction switch needs to handle ARIA pressed/Toggle semantics.
+    $name = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) 'Assembly to RTL'
+    $button = Wait-Probe {
+        $matches = @()
+        foreach ($candidate in $scope.FindAll($descendants, $name)) {
+            $info = $candidate.Current
+            if ($info.ControlType -ne [System.Windows.Automation.ControlType]::Button -or !$info.IsEnabled -or $info.IsOffscreen) { continue }
+            $toggle = $null
+            $invoke = $null
+            if ($candidate.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
+                if ($toggle.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) { $matches += $candidate }
+            } elseif ($candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+                $matches += $candidate
+            }
+        }
+        if ($matches.Count -eq 1) { return $matches[0] }
+    } 'inactive visible reverse direction' 10
+    $toggle = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
+        if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { throw 'Reverse direction already selected' }
+        $toggle.Toggle()
+    } else {
+        Invoke-Button $button
+    }
+    Write-Host 'Activated reverse direction.'
 }
 function Find-NativeModal([string]$title) {
     $pidFilter = Match-Property ([System.Windows.Automation.AutomationElement]::ProcessIdProperty) ([int]$app.Id)
@@ -93,7 +98,7 @@ function Find-NativeModal([string]$title) {
     }
 }
 function Click-Named($scope, [string]$name) {
-    $button = Wait-Probe { Find-Button $scope $name } "unambiguous actionable $name button"
+    $button = Wait-Probe { Find-Button $scope $name } "enabled $name button"
     Write-Host "Invoking application button: $name (offscreen=$($button.Current.IsOffscreen))."
     Invoke-Button $button
 }
@@ -495,7 +500,7 @@ try {
     $report.confirm_replaces_exactly = $true
 
     $report['stage'] = 'reverse-navigation'
-    Click-Named $main 'Assembly to RTL'
+    Switch-ReverseDirection $main
     $report['stage'] = 'reverse-translation'
     Click-Named $main 'Translate'
     $rtlLiteral = (@('# LDA 300 | program address 100',
