@@ -1,3 +1,10 @@
+## Reverse assembly BOM boundary, 5 December 2026
+
+- Reverse conversion inspected a BOM-stripped source and then passed that same source to an assembler that strips one initial BOM. This allowed repeated leading BOMs to become valid code. Keep the stripped view only for symbolic detection and source-line metadata; pass the original source to the existing assembler.
+- Regression covers all five reverse modes, numeric and symbolic sources, first-line data, comments, CRLF, repeated and embedded BOMs. No change to instruction semantics, dependencies or packaging. Fresh exact-head CI required; local Rust execution unavailable.
+
+---
+
 ## Circuit project schema preservation, 5 December 2026
 
 - Native v1 and transitional `.datmano` circuit imports now reject unknown envelope, payload, node and wire fields before replacing the active circuit. This avoids silently discarding annotations or unsupported simulation attributes. The older editor's non-input `value:0` placeholder is still accepted; nonzero or other gate values are rejected. Qt migration rules and the existing circuit engine validation are unchanged.
