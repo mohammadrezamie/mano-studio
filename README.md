@@ -11,7 +11,7 @@ An offline-first engineering laboratory and structured learning environment for 
 Design circuits, translate register-transfer notation, inspect processor execution, and learn architecture from first principles.
 
 [![Windows x64](https://img.shields.io/badge/Windows-x64-2563EB?style=flat-square)](#download)
-[![Python](https://img.shields.io/badge/Python-Current%20engine-3776AB?style=flat-square)](#rtl-to-assembly)
+[![Rust](https://img.shields.io/badge/Rust-Gen%202%20engine-CE412B?style=flat-square)](#rtl-to-assembly)
 [![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#current-capabilities)
 [![License](https://img.shields.io/badge/Source-MIT-287D65?style=flat-square)](LICENSE)
 
@@ -23,28 +23,38 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 **Try RTL to Assembly without a GitHub account or desktop installer:** Follow the [Quick review](docs/INSTRUCTOR_REVIEW.md) with Python 3 to compare the example output.
 
-**Permanent entry point:** [Download center](docs/DOWNLOADS.md). It tracks the latest verified builds and source fallback. Official binary releases will be linked here once the release gates pass; current Actions ZIP links are temporary.
+**Official Stable release — published 5 December 2026**
 
-**Current Gen 2 engineering candidate (Windows x64):** [Download matching Setup and Portable ZIPs](docs/DOWNLOADS.md#current-integrated-candidate--5-december-2026) · [exact source](https://github.com/mohammadrezamie/mano-studio/archive/389bcb41a89076433026f904a2e96bd77ffa9514.zip) · [native installed and Portable verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/47553956876). GitHub sign-in is required; both packages expire 8 December 2026. All six candidate workflows, the 73,953-case independent RTL comparison, the 13 normal desktop RTL cases, clear confirmation and real native Save As tests passed. These unsigned review builds are not a public Stable release or verified upgrade. Keep original files and installations.
+| Stable release | Platform | Setup | Portable |
+|---|---|---|---|
+| **[v1.0.0](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0)** | Windows x64 | [Download EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) | [Download ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) |
+
+Setup includes the offline Microsoft WebView2 Evergreen installer and reuses an existing runtime. Portable requires an installed WebView2 runtime. Both packages are unsigned; verify their SHA-256 checksums and do not disable Windows protections. Keep existing Gen 1 installations and original documents; automatic migration is not qualified. No GitHub sign-in is required for public Release assets. Hosted installation and launch passed; a separate clean disconnected-machine test was not performed.
+
+[Installation, checksums and source](docs/DOWNLOADS.md) · [Release notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0)
+
+### Historical engineering review packages
+
+**Earlier Gen 2 engineering candidate (Windows x64):** [Download matching Setup and Portable ZIPs](docs/DOWNLOADS.md#current-integrated-candidate--5-december-2026) · [exact source](https://github.com/mohammadrezamie/mano-studio/archive/389bcb41a89076433026f904a2e96bd77ffa9514.zip) · [native installed and Portable verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/47553956876). GitHub sign-in is required; both packages expire 8 December 2026. All six candidate workflows, the 73,953-case independent RTL comparison, the 13 normal desktop RTL cases, clear confirmation and real native Save As tests passed. These unsigned review builds are not a public Stable release or verified upgrade. Keep original files and installations.
 
 **Earlier verified Rust/Tauri Setup preview:** [Download earlier Setup ZIP](docs/DOWNLOADS.md#earlier-landed-setup-preview) · [exact source](https://github.com/mohammadrezamie/mano-studio/archive/b5047c14ef2dc32d86c459a6b151c39b424e1906.zip) · [Windows verification run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353942). GitHub sign-in is required; this build expires on 8 December 2026 at 08:35 UTC. It passed hosted Windows installation, WebView smoke and uninstall. It is unsigned, not a public release or a verified upgrade. Keep your existing installation and original files.
 
 **Prefer the familiar Python/Qt build for classroom review?** The Stable review package below remains available to signed-in testers. It is not approved for public redistribution; see [runtime and redistribution blocker #149](https://github.com/mohammadrezamie/mano-studio/issues/149).
 
-**Latest verified review builds — 1 December 2026**
+**Historical Python/Qt review builds — 1 December 2026 (not public Stable or Beta)**
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
-| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15389278627) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15388824904) | [2,180 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703) |
-| **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389338912) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389686830) | [2,772 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714) |
+| **Gen 1 Stable-track 1.0.1** (review only) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15389278627) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15388824904) | [2,180 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703) |
+| **Gen 1 Beta-track 1.1.0-beta.2** (review only) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389338912) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389686830) | [2,772 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714) |
 
 These are **temporary GitHub Actions review artifacts, not public releases**. Sign in to GitHub to download from this public repository. Artifacts are scheduled to expire on 28 February 2027. Extract the downloaded ZIP: Setup contains the installer EXE; Portable contains an application ZIP to extract completely. No separate Python or Qt installation is needed. The packages are unsigned; runtime security, third-party redistribution and independent Windows acceptance remain under review. Use a suitable trusted test system and do not bypass Windows security protections.
 
-[Installation and checksums](docs/DOWNLOADS.md) · [Official releases (when approved)](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
+[Installation and checksums](docs/DOWNLOADS.md) · [Official releases](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
 
 ## RTL to Assembly
 
-The register-transfer translator converts **RTL text into assembly text**. In the current generation, the conversion and validation logic lives in one independent, readable standard-library Python file. The original functional requirement is preserved independently of the implementation language of future generations.
+The register-transfer translator converts **RTL text into assembly text**. The public Gen 2 desktop release uses the Rust core. The original standalone standard-library Python converter remains available for academic review and comparison.
 
 - [**Open rtl_translator.py**](rtl_translator.py) — Persian technical comments.
 - [Download Python source](https://raw.githubusercontent.com/mohammadrezamie/mano-studio/main/rtl_translator.py).
@@ -54,7 +64,7 @@ The register-transfer translator converts **RTL text into assembly text**. In th
 python rtl_translator.py examples/textbook_decoder_qualified.rtl -o result.asm
 ```
 
-Compare with [expected assembly](examples/textbook_decoder_qualified.asm). The desktop app invokes the same converter. It recognizes the 25 named Basic Computer instructions in the documented dialect, including direct/indirect memory-reference forms. Unsupported or incomplete RTL is diagnosed; this is not a general HDL compiler.
+Compare with [expected assembly](examples/textbook_decoder_qualified.asm). The original Gen 1 desktop app invokes that Python converter; Gen 2 uses the independent Rust implementation. It recognizes the 25 named Basic Computer instructions in the documented dialect, including direct/indirect memory-reference forms. Unsupported or incomplete RTL is diagnosed; this is not a general HDL compiler.
 
 ## Current capabilities
 
@@ -77,7 +87,7 @@ Actual earlier Stable 1.0.0 capture, not a screenshot of today's build or the fu
 
 ## Product direction
 
-Mano Studio's target is an offline engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The Python/Qt review builds remain available. The Rust/Tauri Gen 2 candidate passes the current independent RTL comparison with 16,396 gains over both pinned Python baselines, zero regressions and zero unsafe outcomes in that corpus. It is not yet a qualified replacement for the entire desktop product: offline clean installation, distribution, applicable migration and feature coverage are distinct gates. Full course coverage, project migration and verified upgrade remain open.
+Mano Studio's target is an offline engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The Python/Qt review builds remain available. The published Rust/Tauri Gen 2 release passes the current independent RTL comparison with 16,396 gains over both pinned Python baselines, zero regressions and zero unsafe outcomes in that corpus. It is the first public Stable product release; full course coverage, clean offline bootstrap testing, project migration and signed updates remain open.
 
 | Area | Target |
 |---|---|
@@ -92,8 +102,9 @@ Mano Studio's target is an offline engineering IDE with a VS Code-inspired workb
 
 | Line | Implementation and status |
 |---|---|
-| Stable / Beta review builds | Python + Qt; two independently verified review packages, not official releases |
-| Generation 2 engineering preview | Rust + Tauri 2 + React/TypeScript + Monaco; candidate for either product channel once the applicable gates pass |
+| Stable v1.0.0 | Rust + Tauri 2 + React/TypeScript + Monaco; public Windows x64 release |
+| Forward Beta development | Gen 2 development branch; no public Beta release yet |
+| Historical review builds | Python + Qt; not official releases |
 
 [Experience and release-first requirements](docs/GEN2_EXPERIENCE.md). The Python-only restriction is lifted for new development. Existing behavior, plain text interoperability, diagnostic semantics and independently verified fixtures are migration contracts. [Architecture decision and evaluation](docs/NEXTGEN_ARCHITECTURE.md) · [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179).
 
@@ -103,7 +114,7 @@ Mano Studio's target is an offline engineering IDE with a VS Code-inspired workb
 
 ## Run from source
 
-Use a compatible Python 3.12 environment for source development. Windows candidate builds have separate pinned dependencies.
+For the public Gen 2 source use the [v1.0.0 source and desktop build guide](https://github.com/mohammadrezamie/mano-studio/tree/v1.0.0/nextgen/desktop). The commands below run the historical Python/Qt implementation from main using Python 3.12.
 
 ```sh
 git clone https://github.com/mohammadrezamie/mano-studio.git
@@ -140,7 +151,7 @@ python -m pytest -q
 
 The project is in active development. Reports of RTL conversion failures in installed builds and visual/usability defects remain open even when automated tests pass. Reliability is the first gate, followed by task-based visual and interaction acceptance; see [known limitations and quality gates](docs/QUALITY_GATES.md).
 
-Stable and forward Beta are maintained independently. The exact latest candidates passed 359 targeted RTL tests plus their respective full suites on each OS, and hosted Windows build/install/launch/uninstall checks. Public release drafts remain unpromoted. Runtime security and Qt redistribution ([#149](https://github.com/mohammadrezamie/mano-studio/issues/149)), signing and independent native Windows acceptance remain open. [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
+Stable v1.0.0 is public. All five exact candidate workflows passed, including the independent 73,953-case RTL comparison and hosted Windows install/export/launch/uninstall checks. Forward Beta remains in development. Trusted signing, automatic updates, migration and clean offline bootstrap testing remain open. The old Python/Qt drafts are still private; their distinct redistribution blocker is [#149](https://github.com/mohammadrezamie/mano-studio/issues/149). [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
 
 ## Team and acknowledgments
 

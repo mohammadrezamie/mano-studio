@@ -4,14 +4,35 @@ Updated 5 December 2026. Authoritative current evidence ledger and durable downl
 
 **No GitHub account or desktop installer needed for RTL-to-Assembly review:** Use Python 3 and the public examples in the [Quick review](INSTRUCTOR_REVIEW.md). This exercises the standalone converter, not the Windows desktop app.
 
-**Long-term distribution:** [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) will hold versioned Setup/Portable assets after all applicable release gates pass. No public binary release is currently approved. Actions review packages are retained for a limited period; do not imply anonymous or permanent availability.
+## Public Stable — v1.0.0
+
+Published 5 December 2026 at 21:11 UTC. [Official Releases](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) is the primary distribution channel.
+
+| Stable release | Platform | Setup | Portable |
+|---|---|---|---|
+| **[v1.0.0](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0)** | Windows x64 | [Download EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) | [Download ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) |
+
+Setup includes the offline Microsoft WebView2 Evergreen installer and reuses an existing runtime. Portable requires an installed WebView2 runtime. Both packages are unsigned; verify their SHA-256 checksums and do not disable Windows protections. Keep existing Gen 1 installations and original documents; automatic migration is not qualified. No GitHub sign-in is required for public Release assets. Hosted installation and launch passed; a separate clean disconnected-machine test was not performed.
+
+| Asset | SHA-256 |
+|---|---|
+| Setup | `9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0` |
+| Portable | `bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc` |
+
+[Setup checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe.sha256) · [Portable checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip.sha256) · [Exact qualification](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/qualification.json) · [Source tag](https://github.com/mohammadrezamie/mano-studio/tree/v1.0.0) · [Publication workflow](https://github.com/mohammadrezamie/mano-studio/actions/runs/47569664793).
+
+All five exact candidate workflows succeeded. The public tag points to `cf1e21e068610d1d8c5369d2be50d31cd57c9ed6`; the release API confirms all six approved asset digests. Public Beta is not yet released.
+
+## Historical Python/Qt review packages
+
+Actions artifacts below remain available only for historical review; they are not the current public Stable download.
 
 If an artifact is no longer available, use the exact tested source archives: [Stable source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/c965a65ad6b864801385a5bc31f24a0721e4e25f.zip), [Beta source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/937d44afbab605fe81b94d8c8304cfe47dc6a6a1.zip). These are source code, not installers. [Source setup](../README.md#run-from-source). Track durable binary availability in [#181](https://github.com/mohammadrezamie/mano-studio/issues/181).
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
-| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15389278627) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15388824904) | [2,180 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703) |
-| **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389338912) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389686830) | [2,772 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714) |
+| **Gen 1 Stable-track 1.0.1** (review only) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15389278627) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15388824904) | [2,180 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703) |
+| **Gen 1 Beta-track 1.1.0-beta.2** (review only) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389338912) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389686830) | [2,772 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714) |
 
 1. Sign in to GitHub, click the Setup link (or open the corresponding successful Actions run and choose its Setup artifact). [Official GitHub download instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
 2. Extract the outer ZIP. Verify the included checksums/manifest. Setup contains the installer EXE; Portable contains an application ZIP, which must be extracted completely before launching ManoStudio.exe.
@@ -38,7 +59,7 @@ Outer digests are from GitHub artifact metadata; inner executable and archive ha
 
 These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated four-link review check monitors the Stable and Beta downloads above, not the expiring previews in this section. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/5cf58138985c67cdff951bf87e1a29ee1b5208e0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
 
-### Current integrated candidate — 5 December 2026
+### Current integrated candidate — 5 December 2026 (historical preview)
 
 | Item | Verified evidence |
 |---|---|
