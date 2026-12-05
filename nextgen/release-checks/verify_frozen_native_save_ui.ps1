@@ -56,10 +56,10 @@ function Find-Button($scope, [string]$name) {
 function Invoke-Button($button) {
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
-function Switch-ReverseDirection($scope) {
+function Switch-ReverseDirection($scope, [string]$directionName='Assembly to RTL') {
     # Query exact accessible names without requiring the provider's control type.
     # A scroll-clipped WebView control may still be actionable.
-    $name = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) 'Assembly to RTL'
+    $name = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) $directionName
     $button = Wait-Probe {
         $matches = @()
         foreach ($candidate in $scope.FindAll($descendants, $name)) {
@@ -688,6 +688,70 @@ try {
     $report['stage'] = 'reverse-export'
     Test-AdditionalExport 'rtl' 'Export RTL file' 'Save Mano RTL source' $rtlLiteral
 
+    $report['stage'] = 'guided-navigation'
+    Switch-ReverseDirection $main 'RTL to assembly'
+    # Load the textbook-adjacent guided example using the actual library.
+    # Match the leading accessible label, since each button includes metadata.
+    function Click-LibraryControl([string]$prefix) {
+        $kind = Match-Property ([System.Windows.Automation.AutomationElement]::ControlTypeProperty) ([System.Windows.Automation.ControlType]::Button)
+        $control = Wait-Probe {
+            $matches = @()
+            foreach ($candidate in $main.FindAll($descendants,$kind)) {
+                $info = $candidate.Current
+                $invoke = $null
+                if ($info.IsEnabled -and $info.Name.StartsWith($prefix,[StringComparison]::Ordinal) -and
+                    $candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) { $matches += $candidate }
+            }
+            if ($matches.Count -eq 1) { return $matches[0] }
+        } "unique library control $prefix"
+        Invoke-Button $control
+    }
+    Click-LibraryControl 'Mano example library'
+    Click-LibraryControl 'Store a constant'
+    Click-Named $main 'Load into editor'
+    Click-Named $main 'Replace'
+    Click-Named $main 'Use plain text editor'
+    $report['stage'] = 'guided-translation'
+    $name = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) 'RTL source'
+    $edit = Wait-Probe {
+        foreach ($candidate in $main.FindAll($descendants,$name)) {
+            $info = $candidate.Current
+            $value = $null
+            if ($info.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and $info.IsEnabled -and $info.IsKeyboardFocusable -and
+                $candidate.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$value) -and
+                $value.Current.Value -ceq ("M[200] " + [char]0x2190 + " 1")) { return $candidate }
+        }
+    } 'guided source exact editor value'
+    $handle = [IntPtr]$main.Current.NativeWindowHandle
+    [void][ManoDialogControls]::SetForegroundWindow($handle)
+    $edit.SetFocus()
+    Wait-Probe {
+        [ManoDialogControls]::GetForegroundWindow() -eq $handle -and
+        [System.Windows.Automation.Automation]::Compare($edit,[System.Windows.Automation.AutomationElement]::FocusedElement)
+    } 'verified guided editor keyboard focus' 5 | Out-Null
+    [System.Windows.Forms.SendKeys]::SendWait('^{ENTER}')
+    Wait-Probe { Find-Button $main 'Export annotated guided ASM' } 'enabled annotated export' | Out-Null
+    if ($null -ne (Find-Button $main 'Export assembly')) { throw 'Unannotated export enabled for guided result' }
+    $literal = (@('# Mano Studio',
+        '# Guided sequence; not a single Mano instruction',
+        '# MANO_SEQUENCE_STORE_CLOBBERS_AC',
+        '# This is not one named Mano instruction. The sequence reproduces the stated data result using standard instructions; timing, PC, SC and interrupt behavior are not equivalent.',
+        '# The destination must be writable data memory. AC is overwritten.',
+        'CLA','INC','STA 200','') -join "`n")
+    $report['stage'] = 'guided-export'
+    $guidedPath = Join-Path $documents ($persian + '.guided.asm')
+    $guidedDialog = Open-SaveAs 'Export annotated guided ASM' 'Save guided Mano assembly'
+    Set-NativeFileName $guidedDialog $guidedPath
+    Click-NativeButton $guidedDialog 1
+    Wait-Closed 'Save guided Mano assembly'
+    if ((Read-ExportOutcome $main $guidedPath) -cne 'saved_requested_target' -or
+        !(Test-Path -LiteralPath $guidedPath -PathType Leaf) -or
+        (DiskBytes $guidedPath) -cne [Convert]::ToBase64String($encoding.GetBytes($literal))) {
+        throw 'Guided export failed exact annotated bytes'
+    }
+    $report['guided_exact_save'] = $true
+    $report['guided_bytes'] = (Get-Item -LiteralPath $guidedPath).Length
+    $report['guided_sha256'] = (Get-FileHash -LiteralPath $guidedPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $report['stage'] = 'complete'
 } catch {
     $report['failure'] = $_.Exception.Message
