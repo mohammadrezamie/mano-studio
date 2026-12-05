@@ -1,0 +1,192 @@
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import type {PointerEvent as ReactPointerEvent,DragEvent as ReactDragEvent,KeyboardEvent as ReactKeyboardEvent} from "react";
+import {createRoot} from "react-dom/client";
+import {CircuitBoard,Cpu,Activity,BookOpen,Settings,Play,Undo2,Plus,Menu,ChevronRight,Sun,Moon,RotateCcw,HelpCircle,Check,Trash2,FileText,Search,FolderOpen,Download,MousePointer2,ChevronDown} from "lucide-react";
+import {evaluate,initial,native,pins,problem,wirePath,saveExportFile} from "./model";
+import type {Circuit,Part,Kind,Values} from "./model";
+import {RtlPanel} from "./RtlPanel";
+import {CpuPanel} from "./CpuPanel";
+import {TruthPanel} from "./TruthPanel";
+import {SequentialPanel} from "./SequentialPanel";
+import {experiments,makeExample} from "./circuitExamples";
+import type {ExampleKind} from "./circuitExamples";
+import {LearnIndex} from "./LearnIndex";
+import {HomePanel} from "./HomePanel";
+import type {Workspace} from "./HomePanel";
+import {Home} from "lucide-react";
+import {AboutPanel} from "./AboutPanel";
+import {BrandMark} from "./BrandMark";
+import {GateGraphic} from "./GateGraphic";
+import {readProject,writeProject,PROJECT_LIMIT} from "./project";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/vazirmatn";
+import "@fontsource-variable/jetbrains-mono";
+import "./style.css";
+import "./design-system.css";
+type Lang="en"|"fa";
+const words={
+ en:{brand:"Mano Studio",lab:"Circuit lab",learn:"Learn",settings:"Settings",guide:"Quick tour",library:"Component library",search:"Search components",add:"Add component",half:"Half adder",full:"Full adder",blank:"New circuit",openProject:"Open circuit project",saveProject:"Export circuit project",projectBusy:"Reading project…",projectError:"Invalid circuit project; current circuit preserved.",projectLimit:"Project exceeds size or component limit.",projectReady:"Project loaded",run:"Run",undo:"Undo",reset:"Reset",results:"Live results",ready:"Ready",pending:"Evaluating",empty:"No probes yet",hint:"Drag components or click to add. Select an output, then an input to connect.",inspector:"Inspector",selected:"Select a component",remove:"Delete selected",cancelWire:"Cancel wire",inputPin:"Input pin",outputPin:"Output pin",disconnect:"Disconnect",connections:"Connections",signals:"Pin signals",unconnected:"Unconnected",trace:"Trace net",clearTrace:"Clear net trace",net:"Net",replaceWire:"Replace connection",keepWire:"Keep existing connection",replacePrompt:"This input already has a driver. Replace it?",canvas:"Circuit canvas",keyboard:"Use Tab to select components and pins, Enter or Space to activate, arrow keys to move a focused component, and Escape to cancel wiring.",choose:"Choose your language",skip:"Skip tour",back:"Back",next:"Next",finish:"Finish",appearance:"Appearance",dark:"Dark",light:"Light",reduce:"Reduce transparency",lesson:"Digital logic · Half adder",body:"A half adder combines two binary inputs. XOR gives the sum, AND gives the carry. Toggle A and B in the lab to check all four combinations. Generate the circuit truth table and apply each row to verify the live probes.",openLab:"Open experiment",scope:"Experimental workbench · ideal binary logic",tools:"Workspace",file:"File",view:"View",help:"Help",logic:"Digital logic",credit:"Dr. Siavash Eshaghi · Assistant Professor and faculty member"},
+ fa:{brand:"مانو استودیو",lab:"آزمایشگاه مدار",learn:"آموزش",settings:"تنظیمات",guide:"راهنمای سریع",library:"کتابخانه قطعات",search:"جستجوی قطعات",add:"افزودن قطعه",half:"نیم‌جمع‌کننده",full:"جمع‌کننده کامل",blank:"مدار جدید",openProject:"باز کردن پروژه مدار",saveProject:"خروجی پروژه مدار",projectBusy:"در حال خواندن پروژه…",projectError:"پروژه مدار نامعتبر است؛ مدار فعلی حفظ شد.",projectLimit:"اندازه یا تعداد قطعات پروژه بیش از حد مجاز است.",projectReady:"پروژه بارگذاری شد",run:"اجرا",undo:"بازگشت",reset:"بازنشانی",results:"نتایج زنده",ready:"آماده",pending:"در حال محاسبه",empty:"هنوز پروبی وجود ندارد",hint:"قطعات را بکشید یا برای افزودن کلیک کنید. ابتدا پایه خروجی و سپس ورودی را انتخاب کنید.",inspector:"مشخصات",selected:"قطعه‌ای انتخاب کنید",remove:"حذف قطعه",cancelWire:"لغو سیم‌کشی",inputPin:"پایه ورودی",outputPin:"پایه خروجی",disconnect:"قطع اتصال",connections:"اتصالات",signals:"سیگنال پایه‌ها",unconnected:"بدون اتصال",trace:"ردیابی شبکه",clearTrace:"پاک کردن ردیابی",net:"شبکه",replaceWire:"جایگزینی اتصال",keepWire:"حفظ اتصال فعلی",replacePrompt:"این پایه ورودی از قبل متصل است. اتصال را جایگزین می‌کنید؟",canvas:"محیط طراحی مدار",keyboard:"با Tab قطعه یا پایه را انتخاب کنید؛ با Enter یا Space فعال کنید، با کلیدهای جهت قطعه را جابه‌جا کنید و با Escape سیم‌کشی را لغو کنید.",choose:"زبان را انتخاب کنید",skip:"رد کردن راهنما",back:"قبلی",next:"بعدی",finish:"پایان",appearance:"ظاهر",dark:"تیره",light:"روشن",reduce:"کاهش شفافیت",lesson:"منطق دیجیتال · نیم‌جمع‌کننده",body:"نیم‌جمع‌کننده دو ورودی دودویی دارد. XOR مجموع و AND نقلی را می‌دهد. هر چهار حالت را با تغییر A و B بررسی کنید. جدول درستی مدار را بسازید و هر ردیف را روی مدار اعمال کنید تا نتیجه پروب‌ها را ببینید.",openLab:"باز کردن آزمایش",scope:"محیط آزمایشی · منطق دودویی ایده‌آل",tools:"محیط کار",file:"فایل",view:"نما",help:"راهنما",logic:"منطق دیجیتال",credit:"دکتر سیاوش اسحقی · استادیار و عضو هیئت علمی"}
+};
+const tourPages={en:[["Choose your language","You can always change it in Settings."],["Build a circuit","Drag a component from the library or click to place it. Connect an output pin to an input pin."],["Translate, simulate and learn","Use the RTL workspace to enter symbols, open a text file and export assembly. The Computer and Sequential workspaces expose actual state traces. Learn offers guided practice."],["Make it yours","Use Settings for appearance and replay this guide whenever you need."]],fa:[["انتخاب زبان","بعداً می‌توانید از تنظیمات تغییر دهید."],["ساخت مدار","قطعه را از کتابخانه بکشید یا کلیک کنید. پایه خروجی را به ورودی وصل کنید."],["تبدیل، شبیه‌سازی و یادگیری","در محیط RTL نماد وارد کنید، فایل متنی باز کنید و اسمبلی بگیرید. محیط پردازنده و ترتیبی رد اجرای واقعی را نشان می‌دهند. بخش آموزش تمرین مرحله‌ای دارد."],["شخصی‌سازی","ظاهر را از تنظیمات تغییر دهید و راهنما را دوباره اجرا کنید."]]};
+const W=920,H=440,NW=100,NH=56;
+const out=(n:Part)=>({x:n.x+NW,y:n.y+NH/2});
+const input=(n:Part,i:number)=>({x:n.x,y:n.y+(i+1)*NH/(pins[n.type]+1)});
+const fit=(v:number,max:number)=>Math.max(8,Math.min(max,Math.round(v/5)*5));
+// Moving an existing part uses the same full bounds as project import.
+const moveAxis=(origin:number,delta:number,max:number)=>Math.max(0,Math.min(max,origin+Math.round(delta/5)*5));
+function Workbench({mount}:{mount:HTMLElement}){
+ const [lang,setLang]=useState<Lang>(()=>localStorage.getItem("mano.lang")==="fa"?"fa":"en");
+ const [theme,setTheme]=useState(()=>localStorage.getItem("mano.theme")==="light"?"light":"dark");
+ const [reduce,setReduce]=useState(()=>localStorage.getItem("mano.reduce")==="true");
+ const [motion,setMotion]=useState(()=>localStorage.getItem("mano.motion")!=="false");
+ const [route,setRouteState]=useState<Workspace>("home");
+ const navigationRequest=useRef(0);
+ function setRoute(next:Workspace){navigationRequest.current++;setRouteState(next);}
+ const [doc,setDoc]=useState<Circuit>(initial); const [history,setHistory]=useState<{doc:Circuit;example:ExampleKind;baseline:Circuit}[]>([]);
+ const [example,setExample]=useState<ExampleKind>("half");
+ const [baseline,setBaseline]=useState<Circuit>(initial);
+ const [selected,setSelected]=useState<string|null>(null),[source,setSource]=useState<string|null>(null);
+ const [replacement,setReplacement]=useState<{from:string;to:string;pin:number;oldFrom:string}|null>(null);
+ const [projectState,setProjectState]=useState<"reading"|"error"|"limit"|"loaded"|null>(null);
+ const [projectExporting,setProjectExporting]=useState(false),[projectExportStatus,setProjectExportStatus]=useState("");
+ const projectRequest=useRef(0),projectFile=useRef<HTMLInputElement>(null);
+ const [highlightedNet,setHighlightedNet]=useState<string|null>(null);
+ const [values,setValues]=useState<Values>({}),[status,setStatus]=useState(""),[pending,setPending]=useState(true),[tick,rerun]=useState(0);
+ const [splash,setSplash]=useState(()=>localStorage.getItem("mano.tour")!=="done");
+ useEffect(()=>{if(!splash)return;const timer=window.setTimeout(()=>setSplash(false),1100);return ()=>window.clearTimeout(timer);},[splash]);
+ const [filter,setFilter]=useState(""),[settings,setSettings]=useState(false),[about,setAbout]=useState(false),[tour,setTour]=useState<number|null>(()=>localStorage.getItem("mano.tour")==="done"?null:0);
+ const editRevision=useRef(0),wireRevision=useRef(0);
+ const workspaceLocked=splash||tour!==null;
+ useLayoutEffect(()=>{
+  // The dialog and startup status are siblings of these regions. Leave
+  // those overlays reachable and block only the workspace behind them.
+  mount.querySelectorAll<HTMLElement>(':scope > [data-workbench="react"] > :is(header, main, footer)').forEach(region=>{
+   region.inert=workspaceLocked;
+   if(workspaceLocked)region.setAttribute("aria-hidden","true");else region.removeAttribute("aria-hidden");
+  });
+ },[mount,workspaceLocked]);
+ const seq=useRef(0),canvas=useRef<SVGSVGElement>(null);
+ const drag=useRef<{id:string;startX:number;startY:number;ox:number;oy:number;x:number;y:number;old:Circuit;revision:number;dragged:boolean;moved:boolean}|null>(null);
+ const t=words[lang]; const exampleTitle=example==="half"?t.half:example==="full"?t.full:example==="blank"?t.blank:example==="custom"?(lang==="fa"?"مدار واردشده":"Imported circuit"):experiments.find(e=>e.id===example)![lang]; const component=doc.nodes.find(n=>n.id===selected);
+ useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";localStorage.setItem("mano.lang",lang);},[lang]);
+ useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.reduce=String(reduce);localStorage.setItem("mano.theme",theme);localStorage.setItem("mano.reduce",String(reduce));},[theme,reduce]);
+ useEffect(()=>{document.documentElement.dataset.motion=String(motion);localStorage.setItem("mano.motion",String(motion));},[motion]);
+ useEffect(()=>{let alive=true;setPending(true);setValues({});setStatus("");evaluate(doc).then(v=>{if(alive){setValues(v);setPending(false);}}).catch(e=>{if(alive){setStatus(problem(e));setPending(false);}});return()=>{alive=false};},[doc,tick]);
+ function remember(old:Circuit){setHistory(h=>[...h.slice(-49),{doc:old,example,baseline}]);}
+ function commit(next:Circuit){projectRequest.current++;setProjectState(null);setProjectExportStatus("");editRevision.current++;wireRevision.current++;setReplacement(null);remember(doc);setDoc(next);setStatus("");}
+ function load(kind:Exclude<ExampleKind,"custom">){const next=makeExample(kind);commit(next);setExample(kind);setBaseline(next);setSelected(null);setSource(null);setHighlightedNet(null);setRoute("lab");}
+ function resetCircuit(){commit(structuredClone(baseline));setSelected(null);setSource(null);setHighlightedNet(null);}
+ function undo(){const previous=history.at(-1);if(previous){projectRequest.current++;setProjectState(null);setProjectExportStatus("");editRevision.current++;wireRevision.current++;setReplacement(null);setDoc(previous.doc);setExample(previous.example);setBaseline(previous.baseline);setHistory(h=>h.slice(0,-1));setSelected(null);setSource(null);setHighlightedNet(null);}}
+ function add(kind:Kind,x=180+(seq.current%5)*30,y=42+(seq.current%6)*48){let id:string;do{id="N"+(++seq.current);}while(doc.nodes.some(n=>n.id===id));commit({...doc,nodes:[...doc.nodes,{id,type:kind,x:fit(x,W-NW-8),y:fit(y,H-NH-8),value:0}]});setSelected(id);}
+ function toggle(id:string){commit({...doc,nodes:doc.nodes.map(n=>n.id===id&&n.type==="INPUT"?{...n,value:n.value===1?0:1}:n)});}
+ function applyTruth(inputs:string[],bits:number[]){
+  const actual=doc.nodes.filter(n=>n.type==="INPUT").map(n=>n.id);
+  if(actual.length!==inputs.length||bits.length!==inputs.length||actual.some((id,i)=>id!==inputs[i])||bits.some(v=>v!==0&&v!==1))return;
+  const byInput=new Map(inputs.map((id,i)=>[id,bits[i]]));
+  commit({...doc,nodes:doc.nodes.map(n=>n.type==="INPUT"?{...n,value:byInput.get(n.id)!}:n)});
+ }
+ function remove(){if(!selected)return;commit({nodes:doc.nodes.filter(n=>n.id!==selected),wires:doc.wires.filter(w=>w.from!==selected&&w.to!==selected)});setSelected(null);setSource(null);}
+ async function connect(to:string,pin:number,confirm=false){
+  if(!source)return;
+  const existing=doc.wires.find(w=>w.to===to&&w.pin===pin);
+  if(existing?.from===source){cancelWire();return;}
+  if(existing&&!confirm){wireRevision.current++;setReplacement({from:source,to,pin,oldFrom:existing.from});return;}
+  if(confirm&&(!replacement||replacement.from!==source||replacement.to!==to||replacement.pin!==pin||replacement.oldFrom!==existing?.from)){setReplacement(null);return;}
+  setReplacement(null);
+  const request=++wireRevision.current,revision=editRevision.current;
+  const next={...doc,wires:[...doc.wires.filter(w=>w.to!==to||w.pin!==pin),{from:source,to,pin}]};
+  try{await evaluate(next);if(request!==wireRevision.current||revision!==editRevision.current)return;commit(next);setSource(null);}
+  catch(e){if(request===wireRevision.current&&revision===editRevision.current)setStatus(problem(e));}
+ }
+ function cancelWire(){wireRevision.current++;setSource(null);setReplacement(null);}
+ function chooseOutput(id:string){wireRevision.current++;setReplacement(null);setSource(id);}
+ function disconnect(index:number){commit({...doc,wires:doc.wires.filter((_,i)=>i!==index)});setSource(null);}
+ function activatePin(e:ReactKeyboardEvent<SVGCircleElement>,action:()=>void){if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();action();}}
+ function keyPart(e:ReactKeyboardEvent<SVGGElement>,n:Part){
+  if(e.target!==e.currentTarget)return;
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(n.id);if(n.type==="INPUT")toggle(n.id);return;}
+  const dx=e.key==="ArrowLeft"?-10:e.key==="ArrowRight"?10:0,dy=e.key==="ArrowUp"?-10:e.key==="ArrowDown"?10:0;
+  if(!dx&&!dy)return;
+  e.preventDefault();setSelected(n.id);
+  const x=moveAxis(n.x,dx,W-NW),y=moveAxis(n.y,dy,H-NH);
+  if(x!==n.x||y!==n.y)commit({...doc,nodes:doc.nodes.map(part=>part.id===n.id?{...part,x,y}:part)});
+ }
+ function point(clientX:number,clientY:number){const el=canvas.current!;const p=el.createSVGPoint();p.x=clientX;p.y=clientY;return p.matrixTransform(el.getScreenCTM()!.inverse());}
+ function start(e:ReactPointerEvent<SVGGElement>,n:Part){if(e.button!==0)return;e.stopPropagation();const p=point(e.clientX,e.clientY);setSelected(n.id);drag.current={id:n.id,startX:p.x,startY:p.y,ox:n.x,oy:n.y,x:n.x,y:n.y,old:doc,revision:editRevision.current,dragged:false,moved:false};canvas.current!.setPointerCapture(e.pointerId);}
+ function move(e:ReactPointerEvent<SVGSVGElement>){
+  const d=drag.current;if(!d)return;
+  // A gesture can edit only the circuit revision it started in or produced.
+  if(d.revision!==editRevision.current){drag.current=null;return;}
+  const p=point(e.clientX,e.clientY),dx=p.x-d.startX,dy=p.y-d.startY;
+  if(!d.dragged&&Math.hypot(dx,dy)<4)return;
+  d.dragged=true;
+  const x=moveAxis(d.ox,dx,W-NW),y=moveAxis(d.oy,dy,H-NH);
+  if(x===d.x&&y===d.y)return;
+  d.x=x;d.y=y;
+  if(!d.moved){projectRequest.current++;setProjectState(null);remember(d.old);d.moved=true;setReplacement(null);}
+  d.revision=++editRevision.current;wireRevision.current++;
+  setDoc(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===d.id?{...n,x,y}:n)}));
+ }
+ function end(){const d=drag.current;drag.current=null;if(d&&d.revision===editRevision.current&&!d.dragged){const n=doc.nodes.find(n=>n.id===d.id);if(n?.type==="INPUT")toggle(n.id);}}
+ function drop(e:ReactDragEvent<SVGSVGElement>){e.preventDefault();const kind=e.dataTransfer.getData("application/x-mano-part");if(Object.hasOwn(pins,kind)){const p=point(e.clientX,e.clientY);add(kind as Kind,p.x-NW/2,p.y-NH/2);}}
+ async function importProject(file:File|undefined){
+  if(!file)return;
+  const request=++projectRequest.current,revision=editRevision.current,navigation=navigationRequest.current;
+  wireRevision.current++;setReplacement(null);setSource(null);
+  if(file.size>PROJECT_LIMIT){setProjectState("limit");return;}
+  setProjectState("reading");
+  try{
+   const next=readProject(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
+   await evaluate(next);
+   if(request!==projectRequest.current||revision!==editRevision.current)return;
+   commit(next);setExample("custom");setBaseline(next);setSelected(null);setHighlightedNet(null);setSource(null);
+   // Completing a file import must not undo newer deliberate navigation.
+   if(navigationRequest.current===navigation)setRoute("lab");
+   setProjectState("loaded");
+  }catch(e){if(request===projectRequest.current&&revision===editRevision.current)setProjectState(e instanceof Error&&e.message==="PROJECT_LIMIT"?"limit":"error");}
+ }
+ async function exportProject(){
+  if(projectExporting)return;
+  setProjectExporting(true);setProjectExportStatus(lang==="fa"?"در حال ذخیره…":"Saving project…");
+  try{
+   const content=writeProject(doc);
+   if(native){
+    const saved=await saveExportFile(content,"circuit.mano","mano");
+    setProjectExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));
+   }else{
+    const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));
+    const a=document.createElement("a");a.href=url;a.download="circuit.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setProjectExportStatus(lang==="fa"?"دانلود پروژه آغاز شد":"Browser project download started");
+   }
+  }catch(e){
+   setProjectExportStatus((lang==="fa"?"خطای ذخیره پروژه: ":"Project save failed: ")+(e instanceof Error?e.message:String(e)));
+  }finally{setProjectExporting(false);}
+ }
+ function finishTour(){localStorage.setItem("mano.tour","done");setTour(null);}
+ const signal=(id:string|undefined)=>id===undefined?null:values[id]??null;
+ const color=(id:string)=>signal(id)===1?"var(--high)":signal(id)===0?"var(--low)":"var(--unknown)";
+ const activeNet=highlightedNet&&doc.wires.some(w=>w.from===highlightedNet)?highlightedNet:null;
+ const inputDrivers=new Map(doc.wires.map(w=>[JSON.stringify([w.to,w.pin]),w.from]));
+ const driver=(id:string,pin:number)=>inputDrivers.get(JSON.stringify([id,pin]));
+ const byId=new Map(doc.nodes.map(n=>[n.id,n]));
+ return <div className="shell" data-workbench="react">
+ <header className="glass header"><div className="identity"><div className="logo brandLogo"><BrandMark size={37}/></div><div><strong>{t.brand}</strong><small>{lang==="fa"?"محیط مهندسی معماری کامپیوتر":"ENGINEERING WORKBENCH"}</small></div></div><nav className="menu" aria-label={lang==="fa"?"منوی اصلی":"Main menu"}><details><summary>{t.file}<ChevronDown size={13}/></summary><div className="fileMenu" onClick={e=>{if((e.target as HTMLElement).closest("button"))e.currentTarget.closest("details")?.removeAttribute("open");}}><button onClick={()=>load("blank")}>{t.blank}</button><button onClick={()=>load("half")}>{t.half}</button><button onClick={()=>load("full")}>{t.full}</button>{experiments.map(e=><button key={e.id} onClick={()=>load(e.id)}>{e[lang]}</button>)}</div></details><button data-testid="nav-home" aria-current={route==="home"?"page":undefined} onClick={()=>setRoute("home")}><Home size={15}/>{lang==="fa"?"خانه":"Home"}</button><button data-testid="nav-rtl" aria-current={route==="rtl"?"page":undefined} onClick={()=>setRoute("rtl")}>RTL / ASM</button><button data-testid="nav-cpu" aria-current={route==="cpu"?"page":undefined} onClick={()=>setRoute("cpu")}>{lang==="fa"?"پردازنده":"Computer"}</button><button data-testid="nav-sequential" aria-current={route==="sequential"?"page":undefined} onClick={()=>setRoute("sequential")}>{lang==="fa"?"ترتیبی":"Sequential"}</button><button data-testid="nav-lab" aria-current={route==="lab"?"page":undefined} onClick={()=>setRoute("lab")}>{t.lab}</button><button aria-current={route==="learn"?"page":undefined} onClick={()=>setRoute("learn")}>{t.learn}</button><button onClick={()=>setTour(0)}>{t.help}</button><button data-testid="nav-about" onClick={()=>setAbout(true)}>{lang==="fa"?"درباره":"About"}</button></nav><div className="headerEnd"><button className="icon" aria-label={lang==="fa"?"تغییر تم":"Toggle theme"} title={lang==="fa"?"تغییر تم":"Toggle theme"} data-testid="theme-toggle" onClick={()=>setTheme(v=>v==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={18}/>:<Moon size={18}/>}</button><button className="icon" aria-label={t.guide} onClick={()=>setTour(0)}><HelpCircle size={19}/></button><button className="icon" aria-label={t.settings} onClick={()=>setSettings(true)}><Settings size={19}/></button></div></header>
+ <main className="layout"><aside className="glass rail" aria-label={lang==="fa"?"محیط‌های کار":"Activities"}><button className={"railButton "+(route==="home"?"active":"")} aria-current={route==="home"?"page":undefined} title={lang==="fa"?"خانه":"Home"} aria-label={lang==="fa"?"خانه":"Home"} onClick={()=>setRoute("home")}><Home size={21}/></button><button className={"railButton "+(route==="lab"?"active":"")} title={t.lab} aria-label={t.lab} onClick={()=>setRoute("lab")}><CircuitBoard size={23}/></button><button className={"railButton "+(route==="learn"?"active":"")} title={t.learn} aria-label={t.learn} onClick={()=>setRoute("learn")}><BookOpen size={23}/></button><button className={"railButton "+(route==="rtl"?"active":"")} title="RTL / ASM" aria-label="RTL / ASM" onClick={()=>setRoute("rtl")}><FileText size={21}/></button><button className={"railButton "+(route==="cpu"?"active":"")} title={lang==="fa"?"پردازنده":"Computer"} aria-label={lang==="fa"?"پردازنده":"Computer"} onClick={()=>setRoute("cpu")}><Cpu size={21}/></button><button className={"railButton "+(route==="sequential"?"active":"")} title={lang==="fa"?"مدار ترتیبی":"Sequential lab"} aria-label={lang==="fa"?"مدار ترتیبی":"Sequential lab"} onClick={()=>setRoute("sequential")}><Activity size={21}/></button><div className="grow"/><button className="railButton" aria-label={t.settings} onClick={()=>setSettings(true)}><Settings size={21}/></button></aside>
+ {route==="home"?<HomePanel lang={lang} native={native} onNavigate={setRoute}/>:route==="lab"?<><aside className="glass library"><span className="eyebrow">{t.tools}</span><h2>{t.library}</h2><div className="librarySearch"><Search size={15}/><input aria-label={t.search} placeholder={t.search} value={filter} onChange={e=>setFilter(e.target.value)}/></div><div className="components">{(Object.keys(pins) as Kind[]).filter(k=>k.toLowerCase().includes(filter.toLowerCase())).map(k=><button key={k} draggable onDragStart={e=>{e.dataTransfer.setData("application/x-mano-part",k);e.dataTransfer.effectAllowed="copy";}} onClick={()=>add(k)} aria-label={t.add+" "+k}><svg className="gateGlyph" viewBox="0 0 100 56" aria-hidden="true"><GateGraphic kind={k} selected={false}/></svg><strong>{k}</strong><Plus size={14}/></button>)}</div><details className="libraryHelp"><summary>{lang==="fa"?"راهنمای کار با مدار":"Editing shortcuts"}</summary><p>{t.hint}</p><p>{t.keyboard}</p></details><div className="projectActions"><button data-testid="project-open" onClick={()=>projectFile.current?.click()}><FolderOpen size={15}/>{t.openProject}</button><input data-testid="project-file" ref={projectFile} type="file" accept=".mano,.datmano,.json,application/json" hidden onChange={e=>{void importProject(e.target.files?.[0]);e.target.value="";}}/><button data-testid="project-export" disabled={projectState==="reading"||projectExporting} onClick={()=>void exportProject()}><Download size={15}/>{projectExporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.saveProject}</button>{projectExportStatus&&<p data-testid="project-export-status" role="status">{projectExportStatus}</p>}{projectState&&<p data-testid="project-status" role={projectState==="error"||projectState==="limit"?"alert":"status"}>{projectState==="reading"?t.projectBusy:projectState==="error"?t.projectError:projectState==="limit"?t.projectLimit:t.projectReady}</p>}<button className="secondary" onClick={()=>load("blank")}><Plus size={16}/>{t.blank}</button></div></aside>
+ <section className="center"><div className="glass tabs"><button className={example==="half"?"tab selected":"tab"} onClick={()=>load("half")}>{t.half}</button><button className={example==="full"?"tab selected":"tab"} onClick={()=>load("full")}>{t.full}</button><label className="experimentPicker"><span className="hint">{lang==="fa"?"آزمایش‌های بیشتر":"More experiments"}</span><select data-testid="circuit-experiment" value={example==="mux"||example==="decoder"?example:""} onChange={e=>{if(e.target.value==="mux"||e.target.value==="decoder")load(e.target.value);}}><option value="" disabled>{lang==="fa"?"انتخاب آزمایش":"Choose experiment"}</option>{experiments.map(e=><option key={e.id} value={e.id}>{e[lang]}</option>)}</select></label><div className="grow"/><span className="chip">{native?"RUST":"BROWSER"}</span></div><div className="glass toolbar"><div><span className="eyebrow">{t.logic}</span><h1>{exampleTitle}</h1></div><div className="grow"/><button className="icon" aria-label={t.undo} disabled={!history.length} onClick={undo}><Undo2 size={19}/></button><button className="icon" aria-label={t.reset} onClick={resetCircuit}><RotateCcw size={19}/></button><button className="primary" onClick={()=>rerun(i=>i+1)}><Play size={17} fill="currentColor"/>{t.run}</button>{activeNet&&<button data-testid="clear-net-trace" onClick={()=>setHighlightedNet(null)}>{t.clearTrace} · <span dir="ltr">{activeNet}</span></button>}</div>
+ <div className="canvasWrap"><svg ref={canvas} aria-label={t.canvas} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancelWire();}}} viewBox={"0 0 "+W+" "+H} onPointerMove={move} onPointerUp={end} onPointerCancel={()=>{drag.current=null}} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerDown={()=>setSelected(null)}>
+ <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--grid)"/></pattern></defs><rect width={W} height={H} fill="url(#grid)"/>
+ {doc.wires.map((w,i)=>{const a=byId.get(w.from),b=byId.get(w.to);return a&&b?<path className={"wire"+(activeNet?(activeNet===w.from?" tracedWire":" dimmedWire"):"")} key={i} data-wire-source={w.from} data-wire-target={w.to} data-wire-pin={w.pin} data-signal={signal(w.from)??"?"} d={wirePath(out(a),input(b,w.pin))} stroke={color(a.id)} strokeDasharray={signal(w.from)===null?"5 4":undefined}/>:null;})}
+ {doc.nodes.map(n=><g key={n.id} data-node={n.id} className="part" tabIndex={0} role="group" aria-label={n.id+" · "+n.type} onFocus={e=>{if(e.target===e.currentTarget)setSelected(n.id);}} onKeyDown={e=>keyPart(e,n)} transform={"translate("+n.x+" "+n.y+")"} onPointerDown={e=>start(e,n)}><GateGraphic kind={n.type} selected={selected===n.id}/><text x="50" y={n.type==="INPUT"||n.type==="PROBE"?21:-2} textAnchor="middle">{n.type==="INPUT"||n.type==="PROBE"?n.id:n.type+" · "+n.id}</text><text className="nodeValue" x={n.type==="NOT"?38:50} y={n.type==="INPUT"||n.type==="PROBE"?43:34} textAnchor="middle" style={{fill:color(n.id)}}>{values[n.id]??"?"}</text>{Array.from({length:pins[n.type]},(_,i)=><circle key={i} data-in={n.id} data-pin={i} className="pin" tabIndex={0} role="button" aria-label={n.id+" · "+t.inputPin+" "+(i+1)} onKeyDown={e=>activatePin(e,()=>{void connect(n.id,i)})} cx={0} cy={(i+1)*NH/(pins[n.type]+1)} r="7" onPointerDown={e=>{e.stopPropagation();void connect(n.id,i)}}/>)}{n.type!=="PROBE"&&<circle data-out={n.id} className={"pin "+(source===n.id?"source":"")} tabIndex={0} role="button" aria-label={n.id+" · "+t.outputPin} aria-pressed={source===n.id} onKeyDown={e=>activatePin(e,()=>chooseOutput(n.id))} cx={NW} cy={NH/2} r="7" style={{fill:color(n.id)}} onPointerDown={e=>{e.stopPropagation();chooseOutput(n.id)}}/>}</g>)}</svg><div className="canvasHud" aria-hidden="true"><span>{doc.nodes.length} {lang==="fa"?"قطعه":"parts"}</span><span>{doc.wires.length} {lang==="fa"?"سیم":"wires"}</span></div><div className="canvasLegend" aria-hidden="true"><span><i/>0</span><span><i className="high"/>1</span><span><i className="unknown"/>?</span></div>{replacement?<div className="wireReplacement" role="group" aria-label={t.replacePrompt} onKeyDown={e=>{if(e.key==="Escape")cancelWire();}}><p>{t.replacePrompt}</p><small dir="ltr">{replacement.oldFrom} → {replacement.to}:{replacement.pin+1} ⟶ {replacement.from} → {replacement.to}:{replacement.pin+1}</small><div><button data-testid="keep-wire" onClick={cancelWire}>{t.keepWire}</button><button className="primary" data-testid="replace-wire" onClick={()=>void connect(replacement.to,replacement.pin,true)}>{t.replaceWire}</button></div></div>:source&&<button className="cancelWire" onClick={cancelWire}>{t.cancelWire} · {source}</button>}</div>
+ <div className="glass results"><div className="resultsHead"><h2>{t.results}</h2><span role="status" className={status?"error":"state"}>{status|| (pending?t.pending:t.ready)}</span></div><div className="outputs" data-testid="outputs" data-engine={pending?"pending":status?"error":native?"rust":"browser"}>{doc.nodes.filter(n=>n.type==="PROBE").length?doc.nodes.filter(n=>n.type==="PROBE").map(n=><div key={n.id} className="output"><span>{n.id}</span><strong data-probe={n.id} style={{color:color(n.id)}}>{values[n.id]??"?"}</strong></div>):<span>{t.empty}</span>}</div><TruthPanel lang={lang} doc={doc} onApply={applyTruth}/></div></section>
+ <aside className="glass inspector"><span className="eyebrow">{t.view}</span><h2>{t.inspector}</h2>{component?<><div className="selectedCard"><strong>{component.id}</strong><span>{component.type}</span><b style={{color:color(component.id)}}>{values[component.id]??"?"}</b></div>{component.type==="INPUT"&&<button onClick={()=>toggle(component.id)}>0 ↔ 1</button>}<div className="signalList"><h3>{t.signals}</h3>{Array.from({length:pins[component.type]},(_,i)=>{const from=driver(component.id,i);return <div className="signalRow" key={i} data-inspect-pin={i} data-signal={signal(from)??"?"}><span>{t.inputPin} {i+1}<small dir="auto">{from??t.unconnected}</small></span><b dir="ltr">{signal(from)??"?"}</b></div>})}{component.type!=="PROBE"&&<div className="signalRow" data-inspect-output data-signal={signal(component.id)??"?"}><span>{t.outputPin}</span><b dir="ltr">{signal(component.id)??"?"}</b></div>}</div><div className="connectionList"><h3>{t.connections}</h3>{doc.wires.map((w,i)=>w.from===component.id||w.to===component.id?<div className="connectionRow" key={i}><button className="netTrace" aria-pressed={activeNet===w.from} onClick={()=>setHighlightedNet(activeNet===w.from?null:w.from)} aria-label={t.trace+" "+w.from}><span dir="ltr">{w.from} → {w.to}:{w.pin+1}</span><b dir="ltr">{signal(w.from)??"?"}</b></button><button onClick={()=>disconnect(i)} aria-label={t.disconnect+" "+w.from+" → "+w.to+" "+(w.pin+1)}><Trash2 size={14}/></button></div>:null)}</div><button onClick={remove} className="secondary"><Trash2 size={16}/>{t.remove}</button></>:<div className="inspectorEmpty"><MousePointer2 size={26}/><p>{t.selected}</p><p>{lang==="fa"?"برای بررسی پایه‌ها و اتصالات روی یک قطعه کلیک کنید.":"Select a part to inspect its pins and connections."}</p></div>}<div className="grow"/><div className="inspectMeta"><div><span>{lang==="fa"?"قطعات":"Components"}</span><strong>{doc.nodes.length}</strong></div><div><span>{lang==="fa"?"اتصالات":"Connections"}</span><strong>{doc.wires.length}</strong></div></div></aside></>:route==="learn"?<section className="glass lesson"><span className="eyebrow">{lang==="fa"?"آکادمی یادگیری":"LEARNING ACADEMY"}</span><h1 className="brandColorMotion">{lang==="fa"?"آموزش مانو و راهنمای برنامه":"Learn Mano and the workbench"}</h1><div className="academyIntro"><p>{lang==="fa"?"درس‌های تعاملی، آزمایشگاه‌های واقعی و تمرین‌های مرحله‌ای را از مسیر زیر انتخاب کنید.":"Choose an interactive lesson, a live laboratory or step-by-step practice below."}</p><button className="primary" onClick={()=>setRoute("lab")}>{t.openLab}<ChevronRight size={18}/></button></div><LearnIndex lang={lang} onRtl={()=>setRoute("rtl")} onCpu={()=>setRoute("cpu")} onExperiment={load} onSequential={()=>setRoute("sequential")}/></section>:null}<RtlPanel lang={lang} active={route==="rtl"} theme={theme}/><CpuPanel lang={lang} active={route==="cpu"}/><SequentialPanel lang={lang} active={route==="sequential"}/></main>
+ <footer className="glass footer"><span><span className="dot"/> {t.scope}</span><span>{lang.toUpperCase()} · {native?"Native Rust IPC":"Browser model"}</span></footer>
+ {about&&<AboutPanel lang={lang} onClose={()=>setAbout(false)}/>}
+ {settings&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")setSettings(false)}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.settings}><h2>{t.settings}</h2><h3>{t.choose}</h3><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><h3>{t.appearance}</h3><div className="choices"><button aria-pressed={theme==="light"} onClick={()=>setTheme("light")}><Sun size={18}/>{t.light}</button><button aria-pressed={theme==="dark"} onClick={()=>setTheme("dark")}><Moon size={18}/>{t.dark}</button></div><label className="check"><input data-testid="reduce-toggle" type="checkbox" checked={reduce} onChange={e=>setReduce(e.target.checked)}/>{t.reduce}</label><label className="check"><input data-testid="motion-toggle" type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/>{lang==="fa"?"انیمیشن‌های نرم رابط":"Interface animations"}</label><button autoFocus className="primary" onClick={()=>setSettings(false)}>{t.finish}</button></section></div>}
+ {splash&&<div className="startupSplash" data-testid="startup-splash" role="status" aria-label={lang==="fa"?"آماده‌سازی مانو استودیو":"Preparing Mano Studio"}><div className="startupCard"><div className="startupMark brandLogo"><BrandMark size={88}/></div><h1>{lang==="fa"?"مانو استودیو":"Mano Studio"}</h1><p>{lang==="fa"?"محیط مهندسی و یادگیری معماری کامپیوتر":"Computer architecture engineering & learning"}</p><div className="startupTrack" aria-hidden="true"><div/></div><span className="hint">{lang==="fa"?"آماده‌سازی محیط کار…":"Preparing the workbench…"}</span></div></div>}
+ {tour!==null&&!splash&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")finishTour()}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.guide}><div className="logo big brandLogo"><BrandMark size={58}/></div><span className="eyebrow">MANO STUDIO · {tour+1}/4</span><h1>{tourPages[lang][tour][0]}</h1><p>{tourPages[lang][tour][1]}</p>{tour===0&&<><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><p className="credit">{t.credit}</p></>}<div className="tourActions"><button data-testid="startup-tour-skip" onClick={finishTour}>{t.skip}</button><div className="grow"/><button disabled={tour===0} onClick={()=>setTour(tour-1)}>{t.back}</button><button autoFocus className="primary" onClick={()=>tour===3?finishTour():setTour(tour+1)}>{tour===3?t.finish:t.next}</button></div></section></div>}
+ </div>
+}
+const mount=document.getElementById("root")!;
+createRoot(mount).render(<Workbench mount={mount}/>);

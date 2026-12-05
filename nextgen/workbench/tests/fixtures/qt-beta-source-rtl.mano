@@ -1,0 +1,6 @@
+{
+  "format": "mano-studio",
+  "version": 1,
+  "kind": "rtl",
+  "payload": "D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0"
+}

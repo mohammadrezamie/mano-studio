@@ -1,0 +1,456 @@
+//! Strict, bounded recognition of complete timed Mano instruction traces.
+//! Each microstep is an unordered set of simultaneous transfers; steps are ordered.
+//! A decoder qualifier must agree with the recognized instruction and timing.
+use super::{canonicalize,diag,lex,Diagnostic};
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum Control { Bare, Memory(u8), Register, Io, Indirect, RegisterBit(u8), IoBit(u8) }
+#[derive(Clone,Debug)]
+struct Step { time:u8, control:Control, line:usize, transfers:Vec<Vec<String>> }
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct TimedInstruction {
+    pub line:usize, pub mnemonic:&'static str, pub memory:bool, pub indirect:bool, pub operand:Option<u16>,
+}
+impl TimedInstruction {
+    pub fn assembly(&self)->String {
+        if self.memory { format!("{} {}{}", self.mnemonic, if self.indirect {"I "} else {""}, self.operand.map_or_else(||"X".into(),|a|format!("{a:03X}"))) }
+        else { self.mnemonic.into() }
+    }
+}
+fn error(line:usize,code:&'static str,message:&'static str)->Diagnostic {diag(line,1,code,message)}
+fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
+    let label_column=raw.chars().take_while(|c|c.is_whitespace()).count()+1;
+    let timing_column=raw.char_indices().filter(|(_,c)|c.eq_ignore_ascii_case(&'T')).last()
+        .map(|(index,_)|raw[..index].chars().count()+1).unwrap_or(label_column);
+    let s:String=raw.chars().filter(|c|!c.is_whitespace()).map(|c|match c {
+        '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
+        _=>c.to_ascii_uppercase(),
+    }).collect();
+    let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
+    // Explicit textbook instruction-bit selectors must not be discarded.
+    // rB is register-reference; pB is I/O. See upstream reference review.
+    let (t,selector)=if let Some((clock,bit))=t.split_once("RB"){
+        (clock,Some(("RB",bit)))
+    }else if let Some((clock,bit))=t.split_once("PB"){
+        (clock,Some(("PB",bit)))
+    }else{(t,None)};
+    if t.is_empty()||!t.bytes().all(|c|c.is_ascii_digit()){
+        return Err(diag(line,timing_column+1,"RTL_TIMING","Invalid sequence-counter label"));
+    }
+    let time=t.parse::<u8>().ok().filter(|n|*n<=15)
+        .ok_or_else(||diag(line,timing_column,"RTL_TIMING","Sequence counter must be T0 through T15"))?;
+    let control=match control{
+        ""=>Control::Bare,"D0"=>Control::Memory(0),"D1"=>Control::Memory(1),"D2"=>Control::Memory(2),
+        "D3"=>Control::Memory(3),"D4"=>Control::Memory(4),"D5"=>Control::Memory(5),"D6"=>Control::Memory(6),
+        "D7I'"=>Control::Register,"D7I"=>Control::Io,"D7'I"=>Control::Indirect,
+        _=>return Err(diag(line,label_column,"RTL_CONTROL","Unsupported or ambiguous decoder qualifier")),
+    };
+    let control=if let Some((kind,raw_bit))=selector{
+        let bit=raw_bit.parse::<u8>().ok().filter(|b|raw_bit.bytes().all(|c|c.is_ascii_digit())&&*b<=11)
+            .ok_or_else(||diag(line,label_column,"RTL_CONTROL","Invalid instruction-bit selector; use B0 through B11"))?;
+        match (control,kind){
+            (Control::Register,"RB")=>Control::RegisterBit(bit),
+            (Control::Io,"PB") if bit>=6=>Control::IoBit(bit),
+            _=>return Err(diag(line,label_column,"RTL_CONTROL","Instruction-bit selector contradicts the decoder group")),
+        }
+    }else{control};
+    Ok((control,time))
+}
+fn transfers(raw:&str,line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
+    let tokens=canonicalize(lex(raw,line,false)?);
+    transfers_from_tokens(&tokens,line)
+}
+fn validate_delimiters(tokens:&[Token],line:usize)->Result<(),Diagnostic>{
+    let mut stack:Vec<(&str,usize)>=Vec::new();
+    for token in tokens{
+        match token.text.as_str(){
+            "("|"["=>stack.push((token.text.as_str(),token.column)),
+            ")"|"]"=>{
+                let Some((opening,_))=stack.pop() else{
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Unmatched closing delimiter"));
+                };
+                if !matches!((opening,token.text.as_str()),("(",")")|("[","]")){
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Mismatched closing delimiter"));
+                }
+            }
+            _=>{}
+        }
+    }
+    if let Some((_,column))=stack.last(){
+        return Err(diag(line,*column,"RTL_SYNTAX","Unclosed opening delimiter"));
+    }
+    Ok(())
+}
+fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
+    let mut groups=Vec::new();let mut group=Vec::new();
+    for token in tokens{
+        if token.text==","{
+            if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Empty transfer"));}
+            validate_delimiters(&group,line)?;
+            let transfers=std::mem::take(&mut group).into_iter().map(|token|token.text).collect();
+            groups.push(normalize_condition(transfers));
+        }else{group.push(token.clone());}
+    }
+    if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Missing transfer after timing label or comma"));}
+    validate_delimiters(&group,line)?;
+    groups.push(normalize_condition(group.into_iter().map(|token|token.text).collect()));Ok(groups)
+}
+fn normalize_condition(mut t:Vec<String>)->Vec<String>{
+    // Only unwrap IF (condition) THEN, not nested expressions or register slices.
+    if t.first().is_some_and(|s|s=="IF")&&t.get(1).is_some_and(|s|s=="("){
+        if let Some(i)=t.iter().position(|s|s=="THEN"){
+            if i>=4&&t[i-1]==")"&&!t[2..i-1].iter().any(|s|s=="("||s==")"){
+                t.remove(i-1);t.remove(1);
+            }
+        }
+    }
+    // A parenthesized single skip action is another textbook-style notation.
+    // Do not unwrap arbitrary expressions or multiple assignments.
+    if t.first().is_some_and(|s|s=="IF"){
+        if let Some(i)=t.iter().position(|s|s=="THEN"){
+            if t.len()==i+8&&t[i+1]=="("&&t[i+2]=="PC"&&
+                matches!(t[i+3].as_str(),"←"|"=")&&t[i+4]=="PC"&&
+                t[i+5]=="+"&&t[i+6]=="1"&&t[i+7]==")"{
+                t.pop();t.remove(i+1);
+            }
+        }
+    }
+    // A bare '=' assignment is allowed only at the destination boundary.
+    // IF conditions retain their equality token.
+    if t.first().is_some_and(|s|s!="IF"){
+        let mut depth=0usize;
+        for token in &mut t{
+            if token=="["||token=="("{depth+=1;}
+            else if token=="]"||token==")"{depth=depth.saturating_sub(1);}
+            else if depth==0&&(token=="←"||token=="="){*token="←".into();break;}
+        }
+    }else if let Some(i)=t.iter().position(|s|s=="THEN"){
+        if t.get(i+2).is_some_and(|s|s=="="){t[i+2]="←".into();}
+    }
+    // Normalize only the exact commutative AC/DR operation, preserving
+    // the destination, other transfers, carry, and timing requirements.
+    if t.len()==5&&t[0]=="AC"&&t[1]=="←"&&t[2]=="DR"&&matches!(t[3].as_str(),"+"|"&")&&t[4]=="AC"{t.swap(2,4);}
+    t
+}
+fn sorted(mut groups:Vec<Vec<String>>)->Vec<Vec<String>>{groups.sort();groups}
+fn matches(step:&Step,expected:&str)->bool{
+    sorted(step.transfers.clone())==sorted(transfers(expected,step.line).expect("static transfer pattern"))
+}
+fn reset(step:&Step)->bool{
+    let r=transfers("SC ← 0",step.line).expect("static reset");
+    step.transfers.iter().any(|g|g==&r[0])
+}
+fn exact(step:&Step,t:u8,control:Control,expected:&str)->bool{
+    step.time==t&&(step.control==Control::Bare||step.control==control)&&matches(step,expected)
+}
+struct Pattern { name:&'static str, control:Control, steps:&'static [(u8,&'static str)] }
+const MEMORY:&[Pattern]=&[
+    Pattern{name:"AND",control:Control::Memory(0),steps:&[(4,"DR ← M[AR]"),(5,"AC ← AC & DR, SC ← 0")]},
+    Pattern{name:"ADD",control:Control::Memory(1),steps:&[(4,"DR ← M[AR]"),(5,"AC ← AC + DR, E ← COUT, SC ← 0")]},
+    Pattern{name:"LDA",control:Control::Memory(2),steps:&[(4,"DR ← M[AR]"),(5,"AC ← DR, SC ← 0")]},
+    Pattern{name:"STA",control:Control::Memory(3),steps:&[(4,"M[AR] ← AC, SC ← 0")]},
+    Pattern{name:"BUN",control:Control::Memory(4),steps:&[(4,"PC ← AR, SC ← 0")]},
+    Pattern{name:"BSA",control:Control::Memory(5),steps:&[(4,"M[AR] ← PC, AR ← AR + 1"),(5,"PC ← AR, SC ← 0")]},
+    Pattern{name:"ISZ",control:Control::Memory(6),steps:&[(4,"DR ← M[AR]"),(5,"DR ← DR + 1"),(6,"M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1, SC ← 0")]},
+];
+const REG_IO:&[Pattern]=&[
+    Pattern{name:"CLA",control:Control::Register,steps:&[(3,"AC ← 0, SC ← 0")]},
+    Pattern{name:"CLE",control:Control::Register,steps:&[(3,"E ← 0, SC ← 0")]},
+    Pattern{name:"CMA",control:Control::Register,steps:&[(3,"AC ← AC', SC ← 0")]},
+    Pattern{name:"CMA",control:Control::Register,steps:&[(3,"AC ← ~AC, SC ← 0")]},
+    Pattern{name:"CME",control:Control::Register,steps:&[(3,"E ← E', SC ← 0")]},
+    Pattern{name:"CME",control:Control::Register,steps:&[(3,"E ← ~E, SC ← 0")]},
+    Pattern{name:"CIR",control:Control::Register,steps:&[(3,"AC ← SHR AC, AC(15) ← E, E ← AC(0), SC ← 0")]},
+    Pattern{name:"CIR",control:Control::Register,steps:&[(3,"AC(0-14) ← AC(1-15), AC(15) ← E, E ← AC(0), SC ← 0")]},
+    Pattern{name:"CIL",control:Control::Register,steps:&[(3,"AC ← SHL AC, AC(0) ← E, E ← AC(15), SC ← 0")]},
+    Pattern{name:"CIL",control:Control::Register,steps:&[(3,"AC(1-15) ← AC(0-14), AC(0) ← E, E ← AC(15), SC ← 0")]},
+    Pattern{name:"INC",control:Control::Register,steps:&[(3,"AC ← AC + 1, SC ← 0")]},
+    Pattern{name:"SPA",control:Control::Register,steps:&[(3,"IF AC(15) = 0 THEN PC ← PC + 1, SC ← 0")]},
+    Pattern{name:"SNA",control:Control::Register,steps:&[(3,"IF AC(15) = 1 THEN PC ← PC + 1, SC ← 0")]},
+    Pattern{name:"SZA",control:Control::Register,steps:&[(3,"IF AC = 0 THEN PC ← PC + 1, SC ← 0")]},
+    Pattern{name:"SZE",control:Control::Register,steps:&[(3,"IF E = 0 THEN PC ← PC + 1, SC ← 0")]},
+    Pattern{name:"HLT",control:Control::Register,steps:&[(3,"S ← 0, SC ← 0")]},
+    Pattern{name:"INP",control:Control::Io,steps:&[(3,"AC(0-7) ← INPR, FGI ← 0, SC ← 0")]},
+    Pattern{name:"OUT",control:Control::Io,steps:&[(3,"OUTR ← AC(0-7), FGO ← 0, SC ← 0")]},
+    Pattern{name:"SKI",control:Control::Io,steps:&[(3,"IF FGI = 1 THEN PC ← PC + 1, SC ← 0")]},
+    Pattern{name:"SKO",control:Control::Io,steps:&[(3,"IF FGO = 1 THEN PC ← PC + 1, SC ← 0")]},
+    Pattern{name:"ION",control:Control::Io,steps:&[(3,"IEN ← 1, SC ← 0")]},
+    Pattern{name:"IOF",control:Control::Io,steps:&[(3,"IEN ← 0, SC ← 0")]},
+];
+// Share the assembler's fixed machine words, not another opcode-bit table.
+// The transfer pattern remains mandatory: a bit label alone never translates.
+fn control_matches(control:Control,pattern:&Pattern)->bool{
+    if control==pattern.control{return true;}
+    let bit=match (control,pattern.control){
+        (Control::RegisterBit(bit),Control::Register)|(Control::IoBit(bit),Control::Io)=>bit,
+        _=>return false,
+    };
+    crate::assembly::FIXED.iter().find(|(name,_)|*name==pattern.name)
+        .is_some_and(|(_,word)|(*word&0x0fff)==(1u16<<bit))
+}
+fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
+    let line=block[0].line;
+    let mut exec=block;let mut indirect=false;
+    if block[0].time<=2{
+        if block.len()<4||block[..3].iter().any(|s|s.control!=Control::Bare)
+            ||!exact(&block[0],0,Control::Bare,"AR ← PC")
+            ||!exact(&block[1],1,Control::Bare,"IR ← M[AR], PC ← PC + 1")
+            ||!(exact(&block[2],2,Control::Bare,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+                 ||exact(&block[2],2,Control::Bare,"Decode IR, AR ← IR(0-11), I ← IR(15)")){
+            return Err(error(line,"RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
+        }
+        exec=&block[3..];
+    }
+    // A qualified D7'I or explicit I=1 pointer step is sufficient evidence
+    // even in an execution fragment. A bare unconditional pointer transfer
+    // still requires the preceding complete canonical fetch/decode sequence.
+    let fetched=block[0].time<=2;
+    if exec.first().is_some_and(|s|s.time==3&&(
+        (s.control==Control::Indirect&&matches(s,"AR ← M[AR]"))||
+        (s.control==Control::Bare&&(matches(s,"IF I = 1 THEN AR ← M[AR]")||
+            (fetched&&matches(s,"AR ← M[AR]")))))){
+        indirect=true;exec=&exec[1..];
+    }
+    if exec.is_empty(){return Err(error(line,"RTL_NO_INSTRUCTION","Fetch or pointer path contains no execution"));}
+    for (patterns,memory) in [(MEMORY,true),(REG_IO,false)]{
+        if indirect&&!memory{continue;}
+        for pattern in patterns{
+            if exec.len()!=pattern.steps.len(){continue;}
+            // Do not mix qualified and bare execution steps: the decoder must be
+            // consistent throughout a qualified instruction.
+            let uniform=exec.iter().all(|s|s.control==Control::Bare)||exec.iter().all(|s|control_matches(s.control,pattern));
+            if uniform&&exec.iter().zip(pattern.steps).all(|(s,(t,body))|s.time==*t&&matches(s,body)){
+                return Ok(TimedInstruction{line:exec[0].line,mnemonic:pattern.name,memory,indirect,operand:None});
+            }
+        }
+    }
+    // Only diagnose a known exact transfer pattern; do not guess an opcode
+    // from a partial or otherwise conflicting trace.
+    for (patterns,memory) in [(MEMORY,true),(REG_IO,false)]{
+        if indirect&&!memory{continue;}
+        for pattern in patterns{
+            if exec.len()!=pattern.steps.len()||!exec.iter().zip(pattern.steps).all(|(s,(_,body))|matches(s,body)){continue;}
+            if let Some((s,_))=exec.iter().zip(pattern.steps).find(|(s,(t,_))|s.time!=*t){
+                return Err(error(s.line,"RTL_STEP_TIMING","Transfers match a known instruction but occur at the wrong timing step"));
+            }
+            if let Some(s)=exec.iter().find(|s|s.control!=Control::Bare&&!control_matches(s.control,pattern)){
+                return Err(error(s.line,"RTL_DECODER_MISMATCH","Decoder or instruction-bit qualifier contradicts the instruction's actual transfers"));
+            }
+            return Err(error(exec[0].line,"RTL_CONTROL_MIXED","Use consistent decoder qualifiers throughout the instruction"));
+        }
+    }
+    if exec.len()==2&&matches(&exec[0],"DR ← M[AR]")&&matches(&exec[1],"AC ← AC + DR, SC ← 0"){
+        return Err(error(exec[1].line,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
+    }
+    Err(error(exec[0].line,"RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
+}
+/// Accept strict timed blocks, optional canonical fetch/decode and indirect path,
+/// plus decoder-qualified or bare execution fragments. An explicit indirect
+/// pointer step may precede a memory execution fragment without fetch.
+/// Every block must end in SC=0.
+/// Plain timing traces emit X; explicit validated #@mano-word annotations may preserve operands. Untimed shorthand is separate.
+pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
+    if super::reverse::has_address_metadata(source){return super::reverse::translate_addressed(source);}
+    translate_timed_plain(source)
+}
+pub(super) fn translate_timed_plain(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
+    if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
+    for (idx,raw) in super::source_lines(source).enumerate(){
+        let line=idx+1;let raw=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+        if raw.trim().is_empty(){continue;}
+        let (head,body)=raw.split_once(':').ok_or_else(||error(line,"RTL_TIMING","Timed input requires a label on each transfer line"))?;
+        let (control,time)=prefix(head,line)?;
+        let current=transfers(body,line).map_err(|mut d|{d.column+=head.chars().count()+1;d})?;
+        if let Some(last)=block.last_mut(){
+            // A completed reset ends the instruction even if the next
+            // instruction uses the same decoder and timing (e.g. CLA, INC).
+            // A reset may be written first on a split physical timing line.
+            // Only continue a reset-bearing block when it is not already a
+            // complete instruction and the following line has the same label.
+            // A completed instruction still starts a fresh block, including
+            // consecutive register operations at T3.
+            let same=last.time==time&&last.control==control;
+            let ended=reset(last);
+            if same&&!ended{
+                last.transfers.extend(current);continue;
+            }
+            if ended{
+                match recognize(&block){
+                    Ok(item)=>{instructions.push(item);block.clear();}
+                    Err(_) if same=>{block.last_mut().expect("nonempty block").transfers.extend(current);continue;}
+                    Err(d)=>return Err(d),
+                }
+            }else if time<=last.time{
+                return Err(error(line,"RTL_TIMING_ORDER","Timing must advance within an instruction; split same-time transfers must share the qualifier"));
+            }
+        }
+        block.push(Step{time,control,line,transfers:current});
+        if block.len()>16{return Err(error(line,"RTL_TIMING","Too many distinct timing steps"));}
+    }
+    if let Some(last)=block.last(){
+        if !reset(last){return Err(error(last.line,"RTL_INCOMPLETE","Instruction requires final SC reset"));}
+        instructions.push(recognize(&block)?);
+    }
+    if instructions.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No timed instructions provided"));}
+    Ok(instructions)
+}
+
+// Untimed microsteps use a physical line or semicolon-separated sequential group.
+// Reuse the same semantic patterns; do not generate timing labels or infer a
+// missing data transfer. Only the final sequence-counter reset may be omitted.
+use super::{Instruction, Rule, Token, compiled_rules};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AssemblyLine {
+    pub line: usize,
+    pub assembly: String,
+}
+fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
+    let mut rows=Vec::new();
+    for (i,raw) in super::source_lines(source).enumerate(){
+        let line=i+1;
+        for tokens in super::sequential_groups(raw,line)?{
+            rows.push((Step{time:0,control:Control::Bare,line,transfers:transfers_from_tokens(&tokens,line)?},tokens));
+        }
+    }
+    Ok(rows)
+}
+fn matches_untimed(step:&Step,expected:&str,final_step:bool)->bool{
+    let mut pattern=transfers(expected,step.line).expect("static pattern");
+    if sorted(step.transfers.clone())==sorted(pattern.clone()){return true;}
+    if !final_step||reset(step){return false;}
+    let sc=transfers("SC ← 0",step.line).expect("static reset");
+    pattern.retain(|group|group!=&sc[0]);
+    sorted(step.transfers.clone())==sorted(pattern)
+}
+fn complete_fetch(rows:&[(Step,Vec<Token>)],i:usize)->bool{
+    i+2<rows.len()
+        &&matches(&rows[i].0,"AR ← PC")
+        &&matches(&rows[i+1].0,"IR ← M[AR], PC ← PC + 1")
+        &&(matches(&rows[i+2].0,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+          ||matches(&rows[i+2].0,"Decode IR, AR ← IR(0-11), I ← IR(15)"))
+}
+fn compact(row:&(Step,Vec<Token>),rules:&[(&Rule,Vec<Token>)],symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Instruction,Diagnostic>{
+    super::recognize(&row.1,rules,row.0.line,symbols)
+}
+/// Untimed instruction-level RTL and complete execution microsteps may be
+/// combined. A complete canonical fetch is optional. A bare pointer transfer
+/// is accepted only following that fetch; conditional I=1 pointer transfer is
+/// explicit enough without fetch. Missing final SC reset is allowed; missing
+/// data transfers (including ADD carry-out) are not. Ambiguous matches fail.
+pub fn translate_untimed(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_untimed_impl(source,None)
+}
+pub fn translate_untimed_with_symbols(source:&str,program:&crate::assembly::Program)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_untimed_impl(source,Some(&program.symbols))
+}
+fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
+    if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    super::reverse::reject_address_metadata(source)?;
+    let rows=collect_untimed(source)?;
+    if rows.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No untimed instructions provided"));}
+    let rules=compiled_rules();
+    let mut output=Vec::new();let mut i=0;
+    while i<rows.len(){
+        let first=i;let mut exec=i;let mut indirect=false;
+        let fetch=matches(&rows[i].0,"AR ← PC");
+        if fetch{
+            if !complete_fetch(&rows,i){return Err(error(rows[i].0.line,"RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));}
+            exec+=3;
+        }
+        if exec<rows.len()&&(matches(&rows[exec].0,"IF I = 1 THEN AR ← M[AR]")
+            ||(fetch&&matches(&rows[exec].0,"AR ← M[AR]"))){
+            indirect=true;exec+=1;
+        }
+        if exec>=rows.len(){return Err(error(rows[first].0.line,"RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
+        let mut candidates:Vec<(usize,AssemblyLine)>=Vec::new();
+        if !fetch&&!indirect{
+            if let Ok(instruction)=compact(&rows[exec],rules,symbols){
+                candidates.push((1,AssemblyLine{line:instruction.line,assembly:instruction.assembly()}));
+            }
+        }
+        for (patterns,memory) in [(MEMORY,true),(REG_IO,false)]{
+            if indirect&&!memory{continue;}
+            for pattern in patterns{
+                let count=pattern.steps.len();
+                if exec+count>rows.len(){continue;}
+                if pattern.steps.iter().enumerate().all(|(j,(_,expected))|
+                    matches_untimed(&rows[exec+j].0,expected,j+1==count)){
+                    let item=TimedInstruction{line:rows[exec].0.line,mnemonic:pattern.name,memory,indirect,operand:None};
+                    let candidate=(count,AssemblyLine{line:item.line,assembly:item.assembly()});
+                    if !candidates.contains(&candidate){candidates.push(candidate);}
+                }
+            }
+        }
+        match candidates.len(){
+            1=>{let (count,item)=candidates.pop().unwrap();output.push(item);i=exec+count;}
+            0=>{
+                if !fetch&&!indirect {
+                    if let Err(d)=compact(&rows[exec],rules,symbols){
+                        if d.code!="RTL_UNSUPPORTED"{return Err(d);}
+                    }
+                }
+                if exec+1<rows.len()&&matches(&rows[exec].0,"DR ← M[AR]")&&matches_untimed(&rows[exec+1].0,"AC ← AC + DR, SC ← 0",true){
+                    return Err(error(rows[exec+1].0.line,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
+                }
+                return Err(error(rows[exec].0.line,"RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
+            }
+            _=>return Err(error(rows[exec].0.line,"RTL_AMBIGUOUS","Multiple instruction interpretations; use explicit timing or instruction shorthand")),
+        }
+    }
+    Ok(output)
+}
+
+/// Auto selects a dialect for the entire document. It never silently removes
+/// labels or retries a failed timed parse as untimed. Malformed T/D labels with
+/// a colon remain timed errors; E:AC and memory slice colons are not labels.
+pub fn translate_auto(source:&str)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_auto_impl(source,None)
+}
+/// Symbol resolution is explicit and applies only to compact operands;
+/// timed microoperations still cannot recover an unspecified address.
+pub fn translate_auto_with_symbols(source:&str,program:&crate::assembly::Program)->Result<Vec<AssemblyLine>,Diagnostic>{
+    translate_auto_impl(source,Some(&program.symbols))
+}
+fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
+    if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    let labelled=super::source_lines(source).any(|raw|{
+        let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("").trim();
+        if let Some((head,body))=clean.split_once(':'){
+            // A colon immediately followed by '=' is the assignment token :=, not a timing label.
+            if body.starts_with('='){return false;}
+            let head=head.trim_start().to_ascii_uppercase();
+            // Do not mistake DR assignments, decode expressions or := for labels.
+            let mut chars=head.chars();
+            let first=chars.next();
+            let second=chars.find(|c|!c.is_whitespace());
+            matches!(first,Some('T'|'D'))&&second.is_some_and(|c|c.is_ascii_digit()||matches!(c,'₀'|'₁'|'₂'|'₃'|'₄'|'₅'|'₆'|'₇'|'₈'|'₉'))
+                &&!head.contains(['←','⟵','⇐','⟸','≔','<','='])
+        }else{false}
+    });
+    if labelled||super::reverse::has_address_metadata(source){
+        translate_timed(source).map(|items|items.into_iter().map(|i|AssemblyLine{line:i.line,assembly:i.assembly()}).collect())
+    }else{translate_untimed_impl(source,symbols)}
+}
+
+
+// Shared canonical instruction definitions, not another opcode table.
+pub(super) fn canonical_microsteps(name:&str,indirect:bool,fetch:bool,timed:bool)->Option<Vec<String>>{
+    let pattern=MEMORY.iter().chain(REG_IO).find(|p|p.name==name)?;
+    if indirect&&!matches!(pattern.control,Control::Memory(_)){return None;}
+    let mut rows=Vec::new();
+    let mut emit=|prefix:&str,body:&str|rows.push(if timed{format!("{prefix}: {body}")}else{body.to_owned()});
+    if fetch{
+        emit("T0","AR ← PC");
+        emit("T1","IR ← M[AR], PC ← PC + 1");
+        emit("T2","D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)");
+    }
+    if indirect{
+        if timed{emit("D7' I T3","AR ← M[AR]");}
+        else{emit("","IF I = 1 THEN AR ← M[AR]");}
+    }
+    let control=match pattern.control{Control::Memory(d)=>format!("D{d}"),Control::Register=>"D7 I' ".into(),Control::Io=>"D7 I ".into(),_=>return None};
+    for (time,body) in pattern.steps{emit(&format!("{control}T{time}"),body);}
+    Some(rows)
+}

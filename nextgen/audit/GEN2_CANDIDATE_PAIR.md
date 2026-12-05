@@ -1,0 +1,71 @@
+# Gen 2 Windows preview pair preflight
+
+Use this read-only check before designating two CI previews as one engineering
+candidate. The source of a GitHub pull request build has three identities: the
+PR head SHA in the service metadata, the actual checkout SHA in the build
+record, and the checkout's Git tree SHA. Do not mix artifacts from different
+checkouts, even if they show the same version.
+
+## Inputs
+
+1. Download three original Actions wrapper ZIPs: the NSIS preview, its
+   packaging evidence, and the Portable preview. Do not unzip or re-zip them.
+2. Fetch the original JSON for each run from GitHub REST's
+   `actions/runs/{run_id}` endpoint, and the selected artifact records from
+   `actions/artifacts/{artifact_id}`. Save them in one JSON object with keys
+   `setup_run`, `portable_run`, `setup`, `evidence` and `portable`. Run and
+   artifact selections must come from the official repository. Never accept
+   substituted metadata or log text from the download source.
+3. Identify each producing job from the trusted Setup and Portable run
+   records (`actions/runs/{run_id}/jobs`). Download each job's independent
+   original log from GitHub (`actions/jobs/{job_id}/logs`). Both logs are
+   required and must independently record the same exact checkout; one log
+   cannot be reused for both inputs, including byte-identical copies. Get the
+   expected PR head, checkout and tree from the reviewed GitHub source record,
+   never from archive metadata alone. Make those exact Git objects available
+   in a trusted local clone
+   before running the preflight; it does not fetch objects. Use complete SHAs.
+
+From the repository root:
+
+```sh
+python nextgen/audit/gen2_candidate_pair.py \
+  --source-repo . \
+  --head PR_HEAD_SHA --checkout BUILD_CHECKOUT_SHA --tree SOURCE_TREE_SHA \
+  --setup setup-wrapper.zip --evidence setup-evidence-wrapper.zip \
+  --portable portable-wrapper.zip --metadata actions-metadata.json \
+  --setup-log setup-job.log --portable-log portable-job.log
+```
+
+The check requires the local checkout object to contain the expected tree. A
+checkout other than the exact PR head must be a two-parent PR merge with that
+head as its second parent. This object check is not an attestation: the source
+pins, GitHub metadata and both job logs must still come from trusted review.
+Different paths and contents are necessary inputs, not proof of the remote
+jobs that produced them.
+
+The check binds both assets to the same checkout and authorized workflow
+identities; reconciles wrapper hashes, CI inner checksums, and all Portable
+manifest entries; and reports PE architecture and certificate-table presence.
+It also ties the Setup evidence's Rust and npm lockfiles to the reviewed Git
+blobs and reports their original evidence SHA-256s and Git-blob SHA-256s.
+An exact byte match or a Windows checkout's complete LF-to-CRLF conversion is
+required; missing or different lockfiles fail the preflight. This binds the
+recorded dependency inputs, not the installed contents or a signed build.
+The Setup PE is the NSIS stub, which can be x86 even when the application is
+Windows x64. Certificate-table presence is not signature verification.
+
+The output is **preview evidence, not release approval or signed provenance**.
+It does not run binaries, inspect the installed Setup payload itself, authenticate
+a publisher, or establish commercial redistribution rights. A final public
+candidate still needs an exact release manifest and signed build evidence,
+manual native Windows and offline install/migration/rollback checks, and
+security and redistribution review. The old Qt staging and promotion workflows
+do not accept this preview pair. Do not promote it or change the README from
+this output alone. See [the release policy](../../docs/RELEASE_POLICY.md).
+
+## Local regression checks
+
+```sh
+python -m unittest discover -s nextgen/audit -p 'test_gen2_candidate_pair.py'
+```

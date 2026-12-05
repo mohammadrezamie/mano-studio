@@ -1,3 +1,9 @@
+# Current owner directive — Gen 2 primary product, 6 December 2026
+
+Public Stable v1.0.0 is released. Rust/Tauri/React Gen 2 is the active product, not an experiment. Follow [the repository transition and release lanes](docs/GEN2_REPOSITORY_TRANSITION.md) and [the interactive product contract](docs/INTERACTIVE_PRODUCT_CONTRACT.md). Maintain independent Gen 2 Stable maintenance and forward Beta, with exact tested releases. Legacy Python/Qt is reference-only and should gradually leave active build paths, public navigation and root layout. Preserve historical tags, commits, attribution, academic review access and user data; do not rewrite history or delete another agent's unintegrated work. Python remains acceptable as release/audit tooling. No unnecessary dependency packages; Windows Setup includes required offline redistributables. Owner waived separate physical offline test for initial v1.0.0 only; disclose limitations. Public GitHub prose English. Trusted signing and automated updates require their separate qualification.
+
+The following older directives are historical where inconsistent with this current policy.
+
 # Binding owner directive — interactive visual academy, simulation and release readiness (2026-12-01)
 
 **Cross-chapter simulation composition is mandatory:** chapter boundaries are pedagogical only. Use compatible reusable modules, a common project format and explicit interface/timing adapters; validate mixed-model execution. Read section 3.1 before implementing new simulators.

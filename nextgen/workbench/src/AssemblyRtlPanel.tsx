@@ -1,0 +1,74 @@
+import {useRef,useState} from "react";
+import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
+import {native,saveExportFile} from "./model";
+import {readSourceText} from "./project";
+import {useSessionDraft} from "./sessionDraft";
+import {reverseTranslate,diagnostic,localizeDiagnostic} from "./rtl";
+import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
+const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
+export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
+ const fa=lang==="fa";
+ const {mode,setMode,source,setSource}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed"]);
+ const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
+ const [result,setResult]=useState<ReverseTranslation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
+ const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
+ function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
+ function edit(text:string){invalidate();setSource(text);}
+ function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
+ function loadExample(){if(reading||busy)return;const value={name:"",text:sample};if(source.trim()&&source!==sample)setPending(value);else accept(value);}
+ function resolveReplacement(replace:boolean){
+  if(!pending)return;
+  if(replace)accept(pending);else setPending(null);
+  editor.current?.focus();
+ }
+ async function load(f?:File){
+  if(!f)return;
+  // Cancel stale work, but keep the completed result until the source changes.
+  const id=++revision.current;setError(null);setBusy(false);setReading(false);setPending(null);
+  if(f.size>1048576){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
+  setReading(true);
+  try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
+  catch(cause){if(id===revision.current){const binary=cause instanceof Error&&cause.message==="SOURCE_FILE_BINARY";const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:binary?"SOURCE_FILE_BINARY":project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:binary?"File contains NUL characters. Save the source as UTF-8 text and try again.":project?"Select a valid Qt Beta ASM source project.":"Unable to read a UTF-8 assembly file",origin:"file"});}}
+  finally{if(id===revision.current)setReading(false);}
+ }
+ async function convert(){
+  if(!native||busy||reading||pending||!source.trim())return;
+  const id=++revision.current;setBusy(true);setResult(null);setError(null);
+  try{const r=await reverseTranslate(source,mode);if(id===revision.current)setResult(r);}
+  catch(e){if(id===revision.current)setError(diagnostic(e));}
+  finally{if(id===revision.current)setBusy(false);}
+ }
+ async function save(){
+  if(!result||busy||reading||pending||exporting)return;
+  const exportName=(name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+".rtl";
+  const content=result.rtl+"\n";
+  if(native){
+   setExporting(true);setExportStatus(fa?"در حال ذخیره…":"Saving…");
+   try{const saved=await saveExportFile(content,exportName,"rtl");setExportStatus(saved?(fa?"ذخیره شد: ":"Saved: ")+saved:(fa?"ذخیره لغو شد":"Save cancelled"));}
+   catch(e){setExportStatus((fa?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
+   finally{setExporting(false);}
+   return;
+  }
+  const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=exportName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ function focusError(){
+  if(!error||error.origin==="file"||!editor.current)return;
+  const rows=source.split("\n"),offset=rows.slice(0,error.line-1).reduce((n,s)=>n+s.length+1,0);
+  editor.current.focus();editor.current.setSelectionRange(offset,offset+(rows[error.line-1]?.length??0));
+ }
+ return <section className="glass rtlPanel" hidden={!active} data-testid="reverse-panel">
+ <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{fa?"تبدیل اسمبلی به RTL":"Assembly to RTL"}</h1><p className="hint">{fa?"نمایش ریزعملیات استاندارد کامپیوتر پایه مانو":"Canonical Mano Basic Computer microoperations"}</p></div></div>
+ <div className="rtlDirection"><button data-testid="direction-forward" onClick={onForward}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
+ <div className="rtlActions"><label><span>{fa?"نوع خروجی":"Output format"}</span><select data-testid="reverse-mode" value={mode} onChange={e=>{invalidate();setMode(e.target.value as ReverseMode);}}><option value="compact">{fa?"فشرده، با آدرس دقیق":"Compact, exact operands"}</option><option value="addressed">{fa?"زمان‌دار، با حفظ آدرس":"Timed, preserve operands"}</option><option value="timed">{fa?"زمان‌دار، همراه واکشی":"Timed, with fetch"}</option><option value="execution">{fa?"زمان‌دار، فقط اجرا":"Timed execution only"}</option><option value="untimed">{fa?"ریزعملیات بدون زمان":"Untimed microoperations"}</option></select></label>
+ <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
+ <button className="primary" data-testid="reverse-convert" disabled={!native||busy||reading||!!pending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
+ {!native&&<p className="hint">{fa?"تبدیل واقعی در نسخه دسکتاپ انجام می‌شود.":"Actual translation is available in the desktop app."}</p>}
+ {pending&&<div className="rtlReplacePrompt"><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
+ <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
+ <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||busy||reading||!!pending} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={()=>void save()}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
+ {error&&(error.origin==="file"?<p data-testid="reverse-error" className="rtlError" role="alert">{error.code} · {localizeDiagnostic(error,lang).message}</p>:<button data-testid="reverse-error" className="rtlError" onClick={focusError}>{fa?"خط":"Line"} {error.line} · {error.code} · {localizeDiagnostic(error,lang).message}</button>)}
+ {result&&result.symbolic&&<p className="hint" data-testid="reverse-data-note">{fa?"برچسب‌ها به آدرس عددی تبدیل شدند. تعداد کلمات داده حذف‌شده از فهرست ریزعملیات: ":"Labels resolved to numeric addresses. Data words omitted from microoperation listing: "}{result.data_words}. {fa?"چیدمان حافظه و داده‌ها برای ساخت مجدد برنامه باید جداگانه حفظ شوند.":"Preserve the memory layout and data separately to rebuild the complete program."}</p>}
+ <p className="hint">{mode==="compact"?(fa?"در حالت فشرده، آدرس دستورها حفظ می‌شود.":"Compact mode preserves instruction operands."):mode==="addressed"?(fa?"کلمه ماشین در اعلان #@mano-word ثبت می‌شود. در تبدیل مجدد، موتور تطابق دستور و آدرس‌دهی را با ریزعملیات بررسی می‌کند؛ آدرس از اعلان صریح گرفته می‌شود، نه از حدس.":"The #@mano-word declaration preserves the machine word. Forward conversion validates the opcode and addressing mode against the actual microoperations; the operand is explicitly declared, not inferred."):(fa?"در ریزعملیات عمومی، آدرس اصلی فقط در توضیح ثبت می‌شود؛ تبدیل دوباره به اسمبلی آدرس X می‌دهد.":"Generic microoperations retain original addresses only in comments; forward translation returns X operands.")} {fa?"خروجی بر اساس ترتیب متن است، نه مسیر واقعی اجرا.":"Output follows source order, not actual execution order."}</p>
+ </section>;
+}

@@ -1,0 +1,84 @@
+import {native} from "./model";
+export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
+export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed";
+export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean};
+export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
+ if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
+ return tauri.core.invoke<ReverseTranslation>("translate_assembly",{source,mode});
+}
+export type Translation={assembly:string;lines:number[];guidance?:string|null};
+export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
+type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
+const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
+export async function translate(source:string,mode:Mode):Promise<Translation>{
+ if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate RTL."};
+ return tauri.core.invoke<Translation>("translate_rtl",{source,mode});
+}
+export function diagnostic(e:unknown):Diagnostic{
+ if(typeof e==="object"&&e!==null&&"line" in e&&"column" in e&&"code" in e&&"message" in e&&typeof e.line==="number"&&Number.isSafeInteger(e.line)&&e.line>=1&&typeof e.column==="number"&&Number.isSafeInteger(e.column)&&e.column>=1&&typeof e.code==="string"&&typeof e.message==="string")return {line:e.line,column:e.column,code:e.code,message:e.message};
+ return {line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result."};
+}
+
+const persianMessages: Readonly<Record<string,string>> = Object.freeze({
+ RTL_WORD_MODE:"برای RTL دارای اعلان کلمه ماشین، حالت خودکار یا زمان‌دار را انتخاب کنید؛ اعلان نباید نادیده گرفته شود.",
+ RTL_WORD_METADATA:"اعلام کلمه ماشین معتبر نیست؛ هر بلوک باید یک دستور کامل و چهار رقم هگزادسیمال داشته باشد.",
+ RTL_WORD_MISMATCH:"کلمه ماشین اعلام‌شده با عملکرد ریزعملیات یا نوع آدرس‌دهی آن سازگار نیست.",
+ ASM_BOM:"نشانگر آغاز متن UTF-8 (BOM) فقط یک بار در ابتدای متن مجاز است؛ نشانگرهای اضافی را از کد حذف کنید.",
+ ASM_LIMIT:"اندازه ورودی اسمبلی بیش از یک مِبی‌بایت است.",
+ ASM_RTL_LIMIT:"خروجی RTL از سقف یک مِبی‌بایت بیشتر است؛ برنامه را تقسیم کنید.",
+ ASM_EMPTY:"هیچ دستور اجرایی برای تبدیل پیدا نشد.",
+ ASM_OPCODE:"دستور اسمبلی در مجموعه دستورهای نام‌دار کامپیوتر پایه مانو نیست.",
+ ASM_OPERAND:"تعداد یا شکل عملوندهای دستور درست نیست.",
+ ASM_UNRESOLVED:"آدرس X نامشخص است؛ ابتدا آدرس واقعی را مشخص کنید.",
+ ASM_ADDRESS:"آدرس هگزادسیمال یا برچسب معتبر وارد کنید.",
+ ASM_RANGE:"مقدار یا آدرس از محدوده مجاز خارج است.",
+ ASM_LABEL:"برچسب نامعتبر یا رزروشده است.",
+ ASM_UNDEFINED_LABEL:"برچسب آدرس تعریف نشده است.",
+ ASM_DUPLICATE_LABEL:"برچسب تکراری است.",
+ ASM_OVERLAP:"چند مقدار در یک آدرس حافظه قرار گرفته‌اند.",
+ ASM_AFTER_END:"پس از END نباید دستور یا داده وارد شود.",
+ ASM_DIRECTIVE:"ساختار راهنمای اسمبلر معتبر نیست.",
+ ASM_DATA:"مقدار داده خارج از محدوده یا نامعتبر است.",
+ RTL_SYNTAX:"ساختار یا نماد ورودی معتبر نیست. نگارش ریزعملیات را بررسی کنید.",
+ RTL_CONSTANT:"عدد یا مبنای آن معتبر نیست؛ ده‌دهی، 0x هگز، 0b دودویی و 0o هشت‌هشتی پشتیبانی می‌شوند.",
+ RTL_SCRATCH:"خانه کمکی را به شکل USING M[300] معرفی کنید و از تداخل آن با کد و داده مطمئن شوید.",
+ RTL_RUNTIME_FORM:"یک عدد یا عبارت ثابت داخل پرانتز بنویسید؛ برای ضرایب دلخواه حافظه کمکی را با USING M[300] مشخص کنید.",
+ RTL_RUNTIME_LIMIT:"این جابه‌جایی بیش از ۲۵۶ افزایش لازم دارد؛ حافظه کمکی را با USING M[300] مشخص کنید.",
+ RTL_VALUE_RANGE:"نتیجه باید بین منفی ۳۲۷۶۸ و مثبت ۶۵۵۳۵ باشد؛ سرریز به‌صورت خودکار حذف نمی‌شود.",
+ RTL_EXPR_OVERFLOW:"مقدار میانی عبارت از ظرفیت عدد صحیح ۶۴ بیتی بیشتر است.",
+ RTL_DIVISOR:"تقسیم و باقی‌مانده زمان اجرا فقط برای مقسوم‌علیه مثبتِ توان دو، از ۱ تا ۳۲۷۶۸، پشتیبانی می‌شود.",
+ RTL_DIV_ZERO:"تقسیم یا باقی‌مانده بر صفر تعریف نشده است.",
+ RTL_EXPR_SYNTAX:"ساختار عبارت ثابت معتبر نیست؛ پرانتزها، اعداد و عملگرها را بررسی کنید.",
+ RTL_EXPR_LIMIT:"تعداد اجزای عبارت یا عمق پرانتزها از حد مجاز بیشتر است.",
+ RTL_BIT_RANGE:"ثبات E یک‌بیتی است؛ مقدار باید صفر یا یک باشد.",
+ RTL_UNDEFINED_SYMBOL:"نماد آدرس تعریف نشده است؛ آن را در جدول نمادهای برنامه مشخص کنید.",
+ RTL_ADDRESS:"آدرس حافظه معتبر یا بدون ابهام نیست؛ از آدرس هگزادسیمال مشخص، مانند 0AC یا 0xAC، استفاده کنید.",
+ ADDRESS_RANGE:"آدرس حافظه باید در محدوده ۱۲ بیتی (000 تا FFF) باشد.",
+ RTL_ADDRESS_MISMATCH:"آدرس‌های یک دستور با یکدیگر سازگار نیستند.",
+ RTL_UNSUPPORTED:"این ساختار فشرده معادل دستور پشتیبانی‌شدهٔ مانو نیست.",
+ RTL_LIMIT:"اندازه ورودی از سقف یک مِبی‌بایت بیشتر است.",
+ RTL_NO_INSTRUCTION:"هیچ دستور کامل قابل تبدیل پیدا نشد.",
+ RTL_TIMING:"برچسب زمانی معتبر نیست؛ از T0 تا T15 استفاده کنید.",
+ RTL_CONTROL:"شرط یا کد رمزگشا معتبر نیست یا ابهام دارد.",
+ RTL_FETCH:"چرخه واکشی یا رمزگشایی کامل و سازگار نیست.",
+ RTL_TIMED_NO_EQUIVALENT:"زمان‌بندی، شرط و ریزعملیات با هیچ دستور کامل پشتیبانی‌شده‌ای منطبق نیستند.",
+ RTL_STEP_TIMING:"ریزعملیات با یک دستور شناخته‌شده منطبق است، اما در مرحله زمانی نادرست قرار دارد؛ شماره T را با جدول مانو مقایسه کنید.",
+ RTL_DECODER_MISMATCH:"کد رمزگشا یا بیت انتخاب دستور با ریزعملیات سازگار نیست؛ شماره D و B را بررسی کنید.",
+ RTL_CONTROL_MIXED:"در مراحل یک دستور، شرط رمزگشا را یکسان بنویسید یا همه مراحل را بدون شرط وارد کنید.",
+ RTL_MISSING_CARRY:"در ADD انتقال نقلی الزامی است؛ در مرحله جمع، E ← Cout را اضافه کنید.",
+ RTL_TIMING_ORDER:"ترتیب مراحل زمانی یا شرط ریزعملیات هم‌زمان سازگار نیست.",
+ RTL_INCOMPLETE:"دستور کامل نیست؛ مراحل لازم و صفر شدن SC در حالت زمان‌دار را بررسی کنید.",
+ RTL_UNTIMED_NO_EQUIVALENT:"ریزعملیات بدون زمان با هیچ دستور کامل پشتیبانی‌شده‌ای منطبق نیستند.",
+ RTL_AMBIGUOUS:"بیش از یک تفسیر ممکن است؛ زمان‌بندی یا دستور فشرده را مشخص کنید.",
+ RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
+ SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
+ SOURCE_FILE_BINARY:"فایل نویسهٔ نال دارد؛ متن را با کدگذاری UTF-8 ذخیره کنید و دوباره امتحان کنید.",
+ RTL_FILE:"خواندن فایل UTF-8 ممکن نیست؛ کدگذاری فایل را بررسی کنید.",
+ RTL_INTERNAL:"موتور تبدیل نتیجه معتبر برنگرداند. دوباره تلاش کنید.",
+ NATIVE_REQUIRED:"برای تبدیل RTL، نسخه نصب‌شده دسکتاپ را باز کنید."
+});
+export function localizeDiagnostic(error:Diagnostic,lang:"en"|"fa"):Diagnostic{
+ if(lang==="en")return error;
+ const known=Object.prototype.hasOwnProperty.call(persianMessages,error.code);
+ return {...error,message:known?persianMessages[error.code]:"خطای ناشناخته؛ کد و جزئیات فنی را بررسی کنید."};
+}

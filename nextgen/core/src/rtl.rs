@@ -1,0 +1,315 @@
+//! Initial instruction-level Mano RTL recognizer.
+//! Deliberately separate from the future timed microoperation parser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Instruction {
+    pub line: usize,
+    pub mnemonic: &'static str,
+    pub operand: Option<u16>,
+    pub indirect: bool,
+}
+impl Instruction {
+    pub fn assembly(&self) -> String {
+        match self.operand {
+            Some(address) => format!("{} {}{:03X}", self.mnemonic, if self.indirect {"I "} else {""}, address),
+            None => self.mnemonic.into(),
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnostic {
+    pub line: usize,
+    pub column: usize,
+    pub code: &'static str,
+    pub message: &'static str,
+}
+fn diag(line:usize,column:usize,code:&'static str,message:&'static str)->Diagnostic{
+    Diagnostic{line,column,code,message}
+}
+#[derive(Clone,Debug)]
+struct Token { text:String, column:usize }
+
+fn single_assignment_arrow(c:char)->bool{
+    matches!(c,'\u{2190}'|'\u{27f5}'|'\u{21d0}'|'\u{27f8}'|'\u{2254}')
+}
+fn double_assignment_arrow(first:char,second:Option<char>)->bool{
+    matches!((first,second),('<',Some('-'|'='))|(':',Some('=')))
+}
+
+// Preserve token boundaries: "A C" is not "AC". Columns count Unicode scalar values.
+fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
+    let chars:Vec<char>=line.chars().collect();
+    let mut result=Vec::new();let mut i=0;
+    while i<chars.len(){
+        let c=chars[i];let col=i+1;
+        if c.is_whitespace(){i+=1;continue;}
+        if c=='#'||(c=='/'&&chars.get(i+1)==Some(&'/')){break;}
+        let text=if c.is_ascii_alphanumeric()||c=='_'{
+            let start=i;i+=1;
+            while i<chars.len()&&(chars[i].is_ascii_alphanumeric()||chars[i]=='_'){i+=1;}
+            let word=chars[start..i].iter().collect::<String>().to_ascii_uppercase();
+            if word=="AND" {"&".into()} else {word}
+        }else if double_assignment_arrow(c,chars.get(i+1).copied()){
+            i+=2;"←".into()
+        }else{
+            i+=1;
+            match c{
+                arrow if single_assignment_arrow(arrow)=>"←".into(),'∧'|'&'=>"&".into(),'−'|'–'=>"-".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
+                '='|'+'|'-'|'('|')'|'['|']'|':'|','=>c.to_string(),
+                '@' if template=>"@".into(),
+                _=>return Err(diag(number,col,"RTL_SYNTAX","Unrecognized token in instruction-level RTL")),
+            }
+        };
+        result.push(Token{text,column:col});
+    }
+    Ok(result)
+}
+// Normalize known equivalent notations, not arbitrary expressions.
+// Memory parentheses are distinguished from register slices and function calls.
+fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
+    let mut stack=Vec::new();
+    for i in 0..tokens.len(){
+        match tokens[i].text.as_str(){
+            "("|"["=>{
+                let memory=tokens[i].text=="("&&i>0&&tokens[i-1].text=="M";
+                let opening=tokens[i].text.clone();
+                stack.push((i,opening,memory));
+            }
+            ")"|"]"=>{
+                let closing=tokens[i].text.clone();
+                if let Some((index,opening,memory))=stack.pop(){
+                    if !matches!((opening.as_str(),closing.as_str()),("(",")")|("[","]")){stack.clear();}
+                    else if memory{tokens[index].text="[".into();tokens[i].text="]".into();}
+                }
+            }
+            _=>{}
+        }
+    }
+    let mut out=Vec::new();let mut i=0;
+    while i<tokens.len(){
+        if matches!(tokens[i].text.as_str(),"AC"|"IR"){
+            let register=tokens[i].text.as_str();
+            let tail=&tokens[i+1..];
+            let allowed=|a:&str,b:&str|match register{
+                "AC"=>matches!((a,b),("0","7")|("0","14")|("1","15")),
+                "IR"=>matches!((a,b),("0","11")|("12","14")),
+                _=>false,
+            };
+            let pair=|open:&str,close:&str|matches!((open,close),("(",")")|("[","]"));
+            if tail.len()>=3&&pair(&tail[0].text,&tail[2].text)&&
+                (register=="AC"&&matches!(tail[1].text.as_str(),"0"|"15")||register=="IR"&&tail[1].text=="15"){
+                out.push(Token{text:format!("{}({})",register,tail[1].text),column:tokens[i].column});i+=4;continue;
+            }
+            if tail.len()>=5&&pair(&tail[0].text,&tail[4].text)&&matches!(tail[2].text.as_str(),"-"|":"){
+                let (a,b)=(&tail[1].text,&tail[3].text);
+                let bounds=if allowed(a,b){Some((a,b))}else if allowed(b,a){Some((b,a))}else{None};
+                if let Some((lo,hi))=bounds{
+                    out.push(Token{text:format!("{register}({lo}-{hi})"),column:tokens[i].column});i+=6;continue;
+                }
+            }
+        }
+        out.push(tokens[i].clone());i+=1;
+    }
+    // Explicit radix wrappers are a single literal token. Bare addresses keep
+    // their historic hexadecimal meaning: 0B10 is a valid hex address, not binary.
+    // Only a matching address operand may interpret this synthetic token.
+    let mut i=0;
+    while i+3<out.len(){
+        if matches!(out[i].text.as_str(),"HEX"|"DEC"|"BIN"|"OCT")&&
+            out[i+1].text=="("&&out[i+3].text==")"&&
+            !out[i+2].text.is_empty()&&out[i+2].text.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_'){
+            let literal=format!("{}({})",out[i].text,out[i+2].text);
+            out[i].text=literal;
+            out.drain(i+1..i+4);
+        }
+        i+=1;
+    }
+    // Remove exactly one balanced outer pair around an IF condition.
+    // Keep source columns and do not rewrite arithmetic or nested expressions.
+    let mut i=0;
+    while i+1<out.len(){
+        if out[i].text=="IF"&&out[i+1].text=="("{
+            let mut depth=0usize;let mut close=None;
+            for (j,t) in out.iter().enumerate().skip(i+1){
+                match t.text.as_str(){
+                    "("=>depth+=1,
+                    ")"=>{depth-=1;if depth==0{close=Some(j);break;}},
+                    ","=>break,
+                    _=>{}
+                }
+            }
+            if let Some(j)=close{
+                if j>i+2&&out.get(j+1).is_some_and(|t|t.text=="THEN"){
+                    out.remove(j);out.remove(i+1);
+                }
+            }
+        }
+        i+=1;
+    }
+    out
+}
+#[derive(Clone,Copy)]
+struct Rule { pattern:&'static str, mnemonic:&'static str, indirect:bool }
+const RULES:&[Rule]=&[
+    Rule{pattern:"AC ← AC & M[@]",mnemonic:"AND",indirect:false},
+    Rule{pattern:"AC ← M[@] & AC",mnemonic:"AND",indirect:false},
+    Rule{pattern:"AC ← AC + M[@]",mnemonic:"ADD",indirect:false},
+    Rule{pattern:"AC ← M[@] + AC",mnemonic:"ADD",indirect:false},
+    Rule{pattern:"AC ← M[@]",mnemonic:"LDA",indirect:false},
+    Rule{pattern:"M[@] ← AC",mnemonic:"STA",indirect:false},
+    Rule{pattern:"PC ← @",mnemonic:"BUN",indirect:false},
+    Rule{pattern:"M[@] ← PC, PC ← @ + 1",mnemonic:"BSA",indirect:false},
+    Rule{pattern:"M[@] ← M[@] + 1, IF M[@] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
+    Rule{pattern:"AC ← AC & M[M[@]]",mnemonic:"AND",indirect:true},
+    Rule{pattern:"AC ← M[M[@]] & AC",mnemonic:"AND",indirect:true},
+    Rule{pattern:"AC ← AC + M[M[@]]",mnemonic:"ADD",indirect:true},
+    Rule{pattern:"AC ← M[M[@]] + AC",mnemonic:"ADD",indirect:true},
+    Rule{pattern:"AC ← M[M[@]]",mnemonic:"LDA",indirect:true},
+    Rule{pattern:"M[M[@]] ← AC",mnemonic:"STA",indirect:true},
+    Rule{pattern:"PC ← M[@]",mnemonic:"BUN",indirect:true},
+    Rule{pattern:"M[M[@]] ← PC, PC ← M[@] + 1",mnemonic:"BSA",indirect:true},
+    Rule{pattern:"M[M[@]] ← M[M[@]] + 1, IF M[M[@]] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:true},
+    Rule{pattern:"AC ← 0",mnemonic:"CLA",indirect:false},
+    Rule{pattern:"E ← 0",mnemonic:"CLE",indirect:false},
+    Rule{pattern:"AC ← AC'",mnemonic:"CMA",indirect:false},
+    Rule{pattern:"AC ← ~AC",mnemonic:"CMA",indirect:false},
+    Rule{pattern:"E ← E'",mnemonic:"CME",indirect:false},
+    Rule{pattern:"E ← ~E",mnemonic:"CME",indirect:false},
+    Rule{pattern:"E:AC ← CIR(E:AC)",mnemonic:"CIR",indirect:false},
+    Rule{pattern:"E:AC ← CIL(E:AC)",mnemonic:"CIL",indirect:false},
+    Rule{pattern:"AC ← AC + 1",mnemonic:"INC",indirect:false},
+    Rule{pattern:"IF AC(15) = 0 THEN PC ← PC + 1",mnemonic:"SPA",indirect:false},
+    Rule{pattern:"IF AC(15) = 1 THEN PC ← PC + 1",mnemonic:"SNA",indirect:false},
+    Rule{pattern:"IF AC = 0 THEN PC ← PC + 1",mnemonic:"SZA",indirect:false},
+    Rule{pattern:"IF E = 0 THEN PC ← PC + 1",mnemonic:"SZE",indirect:false},
+    Rule{pattern:"S ← 0",mnemonic:"HLT",indirect:false},
+    Rule{pattern:"AC(0-7) ← INPR, FGI ← 0",mnemonic:"INP",indirect:false},
+    Rule{pattern:"OUTR ← AC(0-7), FGO ← 0",mnemonic:"OUT",indirect:false},
+    Rule{pattern:"IF FGI = 1 THEN PC ← PC + 1",mnemonic:"SKI",indirect:false},
+    Rule{pattern:"IF FGO = 1 THEN PC ← PC + 1",mnemonic:"SKO",indirect:false},
+    Rule{pattern:"IEN ← 1",mnemonic:"ION",indirect:false},
+    Rule{pattern:"IEN ← 0",mnemonic:"IOF",indirect:false},
+];
+// Compile immutable templates once per process; all callers share read-only tokens.
+fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{
+    static COMPILED:std::sync::OnceLock<Vec<(&'static Rule,Vec<Token>)>>=std::sync::OnceLock::new();
+    COMPILED.get_or_init(||RULES.iter().map(|r|(r,canonicalize(lex(r.pattern,1,true).expect("valid static rule")))).collect())
+}
+fn address(token:&Token,number:usize,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<u16,Diagnostic>{
+    let original=&token.text;
+    // Explicit wrappers bypass symbol resolution, but never width validation.
+    if let Some((name,rest))=original.split_once('('){
+        let radix=match name{"HEX"=>16,"DEC"=>10,"BIN"=>2,"OCT"=>8,_=>0};
+        if radix!=0{
+            let digits=rest.strip_suffix(')').unwrap_or("");
+            if digits.is_empty()||!digits.bytes().all(|c|(c as char).is_digit(radix)){
+                return Err(diag(number,token.column,"RTL_ADDRESS","Invalid digits for the explicit address radix"));
+            }
+            return u16::from_str_radix(digits,radix).ok().filter(|n|*n<=0xfff)
+                .ok_or_else(||diag(number,token.column,"ADDRESS_RANGE","Effective address exceeds 12 bits"));
+        }
+    }
+    let s=original.strip_prefix("0X").unwrap_or(original);
+    // Register names can also look hexadecimal; never guess in this initial dialect.
+    if matches!(original.as_str(),"AC"|"DR"|"AR"|"PC"|"IR"|"TR"|"E"|"I"|"S"){
+        return Err(diag(number,token.column,"RTL_ADDRESS","Ambiguous register-like address; use a zero-padded hexadecimal literal"));
+    }
+    if symbols.is_some()&&matches!(original.as_str(),"X"|"INPR"|"OUTR"|"FGI"|"FGO"|"IEN"|"SC"|"R"|"D0"|"D1"|"D2"|"D3"|"D4"|"D5"|"D6"|"D7"){
+        return Err(diag(number,token.column,"RTL_ADDRESS","Reserved RTL name cannot denote a declared address; use an explicit numeric address"));
+    }
+    if !original.starts_with("0X"){
+        if let Some(table)=symbols{
+            if let Some(&value)=table.get(original){
+                return if value<=0xFFF{Ok(value)}else{Err(diag(number,token.column,"ADDRESS_RANGE","Symbol address exceeds 12 bits"))};
+            }
+            if original.as_bytes().first().is_some_and(|c|c.is_ascii_uppercase())&&!original.bytes().all(|c|c.is_ascii_hexdigit()){
+                return Err(diag(number,token.column,"RTL_UNDEFINED_SYMBOL","Unknown address symbol; define it in the explicit symbol table"));
+            }
+        }
+    }
+    if !s.bytes().all(|c|c.is_ascii_hexdigit())||s.is_empty(){
+        return Err(diag(number,token.column,"RTL_ADDRESS","Expected a hexadecimal effective address"));
+    }
+    u16::from_str_radix(s,16).ok().filter(|n|*n<=0xFFF)
+        .ok_or_else(||diag(number,token.column,"ADDRESS_RANGE","Effective address exceeds 12 bits"))
+}
+fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Instruction,Diagnostic>{
+    let mut address_fault=None;
+    for (rule,pattern) in compiled{
+        if pattern.len()!=tokens.len(){continue;}
+        // Match every fixed token before interpreting any operand.
+        if !pattern.iter().zip(tokens).all(|(a,b)|a.text=="@"||a.text==b.text||(a.text=="←"&&b.text=="=")){continue;}
+        let mut operand=None;let mut failed=false;
+        for (a,b) in pattern.iter().zip(tokens){
+            if a.text!="@"{continue;}
+            match address(b,line,symbols){
+                Ok(n) if operand.is_none()||operand==Some(n)=>operand=Some(n),
+                Ok(_)=>{address_fault=Some(diag(line,b.column,"RTL_ADDRESS_MISMATCH","Repeated effective addresses must agree"));failed=true;break;}
+                Err(e)=>{address_fault=Some(e);failed=true;break;}
+            }
+        }
+        if !failed{return Ok(Instruction{line,mnemonic:rule.mnemonic,operand,indirect:rule.indirect});}
+    }
+    Err(address_fault.unwrap_or_else(||diag(line,tokens.first().map_or(1,|t|t.column),"RTL_UNSUPPORTED","Not a complete instruction-level template; timed/internal transfers are not supported by this initial Rust stage")))
+}
+// Semicolon separates sequential groups, never simultaneous transfers.
+// Strip comments before splitting, preserve physical line and Unicode columns.
+// Split physical rows before finding comments or recognizing a dialect. CRLF
+// consumes one boundary; a lone CR is also a boundary, not inline whitespace.
+fn source_lines(source:&str)->impl Iterator<Item=&str>{
+    source.strip_prefix('\u{feff}').unwrap_or(source).split_terminator('\n')
+        .flat_map(|line|line.strip_suffix('\r').unwrap_or(line).split('\r'))
+}
+
+// Empty groups are syntax errors; a blank/comment-only line is allowed.
+fn sequential_groups(raw:&str,line:usize)->Result<Vec<Vec<Token>>,Diagnostic>{
+    let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+    if visible.trim().is_empty(){return Ok(Vec::new());}
+    let mut groups=Vec::new();let mut offset=0;
+    for segment in visible.split(';'){
+        let tokens=canonicalize(lex(segment,line,false).map_err(|mut d|{d.column+=offset;d})?);
+        if tokens.is_empty(){return Err(diag(line,offset+1,"RTL_SYNTAX","Empty sequential transfer group"));}
+        groups.push(tokens.into_iter().map(|mut t|{t.column+=offset;t}).collect());
+        offset+=segment.chars().count()+1;
+    }
+    Ok(groups)
+}
+/// Translate one complete instruction-level RTL group per line or semicolon-separated group.
+/// All or nothing: no partial assembly on error. Timed traces and arbitrary
+/// microcode are explicitly outside this initial API.
+pub fn translate_shorthand(source:&str)->Result<Vec<Instruction>,Diagnostic>{
+    translate_shorthand_impl(source,None)
+}
+/// Resolve declared address labels from an assembled program. Numeric output
+/// is intentional: it is directly executable and immune to later relocation.
+/// No implicit labels, register reinterpretation or unresolved X substitution.
+pub fn translate_shorthand_with_symbols(source:&str,program:&crate::assembly::Program)->Result<Vec<Instruction>,Diagnostic>{
+    translate_shorthand_impl(source,Some(&program.symbols))
+}
+fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<Instruction>,Diagnostic>{
+    if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds the current one MiB bound"));}
+    reverse::reject_address_metadata(source)?;
+    let compiled=compiled_rules();
+    let mut instructions=Vec::new();
+    for (i,line) in source_lines(source).enumerate(){
+        for tokens in sequential_groups(line,i+1)?{
+            instructions.push(recognize(&tokens,compiled,i+1,symbols)?);
+        }
+    }
+    if instructions.is_empty(){return Err(diag(1,1,"RTL_NO_INSTRUCTION","No instruction-level RTL was provided"));}
+    Ok(instructions)
+}
+
+mod timed;
+pub use timed::{translate_timed,translate_untimed,translate_auto,translate_untimed_with_symbols,translate_auto_with_symbols,AssemblyLine,TimedInstruction};
+
+mod guided;
+pub use guided::{translate_guided,GuidedTranslation};
+
+
+mod reverse;
+pub use reverse::{assembly_to_rtl,ReverseMode,ReverseTranslation,ReverseBlock};
+
+fn canonical_compact(mnemonic:&str,operand:Option<u16>,indirect:bool)->Option<String>{
+    let rule=RULES.iter().find(|r|r.mnemonic==mnemonic&&r.indirect==indirect&&r.pattern.contains('@')==operand.is_some())?;
+    Some(match operand{Some(a)=>rule.pattern.replace('@',&format!("{a:03X}")),None=>rule.pattern.to_owned()})
+}
