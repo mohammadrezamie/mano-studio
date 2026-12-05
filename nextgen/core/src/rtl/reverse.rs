@@ -14,6 +14,7 @@ pub struct ReverseBlock{
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct ReverseTranslation{
  pub rtl:String,pub blocks:Vec<ReverseBlock>,pub data_words:usize,pub symbolic:bool,
+ pub layout_omitted:bool,
 }
 fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,1,e.code,e.message)}
 fn opcode(raw:&str)->String{
@@ -77,7 +78,7 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   if rtl.len()+note.len()>1_048_576{return Err(diag(last.line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
   rtl.push_str(&note);
  }
- Ok(ReverseTranslation{rtl,blocks,data_words,symbolic})
+ Ok(ReverseTranslation{rtl,blocks,data_words,symbolic,layout_omitted:layout_differs})
 }
 
 
