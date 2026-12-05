@@ -98,6 +98,8 @@ The unwrapped browser fixture is the unmodified Qt Beta `full-adder-halves.mano-
 
 The RTL and Assembly file pickers also accept matching Qt Beta v1 source projects (.mano) up to one MiB. Import loads only the source text, normalizes line endings like plain-text import, and asks for confirmation before replacing a different non-empty draft. The original file is never changed. Version, document kind, payload type and duplicate keys are checked; open the appropriate editor for each source kind. The two source fixtures were written by Qt Beta's `mano_file.save` at the same commit as the circuit fixture.
 
+When reverse translation omits data words or does not preserve the original Assembly program layout, the RTL text includes an incomplete-listing comment. It stays with the text when copied, exported, or transferred back to the RTL editor. Keep the original Assembly to rebuild the complete program.
+
 In both translator directions, opening a file keeps the current source and completed translation until different source is accepted. Canceling replacement, rejecting an invalid or mismatched project, or reopening identical source retains the existing output.
 
 The RTL and Assembly editors and the separate CPU Assembly editor recover their own source text after a normal page reload in the same browser session when temporary storage is available (up to 1 MiB of UTF-8 source per draft, subject to the browser's storage quota). Translation modes and the CPU clock limit are restored with those drafts. This is not a document save: a fresh session starts from examples, and filenames, pending replacements, errors, traces and generated results are not restored. Export important work before closing the session.
