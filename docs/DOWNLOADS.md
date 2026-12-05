@@ -38,19 +38,25 @@ Outer digests are from GitHub artifact metadata; inner executable and archive ha
 
 These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated four-link review check monitors the Stable and Beta downloads above, not the expiring previews in this section. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/5cf58138985c67cdff951bf87e1a29ee1b5208e0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
 
-### Current integrated Portable candidate — 5 December 2026
+### Current integrated candidate — 5 December 2026
 
 | Item | Verified evidence |
 |---|---|
+| Setup | [Artifact 15935495069](https://github.com/mohammadrezamie/mano-studio/actions/runs/47524339094/artifacts/15935495069) |
+| Setup outer ZIP SHA-256 | `ef805303a97d423ba8f3b08b764906d13659d866549cda4ec250a5b1cd10f7b8` |
+| Setup expiry (UTC) | 8 December 2026, 13:35:36 |
+| Setup executable SHA-256 | `e5afaef5652eabf6477a3218556ac4daceac78525bd2650a91ed4bc5140e5fb8` |
+| Installed executable SHA-256 | `9cbbe420f4821dd1216a647ce158c90b0de3be5510b13f00f7d2fc056ed60ae7` |
 | Portable | [Artifact 15935016837](https://github.com/mohammadrezamie/mano-studio/actions/runs/47524339138/artifacts/15935016837) |
 | Exact source | [`389bcb4`](https://github.com/mohammadrezamie/mano-studio/commit/389bcb41a89076433026f904a2e96bd77ffa9514) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/389bcb41a89076433026f904a2e96bd77ffa9514.zip) |
 | Source tree | `0bb505a003b43c32c17fa365ae6854bfa3fa014f` |
-| Outer ZIP SHA-256 | `5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9` |
-| Expiry (UTC) | 8 December 2026, 13:23:58 |
-| Extracted executable SHA-256 | `e463a7562221e97a31a7a4499dec91bda0d92e73d4e60f1a21b1ed609d7a891d` |
+| Portable outer ZIP SHA-256 | `5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9` |
+| Portable expiry (UTC) | 8 December 2026, 13:23:58 |
+| Portable extracted executable SHA-256 | `e463a7562221e97a31a7a4499dec91bda0d92e73d4e60f1a21b1ed609d7a891d` |
 | Desktop evidence | [13 RTL cases and clear cancellation/confirmation passed](https://github.com/mohammadrezamie/mano-studio/actions/runs/47525010543), report 15934992052 |
+| Real native Save As | [Both installed and Portable jobs passed](https://github.com/mohammadrezamie/mano-studio/actions/runs/47553956876), reports 15946089600 and 15947022133 |
 
-The [independent comparison](https://github.com/mohammadrezamie/mano-studio/actions/runs/47524339142) reports 73,953 correct Rust outcomes, 57,557 correct outcomes for each pinned Python baseline, 16,396 gains, zero regressions and zero unsafe Rust outcomes in this corpus. This does not establish universal RTL correctness, full feature equivalence or measured desktop performance. The candidate's normal desktop checks and core/browser/parity suites passed; final exact Setup acceptance, disconnected standard-user, applicable migration/recovery and redistribution/publisher review remain outstanding at this checkpoint. The latest candidate is not an official release. Use the earlier Setup below only as its separately qualified historical preview, never as the matching installer for this Portable.
+The [independent comparison](https://github.com/mohammadrezamie/mano-studio/actions/runs/47524339142) reports 73,953 correct Rust outcomes, 57,557 correct outcomes for each pinned Python baseline, 16,396 gains, zero regressions and zero unsafe Rust outcomes in this corpus. This does not establish universal RTL correctness, full feature equivalence or measured desktop performance. All six candidate workflows and both hosted normal-launch Save As reviews passed for the exact matching pair above. Disconnected standard-user acceptance, applicable migration/recovery and redistribution/publisher review remain outstanding. The latest candidate is not an official release. The earlier Setup below is a separate historical preview, not the matching installer.
 
 ### Earlier landed Setup preview
 
