@@ -57,30 +57,43 @@ function Invoke-Button($button) {
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 function Switch-ReverseDirection($scope) {
-    # Preserve the application control lookup used by the passing ASM probe.
-    # Only the direction switch needs to handle ARIA pressed/Toggle semantics.
+    # Query exact accessible names without requiring the provider's control type.
+    # A scroll-clipped WebView control may still be actionable.
     $name = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) 'Assembly to RTL'
     $button = Wait-Probe {
         $matches = @()
         foreach ($candidate in $scope.FindAll($descendants, $name)) {
             $info = $candidate.Current
-            if ($info.ControlType -ne [System.Windows.Automation.ControlType]::Button -or !$info.IsEnabled -or $info.IsOffscreen) { continue }
+            $patterns = @($candidate.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
+            Write-Host ("Reverse control: type={0}, enabled={1}, offscreen={2}, focusable={3}, patterns={4}" -f $info.ControlType.ProgrammaticName,$info.IsEnabled,$info.IsOffscreen,$info.IsKeyboardFocusable,($patterns -join ','))
+            if (!$info.IsEnabled) { continue }
             $toggle = $null
             $invoke = $null
             if ($candidate.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
                 if ($toggle.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) { $matches += $candidate }
             } elseif ($candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
                 $matches += $candidate
+            } elseif ($info.IsKeyboardFocusable -and !$info.IsOffscreen) {
+                $matches += $candidate
             }
         }
         if ($matches.Count -eq 1) { return $matches[0] }
-    } 'inactive visible reverse direction' 10
+    } 'unique actionable reverse direction' 5
     $toggle = $null
+    $invoke = $null
     if ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
         if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { throw 'Reverse direction already selected' }
         $toggle.Toggle()
+    } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+        $invoke.Invoke()
     } else {
-        Invoke-Button $button
+        $handle = [IntPtr]$scope.Current.NativeWindowHandle
+        [void][ManoDialogControls]::SetForegroundWindow($handle)
+        $button.SetFocus()
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ([ManoDialogControls]::GetForegroundWindow() -ne $handle -or
+            ![System.Windows.Automation.Automation]::Compare($button,$focused)) { throw 'Cannot verify reverse direction keyboard focus' }
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     }
     Write-Host 'Activated reverse direction.'
 }
@@ -499,27 +512,6 @@ try {
     if ((Read-ExportOutcome $main $target) -cne 'saved_requested_target') { throw 'Confirmed overwrite did not report the requested destination' }
     $report.confirm_replaces_exactly = $true
 
-    $report['stage'] = 'reverse-navigation'
-    Switch-ReverseDirection $main
-    $report['stage'] = 'reverse-translation'
-    Click-Named $main 'Translate'
-    $rtlLiteral = (@('# LDA 300 | program address 100',
-        'AC {ARROW} M[300]',
-        '',
-        '# ADD 301 | program address 101',
-        'AC {ARROW} AC + M[301]',
-        '',
-        '# STA 302 | program address 102',
-        'M[302] {ARROW} AC',
-        '',
-        '# HLT | program address 103',
-        'S {ARROW} 0',
-        '',
-        '# Incomplete program listing: 3 data words and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.',
-        '') -join "`n").Replace('{ARROW}',[string][char]0x2190)
-    $report['stage'] = 'reverse-export'
-    Test-AdditionalExport 'rtl' 'Export RTL file' 'Save Mano RTL source' $rtlLiteral
-
     $report['stage'] = 'circuit-navigation'
     Click-Named $main 'Circuit lab'
     $circuitLiteral = (@('{',
@@ -604,6 +596,28 @@ try {
         '') -join "`n")
     $report['stage'] = 'circuit-export'
     Test-AdditionalExport 'mano' 'Export circuit project' 'Save Mano circuit project' $circuitLiteral
+    Click-Named $main 'RTL / ASM'
+    $report['stage'] = 'reverse-navigation'
+    Switch-ReverseDirection $main
+    $report['stage'] = 'reverse-translation'
+    Click-Named $main 'Translate'
+    $rtlLiteral = (@('# LDA 300 | program address 100',
+        'AC {ARROW} M[300]',
+        '',
+        '# ADD 301 | program address 101',
+        'AC {ARROW} AC + M[301]',
+        '',
+        '# STA 302 | program address 102',
+        'M[302] {ARROW} AC',
+        '',
+        '# HLT | program address 103',
+        'S {ARROW} 0',
+        '',
+        '# Incomplete program listing: 3 data words and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.',
+        '') -join "`n").Replace('{ARROW}',[string][char]0x2190)
+    $report['stage'] = 'reverse-export'
+    Test-AdditionalExport 'rtl' 'Export RTL file' 'Save Mano RTL source' $rtlLiteral
+
     $report['stage'] = 'complete'
 } catch {
     $report['failure'] = $_.Exception.Message
