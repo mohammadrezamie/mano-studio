@@ -210,6 +210,41 @@ test("Assembly BOM diagnostics retain their source line and explain the fix in b
  }finally{await browser?.close();server.kill();}
 });
 
+test("RTL diagnostic selection allows replacing an entire unsupported Unicode character",async()=>{
+ const url="http://127.0.0.1:4144";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const bad="AC ← 0\nAC ← 🧪",fixed="AC ← 0\nAC ← 0";
+  await page.addInitScript(({bad,fixed})=>{
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl"&&args.source===bad)throw {line:2,column:6,code:"RTL_SYNTAX",message:"Unrecognized token in instruction-level RTL"};
+    if(command==="translate_rtl"&&args.source===fixed)return {assembly:"CLA\nCLA",lines:[1,2]};
+    throw Error("Unexpected native request");
+   }}};
+  },{bad,fixed});
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const source=page.getByTestId("rtl-source");
+  await source.fill(bad);
+  await page.getByTestId("rtl-convert").click();
+  const diagnostic=page.getByTestId("rtl-error");
+  await diagnostic.waitFor();
+  assert.match(await diagnostic.textContent(),/Line 2, Column 6.*RTL_SYNTAX/);
+  await diagnostic.press("Enter");
+  assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"🧪");
+  await page.keyboard.insertText("0");
+  assert.equal(await source.inputValue(),fixed);
+  await page.getByTestId("rtl-convert").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLA");
+ }finally{await browser?.close();server.kill();}
+});
+
 test("A circuit import cannot carry an in-progress gesture into the replacement",async()=>{
  const url="http://127.0.0.1:4142";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});
