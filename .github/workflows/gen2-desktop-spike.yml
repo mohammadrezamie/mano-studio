@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Verify canonical logo and deterministic installer artwork
+        run: node --test test-brand-geometry.mjs
       - name: Build React workbench
         working-directory: nextgen/workbench
         run: |

@@ -1,3 +1,7 @@
+## 2026-12-06 — owner-approved minimal IC/M identity
+
+The owner selected a simple integrated-circuit silhouette with one M, replacing the former detailed ALU mark. The vector has twelve symmetric pins, a navy/steel palette and no decorative circuit traces, orbit or text dependencies. The workbench SVG, generated Windows ICO and deterministic NSIS header/sidebar use the same geometric identity. Brand tests verify exact SVG equality, raster color samples, repeatable BMPs and rejection of stale SVG. No new runtime dependency or release asset mutation; public v1.0.0 keeps its historical branding. New artwork is for the next qualified Gen 2 build.
+
 ## Reverse conversion program-content notices, 5 December 2026
 
 - The Rust reverse converter now reports layout omission separately from the count of omitted data words. The desktop workbench shows only the applicable warning; a contiguous symbolic program with no data words is not described as an incomplete instruction listing. Named operands still resolve to numeric addresses. The output is not an edit of the source file, and the existing export/microoperation semantics are unchanged.
