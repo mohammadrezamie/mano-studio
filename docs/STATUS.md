@@ -1,6 +1,17 @@
+## Combined engine and native export qualification
+
+- Prepare a combined candidate from exact RTL gate #357 and native export #342. Retain the current startup accessibility changes and both sets of browser tests. Earlier package evidence is historical and does not qualify this new source tree. Fresh exact-head Rust, workbench, portable and installed checks are required; disconnected standard-user, applicable recovery and distribution review remain open.
+
 ## External RTL notation review checkpoint
 
 - Reviewed the pinned MIT Rust and Java implementations, with source and license decisions in `docs/GEN2_EXTERNAL_RTL_REFERENCES.md`. Added strict explicit rB/pB instruction-bit selectors to the timed engine using the existing machine-word table and the mandatory transfer pattern; also recognize one parenthesized canonical skip action. No imported runtime dependency or copied upstream implementation. 72 positive and 211 negative case instances authored, each using both timed and automatic public APIs. Exact-head tests pending; no claim of arbitrary RTL coverage or release acceptance. Keep #342's verified package bytes frozen until a qualified combined candidate exists.
+
+## Combined native export and reverse engine checkpoint
+
+- Exact candidate 65abec17 passed four automated workflows and twelve normal-launch native ASM, RTL and circuit .mano modal outcomes (run 47491411066, evidence 15920178891). The tested Portable source tree was c4111704981f0fcaf2e7f6db2e2c6dbcb9cf3e4c. Setup and Portable share that source tree.
+- Integrate merged #345 (dc5c1a40), whose five workflow sets passed, without changing its tested core blobs. Fresh checks on the combined tree are required. Prior evidence is not evidence on the new binary. Manual clean installed/offline, guided dialog, invalid destination and publisher acceptance remain separate.
+
+---
 
 ## Shared assembly BOM validation follow-up
 
@@ -20,6 +31,39 @@
 
 - Native v1 and transitional `.datmano` circuit imports now reject unknown envelope, payload, node and wire fields before replacing the active circuit. This avoids silently discarding annotations or unsupported simulation attributes. The older editor's non-input `value:0` placeholder is still accepted; nonzero or other gate values are rejected. Qt migration rules and the existing circuit engine validation are unchanged.
 - Browser regression extends the existing duplicate-key case with seven unsupported-field fixtures, preservation of the active circuit, compatible placeholder recovery and undo. Fresh CI required; no local application run or release promotion.
+
+---
+
+## Native Save As reconciliation — 5 December 2026
+
+- Reconstructed #322 on develop snapshot `c6e4d4be51b8cf7fcc7c3e4c4bc42626f2933c18`. Four overlapping workbench files were reconciled using exact change blocks with unique context; replay against the original base reproduced the frozen #322 files before applying to the newer base. Other modified source blobs were unchanged between bases. No intervening workbench or Rust reverse changes were intentionally reverted.
+- Frozen #322 passed four workflows; the new combined branch requires fresh exact-head checks. Local Rust/Node application tests were not run in this chat runtime. Manual Windows native dialog, disconnected installation, upgrade/rollback, publisher authenticity and WebView2 redistribution/assent gates remain open. No release or promotion.
+
+---
+
+## Latest continuation checkpoint — 4 December 2026 (Gen 2 Native Save As)
+
+**Project scope: Mano Studio only.**
+
+- Current development base: `develop/nextgen-v2` at `ed7b0a103433e7ae9c7cc3cd1fbcf3d50dddb04e`.
+- Current integration: draft PR [#322](https://github.com/mohammadrezamie/mano-studio/pull/322), branch `integrate/gen2-native-save-current-20261204`.
+- This integration was reconstructed directly on the current base. It intentionally does not merge the diverged historical PR #301 or reuse the older #314 review artifacts.
+- Preserved the current session-backed RTL and Assembly drafts and the circuit-import navigation guard from #320.
+- Native Windows x64 Save As is wired for standard ASM, annotated guided ASM, reverse-translated RTL and circuit `.mano` projects. The WebView supplies bounded content, suggested filename and a closed format enum; the native dialog owns destination selection and overwrite confirmation.
+- The native writer stages and syncs a same-directory temporary file, performs atomic replacement/create, verifies exact saved bytes and attempts rollback on post-write verification failure.
+- UI sanitization preserves Persian letters, spaces and U+200C ZWNJ. Rust validation additionally rejects reserved Windows device names and invalid/path characters.
+- Added a guided-ASM annotation helper, Rust writer tests, a Playwright IPC contract test for both translation directions and `.mano` project export, and installed WebView smoke coverage for repeated ASM/RTL/.mano exports in normal and RTL-first orders.
+- PR #322 exact-head workflows were triggered after opening the draft. Results must be read against the latest PR head; a later commit invalidates older run evidence.
+- The installed smoke deliberately uses an isolated probe sink and bypasses the real Windows Save dialog. Manual Windows 11 acceptance is still required for Save, Cancel, overwrite confirm/deny, Persian paths, extension handling, write failures and repeated saves.
+- Native Save As is Windows x64 only. Browser preview retains its download fallback. No public Stable/Beta release, README download cutover or artifact promotion is authorized by this PR.
+- Historical #301 and #314 remain open drafts; do not merge or treat their older artifacts as evidence for the current integration.
+
+### Next actions
+
+1. Complete exact-head React/build, Rust, full regression and Windows NSIS/installed-WebView checks for PR #322; repair failures on a fresh head.
+2. Review the exact Setup and Portable outputs from the same frozen checkout if both are produced; verify hashes and lockfiles.
+3. Complete physical Windows 11 native-dialog acceptance and a genuinely disconnected/offline test.
+4. Only then consider merge. Signed Update Center, upgrade/rollback, signing and public Stable/Beta release qualification remain separate blockers.
 
 ---
 

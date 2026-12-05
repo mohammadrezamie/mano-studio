@@ -41,3 +41,9 @@ export async function makeTruthTable(doc:Circuit):Promise<TruthTable>{
  }
  return {inputs,probes,rows};
 }
+
+export type ExportFormat="asm"|"guided"|"rtl"|"mano";
+export async function saveExportFile(content:string,fileName:string,format:ExportFormat):Promise<string|null>{
+ if(!native)return null;
+ return tauri!.core!.invoke!<string|null>("save_export_file",{content,fileName,format});
+}
