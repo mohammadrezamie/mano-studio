@@ -760,6 +760,60 @@ try {
     $report['guided_exact_save'] = $true
     $report['guided_bytes'] = (Get-Item -LiteralPath $guidedPath).Length
     $report['guided_sha256'] = (Get-FileHash -LiteralPath $guidedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $report['stage'] = 'guided-unwritable-directory'
+    # Restrict only a disposable synthetic directory owned by this test.
+    # Prove the write denial independently before attempting a native save.
+    $blocked = Join-Path $documents 'No new files'
+    New-Item -ItemType Directory -Path $blocked | Out-Null
+    $blockedTarget = Join-Path $blocked 'existing.guided.asm'
+    [IO.File]::WriteAllBytes($blockedTarget,$sentinel)
+    $originalAcl = Get-Acl -LiteralPath $blocked
+    $restrictedAcl = Get-Acl -LiteralPath $blocked
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $rule = [Security.AccessControl.FileSystemAccessRule]::new(
+        $sid,[Security.AccessControl.FileSystemRights]::CreateFiles,
+        [Security.AccessControl.AccessControlType]::Deny)
+    $restrictedAcl.AddAccessRule($rule)
+    $blockedResult = [ordered]@{create_denied=$false;writer_error_observed=$false;original_bytes_preserved=$false;temporary_files_absent=$false;retry_exact=$false}
+    $report['unwritable_directory'] = $blockedResult
+    try {
+        Set-Acl -LiteralPath $blocked -AclObject $restrictedAcl
+        $probe = Join-Path $blocked 'write-probe.tmp'
+        try { [IO.File]::WriteAllBytes($probe,$sentinel) }
+        catch [UnauthorizedAccessException] { $blockedResult.create_denied = $true }
+        if (!$blockedResult.create_denied -or (Test-Path -LiteralPath $probe)) { throw 'Synthetic directory did not deny file creation' }
+        $guidedDialog = Open-SaveAs 'Export annotated guided ASM' 'Save guided Mano assembly'
+        Set-NativeFileName $guidedDialog $blockedTarget
+        Click-NativeButton $guidedDialog 1
+        $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } 'overwrite prompt in restricted directory'
+        Click-OverwriteChoice $confirm 'Yes'
+        Wait-Closed 'Confirm Save As'
+        Wait-Closed 'Save guided Mano assembly'
+        $blockedResult['ui_outcome'] = Read-ExportOutcome $main $blockedTarget
+        $kind = Match-Property ([System.Windows.Automation.AutomationElement]::ControlTypeProperty) ([System.Windows.Automation.ControlType]::Text)
+        foreach ($node in $main.FindAll($descendants,$kind)) {
+            if (!$node.Current.IsOffscreen -and $node.Current.Name.StartsWith('Save failed: Unable to save export:',[StringComparison]::Ordinal)) {
+                $blockedResult.writer_error_observed = $true
+            }
+        }
+        $blockedResult.original_bytes_preserved = (DiskBytes $blockedTarget) -ceq [Convert]::ToBase64String($sentinel)
+        $blockedResult.temporary_files_absent = @(Get-ChildItem -LiteralPath $blocked -Force).Count -eq 1
+        if ($blockedResult.ui_outcome -cne 'failed' -or !$blockedResult.writer_error_observed -or
+            !$blockedResult.original_bytes_preserved -or !$blockedResult.temporary_files_absent) {
+            throw 'Restricted-directory native writer acceptance failed'
+        }
+    } finally { Set-Acl -LiteralPath $blocked -AclObject $originalAcl }
+    $retry = Join-Path $blocked 'retry.guided.asm'
+    $guidedDialog = Open-SaveAs 'Export annotated guided ASM' 'Save guided Mano assembly'
+    Set-NativeFileName $guidedDialog $retry
+    Click-NativeButton $guidedDialog 1
+    Wait-Closed 'Save guided Mano assembly'
+    if ((Read-ExportOutcome $main $retry) -cne 'saved_requested_target' -or
+        (DiskBytes $retry) -cne [Convert]::ToBase64String($encoding.GetBytes($literal)) -or
+        (DiskBytes $blockedTarget) -cne [Convert]::ToBase64String($sentinel)) {
+        throw 'Retry after restoring directory access failed'
+    }
+    $blockedResult.retry_exact = $true
     $report['stage'] = 'complete'
 } catch {
     $report['failure'] = $_.Exception.Message
