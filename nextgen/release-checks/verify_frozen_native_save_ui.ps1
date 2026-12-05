@@ -51,18 +51,33 @@ function Find-Button($scope, [string]$name) {
     $named = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) $name
     $enabled = Match-Property ([System.Windows.Automation.AutomationElement]::IsEnabledProperty) $true
     $filter = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($kind, $named, $enabled))
-    # The forward and reverse panels both expose direction labels; an
-    # already-selected or hidden button can lack InvokePattern.
+    # WebView2 can mark scroll-clipped but usable controls as offscreen.
+    # Prefer visible controls, and accept a unique invokable clipped control.
+    $visible = @()
+    $clipped = @()
     foreach ($candidate in $scope.FindAll($descendants, $filter)) {
-        if ($candidate.Current.IsOffscreen) { continue }
-        $invoke = $null
-        if ($candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
-            return $candidate
+        $pattern = $null
+        $canInvoke = $candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)
+        $canToggle = $false
+        if (!$canInvoke -and $name -ceq 'Assembly to RTL') {
+            $canToggle = $candidate.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern) -and
+                $pattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off
         }
+        if (!$canInvoke -and !$canToggle) { continue }
+        if ($candidate.Current.IsOffscreen) { $clipped += $candidate } else { $visible += $candidate }
     }
+    if ($visible.Count -eq 1) { return $visible[0] }
+    if ($visible.Count -eq 0 -and $clipped.Count -eq 1) { return $clipped[0] }
 }
 function Invoke-Button($button) {
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $pattern = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Invoke()
+    } elseif ($button.Current.Name -ceq 'Assembly to RTL' -and
+        $button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern) -and
+        $pattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) {
+        $pattern.Toggle()
+    } else { throw 'Application button is no longer actionable' }
 }
 function Find-NativeModal([string]$title) {
     $pidFilter = Match-Property ([System.Windows.Automation.AutomationElement]::ProcessIdProperty) ([int]$app.Id)
@@ -78,8 +93,8 @@ function Find-NativeModal([string]$title) {
     }
 }
 function Click-Named($scope, [string]$name) {
-    $button = Wait-Probe { Find-Button $scope $name } "visible invokable $name button"
-    Write-Host "Invoking application button: $name."
+    $button = Wait-Probe { Find-Button $scope $name } "unambiguous actionable $name button"
+    Write-Host "Invoking application button: $name (offscreen=$($button.Current.IsOffscreen))."
     Invoke-Button $button
 }
 function Read-ExportOutcome($scope, [string]$expectedPath) {
