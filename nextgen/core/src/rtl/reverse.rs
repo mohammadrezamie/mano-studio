@@ -1,6 +1,6 @@
 //! Canonical assembly-to-RTL rendering. Source order is not execution order;
 //! ORG/DEC/HEX/END are program metadata, never executable microoperations.
-use crate::assembly::{assembly_body,assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
+use crate::assembly::{assembly_body,assembly_lines,assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
 use super::{canonical_compact,diag,timed::canonical_microsteps,Diagnostic};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ReverseMode{Compact,Timed,Execution,Untimed,Addressed}
@@ -30,13 +30,13 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  // Inspect the BOM-stripped view, but pass the original bytes to the assembler.
  // Each assembler already removes one initial BOM; stripping twice accepts malformed input.
  let body=source.strip_prefix('\u{feff}').unwrap_or(source);
- let symbolic=body.lines().any(|raw|{
+ let symbolic=assembly_lines(body).any(|raw|{
   let c=assembly_body(raw);c.contains([',',':'])||matches!(opcode(raw).as_str(),"ORG"|"DEC"|"HEX"|"END")
  });
  let mut data_words=0;
  let input=if symbolic{
   let program=assemble_program(source).map_err(asm_error)?;
-  let lines=body.lines().collect::<Vec<_>>();
+  let lines=assembly_lines(body).collect::<Vec<_>>();
   program.words.into_iter().filter_map(|w|{
    if matches!(opcode(lines[w.line-1]).as_str(),"DEC"|"HEX"){data_words+=1;None}
    else{Some((w.line,Some(w.address),w.word))}
