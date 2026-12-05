@@ -16,11 +16,15 @@ checkouts, even if they show the same version.
    `setup_run`, `portable_run`, `setup`, `evidence` and `portable`. Run and
    artifact selections must come from the official repository. Never accept
    substituted metadata or log text from the download source.
-3. Download the Setup run's **package** job log from GitHub, and find its
-   checkout commit. Get the expected PR head, checkout and tree from the
-   reviewed GitHub source record, never from archive metadata alone. Make
-   those exact Git objects available in a trusted local clone before running
-   the preflight; it does not fetch objects. Use the complete SHA values.
+3. Identify each producing job from the trusted Setup and Portable run
+   records (`actions/runs/{run_id}/jobs`). Download each job's independent
+   original log from GitHub (`actions/jobs/{job_id}/logs`). Both logs are
+   required and must independently record the same exact checkout; one log
+   cannot be reused for both inputs, including byte-identical copies. Get the
+   expected PR head, checkout and tree from the reviewed GitHub source record,
+   never from archive metadata alone. Make those exact Git objects available
+   in a trusted local clone
+   before running the preflight; it does not fetch objects. Use complete SHAs.
 
 From the repository root:
 
@@ -30,13 +34,15 @@ python nextgen/audit/gen2_candidate_pair.py \
   --head PR_HEAD_SHA --checkout BUILD_CHECKOUT_SHA --tree SOURCE_TREE_SHA \
   --setup setup-wrapper.zip --evidence setup-evidence-wrapper.zip \
   --portable portable-wrapper.zip --metadata actions-metadata.json \
-  --setup-log setup-job.log
+  --setup-log setup-job.log --portable-log portable-job.log
 ```
 
 The check requires the local checkout object to contain the expected tree. A
 checkout other than the exact PR head must be a two-parent PR merge with that
 head as its second parent. This object check is not an attestation: the source
-pins, GitHub metadata and job log still need to come from trusted review.
+pins, GitHub metadata and both job logs must still come from trusted review.
+Different paths and contents are necessary inputs, not proof of the remote
+jobs that produced them.
 
 The check binds both assets to the same checkout and authorized workflow
 identities; reconciles wrapper hashes, CI inner checksums, and all Portable

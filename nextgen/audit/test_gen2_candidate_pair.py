@@ -50,7 +50,7 @@ class PreviewPairTests(unittest.TestCase):
         self.args = SimpleNamespace(
             head=head, checkout=checkout, tree=tree, source_repo=self.source_repo,
             setup=root/"setup.zip", evidence=root/"evidence.zip", portable=root/"portable.zip",
-            setup_log=root/"job.log",
+            setup_log=root/"setup-job.log", portable_log=root/"portable-job.log",
         )
         self.setup_name = "Mano Studio Gen2 Preview_0.2.0_x64-setup.exe"
         self.meta = {"setup_run": self.run_data(1, pair.SETUP_WORKFLOW),
@@ -84,9 +84,11 @@ class PreviewPairTests(unittest.TestCase):
             cwd=self.source_repo, input=input, text=True, capture_output=True, check=True,
         ).stdout.strip()
 
-    def write_log(self, checkout):
-        self.args.setup_log.write_text(f'2026-12-03T20:49:56Z [command]"C:\\Git\\bin\\git.exe" log -1 --format=%H\n'
-                                       f'2026-12-03T20:49:56Z {checkout}\n', encoding="utf-8")
+    def write_log(self, checkout, *, logs=None):
+        for log in (self.args.setup_log, self.args.portable_log) if logs is None else logs:
+            stamp = "2026-12-03T20:49:56Z" if log == self.args.setup_log else "2026-12-03T20:51:12Z"
+            log.write_text(f'{stamp} [command]"C:\\Git\\bin\\git.exe" log -1 --format=%H\n'
+                           f'{stamp} {checkout}\n', encoding="utf-8")
 
     def run_data(self, run_id, workflow):
         return {"id": run_id, "repository": {"id": pair.REPO_ID, "full_name": pair.REPO},
@@ -115,6 +117,8 @@ class PreviewPairTests(unittest.TestCase):
         result = pair.verify(self.args, self.meta)
         self.assertEqual(result["source"]["checkout"], self.args.checkout)
         self.assertTrue(result["source"]["local_git_binding_verified"])
+        self.assertTrue(result["source"]["setup_checkout_log_matches"])
+        self.assertTrue(result["source"]["portable_checkout_log_matches"])
         self.assertEqual(result["source"]["checkout_kind"], "pr_merge_of_expected_head")
         self.assertEqual(result["setup"]["sha256"], sha(self.setup_exe))
         self.assertEqual(result["setup"]["pe_architecture"], "x86")
@@ -187,8 +191,29 @@ class PreviewPairTests(unittest.TestCase):
         self.portable()
         self.assertEqual(pair.verify(self.args, self.meta)["source"]["checkout"], self.args.head)
 
+    def test_rejects_mixed_portable_checkout_despite_matching_manifest(self):
+        self.write_log(self.base, logs=(self.args.portable_log,))
+        with self.assertRaisesRegex(ValueError, "tie Portable checkout"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_missing_portable_checkout_command(self):
+        self.args.portable_log.write_text("job did not record checkout", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "tie Portable checkout"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_reusing_same_job_log_for_both_artifacts(self):
+        self.args.portable_log = self.args.setup_log
+        with self.assertRaisesRegex(ValueError, "separate job logs"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_same_job_log_copied_to_a_separate_file(self):
+        self.args.portable_log.write_bytes(self.args.setup_log.read_bytes())
+        self.assertFalse(self.args.setup_log.samefile(self.args.portable_log))
+        with self.assertRaisesRegex(ValueError, "identical job log contents"):
+            pair.verify(self.args, self.meta)
+
     def test_rejects_mixed_setup_checkout(self):
-        self.write_log("d"*40)
+        self.write_log("d"*40, logs=(self.args.setup_log,))
         with self.assertRaisesRegex(ValueError, "tie Setup checkout"):
             pair.verify(self.args, self.meta)
 
