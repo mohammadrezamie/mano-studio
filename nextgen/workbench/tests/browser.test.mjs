@@ -1677,3 +1677,56 @@ test("Assembly-to-RTL reports only the program content that is not reproduced",a
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Circuit drafts recover the current circuit and Reset baseline within one session",async()=>{
+ const url="http://127.0.0.1:4201";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4201","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  async function open({corrupt=false}={}){
+   const page=await browser.newPage();
+   await page.addInitScript(corrupt=>{
+    localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+    if(corrupt)sessionStorage.setItem("mano.classroom.session-draft.v1.circuit",JSON.stringify({version:1,example:"custom",doc:"{}",baseline:"{}"}));
+   },corrupt);
+   await page.goto(url);
+   await lab(page);
+   return page;
+  }
+  async function lab(page){await page.locator(".rail").getByRole("button",{name:"Circuit lab",exact:true}).click();}
+  const page=await open();
+  const project={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"DRAFT",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"DRAFT",pin:0}]};
+  await page.getByTestId("project-file").setInputFiles({name:"draft.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(project))});
+  const probeValue=value=>page.waitForFunction(value=>document.querySelector('[data-probe="DRAFT"]')?.textContent===value,value,{timeout:4000});
+  await probeValue("1");
+  const input=page.locator('[data-node="A"]');
+  const starting=await input.getAttribute("transform");
+  await input.focus();
+  await input.press("ArrowRight");
+  await input.press("Enter");
+  await probeValue("0");
+  const moved=await input.getAttribute("transform");
+  assert.notEqual(moved,starting);
+  await page.reload();
+  await lab(page);
+  await probeValue("0");
+  assert.equal(await input.getAttribute("transform"),moved);
+  assert.equal(await page.getByTestId("project-status").count(),0);
+  assert.equal(await page.getByRole("button",{name:"Undo",exact:true}).isDisabled(),true);
+  await page.getByRole("button",{name:"Reset",exact:true}).click();
+  await probeValue("1");
+  assert.equal(await input.getAttribute("transform"),starting);
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await probeValue("0");
+  assert.equal(await input.getAttribute("transform"),moved);
+  for(const other of [await open(),await open({corrupt:true})]){
+   await other.locator('[data-probe="SUM"]').waitFor();
+   assert.equal(await other.locator('[data-probe="DRAFT"]').count(),0);
+   await other.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
