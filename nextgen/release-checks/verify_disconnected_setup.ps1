@@ -32,6 +32,8 @@ $report = [ordered]@{
     physical_disconnect_attested = $true
     network_snapshot_only = $true
     network_checks = @()
+    stage = 'preflight'
+    completed = $false
     install_passed = $false
     normal_order_smoke_passed = $false
     rtl_first_smoke_passed = $false
@@ -55,6 +57,7 @@ function Assert-Digest([string]$path,[string]$expected) {
     return $actual
 }
 function Run-Checked([string]$file,[string[]]$arguments,[int]$seconds,[string]$stage) {
+    $report.stage = $stage
     Assert-Disconnected "$stage-before"
     $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
     if (!$process.WaitForExit($seconds * 1000)) {
@@ -62,6 +65,16 @@ function Run-Checked([string]$file,[string[]]$arguments,[int]$seconds,[string]$s
     }
     $report["$($stage)_exit_code"] = $process.ExitCode
     Assert-Disconnected "$stage-after"
+    if ($stage -in @('normal_order_smoke','rtl_first_smoke')) {
+        $diagnostic = Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($process.Id).txt"
+        $report["$($stage)_diagnostic_present"] = Test-Path -LiteralPath $diagnostic -PathType Leaf
+        if ($report["$($stage)_diagnostic_present"]) {
+            # Only the PID-specific synthetic smoke diagnostic is collected.
+            New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
+            Copy-Item -LiteralPath $diagnostic -Destination (Join-Path $EvidenceDirectory "$stage-diagnostic.txt")
+            throw "$stage produced a failure diagnostic."
+        }
+    }
     if ($process.ExitCode -ne 0) { throw "$stage failed." }
 }
 $workspace = Join-Path ([IO.Path]::GetTempPath()) ('mano-disconnected-' + [Guid]::NewGuid().ToString('N'))
@@ -92,7 +105,10 @@ try {
     Run-Checked $uninstaller @('/S') 180 'uninstall'
     if (Test-Path -LiteralPath $exe) { throw 'Executable remained after uninstall.' }
     $report.uninstall_passed = $true
+    $report.stage = 'final-network-check'
     Assert-Disconnected 'complete'
+    $report.stage = 'complete'
+    $report.completed = $true
 } catch {
     $report['failure_type'] = $_.Exception.GetType().FullName
     throw
@@ -102,7 +118,7 @@ try {
     $report | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $EvidenceDirectory 'disconnected-setup.json')
     # Preserve the isolated workspace on failure for diagnosis. Discard the VM
     # after review; never alter network adapters, firewall or system trust.
-    if ($report.uninstall_passed -and (Test-Path -LiteralPath $workspace)) {
+    if ($report.completed -and (Test-Path -LiteralPath $workspace)) {
         Remove-Item -LiteralPath $workspace -Recurse -Force
     }
 }

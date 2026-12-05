@@ -40,8 +40,11 @@ separate tester attestation. An unavailable adapter/route query is failure, not
 a reason to skip isolation. A pre-existing WebView2 runtime is not removed.
 
 The script exercises a fresh installed WebView profile and the existing actual
-native engine smoke in both export orders. A nonzero exit or timeout blocks
-acceptance. Preserve the evidence JSON and exact build provenance; on failure,
+native engine smoke in both export orders. A nonzero exit, timeout, PID-specific native smoke failure diagnostic, or
+failed final network snapshot blocks acceptance. A zero exit code alone is
+not enough. The report's completed flag must be true. Failed runs preserve
+the disposable workspace; successful runs remove only their own temporary
+workspace. Preserve the evidence JSON and exact build provenance; on failure,
 discard the disposable VM rather than repeatedly running a partial installation.
 
 ## Separate manual evidence
