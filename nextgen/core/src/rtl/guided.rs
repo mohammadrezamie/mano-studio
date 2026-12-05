@@ -21,7 +21,7 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     // by treating its body as an unrelated guided assignment.
     if source.len()>1_048_576||super::reverse::has_address_metadata(source){return Err(original);}
     let mut row=None;
-    for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+    for (i,raw) in super::source_lines(source).enumerate(){
         let text=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
         if text.trim().is_empty(){continue;}
         if row.is_some(){return Err(original);}
@@ -94,7 +94,7 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
         _=>return Err(original),
     };
     // A folded expression is not itself a named instruction template.
-    let guidance=if guidance.is_none()&&!matches!(rhs.trim(),"0"|"0x0000"|"0X0000"){Some("MANO_SEQUENCE_DATA_STATE_ONLY")}else{guidance};
+    let guidance=if guidance.is_none()&&!expr::plain_zero(rhs){Some("MANO_SEQUENCE_DATA_STATE_ONLY")}else{guidance};
     let mut lines=instructions.into_iter().map(|s|AssemblyLine{line,assembly:s.into()}).collect::<Vec<_>>();
     let guidance=if let Some(address)=store{
         lines.push(AssemblyLine{line,assembly:format!("STA {address:03X}")});

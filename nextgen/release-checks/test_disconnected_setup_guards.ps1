@@ -23,7 +23,9 @@ try {
         ArtifactZip = (Join-Path $root 'nonexistent.zip')
         ArtifactSha256 = ('0' * 64)
         SetupSha256 = ('0' * 64)
+        InstalledExecutableSha256 = ('0' * 64)
         SourceCommit = ('0' * 40)
+        SourceTree = ('0' * 40)
         EvidenceDirectory = $evidence
     }
     Expect-Failure { & $target @argsFixture } 'Use only a disposable, disconnected Windows VM'

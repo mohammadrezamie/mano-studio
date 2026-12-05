@@ -4,7 +4,20 @@ let checked=false;
 let smoke=false;
 async function ready(){
  if(!smoke||checked)return;
- const home=document.querySelector('[data-testid="home-lab"]');
+ const shell=document.querySelector('[data-workbench="react"]');
+ if(!shell||shell.querySelector('[data-testid="startup-splash"]'))return;
+ // A test profile must leave onboarding through its real button. Synthetic
+ // click events can bypass inert, but later focus checks cannot and should not.
+ const skip=shell.querySelector('[data-testid="startup-tour-skip"]');
+ if(skip){
+  const before=localStorage.getItem("mano.tour");
+  skip.click();
+  // Only the React session is needed for this probe, not a preference change.
+  if(before===null)localStorage.removeItem("mano.tour");else localStorage.setItem("mano.tour",before);
+  return;
+ }
+ if(shell.querySelector(':scope > [inert]'))return;
+ const home=shell.querySelector('[data-testid="home-lab"]');
  if(home){home.click();return;}
  const output=document.querySelector('[data-testid="outputs"]');
  if(!invoke||checked||!document.querySelector('[data-workbench="react"]')||output?.dataset.engine!=="rust"||document.querySelectorAll(".wire").length!==6)return;
@@ -122,6 +135,10 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
    if(!document.querySelector('[data-testid="rtl-export"]').disabled)throw Error("Unlabeled clobbering export permitted");
    setSource("AC ← 0o2 + (0x1 × 3)");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
+   setSource("AC ← ۰o۲ + (0x١ × ٣)");
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));

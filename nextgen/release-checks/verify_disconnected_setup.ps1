@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory=$true)][string]$ArtifactZip,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ArtifactSha256,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$SetupSha256,
+    [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$InstalledExecutableSha256,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$SourceCommit,
+    [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$SourceTree,
     [Parameter(Mandatory=$true)][string]$EvidenceDirectory,
     [switch]$ConfirmDisposableDisconnectedVm
 )
@@ -28,6 +30,8 @@ $report = [ordered]@{
     windows_version = $os.Version
     windows_build = $os.BuildNumber
     source_commit_declared = $SourceCommit.ToLowerInvariant()
+    source_tree_declared = $SourceTree.ToLowerInvariant()
+    installed_executable_expected_sha256 = $InstalledExecutableSha256.ToLowerInvariant()
     source_identity_requires_external_build_evidence = $true
     physical_disconnect_attested = $true
     network_snapshot_only = $true
@@ -94,7 +98,7 @@ try {
     Run-Checked $setup @('/S',"/D=$installRoot") 600 'install'
     $exe = Join-Path $installRoot 'mano-studio-gen2.exe'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installed executable missing.' }
-    $report['installed_executable_sha256'] = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $report['installed_executable_sha256'] = Assert-Digest $exe $InstalledExecutableSha256
     $report.install_passed = $true
     Run-Checked $exe @('--smoke-test') 120 'normal_order_smoke'
     $report.normal_order_smoke_passed = $true

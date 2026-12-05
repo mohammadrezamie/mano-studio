@@ -12,6 +12,9 @@ Windows 11 installation.
   evidence of the security fix.
 - Independently verify the outer GitHub artifact ZIP digest and the inner Setup
   executable SHA-256 against the exact workflow evidence, checkout and tree.
+  Obtain the expected installed executable SHA-256 from the exact Setup's
+  separate hosted installed review, not from Portable or from the offline
+  installation being assessed.
   Transfer the reviewed ZIP and script through an offline transfer mechanism.
   Record source commit/tree separately; the Setup ZIP itself does not attest
   its source.
@@ -27,12 +30,14 @@ Windows 11 installation.
 
 Run nextgen/release-checks/verify_disconnected_setup.ps1 with the parameters
 ArtifactZip (local verified ZIP), ArtifactSha256 (outer digest), SetupSha256
-(inner executable digest), SourceCommit (40 hexadecimal digits),
-EvidenceDirectory (local directory for the JSON report), and the explicit
+(inner executable digest), InstalledExecutableSha256 (independently pinned
+installed executable digest), SourceCommit and SourceTree (40 hexadecimal
+digits each), EvidenceDirectory (local directory for the JSON report), and the explicit
 ConfirmDisposableDisconnectedVm switch.
 
 The script refuses administrator accounts, non-Windows-11 environments, an up
-network adapter, a default route or a digest mismatch. It checks adapter and
+network adapter, a default route or a digest mismatch. A mismatched installed
+executable is rejected before either smoke process can start. It checks adapter and
 route state before/after install, each native smoke process and uninstall.
 No network, firewall, account or trust settings are changed. Network snapshots
 are not continuous packet-level evidence; the hypervisor disconnect is a

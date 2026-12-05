@@ -84,7 +84,7 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
 // The metadata is an explicit declaration, not a trusted copy of assembly.
 // Validate the actual RTL body independently before accepting its address.
 fn address_metadata_line(source:&str)->Option<usize>{
- source.strip_prefix('\u{feff}').unwrap_or(source).lines().position(|l|l.trim_start().starts_with("#@mano-word")).map(|i|i+1)
+ super::source_lines(source).position(|l|l.trim_start().starts_with("#@mano-word")).map(|i|i+1)
 }
 pub(super) fn has_address_metadata(source:&str)->bool{
  address_metadata_line(source).is_some()
@@ -110,7 +110,7 @@ pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedIn
   Ok(item)
  }
  let mut output=Vec::new();let mut header:Option<(usize,u16)>=None;let mut body=String::new();
- for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+ for (i,raw) in super::source_lines(source).enumerate(){
   let line=i+1;let clean=raw.trim();
   if clean.starts_with("#@mano-word"){
    let parts=clean.split_whitespace().collect::<Vec<_>>();

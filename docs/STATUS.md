@@ -726,3 +726,11 @@ Merged into `develop/nextgen-v2` as `d8092b1001ebf58ac3686e42cfd26355a85e18da`.
 - The merged commit's Windows packaging workflow is still running: [run 47145395973](https://github.com/mohammadrezamie/mano-studio/actions/runs/47145395973). Do not update the public download ledger from a PR artifact; wait for this landed-branch artifact.
 - First public release is not published. PR #301 still requires physical Windows 11 interactive Save/Cancel/overwrite/Persian-path/extension/error acceptance as specified in `docs/NATIVE_SAVE_ACCEPTANCE.md`.
 - Update Center PR #287 is stale and overlaps the native Save As changes in PR #301. Reconcile/rebase it only after the Save As branch is accepted and integrated.
+
+### Gen 2 startup keyboard isolation and desktop smoke
+
+The splash and quick tour keep the underlying workspace out of keyboard focus and the accessibility tree. A first packaging run for this change reached the native CPU smoke stage but both Setup and Portable failed there. The pre-existing probe could navigate by synthetic clicks while the splash or tour was still open; subsequent real focus checks require an unlocked workspace. The smoke-only probe now waits for the splash, dismisses the tour through its existing control without persisting that choice, and starts workspace tests only after the lock clears. Ordinary launches still present onboarding. The browser regression runs the actual probe JavaScript against the built workbench with mocked native replies; it does not replace the exact Windows smoke or clean Windows release acceptance.
+
+### Gen 2 guided integer literals
+
+The guided expression parser accepts Persian and Arabic-Indic decimal digits alongside ASCII digits. Fixed addresses, instruction notation and strict modes are unchanged. Regressions cover radix and width errors, original diagnostic columns, no implicit token joining, AC/E execution, and a deterministic 768-expression digit-variant matrix. This is scoped arithmetic input support, not arbitrary RTL execution.

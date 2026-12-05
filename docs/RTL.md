@@ -16,7 +16,7 @@ reported, not guessed.
 - Addresses are case-insensitive and output in uppercase, zero-padded to three
   hexadecimal digits.
 - A register name that also looks hexadecimal is not a literal address. Use `0AC` or `00E` for those fixed addresses, including inside memory brackets.
-- UTF-8 input is supported, including a UTF-8 BOM. LF and CRLF are equivalent.
+- UTF-8 input is supported, including a UTF-8 BOM. The Gen 2 RTL engine treats LF, CRLF and legacy standalone CR as line endings, including in files that mix them. A line comment does not hide the next physical row.
 
 ## Lexical rules and accepted aliases
 
@@ -277,3 +277,7 @@ The standalone [rtl_translator.py](../rtl_translator.py) contains Persian techni
 The CLI refuses identical or hard-linked input/output paths. Blank or comment-only input is not an exportable program and must not overwrite an existing Assembly file. The public `translate()` API may still represent empty editor input without a diagnostic; the export boundary is stricter. The isolated CLI tests run the real textbook fixture as a UTF-8 BOM/CRLF file and verify that invalid input preserves prior output.
 
 Successful CLI exports are staged in a temporary file beside the destination, flushed, and atomically replaced. If staging or replacement fails, an older Assembly output stays intact; the CLI reports the error and removes the temporary file. An existing output symlink still writes to its resolved target. This protects CLI exports, not the separate desktop Save As workflow.
+
+### Guided numeric expressions in the Gen 2 workbench
+
+The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. Digit normalization is limited to the guided expression tokenizer: it does not change textbook timing labels, register indices, hexadecimal memory addresses, symbol names, or automatic/strict instruction matching. Use the existing ASCII notation in those contexts.

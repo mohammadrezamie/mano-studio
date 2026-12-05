@@ -227,6 +227,13 @@ fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:O
 }
 // Semicolon separates sequential groups, never simultaneous transfers.
 // Strip comments before splitting, preserve physical line and Unicode columns.
+// Split physical rows before finding comments or recognizing a dialect. CRLF
+// consumes one boundary; a lone CR is also a boundary, not inline whitespace.
+fn source_lines(source:&str)->impl Iterator<Item=&str>{
+    source.strip_prefix('\u{feff}').unwrap_or(source).split_terminator('\n')
+        .flat_map(|line|line.strip_suffix('\r').unwrap_or(line).split('\r'))
+}
+
 // Empty groups are syntax errors; a blank/comment-only line is allowed.
 fn sequential_groups(raw:&str,line:usize)->Result<Vec<Vec<Token>>,Diagnostic>{
     let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
@@ -257,8 +264,7 @@ fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeM
     reverse::reject_address_metadata(source)?;
     let compiled=compiled_rules();
     let mut instructions=Vec::new();
-    let source=source.strip_prefix('\u{feff}').unwrap_or(source);
-    for (i,line) in source.lines().enumerate(){
+    for (i,line) in source_lines(source).enumerate(){
         for tokens in sequential_groups(line,i+1)?{
             instructions.push(recognize(&tokens,compiled,i+1,symbols)?);
         }

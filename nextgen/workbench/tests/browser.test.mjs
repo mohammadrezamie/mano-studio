@@ -1,8 +1,58 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
-import {mkdir} from "node:fs/promises";
+import {mkdir,readFile} from "node:fs/promises";
 import {chromium} from "playwright";
+test("Clearing an RTL draft asks first and preserves the translation when cancelled",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4199","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4199")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async command=>command==="translate_rtl"?{assembly:"CLA",lines:[1],guidance:null}:{}}};
+  });
+  await page.goto("http://127.0.0.1:4199");
+  await page.getByTestId("nav-rtl").click();
+  const output=page.getByTestId("rtl-output"),convert=page.getByTestId("rtl-convert"),exportButton=page.getByTestId("rtl-export");
+  const clear=page.getByRole("button",{name:"Clear",exact:true});
+  const keep=page.getByRole("button",{name:"Keep source",exact:true});
+  const confirm=page.getByRole("button",{name:"Clear source",exact:true});
+  // The actual file picker establishes the filename that accompanies the draft.
+  await page.getByTestId("rtl-file-input").setInputFiles({name:"class.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await page.getByTestId("rtl-file-confirm").click();
+  const monaco=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+  await monaco.waitFor();
+  for(const [which,sourceBox] of [["Monaco",monaco],["plain",page.getByTestId("rtl-source")]]){
+   if(which==="plain")await page.getByTestId("rtl-editor-toggle").click();
+   await convert.click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   await clear.click();
+   assert.equal(await output.inputValue(),"CLA","the first Clear request must not discard the result or draft");
+   await keep.waitFor();
+   assert.equal(await keep.evaluate(e=>document.activeElement===e),true,"the safe action receives keyboard focus");
+   assert.equal(await convert.isDisabled(),true);
+   assert.equal(await exportButton.isDisabled(),true);
+   await keep.press("Escape");
+   assert.equal(await keep.count(),0);
+   assert.equal(await sourceBox.evaluate(e=>document.activeElement===e),true,"cancel returns focus to the active editor");
+   assert.equal(await output.inputValue(),"CLA");
+   assert.equal(await exportButton.isEnabled(),true);
+   assert.match(await page.getByTestId("rtl-file-name").innerText(),/class\.rtl/);
+  }
+  await clear.click();
+  await confirm.click();
+  const source=page.getByTestId("rtl-source");
+  assert.equal(await source.inputValue(),"");
+  assert.equal(await output.inputValue(),"");
+  assert.equal(await page.getByTestId("rtl-file-name").count(),0);
+  assert.equal(await exportButton.isDisabled(),true);
+  assert.equal(await source.evaluate(e=>document.activeElement===e),true);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("File imports preserve completed translations unless new source is accepted",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4177","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -79,6 +129,63 @@ test("File imports preserve completed translations unless new source is accepted
  }finally{await browser?.close();server.kill();}
 });
 
+test("Assembly BOM diagnostics retain their source line and explain the fix in both languages",async()=>{
+ const url="http://127.0.0.1:4143";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4143","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const message="Only one BOM at the beginning of the assembly file is supported";
+  const malformed="ORG 100\n\uFEFFCLA\nHLT";
+  // A native IPC fixture exercises localization, not Rust correctness.
+  // The actual assembler boundary is independently covered in #345.
+  await page.addInitScript(({message,malformed})=>{
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if((command==="translate_assembly"||command==="trace_cpu")&&args.source===malformed){
+     throw {line:2,column:1,code:"ASM_BOM",message};
+    }
+    throw Error("Unexpected native request: "+command);
+   }}};
+  },{message,malformed});
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  const reverse=page.getByTestId("reverse-source");
+  await reverse.fill(malformed);
+  await page.getByTestId("reverse-convert").click();
+  const reverseError=page.getByTestId("reverse-error");
+  await reverseError.waitFor();
+  assert.match(await reverseError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+  assert.equal(await page.getByTestId("reverse-export").isDisabled(),true);
+  await reverseError.press("Enter");
+  assert.equal(await reverse.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await reverseError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
+  assert.doesNotMatch(await reverseError.textContent(),/خطای ناشناخته|Only one BOM/);
+  assert.equal(await reverse.inputValue(),malformed);
+  await page.getByTestId("nav-cpu").click();
+  const cpu=page.getByTestId("cpu-source");
+  await cpu.fill(malformed);
+  await page.getByTestId("cpu-run").click();
+  const cpuError=page.getByTestId("cpu-error");
+  await cpuError.waitFor();
+  assert.match(await cpuError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
+  await page.getByTestId("cpu-jump-error").press("Enter");
+  assert.equal(await cpu.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Finish"}).click();
+  assert.match(await cpuError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.equal(await cpu.inputValue(),malformed);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("A circuit import cannot carry an in-progress gesture into the replacement",async()=>{
  const url="http://127.0.0.1:4142";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});
@@ -120,6 +227,57 @@ test("A circuit import cannot carry an in-progress gesture into the replacement"
    await page.getByRole("button",{name:"Undo",exact:true}).click();
    assert.equal(await page.locator('[data-probe="AFTER"]').count(),0,"Undo should restore the prior circuit in one step");
   }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Startup and the quick tour keep the underlying workspace out of keyboard navigation",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4199","--strictPort"],{stdio:"ignore"});
+ const url="http://127.0.0.1:4199";
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const schedule=window.setTimeout.bind(window);
+   window.setTimeout=(callback,delay,...args)=>{
+    if(delay!==1100||typeof callback!=="function")return schedule(callback,delay,...args);
+    const id=schedule(callback,60_000,...args);
+    window.releaseStartupSplash=()=>{clearTimeout(id);callback(...args);};
+    return id;
+   };
+  });
+  const workspace=page.getByTestId("nav-rtl");
+  const quickTour=page.getByRole("dialog",{name:"Quick tour"});
+  async function assertWorkspaceBlocked(){
+   assert.equal(await page.getByRole("button",{name:"RTL / ASM",exact:true}).count(),0);
+   await workspace.evaluate(button=>button.focus());
+   assert.equal(await workspace.evaluate(button=>document.activeElement===button),false);
+  }
+  await page.goto(url);
+  await page.getByTestId("startup-splash").waitFor();
+  await assertWorkspaceBlocked();
+  await page.evaluate(()=>window.releaseStartupSplash());
+  await quickTour.waitFor();
+  await assertWorkspaceBlocked();
+  for(let i=0;i<6;i++){
+   await page.keyboard.press("Tab");
+   assert.equal(await page.evaluate(()=>Boolean(document.activeElement?.closest("header, main"))),false);
+  }
+  await quickTour.getByRole("button",{name:"Skip tour"}).press("Enter");
+  await quickTour.waitFor({state:"detached"});
+  await workspace.waitFor({state:"visible"});
+  await workspace.focus();
+  assert.equal(await workspace.evaluate(button=>document.activeElement===button),true);
+  await page.getByRole("button",{name:"Quick tour",exact:true}).press("Enter");
+  await quickTour.waitFor();
+  await assertWorkspaceBlocked();
+  await quickTour.getByRole("button",{name:"Skip tour"}).press("Enter");
+  await page.reload();
+  await workspace.waitFor();
+  assert.equal(await page.getByTestId("startup-splash").count(),0);
+  assert.equal(await quickTour.count(),0);
+  assert.ok(await page.getByRole("button",{name:"RTL / ASM",exact:true}).count()>0);
  }finally{await browser?.close();server.kill();}
 });
 
@@ -1312,5 +1470,62 @@ test("A circuit import finishing in the background does not interrupt a newer wo
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
   await page.getByRole("button",{name:"Undo",exact:true}).click();
   assert.equal(await page.locator('[data-probe="WAIT_OUTPUT"]').count(),0);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Desktop smoke respects first-run startup while an ordinary launch keeps the tour",async()=>{
+ const url="http://127.0.0.1:4141";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4141","--strictPort"],{stdio:"ignore"});
+ const probe=await readFile(new URL("../../desktop/desktop-ready.mjs",import.meta.url),"utf8");
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const enabled of [true,false]){
+   const page=await browser.newPage();
+   await page.addInitScript(enabled=>{
+    const schedule=window.setTimeout.bind(window);
+    window.setTimeout=(callback,delay,...args)=>{
+     if(delay!==1100||typeof callback!=="function")return schedule(callback,delay,...args);
+     const id=schedule(callback,60_000,...args);
+     window.releaseStartupSplash=()=>{clearTimeout(id);callback(...args);};
+     return id;
+    };
+    window.smokeRequests=0;
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="smoke_enabled"){window.smokeRequests++;return enabled;}
+     if(command==="simulate_circuit"){
+      if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
+       window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
+       return new Promise(()=>{}); // Stop at the native boundary, not a Windows smoke pass.
+      }
+      return {SUM:0,CARRY:0};
+     }
+     throw Error("Unexpected native request: "+command);
+    }}};
+   },enabled);
+   await page.goto(url);
+   await page.getByTestId("startup-splash").waitFor();
+   await page.addScriptTag({content:probe,type:"module"});
+   await page.waitForFunction(()=>window.smokeRequests>0);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await page.getByTestId("home-lab").count(),1,"smoke must not navigate behind the splash");
+   assert.equal(await page.evaluate(()=>window.probeStart),undefined);
+   await page.evaluate(()=>window.releaseStartupSplash());
+   if(enabled){
+    await page.waitForFunction(()=>window.probeStart);
+    assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false});
+    assert.equal(await page.getByRole("dialog",{name:"Quick tour"}).count(),0);
+    await page.reload();
+    await page.getByTestId("startup-splash").waitFor();
+    await page.evaluate(()=>window.releaseStartupSplash());
+    await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+   }else{
+    await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+    assert.equal(await page.getByTestId("home-lab").count(),1);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("mano.tour")),null);
+   }
+   await page.close();
+  }
  }finally{await browser?.close();server.kill();}
 });
