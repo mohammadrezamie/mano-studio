@@ -25,7 +25,9 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 **Permanent entry point:** [Download center](docs/DOWNLOADS.md). It tracks the latest verified builds and source fallback. Official binary releases will be linked here once the release gates pass; current Actions ZIP links are temporary.
 
-**Try the Rust/Tauri Windows x64 engineering preview:** [Download Setup ZIP](docs/DOWNLOADS.md#generation-2-engineering-previews) · [exact source](https://github.com/mohammadrezamie/mano-studio/archive/b5047c14ef2dc32d86c459a6b151c39b424e1906.zip) · [Windows verification run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353942). GitHub sign-in is required; this build expires on 8 December 2026 at 08:35 UTC. It passed hosted Windows installation, WebView smoke and uninstall. It is unsigned, not a public release or a verified upgrade. Keep your existing installation and original files.
+**Current Gen 2 Portable engineering candidate (Windows x64):** [Download Portable ZIP](docs/DOWNLOADS.md#current-integrated-portable-candidate--5-december-2026) · [exact source](https://github.com/mohammadrezamie/mano-studio/archive/389bcb41a89076433026f904a2e96bd77ffa9514.zip) · [native desktop verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/47525010543). GitHub sign-in is required; expires 8 December 2026 at 13:23 UTC. This unsigned review build passed the independent RTL comparison (73,953/73,953 cases), the 13 normal desktop RTL cases and clear-confirmation checks. Not a public Stable release or a verified upgrade. Keep original files and installations.
+
+**Earlier verified Rust/Tauri Setup preview:** [Download Setup ZIP](docs/DOWNLOADS.md#generation-2-engineering-previews) · [exact source](https://github.com/mohammadrezamie/mano-studio/archive/b5047c14ef2dc32d86c459a6b151c39b424e1906.zip) · [Windows verification run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353942). GitHub sign-in is required; this build expires on 8 December 2026 at 08:35 UTC. It passed hosted Windows installation, WebView smoke and uninstall. It is unsigned, not a public release or a verified upgrade. Keep your existing installation and original files.
 
 **Prefer the familiar Python/Qt build for classroom review?** The Stable review package below remains available to signed-in testers. It is not approved for public redistribution; see [runtime and redistribution blocker #149](https://github.com/mohammadrezamie/mano-studio/issues/149).
 
@@ -75,7 +77,7 @@ Actual earlier Stable 1.0.0 capture, not a screenshot of today's build or the fu
 
 ## Product direction
 
-Mano Studio's target is an offline engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The Python/Qt review builds remain available. The Rust/Tauri Gen 2 branch has an installed Windows engineering preview; it is not yet a qualified replacement. Full course coverage, project migration and verified upgrade remain open.
+Mano Studio's target is an offline engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The Python/Qt review builds remain available. The Rust/Tauri Gen 2 candidate passes the current independent RTL comparison with 16,396 gains over both pinned Python baselines, zero regressions and zero unsafe outcomes in that corpus. It is not yet a qualified replacement for the entire desktop product: offline clean installation, distribution, applicable migration and feature coverage are distinct gates. Full course coverage, project migration and verified upgrade remain open.
 
 | Area | Target |
 |---|---|
