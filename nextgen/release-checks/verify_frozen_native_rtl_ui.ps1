@@ -21,8 +21,8 @@ Expand-Archive -LiteralPath $portable -DestinationPath $unpacked
 $manifest = Get-Content -LiteralPath (Join-Path $unpacked 'preview-manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.schema -ne 1 -or $manifest.channel -cne 'preview' -or
     $manifest.platform -cne 'windows-x64' -or $manifest.public_release_approved -ne $false -or
-    $manifest.source_commit -cne 'd69218a02e0ed5463fb3f448ca3cf6abe71fc1bd' -or
-    $manifest.source_tree -cne '421b6eb8b8d08d1a4bb2bc5368f58a8f0afb103f') {
+    $manifest.source_commit -cne '389bcb41a89076433026f904a2e96bd77ffa9514' -or
+    $manifest.source_tree -cne '0bb505a003b43c32c17fa365ae6854bfa3fa014f') {
     throw 'Portable source identity mismatch'
 }
 $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
@@ -107,8 +107,8 @@ $cases = @(
 $report = [ordered]@{
     schema = 1
     acceptance_kind = 'normal hosted Windows desktop RTL engine review'
-    outer_artifact_id = 15933513893
-    outer_artifact_sha256 = 'c61c2eb06e0956e665337704a714b674ce664fe11196e2f684449426541fccd5'
+    outer_artifact_id = 15935016837
+    outer_artifact_sha256 = '5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9'
     source_commit = $manifest.source_commit
     source_tree = $manifest.source_tree
     executable_sha256 = $exeHash
@@ -198,6 +198,36 @@ try {
         }
         $record.passed = $true
     }
+    # The final successful case leaves a standard CLE result in the editor.
+    # Exercise cancellation and explicit destructive confirmation in the real app.
+    $report['clear_review'] = [ordered]@{cancel_preserved=$false;confirm_cleared=$false}
+    $edit = Wait-Probe { Find-Edit $main 'RTL source' $true } 'source before clear'
+    $sourceBefore = Normalized ($edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value)
+    if ($sourceBefore -cne $cases[-1].source) { throw 'Unexpected source before Clear' }
+    Click-Named $main 'Clear'
+    Wait-Probe { Find-Button $main 'Keep source' } 'clear confirmation' | Out-Null
+    $out = Wait-Probe { Find-Edit $main 'Assembly output' $false } 'output during clear confirmation'
+    if ((Normalized ($out.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value)) -cne 'CLE') { throw 'Clear request discarded output' }
+    if ($null -ne (Find-Button $main 'Export assembly')) { throw 'Export enabled during clear confirmation' }
+    Click-Named $main 'Keep source'
+    Wait-Probe { Find-Button $main 'Export assembly' } 'export restored after cancellation' | Out-Null
+    $edit = Wait-Probe { Find-Edit $main 'RTL source' $true } 'source after cancellation'
+    $out = Wait-Probe { Find-Edit $main 'Assembly output' $false } 'output after cancellation'
+    if ((Normalized ($edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value)) -cne $sourceBefore -or
+        (Normalized ($out.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value)) -cne 'CLE') { throw 'Cancellation lost draft or result' }
+    $report.clear_review.cancel_preserved = $true
+    Click-Named $main 'Clear'
+    Click-Named $main 'Clear source'
+    Wait-Probe {
+        $e = Find-Edit $main 'RTL source' $true
+        $o = Find-Edit $main 'Assembly output' $false
+        if ($null -ne $e -and $null -ne $o) {
+            $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ceq '' -and
+            $o.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ceq ''
+        }
+    } 'explicit clear removed input and output' | Out-Null
+    if ($null -ne (Find-Button $main 'Export assembly')) { throw 'Export enabled after clear' }
+    $report.clear_review.confirm_cleared = $true
     $report.complete = $true
 } catch {
     $report['failure'] = $_.Exception.Message

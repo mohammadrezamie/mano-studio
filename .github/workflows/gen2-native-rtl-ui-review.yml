@@ -23,9 +23,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'mano-engine-pin.zip'
-          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 240 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/15933513893/zip"
+          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 240 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/15935016837/zip"
           if ($LASTEXITCODE -ne 0) { throw 'Pinned GitHub artifact download failed' }
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c61c2eb06e0956e665337704a714b674ce664fe11196e2f684449426541fccd5') { throw 'Wrong outer artifact bytes' }
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne '5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9') { throw 'Wrong outer artifact bytes' }
           Expand-Archive -LiteralPath $archive -DestinationPath pin
       - name: Exercise normal native RTL desktop
         shell: powershell
