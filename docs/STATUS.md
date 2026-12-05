@@ -1,3 +1,10 @@
+## Shared assembly BOM validation follow-up
+
+- Exact-head Ubuntu Rust run 47490012505 exposed a second normalization path: the symbolic assembler forwarded each instruction as an independent numeric listing, accepting an embedded BOM. The failing regression was retained. Both public assemblers now validate the entire source before per-line delegation, with `ASM_BOM` and an accurate line number for BOM characters in code after the one permitted initial marker. Unicode comments remain supported. Direct numeric/symbolic tests cover malformed code, labels and valid comments.
+- The first candidate failed; fresh Windows/Linux checks are required. No local execution or release claim.
+
+---
+
 ## Reverse assembly BOM boundary, 5 December 2026
 
 - Reverse conversion inspected a BOM-stripped source and then passed that same source to an assembler that strips one initial BOM. This allowed repeated leading BOMs to become valid code. Keep the stripped view only for symbolic detection and source-line metadata; pass the original source to the existing assembler.

@@ -157,14 +157,14 @@ fn reverse_removes_only_one_initial_bom_in_every_mode(){
     let repeated=format!("{}{source}","\u{feff}".repeat(count));
     let err=assembly_to_rtl(&repeated,mode).unwrap_err();
     assert_eq!(err.line,1,"{source}, {count}");
-    assert!(matches!(err.code,"ASM_OPCODE"|"ASM_LABEL"),"{err:?}");
+    assert_eq!(err.code,"ASM_BOM","{err:?}");
    }
   }
  }
  for mode in modes {
   for source in ["CLA\n\u{feff}HLT","ORG 100\n\u{feff}CLA\nHLT","CLA\n \u{feff}HLT"] {
    let err=assembly_to_rtl(source,mode).unwrap_err();
-   assert_eq!((err.code,err.line),("ASM_OPCODE",2),"{source}");
+   assert_eq!((err.code,err.line),("ASM_BOM",2),"{source}");
   }
  }
 }
