@@ -1,3 +1,24 @@
+## Combined native export and reverse engine checkpoint
+
+- Exact candidate 65abec17 passed four automated workflows and twelve normal-launch native ASM, RTL and circuit .mano modal outcomes (run 47491411066, evidence 15920178891). The tested Portable source tree was c4111704981f0fcaf2e7f6db2e2c6dbcb9cf3e4c. Setup and Portable share that source tree.
+- Integrate merged #345 (dc5c1a40), whose five workflow sets passed, without changing its tested core blobs. Fresh checks on the combined tree are required. Prior evidence is not evidence on the new binary. Manual clean installed/offline, guided dialog, invalid destination and publisher acceptance remain separate.
+
+---
+
+## Shared assembly BOM validation follow-up
+
+- Exact-head Ubuntu Rust run 47490012505 exposed a second normalization path: the symbolic assembler forwarded each instruction as an independent numeric listing, accepting an embedded BOM. The failing regression was retained. Both public assemblers now validate the entire source before per-line delegation, with `ASM_BOM` and an accurate line number for BOM characters in code after the one permitted initial marker. Unicode comments remain supported. Direct numeric/symbolic tests cover malformed code, labels and valid comments.
+- The first candidate failed; fresh Windows/Linux checks are required. No local execution or release claim.
+
+---
+
+## Reverse assembly BOM boundary, 5 December 2026
+
+- Reverse conversion inspected a BOM-stripped source and then passed that same source to an assembler that strips one initial BOM. This allowed repeated leading BOMs to become valid code. Keep the stripped view only for symbolic detection and source-line metadata; pass the original source to the existing assembler.
+- Regression covers all five reverse modes, numeric and symbolic sources, first-line data, comments, CRLF, repeated and embedded BOMs. No change to instruction semantics, dependencies or packaging. Fresh exact-head CI required; local Rust execution unavailable.
+
+---
+
 ## Circuit project schema preservation, 5 December 2026
 
 - Native v1 and transitional `.datmano` circuit imports now reject unknown envelope, payload, node and wire fields before replacing the active circuit. This avoids silently discarding annotations or unsupported simulation attributes. The older editor's non-input `value:0` placeholder is still accepted; nonzero or other gate values are rejected. Qt migration rules and the existing circuit engine validation are unchanged.

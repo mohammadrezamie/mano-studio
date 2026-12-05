@@ -23,13 +23,24 @@ pub(crate) const FIXED:[(&str,u16);18]=[
 pub(crate) fn assembly_body(raw:&str)->&str{
     raw.split(['#','/',';']).next().unwrap_or("").trim()
 }
+// Validate code before per-line delegation can strip a second BOM. Unicode
+// comments are intentionally excluded; one file-initial BOM is accepted.
+pub(super) fn assembly_source(source:&str)->Result<&str,EncodeError>{
+    let body=source.strip_prefix('\u{feff}').unwrap_or(source);
+    for (i,raw) in body.lines().enumerate(){
+        if assembly_body(raw).contains('\u{feff}'){
+            return Err(fault(i+1,"ASM_BOM","Only one BOM at the beginning of the assembly file is supported"));
+        }
+    }
+    Ok(body)
+}
 /// Accept numeric hexadecimal operands (optional 0x prefix) and either
 /// Mano Studio prefix I or textbook postfix I. X is an unresolved RTL
 /// operand, never address zero. No partial words escape on failure.
 pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
     if source.len()>1_048_576{return Err(fault(1,"ASM_LIMIT","Assembly input exceeds one MiB"));}
     let mut result=Vec::new();
-    for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+    for (i,raw) in assembly_source(source)?.lines().enumerate(){
         let line=i+1;
         let clean=assembly_body(raw);
         let text=clean.to_ascii_uppercase();

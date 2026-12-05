@@ -144,3 +144,27 @@ fn only_incomplete_symbolic_programs_carry_the_listing_warning(){
   assert_eq!(translate_auto(&exact.rtl).unwrap().iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),["CLA","HLT"]);
  }
 }
+
+#[test]
+fn reverse_removes_only_one_initial_bom_in_every_mode(){
+ let modes=[ReverseMode::Compact,ReverseMode::Addressed,ReverseMode::Timed,ReverseMode::Execution,ReverseMode::Untimed];
+ for source in ["CLA\r\nHLT", "ORG 100\r\nCLA\r\nHLT\r\nEND", "A, DEC 2\r\nLDA A\r\nHLT", "/ comment\r\nCLA\r\nHLT"] {
+  for mode in modes {
+   let plain=assembly_to_rtl(source,mode).unwrap();
+   let with_bom=format!("\u{feff}{source}");
+   assert_eq!(assembly_to_rtl(&with_bom,mode).unwrap(),plain,"{source}");
+   for count in [2,3,4] {
+    let repeated=format!("{}{source}","\u{feff}".repeat(count));
+    let err=assembly_to_rtl(&repeated,mode).unwrap_err();
+    assert_eq!(err.line,1,"{source}, {count}");
+    assert_eq!(err.code,"ASM_BOM","{err:?}");
+   }
+  }
+ }
+ for mode in modes {
+  for source in ["CLA\n\u{feff}HLT","ORG 100\n\u{feff}CLA\nHLT","CLA\n \u{feff}HLT"] {
+   let err=assembly_to_rtl(source,mode).unwrap_err();
+   assert_eq!((err.code,err.line),("ASM_BOM",2),"{source}");
+  }
+ }
+}
