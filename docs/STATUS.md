@@ -1,3 +1,22 @@
+## Reverse conversion program-content notices, 5 December 2026
+
+- The Rust reverse converter now reports layout omission separately from the count of omitted data words. The desktop workbench shows only the applicable warning; a contiguous symbolic program with no data words is not described as an incomplete instruction listing. Named operands still resolve to numeric addresses. The output is not an edit of the source file, and the existing export/microoperation semantics are unchanged.
+
+---
+
+## RTL and Assembly file byte-order markers, 5 December 2026
+
+- Both source file pickers retain markers during UTF-8 decoding, then reject a repeated initial marker before it can create a replacement prompt or be hidden from the Rust engine. A single outer marker still works for plain text and Qt JSON envelopes. Malformed files preserve the current source, output and export availability; code-level diagnostics remain in the Rust engine.
+
+---
+
+## Qt project migration guidance, 5 December 2026
+
+- The Gen 2 circuit file picker distinguishes incompatible Qt projects from malformed files. It directs valid legacy RTL and Assembly files to their own workspaces and unsupported Qt circuit or simulation projects to the Qt edition. Rejection never changes the open circuit or rewrites the selected file. Compatible Qt circuits still open normally.
+- The bilingual browser regression uses an actual Qt-exported enabled-low decoder and full adder, valid legacy source files, unsupported simulation data, and malformed envelopes. No additional import format or release approval.
+
+---
+
 ## Shared assembly BOM validation follow-up
 
 - Exact-head Ubuntu Rust run 47490012505 exposed a second normalization path: the symbolic assembler forwarded each instruction as an independent numeric listing, accepting an embedded BOM. The failing regression was retained. Both public assemblers now validate the entire source before per-line delegation, with `ASM_BOM` and an accurate line number for BOM characters in code after the one permitted initial marker. Unicode comments remain supported. Direct numeric/symbolic tests cover malformed code, labels and valid comments.
@@ -726,3 +745,11 @@ Merged into `develop/nextgen-v2` as `d8092b1001ebf58ac3686e42cfd26355a85e18da`.
 - The merged commit's Windows packaging workflow is still running: [run 47145395973](https://github.com/mohammadrezamie/mano-studio/actions/runs/47145395973). Do not update the public download ledger from a PR artifact; wait for this landed-branch artifact.
 - First public release is not published. PR #301 still requires physical Windows 11 interactive Save/Cancel/overwrite/Persian-path/extension/error acceptance as specified in `docs/NATIVE_SAVE_ACCEPTANCE.md`.
 - Update Center PR #287 is stale and overlaps the native Save As changes in PR #301. Reconcile/rebase it only after the Save As branch is accepted and integrated.
+
+### Gen 2 startup keyboard isolation and desktop smoke
+
+The splash and quick tour keep the underlying workspace out of keyboard focus and the accessibility tree. A first packaging run for this change reached the native CPU smoke stage but both Setup and Portable failed there. The pre-existing probe could navigate by synthetic clicks while the splash or tour was still open; subsequent real focus checks require an unlocked workspace. The smoke-only probe now waits for the splash, dismisses the tour through its existing control without persisting that choice, and starts workspace tests only after the lock clears. Ordinary launches still present onboarding. The browser regression runs the actual probe JavaScript against the built workbench with mocked native replies; it does not replace the exact Windows smoke or clean Windows release acceptance.
+
+### Gen 2 guided integer literals
+
+The guided expression parser accepts Persian and Arabic-Indic decimal digits alongside ASCII digits. Fixed addresses, instruction notation and strict modes are unchanged. Regressions cover radix and width errors, original diagnostic columns, no implicit token joining, AC/E execution, and a deterministic 768-expression digit-variant matrix. This is scoped arithmetic input support, not arbitrary RTL execution.

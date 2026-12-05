@@ -1,7 +1,7 @@
 import {native} from "./model";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
 export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed";
-export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean};
+export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean;layout_omitted:boolean};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
  return tauri.core.invoke<ReverseTranslation>("translate_assembly",{source,mode});
@@ -17,6 +17,15 @@ export async function translate(source:string,mode:Mode):Promise<Translation>{
 export function diagnostic(e:unknown):Diagnostic{
  if(typeof e==="object"&&e!==null&&"line" in e&&"column" in e&&"code" in e&&"message" in e&&typeof e.line==="number"&&Number.isSafeInteger(e.line)&&e.line>=1&&typeof e.column==="number"&&Number.isSafeInteger(e.column)&&e.column>=1&&typeof e.code==="string"&&typeof e.message==="string")return {line:e.line,column:e.column,code:e.code,message:e.message};
  return {line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result."};
+}
+
+export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm"):Diagnostic{
+ const reason=error instanceof Error?error.message:"";
+ const base={line:1,column:1,origin:"file" as const};
+ if(reason==="SOURCE_FILE_BINARY")return {...base,code:reason,message:"File contains NUL characters. Save the source as UTF-8 text and try again."};
+ if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Only one UTF-8 byte-order marker (BOM) is permitted at the beginning of the file or source."};
+ if(/\.mano$/i.test(name))return {...base,code:"SOURCE_PROJECT_FORMAT",message:"Select a valid Qt Beta "+kind.toUpperCase()+" source project."};
+ return {...base,code:"RTL_FILE",message:"Unable to read a UTF-8 "+(kind==="rtl"?"RTL":"assembly")+" file"};
 }
 
 const persianMessages: Readonly<Record<string,string>> = Object.freeze({
@@ -72,6 +81,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_AMBIGUOUS:"بیش از یک تفسیر ممکن است؛ زمان‌بندی یا دستور فشرده را مشخص کنید.",
  RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
  SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
+ SOURCE_FILE_BOM:"نشانگر آغاز متن UTF-8 (BOM) فقط یک بار در ابتدای فایل یا متن منبع مجاز است.",
  SOURCE_FILE_BINARY:"فایل نویسهٔ نال دارد؛ متن را با کدگذاری UTF-8 ذخیره کنید و دوباره امتحان کنید.",
  RTL_FILE:"خواندن فایل UTF-8 ممکن نیست؛ کدگذاری فایل را بررسی کنید.",
  RTL_INTERNAL:"موتور تبدیل نتیجه معتبر برنگرداند. دوباره تلاش کنید.",

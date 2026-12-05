@@ -1,9 +1,9 @@
 import {useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native} from "./model";
-import {readSourceText} from "./project";
+import {readSourceFile} from "./project";
 import {useSessionDraft} from "./sessionDraft";
-import {reverseTranslate,diagnostic,localizeDiagnostic} from "./rtl";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
@@ -26,8 +26,8 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   const id=++revision.current;setError(null);setBusy(false);setReading(false);setPending(null);
   if(f.size>1048576){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
-  try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
-  catch(cause){if(id===revision.current){const binary=cause instanceof Error&&cause.message==="SOURCE_FILE_BINARY";const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:binary?"SOURCE_FILE_BINARY":project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:binary?"File contains NUL characters. Save the source as UTF-8 text and try again.":project?"Select a valid Qt Beta ASM source project.":"Unable to read a UTF-8 assembly file",origin:"file"});}}
+  try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
+  catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"asm"));}
   finally{if(id===revision.current)setReading(false);}
  }
  async function convert(){
@@ -58,7 +58,12 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
  <div className="rtlActions"><span role="status">{reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready"}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||busy||reading||!!pending} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" disabled={!result||busy||reading||!!pending} onClick={save}><Download size={16}/>{fa?"خروجی فایل RTL":"Export RTL file"}</button></div>
  {error&&(error.origin==="file"?<p data-testid="reverse-error" className="rtlError" role="alert">{error.code} · {localizeDiagnostic(error,lang).message}</p>:<button data-testid="reverse-error" className="rtlError" onClick={focusError}>{fa?"خط":"Line"} {error.line} · {error.code} · {localizeDiagnostic(error,lang).message}</button>)}
- {result&&result.symbolic&&<p className="hint" data-testid="reverse-data-note">{fa?"برچسب‌ها به آدرس عددی تبدیل شدند. تعداد کلمات داده حذف‌شده از فهرست ریزعملیات: ":"Labels resolved to numeric addresses. Data words omitted from microoperation listing: "}{result.data_words}. {fa?"چیدمان حافظه و داده‌ها برای ساخت مجدد برنامه باید جداگانه حفظ شوند.":"Preserve the memory layout and data separately to rebuild the complete program."}</p>}
+ {result?.symbolic&&<p className="hint" data-testid="reverse-symbols-note">{fa?"برچسب‌های آدرس در صورت وجود به آدرس عددی تبدیل می‌شوند.":"Named operands, when present, are resolved to numeric addresses."}</p>}
+ {result&&(result.data_words>0||result.layout_omitted)&&<p className="hint" data-testid="reverse-data-note">
+  {result.data_words>0&&(fa?`این خروجی ${result.data_words} کلمهٔ داده را بازتولید نمی‌کند. `:`This listing omits ${result.data_words} data word${result.data_words===1?"":"s"}. `)}
+  {result.layout_omitted&&(fa?"این خروجی چیدمان اصلی حافظه را بازتولید نمی‌کند. ":"This listing does not preserve the original memory layout. ")}
+  {fa?"برای ساخت دوبارهٔ برنامهٔ کامل، فایل اسمبلی اصلی را نگه دارید.":"Keep the original assembly to rebuild the complete program."}
+ </p>}
  <p className="hint">{mode==="compact"?(fa?"در حالت فشرده، آدرس دستورها حفظ می‌شود.":"Compact mode preserves instruction operands."):mode==="addressed"?(fa?"کلمه ماشین در اعلان #@mano-word ثبت می‌شود. در تبدیل مجدد، موتور تطابق دستور و آدرس‌دهی را با ریزعملیات بررسی می‌کند؛ آدرس از اعلان صریح گرفته می‌شود، نه از حدس.":"The #@mano-word declaration preserves the machine word. Forward conversion validates the opcode and addressing mode against the actual microoperations; the operand is explicitly declared, not inferred."):(fa?"در ریزعملیات عمومی، آدرس اصلی فقط در توضیح ثبت می‌شود؛ تبدیل دوباره به اسمبلی آدرس X می‌دهد.":"Generic microoperations retain original addresses only in comments; forward translation returns X operands.")} {fa?"خروجی بر اساس ترتیب متن است، نه مسیر واقعی اجرا.":"Output follows source order, not actual execution order."}</p>
  </section>;
 }

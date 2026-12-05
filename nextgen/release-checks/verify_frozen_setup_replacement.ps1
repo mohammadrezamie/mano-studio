@@ -6,6 +6,12 @@ $report = [ordered]@{
     schema = 1
     acceptance_kind = 'hosted Windows same-version replacement and return rehearsal'
     version = '0.2.0'
+    older_setup_artifact_id = 15934220330
+    newer_setup_artifact_id = 15935495069
+    older_source_commit = 'd69218a02e0ed5463fb3f448ca3cf6abe71fc1bd'
+    newer_source_commit = '389bcb41a89076433026f904a2e96bd77ffa9514'
+    older_source_tree = '421b6eb8b8d08d1a4bb2bc5368f58a8f0afb103f'
+    newer_source_tree = '0bb505a003b43c32c17fa365ae6854bfa3fa014f'
     distinct_version_upgrade = $false
     disconnected_acceptance = $false
     signed_channel_switch = $false
@@ -136,12 +142,13 @@ try {
     $older = Resolve-Setup 'older'
     $newer = Resolve-Setup 'newer'
     if ($older.sha -ceq $newer.sha) { throw 'Two distinct packages required' }
-    if ($older.sha -cne '38206a94c47fb9e8ed1575c88e385b2d4b3c4df5c278f55484a1e0e5a4413fd7') { throw 'Unexpected older setup identity' }
-    if ($newer.sha -cne '4f8841ef0aa7a0febd934f9126f78dd18e8ec79ba07e57256c5e0a4f197ed813') { throw 'Unexpected newer setup identity' }
+    if ($older.sha -cne '4abc36ef2c6e57ab96b3f0a1f9ca5a91399b2bb31b973b1a766d80225bb68b51') { throw 'Unexpected older setup identity' }
+    if ($newer.sha -cne 'e5afaef5652eabf6477a3218556ac4daceac78525bd2650a91ed4bc5140e5fb8') { throw 'Unexpected newer setup identity' }
     $env:WEBVIEW2_USER_DATA_FOLDER = $profile
     $oldExe = Replace-Package $older 'initial older security-fixed preview' $true
-    $newExe = Replace-Package $newer 'replace with newer bilingual security-fixed preview' $false
-    if ($newExe -cne '982dd7a59e374a3fc63b593c4c85a07236c8826ff01bcf3af3964b384c6bc7e7' -or $oldExe -ceq $newExe) {
+    if ($oldExe -cne '30853870aa038890f65efb1f6eea954d9c2ecc5cf4a81020d31bb4ee8dab2cc5') { throw 'Older installed executable identity not established' }
+    $newExe = Replace-Package $newer 'replace with frozen combined RTL and native export preview' $false
+    if ($newExe -cne '9cbbe420f4821dd1216a647ce158c90b0de3be5510b13f00f7d2fc056ed60ae7' -or $oldExe -ceq $newExe) {
         throw 'Newer executable identity not established'
     }
     $returned = Replace-Package $older 'return to original same-version preview' $false

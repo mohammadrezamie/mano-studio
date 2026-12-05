@@ -130,6 +130,7 @@ fn only_incomplete_symbolic_programs_carry_the_listing_warning(){
   let result=assembly_to_rtl(source,mode).unwrap();
   assert!(result.rtl.lines().last().unwrap().starts_with("# Incomplete program listing:"));
   assert!(result.rtl.lines().last().unwrap().contains("1 data word"));
+  assert_eq!((result.data_words,result.layout_omitted),(1,true));
   assert_eq!(result.blocks.iter().map(|b|(b.word,b.address)).collect::<Vec<_>>(),[(0x2300,Some(0x100)),(0x7001,Some(0x101))]);
   let expected=if matches!(mode,ReverseMode::Compact|ReverseMode::Addressed){"LDA 300"}else{"LDA X"};
   assert_eq!(translate_auto(&result.rtl).unwrap().iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),[expected,"HLT"]);
@@ -137,10 +138,14 @@ fn only_incomplete_symbolic_programs_carry_the_listing_warning(){
  let layout=assembly_to_rtl("ORG 000\nCLA\nORG 002\nHLT\nEND",ReverseMode::Addressed).unwrap();
  assert!(layout.rtl.lines().last().unwrap().starts_with("# Incomplete program listing:"));
  assert!(layout.rtl.lines().last().unwrap().contains("non-default program layout"));
+ assert_eq!((layout.data_words,layout.layout_omitted),(0,true));
+ let data_only=assembly_to_rtl("ORG 000\nCLA\nHLT\nDATA, DEC 42\nEND",ReverseMode::Compact).unwrap();
+ assert_eq!((data_only.data_words,data_only.layout_omitted),(1,false));
  assert_eq!(translate_auto(&layout.rtl).unwrap().iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),["CLA","HLT"]);
  for source in ["CLA\nHLT","ORG 000\nFIRST, CLA\nHLT\nEND"] {
   let exact=assembly_to_rtl(source,ReverseMode::Compact).unwrap();
   assert!(!exact.rtl.contains("Incomplete program listing"));
+  assert_eq!((exact.data_words,exact.layout_omitted),(0,false));
   assert_eq!(translate_auto(&exact.rtl).unwrap().iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),["CLA","HLT"]);
  }
 }

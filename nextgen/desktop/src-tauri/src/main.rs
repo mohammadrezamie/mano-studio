@@ -98,13 +98,13 @@ fn translate_rtl(source: String, mode: String) -> Result<RtlOutput, RtlDiagnosti
 }
 
 #[derive(serde::Serialize)]
-struct ReverseOutput {rtl:String,lines:Vec<usize>,data_words:usize,symbolic:bool}
+struct ReverseOutput {rtl:String,lines:Vec<usize>,data_words:usize,symbolic:bool,layout_omitted:bool}
 #[tauri::command]
 fn translate_assembly(source:String,mode:String)->Result<ReverseOutput,RtlDiagnostic>{
  use mano_core::rtl::{assembly_to_rtl,ReverseMode};
  let mode=ReverseMode::parse(&mode).ok_or_else(||RtlDiagnostic{line:1,column:1,code:"RTL_MODE".into(),message:"Unknown reverse translator mode".into()})?;
  let result=assembly_to_rtl(&source,mode).map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
- Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),data_words:result.data_words,symbolic:result.symbolic})
+ Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),data_words:result.data_words,symbolic:result.symbolic,layout_omitted:result.layout_omitted})
 }
 #[tauri::command]
 fn smoke_enabled(probe: State<'_, StartupProbe>) -> bool { probe.enabled }

@@ -1,6 +1,6 @@
 //! Canonical assembly-to-RTL rendering. Source order is not execution order;
 //! ORG/DEC/HEX/END are program metadata, never executable microoperations.
-use crate::assembly::{assembly_body,assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
+use crate::assembly::{assembly_body,assembly_lines,assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
 use super::{canonical_compact,diag,timed::canonical_microsteps,Diagnostic};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ReverseMode{Compact,Timed,Execution,Untimed,Addressed}
@@ -14,6 +14,7 @@ pub struct ReverseBlock{
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct ReverseTranslation{
  pub rtl:String,pub blocks:Vec<ReverseBlock>,pub data_words:usize,pub symbolic:bool,
+ pub layout_omitted:bool,
 }
 fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,1,e.code,e.message)}
 fn opcode(raw:&str)->String{
@@ -30,13 +31,13 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  // Inspect the BOM-stripped view, but pass the original bytes to the assembler.
  // Each assembler already removes one initial BOM; stripping twice accepts malformed input.
  let body=source.strip_prefix('\u{feff}').unwrap_or(source);
- let symbolic=body.lines().any(|raw|{
+ let symbolic=assembly_lines(body).any(|raw|{
   let c=assembly_body(raw);c.contains([',',':'])||matches!(opcode(raw).as_str(),"ORG"|"DEC"|"HEX"|"END")
  });
  let mut data_words=0;
  let input=if symbolic{
   let program=assemble_program(source).map_err(asm_error)?;
-  let lines=body.lines().collect::<Vec<_>>();
+  let lines=assembly_lines(body).collect::<Vec<_>>();
   program.words.into_iter().filter_map(|w|{
    if matches!(opcode(lines[w.line-1]).as_str(),"DEC"|"HEX"){data_words+=1;None}
    else{Some((w.line,Some(w.address),w.word))}
@@ -77,14 +78,14 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   if rtl.len()+note.len()>1_048_576{return Err(diag(last.line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
   rtl.push_str(&note);
  }
- Ok(ReverseTranslation{rtl,blocks,data_words,symbolic})
+ Ok(ReverseTranslation{rtl,blocks,data_words,symbolic,layout_omitted:layout_differs})
 }
 
 
 // The metadata is an explicit declaration, not a trusted copy of assembly.
 // Validate the actual RTL body independently before accepting its address.
 fn address_metadata_line(source:&str)->Option<usize>{
- source.strip_prefix('\u{feff}').unwrap_or(source).lines().position(|l|l.trim_start().starts_with("#@mano-word")).map(|i|i+1)
+ super::source_lines(source).position(|l|l.trim_start().starts_with("#@mano-word")).map(|i|i+1)
 }
 pub(super) fn has_address_metadata(source:&str)->bool{
  address_metadata_line(source).is_some()
@@ -110,7 +111,7 @@ pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedIn
   Ok(item)
  }
  let mut output=Vec::new();let mut header:Option<(usize,u16)>=None;let mut body=String::new();
- for (i,raw) in source.strip_prefix('\u{feff}').unwrap_or(source).lines().enumerate(){
+ for (i,raw) in super::source_lines(source).enumerate(){
   let line=i+1;let clean=raw.trim();
   if clean.starts_with("#@mano-word"){
    let parts=clean.split_whitespace().collect::<Vec<_>>();
