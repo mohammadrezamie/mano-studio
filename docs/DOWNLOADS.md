@@ -38,6 +38,22 @@ Outer digests are from GitHub artifact metadata; inner executable and archive ha
 
 These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated four-link review check monitors the Stable and Beta downloads above, not the expiring previews in this section. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/5cf58138985c67cdff951bf87e1a29ee1b5208e0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
 
+### Current integrated Portable candidate — 5 December 2026
+
+| Item | Verified evidence |
+|---|---|
+| Portable | [Artifact 15935016837](https://github.com/mohammadrezamie/mano-studio/actions/runs/47524339138/artifacts/15935016837) |
+| Exact source | [`389bcb4`](https://github.com/mohammadrezamie/mano-studio/commit/389bcb41a89076433026f904a2e96bd77ffa9514) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/389bcb41a89076433026f904a2e96bd77ffa9514.zip) |
+| Source tree | `0bb505a003b43c32c17fa365ae6854bfa3fa014f` |
+| Outer ZIP SHA-256 | `5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9` |
+| Expiry (UTC) | 8 December 2026, 13:23:58 |
+| Extracted executable SHA-256 | `e463a7562221e97a31a7a4499dec91bda0d92e73d4e60f1a21b1ed609d7a891d` |
+| Desktop evidence | [13 RTL cases and clear cancellation/confirmation passed](https://github.com/mohammadrezamie/mano-studio/actions/runs/47525010543), report 15934992052 |
+
+The [independent comparison](https://github.com/mohammadrezamie/mano-studio/actions/runs/47524339142) reports 73,953 correct Rust outcomes, 57,557 correct outcomes for each pinned Python baseline, 16,396 gains, zero regressions and zero unsafe Rust outcomes in this corpus. This does not establish universal RTL correctness, full feature equivalence or measured desktop performance. The candidate's normal desktop checks and core/browser/parity suites passed; final exact Setup acceptance, disconnected standard-user, applicable migration/recovery and redistribution/publisher review remain outstanding at this checkpoint. The latest candidate is not an official release. Use the earlier Setup below only as its separately qualified historical preview, never as the matching installer for this Portable.
+
+### Earlier landed Setup preview
+
 | Preview | Exact source | Windows Setup ZIP | Artifact expiry (UTC) | Verification |
 |---|---|---|---|---|
 | Gen 2 0.2.0 with updated editor dependency | [`b5047c14`](https://github.com/mohammadrezamie/mano-studio/commit/b5047c14ef2dc32d86c459a6b151c39b424e1906) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/b5047c14ef2dc32d86c459a6b151c39b424e1906.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353942/artifacts/15924241737) | 8 December 2026, 08:35:58 | [Hosted Windows install, WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353942) · [Workbench browser checks](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353949) |
@@ -48,6 +64,6 @@ These Windows x64 packages are unsigned engineering previews, not Stable or Beta
 
 The downloaded ZIP contains a Setup EXE with SHA-256 `d45fad5d34eeeb6ba7d8aa02818b3720e32f7332567ea6ee50e87c09f1329cd6`. Compare that value against the extracted file, not the ZIP. Both checksums identify these specific files; they are not publisher signatures.
 
-This is the landed Gen 2 package at `b5047c14`, not a review PR installer. It includes the editor dependency update in [#347](https://github.com/mohammadrezamie/mano-studio/pull/347). This is not full format migration. Native Save As and verified upgrades are not included. Hosted checks do not substitute for clean offline Windows acceptance, publisher verification or redistribution review. The [release policy](RELEASE_POLICY.md) and [quality transition issue](https://github.com/mohammadrezamie/mano-studio/issues/246) track those gates. Earlier preview links are historical and may be expired; use repository history for their records.
+The earlier Setup in this table is the landed Gen 2 package at `b5047c14`, not the current Portable candidate or a review PR installer. It includes the editor dependency update in [#347](https://github.com/mohammadrezamie/mano-studio/pull/347). This is not full format migration. Native Save As and verified upgrades are not included. Hosted checks do not substitute for clean offline Windows acceptance, publisher verification or redistribution review. The [release policy](RELEASE_POLICY.md) and [quality transition issue](https://github.com/mohammadrezamie/mano-studio/issues/246) track those gates. Earlier preview links are historical and may be expired; use repository history for their records.
 
 Maintain this ledger and README together after verifying exact source, successful jobs, artifact existence/expiry and hashes. Do not substitute pending builds. Earlier handoff records are historical.
