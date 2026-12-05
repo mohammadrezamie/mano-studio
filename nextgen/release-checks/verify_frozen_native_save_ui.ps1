@@ -51,7 +51,15 @@ function Find-Button($scope, [string]$name) {
     $named = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) $name
     $enabled = Match-Property ([System.Windows.Automation.AutomationElement]::IsEnabledProperty) $true
     $filter = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($kind, $named, $enabled))
-    return $scope.FindFirst($descendants, $filter)
+    # The forward and reverse panels both expose direction labels; an
+    # already-selected or hidden button can lack InvokePattern.
+    foreach ($candidate in $scope.FindAll($descendants, $filter)) {
+        if ($candidate.Current.IsOffscreen) { continue }
+        $invoke = $null
+        if ($candidate.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+            return $candidate
+        }
+    }
 }
 function Invoke-Button($button) {
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -70,7 +78,8 @@ function Find-NativeModal([string]$title) {
     }
 }
 function Click-Named($scope, [string]$name) {
-    $button = Wait-Probe { Find-Button $scope $name } "enabled $name button"
+    $button = Wait-Probe { Find-Button $scope $name } "visible invokable $name button"
+    Write-Host "Invoking application button: $name."
     Invoke-Button $button
 }
 function Read-ExportOutcome($scope, [string]$expectedPath) {
@@ -470,7 +479,9 @@ try {
     if ((Read-ExportOutcome $main $target) -cne 'saved_requested_target') { throw 'Confirmed overwrite did not report the requested destination' }
     $report.confirm_replaces_exactly = $true
 
+    $report['stage'] = 'reverse-navigation'
     Click-Named $main 'Assembly to RTL'
+    $report['stage'] = 'reverse-translation'
     Click-Named $main 'Translate'
     $rtlLiteral = (@('# LDA 300 | program address 100',
         'AC {ARROW} M[300]',
@@ -486,8 +497,10 @@ try {
         '',
         '# Incomplete program listing: 3 data words and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.',
         '') -join "`n").Replace('{ARROW}',[string][char]0x2190)
+    $report['stage'] = 'reverse-export'
     Test-AdditionalExport 'rtl' 'Export RTL file' 'Save Mano RTL source' $rtlLiteral
 
+    $report['stage'] = 'circuit-navigation'
     Click-Named $main 'Circuit lab'
     $circuitLiteral = (@('{',
         '  "format": "mano-project",',
@@ -569,7 +582,9 @@ try {
         '  }',
         '}',
         '') -join "`n")
+    $report['stage'] = 'circuit-export'
     Test-AdditionalExport 'mano' 'Export circuit project' 'Save Mano circuit project' $circuitLiteral
+    $report['stage'] = 'complete'
 } catch {
     $report['failure'] = $_.Exception.Message
     throw
