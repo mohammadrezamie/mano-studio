@@ -24,7 +24,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  async function load(f?:File){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
-  const id=++revision.current;setError(null);setBusy(false);setReading(false);setPending(null);
+  const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPending(null);
   if(f.size>1048576){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
@@ -33,7 +33,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  }
  async function convert(){
   if(!native||busy||reading||pending||!source.trim())return;
-  const id=++revision.current;setBusy(true);setResult(null);setError(null);
+  const id=++revision.current;setExportStatus("");setBusy(true);setResult(null);setError(null);
   try{const r=await reverseTranslate(source,mode);if(id===revision.current)setResult(r);}
   catch(e){if(id===revision.current)setError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
@@ -43,9 +43,11 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   const exportName=(name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+".rtl";
   const content=result.rtl+"\n";
   if(native){
+   // The native dialog owns this snapshot, not any later source revision.
+   const savedRevision=revision.current;
    setExporting(true);setExportStatus(fa?"در حال ذخیره…":"Saving…");
-   try{const saved=await saveExportFile(content,exportName,"rtl");setExportStatus(saved?(fa?"ذخیره شد: ":"Saved: ")+saved:(fa?"ذخیره لغو شد":"Save cancelled"));}
-   catch(e){setExportStatus((fa?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
+   try{const saved=await saveExportFile(content,exportName,"rtl");if(revision.current===savedRevision)setExportStatus(saved?(fa?"ذخیره شد: ":"Saved: ")+saved:(fa?"ذخیره لغو شد":"Save cancelled"));}
+   catch(e){if(revision.current===savedRevision)setExportStatus((fa?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
    finally{setExporting(false);}
    return;
   }

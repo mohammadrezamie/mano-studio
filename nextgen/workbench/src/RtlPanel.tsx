@@ -52,7 +52,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  }
  function requestReverseTransfer(text:string){
   // Supersede older pending work without clearing the current draft or result.
-  revision.current++;
+  revision.current++;setExportStatus("");
   setReading(false);setBusy(false);setPendingClear(false);setPendingFile(null);setPendingExample(null);
   setDirection("forward");setPendingReverse(text);
  }
@@ -70,7 +70,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  function applyExample(example:Pick<RtlExample,"source"|"mode">){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}
  async function convert(){
   if(reading||busy||replacementPending)return;
-  const id=++revision.current;setResult(null);setError(null);setBusy(true);
+  const id=++revision.current;setExportStatus("");setResult(null);setError(null);setBusy(true);
   try{const response=await translate(source,mode);if(id===revision.current)setResult(response);}
   catch(e){if(id===revision.current)setError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
@@ -81,9 +81,11 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   const content=annotated?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
   const exportName=(fileName.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+(annotated?".guided":"")+".asm";
   if(native){
+   // The native dialog owns this snapshot, not any later source revision.
+   const savedRevision=revision.current;
    setExporting(true);setExportStatus(lang==="fa"?"در حال ذخیره…":"Saving…");
-   try{const saved=await saveExportFile(content,exportName,annotated?"guided":"asm");setExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));}
-   catch(e){setExportStatus((lang==="fa"?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
+   try{const saved=await saveExportFile(content,exportName,annotated?"guided":"asm");if(revision.current===savedRevision)setExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));}
+   catch(e){if(revision.current===savedRevision)setExportStatus((lang==="fa"?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
    finally{setExporting(false);}
    return;
   }
@@ -94,7 +96,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  async function loadFile(f:File|undefined){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
-  const id=++revision.current;setError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
+  const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
   if(f.size>1048576){setError({line:1,column:1,code:"RTL_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
