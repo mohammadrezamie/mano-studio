@@ -159,8 +159,8 @@ def check_setup_build_locks(evidence, names, git, checkout):
     return records
 
 
-def check_checkout_log(path, expected, label):
-    log = path.read_text(encoding="utf-8-sig")
+def check_checkout_log(contents, expected, label):
+    log = contents.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     log_commits = re.findall(r"(?m)^[^\n]*git\.exe[\" ]+log -1 --format=%H[^\n]*\n[^\n]*?([a-f0-9]{40})\s*$", log)
     require(log_commits == [expected], f"Could not tie {label} checkout to the expected source")
 
@@ -182,8 +182,10 @@ def verify(args, meta):
         check_artifact(meta[field], name, run, path)
 
     require(not args.setup_log.samefile(args.portable_log), "Setup and Portable need separate job logs")
-    check_checkout_log(args.setup_log, args.checkout, "Setup")
-    check_checkout_log(args.portable_log, args.checkout, "Portable")
+    setup_log, portable_log = args.setup_log.read_bytes(), args.portable_log.read_bytes()
+    require(setup_log != portable_log, "Setup and Portable have identical job log contents")
+    check_checkout_log(setup_log, args.checkout, "Setup")
+    check_checkout_log(portable_log, args.checkout, "Portable")
 
     with zipfile.ZipFile(args.setup) as z, zipfile.ZipFile(args.evidence) as e:
         names = exact_names(z)

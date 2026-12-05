@@ -86,8 +86,9 @@ class PreviewPairTests(unittest.TestCase):
 
     def write_log(self, checkout, *, logs=None):
         for log in (self.args.setup_log, self.args.portable_log) if logs is None else logs:
-            log.write_text(f'2026-12-03T20:49:56Z [command]"C:\\Git\\bin\\git.exe" log -1 --format=%H\n'
-                           f'2026-12-03T20:49:56Z {checkout}\n', encoding="utf-8")
+            stamp = "2026-12-03T20:49:56Z" if log == self.args.setup_log else "2026-12-03T20:51:12Z"
+            log.write_text(f'{stamp} [command]"C:\\Git\\bin\\git.exe" log -1 --format=%H\n'
+                           f'{stamp} {checkout}\n', encoding="utf-8")
 
     def run_data(self, run_id, workflow):
         return {"id": run_id, "repository": {"id": pair.REPO_ID, "full_name": pair.REPO},
@@ -203,6 +204,12 @@ class PreviewPairTests(unittest.TestCase):
     def test_rejects_reusing_same_job_log_for_both_artifacts(self):
         self.args.portable_log = self.args.setup_log
         with self.assertRaisesRegex(ValueError, "separate job logs"):
+            pair.verify(self.args, self.meta)
+
+    def test_rejects_same_job_log_copied_to_a_separate_file(self):
+        self.args.portable_log.write_bytes(self.args.setup_log.read_bytes())
+        self.assertFalse(self.args.setup_log.samefile(self.args.portable_log))
+        with self.assertRaisesRegex(ValueError, "identical job log contents"):
             pair.verify(self.args, self.meta)
 
     def test_rejects_mixed_setup_checkout(self):

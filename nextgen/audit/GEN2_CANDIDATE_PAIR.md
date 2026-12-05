@@ -20,9 +20,10 @@ checkouts, even if they show the same version.
    records (`actions/runs/{run_id}/jobs`). Download each job's independent
    original log from GitHub (`actions/jobs/{job_id}/logs`). Both logs are
    required and must independently record the same exact checkout; one log
-   cannot be reused for both inputs. Get the expected PR head, checkout and
-   tree from the reviewed GitHub source record, never from archive metadata
-   alone. Make those exact Git objects available in a trusted local clone
+   cannot be reused for both inputs, including byte-identical copies. Get the
+   expected PR head, checkout and tree from the reviewed GitHub source record,
+   never from archive metadata alone. Make those exact Git objects available
+   in a trusted local clone
    before running the preflight; it does not fetch objects. Use complete SHAs.
 
 From the repository root:
@@ -40,7 +41,8 @@ The check requires the local checkout object to contain the expected tree. A
 checkout other than the exact PR head must be a two-parent PR merge with that
 head as its second parent. This object check is not an attestation: the source
 pins, GitHub metadata and both job logs must still come from trusted review.
-Local file paths are inputs, not proof of the remote job that produced them.
+Different paths and contents are necessary inputs, not proof of the remote
+jobs that produced them.
 
 The check binds both assets to the same checkout and authorized workflow
 identities; reconciles wrapper hashes, CI inner checksums, and all Portable
