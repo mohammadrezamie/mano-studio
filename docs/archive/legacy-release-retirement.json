@@ -1,0 +1,950 @@
+{
+  "reason": "Owner requested retirement of obsolete, never-published Python/Qt release drafts after Gen 2 Stable publication.",
+  "retire": [
+    {
+      "id": 460598745,
+      "tag_name": "untagged-e438c6988649501c973e",
+      "name": "Mano Studio v1.0.0 (review draft)",
+      "target_commitish": "926272ff0ebfa4731cfb0b00c149c7e12b4d5a56",
+      "draft": true,
+      "prerelease": false,
+      "published_at": null,
+      "assets": [
+        {
+          "id": 800486147,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 98,
+          "digest": "sha256:d096a322d192f5b920c2f42f0cc3819982eb1aa9843609064fe61d94bd7d72b1"
+        },
+        {
+          "id": 800486148,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 34970915,
+          "digest": "sha256:978f1e02731b6e3aaecf808401f5b66d33b760d0b3780e65d206946f3976889b"
+        },
+        {
+          "id": 800486149,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 50962577,
+          "digest": "sha256:67406b43ee06cc824e6beb3515785756ef74d5235472cc544f97f8960cdee3f7"
+        },
+        {
+          "id": 800486153,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 100,
+          "digest": "sha256:b565f5f70d5aece8fbc0698f78f83b823551ebb76df3e0d6316dec0c1065d31f"
+        },
+        {
+          "id": 802029472,
+          "name": "ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 31001449,
+          "digest": "sha256:3525135132eaabe6039e3c543911ac6429e71e453b53792968e91fb1a142ef9c"
+        },
+        {
+          "id": 802033767,
+          "name": "ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 98,
+          "digest": "sha256:a1f05af9d0a497d19df8c8e4f6371ee58ba2dc3e0a9709958c3b89d8d2a678e7"
+        },
+        {
+          "id": 802033842,
+          "name": "ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 44996332,
+          "digest": "sha256:bc93823dbea393f17464886abeef406defda22e4151dbaab82293928eae3271e"
+        },
+        {
+          "id": 802034028,
+          "name": "ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 100,
+          "digest": "sha256:6dde1a98c6cf821aacf19c7253946c90d44761faae2da5b06ef3532fb87a9d3e"
+        },
+        {
+          "id": 802034079,
+          "name": "Qt-6.12.0-source-REVIEW-ONLY.zip",
+          "size": 114202624,
+          "digest": "sha256:e8ad1e1e7c1ca7b7e5e793e54007fe85ad1e3ed95b215c4dba507c8feb9ef129"
+        },
+        {
+          "id": 802034231,
+          "name": "Qt-6.12.0-source-REVIEW-ONLY.zip.sha256",
+          "size": 99,
+          "digest": "sha256:162f713e5ea534287bcaa9263017e07dd64c30f3d16b2a42fdff295190a5d6a1"
+        },
+        {
+          "id": 803069952,
+          "name": "ManoStudio-v1.0.0-signed-verification.zip",
+          "size": 7587,
+          "digest": "sha256:25d7f01fa4387af72d541b139954b869c567c98dc1e4f0bdf61ec626c69b0ea6"
+        },
+        {
+          "id": 803070009,
+          "name": "ManoStudio-v1.0.0-regression-evidence.zip",
+          "size": 892,
+          "digest": "sha256:425c0b448ee7777c025c0f7977e067d684005067a7f66ad2cbe97d2cd34af3ca"
+        },
+        {
+          "id": 804766942,
+          "name": "REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 24905225,
+          "digest": "sha256:c80946e956e2d9384fab629c5f6bb4ac648d65d6cb987ab4e49cc9cc944e7ce9"
+        },
+        {
+          "id": 804766996,
+          "name": "REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 110,
+          "digest": "sha256:50a4cd4acd5d0629a79a76c3cb6e75e9473372f9536d1a58dce8aa7e6b18ebec"
+        },
+        {
+          "id": 804767023,
+          "name": "REVIEW-ONLY-ManoStudio-consolidated-source-evidence.zip",
+          "size": 169592810,
+          "digest": "sha256:574c0e081102ec6a0aa688d71aebcf294aaff4ebb3750df4f947a3c59aec52a5"
+        },
+        {
+          "id": 804767326,
+          "name": "REVIEW-ONLY-ManoStudio-consolidated-source-evidence.zip.sha256",
+          "size": 122,
+          "digest": "sha256:30c01e992f48eaf6c2c12edbda1e1dbc4b652f0003403fc07af8ed889794cf9f"
+        },
+        {
+          "id": 804767356,
+          "name": "REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 35981877,
+          "digest": "sha256:5fa7c3f2e79290126c2cd7e401f60652f5dfb5ba82a48af3d69f551e533fa0c3"
+        },
+        {
+          "id": 804767470,
+          "name": "REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 112,
+          "digest": "sha256:31c416f5dd322d8c6a74be2fa8b683ae6407b24fac1f37ad4eeefcb14f0aa8d8"
+        },
+        {
+          "id": 805874355,
+          "name": "FINAL-CANDIDATE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 23045697,
+          "digest": "sha256:b36b9bdb170b1ffedd2d52d9176c52c81d9dafb9389deddcf8be849561f844c2"
+        },
+        {
+          "id": 805874441,
+          "name": "FINAL-CANDIDATE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 126,
+          "digest": "sha256:bda00b5b5226a4e8807b5a265a470ae81798cffad89f7e8a5ae6503c7bffc00f"
+        },
+        {
+          "id": 805874474,
+          "name": "FINAL-CANDIDATE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 31113109,
+          "digest": "sha256:46d9b2b8f68ad5ffae619477b6d2042bc0d925888c6e155028877878e04a6fa5"
+        },
+        {
+          "id": 805874550,
+          "name": "FINAL-CANDIDATE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 128,
+          "digest": "sha256:9ec3b48e554fa56525ec9afc4d71c4585c9905eaa4be8c30a215793ca10b8624"
+        },
+        {
+          "id": 805874561,
+          "name": "FINAL-CANDIDATE-REVIEW-ONLY-evidence.zip",
+          "size": 1486,
+          "digest": "sha256:7dbfbcc7b856cf8135c830d83f038b1ea75c08c9e941a469094c57200f2a1a7a"
+        },
+        {
+          "id": 806229631,
+          "name": "WORKBENCH-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 23020780,
+          "digest": "sha256:cddd38ef8599201d8635bb1addfb2a048b5b3ec35a79cbf1db78e223d8a61f15"
+        },
+        {
+          "id": 806229702,
+          "name": "WORKBENCH-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 120,
+          "digest": "sha256:15178de781d2a6d2260896ed7d5385cdc52d158d3bfb11d52a64bece4b7ce7c2"
+        },
+        {
+          "id": 806229764,
+          "name": "WORKBENCH-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 31932584,
+          "digest": "sha256:84115cb814daae23ad1b074ba0fd44d6f97eb7bb11644d76a5f580fd1533407e"
+        },
+        {
+          "id": 806229829,
+          "name": "WORKBENCH-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 122,
+          "digest": "sha256:d30fd3e7e8ff4e83fc011febfaa6d4a17f3beb604fd72e78f323147f2f0aa79d"
+        },
+        {
+          "id": 807038520,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 23034744,
+          "digest": "sha256:f2ee29fc45e1991b757cc657ab59dda5afb9eefa8695a066ed88d7ace655a35a"
+        },
+        {
+          "id": 807038589,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 122,
+          "digest": "sha256:5765f9f5a0a4983bdda7c0cac2315887028c8154e434c57d46063d4df4c006a2"
+        },
+        {
+          "id": 807038630,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 31931419,
+          "digest": "sha256:bbb41ad6ae2b83df4e25b1cca4863bdb45b65a4b8e16a708830d545d480fbcec"
+        },
+        {
+          "id": 807038720,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 124,
+          "digest": "sha256:c32d14a9d19c5dee89464d2371c3b6c8b14ee22753e4b486ab7dfe3cc6b2fb34"
+        },
+        {
+          "id": 807077641,
+          "name": "WORKBENCH-COMPACT-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 23031201,
+          "digest": "sha256:2b5d7af321e69bcce1f9d0fbdeb525e83f8d2b00df63f55129db22bec8e84db5"
+        },
+        {
+          "id": 807077751,
+          "name": "WORKBENCH-COMPACT-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 128,
+          "digest": "sha256:2ca70ad515f44ce5a990d46f8e1b2d0de8937da264e2263a8ea0385fa2dab9b0"
+        },
+        {
+          "id": 807077781,
+          "name": "WORKBENCH-COMPACT-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 31931144,
+          "digest": "sha256:9afd1ff218f7e8a7c607eaa131a8fe4d77d0fc9716b7234617ae4187a2dc02fc"
+        },
+        {
+          "id": 807077874,
+          "name": "WORKBENCH-COMPACT-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 130,
+          "digest": "sha256:6a4c8bfaa1d9390c05cca9b956f12f4c6290cf169cc02dd880dbb159efef0416"
+        },
+        {
+          "id": 807486618,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe",
+          "size": 21878928,
+          "digest": "sha256:5914ffebcba35b97f0d06f9e746b84d6a3e765f2d271363a9ca87bb8574d60bf"
+        },
+        {
+          "id": 807486698,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip",
+          "size": 28914376,
+          "digest": "sha256:210e3b3ba879277316f2bbb9ac38935c1158d6af6b72160bb414749e433259c8"
+        },
+        {
+          "id": 807486816,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-REVIEW-ONLY.zip",
+          "size": 75774045,
+          "digest": "sha256:5f9c6863ab76cbf64a92d0f49ec566e6fddceb8eaae036a9c7fd30c6f88554f3"
+        },
+        {
+          "id": 807486988,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+          "size": 120,
+          "digest": "sha256:6bf431e3490126a64a153a3da9047b2efd98e7efd53c3128c5866247dbcbcec4"
+        },
+        {
+          "id": 807487035,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+          "size": 122,
+          "digest": "sha256:2fd17bce4392ccaf60a1419f11d6c5e2628154d2c9d1de83f93dcc852b54181c"
+        },
+        {
+          "id": 807487092,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-REVIEW-ONLY.zip.sha256",
+          "size": 113,
+          "digest": "sha256:4d55f8fe96ed06842e0aa0b7146bc74a716f6f4e515c0cd9e96e85c453bc1128"
+        },
+        {
+          "id": 807487118,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence.json",
+          "size": 1395,
+          "digest": "sha256:657ef3ca4fccf2ea8327e1635809df7c12dfed123a57ebf92093dc23f1ddd522"
+        },
+        {
+          "id": 807669018,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-REVIEW-ONLY.zip",
+          "size": 75779608,
+          "digest": "sha256:04c2204621380d2eb97be909dd50267251ef50e53b3a3d692f66de0ac5b4b55f"
+        },
+        {
+          "id": 807669190,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-REVIEW-ONLY.zip.sha256",
+          "size": 142,
+          "digest": "sha256:0436448cab78ea49be32c5d7bd7d228bbae5bb477b9d0ca6d74ddf2b1bde695f"
+        },
+        {
+          "id": 807669236,
+          "name": "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest.json",
+          "size": 1162,
+          "digest": "sha256:962795f9d6b913d63f1300fd1502fafe3146fb7227c094d7dc50c7a581551229"
+        },
+        {
+          "id": 807682445,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-x64.exe",
+          "size": 21880598,
+          "digest": "sha256:dcec8f4221ca0bd8d091d898156a7310a3a64925a3150189f40c2362548413f1"
+        },
+        {
+          "id": 807682528,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070.zip",
+          "size": 28921454,
+          "digest": "sha256:e100d821610b0e93e692c00b643c3af5a32e8cd7ae6b09a36386b753deba6c61"
+        },
+        {
+          "id": 807682618,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070.zip",
+          "size": 1566410,
+          "digest": "sha256:cb384aaaaf39c834b6e9ebbc62abcb0ec232aa2f514e1a1815d6aa5f9e0ebecf"
+        },
+        {
+          "id": 807682658,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070.json",
+          "size": 3641,
+          "digest": "sha256:a9b8fcfe722d16bb5a6cb8df05e7f5e1a79f59aff13694b283865a239923eb47"
+        },
+        {
+          "id": 807682701,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-x64.exe.sha256",
+          "size": 128,
+          "digest": "sha256:ac1700f6ebd79b348e1c462ba34a7826bee7725292a973339df690718d4cc52f"
+        },
+        {
+          "id": 807682730,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070.zip.sha256",
+          "size": 130,
+          "digest": "sha256:03ebe7f1298a239694c54254f959b1a32c3e32d21e1951136747d827e89d3b38"
+        },
+        {
+          "id": 807682782,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070.zip.sha256",
+          "size": 116,
+          "digest": "sha256:c5a4d010d6ac9b8dd02841645f71c4e02ed01aaa5807538373a62d5f136896b1"
+        },
+        {
+          "id": 807682866,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070.json.sha256",
+          "size": 117,
+          "digest": "sha256:8f4a8f5c6305f849d2a63d3d4f73ed5e72f0639e3490cbe32542e7e31416d29a"
+        },
+        {
+          "id": 807685762,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-visual-v2.json",
+          "size": 3904,
+          "digest": "sha256:4da805b4a8b3f6aac4835c48a40b9fffd4aa257f1fd0a80e5657a867a2711e4f"
+        },
+        {
+          "id": 807685810,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-visual-v2.json.sha256",
+          "size": 127,
+          "digest": "sha256:fa92ed0d6e701dd1d51cb227ffdb559c6751f3fb9bce2b90358029d0e5857322"
+        },
+        {
+          "id": 807729802,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-build46242854811-x64.exe",
+          "size": 21877121,
+          "digest": "sha256:1c42fdfbde509f71109134b289559689de4a068ea571afd6261b177d39b1c05f"
+        },
+        {
+          "id": 807729910,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070-build46242854811.zip",
+          "size": 28922184,
+          "digest": "sha256:90451ce964e04b0eeb70ced4c643ef93ea2a0043906249c265eb0f8e19f44813"
+        },
+        {
+          "id": 807730044,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070-build46242854811.zip",
+          "size": 1566572,
+          "digest": "sha256:d5f469630ab70d3a9d9735f6bf256c8ecf10ae3a57d9effc78e322fd2079522e"
+        },
+        {
+          "id": 807730098,
+          "name": "rtl_translator.py",
+          "size": 8560,
+          "digest": "sha256:47118009c1686926a324ebea914fcf4a4191f606f7b40f605d7cd2fd46d20a89"
+        },
+        {
+          "id": 807731527,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-build46242854811-visual.json",
+          "size": 4311,
+          "digest": "sha256:17f42ee46933fc7d374f9ca99d2139a159b93494d07f46402fed230c33a975a7"
+        },
+        {
+          "id": 807731592,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-build46242854811-x64.exe.sha256",
+          "size": 145,
+          "digest": "sha256:85fec8aadbb7221962bef1661ce4c3575352ebba8933ab08f0fbf977d2e6955b"
+        },
+        {
+          "id": 807731661,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070-build46242854811.zip.sha256",
+          "size": 147,
+          "digest": "sha256:733b634c0631b4ac90d4b177e35b3cd61e5cd0b1f6a62af782e05df54defeee8"
+        },
+        {
+          "id": 807731729,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070-build46242854811.zip.sha256",
+          "size": 133,
+          "digest": "sha256:c4b7eabfa196983fed5d6b0692d5085715961b715e89f87f73445377c0d2db97"
+        },
+        {
+          "id": 807731775,
+          "name": "rtl_translator.py.sha256",
+          "size": 84,
+          "digest": "sha256:256750a41616cfcd655aad85a3905290763d87b04b10d280b9dd01c923f720e6"
+        },
+        {
+          "id": 807731937,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-build46242854811-visual.json.sha256",
+          "size": 141,
+          "digest": "sha256:a7ab94942e06bb2a3ca5469015ad9d0d068622ec79426024fd597ba86be78f62"
+        },
+        {
+          "id": 808249334,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-build46245722588-x64.exe",
+          "size": 21320281,
+          "digest": "sha256:ae8ea577c6f6e729ca4dff75dd511216852496de13a1ec06954d6008ca286030"
+        },
+        {
+          "id": 808249421,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070-build46245722588.zip",
+          "size": 27888518,
+          "digest": "sha256:6f58603cd6092328205acd5d4240c5f0c6ad728e3476d8263d807c2be053acd5"
+        },
+        {
+          "id": 808249586,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070-build46245722588.zip",
+          "size": 1566941,
+          "digest": "sha256:597ae60e6dbc30333a82dcc6724d3e4365bae631dd1f8c9276cf8ffee73b45e9"
+        },
+        {
+          "id": 808249659,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-build46245722588-visual.json",
+          "size": 4458,
+          "digest": "sha256:14300ff9cb784c70236a8785c59873a4ae4798c2a127d952ab3450b0186bdba7"
+        },
+        {
+          "id": 808249712,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-build46245722588-x64.exe.sha256",
+          "size": 145,
+          "digest": "sha256:32160b53cf04c713b63eaea918e403a51680c8e575b2fdfe5567a039b528abaf"
+        },
+        {
+          "id": 808249760,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070-build46245722588.zip.sha256",
+          "size": 147,
+          "digest": "sha256:7042e97f7f6534023cd0fa13a936946d8680754ce8767bd3d925dd5effdbe723"
+        },
+        {
+          "id": 808249826,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070-build46245722588.zip.sha256",
+          "size": 133,
+          "digest": "sha256:30a65cf487bfebfef592805e322194ee8cb543a6d41f828388882fb2507fd513"
+        },
+        {
+          "id": 808249907,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-build46245722588-visual.json.sha256",
+          "size": 141,
+          "digest": "sha256:8ec9be8f8715892e9ad7ab9c285b5f98ba8d1fd27a5c9dd41f4136b21c8dbf32"
+        },
+        {
+          "id": 808289783,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-build46260948717-REVIEW-ONLY.zip",
+          "size": 75787536,
+          "digest": "sha256:8bf49f627b4547bf56025b8119b1f3e2ca5cfb66ebc45ceba586cabd63b7e285"
+        },
+        {
+          "id": 808289950,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-build46260948717-REVIEW-ONLY.zip.sha256",
+          "size": 159,
+          "digest": "sha256:f350e711473b6a20a6c907e84fe507b23440af9b1424d290ac53acc19e68ff41"
+        },
+        {
+          "id": 808289993,
+          "name": "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest-build46260948717.json",
+          "size": 1162,
+          "digest": "sha256:ec4b73bab3df8e7b314f52c6c1816012b8e2f047222280fb0e3b64519ed5eb27"
+        },
+        {
+          "id": 808296680,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-build46260948717-x64.exe",
+          "size": 21321619,
+          "digest": "sha256:fa545ad64e2b2346a430ea55d50e1a3070679ac0ef3d8747ea9c6f79a9511cc7"
+        },
+        {
+          "id": 808296759,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070-build46260948717.zip",
+          "size": 27890392,
+          "digest": "sha256:148fe2d481196a06c9f4e0f9388df78bb5945f3f38efec5d2c7dee1b2332e718"
+        },
+        {
+          "id": 808296875,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070-build46260948717.zip",
+          "size": 1568884,
+          "digest": "sha256:4631d86356dac84dcb4ef030e4284d7a5e1a8b52ef03887c603d6d9ffba89198"
+        },
+        {
+          "id": 808296953,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-build46260948717-visual.json",
+          "size": 12367,
+          "digest": "sha256:0d0216b0ab89cdff16ac6a89f630f1a9ac25ec30036517358b70ffe87a725ec3"
+        },
+        {
+          "id": 808296995,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.0.0-r31f070-build46260948717-x64.exe.sha256",
+          "size": 145,
+          "digest": "sha256:d445ca6eed42a6bc7dce290d8b24b465de780a70aad3cd332390eb324a11586f"
+        },
+        {
+          "id": 808297049,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.0.0-Windows-x64-r31f070-build46260948717.zip.sha256",
+          "size": 147,
+          "digest": "sha256:d05a21679011cc813553bd6b52e33adfe25d85c0dc6856cebab8c20e8d75eef8"
+        },
+        {
+          "id": 808297097,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-evidence-r31f070-build46260948717.zip.sha256",
+          "size": 133,
+          "digest": "sha256:ef3aaf13a2650b61d36eb171f7b01568a004006afc4719482243e2394bc53445"
+        },
+        {
+          "id": 808297156,
+          "name": "QT-SOURCE-REVIEW-ONLY-stable-manifest-r31f070-build46260948717-visual.json.sha256",
+          "size": 141,
+          "digest": "sha256:bec0636f1dbd49f9d985c1f4821d0a5e25fae5e1ba2af43ae193e9546d3822a2"
+        }
+      ]
+    },
+    {
+      "id": 460607136,
+      "tag_name": "untagged-786f71ed7a05b8f89b03",
+      "name": "Mano Studio v1.1.0-beta.1 (review draft)",
+      "target_commitish": "2dd55994d36f2596dd3d17ea54dd3c3e43829ae2",
+      "draft": true,
+      "prerelease": true,
+      "published_at": null,
+      "assets": [
+        {
+          "id": 800514407,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256",
+          "size": 107,
+          "digest": "sha256:c2b563cf34e3b384ad56aa5f4ea90b4ee5b249ab6b315ba1186285714d84b79c"
+        },
+        {
+          "id": 800514408,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256",
+          "size": 105,
+          "digest": "sha256:b2b611b11d41b79c5ce6260c2e9e681ac1c6007c6a89911efdeab28b57555439"
+        },
+        {
+          "id": 800514409,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe",
+          "size": 36794883,
+          "digest": "sha256:4ce12623d94d334844877bb2c09f1a206b28db9b337a60e82e68c63e2e99dd6b"
+        },
+        {
+          "id": 800514410,
+          "name": "OLD-REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip",
+          "size": 53621274,
+          "digest": "sha256:0c61de8c31b100cb2ae0d0a07e8f3135c077479a6381757c14eb651baf4fc873"
+        },
+        {
+          "id": 802029546,
+          "name": "ManoStudio-Setup-v1.1.0-beta.1-x64.exe",
+          "size": 31098046,
+          "digest": "sha256:8fcd72cc280892de6c76c76d555ab4c6601b9e9753cb13157ca0c01ee127a0bc"
+        },
+        {
+          "id": 802029768,
+          "name": "ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256",
+          "size": 105,
+          "digest": "sha256:6a4ae3589f3df4200ef85d7365e96031a5722d99438c796b07fead83155762f7"
+        },
+        {
+          "id": 802029878,
+          "name": "ManoStudio-v1.1.0-beta.1-Windows-x64.zip",
+          "size": 45109279,
+          "digest": "sha256:b6a9e2c0fa4014ce505d68e639a328f6ec193b98655c2f123a93365d3b523109"
+        },
+        {
+          "id": 802030094,
+          "name": "ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256",
+          "size": 107,
+          "digest": "sha256:c1eda9b6e5249ed2d00ecb39e242636fbcfa1ac6d6fba19e29ba82adaf483494"
+        },
+        {
+          "id": 802030171,
+          "name": "Qt-6.12.0-source-REVIEW-ONLY.zip",
+          "size": 114202624,
+          "digest": "sha256:e8ad1e1e7c1ca7b7e5e793e54007fe85ad1e3ed95b215c4dba507c8feb9ef129"
+        },
+        {
+          "id": 802030683,
+          "name": "Qt-6.12.0-source-REVIEW-ONLY.zip.sha256",
+          "size": 99,
+          "digest": "sha256:162f713e5ea534287bcaa9263017e07dd64c30f3d16b2a42fdff295190a5d6a1"
+        },
+        {
+          "id": 803070022,
+          "name": "ManoStudio-v1.1.0-beta.1-signed-verification.zip",
+          "size": 7609,
+          "digest": "sha256:b7c8a337ccd35f1864cc7cc2e4e03be2b5a21c53cb157a99733e7837e8c03118"
+        },
+        {
+          "id": 803070077,
+          "name": "ManoStudio-v1.1.0-beta.1-regression-evidence.zip",
+          "size": 892,
+          "digest": "sha256:425c0b448ee7777c025c0f7977e067d684005067a7f66ad2cbe97d2cd34af3ca"
+        },
+        {
+          "id": 804767188,
+          "name": "REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe",
+          "size": 24985971,
+          "digest": "sha256:5a125ba3e41d49025954e4284c17c620d94663f7911f2ae3ca1165149d30ea29"
+        },
+        {
+          "id": 804767341,
+          "name": "REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256",
+          "size": 117,
+          "digest": "sha256:429b8dc924d993621974f4a4a1d5b8a1b7f70308d7d42714a41b36c94ab61c23"
+        },
+        {
+          "id": 804767386,
+          "name": "REVIEW-ONLY-ManoStudio-consolidated-source-evidence.zip",
+          "size": 169592810,
+          "digest": "sha256:574c0e081102ec6a0aa688d71aebcf294aaff4ebb3750df4f947a3c59aec52a5"
+        },
+        {
+          "id": 804767727,
+          "name": "REVIEW-ONLY-ManoStudio-consolidated-source-evidence.zip.sha256",
+          "size": 122,
+          "digest": "sha256:30c01e992f48eaf6c2c12edbda1e1dbc4b652f0003403fc07af8ed889794cf9f"
+        },
+        {
+          "id": 804767773,
+          "name": "REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip",
+          "size": 36095437,
+          "digest": "sha256:244f9c6e72cc13ddac3e28047bf688ff652e8f0aec31e084b6304cab146e5f9b"
+        },
+        {
+          "id": 804767867,
+          "name": "REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256",
+          "size": 119,
+          "digest": "sha256:8eeaa14b2c92f53a27ee3943f2f1d9ae95af3e3e18c5373d354770062118fd93"
+        },
+        {
+          "id": 806229358,
+          "name": "NATIVE-TLS-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe",
+          "size": 23257080,
+          "digest": "sha256:3e77c88bc2fd2ea0e23b16d0a6c0080feab40862eeb7eaecdb5334ae5e1bc543"
+        },
+        {
+          "id": 806229413,
+          "name": "NATIVE-TLS-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256",
+          "size": 128,
+          "digest": "sha256:2a7d5b1417ed9805d0412332c63ec9a84fcf6c65c2c8659bb2913ae6cb492547"
+        },
+        {
+          "id": 806229434,
+          "name": "NATIVE-TLS-REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip",
+          "size": 32194772,
+          "digest": "sha256:b2b8548c4a0ac03f9ba6fbab7b5625b292011c66e7e6b2790fcd9988c9fb9bf4"
+        },
+        {
+          "id": 806229518,
+          "name": "NATIVE-TLS-REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256",
+          "size": 130,
+          "digest": "sha256:eeb4bd4cabfdca0b11bde05f87352db09717ee09f3996d91902a0fdd9cb1347a"
+        },
+        {
+          "id": 807038234,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe",
+          "size": 23252345,
+          "digest": "sha256:8c2837866ddc4e90b615766507c7e9ecffec061781b7e3f25a49cb215baa8793"
+        },
+        {
+          "id": 807038287,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256",
+          "size": 129,
+          "digest": "sha256:83dbf598b6ff6a3e2fb34d1176cd1f4307ec1b296a3910218291c4689d0d6b6b"
+        },
+        {
+          "id": 807038306,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip",
+          "size": 32197501,
+          "digest": "sha256:1ba4cf69e10fe4436427784668d45ed89389b95110638b531a8405bd808d2acd"
+        },
+        {
+          "id": 807038375,
+          "name": "TLS-UPGRADE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256",
+          "size": 131,
+          "digest": "sha256:aca481d89c88fec50540ae1c948e7f76acb849b217f82b9d0b606cf5bb63b429"
+        },
+        {
+          "id": 807669308,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-REVIEW-ONLY.zip",
+          "size": 75779608,
+          "digest": "sha256:04c2204621380d2eb97be909dd50267251ef50e53b3a3d692f66de0ac5b4b55f"
+        },
+        {
+          "id": 807669473,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-REVIEW-ONLY.zip.sha256",
+          "size": 142,
+          "digest": "sha256:0436448cab78ea49be32c5d7bd7d228bbae5bb477b9d0ca6d74ddf2b1bde695f"
+        },
+        {
+          "id": 807669505,
+          "name": "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest.json",
+          "size": 1162,
+          "digest": "sha256:962795f9d6b913d63f1300fd1502fafe3146fb7227c094d7dc50c7a581551229"
+        },
+        {
+          "id": 807742960,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-r59dc-build46242854811-x64.exe",
+          "size": 22399992,
+          "digest": "sha256:5b51703d1545fcac83dcb4fd8f310118e4e36389f220b30dbf2b86f2ec071c6d"
+        },
+        {
+          "id": 807743063,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.2-Windows-x64-r59dc-build46242854811.zip",
+          "size": 29457490,
+          "digest": "sha256:24668f0406b416f0f5ab065b8c6462ec829612da9658d3cb4c6f06c7517d55fe"
+        },
+        {
+          "id": 807743154,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-evidence-r59dc-build46242854811.zip",
+          "size": 16562994,
+          "digest": "sha256:3d0fe26747a04197589614b0e76157a33be40d30534c21c3f525cd6305eb8563"
+        },
+        {
+          "id": 807743282,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-full-regression-r59dc.zip",
+          "size": 317,
+          "digest": "sha256:7b56ffe9e9a92ae3eb6b1131c6b9092d66a7688e5c03022945d892626b0e9116"
+        },
+        {
+          "id": 807743319,
+          "name": "rtl_translator.py",
+          "size": 8560,
+          "digest": "sha256:47118009c1686926a324ebea914fcf4a4191f606f7b40f605d7cd2fd46d20a89"
+        },
+        {
+          "id": 807743379,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-manifest-r59dc-build46242854811.json",
+          "size": 4091,
+          "digest": "sha256:1e135c1b0fbe1444bc9e0f99cefbd20ebe9c1e52ae630f3b882be17064fd389f"
+        },
+        {
+          "id": 807743435,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-r59dc-build46242854811-x64.exe.sha256",
+          "size": 150,
+          "digest": "sha256:42b78e49f5bb7a48b39592c684621856a3814fbe1f38e713f7f9ecf0079ceefd"
+        },
+        {
+          "id": 807743500,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.2-Windows-x64-r59dc-build46242854811.zip.sha256",
+          "size": 152,
+          "digest": "sha256:9d8ca41d222091ae8b47a819a10a37c241496bc2e295fcf81e327e34ae99105c"
+        },
+        {
+          "id": 807743550,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-evidence-r59dc-build46242854811.zip.sha256",
+          "size": 130,
+          "digest": "sha256:ccc0057aa374a93384cb073bc1a8e1a244c5e645e730661364e4fa8255e57a67"
+        },
+        {
+          "id": 807743600,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-full-regression-r59dc.zip.sha256",
+          "size": 120,
+          "digest": "sha256:e41a14eea93f25ae922eedd80b8d318e0449c4ea1e6f0d8ad05019124dbf2e33"
+        },
+        {
+          "id": 807743655,
+          "name": "rtl_translator.py.sha256",
+          "size": 84,
+          "digest": "sha256:256750a41616cfcd655aad85a3905290763d87b04b10d280b9dd01c923f720e6"
+        },
+        {
+          "id": 807743700,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-manifest-r59dc-build46242854811.json.sha256",
+          "size": 131,
+          "digest": "sha256:2a70da22af2d4614192e794b1b40bf84227c286841a242c0243439458c7363b4"
+        },
+        {
+          "id": 808249194,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-r59dc-build46245722588-x64.exe",
+          "size": 21834777,
+          "digest": "sha256:d639c6b96dd52e7a802b4a8bcf11b5a5ed771aca194f22fd6738072d28beb4dc"
+        },
+        {
+          "id": 808249247,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.2-Windows-x64-r59dc-build46245722588.zip",
+          "size": 28426246,
+          "digest": "sha256:71b83922dc137a73e729c17122f412ab29468621b71d90e79ceabfa004ebe411"
+        },
+        {
+          "id": 808249340,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-evidence-r59dc-build46245722588.zip",
+          "size": 16562963,
+          "digest": "sha256:9e9afd9ee6cdd2b01db5c1b97bbb51a3118364c48e0b6eb9444d8f01afb39eda"
+        },
+        {
+          "id": 808249449,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-manifest-r59dc-build46245722588.json",
+          "size": 4238,
+          "digest": "sha256:84aa06d98136556fd8afe74041087074e3a38f42b631e5d17c77ceb900b27400"
+        },
+        {
+          "id": 808249507,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-r59dc-build46245722588-x64.exe.sha256",
+          "size": 150,
+          "digest": "sha256:3f84862764e3284366b8ec586968ba97e0dcb74e96c45f63fa60c3f8089a9aed"
+        },
+        {
+          "id": 808249572,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.2-Windows-x64-r59dc-build46245722588.zip.sha256",
+          "size": 152,
+          "digest": "sha256:00ca7852111e8b4cf260ee77081bb1bd437ca3f773cece70371c7295b3fefc46"
+        },
+        {
+          "id": 808249646,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-evidence-r59dc-build46245722588.zip.sha256",
+          "size": 130,
+          "digest": "sha256:99f119ced4e8f3a969a52e92a0326971629d08e7b9c6cf23a0882ec05e3bfdbb"
+        },
+        {
+          "id": 808249719,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-manifest-r59dc-build46245722588.json.sha256",
+          "size": 131,
+          "digest": "sha256:693210408e1660e778fa8605f8148d830a00413496627c38a1770fa2564ebf1f"
+        },
+        {
+          "id": 808290056,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-build46260948717-REVIEW-ONLY.zip",
+          "size": 75787536,
+          "digest": "sha256:8bf49f627b4547bf56025b8119b1f3e2ca5cfb66ebc45ceba586cabd63b7e285"
+        },
+        {
+          "id": 808290223,
+          "name": "Qt-6.12.1-PySide-6.12.0-source-with-CPython-libffi-licenses-build46260948717-REVIEW-ONLY.zip.sha256",
+          "size": 159,
+          "digest": "sha256:f350e711473b6a20a6c907e84fe507b23440af9b1424d290ac53acc19e68ff41"
+        },
+        {
+          "id": 808290262,
+          "name": "QT-SOURCE-REVIEW-ONLY-corresponding-source-manifest-build46260948717.json",
+          "size": 1162,
+          "digest": "sha256:ec4b73bab3df8e7b314f52c6c1816012b8e2f047222280fb0e3b64519ed5eb27"
+        },
+        {
+          "id": 808295734,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-r9a76-build46260948717-x64.exe",
+          "size": 21947721,
+          "digest": "sha256:154cf9000863efeaefbed6b8892ee0d206a28a4b728bf6c9bb741965d2172c8a"
+        },
+        {
+          "id": 808295822,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.2-Windows-x64-r9a76-build46260948717.zip",
+          "size": 28569271,
+          "digest": "sha256:5da143986fc72f9d76c20ca9fe9f872a1d543cb70e4cf73ed41b0391572729b6"
+        },
+        {
+          "id": 808295911,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-evidence-r9a76-build46260948717.zip",
+          "size": 16565523,
+          "digest": "sha256:000942a709f59742b8c4b5d176c62e28c0e50028ed233d5030f139a8b30824a5"
+        },
+        {
+          "id": 808295979,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-full-regression-r9a76.zip",
+          "size": 317,
+          "digest": "sha256:337490debe4ce3ef79ff644747afeb374d22d79719306a7bf332fc7aca8d5a01"
+        },
+        {
+          "id": 808296049,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-manifest-r9a76-build46260948717.json",
+          "size": 12441,
+          "digest": "sha256:d9c0124658d89d1c753683e1d220c668fdfdf9ecce7c271a3f05a513e504818e"
+        },
+        {
+          "id": 808296087,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-Setup-v1.1.0-beta.2-r9a76-build46260948717-x64.exe.sha256",
+          "size": 150,
+          "digest": "sha256:5a1ef0ba567d6c0a81c8e3fa8939aa71705e7d3ac6ff0c98198b5a6029b8b582"
+        },
+        {
+          "id": 808296120,
+          "name": "QT-SOURCE-REVIEW-ONLY-ManoStudio-v1.1.0-beta.2-Windows-x64-r9a76-build46260948717.zip.sha256",
+          "size": 152,
+          "digest": "sha256:81c6b6c176b721b1c964b7482fbfea19e44715b01a382ff8ac9af5c8002f8557"
+        },
+        {
+          "id": 808296173,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-evidence-r9a76-build46260948717.zip.sha256",
+          "size": 130,
+          "digest": "sha256:43a8c32a98a8e12c63c9aa04f5574bb9892ab99690776ab014fe692869ba1514"
+        },
+        {
+          "id": 808296210,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-full-regression-r9a76.zip.sha256",
+          "size": 120,
+          "digest": "sha256:858103d4e5a90754777e0f52bc76e0169e6f1fde2a38dfe000d85045c9f63fc7"
+        },
+        {
+          "id": 808296263,
+          "name": "QT-SOURCE-REVIEW-ONLY-beta2-manifest-r9a76-build46260948717.json.sha256",
+          "size": 131,
+          "digest": "sha256:fb72030804269a6f1d5b98227a18234df064a065ff52887dc1b39f796a8d7c54"
+        }
+      ]
+    }
+  ],
+  "preserve": {
+    "id": 470656723,
+    "tag_name": "v1.0.0",
+    "name": "Mano Studio v1.0.0",
+    "target_commitish": "cf1e21e068610d1d8c5369d2be50d31cd57c9ed6",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-05T21:11:08Z",
+    "assets": [
+      {
+        "id": 838249017,
+        "name": "ManoStudio-v1.0.0-Windows-x64.zip",
+        "size": 6960728,
+        "digest": "sha256:bd8d3a967f1c6659d214cbf832331370390b79073f32f7e38ea105586bb5b3fc"
+      },
+      {
+        "id": 838249022,
+        "name": "ManoStudio-Setup-v1.0.0-x64.exe.sha256",
+        "size": 99,
+        "digest": "sha256:d803a79d53ad6a12ed181d192f63e55cbf32464327d15eb8b9e725379852f431"
+      },
+      {
+        "id": 838249024,
+        "name": "ManoStudio-Setup-v1.0.0-x64.exe",
+        "size": 304235295,
+        "digest": "sha256:9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0"
+      },
+      {
+        "id": 838249025,
+        "name": "ManoStudio-v1.0.0-Windows-x64.zip.sha256",
+        "size": 101,
+        "digest": "sha256:78a9d0c933bcde1b2173cbba30964cc428ac4730e16c1098fdb6e39a0cc154f0"
+      },
+      {
+        "id": 838249034,
+        "name": "option-ext-0.2.0.crate",
+        "size": 7345,
+        "digest": "sha256:04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+      },
+      {
+        "id": 838249062,
+        "name": "qualification.json",
+        "size": 708,
+        "digest": "sha256:f1b983410eff62af65f8f6a533043a1f41d69d0560e2333d29dd0ce0e2a2965b"
+      }
+    ]
+  }
+}
