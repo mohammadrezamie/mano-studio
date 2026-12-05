@@ -53,7 +53,7 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   }
   valid&&depth==0
  }else{false};
- if !parenthesized&&(literal.is_empty()||!literal.chars().all(|c|c.is_ascii_alphanumeric())){
+ if !parenthesized&&(literal.is_empty()||!literal.chars().all(expr::literal_char)){
   return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Use AC arithmetic with one literal or a fully parenthesized constant expression"));
  }
  if matches!(op,'&'|'∧'|'|'|'∨'|'^'|'⊕'){

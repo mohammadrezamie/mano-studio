@@ -778,3 +778,7 @@ Merged into `develop/nextgen-v2` as `d8092b1001ebf58ac3686e42cfd26355a85e18da`.
 ### Gen 2 startup keyboard isolation and desktop smoke
 
 The splash and quick tour keep the underlying workspace out of keyboard focus and the accessibility tree. A first packaging run for this change reached the native CPU smoke stage but both Setup and Portable failed there. The pre-existing probe could navigate by synthetic clicks while the splash or tour was still open; subsequent real focus checks require an unlocked workspace. The smoke-only probe now waits for the splash, dismisses the tour through its existing control without persisting that choice, and starts workspace tests only after the lock clears. Ordinary launches still present onboarding. The browser regression runs the actual probe JavaScript against the built workbench with mocked native replies; it does not replace the exact Windows smoke or clean Windows release acceptance.
+
+### Gen 2 guided integer literals
+
+The guided expression parser accepts Persian and Arabic-Indic decimal digits alongside ASCII digits. Fixed addresses, instruction notation and strict modes are unchanged. Regressions cover radix and width errors, original diagnostic columns, no implicit token joining, AC/E execution, and a deterministic 768-expression digit-variant matrix. This is scoped arithmetic input support, not arbitrary RTL execution.
