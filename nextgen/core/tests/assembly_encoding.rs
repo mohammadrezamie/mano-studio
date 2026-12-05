@@ -105,3 +105,28 @@ fn comment_grammar_is_shared_across_numeric_symbolic_and_reverse(){
         assert_eq!((e.code,e.line),("ASM_UNRESOLVED",3));
     }
 }
+
+#[test]
+fn numeric_and_symbolic_assemblers_share_bom_boundary(){
+    use mano_core::assembly::assemble_program;
+    for (source,line) in [
+        ("\u{feff}\u{feff}HLT",1),
+        (" \u{feff}HLT",1),
+        ("CLA\r\n\u{feff}HLT",2),
+        ("CLA\n H\u{feff}LT",2),
+        ("LDA 1\u{feff}\nHLT",1),
+    ] {
+        let a=encode_listing(source).unwrap_err();
+        let b=assemble_program(source).unwrap_err();
+        assert_eq!((a.code,a.line),("ASM_BOM",line));
+        assert_eq!(a,b);
+    }
+    for source in ["\u{feff}CLA\nHLT", "CLA # \u{feff} comment\nHLT"] {
+        let a=encode_listing(source).unwrap();
+        let b=assemble_program(source).unwrap();
+        assert_eq!(a.iter().map(|w|w.word).collect::<Vec<_>>(),[0x7800,0x7001]);
+        assert_eq!(b.words.iter().map(|w|w.word).collect::<Vec<_>>(),[0x7800,0x7001]);
+    }
+    let e=assemble_program("ORG 100\nA, \u{feff}HLT\nEND").unwrap_err();
+    assert_eq!((e.code,e.line),("ASM_BOM",2));
+}

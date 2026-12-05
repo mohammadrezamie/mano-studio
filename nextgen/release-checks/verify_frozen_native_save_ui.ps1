@@ -352,6 +352,44 @@ function Click-OverwriteChoice($dialog, [string]$choice) {
 function DiskBytes([string]$p) {
     return [Convert]::ToBase64String([IO.File]::ReadAllBytes($p))
 }
+function Test-ExtensionBoundary([string]$extension, [string]$buttonName, [string]$title, [string]$expectedBytes) {
+    $outcome = [ordered]@{ default_extension=$false; wrong_extension_rejected=$false }
+    $report["${extension}_extension_boundary"] = $outcome
+    $stem = Join-Path $documents ("extension-default-" + $extension)
+    $destination = "$stem.$extension"
+    $dialog = Open-SaveAs $buttonName $title
+    Set-NativeFileName $dialog $stem
+    Click-NativeButton $dialog 1
+    Wait-Closed $title
+    if ((Read-ExportOutcome $main $destination) -cne 'saved_requested_target' -or
+        (Test-Path -LiteralPath $stem) -or
+        !(Test-Path -LiteralPath $destination -PathType Leaf) -or
+        (DiskBytes $destination) -cne $expectedBytes) {
+        throw "$extension default extension or content mismatch"
+    }
+    $outcome.default_extension = $true
+
+    # Synthetic existing target; neither it nor its extension-appended sibling
+    # may be written by a mismatched-format export.
+    $wrong = Join-Path $documents ("extension-wrong-" + $extension + ".txt")
+    [IO.File]::WriteAllBytes($wrong,$sentinel)
+    $dialog = Open-SaveAs $buttonName $title
+    Set-NativeFileName $dialog $wrong
+    Click-NativeButton $dialog 1
+    $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } "$extension mismatched extension overwrite prompt"
+    Click-OverwriteChoice $confirm 'Yes'
+    Wait-Closed 'Confirm Save As'
+    Wait-Closed $title
+    if ((Read-ExportOutcome $main $wrong) -cne 'failed' -or
+        (DiskBytes $wrong) -cne [Convert]::ToBase64String($sentinel) -or
+        (Test-Path -LiteralPath "$wrong.$extension") -or
+        (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($wrong,$extension)))) {
+        throw "$extension mismatched extension did not fail safely"
+    }
+    $message = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) "Save failed: Choose a .$extension filename for this export"
+    Wait-Probe { $main.FindFirst($descendants,$message) } "$extension useful extension error" | Out-Null
+    $outcome.wrong_extension_rejected = $true
+}
 function Test-AdditionalExport([string]$extension, [string]$buttonName, [string]$title, [string]$literal) {
     $outcome = [ordered]@{save_unicode=$false;cancel_no_file=$false;decline_preserves_original=$false;confirm_replaces_exactly=$false}
     $report[$extension] = $outcome
@@ -401,6 +439,7 @@ function Test-AdditionalExport([string]$extension, [string]$buttonName, [string]
     if ((Read-ExportOutcome $main $path) -cne 'saved_requested_target' -or
         (DiskBytes $path) -cne $bytes) { throw "$extension confirmed overwrite failed" }
     $outcome.confirm_replaces_exactly = $true
+    Test-ExtensionBoundary $extension $buttonName $title $bytes
 }
 function Wait-Closed([string]$title) {
     Wait-Probe { $null -eq (Find-NativeModal $title) } "closing of $title" | Out-Null
@@ -511,6 +550,7 @@ try {
     Wait-Probe { (DiskBytes $target) -ceq $expected } 'exact ASM replacement bytes' | Out-Null
     if ((Read-ExportOutcome $main $target) -cne 'saved_requested_target') { throw 'Confirmed overwrite did not report the requested destination' }
     $report.confirm_replaces_exactly = $true
+    Test-ExtensionBoundary 'asm' 'Export assembly' 'Save Mano assembly' $expected
 
     $report['stage'] = 'circuit-navigation'
     Click-Named $main 'Circuit lab'
