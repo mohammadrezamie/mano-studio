@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
-import {mkdir} from "node:fs/promises";
+import {mkdir,readFile} from "node:fs/promises";
 import {chromium} from "playwright";
 test("File imports preserve completed translations unless new source is accepted",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4177","--strictPort"],{stdio:"ignore"});
@@ -1420,5 +1420,62 @@ test("A circuit import finishing in the background does not interrupt a newer wo
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
   await page.getByRole("button",{name:"Undo",exact:true}).click();
   assert.equal(await page.locator('[data-probe="WAIT_OUTPUT"]').count(),0);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Desktop smoke respects first-run startup while an ordinary launch keeps the tour",async()=>{
+ const url="http://127.0.0.1:4141";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4141","--strictPort"],{stdio:"ignore"});
+ const probe=await readFile(new URL("../../desktop/desktop-ready.mjs",import.meta.url),"utf8");
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const enabled of [true,false]){
+   const page=await browser.newPage();
+   await page.addInitScript(enabled=>{
+    const schedule=window.setTimeout.bind(window);
+    window.setTimeout=(callback,delay,...args)=>{
+     if(delay!==1100||typeof callback!=="function")return schedule(callback,delay,...args);
+     const id=schedule(callback,60_000,...args);
+     window.releaseStartupSplash=()=>{clearTimeout(id);callback(...args);};
+     return id;
+    };
+    window.smokeRequests=0;
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="smoke_enabled"){window.smokeRequests++;return enabled;}
+     if(command==="simulate_circuit"){
+      if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
+       window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
+       return new Promise(()=>{}); // Stop at the native boundary, not a Windows smoke pass.
+      }
+      return {SUM:0,CARRY:0};
+     }
+     throw Error("Unexpected native request: "+command);
+    }}};
+   },enabled);
+   await page.goto(url);
+   await page.getByTestId("startup-splash").waitFor();
+   await page.addScriptTag({content:probe,type:"module"});
+   await page.waitForFunction(()=>window.smokeRequests>0);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await page.getByTestId("home-lab").count(),1,"smoke must not navigate behind the splash");
+   assert.equal(await page.evaluate(()=>window.probeStart),undefined);
+   await page.evaluate(()=>window.releaseStartupSplash());
+   if(enabled){
+    await page.waitForFunction(()=>window.probeStart);
+    assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false});
+    assert.equal(await page.getByRole("dialog",{name:"Quick tour"}).count(),0);
+    await page.reload();
+    await page.getByTestId("startup-splash").waitFor();
+    await page.evaluate(()=>window.releaseStartupSplash());
+    await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+   }else{
+    await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+    assert.equal(await page.getByTestId("home-lab").count(),1);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("mano.tour")),null);
+   }
+   await page.close();
+  }
  }finally{await browser?.close();server.kill();}
 });
