@@ -25,6 +25,8 @@ All five exact candidate workflows succeeded. The public tag points to `cf1e21e0
 
 ## Historical Python/Qt review packages
 
+The two obsolete, never-published Python release drafts were deleted on 5 December 2026 after the owner authorized retirement. The public Gen 2 release was verified unchanged. The remaining links below refer only to temporary Actions review artifacts, not those deleted release drafts. See [retirement evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/47572247297) and [archived inventory](archive/legacy-release-retirement.json).
+
 Actions artifacts below remain available only for historical review; they are not the current public Stable download.
 
 If an artifact is no longer available, use the exact tested source archives: [Stable source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/c965a65ad6b864801385a5bc31f24a0721e4e25f.zip), [Beta source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/937d44afbab605fe81b94d8c8304cfe47dc6a6a1.zip). These are source code, not installers. [Source setup](../README.md#run-from-source). Track durable binary availability in [#181](https://github.com/mohammadrezamie/mano-studio/issues/181).

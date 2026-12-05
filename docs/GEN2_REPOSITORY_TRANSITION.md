@@ -19,4 +19,8 @@ The initial main import uses the exact published Gen 2 subtree from stable merge
 4. Reconcile current forward work and the tested stable fixes into a single Beta integration PR. Use independent engine and native package tests, then publish Beta as a prerelease with its own identity and release notes.
 5. Keep next Stable patch fixes isolated; merge reviewed shared improvements without overwriting existing branches. Sign future packages once a trusted provider accepts the project.
 
-No destructive history rewrite, old release deletion, unverified public Beta claim or broad automatic merge. Close superseded PRs only after comparing their unique changes and recording where they landed. Keep current release download links valid.
+No destructive history rewrite, deletion of published releases, unverified public Beta claim or broad automatic merge. The owner explicitly approved retirement of the two never-published Python drafts; this exception does not authorize deletion of public releases. Close superseded PRs only after comparing their unique changes and recording where they landed. Keep current release download links valid.
+
+## Completed release retirement
+
+The owner-approved unpublished Python drafts 460598745 and 460607136 (146 assets) were deleted successfully in [run 47572247297](https://github.com/mohammadrezamie/mano-studio/actions/runs/47572247297). The exact prior inventory is preserved in [historical metadata](archive/legacy-release-retirement.json). Public Gen 2 release 470656723 and its six assets and immutable tag were verified unchanged. The one-shot retirement workflow is removed from active main after success. No legacy source history is deleted; see [archive/gen1-python-qt](https://github.com/mohammadrezamie/mano-studio/tree/archive/gen1-python-qt). The current public logo is still the shipped v1.0.0 asset; the new IC/M identity is in qualification for the next release.
