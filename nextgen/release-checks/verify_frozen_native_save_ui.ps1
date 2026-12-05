@@ -106,9 +106,9 @@ function Read-ExportOutcome($scope, [string]$expectedPath) {
     } while ($tick.Elapsed.TotalSeconds -lt 6)
     return 'no_terminal_label_observed'
 }
-function Open-SaveAs {
-    Click-Named $main 'Export assembly'
-    $dialog = Wait-Probe { Find-NativeModal 'Save Mano assembly' } 'real native Save As #32770 dialog in the app process'
+function Open-SaveAs([string]$buttonName='Export assembly', [string]$dialogTitle='Save Mano assembly') {
+    Click-Named $main $buttonName
+    $dialog = Wait-Probe { Find-NativeModal $dialogTitle } 'real native Save As #32770 dialog in the app process'
     Write-Host "Observed native Save As class=$($dialog.Current.ClassName) process=$($dialog.Current.ProcessId)."
     return $dialog
 }
@@ -310,6 +310,56 @@ function Click-OverwriteChoice($dialog, [string]$choice) {
 function DiskBytes([string]$p) {
     return [Convert]::ToBase64String([IO.File]::ReadAllBytes($p))
 }
+function Test-AdditionalExport([string]$extension, [string]$buttonName, [string]$title, [string]$literal) {
+    $outcome = [ordered]@{save_unicode=$false;cancel_no_file=$false;decline_preserves_original=$false;confirm_replaces_exactly=$false}
+    $report[$extension] = $outcome
+    $path = Join-Path $documents ($persian + '.' + $extension)
+    $cancelPath = Join-Path $documents ('cancelled.' + $extension)
+    $bytes = [Convert]::ToBase64String($encoding.GetBytes($literal))
+    $dialog = Open-SaveAs $buttonName $title
+    Write-ExactDialogInventory $dialog $title "$extension-save-controls.json"
+    Set-NativeFileName $dialog $path
+    Click-NativeButton $dialog 1
+    Wait-Closed $title
+    if ((Read-ExportOutcome $main $path) -cne 'saved_requested_target') { throw "$extension save did not report requested target" }
+    Wait-Probe { Test-Path -LiteralPath $path -PathType Leaf } "$extension saved file" | Out-Null
+    if ((DiskBytes $path) -cne $bytes) { throw "$extension save bytes differ from literal fixture" }
+    $outcome['saved_bytes'] = (Get-Item -LiteralPath $path).Length
+    $outcome['saved_sha256'] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $outcome.save_unicode = $true
+
+    $dialog = Open-SaveAs $buttonName $title
+    Set-NativeFileName $dialog $cancelPath
+    Click-NativeButton $dialog 2
+    Wait-Closed $title
+    if ((Read-ExportOutcome $main $cancelPath) -cne 'cancelled' -or
+        (Test-Path -LiteralPath $cancelPath) -or (DiskBytes $path) -cne $bytes) { throw "$extension cancel failed" }
+    $outcome.cancel_no_file = $true
+
+    [IO.File]::WriteAllBytes($path, $sentinel)
+    $dialog = Open-SaveAs $buttonName $title
+    Set-NativeFileName $dialog $path
+    Click-NativeButton $dialog 1
+    $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } "$extension overwrite confirmation"
+    Click-OverwriteChoice $confirm 'No'
+    Wait-Closed 'Confirm Save As'
+    $stillOpen = Find-NativeModal $title
+    if ($null -ne $stillOpen) { Click-NativeButton $stillOpen 2; Wait-Closed $title }
+    if ((Read-ExportOutcome $main $path) -cne 'cancelled' -or
+        (DiskBytes $path) -cne [Convert]::ToBase64String($sentinel)) { throw "$extension overwrite decline failed" }
+    $outcome.decline_preserves_original = $true
+
+    $dialog = Open-SaveAs $buttonName $title
+    Set-NativeFileName $dialog $path
+    Click-NativeButton $dialog 1
+    $confirm = Wait-Probe { Find-NativeModal 'Confirm Save As' } "$extension second overwrite confirmation"
+    Click-OverwriteChoice $confirm 'Yes'
+    Wait-Closed 'Confirm Save As'
+    Wait-Closed $title
+    if ((Read-ExportOutcome $main $path) -cne 'saved_requested_target' -or
+        (DiskBytes $path) -cne $bytes) { throw "$extension confirmed overwrite failed" }
+    $outcome.confirm_replaces_exactly = $true
+}
 function Wait-Closed([string]$title) {
     Wait-Probe { $null -eq (Find-NativeModal $title) } "closing of $title" | Out-Null
 }
@@ -332,7 +382,7 @@ $report = [ordered]@{
     portable_sha256 = $portableHash
     executable_sha256 = $exeHash
     input_method = 'foreground dialog File name accelerator, select all and Unicode clipboard paste'
-    acceptance_kind = 'hosted Windows UI Automation; exact Portable, ASM dialog only'
+    acceptance_kind = 'hosted Windows UI Automation; exact Portable, ASM/RTL/circuit dialogs'
     launched_without_smoke_arguments = $false
     save_unicode = $false
     cancel_no_file = $false
@@ -419,13 +469,114 @@ try {
     Wait-Probe { (DiskBytes $target) -ceq $expected } 'exact ASM replacement bytes' | Out-Null
     if ((Read-ExportOutcome $main $target) -cne 'saved_requested_target') { throw 'Confirmed overwrite did not report the requested destination' }
     $report.confirm_replaces_exactly = $true
+
+    Click-Named $main 'Assembly to RTL'
+    Click-Named $main 'Translate'
+    $rtlLiteral = (@('# LDA 300 | program address 100',
+        'AC {ARROW} M[300]',
+        '',
+        '# ADD 301 | program address 101',
+        'AC {ARROW} AC + M[301]',
+        '',
+        '# STA 302 | program address 102',
+        'M[302] {ARROW} AC',
+        '',
+        '# HLT | program address 103',
+        'S {ARROW} 0',
+        '',
+        '# Incomplete program listing: 3 data words and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.',
+        '') -join "`n").Replace('{ARROW}',[string][char]0x2190)
+    Test-AdditionalExport 'rtl' 'Export RTL file' 'Save Mano RTL source' $rtlLiteral
+
+    Click-Named $main 'Circuit lab'
+    $circuitLiteral = (@('{',
+        '  "format": "mano-project",',
+        '  "version": 1,',
+        '  "kind": "circuit",',
+        '  "payload": {',
+        '    "nodes": [',
+        '      {',
+        '        "id": "A",',
+        '        "type": "INPUT",',
+        '        "x": 70,',
+        '        "y": 110,',
+        '        "value": 0',
+        '      },',
+        '      {',
+        '        "id": "B",',
+        '        "type": "INPUT",',
+        '        "x": 70,',
+        '        "y": 250,',
+        '        "value": 0',
+        '      },',
+        '      {',
+        '        "id": "X",',
+        '        "type": "XOR",',
+        '        "x": 300,',
+        '        "y": 100',
+        '      },',
+        '      {',
+        '        "id": "G",',
+        '        "type": "AND",',
+        '        "x": 300,',
+        '        "y": 260',
+        '      },',
+        '      {',
+        '        "id": "SUM",',
+        '        "type": "PROBE",',
+        '        "x": 550,',
+        '        "y": 100',
+        '      },',
+        '      {',
+        '        "id": "CARRY",',
+        '        "type": "PROBE",',
+        '        "x": 550,',
+        '        "y": 260',
+        '      }',
+        '    ],',
+        '    "wires": [',
+        '      {',
+        '        "from": "A",',
+        '        "to": "X",',
+        '        "pin": 0',
+        '      },',
+        '      {',
+        '        "from": "B",',
+        '        "to": "X",',
+        '        "pin": 1',
+        '      },',
+        '      {',
+        '        "from": "A",',
+        '        "to": "G",',
+        '        "pin": 0',
+        '      },',
+        '      {',
+        '        "from": "B",',
+        '        "to": "G",',
+        '        "pin": 1',
+        '      },',
+        '      {',
+        '        "from": "X",',
+        '        "to": "SUM",',
+        '        "pin": 0',
+        '      },',
+        '      {',
+        '        "from": "G",',
+        '        "to": "CARRY",',
+        '        "pin": 0',
+        '      }',
+        '    ]',
+        '  }',
+        '}',
+        '') -join "`n")
+    Test-AdditionalExport 'mano' 'Export circuit project' 'Save Mano circuit project' $circuitLiteral
 } catch {
     $report['failure'] = $_.Exception.Message
     throw
 } finally {
     if ($app -and !$app.HasExited) { Stop-Process -Id $app.Id -Force }
     $env:WEBVIEW2_USER_DATA_FOLDER = $previousProfile
-    $report | ConvertTo-Json | Write-Host
+    $report | ConvertTo-Json -Depth 6 | Write-Host
     New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
-    $report | ConvertTo-Json | Set-Content -Encoding utf8 -LiteralPath (Join-Path $EvidenceDirectory 'native-save-uia.json')
+    $report | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $EvidenceDirectory 'native-save-uia.json')
 }
