@@ -79,6 +79,63 @@ test("File imports preserve completed translations unless new source is accepted
  }finally{await browser?.close();server.kill();}
 });
 
+test("Assembly BOM diagnostics retain their source line and explain the fix in both languages",async()=>{
+ const url="http://127.0.0.1:4143";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4143","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const message="Only one BOM at the beginning of the assembly file is supported";
+  const malformed="ORG 100\n\uFEFFCLA\nHLT";
+  // A native IPC fixture exercises localization, not Rust correctness.
+  // The actual assembler boundary is independently covered in #345.
+  await page.addInitScript(({message,malformed})=>{
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if((command==="translate_assembly"||command==="trace_cpu")&&args.source===malformed){
+     throw {line:2,column:1,code:"ASM_BOM",message};
+    }
+    throw Error("Unexpected native request: "+command);
+   }}};
+  },{message,malformed});
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("direction-reverse").click();
+  const reverse=page.getByTestId("reverse-source");
+  await reverse.fill(malformed);
+  await page.getByTestId("reverse-convert").click();
+  const reverseError=page.getByTestId("reverse-error");
+  await reverseError.waitFor();
+  assert.match(await reverseError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+  assert.equal(await page.getByTestId("reverse-export").isDisabled(),true);
+  await reverseError.press("Enter");
+  assert.equal(await reverse.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await reverseError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
+  assert.doesNotMatch(await reverseError.textContent(),/خطای ناشناخته|Only one BOM/);
+  assert.equal(await reverse.inputValue(),malformed);
+  await page.getByTestId("nav-cpu").click();
+  const cpu=page.getByTestId("cpu-source");
+  await cpu.fill(malformed);
+  await page.getByTestId("cpu-run").click();
+  const cpuError=page.getByTestId("cpu-error");
+  await cpuError.waitFor();
+  assert.match(await cpuError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
+  await page.getByTestId("cpu-jump-error").press("Enter");
+  assert.equal(await cpu.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+  await page.getByRole("button",{name:"English"}).click();
+  await page.getByRole("button",{name:"Finish"}).click();
+  assert.match(await cpuError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.equal(await cpu.inputValue(),malformed);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("A circuit import cannot carry an in-progress gesture into the replacement",async()=>{
  const url="http://127.0.0.1:4142";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});
