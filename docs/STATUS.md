@@ -1,3 +1,9 @@
+## RTL and Assembly file byte-order markers, 5 December 2026
+
+- Both source file pickers retain markers during UTF-8 decoding, then reject a repeated initial marker before it can create a replacement prompt or be hidden from the Rust engine. A single outer marker still works for plain text and Qt JSON envelopes. Malformed files preserve the current source, output and export availability; code-level diagnostics remain in the Rust engine.
+
+---
+
 ## Qt project migration guidance, 5 December 2026
 
 - The Gen 2 circuit file picker distinguishes incompatible Qt projects from malformed files. It directs valid legacy RTL and Assembly files to their own workspaces and unsupported Qt circuit or simulation projects to the Qt edition. Rejection never changes the open circuit or rewrites the selected file. Compatible Qt circuits still open normally.

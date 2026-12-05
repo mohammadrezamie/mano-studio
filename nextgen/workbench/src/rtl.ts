@@ -19,6 +19,15 @@ export function diagnostic(e:unknown):Diagnostic{
  return {line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result."};
 }
 
+export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm"):Diagnostic{
+ const reason=error instanceof Error?error.message:"";
+ const base={line:1,column:1,origin:"file" as const};
+ if(reason==="SOURCE_FILE_BINARY")return {...base,code:reason,message:"File contains NUL characters. Save the source as UTF-8 text and try again."};
+ if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Only one UTF-8 byte-order marker (BOM) is permitted at the beginning of the file or source."};
+ if(/\.mano$/i.test(name))return {...base,code:"SOURCE_PROJECT_FORMAT",message:"Select a valid Qt Beta "+kind.toUpperCase()+" source project."};
+ return {...base,code:"RTL_FILE",message:"Unable to read a UTF-8 "+(kind==="rtl"?"RTL":"assembly")+" file"};
+}
+
 const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_WORD_MODE:"برای RTL دارای اعلان کلمه ماشین، حالت خودکار یا زمان‌دار را انتخاب کنید؛ اعلان نباید نادیده گرفته شود.",
  RTL_WORD_METADATA:"اعلام کلمه ماشین معتبر نیست؛ هر بلوک باید یک دستور کامل و چهار رقم هگزادسیمال داشته باشد.",
@@ -72,6 +81,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_AMBIGUOUS:"بیش از یک تفسیر ممکن است؛ زمان‌بندی یا دستور فشرده را مشخص کنید.",
  RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
  SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
+ SOURCE_FILE_BOM:"نشانگر آغاز متن UTF-8 (BOM) فقط یک بار در ابتدای فایل یا متن منبع مجاز است.",
  SOURCE_FILE_BINARY:"فایل نویسهٔ نال دارد؛ متن را با کدگذاری UTF-8 ذخیره کنید و دوباره امتحان کنید.",
  RTL_FILE:"خواندن فایل UTF-8 ممکن نیست؛ کدگذاری فایل را بررسی کنید.",
  RTL_INTERNAL:"موتور تبدیل نتیجه معتبر برنگرداند. دوباره تلاش کنید.",

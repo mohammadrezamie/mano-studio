@@ -5,13 +5,13 @@ const MonacoRtl=lazy(()=>import("./MonacoRtl"));
 class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native} from "./model";
-import {readSourceText} from "./project";
+import {readSourceFile} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
 import type {RtlExample} from "./exampleCatalog";
-import {translate,diagnostic,localizeDiagnostic} from "./rtl";
+import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
 import type {Mode,Translation,Diagnostic} from "./rtl";
 const compactSample="AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0";
 const samples:Record<Mode,string>={guided:"AC ← 1",auto:compactSample,untimed:"DR ← M[AR]\nAC ← DR",shorthand:compactSample,timed:"D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0"};
@@ -87,8 +87,8 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   const id=++revision.current;setError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
   if(f.size>1048576){setError({line:1,column:1,code:"RTL_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
-  try{const text=readSourceText(new TextDecoder("utf-8",{fatal:true}).decode(await f.arrayBuffer()),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
-  catch(cause){if(id===revision.current){const binary=cause instanceof Error&&cause.message==="SOURCE_FILE_BINARY";const project=/\.mano$/i.test(f.name);setError({line:1,column:1,code:binary?"SOURCE_FILE_BINARY":project?"SOURCE_PROJECT_FORMAT":"RTL_FILE",message:binary?"File contains NUL characters. Save the source as UTF-8 text and try again.":project?"Select a valid Qt Beta RTL source project.":"Unable to read a UTF-8 RTL file",origin:"file"});}}
+  try{const text=readSourceFile(await f.arrayBuffer(),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
+  catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"rtl"));}
   finally{if(id===revision.current)setReading(false);}
  }
  function focusError(){

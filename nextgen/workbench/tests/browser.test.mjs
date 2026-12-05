@@ -96,6 +96,30 @@ test("File imports preserve completed translations unless new source is accepted
     assert.equal(await exportButton.isEnabled(),true);
    }
 
+   // A file decoder must not hide a second BOM from the engine.
+   const qtBody=payload=>JSON.stringify({format:"mano-studio",version:1,kind:s.kind,payload});
+   for(const invalid of [
+    {name:"duplicate-bom."+s.kind,mimeType:"text/plain",buffer:Buffer.from("\uFEFF\uFEFF"+s.next)},
+    {name:"duplicate-source-bom.mano",mimeType:"application/json",buffer:Buffer.from(qtBody("\uFEFF\uFEFF"+s.next))},
+   ]){
+    await picker.setInputFiles(invalid);
+    await page.waitForFunction(([errorId,promptId])=>document.querySelector('[data-testid="'+errorId+'"]')||document.querySelector('[data-testid="'+promptId+'"]'),[s.error,s.confirm]);
+    assert.equal(await page.getByTestId(s.confirm).count(),0,"duplicate BOMs must not offer to replace the draft");
+    assert.match(await page.getByTestId(s.error).innerText(),/SOURCE_FILE_BOM.*UTF-8/);
+    assert.equal(await source.inputValue(),s.init);
+    assert.equal(await target.inputValue(),s.output);
+    assert.equal(await exportButton.isEnabled(),true);
+   }
+   for(const valid of [
+    {name:"single-bom."+s.kind,mimeType:"text/plain",buffer:Buffer.from("\uFEFF"+s.init)},
+    {name:"single-envelope-bom.mano",mimeType:"application/json",buffer:Buffer.from("\uFEFF"+qtBody(s.init))},
+   ]){
+    await picker.setInputFiles(valid);
+    await page.waitForFunction(([errorId,promptId,exportId])=>!document.querySelector('[data-testid="'+errorId+'"]')&&!document.querySelector('[data-testid="'+promptId+'"]')&&document.querySelector('[data-testid="'+exportId+'"]')?.disabled===false,[s.error,s.confirm,s.export]);
+    assert.equal(await source.inputValue(),s.init);
+    assert.equal(await target.inputValue(),s.output);
+   }
+
    await pick(s.kind,s.next);
    await page.getByTestId(s.cancel).waitFor();
    assert.equal(await exportButton.isDisabled(),true);
