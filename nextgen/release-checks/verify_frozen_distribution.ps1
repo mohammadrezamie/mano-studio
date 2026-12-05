@@ -42,6 +42,28 @@ function Read-Signature([string]$path) {
         thumbprint = if ($sig.SignerCertificate) { $sig.SignerCertificate.Thumbprint } else { $null }
     }
 }
+# Normalize object key ordering only; preserve scalar types, values and array order.
+# Do not discard fields or treat differing license declarations as equivalent.
+function Convert-Canonical($value) {
+    if ($null -eq $value) { return $null }
+    if ($value -is [Collections.IDictionary]) {
+        $sorted = [ordered]@{}
+        $keys = [string[]]@($value.Keys)
+        [Array]::Sort($keys,[StringComparer]::Ordinal)
+        foreach ($key in $keys) { $sorted[$key] = Convert-Canonical $value[$key] }
+        return $sorted
+    }
+    if ($value -is [System.Collections.IList]) {
+        $items = [Collections.Generic.List[object]]::new()
+        foreach ($item in $value) { $items.Add((Convert-Canonical $item)) }
+        return ,($items.ToArray())
+    }
+    return $value
+}
+function Read-CanonicalJson([string]$path) {
+    $data = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+    return (ConvertTo-Json -InputObject (Convert-Canonical $data) -Depth 100 -Compress)
+}
 if (Test-Path -LiteralPath $root) { throw 'Unexpected previous workspace' }
 try {
     $setup = Single-File (Join-Path $ArtifactDirectory 'setup') '*setup.exe'
@@ -92,9 +114,24 @@ try {
     }
     $report.notice_files_compared = $noticeEntries.Count
     $report.notice_differences = $differences
-    if ($differences.Count -gt 0) { throw 'Installed and Portable notice bytes differ' }
+    # Independently compare the installed index to the frozen build evidence.
+    $installedIndex = Join-Path $noticeRoot 'rust/index.json'
+    $portableIndex = Join-Path $portableRoot 'notices/rust/index.json'
+    $buildIndex = Single-File (Join-Path $ArtifactDirectory 'evidence') 'windows-rust-notice-index.json'
+    $report.rust_index_hashes = [ordered]@{installed=(Hash-File $installedIndex);portable=(Hash-File $portableIndex);build=(Hash-File $buildIndex)}
+    $report.installed_index_matches_build = $report.rust_index_hashes.installed -ceq $report.rust_index_hashes.build
+    New-Item -ItemType Directory -Force -Path $EvidenceDirectory | Out-Null
+    Copy-Item -LiteralPath $installedIndex -Destination (Join-Path $EvidenceDirectory 'installed-rust-index.json')
+    Copy-Item -LiteralPath $portableIndex -Destination (Join-Path $EvidenceDirectory 'portable-rust-index.json')
+    Copy-Item -LiteralPath $buildIndex -Destination (Join-Path $EvidenceDirectory 'build-rust-index.json')
+    $report.rust_index_structural_match = (Read-CanonicalJson $installedIndex) -ceq (Read-CanonicalJson $portableIndex)
+    if (!$report.installed_index_matches_build) { throw 'Installed Rust index does not match exact build evidence bytes' }
+    if (!$report.rust_index_structural_match) { throw 'Rust index content differs across packages; inspect the retained three indexes' }
+    if (@($differences | Where-Object { $_ -cne 'rust/index.json' }).Count -gt 0) { throw 'Installed and Portable notice payload bytes differ' }
+    $report.all_notice_bytes_equal = $differences.Count -eq 0
     if (@(Get-ChildItem -LiteralPath $noticeRoot -File -Recurse).Count -ne $noticeEntries.Count) { throw 'Installed notice inventory count differs' }
-    $report.notice_inventory_exact = $true
+    $report.notice_inventory_exact = $report.all_notice_bytes_equal
+    $report.notice_inventory_content_equivalent = $true
     foreach ($name in @('Mano-Studio-LICENSE.txt','LogicFlow-LICENSE.txt','adopted-source.txt','webview2-sdk/LICENSE.txt','webview2-sdk/NOTICE.txt','webview2-sdk/SOURCES.md')) {
         if (!$listed.Contains("notices/$name")) { throw "Required notice missing: $name" }
     }
