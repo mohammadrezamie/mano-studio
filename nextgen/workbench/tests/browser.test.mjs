@@ -79,6 +79,50 @@ test("File imports preserve completed translations unless new source is accepted
  }finally{await browser?.close();server.kill();}
 });
 
+test("A circuit import cannot carry an in-progress gesture into the replacement",async()=>{
+ const url="http://127.0.0.1:4142";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   const read=File.prototype.arrayBuffer;
+   File.prototype.arrayBuffer=function(){
+    if(this.name!=="gesture-fixture.mano")return read.call(this);
+    return read.call(this).then(bytes=>new Promise(resolve=>{window.finishGestureRead=()=>resolve(bytes);}));
+   };
+  });
+  await page.goto(url);
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("complementary",{name:"Activities"}).getByRole("button",{name:"Circuit lab",exact:true}).click();
+  const input=page.locator('[data-node="A"]');
+  const fixture={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"AFTER",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"AFTER",pin:0}]};
+  for(const move of [false,true]){
+   await page.getByTestId("project-file").setInputFiles({name:"gesture-fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))});
+   await page.waitForFunction(()=>typeof window.finishGestureRead==="function");
+   const center=await input.evaluate(el=>{
+    const p=new DOMPoint(50,30).matrixTransform(el.getScreenCTM());
+    return {x:p.x,y:p.y};
+   });
+   await page.mouse.move(center.x,center.y);
+   await page.mouse.down();
+   await page.evaluate(()=>{window.finishGestureRead();delete window.finishGestureRead;});
+   await page.waitForFunction(()=>document.querySelector('[data-probe="AFTER"]')?.textContent==="1");
+   if(move)await page.mouse.move(center.x+35,center.y,{steps:3});
+   await page.mouse.up();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await input.getAttribute("transform"),"translate(40 70)","stale pointer movement must not reposition the new part");
+   assert.equal(await page.locator('[data-probe="AFTER"]').textContent(),"1","stale pointer release must not toggle the new input");
+   await page.getByRole("button",{name:"Undo",exact:true}).click();
+   assert.equal(await page.locator('[data-probe="AFTER"]').count(),0,"Undo should restore the prior circuit in one step");
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("React workbench: real interaction, separate lesson, persisted language and appearance",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
  let browser;

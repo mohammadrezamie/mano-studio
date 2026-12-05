@@ -57,7 +57,7 @@ function Workbench(){
  const [filter,setFilter]=useState(""),[settings,setSettings]=useState(false),[about,setAbout]=useState(false),[tour,setTour]=useState<number|null>(()=>localStorage.getItem("mano.tour")==="done"?null:0);
  const editRevision=useRef(0),wireRevision=useRef(0);
  const seq=useRef(0),canvas=useRef<SVGSVGElement>(null);
- const drag=useRef<{id:string;startX:number;startY:number;ox:number;oy:number;x:number;y:number;old:Circuit;dragged:boolean;moved:boolean}|null>(null);
+ const drag=useRef<{id:string;startX:number;startY:number;ox:number;oy:number;x:number;y:number;old:Circuit;revision:number;dragged:boolean;moved:boolean}|null>(null);
  const t=words[lang]; const exampleTitle=example==="half"?t.half:example==="full"?t.full:example==="blank"?t.blank:example==="custom"?(lang==="fa"?"مدار واردشده":"Imported circuit"):experiments.find(e=>e.id===example)![lang]; const component=doc.nodes.find(n=>n.id===selected);
  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";localStorage.setItem("mano.lang",lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.reduce=String(reduce);localStorage.setItem("mano.theme",theme);localStorage.setItem("mano.reduce",String(reduce));},[theme,reduce]);
@@ -103,9 +103,11 @@ function Workbench(){
   if(x!==n.x||y!==n.y)commit({...doc,nodes:doc.nodes.map(part=>part.id===n.id?{...part,x,y}:part)});
  }
  function point(clientX:number,clientY:number){const el=canvas.current!;const p=el.createSVGPoint();p.x=clientX;p.y=clientY;return p.matrixTransform(el.getScreenCTM()!.inverse());}
- function start(e:ReactPointerEvent<SVGGElement>,n:Part){if(e.button!==0)return;e.stopPropagation();const p=point(e.clientX,e.clientY);setSelected(n.id);drag.current={id:n.id,startX:p.x,startY:p.y,ox:n.x,oy:n.y,x:n.x,y:n.y,old:doc,dragged:false,moved:false};canvas.current!.setPointerCapture(e.pointerId);}
+ function start(e:ReactPointerEvent<SVGGElement>,n:Part){if(e.button!==0)return;e.stopPropagation();const p=point(e.clientX,e.clientY);setSelected(n.id);drag.current={id:n.id,startX:p.x,startY:p.y,ox:n.x,oy:n.y,x:n.x,y:n.y,old:doc,revision:editRevision.current,dragged:false,moved:false};canvas.current!.setPointerCapture(e.pointerId);}
  function move(e:ReactPointerEvent<SVGSVGElement>){
   const d=drag.current;if(!d)return;
+  // A gesture can edit only the circuit revision it started in or produced.
+  if(d.revision!==editRevision.current){drag.current=null;return;}
   const p=point(e.clientX,e.clientY),dx=p.x-d.startX,dy=p.y-d.startY;
   if(!d.dragged&&Math.hypot(dx,dy)<4)return;
   d.dragged=true;
@@ -113,10 +115,10 @@ function Workbench(){
   if(x===d.x&&y===d.y)return;
   d.x=x;d.y=y;
   if(!d.moved){projectRequest.current++;setProjectState(null);remember(d.old);d.moved=true;setReplacement(null);}
-  editRevision.current++;wireRevision.current++;
+  d.revision=++editRevision.current;wireRevision.current++;
   setDoc(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===d.id?{...n,x,y}:n)}));
  }
- function end(){const d=drag.current;drag.current=null;if(d&&!d.dragged){const n=doc.nodes.find(n=>n.id===d.id);if(n?.type==="INPUT")toggle(n.id);}}
+ function end(){const d=drag.current;drag.current=null;if(d&&d.revision===editRevision.current&&!d.dragged){const n=doc.nodes.find(n=>n.id===d.id);if(n?.type==="INPUT")toggle(n.id);}}
  function drop(e:ReactDragEvent<SVGSVGElement>){e.preventDefault();const kind=e.dataTransfer.getData("application/x-mano-part");if(Object.hasOwn(pins,kind)){const p=point(e.clientX,e.clientY);add(kind as Kind,p.x-NW/2,p.y-NH/2);}}
  async function importProject(file:File|undefined){
   if(!file)return;
