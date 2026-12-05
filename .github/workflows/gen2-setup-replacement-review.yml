@@ -1,0 +1,47 @@
+name: Gen 2 exact same-version replacement review
+on:
+  pull_request:
+    branches: [develop/nextgen-v2]
+    paths:
+      - nextgen/release-checks/verify_frozen_setup_replacement.ps1
+      - .github/workflows/gen2-setup-replacement-review.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  replacement:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/exact-gen2-setup-replacement'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact Setup and packaging evidence pairs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pins = @(
+            @{id=15924273086; sha='9e9a23c9f0338335efeb3bfff39e4435deac3e0128ed81f769d64f69c1e1e2c0'; directory='older-setup'},
+            @{id=15924273067; sha='c8abfcfcde87ef78418839b2157fd105f367da477802c512a9fa521a44e88f80'; directory='older-evidence'},
+            @{id=15925795093; sha='ae045627e0e662d39897e9e99d693196a146749eaa0f0edd4a7c213c493186c4'; directory='newer-setup'},
+            @{id=15924839279; sha='266d752ac4b9cf4b1f4fcf3b31d5e0a7b347be4f693a46198eb8fe5aa411c723'; directory='newer-evidence'}
+          )
+          foreach ($pin in $pins) {
+            $archive = Join-Path $env:RUNNER_TEMP ("mano-pinned-" + $pin.id + ".zip")
+            curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 240 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/$($pin.id)/zip"
+            if ($LASTEXITCODE -ne 0) { throw 'Pinned GitHub artifact download failed' }
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.sha) { throw 'Wrong outer artifact bytes' }
+            Expand-Archive -LiteralPath $archive -DestinationPath ("pin/" + $pin.directory)
+          }
+      - name: Install, replace, return and verify actual settings and external documents
+        shell: powershell
+        run: ./nextgen/release-checks/verify_frozen_setup_replacement.ps1 -ArtifactDirectory pin -EvidenceDirectory "$env:RUNNER_TEMP/mano-replacement-report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-same-version-replacement-report
+          path: ${{ runner.temp }}/mano-replacement-report/
+          if-no-files-found: ignore
+          retention-days: 7
