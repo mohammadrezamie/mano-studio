@@ -1,0 +1,107 @@
+{
+  "release": "v1.0.0",
+  "source": "cf1e21e068610d1d8c5369d2be50d31cd57c9ed6",
+  "run": 47566159786,
+  "artifact": 15952670147,
+  "artifact_name": "gen2-react-workbench-evidence",
+  "artifact_sha256": "239d3e376c7fac616144d4ee52e66629ca88778e0ebe5baf713cf192db741d20",
+  "capture_kind": "Actual React workbench Chromium browser-test screenshots; browser-mode desktop IPC substitutes, not native installed-window captures",
+  "files": [
+    {
+      "name": "home-dark.png",
+      "member": "visual-evidence/home-dark.png",
+      "title": "Home — dark theme",
+      "sha256": "12d07497abd53c7fe437c8433836323b80c36dc4a5b5c71dce3d8d3ad4a25167",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "home-light.png",
+      "member": "visual-evidence/home-light.png",
+      "title": "Home — light theme",
+      "sha256": "94ac2488ef59f09faf9e53d382f1ee0eaf72779cd420102d19f1ec0fecbd7dd5",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "refined-rtl-fa.png",
+      "member": "visual-evidence/refined-rtl-fa.png",
+      "title": "RTL to Assembly — Persian",
+      "sha256": "f95832dc4f3ad2b0a3ef65d1086c683f8e9c707b0bae9e637bf50431ff912771",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "refined-rtl-dark.png",
+      "member": "visual-evidence/refined-rtl-dark.png",
+      "title": "RTL to Assembly — English",
+      "sha256": "680d789e6655b314ca79e9868947a6bb974c062937d1f93452666ffe64fbb0ba",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "workbench-reverse-fa.png",
+      "member": "visual-evidence/workbench-reverse-fa.png",
+      "title": "Assembly to RTL — Persian",
+      "sha256": "fbbf4b439ce7181bbf79005c2cc1fbef843e130b9366ab2710ae5f498e0e4e77",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "refined-lab-dark.png",
+      "member": "visual-evidence/refined-lab-dark.png",
+      "title": "Digital circuit lab — dark theme",
+      "sha256": "3b1f68ef04059510ceb59396cb943ca9ea411440329901babfa675f56e07082c",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "refined-cpu-fa.png",
+      "member": "visual-evidence/refined-cpu-fa.png",
+      "title": "Basic Computer — Persian",
+      "sha256": "30190b5cff18e85ef228cf6aa2ce14cc75e7676dc417f004a9a79984900b3b94",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "refined-learn-fa.png",
+      "member": "visual-evidence/refined-learn-fa.png",
+      "title": "Learning academy — Persian",
+      "sha256": "a4ae5684d08b52e59fe436e4701a7b90f70ff400d9b0539820125d4c73a00bdc",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "refined-sequential-fa.png",
+      "member": "visual-evidence/refined-sequential-fa.png",
+      "title": "Sequential laboratory — Persian",
+      "sha256": "565998af212a07a2ebc6bdb6a66a33b7d7139d38b08b5d062f1507f155da7da",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "workbench-truth-table.png",
+      "member": "visual-evidence/workbench-truth-table.png",
+      "title": "Circuit truth table — light theme",
+      "sha256": "9b64ca605ced93083b81f94cd415313e9abd3f6d71bdc52ad7e510f0b68a3299",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "half-adder-lesson.png",
+      "member": "visual-evidence/half-adder-lesson.png",
+      "title": "Half-adder lesson and assessment",
+      "sha256": "a46b2b999ac2a21bae1146bc90e6458a42f1784e12f23f6c884d5e4c73d69f28",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "representation-live.png",
+      "member": "visual-evidence/representation-live.png",
+      "title": "Number representation lesson",
+      "sha256": "6ffd7f5bc3af9cb65f8e5ec4d36d5123132c077e144ed2b23f84bb06eaa397d2",
+      "width": 1366,
+      "height": 900
+    }
+  ]
+}
