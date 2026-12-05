@@ -1,4 +1,4 @@
-name: Gen 2 Windows v1.0.0 release candidate
+name: Gen 2 Windows v1.0.0 pair review
 on:
   pull_request:
     branches: ['release/gen2-stable-v1']
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   package:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/gen2-v1.0.0-candidate'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/dot-gen2-v1-exact-pair-20261205'
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -105,7 +105,8 @@ jobs:
           cargo test --locked --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Desktop native export tests failed' }
       - name: Build Windows NSIS stable candidate
-        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
+        # NSIS otherwise embeds a patched executable while Tauri restores the raw file.
+        run: npx --yes @tauri-apps/cli@2.12.6 build --no-binary-patching --bundles nsis -- --locked
       - name: Verify resolved lock unchanged and compute package hash
         shell: pwsh
         run: |
@@ -134,6 +135,7 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'Mano Stable Exact Pair'
           $portable = Join-Path $root 'portable'
           $installed = Join-Path $root 'installed'
+          if (Test-Path -LiteralPath $root) { throw 'Unexpected existing review workspace' }
           Expand-Archive -LiteralPath $zip -DestinationPath $portable
           $exe = Join-Path $portable 'mano-studio-gen2.exe'
           $proc = Start-Process -FilePath $exe -WorkingDirectory $portable -ArgumentList '--smoke-test' -PassThru
@@ -143,7 +145,19 @@ jobs:
           if ($install.ExitCode -ne 0) { throw 'Pair Setup failed' }
           try {
             $installedExe = Join-Path $installed 'mano-studio-gen2.exe'
-            if ((Get-FileHash $exe).Hash -cne (Get-FileHash $installedExe).Hash) { throw 'Setup and Portable executable mismatch' }
+            $raw = 'src-tauri/target/release/mano-studio-gen2.exe'
+            $pair = [ordered]@{}
+            foreach ($item in @(@{ kind='raw'; path=$raw }, @{ kind='portable'; path=$exe }, @{ kind='installed'; path=$installedExe })) {
+              $pair[$item.kind] = [ordered]@{
+                sha256=(Get-FileHash -LiteralPath $item.path -Algorithm SHA256).Hash.ToLowerInvariant()
+                bytes=(Get-Item -LiteralPath $item.path).Length
+              }
+            }
+            $pair | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 'evidence/executable-pair.json'
+            $pair | ConvertTo-Json -Depth 4
+            if ($pair.raw.sha256 -cne $pair.portable.sha256 -or $pair.raw.sha256 -cne $pair.installed.sha256) {
+              throw 'Raw, Setup and Portable executable mismatch'
+            }
             $index = @(Get-ChildItem $installed -Recurse -File -Filter 'THIRD_PARTY_RUST_NOTICES.txt')
             if ($index.Count -ne 1) { throw 'Installed notices missing' }
             $notices = $index[0].Directory.Parent.FullName
@@ -176,13 +190,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gen2-desktop-packaging-evidence
+          name: gen2-v1-exact-pair-review-evidence
           path: nextgen/desktop/evidence/
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
-          name: mano-studio-v1.0.0-windows-x64-release-candidate
+          name: mano-studio-v1.0.0-windows-x64-pair-review
           path: nextgen/desktop/release-output/
           if-no-files-found: error
           retention-days: 14
