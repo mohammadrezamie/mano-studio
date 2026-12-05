@@ -1,0 +1,56 @@
+name: Import exact Gen 2 v1 gallery
+on:
+  push:
+    branches: ['docs/gen2-v1-gallery']
+    paths: ['.github/workflows/import-gen2-v1-gallery.yml', 'docs/assets/gen2-v1/provenance.json']
+permissions: {}
+jobs:
+  import:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/docs/gen2-v1-gallery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: docs/gen2-v1-gallery
+      - name: Verify and import original PNG captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import hashlib, io, json, struct, subprocess, zipfile
+          from pathlib import Path
+          root = Path("docs/assets/gen2-v1")
+          p = json.loads((root / "provenance.json").read_text())
+          def need(ok, reason):
+              if not ok:
+                  raise ValueError(reason)
+          def gh(path):
+              return subprocess.check_output(["gh", "api", "repos/mohammadrezamie/mano-studio/" + path])
+          def digest(raw):
+              return hashlib.sha256(raw).hexdigest()
+          r = json.loads(gh("actions/runs/" + str(p["run"])))
+          need(r["head_sha"] == p["source"] and r["conclusion"] == "success", "Capture run mismatch")
+          a = json.loads(gh("actions/artifacts/" + str(p["artifact"])))
+          need(a["name"] == p["artifact_name"] and a["expired"] is False and a["workflow_run"]["id"] == p["run"] and a["digest"] == "sha256:" + p["artifact_sha256"], "Artifact metadata mismatch")
+          raw = gh("actions/artifacts/" + str(p["artifact"]) + "/zip")
+          need(len(raw) < 16 * 1024 * 1024 and digest(raw) == p["artifact_sha256"], "Artifact SHA-256 mismatch")
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              need(len(z.namelist()) == len(set(z.namelist())) and z.testzip() is None, "Invalid archive")
+              for f in p["files"]:
+                  need(f["name"].endswith(".png") and Path(f["name"]).name == f["name"], "Unsafe image name")
+                  data = z.read(f["member"])
+                  need(len(data) < 2 * 1024 * 1024 and data.startswith(b"\x89PNG\r\n\x1a\n") and digest(data) == f["sha256"], "PNG hash mismatch")
+                  need(struct.unpack(">II", data[16:24]) == (f["width"], f["height"]), "PNG dimensions mismatch")
+                  (root / f["name"]).write_bytes(data)
+          print("Verified", len(p["files"]), "original captures")
+          PY
+      - name: Commit only verified gallery images
+        run: |
+          git add -- docs/assets/gen2-v1/*.png
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "docs: import 12 verified v1.0.0 workbench captures"
+          git push origin HEAD:docs/gen2-v1-gallery
