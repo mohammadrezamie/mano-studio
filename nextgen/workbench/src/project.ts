@@ -115,7 +115,13 @@ export function readProject(text:string):Circuit{
  if(record(parsed)&&(parsed.format==="mano-studio"||parsed.format==="mano-logic")){
   if(parsed.format==="mano-logic")return importQtCircuit(parsed);
   if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
-  if(parsed.version!==1||parsed.kind!=="circuit")legacyUnsupported();
+  if(parsed.version!==1)legacyUnsupported();
+  if(parsed.kind==="rtl"||parsed.kind==="asm"){
+   // Only a valid legacy source envelope should point to another workspace.
+   readSourceText(text,"source.mano",parsed.kind);
+   throw Error(parsed.kind==="rtl"?"PROJECT_LEGACY_RTL":"PROJECT_LEGACY_ASM");
+  }
+  if(parsed.kind!=="circuit")legacyUnsupported();
   return importQtCircuit(parsed.payload);
  }
  // .mano is the native extension. Accept the transitional datmano envelope too.

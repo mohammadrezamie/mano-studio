@@ -1529,3 +1529,44 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Circuit import explains Qt migration limits without changing the open circuit",async()=>{
+ const url="http://127.0.0.1:4201";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4201","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const decoder=await readFile(new URL("./fixtures/qt-beta-enabled-low-decoder.mano",import.meta.url));
+  const fullAdder=await readFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url));
+  for(const [lang,lab,messages] of [
+   ["en","Circuit lab",["Project loaded",/open it in the Qt edition/i,/RTL workspace/,/Assembly workspace/,/Invalid circuit project/]],
+   ["fa","آزمایشگاه مدار",["پروژه بارگذاری شد",/نسخهٔ Qt باز کنید/,/محیط RTL/,/محیط اسمبلی/,/پروژه مدار نامعتبر است/]],
+  ]){
+   const page=await browser.newPage();
+   await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+   await page.goto(url);
+   await page.locator(".rail").getByRole("button",{name:lab,exact:true}).click();
+   const picker=page.getByTestId("project-file"),status=page.getByTestId("project-status");
+   const pick=(buffer)=>picker.setInputFiles({name:"qt-project.mano",mimeType:"application/json",buffer});
+   await pick(fullAdder);
+   await page.waitForFunction(label=>document.querySelector('[data-testid="project-status"]')?.textContent===label,messages[0]);
+   const topology=()=>page.locator('[data-node],.wire').evaluateAll(elements=>elements.map(e=>e.outerHTML));
+   const previous=await topology();
+   const qtText=(kind,payload)=>Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind,payload}));
+   for(const [data,expected] of [
+    [decoder,messages[1]], [qtText("cpu-run",{steps:[]}),messages[1]],
+    [qtText("rtl","AC ← 0"),messages[2]], [qtText("asm","CLA"),messages[3]],
+    [qtText("rtl",{}),messages[4]], [Buffer.from("{broken"),messages[4]],
+   ]){
+    await pick(data);
+    await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+    assert.match(await status.textContent(),expected);
+    assert.deepEqual(await topology(),previous,"failed migration leaves the imported topology untouched");
+   }
+   await pick(fullAdder);
+   await page.waitForFunction(label=>document.querySelector('[data-testid="project-status"]')?.textContent===label,messages[0]);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
