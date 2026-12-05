@@ -600,7 +600,32 @@ try {
     $report['stage'] = 'reverse-navigation'
     Switch-ReverseDirection $main
     $report['stage'] = 'reverse-translation'
-    Click-Named $main 'Translate'
+    # The direction click is asynchronous. Wait for the reverse editor itself,
+    # then use its documented Ctrl+Enter shortcut instead of a generic Translate
+    # button that could still belong to the outgoing forward panel.
+    $name = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) 'Assembly source'
+    $edit = Wait-Probe {
+        foreach ($candidate in $main.FindAll($descendants, $name)) {
+            $info = $candidate.Current
+            if ($info.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and $info.IsEnabled -and $info.IsKeyboardFocusable) {
+                return $candidate
+            }
+        }
+    } 'reverse assembly source editor'
+    $value = $null
+    if (!$edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { throw 'Reverse editor has no value readback' }
+    $expectedSource = "ORG 100`nLDA A`nADD B`nSTA SUM`nHLT`nORG 300`nA, DEC 5`nB, DEC 2`nSUM, DEC 0`nEND"
+    if ($value.Current.Value.Replace("`r`n","`n") -cne $expectedSource) { throw 'Unexpected reverse sample source' }
+    $handle = [IntPtr]$main.Current.NativeWindowHandle
+    [void][ManoDialogControls]::SetForegroundWindow($handle)
+    $edit.SetFocus()
+    Wait-Probe {
+        [ManoDialogControls]::GetForegroundWindow() -eq $handle -and
+        [System.Windows.Automation.Automation]::Compare($edit,[System.Windows.Automation.AutomationElement]::FocusedElement)
+    } 'verified reverse editor keyboard focus' 5 | Out-Null
+    [System.Windows.Forms.SendKeys]::SendWait('^{ENTER}')
+    $report['reverse_shortcut_sent'] = $true
+    Wait-Probe { Find-Button $main 'Export RTL file' } 'enabled reverse export after editor shortcut' | Out-Null
     $rtlLiteral = (@('# LDA 300 | program address 100',
         'AC {ARROW} M[300]',
         '',
