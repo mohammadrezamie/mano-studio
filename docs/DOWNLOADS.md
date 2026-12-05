@@ -1,6 +1,6 @@
 # Verified downloads
 
-Updated 3 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
+Updated 5 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
 
 **No GitHub account or desktop installer needed for RTL-to-Assembly review:** Use Python 3 and the public examples in the [Quick review](INSTRUCTOR_REVIEW.md). This exercises the standalone converter, not the Windows desktop app.
 
@@ -40,18 +40,14 @@ These Windows x64 packages are unsigned engineering previews, not Stable or Beta
 
 | Preview | Exact source | Windows Setup ZIP | Artifact expiry (UTC) | Verification |
 |---|---|---|---|---|
-| Gen 2 0.2.0 with Qt Beta import, RTL example search and Chapter 3 keyboard fixes | [52e9ae47](https://github.com/mohammadrezamie/mano-studio/commit/52e9ae47e47bfc719572d8b94acd84c66921583a) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/52e9ae47e47bfc719572d8b94acd84c66921583a.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/47118748986/artifacts/15730096714) | 6 December 2026, 13:59:49 | [Windows install, WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/47118748986) · [Workbench browser checks](https://github.com/mohammadrezamie/mano-studio/actions/runs/47118748740) |
-| Gen 2 0.2.0 after the editor, Academy and CPU updates | [5cf58138](https://github.com/mohammadrezamie/mano-studio/commit/5cf58138985c67cdff951bf87e1a29ee1b5208e0) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/5cf58138985c67cdff951bf87e1a29ee1b5208e0.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/47089149915/artifacts/15712265301) | 6 December 2026, 11:00:45 | [Windows NSIS, installed WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/47089149915) · [Workbench browser checks](https://github.com/mohammadrezamie/mano-studio/actions/runs/47089150322) |
-| Earlier integrated Gen 2 0.2.0 | [6c1b7b2](https://github.com/mohammadrezamie/mano-studio/commit/6c1b7b292ed9c609a231dc943cc4ec7892e62db0) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/6c1b7b292ed9c609a231dc943cc4ec7892e62db0.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535532/artifacts/15647258661) | 5 December 2026, 20:18:57 | [Windows NSIS, installed WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535532) · [Rust core, Windows and Ubuntu](https://github.com/mohammadrezamie/mano-studio/actions/runs/46959535581) |
-| Earlier Gen 2 0.2.0 (retained for review) | [d99c70f](https://github.com/mohammadrezamie/mano-studio/commit/d99c70f01cfa535657d6e209caeac7082aaa363d) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/d99c70f01cfa535657d6e209caeac7082aaa363d.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897/artifacts/15489867311) | 1 March 2027, 12:42:43 | [Hosted Windows package and smoke](https://github.com/mohammadrezamie/mano-studio/actions/runs/46648856897); the functionality differs from the integrated preview |
+| Gen 2 0.2.0 with updated editor dependency | [`b5047c14`](https://github.com/mohammadrezamie/mano-studio/commit/b5047c14ef2dc32d86c459a6b151c39b424e1906) · [Source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/b5047c14ef2dc32d86c459a6b151c39b424e1906.zip) | [Setup ZIP](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353942/artifacts/15924241737) | 8 December 2026, 08:35:58 | [Hosted Windows install, WebView smoke and uninstall](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353942) · [Workbench browser checks](https://github.com/mohammadrezamie/mano-studio/actions/runs/47498353949) |
 
 | Outer artifact ZIP | SHA-256 |
 |---|---|
-| Gen 2 Setup with Qt Beta import, RTL example search and Chapter 3 keyboard fixes | `b706a266db83187251136bca4714cdb3a7b7b9451f0441230d3a887e78881f4d` |
-| Gen 2 Setup after the editor, Academy and CPU updates | `eac6ef0123963ef74c0525cb68a0fa0ef0c2b3a18a851319c014f108f41a4ef4` |
-| Earlier integrated Gen 2 Setup | `7ba1c6f11af0da16b90c4e67642252995b66e45b685e9a66f2f07aa725fc7983` |
-| Earlier Gen 2 Setup | `716549768d61733c7209cc2f285c2abf6c1550c5cd4f222af9115661a961f5f0` |
+| Gen 2 Setup with updated editor dependency | `6bd97ad9e913d2c9ade3b39e65fb1100f79655359e89bb766aeb70e3c08005e4` |
 
-The newest listed preview is the landed Gen 2 package at `52e9ae47`, not a review PR installer. It includes import for supported Qt Beta projects, notation-aware RTL example search and Chapter 3 keyboard assessment navigation. This is not full format migration. Native Save As, signed in-app installation and independent upgrade acceptance are not included. Hosted checks do not substitute for interactive Windows, package-provenance, dependency or license acceptance. The [release policy](RELEASE_POLICY.md) and [quality transition issue](https://github.com/mohammadrezamie/mano-studio/issues/246) track those gates.
+The downloaded ZIP contains a Setup EXE with SHA-256 `d45fad5d34eeeb6ba7d8aa02818b3720e32f7332567ea6ee50e87c09f1329cd6`. Compare that value against the extracted file, not the ZIP. Both checksums identify these specific files; they are not publisher signatures.
+
+This is the landed Gen 2 package at `b5047c14`, not a review PR installer. It includes the editor dependency update in [#347](https://github.com/mohammadrezamie/mano-studio/pull/347). This is not full format migration. Native Save As and verified upgrades are not included. Hosted checks do not substitute for clean offline Windows acceptance, publisher verification or redistribution review. The [release policy](RELEASE_POLICY.md) and [quality transition issue](https://github.com/mohammadrezamie/mano-studio/issues/246) track those gates. Earlier preview links are historical and may be expired; use repository history for their records.
 
 Maintain this ledger and README together after verifying exact source, successful jobs, artifact existence/expiry and hashes. Do not substitute pending builds. Earlier handoff records are historical.
