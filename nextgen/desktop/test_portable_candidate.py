@@ -80,6 +80,15 @@ class PortableCandidateTests(unittest.TestCase):
             self.build()
         self.assertFalse(self.output.exists())
 
+    def test_stable_rejects_missing_or_incorrect_corresponding_source(self):
+        for source in (None, b"wrong source"):
+            with self.subTest(source=source):
+                if source is not None:
+                    self.put("mpl-source/option-ext-0.2.0.crate", source)
+                with self.assertRaisesRegex(ValueError, "MPL corresponding source"):
+                    package(self.exe, self.notices, "a"*40, "b"*40, self.output, channel="stable")
+                self.assertFalse(self.output.exists())
+
     def test_never_overwrites_existing_archive(self):
         self.output.write_bytes(b"existing")
         with self.assertRaises(FileExistsError):

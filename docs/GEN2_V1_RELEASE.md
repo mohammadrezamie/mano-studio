@@ -1,0 +1,12 @@
+# Mano Studio 1.0.0 — initial Gen 2 release candidate
+
+This isolated release lane starts from the exact integration candidate `baa219cb993fae07f08a6dab897b00c7fb4e1635` (73,953/73,953 independent RTL cases, six successful workflows, hosted native dialog and same-version replacement evidence). It changes release identity, deterministic notice inventory, packaging and documentation, not the RTL algorithm.
+
+- Windows x64, per-user NSIS installer with existing custom artwork and brand icon.
+- App version 1.0.0; distinct Gen 2 identity and installation/start-menu name. Do not uninstall or overwrite Gen 1, and retain original user documents. Automatic Gen 1 data migration is not qualified.
+- The owner waived separate disconnected VM acceptance for the first release. No claim of physical offline bootstrap or universal compatibility.
+- Owner requirement: Setup includes the official Evergreen Standalone Installer and uses Tauri's silent offlineInstaller mode. Existing shared WebView2 is reused; when absent the embedded installer is invoked, without requiring an end-user download. Portable remains a no-install archive requiring the shared runtime (install Setup first on machines without it). The build downloads Microsoft's redistributable; no runtime download is intended during Setup. Hosted testing on a preinstalled-runtime runner does not prove a clean missing-runtime offline bootstrap.
+- Microsoft SDK static-loader license and notice are bundled separately from the runtime. Official distribution guidance: https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution . The bundled option-ext 0.2.0 crate is exact unmodified Cargo.lock-verified MPL source; see https://www.mozilla.org/MPL/2.0/ section 3.2. DOMPurify uses the Apache-2.0 alternative. All dependency notices retained.
+- Unsigned manual download only: official GitHub release, SHA-256 sidecars and source commit/tree; possible Windows reputation warnings. Never disable protection. No automated installer launch or signed-update claim.
+- Build Setup, verify installed notice resources against staging, and package the actual installed EXE into Portable. Independently compare installed and Portable bytes, verify both smoke paths and uninstall, and record exact identities. Candidate artifact is not a public release.
+- Public promotion uses a separate narrowly scoped reviewed workflow and a fresh release tag; never promote the existing historical Python draft assets. A successful build alone is not public publication.

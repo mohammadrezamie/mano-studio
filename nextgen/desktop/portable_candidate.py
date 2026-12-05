@@ -36,12 +36,27 @@ def read_amd64_exe(path):
     return data
 
 
-def package(exe, notices, commit, tree, output):
+STABLE_INFO = """Mano Studio 1.0.0 - Windows x64 no-install edition
+
+Extract the entire ZIP into a writable folder and run mano-studio-gen2.exe.
+The Microsoft Edge WebView2 Evergreen Runtime must already be installed.
+If absent, obtain it directly from Microsoft:
+https://developer.microsoft.com/microsoft-edge/webview2/#download-section
+Core workspaces operate locally. The app is unsigned; verify the official
+GitHub release and published SHA-256. Do not disable Windows protections.
+Keep existing Gen 1 installations and original documents. This is not a
+verified automatic migration. See notices/ for license and source details.
+"""
+
+
+def package(exe, notices, commit, tree, output, *, channel="preview"):
+    if channel not in {"preview", "stable"}:
+        raise ValueError("Unsupported channel")
     if exe.name != EXE or not all(re.fullmatch(r"[a-f0-9]{40}", x) for x in (commit, tree)):
         raise ValueError("Expected application filename, commit and tree")
     if notices.is_symlink() or not notices.is_dir():
         raise ValueError("Expected a staged notice directory")
-    payload = {EXE: read_amd64_exe(exe), "OPEN-FIRST.txt": INFO.encode()}
+    payload = {EXE: read_amd64_exe(exe), "OPEN-FIRST.txt": (STABLE_INFO if channel == "stable" else INFO).encode()}
     seen = set()
     for p in sorted(notices.rglob("*")):
         if p.is_symlink():
@@ -60,6 +75,12 @@ def package(exe, notices, commit, tree, output):
     for rel in ("Mano-Studio-LICENSE.txt", "npm-production-inventory.json", "rust/SOURCES.md", "rust/THIRD_PARTY_RUST_NOTICES.txt"):
         if not payload.get("notices/" + rel):
             raise ValueError(f"Missing notice evidence: {rel}")
+    if channel == "stable":
+        source = payload.get("notices/mpl-source/option-ext-0.2.0.crate", b"")
+        if sha(source) != "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d":
+            raise ValueError("Missing or incorrect MPL corresponding source")
+        if not payload.get("notices/mpl-source/SOURCES.txt"):
+            raise ValueError("Missing MPL source availability notice")
     counts = {}
     for kind, path in (("rust", "rust/index.json"), ("npm", "npm-production-inventory.json")):
         index = json.loads(payload["notices/" + path])
@@ -96,7 +117,7 @@ def package(exe, notices, commit, tree, output):
         counts[kind] = len(expected)
     manifest = {
         "schema": 1,
-        "channel": "preview",
+        "channel": channel,
         "platform": "windows-x64",
         "source_commit": commit,
         "source_tree": tree,
@@ -105,7 +126,13 @@ def package(exe, notices, commit, tree, output):
         "notice_files": counts,
         "files": [{"path": name, "bytes": len(data), "sha256": sha(data)} for name, data in sorted(payload.items())],
     }
-    payload["preview-manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
+    manifest_name = "preview-manifest.json"
+    if channel == "stable":
+        manifest.pop("public_release_approved")
+        manifest["version"] = "1.0.0"
+        manifest["publication_authority"] = "Official GitHub release metadata and separate verified release evidence"
+        manifest_name = "release-manifest.json"
+    payload[manifest_name] = (json.dumps(manifest, indent=2) + "\n").encode()
     created = False
     try:
         with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED) as z:
@@ -129,8 +156,9 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--tree", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--channel", choices=("preview", "stable"), default="preview")
     a = parser.parse_args()
-    package(a.exe, a.notices, a.commit, a.tree, a.output)
+    package(a.exe, a.notices, a.commit, a.tree, a.output, channel=a.channel)
 
 
 if __name__ == "__main__":
