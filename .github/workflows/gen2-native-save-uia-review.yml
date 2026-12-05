@@ -5,6 +5,7 @@ on:
     paths:
       - nextgen/release-checks/verify_frozen_native_save_ui.ps1
       - .github/workflows/gen2-native-save-uia-review.yml
+      - nextgen/release-checks/verify_frozen_installed_save_ui.ps1
 permissions:
   actions: read
   contents: read
@@ -35,5 +36,41 @@ jobs:
         with:
           name: gen2-native-save-uia-report
           path: ${{ runner.temp }}/mano-native-uia-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  installed-native-dialog:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/exact-gen2-native-save-modal'
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download independently pinned candidate and build evidence archives
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pins = @(
+            @{id=15924538746; sha='b82822bcf900986fac77a908d40d3b4eb2e061fe699829cd7a5c9b05b56c2dea'; directory='pin'},
+            @{id=15925795093; sha='ae045627e0e662d39897e9e99d693196a146749eaa0f0edd4a7c213c493186c4'; directory='setup-pin'},
+            @{id=15924839279; sha='266d752ac4b9cf4b1f4fcf3b31d5e0a7b347be4f693a46198eb8fe5aa411c723'; directory='evidence-pin'}
+          )
+          foreach ($pin in $pins) {
+            $archive = Join-Path $env:RUNNER_TEMP ("mano-pinned-" + $pin.id + ".zip")
+            curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 240 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/$($pin.id)/zip"
+            if ($LASTEXITCODE -ne 0) { throw 'Pinned GitHub artifact download failed' }
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.sha) { throw 'Wrong outer artifact bytes' }
+            Expand-Archive -LiteralPath $archive -DestinationPath $pin.directory
+          }
+      - name: Install exact Setup, run normal native dialogs, uninstall
+        shell: powershell
+        run: ./nextgen/release-checks/verify_frozen_installed_save_ui.ps1 -PortableDirectory pin -SetupDirectory setup-pin -BuildEvidenceDirectory evidence-pin -EvidenceDirectory "$env:RUNNER_TEMP/mano-installed-uia-report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-installed-native-save-uia-report
+          path: ${{ runner.temp }}/mano-installed-uia-report/
           if-no-files-found: ignore
           retention-days: 7

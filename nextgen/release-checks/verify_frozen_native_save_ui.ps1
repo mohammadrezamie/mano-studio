@@ -1,4 +1,4 @@
-param([string]$ArtifactDirectory, [string]$EvidenceDirectory)
+param([string]$ArtifactDirectory, [string]$EvidenceDirectory, [switch]$InstalledReview)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -30,6 +30,17 @@ $entry = @($manifest.files | Where-Object { $_.path -ceq 'mano-studio-gen2.exe' 
 $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($entry.Count -ne 1 -or $entry[0].sha256 -cne $exeHash -or $entry[0].bytes -ne (Get-Item -LiteralPath $exe).Length) {
     throw 'Extracted executable does not match the pinned archive manifest'
+}
+
+$portableExeHash = $exeHash
+if ($InstalledReview) {
+    # The wrapper independently pins and verifies the NSIS archive and setup
+    # hash, installs into this disposable location, and records uninstall.
+    # Separate builds from the same source need not have identical exe bytes.
+    $unpacked = Join-Path $env:RUNNER_TEMP 'mano-exact-installed-uia'
+    $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installed review executable missing' }
+    $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
 function Wait-Probe([scriptblock]$probe, [string]$description, [int]$seconds=20) {
@@ -467,6 +478,7 @@ $report = [ordered]@{
     source_tree = $manifest.source_tree
     portable_sha256 = $portableHash
     executable_sha256 = $exeHash
+    reference_portable_executable_sha256 = $portableExeHash
     input_method = 'foreground dialog File name accelerator, select all and Unicode clipboard paste'
     acceptance_kind = 'hosted Windows UI Automation; exact Portable, ASM/RTL/circuit dialogs'
     launched_without_smoke_arguments = $false
@@ -475,6 +487,11 @@ $report = [ordered]@{
     decline_preserves_original = $false
     confirm_replaces_exactly = $false
     public_release_approved = $false
+}
+if ($InstalledReview) {
+    $report.acceptance_kind = 'hosted Windows UI Automation; installed NSIS, ASM/RTL/circuit dialogs'
+    $report['setup_outer_artifact_id'] = 15925795093
+    $report['setup_outer_artifact_sha256'] = 'ae045627e0e662d39897e9e99d693196a146749eaa0f0edd4a7c213c493186c4'
 }
 $app = $null
 $previousProfile = $env:WEBVIEW2_USER_DATA_FOLDER
