@@ -125,7 +125,7 @@ function Read-ExportOutcome($scope, [string]$expectedPath) {
                 if ($node.Current.IsOffscreen) { continue }
                 $label = $node.Current.Name
                 if ($label -ceq 'Save cancelled') { $hits += 'cancelled' }
-                elseif ($label -clike 'Save failed: *') { $hits += 'failed' }
+                elseif ($label -clike 'Save failed: *' -or $label -clike 'Project save failed: *') { $hits += 'failed' }
                 elseif ($label -clike 'Saved: *') {
                     # Compare only the app's returned label, never log it or open that path.
                     $returned = $label.Substring(7)
@@ -380,13 +380,18 @@ function Test-ExtensionBoundary([string]$extension, [string]$buttonName, [string
     Click-OverwriteChoice $confirm 'Yes'
     Wait-Closed 'Confirm Save As'
     Wait-Closed $title
-    if ((Read-ExportOutcome $main $wrong) -cne 'failed' -or
-        (DiskBytes $wrong) -cne [Convert]::ToBase64String($sentinel) -or
-        (Test-Path -LiteralPath "$wrong.$extension") -or
-        (Test-Path -LiteralPath ([IO.Path]::ChangeExtension($wrong,$extension)))) {
+    $outcome['wrong_ui_outcome'] = Read-ExportOutcome $main $wrong
+    $outcome['original_bytes_preserved'] = (DiskBytes $wrong) -ceq [Convert]::ToBase64String($sentinel)
+    $outcome['appended_sibling_exists'] = Test-Path -LiteralPath "$wrong.$extension"
+    $outcome['replaced_extension_sibling_exists'] = Test-Path -LiteralPath ([IO.Path]::ChangeExtension($wrong,$extension))
+    if ($outcome.wrong_ui_outcome -cne 'failed' -or
+        !$outcome.original_bytes_preserved -or
+        $outcome.appended_sibling_exists -or
+        $outcome.replaced_extension_sibling_exists) {
         throw "$extension mismatched extension did not fail safely"
     }
-    $message = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) "Save failed: Choose a .$extension filename for this export"
+    $prefix = if ($extension -ceq 'mano') { 'Project save failed: ' } else { 'Save failed: ' }
+    $message = Match-Property ([System.Windows.Automation.AutomationElement]::NameProperty) "$($prefix)Choose a .$extension filename for this export"
     Wait-Probe { $main.FindFirst($descendants,$message) } "$extension useful extension error" | Out-Null
     $outcome.wrong_extension_rejected = $true
 }
