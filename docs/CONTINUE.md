@@ -1,3 +1,10 @@
+## Circuit project schema preservation, 5 December 2026
+
+- Native v1 and transitional `.datmano` circuit imports now reject unknown envelope, payload, node and wire fields before replacing the active circuit. This avoids silently discarding annotations or unsupported simulation attributes. The older editor's non-input `value:0` placeholder is still accepted; nonzero or other gate values are rejected. Qt migration rules and the existing circuit engine validation are unchanged.
+- Browser regression extends the existing duplicate-key case with seven unsupported-field fixtures, preservation of the active circuit, compatible placeholder recovery and undo. Fresh CI required; no local application run or release promotion.
+
+---
+
 ## RTL safety integration checkpoint — 5 December 2026
 
 - Reconstructed the delimiter safety repair from #328 (`408070cf0bec4a2887e585ecd35ea11c806816ae`) and the 747-case decoder mutation suite from #327 (`3dfe6ead10ddd16b05b2a5f6b66cc6a02ca449d3`) on develop snapshot `c6e4d4be51b8cf7fcc7c3e4c4bc42626f2933c18`.
