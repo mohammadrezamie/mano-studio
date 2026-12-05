@@ -138,6 +138,10 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
+   setSource("AC ← ۰o۲ + (0x١ × ٣)");
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE\nINC\nCIL\nCIL\nINC"&&document.querySelector('[data-testid="rtl-guidance"]')?.textContent.includes("MANO_SEQUENCE_CLEARS_E"));
    setSource("AC ← 10 ÷ 0");
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();

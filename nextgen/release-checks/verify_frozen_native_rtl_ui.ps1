@@ -21,8 +21,8 @@ Expand-Archive -LiteralPath $portable -DestinationPath $unpacked
 $manifest = Get-Content -LiteralPath (Join-Path $unpacked 'preview-manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.schema -ne 1 -or $manifest.channel -cne 'preview' -or
     $manifest.platform -cne 'windows-x64' -or $manifest.public_release_approved -ne $false -or
-    $manifest.source_commit -cne '173dc03dd5d009a3a9173ca15360a6b95a176d7a' -or
-    $manifest.source_tree -cne 'dd6708c44585ddd4986c0efc6b415dfd82296ab0') {
+    $manifest.source_commit -cne 'd69218a02e0ed5463fb3f448ca3cf6abe71fc1bd' -or
+    $manifest.source_tree -cne '421b6eb8b8d08d1a4bb2bc5368f58a8f0afb103f') {
     throw 'Portable source identity mismatch'
 }
 $exe = Join-Path $unpacked 'mano-studio-gen2.exe'
@@ -98,13 +98,17 @@ $cases = @(
     @{id='explicit-bit-selectors'; source=(@("D7I'T3rB11: AC $arrow 0, SC $arrow 0","D7IT3pB7: IEN $arrow 1, SC $arrow 0","D7I'T3rB4: IF (AC(15) = 0) THEN (PC $arrow PC + 1), SC $arrow 0") -join $lf); output=(@('CLA','ION','SPA') -join $lf)},
     @{id='contradictory-selector'; source=(@("D7I'T3rB11: AC $arrow 0, SC $arrow 0","D7I'T3rB10: AC $arrow 0, SC $arrow 0") -join $lf); code='RTL_DECODER_MISMATCH'; line=2},
     @{id='contradictory-machine-word'; source=(@('#@mano-word 7400',"D7I'T3rB11: AC $arrow 0, SC $arrow 0") -join $lf); code='RTL_WORD_MISMATCH'; line=1},
-    @{id='valid-after-errors'; source="D7I'T3rB0: S $arrow 0, SC $arrow 0"; output='HLT'}
+    @{id='valid-after-errors'; source="D7I'T3rB0: S $arrow 0, SC $arrow 0"; output='HLT'},
+    @{id='guided-mixed-digits'; guided=$true; source=("AC $arrow " + [char]0x06f0 + 'o' + [char]0x06f2 + ' + (0x' + [char]0x0661 + ' ' + [char]0x00d7 + ' ' + [char]0x0663 + ')'); output=(@('CLA','CLE','INC','CIL','CIL','INC') -join $lf); annotated=$true},
+    @{id='guided-mixed-store'; guided=$true; source=("M[DEC(100)] $arrow " + [char]0x06f1); output=(@('CLA','INC','STA 064') -join $lf); annotated=$true},
+    @{id='guided-persian-overflow'; guided=$true; source=("AC $arrow " + [char]0x06f6 + [char]0x06f5 + [char]0x06f5 + [char]0x06f3 + [char]0x06f6); code='RTL_VALUE_RANGE'; line=1},
+    @{id='guided-persian-zero'; guided=$true; source=("E $arrow " + [char]0x06f0); output='CLE'; annotated=$false}
 )
 $report = [ordered]@{
     schema = 1
     acceptance_kind = 'normal hosted Windows desktop RTL engine review'
-    outer_artifact_id = 15930950490
-    outer_artifact_sha256 = '8e93db795472f715ddf99e5b1d22a82f993d291282fd6b9922386e5405a25e8f'
+    outer_artifact_id = 15933513893
+    outer_artifact_sha256 = 'c61c2eb06e0956e665337704a714b674ce664fe11196e2f684449426541fccd5'
     source_commit = $manifest.source_commit
     source_tree = $manifest.source_tree
     executable_sha256 = $exeHash
@@ -130,7 +134,23 @@ try {
     Click-Named $main 'RTL / ASM'
     Click-Named $main 'Use plain text editor'
     $handle = [IntPtr]$main.Current.NativeWindowHandle
+    $guidedSelected = $false
     foreach ($case in $cases) {
+        if ($case.guided -and !$guidedSelected) {
+            $mode = Wait-Probe {
+                $kind = Match-Property ([System.Windows.Automation.AutomationElement]::ControlTypeProperty) ([System.Windows.Automation.ControlType]::ComboBox)
+                $matches = @($main.FindAll($descendants,$kind) | Where-Object { $_.Current.Name -ieq 'MODE' -and $_.Current.IsEnabled -and $_.Current.IsKeyboardFocusable })
+                if ($matches.Count -eq 1) { return $matches[0] }
+            } 'unique forward mode selector'
+            [void][ManoEngineUi]::SetForegroundWindow($handle)
+            $mode.SetFocus()
+            Wait-Probe {
+                [ManoEngineUi]::GetForegroundWindow() -eq $handle -and
+                [System.Windows.Automation.Automation]::Compare($mode,[System.Windows.Automation.AutomationElement]::FocusedElement)
+            } 'verified guided mode focus' 5 | Out-Null
+            [System.Windows.Forms.SendKeys]::SendWait('{END}')
+            $guidedSelected = $true
+        }
         $record = [ordered]@{id=$case.id;source_readback=$false;passed=$false}
         $report.cases += $record
         $edit = Wait-Probe { Find-Edit $main 'RTL source' $true } 'plain input editor'
@@ -158,10 +178,21 @@ try {
                 }
             } "exact output for $($case.id)" | Out-Null
             $record['expected_output'] = $case.output
+            if ($case.ContainsKey('annotated')) {
+                if ($case.annotated) {
+                    Wait-Probe { Find-Button $main 'Export annotated guided ASM' } 'annotated guided export enabled' | Out-Null
+                    if ($null -ne (Find-Button $main 'Export assembly')) { throw 'Guided result enabled unannotated export' }
+                } else {
+                    Wait-Probe { Find-Button $main 'Export assembly' } 'standard export enabled' | Out-Null
+                    if ($null -ne (Find-Button $main 'Export annotated guided ASM')) { throw 'Exact zero was misclassified as an expansion' }
+                }
+                $record['annotated_export_required'] = $case.annotated
+            }
         } else {
             Wait-Probe { Find-Diagnostic $main $case.code $case.line } "exact diagnostic for $($case.id)" | Out-Null
             $out = Wait-Probe { Find-Edit $main 'Assembly output' $false } 'output editor after rejection'
             if ($out.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -cne '') { throw 'Rejected source retained assembly output' }
+            if ($null -ne (Find-Button $main 'Export assembly') -or $null -ne (Find-Button $main 'Export annotated guided ASM')) { throw 'Rejected input enabled export' }
             $record['diagnostic_code'] = $case.code
             $record['diagnostic_line'] = $case.line
         }
