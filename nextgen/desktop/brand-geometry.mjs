@@ -1,0 +1,228 @@
+// Canonical owner-approved minimal IC/M logo; no fonts or external artwork.
+export const shapes = [
+ [
+  "r",
+  6,
+  6,
+  188,
+  188,
+  40,
+  "#101D30"
+ ],
+ [
+  "r",
+  9,
+  9,
+  182,
+  182,
+  37,
+  "#14243A"
+ ],
+ [
+  "r",
+  61,
+  25,
+  12,
+  23,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  94,
+  25,
+  12,
+  23,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  127,
+  25,
+  12,
+  23,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  61,
+  152,
+  12,
+  23,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  94,
+  152,
+  12,
+  23,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  127,
+  152,
+  12,
+  23,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  25,
+  61,
+  23,
+  12,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  25,
+  94,
+  23,
+  12,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  25,
+  127,
+  23,
+  12,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  152,
+  61,
+  23,
+  12,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  152,
+  94,
+  23,
+  12,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  152,
+  127,
+  23,
+  12,
+  3,
+  "#9DB4C9"
+ ],
+ [
+  "r",
+  43,
+  43,
+  114,
+  114,
+  22,
+  "#598DB5"
+ ],
+ [
+  "r",
+  48,
+  48,
+  104,
+  104,
+  18,
+  "#0E2035"
+ ],
+ [
+  "p",
+  [
+   [
+    68,
+    125
+   ],
+   [
+    68,
+    76
+   ],
+   [
+    82,
+    76
+   ],
+   [
+    100,
+    99
+   ],
+   [
+    118,
+    76
+   ],
+   [
+    132,
+    76
+   ],
+   [
+    132,
+    125
+   ],
+   [
+    117,
+    125
+   ],
+   [
+    117,
+    99
+   ],
+   [
+    100,
+    120
+   ],
+   [
+    83,
+    99
+   ],
+   [
+    83,
+    125
+   ]
+  ],
+  "#E6EFF7"
+ ]
+];
+export function brandSvg(){
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">\n'+shapes.map(s=>s[0]==="r"?
+  ' <rect x="'+s[1]+'" y="'+s[2]+'" width="'+s[3]+'" height="'+s[4]+'" rx="'+s[5]+'" fill="'+s[6]+'"/>':
+  ' <polygon points="'+s[1].map(p=>p.join(",")).join(" ")+'" fill="'+s[2]+'"/>').join("\n")+'\n</svg>\n';
+}
+const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+function contains(s,x,y){
+ if(s[0]==="r"){
+  const [,left,top,w,h,r]=s;
+  if(x<left||x>=left+w||y<top||y>=top+h)return false;
+  const cx=Math.max(left+r,Math.min(left+w-r,x)),cy=Math.max(top+r,Math.min(top+h-r,y));
+  return (x-cx)**2+(y-cy)**2<=r*r;
+ }
+ const pts=s[1];let inside=false;
+ for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+  const [a,b]=pts[i],[c,d]=pts[j];
+  if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)inside=!inside;
+ }
+ return inside;
+}
+export function brandPixel(x,y){
+ for(let i=shapes.length-1;i>=0;i--){
+  const s=shapes[i];
+  if(contains(s,x,y))return rgb(s.at(-1));
+ }
+ return null;
+}

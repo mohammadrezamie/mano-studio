@@ -79,4 +79,4 @@ await copyFile(resolve(sdkRoot,"SOURCES.md"),resolve(sdkNoticeRoot,"SOURCES.md")
 await generateBrandIcons(root);
 
 // Generate original installer art during the existing offline staging step.
-await writeInstallerArt(resolve(root,"src-tauri/icons"));
+await writeInstallerArt(resolve(root,"src-tauri/icons"),resolve(workbench,"src/brand.svg"));
