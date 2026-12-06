@@ -32,9 +32,11 @@ TREE_ENTRY = re.compile(r"^([A-Za-z0-9_-]+) v(\S+)(?: \(.*\))?(?: \(\*\))?$")
 
 
 LICENSE_FILE = re.compile(r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)(?:[._-].*)?$", re.IGNORECASE)
+LOCAL_LICENSE_MANIFESTS = {
+    "mano-core": "nextgen/core/Cargo.toml",
+    "mano-studio-gen2": "nextgen/desktop/src-tauri/Cargo.toml",
+}
 LICENSE_OVERRIDES = {
-    "mano-core@0.1.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
-    "mano-studio-gen2@0.2.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
     "webview2-com@0.39.1": {
         "path": "nextgen/desktop/third-party/rust-licenses/WebView2-RS-LICENSE.txt",
         "origin": "upstream", "license": "MIT",
@@ -84,6 +86,14 @@ def license_text_inventory(package):
         return records
     key = f"{package['name']}@{package['version']}"
     override = LICENSE_OVERRIDES.get(key)
+    local_manifest = LOCAL_LICENSE_MANIFESTS.get(package["name"])
+    # The repository license belongs to these local manifests, not to a
+    # package name or release version from an arbitrary Cargo source.
+    if (local_manifest and "source" in package and package["source"] is None
+            and manifest_path and Path(manifest_path).is_absolute()
+            and Path(manifest_path).resolve() == ROOT / local_manifest
+            and (ROOT / local_manifest).is_file()):
+        override = {"path": "LICENSE", "origin": "repository", "license": "MIT"}
     if override is None:
         return []
     if package.get("license") != override["license"]:
