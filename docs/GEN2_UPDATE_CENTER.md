@@ -1,6 +1,6 @@
 # Current release and updater integration contract — 6 December 2026
 
-**Published Stable v1.0.0 has no active native updater.** It contains the offline eligibility policy only. The previous native updater slice in #287 remains unmerged and must be reconciled with current native export and release branches. Its original tag/filename assumptions are superseded by this contract.
+**Published Stable v1.0.0 and Beta v1.1.0-beta.1 have no active native updater.** The guarded native module and notification scheduler were integrated into forward development in #403, not into either published binary. Package and automatic readiness gates remain closed. The original #287 tag/filename assumptions are superseded by this contract.
 
 ## Canonical release identity
 
@@ -50,3 +50,7 @@ The former native updater module, bilingual UI and tests are reconciled on the c
 ## Opt-in automatic notification candidate
 
 The frontend preference defaults to off and persists locally. A native-only scheduler waits 15 seconds after startup/dialogs, checks at six-hour intervals, skips hidden windows, deduplicates notifications by channel and version and never calls installation. It discards stale asynchronous results after cancellation. Manual check and explicit install confirmation remain separate. The native status must report all readiness flags, including automatic_checks_enabled and package_qualified; both are deliberately false in the guarded integration, so this code cannot enable network activity in a production build yet. Unit tests use fake scheduling and IPC, not live release feeds. A signed native end-to-end rollout remains blocked on package qualification and signing.
+
+## Native package evidence candidate
+
+The read-only native probe checks the exact compile-time channel / configured product / application identifier, HKCU NSIS uninstall registration in both registry views, display version, binary name, registered directory and uninstaller path against the actual running executable. It never follows registry-supplied file paths, executes the uninstall command, returns registry values to the UI or opens the updater gate. Identical registry-view observations are deduplicated; conflicting or incomplete evidence is unverified. An executable copied outside its registered location reports unregistered. This is registration evidence, not a proof of signature, tamper resistance, settings isolation, or authority to install. It uses the already locked winreg 0.56.0 package as a Windows-only direct dependency. Reference: Tauri NSIS template (https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi); exact installed test must verify actual pinned bundler behavior. Five unit tests and an installed/copy smoke expectation are added; no published assets changed. Native package qualification remains explicitly false. No network/feed/signing configuration is added.
