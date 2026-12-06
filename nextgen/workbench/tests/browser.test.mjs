@@ -1821,6 +1821,51 @@ test("Circuit import rejects ambiguous or unsupported project fields without rep
  }finally{await browser?.close();server.kill();}
 });
 
+test("The circuit editor preserves export and recovery at the component limit",async()=>{
+ const url="http://127.0.0.1:4143";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4143","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({acceptDownloads:true});
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  const lab=()=>page.getByTestId("nav-lab").click();
+  await lab();
+  const get=id=>page.getByTestId(id);
+  const parts=page.locator(".canvasWrap [data-node]");
+  const add=page.getByRole("button",{name:"Add component NOT",exact:true});
+  const project={format:"mano-project",version:1,kind:"circuit",payload:{
+    nodes:Array.from({length:499},(_,i)=>({id:"G"+i,type:"NOT",x:i%800,y:i%380})),wires:[],
+  }};
+  await get("project-file").setInputFiles({name:"limit.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(project))});
+  await get("project-status").filter({hasText:"Project loaded"}).waitFor();
+  assert.equal(await parts.count(),499);
+  await add.click();
+  const canvas=page.locator(".canvasWrap > svg");
+  const data=await page.evaluateHandle(()=>{const transfer=new DataTransfer();transfer.setData("application/x-mano-part","NOT");return transfer;});
+  await canvas.dispatchEvent("drop",{dataTransfer:data,clientX:240,clientY:180});
+  assert.equal(await parts.count(),500,"no edit can create a circuit that .mano cannot export");
+  assert.equal(await add.isDisabled(),true);
+  assert.match(await get("component-limit").innerText(),/500/);
+  const [download]=await Promise.all([page.waitForEvent("download"),get("project-export").click()]);
+  const exported=JSON.parse(await readFile(await download.path(),"utf8"));
+  assert.equal(download.suggestedFilename(),"circuit.mano");
+  assert.equal(exported.payload.nodes.length,500);
+  assert.equal(exported.payload.nodes.at(-1).type,"NOT");
+  await page.reload();await lab();
+  assert.equal(await parts.count(),500,"the largest editable circuit survives a same-tab reload");
+  await page.locator('[data-node="G0"]').focus();
+  await page.getByRole("button",{name:"Delete selected",exact:true}).click();
+  assert.equal(await parts.count(),499);
+  assert.equal(await add.isEnabled(),true);
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  assert.equal(await parts.count(),500);
+  assert.equal(await add.isDisabled(),true);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("A circuit import finishing in the background does not interrupt a newer workspace choice",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4192","--strictPort"],{stdio:"ignore"});
  let browser;

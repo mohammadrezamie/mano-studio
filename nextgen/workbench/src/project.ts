@@ -2,7 +2,8 @@ import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind} from "./model";
 
 export const PROJECT_LIMIT=1024*1024;
-const MAX_PARTS=500,MAX_WIRES=1000;
+export const MAX_CIRCUIT_PARTS=500;
+const MAX_WIRES=1000;
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const id=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v);
 function fail():never{throw Error("PROJECT_FORMAT");}
@@ -145,7 +146,7 @@ export function readProject(text:string):Circuit{
   raw={format:"mano-circuit",version:1,nodes:parsed.payload.nodes,wires:parsed.payload.wires};
  }
  if(!record(raw)||!exactKeys(raw,["format","version","nodes","wires"])||raw.format!=="mano-circuit"||raw.version!==1||!Array.isArray(raw.nodes)||!Array.isArray(raw.wires))fail();
- if(raw.nodes.length>MAX_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
+ if(raw.nodes.length>MAX_CIRCUIT_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
  const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>();
  for(const n of raw.nodes){
   if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,820)||!position(n.y,384))fail();
