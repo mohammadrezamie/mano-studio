@@ -1,3 +1,12 @@
+## Latest checkpoint - 6 December 2026: public Gen 2 Beta 1.1.0-beta.1
+
+- Published [Mano Studio v1.1.0-beta.1](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) as a prerelease (release ID 470929760). Public Stable [v1.0.0](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) remains Latest (release ID 470656723); its tag and assets were verified unchanged before and after Beta publication.
+- The exact frozen Beta source is `8a86b582cfe40aa9c5ad4f96856a85c90acdcd95`, tree `3d587fe0daa54f82af422cb1aad49722ec01fdda`. All six release assets were uploaded with exact approved SHA-256 digests. Setup is 304,192,819 bytes; Portable is 6,947,046 bytes; the Portable manifest covers 265 entries and includes 263 third-party notice files.
+- Exact candidate build, RTL parity and candidate regression workflows passed (#387). The general repository suite passed 1,752 tests plus 17 subtests on both Windows and Ubuntu. Hosted Windows coexistence installed Stable and Beta at separate default paths, launched both, removed Beta, then verified Stable still launched and an original document was unchanged (#399). This does not establish complete settings isolation.
+- Merged #399 (coexistence and Windows ZIP regression fix), #406 (exact Beta publisher), #407 (adopted Gen 2 architecture documentation) and #408 (exact owner-requested Beta approval). Obsolete superseded PRs #401, #402 and #405 were closed.
+- The public Beta is unsigned and manual-only. No automatic updates are enabled. A clean missing-WebView2 VM, disconnected bootstrap, Gen 1 migration and complete Stable/Beta settings isolation were not tested or qualified. See [release notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) and [download evidence](DOWNLOADS.md).
+- Forward Update Center and opt-in notifications are being integrated separately in [PR #403](https://github.com/mohammadrezamie/mano-studio/pull/403). Its package identity and automatic-check gates remain closed. Do not enable a production feed or installer until signing keys, package identity, security review and native update/rollback acceptance are complete.
+
 ## Latest checkpoint — 1 December 2026
 
 The owner prioritizes RTL correctness, usability, full curriculum, English repository documentation and separated English/Persian UI. Gen 1 preservation is not required. See [#246](https://github.com/mohammadrezamie/mano-studio/issues/246).

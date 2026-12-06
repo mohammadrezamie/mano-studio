@@ -1,6 +1,6 @@
 # Verified downloads
 
-Updated 5 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
+Updated 6 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
 
 **No GitHub account or desktop installer needed for RTL-to-Assembly review:** Use Python 3 and the public examples in the [Quick review](INSTRUCTOR_REVIEW.md). This exercises the standalone converter, not the Windows desktop app.
 
@@ -21,7 +21,26 @@ Setup includes the offline Microsoft WebView2 Evergreen installer and reuses an 
 
 [Setup checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe.sha256) · [Portable checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip.sha256) · [Exact qualification](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/qualification.json) · [Source tag](https://github.com/mohammadrezamie/mano-studio/tree/v1.0.0) · [Publication workflow](https://github.com/mohammadrezamie/mano-studio/actions/runs/47569664793).
 
-All five exact candidate workflows succeeded. The public tag points to `cf1e21e068610d1d8c5369d2be50d31cd57c9ed6`; the release API confirms all six approved asset digests. Public Beta is not yet released.
+All five exact candidate workflows succeeded. The public tag points to `cf1e21e068610d1d8c5369d2be50d31cd57c9ed6`; the release API confirms all six approved asset digests. Public Beta v1.1.0-beta.1 is now published as a prerelease; Stable v1.0.0 remains Latest.
+
+## Public Beta prerelease — v1.1.0-beta.1
+
+Published 6 December 2026. This is a separate **Beta prerelease**, not Stable. Public Stable v1.0.0 remains the GitHub Latest release. [Official Beta release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1).
+
+| Beta release | Platform | Setup | Portable |
+|---|---|---|---|
+| **[v1.1.0-beta.1](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1)** | Windows x64 | [Download EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) | [Download ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) |
+
+Setup bundles the Microsoft WebView2 Evergreen Standalone Installer and reuses an existing runtime. A clean VM with no WebView2 runtime and a separate disconnected bootstrap test were not performed. Portable requires an installed system WebView2 runtime. Both packages are unsigned manual downloads. Do not bypass SmartScreen or other Windows security controls. No automatic update checks or installation are enabled. Gen 1 migration and complete per-channel settings/data isolation are not qualified; retain backups and original files. Windows x64 only.
+
+| Asset | SHA-256 |
+|---|---|
+| Setup | `51868cc991b0063ffb6b376b386e2b28da8c73df5c3d124339f31777c3d2abfa` |
+| Portable | `37a5b041d49c9173d9cc0733ac2748bb62fbf7749cd272feb79eeb6155a41647` |
+
+[Setup checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256) · [Portable checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256) · [Qualification](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/qualification.json) · [Corresponding MPL-2.0 source](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/option-ext-0.2.0.crate).
+
+The exact release candidate, cross-engine parity and regression workflows passed ([candidate build](https://github.com/mohammadrezamie/mano-studio/actions/runs/47603913598), [RTL parity](https://github.com/mohammadrezamie/mano-studio/actions/runs/47603913486), [candidate tests](https://github.com/mohammadrezamie/mano-studio/actions/runs/47603913488)). The general suite passed 1,752 tests plus 17 subtests on both Windows and Ubuntu ([verification](https://github.com/mohammadrezamie/mano-studio/actions/runs/47612117703)). Exact hosted Stable/Beta coexistence and Beta uninstall preserving Stable passed ([evidence](https://github.com/mohammadrezamie/mano-studio/actions/runs/47612117685)). The Portable manifest contains 265 files and 263 third-party notice files. Exact source commit: `8a86b582cfe40aa9c5ad4f96856a85c90acdcd95`; tree: `3d587fe0daa54f82af422cb1aad49722ec01fdda`.
 
 ## Historical Python/Qt review packages
 
