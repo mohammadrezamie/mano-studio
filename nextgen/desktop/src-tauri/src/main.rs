@@ -5,6 +5,7 @@ use tauri::{Manager, State};
 mod cpu;
 mod export;
 mod export_probe;
+mod updater;
 
 #[derive(serde::Deserialize)]
 struct CircuitNode {
@@ -180,8 +181,10 @@ fn main() {
     let enabled = args.iter().any(|arg| arg == "--smoke-test");
     let rtl_first = enabled && args.iter().any(|arg| arg == "--smoke-rtl-first");
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().pubkey(updater::embedded_public_key()).build())
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, cpu::trace_cpu])
+        .manage(updater::UpdateRuntimeState::default())
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
                 app.manage(export_probe::Probe::new(rtl_first)?);
