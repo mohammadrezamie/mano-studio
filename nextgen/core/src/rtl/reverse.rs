@@ -108,9 +108,9 @@ pub(super) fn reject_address_metadata(source:&str)->Result<(),Diagnostic>{
 }
 pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedInstruction>,Diagnostic>{
  if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
- use super::timed::{translate_timed_plain,TimedInstruction};
+ use super::timed::{translate_timed_body,TimedInstruction};
  fn finish(header:usize,word:u16,body:&str)->Result<TimedInstruction,Diagnostic>{
-  let mut items=translate_timed_plain(body).map_err(|mut d|{d.line+=header;d})?;
+  let mut items=translate_timed_body(body).map_err(|mut d|{d.line+=header;d})?;
   if items.len()!=1{return Err(diag(header,1,"RTL_WORD_METADATA","Each word declaration must describe exactly one complete instruction"));}
   let mut item=items.remove(0);
   item.line+=header;

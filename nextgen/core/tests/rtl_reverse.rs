@@ -223,3 +223,23 @@ fn exact_mebibyte_compact_reverse_document_round_trips() {
     assert!(forward[..65_523].iter().all(|row| row.assembly == "CLA"));
     assert!(forward[65_523..].iter().all(|row| row.assembly == "HLT"));
 }
+
+#[test]
+fn addressed_rtl_does_not_treat_each_instruction_as_a_new_file() {
+ use mano_core::rtl::{translate_guided,translate_timed};
+ let valid = "#@mano-word 7800\nT3: AC ← 0, SC ← 0\n#@mano-word 7001\nT3: S ← 0, SC ← 0";
+ for newline in ["\n", "\r\n", "\r"] {
+  let document = valid.replace('\n', newline);
+  let with_file_bom = format!("\u{feff}{document}");
+  assert_eq!(translate_auto(&with_file_bom).unwrap().iter().map(|line|line.assembly.as_str()).collect::<Vec<_>>(), ["CLA", "HLT"]);
+  for (body, line) in [("T3: AC", 2), ("T3: S", 4)] {
+   let malformed = document.replace(body, &format!("\u{feff}{body}"));
+   let error = translate_auto(&malformed).expect_err("an embedded BOM cannot start a second file");
+   assert_eq!((error.code, error.line), ("RTL_CONTROL", line));
+   assert_eq!(translate_timed(&malformed).unwrap_err(), error);
+   assert_eq!(translate_guided(&malformed).unwrap_err(), error);
+  }
+  let comment = valid.replace("T3: S", "# classroom comment \u{feff}\nT3: S").replace('\n', newline);
+  assert_eq!(translate_auto(&comment).unwrap().len(), 2);
+ }
+}
