@@ -1,0 +1,37 @@
+name: Publish exact Gen 2 Beta
+on:
+  pull_request:
+    branches: [main]
+    paths: ['scripts/publish_gen2_beta.py', '.github/workflows/publish-gen2-beta.yml', 'release-approvals/gen2-beta-publication.json', 'release-approvals/gen2-beta-publication-notes.md']
+  push:
+    branches: [main]
+    paths: ['release-approvals/gen2-beta-publication.json']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/publish_gen2_beta.py
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: gen2-beta-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/publish_gen2_beta.py --publish
+        env:
+          GH_TOKEN: ${{ github.token }}
