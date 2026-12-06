@@ -1,7 +1,7 @@
 name: Gen 2 React workbench
 on:
   pull_request:
-    branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core', 'feat/gen2-native-rtl-workbench']
+    branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core', 'feat/gen2-native-rtl-workbench', 'feat/gen2-updater-guarded-integration']
     paths: ['nextgen/workbench/**', 'nextgen/desktop/desktop-ready.mjs', 'nextgen/prototype/**', '.github/workflows/gen2-react-workbench.yml']
   push:
     branches: ['develop/nextgen-v2']
