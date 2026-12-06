@@ -475,6 +475,57 @@ test("RTL diagnostic selection allows replacing an entire unsupported Unicode ch
  }finally{await browser?.close();server.kill();}
 });
 
+test("RTL error navigation accounts for a pasted UTF-8 marker without moving later diagnostics",async()=>{
+ const url="http://127.0.0.1:4144";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const cases=[
+   {bad:"\uFEFFAC ← 🧪",fixed:"\uFEFFAC ← 0",line:1,column:6},
+   {bad:"\uFEFFAC ← 0\nAC ← 🧪",fixed:"\uFEFFAC ← 0\nAC ← 0",line:2,column:6},
+  ];
+  // Fixture coordinates were captured from the actual strict Rust translator.
+  await page.addInitScript(cases=>{
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command!=="translate_rtl")throw Error("Unexpected native request");
+    window.lastDiagnosticInput=args.source;
+    const malformed=cases.find(({bad})=>args.source===bad);
+    if(malformed)throw {line:malformed.line,column:malformed.column,code:"RTL_SYNTAX",message:"Unrecognized token in instruction-level RTL"};
+    const amended=cases.find(({fixed})=>args.source===fixed);
+    if(amended)return {assembly:amended.line===1?"CLA":"CLA\nCLA",lines:Array.from({length:amended.line},(_,i)=>i+1)};
+    throw Error("Unexpected RTL input");
+   }}};
+  },cases);
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  for(const editor of ["plain","Monaco"]){
+   await page.getByTestId("rtl-editor-toggle").click();
+   const source=editor==="plain"?page.getByTestId("rtl-source"):page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+   await source.waitFor();
+   for(const {bad,fixed,line,column} of cases){
+    if(editor==="plain")await source.fill(bad);
+    else{await source.focus();await source.press("ControlOrMeta+a");await page.keyboard.insertText(bad);}
+    await page.getByTestId("rtl-convert").click();
+    const diagnostic=page.getByTestId("rtl-error");
+    await diagnostic.waitFor();
+    assert.equal(await page.evaluate(()=>window.lastDiagnosticInput),bad,editor);
+    assert.match(await diagnostic.textContent(),new RegExp("Line "+line+", Column "+column+".*RTL_SYNTAX"));
+    await diagnostic.press("Enter");
+    if(editor==="plain")assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"🧪");
+    await page.keyboard.insertText("0");
+    await page.getByTestId("rtl-convert").click();
+    await page.waitForFunction(bad=>window.lastDiagnosticInput!==bad,bad);
+    assert.equal(await page.evaluate(()=>window.lastDiagnosticInput),fixed,editor);
+    await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value.startsWith("CLA"));
+   }
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("A circuit import cannot carry an in-progress gesture into the replacement",async()=>{
  const url="http://127.0.0.1:4142";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});

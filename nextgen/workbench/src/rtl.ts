@@ -19,6 +19,17 @@ export function diagnostic(e:unknown):Diagnostic{
  return {line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result."};
 }
 
+/** Map native scalar columns to editor offsets, preserving a pasted document marker. */
+export function rtlDiagnosticSpan(row:string,line:number,column:number):{start:number;end:number}{
+ // The Rust parser consumes one document-initial BOM before numbering columns.
+ // An editor can still display that marker internally (e.g. after paste).
+ const marker=line===1&&row.startsWith("\uFEFF")?1:0;
+ const scalars=Array.from(row.slice(marker));
+ const index=column-1;
+ const start=marker+scalars.slice(0,index).join("").length;
+ return {start,end:start+(scalars[index]?.length??0)};
+}
+
 export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm"):Diagnostic{
  const reason=error instanceof Error?error.message:"";
  const base={line:1,column:1,origin:"file" as const};

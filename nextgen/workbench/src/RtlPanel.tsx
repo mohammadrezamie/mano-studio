@@ -12,7 +12,7 @@ import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
 import type {RtlExample} from "./exampleCatalog";
-import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
+import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,rtlDiagnosticSpan} from "./rtl";
 import type {Mode,Translation,Diagnostic} from "./rtl";
 const compactSample="AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0";
 const samples:Record<Mode,string>={guided:"AC ← 1",auto:compactSample,untimed:"DR ← M[AR]\nAC ← DR",shorthand:compactSample,timed:"D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0"};
@@ -129,10 +129,9 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(!element)return;
   const lines=element.value.split("\n"),row=lines[error.line-1];
   if(row===undefined)return;
-  // Rust columns count Unicode scalars, while textarea offsets count UTF-16 code units.
-  const scalars=Array.from(row),index=error.column-1;
-  const start=lines.slice(0,error.line-1).reduce((n,line)=>n+line.length+1,0)+scalars.slice(0,index).join("").length;
-  element.focus();element.setSelectionRange(start,start+(scalars[index]?.length??0));
+  const {start,end}=rtlDiagnosticSpan(row,error.line,error.column);
+  const offset=lines.slice(0,error.line-1).reduce((n,line)=>n+line.length+1,0);
+  element.focus();element.setSelectionRange(offset+start,offset+end);
  }
  return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>

@@ -2,6 +2,7 @@ import {useEffect,useRef} from "react";
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import type {Diagnostic} from "./rtl";
+import {rtlDiagnosticSpan} from "./rtl";
 
 const scope=globalThis as typeof globalThis & {MonacoEnvironment?: {getWorker:(id:string,label:string)=>Worker}};
 scope.MonacoEnvironment={getWorker:()=>new EditorWorker()};
@@ -40,10 +41,8 @@ monaco.languages.registerCompletionItemProvider(language,{
 // Native diagnostics count Unicode scalars, while Monaco columns count UTF-16 code units.
 function diagnosticRange(model:monaco.editor.ITextModel,diagnostic:Diagnostic):monaco.Range{
  const line=Math.max(1,Math.min(model.getLineCount(),diagnostic.line));
- const scalars=Array.from(model.getLineContent(line));
- const index=Math.max(0,diagnostic.column-1);
- const start=scalars.slice(0,index).join("").length+1;
- return new monaco.Range(line,start,line,start+(scalars[index]?.length??0));
+ const {start,end}=rtlDiagnosticSpan(model.getLineContent(line),diagnostic.line,diagnostic.column);
+ return new monaco.Range(line,start+1,line,end+1);
 }
 type Props={focusEditorRef:{current:(()=>void)|null};insertRef:{current:((text:string,focusEditor:boolean)=>void)|null};value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};
 export default function MonacoRtl(props:Props){
