@@ -65,6 +65,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  const [filter,setFilter]=useState(""),[settings,setSettings]=useState(false),[about,setAbout]=useState(false),[updates,setUpdates]=useState(false),[tour,setTour]=useState<number|null>(()=>localStorage.getItem("mano.tour")==="done"?null:0);
  const [autoUpdates,setAutoUpdates]=useState(()=>localStorage.getItem("mano.update.auto")==="true");
  const [updateNotice,setUpdateNotice]=useState<UpdateNotice|null>(null);
+ const nextAutomaticCheck=useRef(0);
  useEffect(()=>{
   localStorage.setItem("mano.update.auto",String(autoUpdates));
   if(!autoUpdates)setUpdateNotice(null);
@@ -76,7 +77,8 @@ function Workbench({mount}:{mount:HTMLElement}){
    enabled:autoUpdates,invoke,schedule:(fn,delay)=>window.setTimeout(()=>void fn(),delay),cancel:id=>window.clearTimeout(id),
    readLast:channel=>localStorage.getItem("mano.update.notified."+channel),
    writeLast:(channel,version)=>localStorage.setItem("mano.update.notified."+channel,version),
-   onAvailable:setUpdateNotice,visible:()=>document.visibilityState==="visible"
+   onAvailable:setUpdateNotice,visible:()=>document.visibilityState==="visible",
+   readNextCheck:()=>nextAutomaticCheck.current,writeNextCheck:deadline=>{nextAutomaticCheck.current=deadline;}
   });
  },[autoUpdates,splash,tour,updates,settings,about]);
  const editRevision=useRef(0),wireRevision=useRef(0);

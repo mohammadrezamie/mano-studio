@@ -10,4 +10,5 @@ export function startUpdateNotifications(args:{
  readLast:(channel:UpdateNotice["channel"])=>string|null;
  writeLast:(channel:UpdateNotice["channel"],version:string)=>void;
  onAvailable:(notice:UpdateNotice)=>void;visible:()=>boolean;
+ now?:()=>number;readNextCheck?:()=>number;writeNextCheck?:(deadline:number)=>void;
 }):()=>void;

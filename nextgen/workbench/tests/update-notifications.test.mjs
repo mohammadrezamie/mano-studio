@@ -43,3 +43,9 @@ test("disable during pending check discards stale response and stops timer",asyn
 test("persisted notification is not replayed after restart",async()=>{
  const h=harness({readLast:()=>"1.0.1"});await h.tick();assert.deepEqual(h.notices,[]);h.stop();
 });
+
+test("closing and reopening a dialog does not reset the automatic check budget",async()=>{
+ let next=0;const shared={now:()=>1000,readNextCheck:()=>next,writeNextCheck:value=>{next=value;}};
+ const h=harness(shared);await h.tick();assert.equal(h.calls.length,2);h.stop();
+ const resumed=harness(shared);assert.equal([...resumed.timers.values()][0].delay,CHECK_INTERVAL_MS);await resumed.tick();assert.deepEqual(resumed.calls,[]);resumed.stop();
+});
