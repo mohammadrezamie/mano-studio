@@ -52,3 +52,48 @@ test("Switching RTL editor views preserves Monaco Undo until the plain draft cha
   assert.equal((await lines.textContent()).replace(/\s/g,""),"AC←0","Undo cannot revive an earlier source after a plain edit");
  }finally{await browser?.close();server.kill();}
 });
+
+test("Overfull timed steps identify the offending row in both classroom languages",async()=>{
+ const url="http://127.0.0.1:4295";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4295","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const valid="T3: AC ← 0, SC ← 0";
+  const invalid="T3: SC ← 0, AC ← SHR AC, AC(15) ← E\nT3: E ← AC(0), AC ← AC + 1";
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   await page.addInitScript(({lang,valid,invalid})=>{
+    localStorage.setItem("mano.lang",lang);
+    localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="translate_rtl"&&args.mode==="timed"){
+      if(args.source===valid)return {assembly:"CLA",lines:[1],guidance:null};
+      if(args.source===invalid)throw {line:2,column:1,code:"RTL_TRANSFER_LIMIT",message:"This timing step has more simultaneous transfers than any supported Mano step"};
+     }
+     throw Error("Unexpected native request: "+command);
+    }}};
+   },{lang,valid,invalid});
+   await page.goto(url);
+   await page.getByTestId("nav-rtl").click();
+   await page.getByTestId("rtl-editor-toggle").click();
+   await page.getByTestId("rtl-mode").selectOption("timed");
+   const source=page.getByTestId("rtl-source");
+   const convert=page.getByTestId("rtl-convert");
+   await source.fill(valid);
+   await convert.click();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   await source.fill(invalid);
+   await convert.click();
+   const error=page.getByTestId("rtl-error");
+   await error.waitFor();
+   assert.match(await error.textContent(),lang==="en"?/Line 2.*RTL_TRANSFER_LIMIT.*more simultaneous transfers/:/خط 2.*RTL_TRANSFER_LIMIT.*ریزعملیات هم‌زمان/);
+   assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+   assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+   await error.press("Enter");
+   assert.equal(await source.evaluate(element=>element.selectionStart),invalid.indexOf("\n")+1);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
