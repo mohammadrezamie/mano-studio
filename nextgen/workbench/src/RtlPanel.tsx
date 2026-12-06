@@ -1,4 +1,4 @@
-import {Component,lazy,Suspense,useEffect,useMemo,useRef,useState} from "react";
+import {Component,lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {flushSync} from "react-dom";
 const MonacoRtl=lazy(()=>import("./MonacoRtl"));
@@ -20,6 +20,20 @@ const labels={
  en:{title:"RTL to Assembly",desc:"Translate complete Mano instructions using the native Rust engine.",auto:"Automatic detection",guided:"Guided sequence (non-standard)",guidanceScratch:"Arithmetic wraps modulo 65536. The explicitly reserved memory word is overwritten with the original AC; E may change. Reserve it outside code and live data.",guidanceWrap:"Arithmetic wraps modulo 65536; E is preserved.",guidanceBitwise:"A 16-bit constant mask is applied with standard CIR, CLE and CME instructions. E is preserved and no scratch memory is used. This is an original guided sequence, not a named textbook instruction.",guidanceShift:"Arithmetic wraps modulo 65536; E becomes the last bit shifted out.",guidanceUnsigned:"AC is interpreted as an unsigned 16-bit integer. The divisor is a positive power of two. Reference: Mano Basic Computer register-reference CLE, CIL and CIR; this lowering is an original guided sequence, not a textbook instruction.",guidancePreserveE:"E is preserved.",guidanceUnsignedShift:"E receives the last low bit shifted out.",guidanceStore:"The destination must be writable data memory. AC is overwritten.",guidanceClearsE:"Warning: this sequence also clears E to zero; its previous value is lost.",guidance:"This is not one named Mano instruction. The sequence reproduces the stated data result using standard instructions; timing, PC, SC and interrupt behavior are not equivalent.",untimed:"Untimed microoperations",short:"Instruction shorthand",timed:"Timed microoperations",sample:"Load example",input:"RTL source",output:"Assembly output",convert:"Translate",download:"Export assembly",ready:"Ready",busy:"Translating…",reading:"Reading file…",noNative:"Translation is available in the installed desktop application. This browser preview does not emulate the engine.",scope:"Automatic mode detects a whole document as timed or untimed (including shorthand). Only complete supported templates; mixed timed/untimed blocks and arbitrary microcode are not supported. X denotes an unknown effective address.",line:"Line",column:"Column",clear:"Clear",open:"Open RTL file"},
  fa:{title:"تبدیل RTL به اسمبلی",desc:"دستورهای کامل مانو را با موتور بومی Rust تبدیل کنید.",auto:"تشخیص خودکار",guided:"تبدیل راهنما (غیراستاندارد)",guidanceScratch:"محاسبه به پیمانه ۶۵۵۳۶ است. خانه حافظه کمکی معرفی‌شده با مقدار اولیه AC بازنویسی می‌شود و E ممکن است تغییر کند. آدرس کمکی نباید با کد یا داده‌های موردنیاز تداخل داشته باشد.",guidanceWrap:"محاسبه به پیمانه ۶۵۵۳۶ انجام می‌شود؛ E بدون تغییر می‌ماند.",guidanceBitwise:"ماسک ثابت ۱۶ بیتی با دستورهای استاندارد CIR، CLE و CME اعمال می‌شود. مقدار E حفظ می‌شود و حافظه کمکی لازم نیست. این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidanceShift:"محاسبه به پیمانه ۶۵۵۳۶ انجام می‌شود؛ E آخرین بیت خارج‌شده در شیفت را نگه می‌دارد.",guidanceUnsigned:"مقدار AC عدد صحیح ۱۶ بیتی بدون علامت است و مقسوم‌علیه توان مثبت دو یا یک است. مرجع: دستورهای ثباتی CLE، CIL و CIR کامپیوتر پایه مانو؛ این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidancePreserveE:"مقدار E حفظ می‌شود.",guidanceUnsignedShift:"E آخرین بیت کم‌ارزش خارج‌شده را نگه می‌دارد.",guidanceStore:"مقصد باید حافظه داده قابل‌نوشتن باشد. مقدار قبلی AC از بین می‌رود.",guidanceClearsE:"هشدار: این توالی ثبات E را نیز صفر می‌کند و مقدار قبلی آن از بین می‌رود.",guidance:"این ریزعملیات یک دستور مستقل مانو نیست. توالی پیشنهادی با دستورهای استاندارد نتیجه داده‌ای موردنظر را ایجاد می‌کند؛ زمان‌بندی، PC، SC و رفتار وقفه معادل نیستند.",untimed:"ریزعملیات بدون زمان",short:"دستور فشرده",timed:"ریزعملیات زمان‌دار",sample:"بارگذاری مثال",input:"ورودی RTL",output:"خروجی اسمبلی",convert:"تبدیل",download:"خروجی اسمبلی",ready:"آماده",busy:"در حال تبدیل…",reading:"در حال خواندن فایل…",noNative:"تبدیل در برنامه دسکتاپ قابل نصب انجام می‌شود. پیش‌نمایش مرورگر موتور را شبیه‌سازی نمی‌کند.",scope:"حالت خودکار ساختار کل متن را زمان‌دار یا بدون زمان (شامل دستور فشرده) تشخیص می‌دهد. فقط الگوهای کامل پشتیبانی می‌شوند. ترکیب بلوک زمان‌دار و بدون زمان و ریزعملیات دلخواه پشتیبانی نمی‌شوند. X نشان‌دهنده آدرس نامشخص است.",line:"خط",column:"ستون",clear:"پاک کردن",open:"باز کردن فایل RTL"}
 };
+function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel}:{
+ visible:boolean;label:string;lang:"en"|"fa";onResolve:(confirmed:boolean)=>void;children:ReactNode;id?:string;confirmLabel?:string
+}){
+ const keep=useRef<HTMLButtonElement>(null);
+ // File reading can finish while this workspace is hidden.
+ useLayoutEffect(()=>{if(visible)keep.current?.focus();},[visible]);
+ return <div className="rtlReplacePrompt" role="group" aria-label={label} onKeyDown={event=>{
+  if(event.key==="Escape"){event.preventDefault();event.stopPropagation();onResolve(false);}
+ }}>
+  <p>{children}</p>
+  <button ref={keep} data-testid={id&&id+"-cancel"} onClick={()=>onResolve(false)}>{lang==="fa"?"حفظ متن":"Keep source"}</button>
+  <button className="primary" data-testid={id&&id+"-confirm"} onClick={()=>onResolve(true)}>{confirmLabel??(lang==="fa"?"جایگزینی":"Replace")}</button>
+ </div>;
+}
 export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;theme:string}){
  const {mode,setMode,source,setSource}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
@@ -44,11 +58,16 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function invalidate(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
- function resolveClear(confirmed:boolean){
-  if(!pendingClear)return;
-  if(confirmed){setFileName("");edit("");}
-  else setPendingClear(false);
-  if(plain)editor.current?.focus();else focusEditorRef.current?.();
+ const editorToggle=useRef<HTMLButtonElement>(null);
+ function resolveReplacement(confirmed:boolean){
+  if(pendingClear){if(confirmed){setFileName("");edit("");}else setPendingClear(false);}
+  else if(pendingReverse!==null){if(confirmed){setFileName("");edit(pendingReverse);setMode("auto");}else setPendingReverse(null);}
+  else if(pendingFile){if(confirmed)acceptFile(pendingFile);else setPendingFile(null);}
+  else if(pendingExample){if(confirmed)applyExample(pendingExample);else setPendingExample(null);}
+  else return;
+  if(plain)editor.current?.focus();
+  else if(focusEditorRef.current)focusEditorRef.current();
+  else editorToggle.current?.focus();
  }
  function requestReverseTransfer(text:string){
   // Supersede older pending work without clearing the current draft or result.
@@ -118,20 +137,24 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
  <div className="rtlDirection"><button aria-pressed="true" data-testid="direction-forward-active">{lang==="fa"?"RTL به اسمبلی":"RTL to assembly"}</button><button data-testid="direction-reverse" onClick={()=>setDirection("reverse")}>{lang==="fa"?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
- {pendingReverse!==null&&<div className="rtlReplacePrompt"><p>{lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}</p><button data-testid="reverse-transfer-cancel" onClick={()=>setPendingReverse(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button data-testid="reverse-transfer-confirm" className="primary" onClick={()=>{setFileName("");edit(pendingReverse);setMode("auto");}}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
+ {pendingReverse!==null&&<RtlReplacePrompt id="reverse-transfer" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با خروجی مبدل معکوس":"Replace with reverse translation"} onResolve={resolveReplacement}>
+  {lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}
+ </RtlReplacePrompt>}
  <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
  <RtlExamples lang={lang} onLoad={loadExample}/>
  <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||replacementPending}/>
  {fileName&&<p className="hint" data-testid="rtl-file-name">{lang==="fa"?"فایل ورودی:":"Source file:"} <bdi>{fileName}</bdi></p>}
- {pendingFile&&<div className="rtlReplacePrompt" role="group" aria-label={lang==="fa"?"جایگزینی با فایل":"Replace with file"}><p>{lang==="fa"?"متن فعلی با فایل انتخاب‌شده جایگزین شود؟":"Replace the current source with the selected file?"} <bdi>{pendingFile.name}</bdi></p><button data-testid="rtl-file-cancel" onClick={()=>setPendingFile(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button className="primary" data-testid="rtl-file-confirm" onClick={()=>acceptFile(pendingFile)}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
- {pendingExample&&<div className="rtlReplacePrompt" role="group" aria-label={lang==="fa"?"جایگزینی متن":"Replace source"}><p>{lang==="fa"?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?"}</p><button data-testid="rtl-example-cancel" onClick={()=>setPendingExample(null)}>{lang==="fa"?"حفظ متن":"Keep source"}</button><button className="primary" data-testid="rtl-example-confirm" onClick={()=>applyExample(pendingExample)}>{lang==="fa"?"جایگزینی":"Replace"}</button></div>}
- {pendingClear&&<div className="rtlReplacePrompt" role="group" aria-label={lang==="fa"?"پاک کردن ورودی RTL":"Clear RTL source"} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();resolveClear(false);}}}>
-  <p>{lang==="fa"?"متن فعلی RTL و خروجی تبدیل پاک شوند؟ فایل روی دستگاه تغییر نمی‌کند.":"Clear the current RTL draft and translation? The original file is not changed."}</p>
-  <button autoFocus onClick={()=>resolveClear(false)}>{lang==="fa"?"حفظ متن":"Keep source"}</button>
-  <button className="primary" onClick={()=>resolveClear(true)}>{lang==="fa"?"پاک کردن متن":"Clear source"}</button>
- </div>}
- <div className="rtlEditorChoice"><button data-testid="rtl-editor-toggle" onClick={()=>setPlain(v=>!v)} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
+ {pendingFile&&<RtlReplacePrompt id="rtl-file" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با فایل":"Replace with file"} onResolve={resolveReplacement}>
+  {lang==="fa"?"متن فعلی با فایل انتخاب‌شده جایگزین شود؟":"Replace the current source with the selected file?"} <bdi>{pendingFile.name}</bdi>
+ </RtlReplacePrompt>}
+ {pendingExample&&<RtlReplacePrompt id="rtl-example" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی متن":"Replace source"} onResolve={resolveReplacement}>
+  {lang==="fa"?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?"}
+ </RtlReplacePrompt>}
+ {pendingClear&&<RtlReplacePrompt visible={forwardVisible} lang={lang} label={lang==="fa"?"پاک کردن ورودی RTL":"Clear RTL source"} confirmLabel={lang==="fa"?"پاک کردن متن":"Clear source"} onResolve={resolveReplacement}>
+  {lang==="fa"?"متن فعلی RTL و خروجی تبدیل پاک شوند؟ فایل روی دستگاه تغییر نمی‌کند.":"Clear the current RTL draft and translation? The original file is not changed."}
+ </RtlReplacePrompt>}
+ <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={()=>setPlain(v=>!v)} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
  <div className="rtlEditors"><label><span>{t.input}</span>{(!plain&&forwardActive)?<EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary>:<textarea ref={editor} data-testid="rtl-source" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
  <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button data-testid="rtl-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {result&&!result.guidance&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو؛ اگر X در خروجی است، آدرس باید پیش از اسمبل مشخص شود.":"Standard Mano Basic Computer instructions; resolve any X operand before assembling."}</p>}

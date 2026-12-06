@@ -53,6 +53,102 @@ test("Clearing an RTL draft asks first and preserves the translation when cancel
  }finally{await browser?.close();server.kill();}
 });
 
+test("Forward RTL replacement prompts keep keyboard focus on the safe choice and restore the active editor",async()=>{
+ const url="http://127.0.0.1:4146";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4146","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const plain of [false,true]){
+   const page=await browser.newPage();
+   await page.addInitScript(()=>{
+    localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="translate_rtl"){
+      window.__observedRtlSource=args.source;
+      return {assembly:"CLA",lines:[1],guidance:null};
+     }
+     if(command==="translate_assembly")return {rtl:"S ← 0",lines:[1],data_words:0,symbolic:false};
+     return {};
+    }}};
+   });
+   await page.goto(url);
+   const get=id=>page.getByTestId(id);
+   await get("nav-rtl").click();
+   if(plain)await get("rtl-editor-toggle").click();
+   const editor=plain?get("rtl-source"):page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+   await editor.waitFor();
+   const convert=get("rtl-convert"), output=get("rtl-output"), mode=get("rtl-mode");
+   const file=get("rtl-file-input");
+   const pick=(name,text)=>file.setInputFiles({name,mimeType:"text/plain",buffer:Buffer.from(text)});
+   const expectFocus=async(locator,label)=>assert.equal(await locator.evaluate(el=>document.activeElement===el),true,label);
+   const remember=async()=>{
+    await convert.click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   };
+   const reverse=async()=>{
+    await get("direction-reverse").click();
+    await get("reverse-convert").click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="S ← 0");
+    await get("reverse-transfer").press("Enter");
+   };
+   await pick("original.rtl","AC ← 0");
+   await get("rtl-file-confirm").click();
+   await mode.selectOption("shorthand");
+   await remember();
+   for(const [id,open,expected] of [
+    ["rtl-example",()=>get("rtl-example").press("Enter"),null],
+    ["rtl-file",()=>pick("new.rtl","E ← 0"),"E ← 0"],
+    ["reverse-transfer",reverse,"S ← 0"],
+   ]){
+    const keep=get(id+"-cancel"),replace=get(id+"-confirm");
+    await open();
+    await keep.waitFor();
+    await expectFocus(keep,id+" starts on the safe choice");
+    assert.equal(await convert.isDisabled(),true);
+    await page.keyboard.press("Tab");
+    await expectFocus(replace,id+" reaches Replace with Tab");
+    await page.keyboard.press("Escape");
+    await keep.waitFor({state:"detached"});
+    await expectFocus(editor,id+" returns focus after Escape");
+    assert.equal(await output.inputValue(),"CLA");
+    assert.match(await get("rtl-file-name").innerText(),/original\.rtl/);
+    assert.equal(await mode.inputValue(),"shorthand");
+
+    await open();
+    await keep.waitFor();
+    await page.keyboard.press("Enter");
+    await keep.waitFor({state:"detached"});
+    await expectFocus(editor,id+" returns focus after Keep");
+    assert.equal(await output.inputValue(),"CLA");
+    assert.match(await get("rtl-file-name").innerText(),/original\.rtl/);
+    await remember();
+    assert.equal(await page.evaluate(()=>window.__observedRtlSource),"AC ← 0");
+
+    await open();
+    await keep.waitFor();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await keep.waitFor({state:"detached"});
+    await expectFocus(editor,id+" returns focus after Replace");
+    assert.equal(await output.inputValue(),"");
+    await remember();
+    const accepted=await page.evaluate(()=>window.__observedRtlSource);
+    if(expected===null)assert.notEqual(accepted,"AC ← 0");
+    else assert.equal(accepted,expected);
+    assert.equal(await mode.inputValue(),id==="reverse-transfer"?"auto":"shorthand");
+    if(id!=="reverse-transfer"){
+     await pick("original.rtl","AC ← 0");
+     await get("rtl-file-confirm").click();
+     await remember();
+    }
+   }
+   await page.context().close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("File imports preserve completed translations unless new source is accepted",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4177","--strictPort"],{stdio:"ignore"});
  let browser;
