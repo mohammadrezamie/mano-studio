@@ -85,7 +85,11 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(editor.current===el){if(focusEditor)el.focus();el.setSelectionRange(start+text.length,start+text.length);}
  }
  function changeMode(value:Mode){invalidate();setMode(value);}
- function loadExample(example:Pick<RtlExample,"source"|"mode">){if(reading||busy||pendingClear)return;if(source.trim()&&source!==example.source){setPendingReverse(null);setPendingFile(null);setPendingExample(example);return;}applyExample(example);}
+ function loadExample(example:Pick<RtlExample,"source"|"mode">){
+  if(reading||busy||pendingClear||(source===example.source&&mode===example.mode))return;
+  if(source.trim()&&source!==example.source){setPendingReverse(null);setPendingFile(null);setPendingExample(example);return;}
+  applyExample(example);
+ }
  function applyExample(example:Pick<RtlExample,"source"|"mode">){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}
  async function convert(){
   if(reading||busy||replacementPending)return;

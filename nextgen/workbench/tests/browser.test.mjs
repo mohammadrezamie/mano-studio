@@ -2794,3 +2794,94 @@ test("Recovered assembly drafts keep native error lines aligned in both editors"
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Loading the already-open Assembly example preserves the translation and file name",async()=>{
+ const url="http://127.0.0.1:4217";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4217","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_assembly")return {rtl:"DR ← M[AR]\nAC ← DR",lines:[2],data_words:3,symbolic:true,layout_omitted:true};
+    if(command==="save_export_file"){window.__exampleExport=args;return args.fileName;}
+    throw Error("Unexpected native request: "+command);
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  await get("nav-rtl").click();
+  await get("direction-reverse").click();
+  const source=get("reverse-source"), example=get("reverse-example"), load=get("reverse-file"), convert=get("reverse-convert");
+  const sample=await source.inputValue();
+  assert.match(sample,/^ORG 100\nLDA A\n/);
+  const bytes=Buffer.from(sample.replaceAll("\n","\r\n"));
+  // The file normalizes to the sample, but supplies its own export name.
+  await load.setInputFiles({name:"class-copy.asm",mimeType:"text/plain",buffer:bytes});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-convert"]')?.disabled===false);
+  await get("reverse-mode").selectOption("timed");
+  await convert.click();
+  const result=get("reverse-output"), original=await result.inputValue();
+  assert.match(original,/AC ← DR/);
+  await example.press("Enter");
+  assert.equal(await get("reverse-file-confirm").count(),0);
+  assert.equal(await source.inputValue(),sample);
+  assert.equal(await get("reverse-mode").inputValue(),"timed");
+  assert.equal(await result.inputValue(),original,"an identical example must not discard a valid translation");
+  assert.equal(await get("reverse-data-note").isVisible(),true);
+  await get("reverse-export").click();
+  await page.waitForFunction(()=>Boolean(window.__exampleExport));
+  assert.deepEqual(await page.evaluate(()=>window.__exampleExport),{content:original+"\n",fileName:"class-copy.rtl",format:"rtl"});
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Loading the already-open RTL example preserves the translation and file name",async()=>{
+ const url="http://127.0.0.1:4218";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4218","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl")return {assembly:"LDA X",lines:[1],guidance:null};
+    if(command==="save_export_file"){window.__exampleExport=args;return args.fileName;}
+    throw Error("Unexpected native request: "+command);
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  const source=get("rtl-source"),example=get("rtl-example"),mode=get("rtl-mode"),convert=get("rtl-convert");
+  await mode.selectOption("untimed");
+  await example.click();
+  await get("rtl-example-confirm").click();
+  const sample=await source.inputValue();
+  const bytes=Buffer.from(sample.replaceAll("\n","\r\n"));
+  await get("rtl-file-input").setInputFiles({name:"class-copy.rtl",mimeType:"text/plain",buffer:bytes});
+  await get("rtl-file-name").filter({hasText:"class-copy.rtl"}).waitFor();
+  await convert.click();
+  const result=get("rtl-output"),original=await result.inputValue();
+  assert.equal(original,"LDA X");
+  await example.press("Enter");
+  assert.equal(await get("rtl-example-confirm").count(),0);
+  assert.equal(await source.inputValue(),sample);
+  assert.equal(await mode.inputValue(),"untimed");
+  assert.equal(await result.inputValue(),original,"an identical example must not discard a valid translation");
+  assert.match(await get("rtl-file-name").textContent(),/class-copy\.rtl/);
+  await get("rtl-export").click();
+  await page.waitForFunction(()=>Boolean(window.__exampleExport));
+  assert.deepEqual(await page.evaluate(()=>window.__exampleExport),{content:original+"\n",fileName:"class-copy.asm",format:"asm"});
+ }finally{await browser?.close();server.kill();}
+});

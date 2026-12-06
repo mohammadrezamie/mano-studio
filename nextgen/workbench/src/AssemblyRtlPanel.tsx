@@ -19,7 +19,11 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
- function loadExample(){if(reading||busy)return;const value={name:"",text:sample};if(source.trim()&&source!==sample)setPending(value);else accept(value);}
+ function loadExample(){
+  if(reading||busy||source===sample)return;
+  const value={name:"",text:sample};
+  if(source.trim())setPending(value);else accept(value);
+ }
  function resolveReplacement(replace:boolean){
   if(!pending)return;
   if(replace)accept(pending);else setPending(null);
