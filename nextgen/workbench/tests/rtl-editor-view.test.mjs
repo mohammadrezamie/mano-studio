@@ -97,3 +97,43 @@ test("Overfull timed steps identify the offending row in both classroom language
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Settings keeps keyboard focus inside and returns it to either opener",async()=>{
+ const url="http://127.0.0.1:4296";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4296","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const editor=page.getByTestId("rtl-source");
+  await editor.fill("AC ← 0");
+  const openers=page.getByRole("button",{name:"Settings",exact:true});
+  assert.equal(await openers.count(),2);
+  const dialog=page.getByRole("dialog",{name:"Settings",exact:true});
+  const first=dialog.getByRole("button",{name:"English",exact:true});
+  const last=dialog.getByRole("button",{name:"Finish",exact:true});
+  const focused=locator=>locator.evaluate(el=>document.activeElement===el);
+  for(const [index,closeWithEscape] of [[0,true],[1,false]]){
+   const opener=openers.nth(index);
+   await opener.focus();
+   await page.keyboard.press("Enter");
+   await dialog.waitFor();
+   assert.equal(await focused(last),true);
+   await page.keyboard.press("Tab");
+   assert.equal(await focused(first),true,"Tab from Finish must wrap to the first dialog control");
+   await page.keyboard.press("Shift+Tab");
+   assert.equal(await focused(last),true,"Shift+Tab from the first control must wrap to Finish");
+   assert.equal(await page.locator("main").evaluate(el=>el.inert),true);
+   if(closeWithEscape)await page.keyboard.press("Escape");else await page.keyboard.press("Enter");
+   await dialog.waitFor({state:"detached"});
+   assert.equal(await focused(opener),true,"focus must return to the opener that launched Settings");
+   assert.equal(await page.locator("main").evaluate(el=>el.inert),false);
+   assert.equal(await editor.inputValue(),"AC ← 0");
+  }
+ }finally{await browser?.close();server.kill();}
+});
