@@ -59,17 +59,32 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  function invalidate(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  const editorToggle=useRef<HTMLButtonElement>(null);
+ const focusOnReturn=useRef(false);
+ function focusForwardEditor(){
+  if(plain)editor.current?.focus();
+  else if(focusEditorRef.current)focusEditorRef.current();
+  else editorToggle.current?.focus();
+ }
+ useLayoutEffect(()=>{
+  if(!forwardVisible||!focusOnReturn.current)return;
+  focusOnReturn.current=false;
+  if(!replacementPending)focusForwardEditor();
+ },[forwardVisible,plain,replacementPending]);
  function resolveReplacement(confirmed:boolean){
   if(pendingClear){if(confirmed){setFileName("");edit("");}else setPendingClear(false);}
   else if(pendingReverse!==null){if(confirmed){setFileName("");edit(pendingReverse);setMode("auto");}else setPendingReverse(null);}
   else if(pendingFile){if(confirmed)acceptFile(pendingFile);else setPendingFile(null);}
   else if(pendingExample){if(confirmed)applyExample(pendingExample);else setPendingExample(null);}
   else return;
-  if(plain)editor.current?.focus();
-  else if(focusEditorRef.current)focusEditorRef.current();
-  else editorToggle.current?.focus();
+  focusForwardEditor();
  }
  function requestReverseTransfer(text:string){
+  // Identical automatic input is a navigation action, not a document replacement.
+  if(source===text&&mode==="auto"){
+   focusOnReturn.current=true;
+   setDirection("forward");
+   return;
+  }
   // Supersede older pending work without clearing the current draft or result.
   revision.current++;setExportStatus("");
   setReading(false);setBusy(false);setPendingClear(false);setPendingFile(null);setPendingExample(null);
