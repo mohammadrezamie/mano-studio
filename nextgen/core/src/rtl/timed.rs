@@ -194,9 +194,23 @@ fn matches(step:&Step,expected:&str)->bool{
 fn reset(step:&Step)->bool{
     step.transfers.iter().any(|g| is_reset_transfer(g))
 }
-fn append_transfers(step: &mut Step, current: Vec<Vec<String>>) {
+fn timed_transfer_limit() -> usize {
+    static LIMIT: OnceLock<usize> = OnceLock::new();
+    *LIMIT.get_or_init(|| transfer_patterns().values().map(|p| p.full.len()).max().expect("static transfer patterns"))
+}
+fn check_transfer_limit(count: usize, line: usize) -> Result<(), Diagnostic> {
+    if count > timed_transfer_limit() {
+        return Err(error(line, "RTL_TRANSFER_LIMIT", "This timing step has more simultaneous transfers than any supported Mano step"));
+    }
+    Ok(())
+}
+fn append_transfers(step: &mut Step, current: Vec<Vec<String>>, line: usize) -> Result<(), Diagnostic> {
+    // Split rows only add transfers. Once the canonical ceiling is exceeded,
+    // a later row cannot complete this step. Do not keep sorting a growing group.
+    check_transfer_limit(step.transfers.len()+current.len(), line)?;
     step.transfers.extend(current);
     step.transfers.sort_unstable();
+    Ok(())
 }
 fn exact(step:&Step,t:u8,control:Control,expected:&str)->bool{
     step.time==t&&(step.control==Control::Bare||step.control==control)&&matches(step,expected)
@@ -322,6 +336,7 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
         let (head,body)=raw.split_once(':').ok_or_else(||error(line,"RTL_TIMING","Timed input requires a label on each transfer line"))?;
         let (control,time)=prefix(head,line)?;
         let current=transfers(body,line).map_err(|mut d|{d.column+=head.chars().count()+1;d})?;
+        check_transfer_limit(current.len(), line)?;
         if let Some(last)=block.last_mut(){
             // A completed reset ends the instruction even if the next
             // instruction uses the same decoder and timing (e.g. CLA, INC).
@@ -333,12 +348,12 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
             let same=last.time==time&&last.control==control;
             let ended=reset(last);
             if same&&!ended{
-                append_transfers(last, current);continue;
+                append_transfers(last, current, line)?;continue;
             }
             if ended{
                 match recognize(&block){
                     Ok(item)=>{instructions.push(item);block.clear();}
-                    Err(_) if same=>{append_transfers(block.last_mut().expect("nonempty block"), current);continue;}
+                    Err(_) if same=>{append_transfers(block.last_mut().expect("nonempty block"), current, line)?;continue;}
                     Err(d)=>return Err(d),
                 }
             }else if time<=last.time{
