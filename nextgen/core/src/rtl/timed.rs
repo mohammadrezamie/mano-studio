@@ -308,13 +308,15 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
 /// Every block must end in SC=0.
 /// Plain timing traces emit X; explicit validated #@mano-word annotations may preserve operands. Untimed shorthand is separate.
 pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
-    if super::reverse::has_address_metadata(source){return super::reverse::translate_addressed(source);}
-    translate_timed_plain(source)
-}
-pub(super) fn translate_timed_plain(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    if super::reverse::has_address_metadata(source){return super::reverse::translate_addressed(source);}
+    translate_timed_body(super::document_body(source))
+}
+// The caller has already checked the complete document and handled its BOM.
+// Addressed instruction bodies are fragments, not individual documents.
+pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
-    for (idx,raw) in super::source_lines(source).enumerate(){
+    for (idx,raw) in super::physical_rows(body).enumerate(){
         let line=idx+1;let raw=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
         if raw.trim().is_empty(){continue;}
         let (head,body)=raw.split_once(':').ok_or_else(||error(line,"RTL_TIMING","Timed input requires a label on each transfer line"))?;

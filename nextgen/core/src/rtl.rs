@@ -255,9 +255,15 @@ fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:O
 // Strip comments before splitting, preserve physical line and Unicode columns.
 // Split physical rows before finding comments or recognizing a dialect. CRLF
 // consumes one boundary; a lone CR is also a boundary, not inline whitespace.
-fn source_lines(source:&str)->impl Iterator<Item=&str>{
-    source.strip_prefix('\u{feff}').unwrap_or(source).split_terminator('\n')
+fn document_body(source:&str)->&str{
+    source.strip_prefix('\u{feff}').unwrap_or(source)
+}
+fn physical_rows(source:&str)->impl Iterator<Item=&str>{
+    source.split_terminator('\n')
         .flat_map(|line|line.strip_suffix('\r').unwrap_or(line).split('\r'))
+}
+fn source_lines(source:&str)->impl Iterator<Item=&str>{
+    physical_rows(document_body(source))
 }
 
 // Empty groups are syntax errors; a blank/comment-only line is allowed.
