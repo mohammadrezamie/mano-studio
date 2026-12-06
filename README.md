@@ -30,6 +30,8 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 Setup includes the offline WebView2 Evergreen installer and reuses an existing runtime. Portable requires an installed WebView2 runtime. Both are unsigned manual downloads; verify the SHA-256 checksums. No separate Python, Qt or Node.js runtime is needed. Keep original files and Gen 1 installations; automatic migration is not qualified. Hosted Windows installation and export checks passed; a separate clean disconnected-machine test was not performed.
 
+Beta installs separately from Stable. Hosted coexistence and independent uninstall passed; full settings isolation is not yet verified. Both channels require manual updates. The Beta contains the refined IC/M orbit branding; Stable retains its published logo.
+
 ## Workspaces
 
 | Area | Gen 2 scope |
@@ -65,17 +67,8 @@ npm run build
 
 The public Stable tag is immutable. The main branch presents Gen 2 as the primary product; Stable maintenance and forward Beta have independent branches and verification. The legacy Python/Qt implementation is retained temporarily for academic review, historical reproducibility and remaining reference checks, not as the active product.
 
-<details>
-<summary>Historical Python/Qt review downloads and standalone converter</summary>
+Historical Python/Qt source and review evidence: [archive branch](https://github.com/mohammadrezamie/mano-studio/tree/archive/gen1-python-qt) · [Original academic converter](rtl_translator.py) · [Historical download records](docs/DOWNLOADS.md#historical-pythonqt-review-packages).
 
-[Original converter](rtl_translator.py) · [Instructor review](docs/INSTRUCTOR_REVIEW.md). These temporary review artifacts are not public product releases; GitHub sign-in is required.
-
-| Historical channel | Setup | Portable |
-|---|---|---|
-| Gen 1 Stable-track | [Review artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15389278627) | [Review artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440659703/artifacts/15388824904) |
-| Gen 1 Beta-track | [Review artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389338912) | [Review artifact](https://github.com/mohammadrezamie/mano-studio/actions/runs/46440686714/artifacts/15389686830) |
-
-</details>
 
 ## Team and acknowledgments
 

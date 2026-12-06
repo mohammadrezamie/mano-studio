@@ -1,33 +1,16 @@
-"""Read-only check for the four current Stable/Beta review download links.
+"""Read-only public release availability/provenance check; no binary download or write.
 
-This verifies GitHub metadata, not the safety/authenticity of the binaries.
-It does not publish, renew or mirror an artifact.
+GitHub metadata is not a security certification or signature verification.
+Historical temporary Actions artifacts are not product distribution targets.
 """
-import argparse
-from datetime import datetime, timezone, timedelta
 import json
 import os
 from pathlib import Path
-import re
 import urllib.request
 
 REPO = "mohammadrezamie/mano-studio"
-LINK = re.compile(r"https://github\.com/" + REPO + r"/actions/runs/(\d+)/artifacts/(\d+)")
-
-
-GEN2_PREVIEW_SECTION = re.compile(
-    r"^## Generation 2 engineering previews[ \t]*\r?\n.*?(?=^#{1,2}[ \t]|\Z)",
-    re.MULTILINE | re.DOTALL,
-)
-
-
-def artifact_links(markdown):
-    # Short-lived engineering previews have their own evidence and expiry.
-    review_markdown = GEN2_PREVIEW_SECTION.sub("", markdown)
-    links = tuple(dict.fromkeys(LINK.findall(review_markdown)))
-    if len(links) != 4 or len({artifact for _, artifact in links}) != 4:
-        raise ValueError("Expected four distinct current review artifacts")
-    return links
+RELEASE_URL = "https://github.com/" + REPO + "/releases/download/"
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def fetch(path):
@@ -35,7 +18,7 @@ def fetch(path):
         "https://api.github.com/repos/" + REPO + path,
         headers={"Accept": "application/vnd.github+json",
                  "X-GitHub-Api-Version": "2022-11-28",
-                 "User-Agent": "Mano-Studio-download-check"},
+                 "User-Agent": "Mano-Studio-public-release-check"},
     )
     token = os.environ.get("GITHUB_TOKEN")
     if token:
@@ -44,45 +27,63 @@ def fetch(path):
         return json.load(response)
 
 
-def check(links, get=fetch, now=None, warning_days=7):
-    now = now or datetime.now(timezone.utc)
+def targets(root=ROOT):
+    approvals = root / "release-approvals"
+    stable = json.loads((approvals / "gen2-v1.json").read_text(encoding="utf-8"))
+    beta = json.loads((approvals / "gen2-beta-publication.json").read_text(encoding="utf-8"))
+    candidate = json.loads((approvals / "gen2-beta-candidate-evidence.json").read_text(encoding="utf-8"))
+    if beta["assets"] != candidate["assets"] or beta["source_tree"] != candidate["tree"] or beta["publication_approved"] is not True:
+        raise ValueError("Beta approval mismatch")
+    return [
+        {"id": 470656723, "tag": stable["tag"], "prerelease": False,
+         "head": stable["head_sha"], "assets": stable["assets"]},
+        {"id": 470929760, "tag": beta["tag"], "prerelease": True,
+         "head": candidate["candidate_head"], "assets": beta["assets"]},
+    ]
+
+
+def validate_links(specs, *markdown):
+    for spec in specs:
+        tag = spec["tag"]
+        for name in (f"ManoStudio-Setup-{tag}-x64.exe", f"ManoStudio-{tag}-Windows-x64.zip"):
+            url = RELEASE_URL + tag + "/" + name
+            if name not in spec["assets"] or any("(" + url + ")" not in doc for doc in markdown):
+                raise ValueError("Missing canonical public download: " + url)
+
+
+def check(specs, get=fetch):
     failures = []
-    runs = {}
-    for run_id, artifact_id in links:
-        artifact = get("/actions/artifacts/" + artifact_id)
-        run = runs.get(run_id)
-        if run is None:
-            run = get("/actions/runs/" + run_id)
-            runs[run_id] = run
-        expires = datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00"))
-        label = artifact.get("name", artifact_id)
-        if (str(artifact.get("id")) != artifact_id
-                or str(run.get("id")) != run_id
-                or str(artifact.get("workflow_run", {}).get("id")) != run_id
-                or artifact.get("workflow_run", {}).get("head_sha") != run.get("head_sha")
-                or run.get("conclusion") != "success"
-                or not re.fullmatch(r"sha256:[0-9a-f]{64}", artifact.get("digest") or "")):
-            failures.append(f"{label}: artifact/run evidence mismatch")
-        if artifact.get("expired") is not False or expires <= now:
-            failures.append(f"{label}: expired")
-        elif expires <= now + timedelta(days=warning_days):
-            failures.append(f"{label}: expires soon ({expires.isoformat()})")
-        print(f"{label}: run {run_id}, artifact {artifact_id}, expiry {expires.isoformat()}")
+    stable = [s for s in specs if s["prerelease"] is False]
+    if len(stable) != 1 or get("/releases/latest").get("id") != stable[0]["id"]:
+        failures.append("Latest Stable identity mismatch")
+    for s in specs:
+        tag = s["tag"]
+        release = get("/releases/" + str(s["id"]))
+        if (release.get("id") != s["id"] or release.get("tag_name") != tag
+                or release.get("draft") is not False or release.get("prerelease") is not s["prerelease"]
+                or not release.get("published_at")):
+            failures.append(tag + ": release identity mismatch")
+        ref = get("/git/ref/tags/" + tag).get("object", {})
+        if ref.get("type") != "commit" or ref.get("sha") != s["head"]:
+            failures.append(tag + ": tag target mismatch")
+        assets = release.get("assets", [])
+        if (len(assets) != len(s["assets"])
+                or {a.get("name"): a.get("digest") for a in assets} != {k:"sha256:"+v for k,v in s["assets"].items()}
+                or any(a.get("state") != "uploaded" or not isinstance(a.get("size"), int) or a["size"] <= 0
+                       or a.get("browser_download_url") != RELEASE_URL + tag + "/" + a.get("name", "") for a in assets)):
+            failures.append(tag + ": asset identity mismatch")
+        print(f"{tag}: checked release {s['id']}, {len(assets)} assets")
     return failures
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--warning-days", type=int, default=7)
-    args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
-    links = artifact_links((root / "docs/DOWNLOADS.md").read_text(encoding="utf-8"))
-    if set(links) != set(artifact_links((root / "README.md").read_text(encoding="utf-8"))):
-        raise SystemExit("README and download center disagree")
-    failures = check(links, warning_days=args.warning_days)
+    specs = targets()
+    validate_links(specs, (ROOT / "README.md").read_text(encoding="utf-8"),
+                   (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8"))
+    failures = check(specs)
     if failures:
         raise SystemExit("\n".join(failures))
-    print("Review links verified; this is not public release approval.")
+    print("Both public release tags, exact asset metadata and download links verified.")
 
 
 if __name__ == "__main__":
