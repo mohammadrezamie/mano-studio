@@ -1,4 +1,4 @@
-import {useRef,useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 import {Cpu,Play,ChevronLeft,ChevronRight,RotateCcw} from "lucide-react";
 import {native} from "./model";
 import {localizeDiagnostic} from "./rtl";
@@ -39,7 +39,9 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const [pendingExample,setPendingExample]=useState(false);
  const revision=useRef(0);
  const exampleButton=useRef<HTMLButtonElement>(null);
+ const keepButton=useRef<HTMLButtonElement>(null);
  const editor=useRef<HTMLTextAreaElement>(null);
+ useLayoutEffect(()=>{if(active&&pendingExample)keepButton.current?.focus();},[active,pendingExample]);
  function jumpToSource(line:number){
   const element=editor.current;
   if(!element||!Number.isSafeInteger(line)||line<1)return;
@@ -80,9 +82,11 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
  <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} onClick={requestExample}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="cpu-run" disabled={!native||busy||pendingExample||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
- {pendingExample&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی با مثال":"Replace with example"}>
+ {pendingExample&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی با مثال":"Replace with example"} onKeyDown={event=>{
+  if(event.key==="Escape"){event.preventDefault();event.stopPropagation();keepDraft();}
+ }}>
  <p>{fa?"برنامه اسمبلی فعلی و رد اجرای آن با مثال جایگزین شود؟":"Replace the current Assembly draft and discard its trace?"}</p>
- <button data-testid="cpu-example-cancel" onClick={keepDraft}>{fa?"حفظ متن":"Keep draft"}</button>
+ <button ref={keepButton} data-testid="cpu-example-cancel" onClick={keepDraft}>{fa?"حفظ متن":"Keep draft"}</button>
  <button data-testid="cpu-example-confirm" className="primary" onClick={applyExample}>{fa?"جایگزینی":"Replace"}</button>
  </div>}</div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>

@@ -1268,15 +1268,29 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   const address=page.getByTestId("cpu-memory-address");
   await address.waitFor();
   await page.getByTestId("cpu-next").click();
-  await page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true}).click();
+  const exampleButton=page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true});
+  const keepDraft=page.getByTestId("cpu-example-cancel");
+  await exampleButton.press("Enter");
   assert.equal(await source.inputValue(),program,"Requesting an example must not discard the current Assembly draft");
   assert.match(await page.getByTestId("cpu-clock").textContent(),/^1 \/ 2/);
   assert.equal(await page.getByTestId("cpu-run").isDisabled(),true);
-  await page.getByTestId("cpu-example-cancel").click();
-  assert.equal(await page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true}).evaluate(el=>document.activeElement===el),true);
-  assert.equal(await source.inputValue(),program);
-  assert.match(await page.getByTestId("cpu-clock").textContent(),/^1 \/ 2/);
-  assert.equal(await page.getByTestId("cpu-run").isEnabled(),true);
+  assert.equal(await keepDraft.evaluate(el=>document.activeElement===el),true,"Focus the safe choice before offering replacement");
+  // Exercise both cancellation paths using actual keyboard focus, not a locator press that moves it.
+  for(const key of ["Escape","Enter"]){
+   await page.keyboard.press(key);
+   assert.equal(await keepDraft.count(),0);
+   assert.equal(await exampleButton.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await source.inputValue(),program);
+   assert.match(await page.getByTestId("cpu-clock").textContent(),/^1 \/ 2/);
+   assert.equal(await page.getByTestId("cpu-run").isEnabled(),true);
+   if(key==="Escape")await page.keyboard.press("Enter");
+  }
+  await exampleButton.press("Enter");
+  await page.getByTestId("nav-rtl").click();
+  assert.equal(await keepDraft.evaluate(el=>document.activeElement===el),false);
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await keepDraft.evaluate(el=>document.activeElement===el),true,"Resuming the prompt restores its safe choice");
+  await page.keyboard.press("Escape");
   await page.getByTestId("cpu-prev").click();
   async function type(value){
    await address.focus();
@@ -1309,7 +1323,7 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   await page.getByRole("button",{name:"پایان",exact:true}).click();
   await verifyAddresses();
   await type("1234");
-  assert.match(await page.getByRole("alert").textContent(),/آدرس ۱۲ بیتی/);
+  assert.match(await page.getByTestId("cpu-panel").getByRole("alert").textContent(),/آدرس ۱۲ بیتی/);
   const sourceLink=page.getByTestId("cpu-jump-source");
   for(const lang of ["fa","en"]){
    if(lang==="en"){
@@ -1363,7 +1377,10 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   assert.equal(await errorLink.count(),0,"A document-level fault must not claim line 1");
   await page.getByTestId("cpu-panel").getByRole("button",{name:"مثال",exact:true}).click();
   assert.equal(await source.inputValue(),"; comment only");
-  await page.getByTestId("cpu-example-confirm").click();
+  assert.equal(await keepDraft.evaluate(el=>document.activeElement===el),true);
+  await page.keyboard.press("Tab");
+  assert.equal(await page.getByTestId("cpu-example-confirm").evaluate(el=>document.activeElement===el),true);
+  await page.keyboard.press("Enter");
   assert.equal(await source.evaluate(el=>document.activeElement===el),true);
   assert.match(await source.inputValue(),/^ORG 100\nLDA A\n/);
   assert.equal(await error.count(),0);
