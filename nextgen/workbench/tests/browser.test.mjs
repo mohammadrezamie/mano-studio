@@ -53,6 +53,64 @@ test("Clearing an RTL draft asks first and preserves the translation when cancel
  }finally{await browser?.close();server.kill();}
 });
 
+test("Circuit dragging remains owned by the initiating pointer",async()=>{
+ const url="http://127.0.0.1:4145";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4145","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({hasTouch:true,viewport:{width:1360,height:840}});
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  await page.getByTestId("nav-lab").click();
+  const a=page.locator('[data-node="A"]'),b=page.locator('[data-node="B"]');
+  const originalA=await a.getAttribute("transform"),originalB=await b.getAttribute("transform");
+  const coordinates=(node,id)=>node.evaluate((el,id)=>{
+   const p=new DOMPoint(50,30).matrixTransform(el.getScreenCTM());
+   return {x:p.x,y:p.y,id};
+  },id);
+  const a1=await coordinates(a,1),b2=await coordinates(b,2);
+  const cdp=await page.context().newCDPSession(page);
+  const touch=(type,touchPoints)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+  await touch("touchStart",[a1]);
+  await touch("touchStart",[a1,b2]);
+  await touch("touchMove",[a1,{...b2,x:b2.x+25}]);
+  assert.equal(await a.getAttribute("transform"),originalA,"moving the other contact must not drag A");
+  assert.equal(await b.getAttribute("transform"),originalB,"a secondary contact must not take over the drag");
+  await touch("touchMove",[{...a1,x:a1.x+35},{...b2,x:b2.x+25}]);
+  await touch("touchEnd",[]);
+  assert.notEqual(await a.getAttribute("transform"),originalA,"the original contact can still drag A");
+  assert.equal(await b.getAttribute("transform"),originalB);
+  const undo=page.getByRole("button",{name:"Undo",exact:true});
+  await undo.click();
+  assert.equal(await a.getAttribute("transform"),originalA);
+  assert.equal(await undo.isDisabled(),true,"only the owned drag is an undoable edit");
+
+  const canvas=page.locator(".canvasWrap > svg");
+  const point=await coordinates(a,1);
+  await page.evaluate(()=>document.querySelector(".canvasWrap > svg").addEventListener("pointerdown",e=>{
+   window.__manoPointer=e.pointerId;
+  },{once:true}));
+  await page.mouse.move(point.x,point.y);
+  await page.mouse.down();
+  const aValue=a.locator(".nodeValue");
+  await page.waitForFunction(()=>/^[01]$/.test(document.querySelector('[data-node="A"] .nodeValue')?.textContent??""));
+  const value=await aValue.textContent();
+  assert.equal(await canvas.evaluate(el=>{
+   const id=window.__manoPointer;
+   if(!el.hasPointerCapture(id))return false;
+   el.releasePointerCapture(id);
+   return true;
+  }),true,"the test must interrupt an actual captured mouse gesture");
+  await page.mouse.move(point.x+1,point.y);
+  await page.mouse.up();
+  assert.equal(await aValue.textContent(),value,"an interrupted capture is not an input click");
+  await page.mouse.click(point.x,point.y);
+  await page.waitForFunction(old=>document.querySelector('[data-node="A"] .nodeValue')?.textContent!==old,value);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("Forward RTL replacement prompts keep keyboard focus on the safe choice and restore the active editor",async()=>{
  const url="http://127.0.0.1:4146";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4146","--strictPort"],{stdio:"ignore"});
