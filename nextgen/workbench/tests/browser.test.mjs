@@ -2718,3 +2718,51 @@ test("A pointer released before capture becomes active cannot toggle an input",a
   await page.waitForFunction(old=>document.querySelector('[data-node="A"] .nodeValue')?.textContent!==old,before);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Recovered assembly drafts keep native error lines aligned in both editors",async()=>{
+ const url="http://127.0.0.1:4141";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4141","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const saved of ["ORG 100\r\nCLA\rNOTANOP\r\nHLT","ORG 100\rCLA\rNOTANOP\rHLT"]){
+   const page=await browser.newPage();
+   const shown="ORG 100\nCLA\nNOTANOP\nHLT";
+   await page.addInitScript(({saved,shown})=>{
+    localStorage.setItem("mano.tour","done");
+    sessionStorage.setItem("mano.classroom.session-draft.v1.asm",JSON.stringify({version:1,source:saved,mode:"compact"}));
+    sessionStorage.setItem("mano.classroom.session-draft.v1.cpu",JSON.stringify({version:1,source:saved,mode:128}));
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="translate_assembly"||command==="trace_cpu"){
+      if(args.source!==saved&&args.source!==shown)throw Error("Recovered assembly text changed");
+      // Both newline encodings report this physical line in the native assembler.
+      throw {line:3,column:1,code:"ASM_OPCODE",message:"Unknown named Basic Computer instruction"};
+     }
+     throw Error("Unexpected native request: "+command);
+    }}};
+   },{saved,shown});
+   await page.goto(url);
+   await page.getByTestId("nav-rtl").click();
+   await page.getByTestId("direction-reverse").click();
+   const reverse=page.getByTestId("reverse-source");
+   assert.equal(await reverse.inputValue(),shown);
+   await page.getByTestId("reverse-convert").click();
+   await page.getByTestId("reverse-error").press("Enter");
+   const selected=box=>box.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd));
+   const reverseSelection=await selected(reverse);
+   assert.equal(await page.getByTestId("reverse-export").isDisabled(),true);
+   assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+   await page.getByTestId("nav-cpu").click();
+   const cpu=page.getByTestId("cpu-source");
+   assert.equal(await cpu.inputValue(),shown);
+   await page.getByTestId("cpu-run").click();
+   await page.getByTestId("cpu-error").waitFor();
+   const jump=page.getByTestId("cpu-jump-error");
+   let cpuSelection=null;
+   if(await jump.count()){await jump.press("Enter");cpuSelection=await selected(cpu);}
+   assert.deepEqual({reverse:reverseSelection,cpu:cpuSelection},{reverse:"NOTANOP",cpu:"NOTANOP"});
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

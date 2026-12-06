@@ -16,7 +16,9 @@ function readDraft<M extends string|number>(key:string,fallback:Draft<M>,modes:r
   if(!raw||raw.length>MAX_RECORD_CODE_UNITS)return fallback;
   const value=JSON.parse(raw);
   if(value?.version!==1||typeof value.source!=="string"||!modeIsAllowed(value.mode,modes)||!sourceFits(value.source))return fallback;
-  return {source:value.source,mode:value.mode};
+  // Textareas display LF even when a previously saved draft contains CRLF or CR.
+  // Keep the restored state in those same coordinates for diagnostics and traces.
+  return {source:value.source.replace(/\r\n?/g,"\n"),mode:value.mode};
  }catch{return fallback;}
 }
 
