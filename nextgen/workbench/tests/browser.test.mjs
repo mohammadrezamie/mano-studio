@@ -1662,6 +1662,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
     window.smokeRequests=0;
     window.__TAURI__={core:{invoke:async(command,args)=>{
      if(command==="smoke_enabled"){window.smokeRequests++;return enabled;}
+     if(command==="update_center_status")return {app_version:"0.2.0",installed_channel:"preview",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
      if(command==="simulate_circuit"){
       if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
        window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
@@ -2023,8 +2024,10 @@ test("Update Center disables cancellation once signature verification begins",as
   await cancel.waitFor();
   assert.equal(await cancel.isDisabled(),false);
   await page.evaluate(()=>window.__updateProgress?.({payload:{phase:"verifying",downloaded:1024,total:1024}}));
+   await page.getByText("Verifying signature and digest",{exact:true}).waitFor();
   assert.equal(await cancel.isDisabled(),true);
   await page.evaluate(()=>window.__updateProgress?.({payload:{phase:"installing",downloaded:1024,total:1024}}));
+   await page.getByText("Launching installer",{exact:true}).waitFor();
   assert.equal(await cancel.isDisabled(),true);
   await page.evaluate(()=>window.__finishUpdate?.({ok:false,code:"UPDATE_SIGNATURE_INVALID",message:"Signature rejected"}));
   await page.getByText("The installer signature or signed version did not verify.").waitFor();
