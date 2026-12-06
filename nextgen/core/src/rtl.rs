@@ -86,6 +86,23 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
     }
     let mut out=Vec::new();let mut i=0;
     while i<tokens.len(){
+        // Treat an explicit address wrapper as one literal token. Emit it
+        // directly rather than shifting the remaining input for every match.
+        // Bare 0B10 still means hexadecimal; only operands interpret wrappers.
+        if let [base, open, digits, close, ..] = &tokens[i..] {
+            if matches!(base.text.as_str(), "HEX" | "DEC" | "BIN" | "OCT")
+                && open.text == "(" && close.text == ")"
+                && !digits.text.is_empty()
+                && digits.text.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_')
+            {
+                out.push(Token {
+                    text: format!("{}({})", base.text, digits.text),
+                    column: base.column,
+                });
+                i += 4;
+                continue;
+            }
+        }
         if matches!(tokens[i].text.as_str(),"AC"|"IR"){
             let register=tokens[i].text.as_str();
             let tail=&tokens[i+1..];
@@ -108,20 +125,6 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
             }
         }
         out.push(tokens[i].clone());i+=1;
-    }
-    // Explicit radix wrappers are a single literal token. Bare addresses keep
-    // their historic hexadecimal meaning: 0B10 is a valid hex address, not binary.
-    // Only a matching address operand may interpret this synthetic token.
-    let mut i=0;
-    while i+3<out.len(){
-        if matches!(out[i].text.as_str(),"HEX"|"DEC"|"BIN"|"OCT")&&
-            out[i+1].text=="("&&out[i+3].text==")"&&
-            !out[i+2].text.is_empty()&&out[i+2].text.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_'){
-            let literal=format!("{}({})",out[i].text,out[i+2].text);
-            out[i].text=literal;
-            out.drain(i+1..i+4);
-        }
-        i+=1;
     }
     // Remove exactly one balanced outer pair around an IF condition.
     // Keep source columns and do not rewrite arithmetic or nested expressions.

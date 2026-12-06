@@ -124,3 +124,16 @@ fn guided_store_and_explicit_scratch_share_address_interpretation(){
         assert!(translate_guided(source).is_err(),"{source}");
     }
 }
+
+#[test]
+fn adjacent_address_wrappers_stay_separate_and_invalid() {
+    // Every wrapper is valid by itself, but none of the converters may
+    // collapse adjacent operands into a valid single address.
+    let malformed = format!("# preceding comment\nAC ← M[{}]", "HEX(1) DEC(1) BIN(1) OCT(1) ".repeat(512));
+    for error in [translate_shorthand(&malformed).unwrap_err(), translate_auto(&malformed).unwrap_err()] {
+        assert_eq!(error.line, 2);
+    }
+    let bad_digit = "AC ← M[BIN(2)]";
+    let error = translate_shorthand(bad_digit).unwrap_err();
+    assert_eq!((error.line, error.column, error.code), (1, 8, "RTL_ADDRESS"));
+}
