@@ -43,10 +43,18 @@ Promotion gates for Gen2: exact integrated branch with P0 RTL/ASM regression, ac
 
 A Stable installation may explicitly choose the latest qualified Beta and a Beta installation may explicitly return to the latest qualified Stable, even if its version number is lower. Normal updates remain monotonic and channel-bound. The separate switch plan must display both installed and target versions, removed or experimental capabilities, downgrade status, project-format compatibility, possible loss of Beta-only features, backup/export and rollback instructions; require explicit confirmation. Unknown compatibility blocks replacement until backup and a verified migration/parallel-install path exist. Never use an unsigned package, disable updater verification or silently downgrade. Installed channel changes only after successful installation and startup, not when selecting a feed. The Rust switch plan is a policy-only first step; actual verified downgrade installation remains a separate gate.
 
-## Guarded native integration candidate
+## Guarded native integration - merged to develop/nextgen-v2 (PR #403)
+
+PR #403 merged at `e53bd07c199e2d43678de5ebaf1155a8f991be1d`. All seven exact-head workflows passed, including the Windows NSIS package, native installed smoke and uninstall. The preview artifact is `gen2-0.2.0-windows-x64-setup-experiment` (run 47612203994, artifact 15972796051); it is not a public release. The accompanying Windows x64 inventory contains 189 Rust packages and 336 license texts, no missing license texts, and five slash-separated legacy declarations that still require manual interpretation. This is dependency evidence, not legal clearance.
+
+## Guarded native integration
 
 The former native updater module, bilingual UI and tests are reconciled on the current forward source with the existing save/export IPC preserved. The package qualification gate is explicitly closed even if a public key is configured; it must not be opened by an environment variable or a generic Windows architecture check. Native and browser tests cover disabled behavior, bounded manifest/installer validation, and cancellation state. The new dependency graph requires independent license and security review. No automatic checks, live feed, signing trust, or completed real update are claimed. This work is deliberately independent of the unsigned Beta packaging candidate.
 
-## Opt-in automatic notification candidate
+## Opt-in automatic notification - integrated to develop/nextgen-v2 (PR #403)
+
+Eight deterministic scheduler tests and the React workbench checks passed on the merged integration. The scheduler remains inactive in shipped packages until the native status reports a fully qualified installed package and automatic checks are explicitly enabled by a reviewed release configuration.
+
+## Opt-in automatic notifications
 
 The frontend preference defaults to off and persists locally. A native-only scheduler waits 15 seconds after startup/dialogs, checks at six-hour intervals, skips hidden windows, deduplicates notifications by channel and version and never calls installation. It discards stale asynchronous results after cancellation. Manual check and explicit install confirmation remain separate. The native status must report all readiness flags, including automatic_checks_enabled and package_qualified; both are deliberately false in the guarded integration, so this code cannot enable network activity in a production build yet. Unit tests use fake scheduling and IPC, not live release feeds. A signed native end-to-end rollout remains blocked on package qualification and signing.
