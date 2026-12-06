@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from windows_rust_inventory import ROOT, generate
 from windows_rust_notices import build_bundle
 
 
@@ -51,6 +52,48 @@ class NoticeBundleTests(unittest.TestCase):
             self.assertTrue((output / "SOURCES.md").is_file())
             saved_index = json.loads((output / "index.json").read_text(encoding="utf-8"))
             self.assertEqual(saved_index, index)
+
+    def test_beta_desktop_packages_the_canonical_license_alongside_third_party_text(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE").write_bytes(b"Exact third-party notice\n")
+            (root / "Cargo.toml").touch()
+            metadata = {
+                "packages": [
+                    {
+                        "id": "desktop", "name": "mano-studio-gen2", "version": "1.1.0-beta.1",
+                        "source": None, "license": "MIT",
+                        "manifest_path": str(ROOT / "nextgen/desktop/src-tauri/Cargo.toml"),
+                    },
+                    {
+                        "id": "tauri", "name": "tauri", "version": "2.13.0",
+                        "source": "registry+https://github.com/rust-lang/crates.io-index", "license": "MIT",
+                        "manifest_path": str(root / "Cargo.toml"),
+                    },
+                ],
+                "resolve": {"root": "desktop", "nodes": [
+                    {"id": "desktop", "features": []}, {"id": "tauri", "features": ["default", "custom-protocol"]},
+                ]},
+            }
+            lock = (
+                'version = 4\n[[package]]\nname = "mano-studio-gen2"\nversion = "1.1.0-beta.1"\n'
+                '[[package]]\nname = "tauri"\nversion = "2.13.0"\n'
+                'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+                f'checksum = "{"a" * 64}"\n'
+            ).encode()
+            report = generate(metadata, lock, "mano-studio-gen2 v1.1.0-beta.1 (/checkout)\ntauri v2.13.0\n")
+            output = root / "notices"
+            index = build_bundle(metadata, report, output)
+            self.assertEqual(index["package_count"], 2)
+            self.assertEqual(index["license_file_count"], 2)
+            self.assertEqual(
+                (output / "packages" / "mano-studio-gen2-1.1.0-beta.1" / "LICENSE").read_bytes(),
+                (ROOT / "LICENSE").read_bytes(),
+            )
+            self.assertEqual(
+                (output / "packages" / "tauri-2.13.0" / "LICENSE").read_bytes(),
+                b"Exact third-party notice\n",
+            )
 
     def test_bundle_fails_if_a_license_source_changes_after_inventory(self):
         with tempfile.TemporaryDirectory() as directory:

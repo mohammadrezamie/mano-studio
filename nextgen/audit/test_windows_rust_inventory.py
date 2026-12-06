@@ -1,7 +1,8 @@
 import copy
+from contextlib import chdir
 import unittest
 
-from windows_rust_inventory import REGISTRY, generate, license_text_inventory, selected_packages
+from windows_rust_inventory import REGISTRY, ROOT, generate, license_text_inventory, selected_packages
 
 
 def fixture():
@@ -149,8 +150,6 @@ class InventoryTests(unittest.TestCase):
             ("webview2-com", "0.39.1", "MIT", "upstream"),
             ("webview2-com-sys", "0.39.1", "MIT", "upstream"),
             ("alloc-stdlib", "0.3.0", "BSD-3-Clause", "upstream"),
-            ("mano-core", "0.1.0", "MIT", "repository"),
-            ("mano-studio-gen2", "0.2.0", "MIT", "repository"),
         ]
         for name, version, license_expression, origin in packages:
             with self.subTest(package=name):
@@ -163,6 +162,54 @@ class InventoryTests(unittest.TestCase):
                 self.assertEqual(records[0]["origin"], origin)
                 self.assertEqual(len(records[0]["sha256"]), 64)
                 self.assertGreater(records[0]["size_bytes"], 100)
+
+    def test_only_exact_local_mano_manifests_can_use_the_repository_license(self):
+        packages = [
+            ("mano-core", "0.1.0", "nextgen/core/Cargo.toml"),
+            ("mano-studio-gen2", "0.2.0", "nextgen/desktop/src-tauri/Cargo.toml"),
+            ("mano-studio-gen2", "1.1.0-beta.1", "nextgen/desktop/src-tauri/Cargo.toml"),
+        ]
+        for name, version, manifest in packages:
+            with self.subTest(package=name, version=version):
+                package = {
+                    "name": name, "version": version, "license": "MIT", "source": None,
+                    "manifest_path": str(ROOT / manifest),
+                }
+                records = license_text_inventory(package)
+                self.assertEqual(len(records), 1)
+                self.assertEqual((records[0]["path"], records[0]["origin"]), ("LICENSE", "repository"))
+                self.assertEqual(len(records[0]["sha256"]), 64)
+                self.assertGreater(records[0]["size_bytes"], 100)
+                with self.assertRaisesRegex(ValueError, "license override expects 'MIT'"):
+                    license_text_inventory(dict(package, license="Apache-2.0"))
+
+    def test_mano_name_or_version_cannot_substitute_for_source_and_manifest(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            foreign = Path(directory) / "Cargo.toml"
+            foreign.touch()
+            package = {
+                "name": "mano-studio-gen2", "version": "0.2.0", "license": "MIT", "source": None,
+                "manifest_path": str(ROOT / "nextgen/desktop/src-tauri/Cargo.toml"),
+            }
+            for impostor in (
+                dict(package, source=REGISTRY),
+                dict(package, source="git+https://example.invalid/repository"),
+                dict(package, manifest_path=str(foreign)),
+                dict(package, manifest_path=str(ROOT / "nextgen/core/Cargo.toml")),
+                {key: value for key, value in package.items() if key != "source"},
+                {key: value for key, value in package.items() if key != "manifest_path"},
+            ):
+                with self.subTest(package=impostor):
+                    self.assertEqual(license_text_inventory(impostor), [])
+
+            # The relative path must point to the real manifest even when the
+            # packaging workflow launches these tests from nextgen/desktop.
+            with chdir(ROOT):
+                relative = dict(package, manifest_path="nextgen/desktop/src-tauri/Cargo.toml")
+                self.assertEqual(license_text_inventory(relative), [])
 
     def test_declared_license_file_must_stay_inside_package_root(self):
         import tempfile
