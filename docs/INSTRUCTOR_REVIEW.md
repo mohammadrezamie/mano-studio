@@ -3,7 +3,7 @@
 Use this guide to understand the software, inspect its conversion engine, and reproduce a result without installing the full desktop application.
 
 1. [Inspect rtl_translator.py](../rtl_translator.py). All RTL-to-Assembly rules, validation, diagnostics and file I/O are inside this readable, standard-library-only file with Persian technical comments.
-2. [Download the current Windows review candidate](DOWNLOADS.md). Stable is the conservative review choice. GitHub login is required; review limits are explained there.
+2. [Download the public Stable release for Windows x64](DOWNLOADS.md#public-stable--v100). The Setup EXE and Portable ZIP are available without signing in to GitHub. See the download guide for prerequisites, checksums and installation limits. The separate Beta release is for trying newer changes.
 3. Reproduce the example below or run the complete textbook-style fixture.
 
 ```text
