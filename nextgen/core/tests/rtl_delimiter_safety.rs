@@ -66,3 +66,26 @@ fn balanced_memory_and_register_delimiters_remain_supported(){
     );
     assert_eq!(translate_timed(source).unwrap()[0].assembly(),"LDA X");
 }
+
+#[test]
+fn parenthesized_skip_conditions_normalize_without_crossing_transfers() {
+    use mano_core::rtl::translate_shorthand;
+    for (source,mnemonic) in [
+        ("IF (E = 0) THEN PC ← PC + 1","SZE"),
+        ("IF (AC(15) = 1) THEN PC ← PC + 1","SNA"),
+        ("M[100] ← M[100] + 1, IF (M[100] = 0) THEN PC ← PC + 1","ISZ 100"),
+    ]{
+        assert_eq!(translate_shorthand(source).unwrap()[0].assembly(),mnemonic);
+    }
+    for source in [
+        "IF (E = 0, AC = 0) THEN PC ← PC + 1",
+        "IF () THEN PC ← PC + 1",
+        "IF ((E = 0)) THEN PC ← PC + 1",
+    ]{
+        assert!(translate_shorthand(source).is_err(),"{source}");
+    }
+    let text=format!("# Invalid condition\n{}E = 0{} THEN PC ← PC + 1",
+        "IF (".repeat(1024),")".repeat(1024));
+    let error=translate_auto(&text).unwrap_err();
+    assert_eq!((error.line,error.column,error.code),(2,1,"RTL_UNTIMED_NO_EQUIVALENT"));
+}

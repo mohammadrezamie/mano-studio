@@ -126,29 +126,41 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         out.push(tokens[i].clone());i+=1;
     }
-    // Remove exactly one balanced outer pair around an IF condition.
-    // Keep source columns and do not rewrite arithmetic or nested expressions.
-    let mut i=0;
-    while i+1<out.len(){
-        if out[i].text=="IF"&&out[i+1].text=="("{
-            let mut depth=0usize;let mut close=None;
-            for (j,t) in out.iter().enumerate().skip(i+1){
-                match t.text.as_str(){
-                    "("=>depth+=1,
-                    ")"=>{depth-=1;if depth==0{close=Some(j);break;}},
-                    ","=>break,
-                    _=>{}
-                }
-            }
-            if let Some(j)=close{
-                if j>i+2&&out.get(j+1).is_some_and(|t|t.text=="THEN"){
-                    out.remove(j);out.remove(i+1);
-                }
-            }
-        }
-        i+=1;
+    unwrap_conditions(out)
+}
+
+// Remove one balanced pair per IF condition, without rewriting nested
+// expressions or moving tokens across a parallel-transfer comma.
+fn unwrap_conditions(mut tokens:Vec<Token>)->Vec<Token>{
+    if !tokens.windows(2).any(|p|p[0].text=="IF"&&p[1].text=="("){
+        return tokens;
     }
-    out
+    let mut matched=vec![None;tokens.len()];
+    let mut open=Vec::new();
+    for (i,t) in tokens.iter().enumerate(){
+        match t.text.as_str(){
+            "("=>open.push(i),
+            ")"=>if let Some(start)=open.pop(){matched[start]=Some(i);},
+            ","=>open.clear(),
+            _=>{},
+        }
+    }
+    // Preserve the existing left-to-right normalization. A removed closer
+    // certifies that its next surviving token is THEN, so an adjacent inner
+    // condition need not scan through all of its enclosing parentheses.
+    let mut remove=vec![false;tokens.len()];
+    for (i,pair) in tokens.windows(2).enumerate(){
+        if pair[0].text!="IF"||pair[1].text!="("{continue;}
+        let Some(end)=matched[i+1] else{continue};
+        if end>i+2&&tokens.get(end+1).is_some_and(|next|
+            next.text=="THEN"||(next.text==")"&&remove[end+1])){
+            remove[i+1]=true;
+            remove[end]=true;
+        }
+    }
+    let mut at=0;
+    tokens.retain(|_|{let keep=!remove[at];at+=1;keep});
+    tokens
 }
 #[derive(Clone,Copy)]
 struct Rule { pattern:&'static str, mnemonic:&'static str, indirect:bool }
