@@ -70,9 +70,9 @@ fn validate_candidate(channel:Channel,c:&Candidate<'_>)->Result<Version,Reject>{
  if c.target!="windows-x86_64-nsis"{return Err(Reject::Target);}
  let version=Version::parse(c.version).ok_or(Reject::Version)?;
  if version.channel()!=channel || c.prerelease!=(channel==Channel::Beta){return Err(Reject::Channel);}
- let tag=format!("gen2-v{}",c.version);
+ let tag=format!("v{}",c.version);
  if c.tag!=tag{return Err(Reject::Tag);}
- let expected=format!("{RELEASE_BASE}{tag}/ManoStudio-Gen2-Setup-v{}-x64.exe",c.version);
+ let expected=format!("{RELEASE_BASE}{tag}/ManoStudio-Setup-v{}-x64.exe",c.version);
  if c.url!=expected{return Err(Reject::Asset);}
  if c.signature.trim().is_empty(){return Err(Reject::MissingSignature);}
  Ok(version)

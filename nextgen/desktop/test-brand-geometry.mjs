@@ -10,9 +10,10 @@ const source=fileURLToPath(new URL("../workbench/src/brand.svg",import.meta.url)
 test("app SVG and installer share exact geometry",async()=>{
  assert.equal((await readFile(source,"utf8")).replace(/\r\n/g,"\n"),brandSvg());
  assert.equal(brandPixel(0,0),null);
- assert.deepEqual(brandPixel(67,30),[157,180,201]);
- assert.deepEqual(brandPixel(72,90),[230,239,247]);
- assert.deepEqual(brandPixel(100,85),[14,32,53]);
+ assert.deepEqual(brandPixel(69,30),[131,148,159]);
+ assert.deepEqual(brandPixel(75,85),[227,233,235]);
+ assert.deepEqual(brandPixel(100,75),[16,24,32]);
+ assert.deepEqual(brandPixel(170.41,60.97),[101,184,192]);
 });
 test("deterministic installer header/sidebar, reject stale source",async()=>{
  const root=await mkdtemp(join(tmpdir(),"mano-brand-"));

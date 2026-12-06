@@ -151,6 +151,7 @@ class InventoryTests(unittest.TestCase):
             ("alloc-stdlib", "0.3.0", "BSD-3-Clause", "upstream"),
             ("mano-core", "0.1.0", "MIT", "repository"),
             ("mano-studio-gen2", "0.2.0", "MIT", "repository"),
+            ("mano-studio-gen2", "1.1.0-beta.1", "MIT", "repository"),
         ]
         for name, version, license_expression, origin in packages:
             with self.subTest(package=name):
