@@ -2456,3 +2456,71 @@ test("Edited RTL, Assembly and CPU drafts recover even without pagehide",async()
   assert.equal(await page.getByTestId("cpu-source").inputValue(),"","clearing must not revive the older draft");
  }finally{await browser?.close();server.kill();}
 });
+
+test("Circuit, flip-flop and register work survive reload without an exit callback",async()=>{
+ const url="http://127.0.0.1:4204";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4204","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   window.addEventListener("pagehide",event=>event.stopImmediatePropagation(),true);
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  await get("nav-lab").click();
+  assert.equal(await page.evaluate(()=>sessionStorage.length),0,"unchanged defaults do not need recovery records");
+  const project={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"DRAFT",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"DRAFT",pin:0}]};
+  await get("project-file").setInputFiles({name:"draft.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(project))});
+  const probeValue=value=>page.waitForFunction(value=>document.querySelector('[data-probe="DRAFT"]')?.textContent===value,value);
+  await probeValue("1");
+  const input=page.locator('[data-node="A"]');
+  const starting=await input.getAttribute("transform");
+  await input.press("ArrowRight");
+  await input.press("Enter");
+  await probeValue("0");
+  const moved=await input.getAttribute("transform");
+  assert.notEqual(moved,starting);
+
+  await get("nav-sequential").click();
+  await get("seq-kind").selectOption("JK");
+  await get("seq-initial").click();
+  await get("seq-b-0").click();
+  await get("seq-add").click();
+  await get("seq-register-tab").click();
+  await get("reg-kind").selectOption("RIGHT");
+  await get("reg-width").selectOption("3");
+  await page.getByRole("spinbutton",{name:"DATA 1",exact:true}).fill("");
+  await page.waitForFunction(()=>{
+   const read=kind=>JSON.parse(sessionStorage.getItem("mano.classroom.session-draft.v1."+kind)??"null");
+   const circuit=read("circuit"),flip=read("flip"),register=read("register");
+   return circuit&&JSON.parse(circuit.doc).payload.nodes[0].value===0&&flip?.kind==="JK"&&register?.samples[0].data===null;
+  },null,{timeout:2500});
+  await page.reload();
+  await get("nav-lab").click();
+  await probeValue("0");
+  assert.equal(await input.getAttribute("transform"),moved);
+  assert.equal(await page.getByRole("button",{name:"Undo",exact:true}).isDisabled(),true);
+  await page.getByRole("button",{name:"Reset",exact:true}).click();
+  await probeValue("1");
+  assert.equal(await input.getAttribute("transform"),starting);
+
+  await get("nav-sequential").click();
+  assert.equal(await get("seq-kind").inputValue(),"JK");
+  assert.equal(await get("seq-initial").getAttribute("aria-pressed"),"true");
+  assert.equal(await get("seq-b-0").getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("[data-seq-row]").count(),6);
+  assert.equal(await page.getByText("Calculated timing waveform",{exact:true}).count(),0);
+  await get("seq-register-tab").click();
+  assert.equal(await get("reg-kind").inputValue(),"RIGHT");
+  assert.equal(await get("reg-width").inputValue(),"3");
+  assert.equal(await page.getByRole("spinbutton",{name:"DATA 1",exact:true}).inputValue(),"");
+  assert.equal(await page.getByText("Bit timing diagram",{exact:true}).count(),0);
+ }finally{await browser?.close();server.kill();}
+});

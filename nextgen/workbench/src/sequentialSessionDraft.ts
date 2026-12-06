@@ -1,4 +1,5 @@
-import {useEffect,useLayoutEffect,useRef} from "react";
+import {useMemo} from "react";
+import {useLabDraftCheckpoint} from "./draftCheckpoint";
 
 export type FlipKind="D"|"T"|"JK"|"SR";
 export type FlipSample={clock:boolean;a:boolean;b:boolean};
@@ -55,16 +56,9 @@ export function readRegisterDraft():RegisterDraft|null{
 }
 
 // The draft includes editable values, not a calculated trace. JSON null represents an empty numeric input.
+const serialize=(draft:FlipDraft|RegisterDraft)=>JSON.stringify({version:1,...draft});
 export function useRememberSequentialDraft(lab:Lab,draft:FlipDraft|RegisterDraft){
- const latest=useRef(draft);
- useLayoutEffect(()=>{latest.current=draft;},[draft]);
- useEffect(()=>{
-  const storageKey=key(lab);
-  const remember=()=>{
-   try{window.sessionStorage.setItem(storageKey,JSON.stringify({version:1,...latest.current}));}
-   catch{try{window.sessionStorage.removeItem(storageKey);}catch{/* Storage is optional. */}}
-  };
-  window.addEventListener("pagehide",remember);
-  return ()=>window.removeEventListener("pagehide",remember);
- },[lab]);
+ const width="width" in draft?draft.width:undefined;
+ const snapshot=useMemo(()=>draft,[draft.kind,draft.initial,draft.samples,width]);
+ useLabDraftCheckpoint(key(lab),snapshot,serialize);
 }
