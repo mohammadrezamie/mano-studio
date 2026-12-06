@@ -1,0 +1,7 @@
+# Frozen Beta 1.1.0-beta.1 engineering evidence
+
+The exact candidate PR #387 was merged into the frozen integration lane at 447a14a977a6cf9047938d483aa3c91ba6ab9886; its tree equals the candidate head and Windows checkout tree. Do not overwrite the advancing develop branch. The candidate contains the refined IC/M orbit, exact native export and legacy-format import diagnostics, and corrected offline update naming policy. It does not contain the guarded native updater in #396.
+
+The three exact candidate workflows succeeded. The outer artifact and all six payload digests, checksum sidecars, all 265 Portable manifest entries and exact executable pair were independently inspected. 263 notices, including corresponding source, are present. See the pinned JSON evidence. This record is NOT publication approval. Public Stable remains unchanged.
+
+The read-only coexistence workflow checks the two exact installers, default installed paths, independent uninstall registry entries, native smoke runs, an external document sentinel and removal of Beta without altering Stable. It does not prove complete settings/data isolation, physical disconnected or missing-runtime bootstrap, trusted signing, or legacy migration. Both builds are unsigned; no automatic installation permitted. The initial Stable owner waiver does not establish a Beta clean-machine test. Use the resulting evidence and explicitly scoped release review before publishing Beta as a prerelease, never latest.
