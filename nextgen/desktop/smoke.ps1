@@ -44,7 +44,7 @@ try {
     }
     if ($bundledLicenseFiles -ne $noticeIndex.license_file_count) { throw 'Installed Rust notice file count mismatch' }
     Write-Host ("Installed Rust notices verified: {0} packages, {1} license/notice files." -f $noticeIndex.package_count, $bundledLicenseFiles)
-    $process = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+    $process = Start-Process -FilePath $exe -ArgumentList @('--smoke-test','--smoke-expect-package=nsis-registered') -PassThru
     if (!$process.WaitForExit(90000)) { Stop-Process -Id $process.Id -Force; throw 'Frontend readiness timeout' }
     $diagnostic = Read-SmokeDiagnostic $process.Id
     if ($process.ExitCode -ne 0) { throw ("Native WebView smoke failed: " + $process.ExitCode + [Environment]::NewLine + $diagnostic) }
@@ -56,6 +56,21 @@ try {
     if ($rtlFirst.ExitCode -ne 0) { throw ("RTL-first native export failed: " + $rtlFirst.ExitCode + [Environment]::NewLine + $rtlDiagnostic) }
     if ($rtlDiagnostic) { throw ("Unexpected RTL-first smoke diagnostic on success:" + [Environment]::NewLine + $rtlDiagnostic) }
     Write-Host 'Installed app passed repeated RTL-first and .mano exports in one process.'
+    # A byte-identical copy outside the registered install directory is not an
+    # installed package, even while the actual NSIS installation exists.
+    $copyRoot = Join-Path $env:RUNNER_TEMP 'mano-gen2-unregistered-copy'
+    if (Test-Path $copyRoot) { throw 'Unexpected copy path' }
+    try {
+        Copy-Item -LiteralPath $root -Destination $copyRoot -Recurse
+        $copyExe = Join-Path $copyRoot 'mano-studio-gen2.exe'
+        if ((Get-FileHash $copyExe).Hash -cne (Get-FileHash $exe).Hash) { throw 'Copied executable differs' }
+        $copyProcess = Start-Process -FilePath $copyExe -ArgumentList @('--smoke-test','--smoke-expect-package=unregistered') -PassThru
+        if (!$copyProcess.WaitForExit(90000)) { Stop-Process -Id $copyProcess.Id -Force; throw 'Copied executable timeout' }
+        if ($copyProcess.ExitCode -ne 0) { throw "Copied executable package evidence failed: $($copyProcess.ExitCode)" }
+        Write-Host 'Registered install and byte-identical unregistered copy distinguished; update gate remains closed.'
+    } finally {
+        if (Test-Path $copyRoot) { Remove-Item -LiteralPath $copyRoot -Recurse -Force }
+    }
 } finally {
     $uninstaller = Join-Path $root 'uninstall.exe'
     if (!(Test-Path $uninstaller)) { throw 'Uninstaller missing' }

@@ -32,7 +32,7 @@ fn key_is_configured() -> bool {
         && matches!(lines.next(), Some(line) if line.len() >= 40)
 }
 
-fn installed_channel() -> &'static str {
+pub(crate) fn installed_channel() -> &'static str {
     match option_env!("MANO_RELEASE_CHANNEL") {
         Some("stable") => "stable",
         Some("beta") => "beta",
@@ -64,6 +64,7 @@ pub struct UpdateCenterStatus {
     supported: bool,
     updater_configured: bool,
     package_qualified: bool,
+    package_evidence: &'static str,
     automatic_checks_enabled: bool,
 }
 
@@ -76,6 +77,7 @@ pub fn update_center_status(app: AppHandle) -> UpdateCenterStatus {
         supported: target_supported(),
         updater_configured: key_is_configured(),
         package_qualified: package_qualified(),
+        package_evidence: crate::package_evidence::observe(&app, installed_channel()),
         automatic_checks_enabled: false,
     }
 }
