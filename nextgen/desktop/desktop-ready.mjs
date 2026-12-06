@@ -71,7 +71,6 @@ async function ready(){
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="1");
    document.querySelector('[data-testid="truth-apply-0"]').click();
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
-   stage=12;
    stage=18;
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
@@ -281,6 +280,35 @@ async function ready(){
    document.querySelector('[data-testid="truth-generate"]').click();
    await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
    if(getRows(6)!=="001000,010100,100010,110001")throw Error("Native decoder table mismatch");
+   stage=12;
+   // Legacy migration verification stays in memory. Do not invoke a picker or save.
+   const legacyCircuit={format:"mano-logic",version:1,inputs:["LegacyA","LegacyB"],
+    gates:[{output:"LegacyXor",op:"XOR",inputs:["LegacyA","LegacyB"]},{output:"LegacyAnd",op:"AND",inputs:["LegacyA","LegacyB"]}],
+    outputs:[["LegacySum","LegacyXor"],["LegacyCarry","LegacyAnd"]]};
+   const openLegacyCircuit=(name,body)=>{
+    const picker=document.querySelector('[data-testid="project-file"]');
+    const data=new DataTransfer();
+    data.items.add(new File([JSON.stringify(body)],name,{type:"application/json"}));
+    picker.files=data.files;
+    picker.dispatchEvent(new Event("change",{bubbles:true}));
+   };
+   const legacyProbe=()=>[...document.querySelectorAll('[data-probe="LegacySum"],[data-probe="LegacyCarry"]')].map(e=>e.textContent).join("");
+   const legacyLoaded=()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="status"
+    &&document.querySelector('[data-testid="outputs"]')?.dataset.engine==="rust"&&legacyProbe()==="00";
+   for(const [name,body] of [
+    ["legacy-v1.mano-logic.json",legacyCircuit],
+    ["legacy-v1.mano",{format:"mano-studio",version:1,kind:"circuit",payload:legacyCircuit}],
+   ]){
+    openLegacyCircuit(name,body);
+    await wait(legacyLoaded);
+    for(const [id,bits] of [["LegacyA","10"],["LegacyB","01"],["LegacyA","10"]]){
+     document.querySelector('[data-node="'+id+'"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+     await wait(()=>legacyProbe()===bits);
+    }
+    openLegacyCircuit("unexpected-layout.mano-logic.json",{...legacyCircuit,positions:[["LegacyA",40,50]]});
+    await wait(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+    if(legacyProbe()!=="10"||document.querySelectorAll(".wire").length!==6)throw Error("Invalid legacy layout replaced the current circuit");
+   }
    stage=15;
    document.querySelector('[data-testid="nav-sequential"]').click();
    await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
