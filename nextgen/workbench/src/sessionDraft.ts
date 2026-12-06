@@ -20,27 +20,41 @@ function readDraft<M extends string|number>(key:string,fallback:Draft<M>,modes:r
  }catch{return fallback;}
 }
 
-/** Best-effort recovery across reloads in this tab, not a document save. */
+/** Best-effort recovery in this tab, not a document save. */
 export function useSessionDraft<M extends string|number>(kind:"rtl"|"asm"|"cpu",sourceDefault:string,modeDefault:M,modes:readonly M[]){
  const key="mano.classroom.session-draft.v1."+kind;
  const [draft,setDraft]=useState(()=>readDraft(key,{source:sourceDefault,mode:modeDefault},modes));
- const latest=useRef(draft);
+ const latest=useRef(draft),dirty=useRef(false),timer=useRef<number|undefined>(undefined);
+ function cancelPending(){
+  window.clearTimeout(timer.current);
+  timer.current=undefined;
+ }
+ function remember(){
+  cancelPending();
+  if(!dirty.current)return;
+  try{
+   // Do not revive an older copy if the current source no longer fits.
+   if(sourceFits(latest.current.source))window.sessionStorage.setItem(key,JSON.stringify({version:1,...latest.current}));
+   else window.sessionStorage.removeItem(key);
+   dirty.current=false;
+  }catch{
+   try{window.sessionStorage.removeItem(key);}catch{/* Storage is optional. */}
+  }
+ }
  function update(change:Partial<Draft<M>>){
   latest.current={...latest.current,...change};
   setDraft(latest.current);
+  dirty.current=true;
+  // Do not depend solely on an exit event, or encode large sources per keystroke.
+  cancelPending();
+  timer.current=window.setTimeout(remember,350);
  }
  useEffect(()=>{
-  const remember=()=>{
-   try{
-    // Do not revive an older copy if the current source no longer fits.
-    if(!sourceFits(latest.current.source)){window.sessionStorage.removeItem(key);return;}
-    window.sessionStorage.setItem(key,JSON.stringify({version:1,...latest.current}));
-   }catch{
-    try{window.sessionStorage.removeItem(key);}catch{/* Storage is optional. */}
-   }
-  };
   window.addEventListener("pagehide",remember);
-  return ()=>window.removeEventListener("pagehide",remember);
+  return ()=>{
+   window.removeEventListener("pagehide",remember);
+   cancelPending();
+  };
  },[key]);
  return {source:draft.source,mode:draft.mode,setSource:(source:string)=>update({source}),setMode:(mode:M)=>update({mode})};
 }

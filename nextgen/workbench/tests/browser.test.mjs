@@ -2400,3 +2400,59 @@ test("Update Center localizes release-feed rejection in Persian",async()=>{
   assert.equal(await page.getByText("Internal English diagnostic").count(),0);
  }finally{if(browser)await browser.close();server.kill();}
 });
+
+test("Edited RTL, Assembly and CPU drafts recover even without pagehide",async()=>{
+ const url="http://127.0.0.1:4203";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4203","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   // Model a reload where the previous renderer never gets its exit callback.
+   window.addEventListener("pagehide",event=>event.stopImmediatePropagation(),true);
+  });
+  const forward=async()=>{
+   await page.getByTestId("nav-rtl").click();
+   await page.getByTestId("rtl-editor-toggle").click();
+  };
+  await page.goto(url);
+  await forward();
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem("mano.classroom.session-draft.v1.rtl")),null);
+  const rtl="T4: S ← 0",asm="ORG 100\nCLA\nHLT\nEND",cpu="ORG 120\nINC\nHLT\nEND";
+  await page.getByTestId("rtl-source").fill(rtl);
+  await page.getByTestId("rtl-mode").selectOption("timed");
+  await page.getByTestId("direction-reverse").click();
+  await page.getByTestId("reverse-source").fill(asm);
+  await page.getByTestId("reverse-mode").selectOption("addressed");
+  await page.getByTestId("nav-cpu").click();
+  await page.getByTestId("cpu-source").fill(cpu);
+  await page.getByTestId("cpu-limit").selectOption("256");
+  const expected={rtl:{source:rtl,mode:"timed"},asm:{source:asm,mode:"addressed"},cpu:{source:cpu,mode:256}};
+  await page.waitForFunction(drafts=>Object.entries(drafts).every(([kind,{source,mode}])=>{
+   const saved=JSON.parse(sessionStorage.getItem("mano.classroom.session-draft.v1."+kind)??"null");
+   return saved?.source===source&&saved.mode===mode;
+  }),expected,{timeout:2500});
+  await page.reload();
+  await forward();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),rtl);
+  assert.equal(await page.getByTestId("rtl-mode").inputValue(),"timed");
+  assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+  await page.getByTestId("direction-reverse").click();
+  assert.equal(await page.getByTestId("reverse-source").inputValue(),asm);
+  assert.equal(await page.getByTestId("reverse-mode").inputValue(),"addressed");
+  assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),cpu);
+  assert.equal(await page.getByTestId("cpu-limit").inputValue(),"256");
+  assert.equal(await page.getByTestId("cpu-clock").count(),0);
+  await page.getByTestId("cpu-source").fill("");
+  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem("mano.classroom.session-draft.v1.cpu")??"null")?.source==="");
+  await page.reload();
+  await page.getByTestId("nav-cpu").click();
+  assert.equal(await page.getByTestId("cpu-source").inputValue(),"","clearing must not revive the older draft");
+ }finally{await browser?.close();server.kill();}
+});
