@@ -17,6 +17,12 @@ pub struct ReverseTranslation{
  pub layout_omitted:bool,
 }
 fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,1,e.code,e.message)}
+fn append_export_note(rtl:&mut String,note:&str,line:usize)->Result<(),Diagnostic>{
+ if rtl.len()+2+note.len()>1_048_576{return Err(diag(line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
+ rtl.push_str("\n\n");
+ rtl.push_str(note);
+ Ok(())
+}
 fn opcode(raw:&str)->String{
  let clean=assembly_body(raw);
  let text=clean.split_once([',',':']).map_or(clean,|(_,v)|v.trim());
@@ -49,6 +55,8 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  // consecutive words. Explanatory address comments are not ORG directives.
  let layout_differs=input.iter().enumerate().any(|(index,(_,address,_))|
   address.is_some_and(|address|usize::from(address)!=index));
+ let operands_omitted=matches!(mode,ReverseMode::Timed|ReverseMode::Execution|ReverseMode::Untimed)
+  && input.iter().any(|(_,_,word)|(word>>12)&7<7);
  let mut blocks=Vec::new();let mut rtl=String::new();
  for (line,address,word) in input{
   let op=(word>>12)&7;
@@ -68,15 +76,17 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   blocks.push(ReverseBlock{line,address,word,assembly,rtl:block});
  }
  let last=blocks.last().ok_or_else(||diag(1,1,"ASM_EMPTY","No executable instruction provided"))?;
+ if operands_omitted{
+  append_export_note(&mut rtl,"# Operand addresses are comments only: generic RTL reconverts memory operands to X. Choose Compact or Addressed output to retain exact addresses.",last.line)?;
+ }
  if data_words>0||layout_differs{
   let mut omissions=Vec::new();
   if data_words>0{
    omissions.push(format!("{data_words} data word{}",if data_words==1{""}else{"s"}));
   }
   if layout_differs{omissions.push("non-default program layout".to_owned());}
-  let note=format!("\n\n# Incomplete program listing: {} not reproduced. Keep the original assembly to rebuild the complete program.",omissions.join(" and "));
-  if rtl.len()+note.len()>1_048_576{return Err(diag(last.line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
-  rtl.push_str(&note);
+  let note=format!("# Incomplete program listing: {} not reproduced. Keep the original assembly to rebuild the complete program.",omissions.join(" and "));
+  append_export_note(&mut rtl,&note,last.line)?;
  }
  Ok(ReverseTranslation{rtl,blocks,data_words,symbolic,layout_omitted:layout_differs})
 }
