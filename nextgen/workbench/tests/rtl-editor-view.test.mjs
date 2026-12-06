@@ -173,7 +173,7 @@ test("Switching RTL views keeps the chosen text and selects it for the next edit
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("M[456]"));
   await toggle.press("Enter");
   assert.equal(await plain.inputValue(),"# classroom 🔬\nAC ← M[456]");
-  // The plain view exposes the initial marker that Monaco stores outside its offsets.
+  // An initial marker belongs to the editable selection in either view.
   await plain.fill("\uFEFF# classroom 🔬\nAC ← M[100]");
   await plain.evaluate(el=>{const start=el.value.indexOf("100");el.setSelectionRange(start,start+3,"forward");});
   await toggle.press("Enter");
@@ -182,6 +182,13 @@ test("Switching RTL views keeps the chosen text and selects it for the next edit
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("M[789]"));
   await toggle.press("Enter");
   assert.equal(await plain.inputValue(),"\uFEFF# classroom 🔬\nAC ← M[789]");
+  await toggle.press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"]')?.contains(document.activeElement));
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("AC ← 0");
+  await toggle.press("Enter");
+  assert.equal(await plain.inputValue(),"AC ← 0","whole-draft replacement must not leave a hidden marker");
+
 
  }finally{await browser?.close();server.kill();}
 });

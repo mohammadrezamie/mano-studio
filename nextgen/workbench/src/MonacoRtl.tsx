@@ -49,35 +49,38 @@ export default function MonacoRtl(props:Props){
  const host=useRef<HTMLDivElement>(null),editor=useRef<monaco.editor.IStandaloneCodeEditor|null>(null),model=useRef<monaco.editor.ITextModel|null>(null),sync=useRef(false),latest=useRef(props);
  latest.current=props;
  function syncSource(m:monaco.editor.ITextModel,source:string){
-  if(m.getValue(undefined,true)===source)return;
+  if(m.getValue()===source)return;
   sync.current=true;
-  try{m.setValue(source);}finally{sync.current=false;}
+  try{
+   // Keep document markers editable. setValue would hide the initial BOM
+   // outside Ctrl+A, so replacing the whole draft could duplicate it.
+   const markers=source.match(/^\uFEFF+/)?.[0]??"";
+   m.setValue(source.slice(markers.length));
+   if(markers)m.applyEdits([{range:new monaco.Range(1,1,1,1),text:markers}]);
+  }finally{sync.current=false;}
  }
  useEffect(()=>{
   let listener:monaco.IDisposable|undefined;
   try{
    if(!host.current)return;
-   const m=monaco.editor.createModel(latest.current.value,language);model.current=m;
+   const m=monaco.editor.createModel("",language);model.current=m;syncSource(m,latest.current.value);
    const e=monaco.editor.create(host.current,{model:m,theme:latest.current.theme==="light"?"mano-light":"mano-dark",ariaLabel:latest.current.label,automaticLayout:true,editContext:false,tabFocusMode:true,scrollBeyondLastLine:false,minimap:{enabled:false},fontFamily:codeFont,fontLigatures:false,fontSize:14,lineHeight:25,padding:{top:12,bottom:12},tabSize:4,wordWrap:"on",renderWhitespace:"selection",accessibilitySupport:"auto",unicodeHighlight:{ambiguousCharacters:false,invisibleCharacters:true}});
    editor.current=e;
    latest.current.focusEditorRef.current=()=>e.focus();
    latest.current.insertRef.current=(text,focusEditor)=>{const selection=e.getSelection();if(!selection)return;e.pushUndoStop();e.executeEdits("symbol-pad",[{range:selection,text,forceMoveMarkers:true}]);e.pushUndoStop();if(focusEditor)e.focus();};
    void document.fonts.load('400 14px "JetBrains Mono Variable"',"AC ← M[100]").then(()=>{if(editor.current===e)monaco.editor.remeasureFonts();}).catch(()=>{});
-   listener=m.onDidChangeContent(()=>{if(!sync.current)latest.current.onChange(m.getValue(undefined,true));});
+   listener=m.onDidChangeContent(()=>{if(!sync.current)latest.current.onChange(m.getValue());});
    e.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.Enter,()=>latest.current.onConvert());
-   // Monaco stores an initial BOM separately from the editable UTF-16 offsets.
-   const marker=()=>m.getValueLength(undefined,true)-m.getValueLength();
    latest.current.selectionBridge.current={
     read:()=>{
      const selection=e.getSelection();
-     return selection?{anchor:m.getOffsetAt(selection.getSelectionStart())+marker(),
-      head:m.getOffsetAt(selection.getPosition())+marker()}:null;
+     return selection?{anchor:m.getOffsetAt(selection.getSelectionStart()),
+      head:m.getOffsetAt(selection.getPosition())}:null;
     },
     restore:(selection,source,focus)=>{
      syncSource(m,source);
-     const offset=marker();
-     const anchor=m.getPositionAt(Math.max(0,selection.anchor-offset));
-     const head=m.getPositionAt(Math.max(0,selection.head-offset));
+     const anchor=m.getPositionAt(selection.anchor);
+     const head=m.getPositionAt(selection.head);
      e.setSelection(new monaco.Selection(anchor.lineNumber,anchor.column,head.lineNumber,head.column));
      if(focus){e.revealPositionInCenterIfOutsideViewport(head);e.focus();}
     }
