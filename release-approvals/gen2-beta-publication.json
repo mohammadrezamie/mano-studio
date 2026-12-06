@@ -1,0 +1,30 @@
+{
+  "tag": "v1.1.0-beta.1",
+  "channel": "beta",
+  "publication_approved": true,
+  "automatic_install_approved": false,
+  "candidate_evidence_sha256": "b4a2f92016b0e8d8c6f7a58f8eca1dd4073729bfeb07e1acedea5575f9e25fc2",
+  "notes_sha256": "65a2ab01b2c4186414049862b3e72a20ebad8dfbcbca25043604a3dc18d362f2",
+  "assets": {
+    "ManoStudio-Setup-v1.1.0-beta.1-x64.exe": "51868cc991b0063ffb6b376b386e2b28da8c73df5c3d124339f31777c3d2abfa",
+    "ManoStudio-v1.1.0-beta.1-Windows-x64.zip": "37a5b041d49c9173d9cc0733ac2748bb62fbf7749cd272feb79eeb6155a41647",
+    "ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256": "7459de9c0b637ed47d05c6aeb8058357df434d639252145544d6597fa7e863b6",
+    "ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256": "a11f5c7e8d0dc456439574b09c1f1218a294c02f9e81a163eae3a82f0c211e66",
+    "option-ext-0.2.0.crate": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+    "qualification.json": "9a6f557e8502f81973cab492087af732cab56eccafae195b21232fb324b23bec"
+  },
+  "source_tree": "3d587fe0daa54f82af422cb1aad49722ec01fdda",
+  "limitations": [
+    "unsigned_manual_only",
+    "no_automatic_updates",
+    "no_clean_missing_runtime_test",
+    "no_disconnected_vm_test",
+    "no_gen1_migration",
+    "no_complete_settings_isolation"
+  ],
+  "reviewer": "Project owner - publication requested in conversation; unsigned manual Beta limitations are disclosed in the release notes.",
+  "coexistence_run_id": 47612117685,
+  "coexistence_artifact_id": 15971911635,
+  "coexistence_head": "1edf50dd68991ab2a6af281a6c66d243d1949387",
+  "coexistence_artifact_sha256": "955a2d087b919c0f3ea080f78113a7bc9ddb911a853609f76448108c48bad389"
+}
