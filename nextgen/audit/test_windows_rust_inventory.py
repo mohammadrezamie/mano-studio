@@ -1,4 +1,5 @@
 import copy
+from contextlib import chdir
 import unittest
 
 from windows_rust_inventory import REGISTRY, ROOT, generate, license_text_inventory, selected_packages
@@ -198,12 +199,17 @@ class InventoryTests(unittest.TestCase):
                 dict(package, source="git+https://example.invalid/repository"),
                 dict(package, manifest_path=str(foreign)),
                 dict(package, manifest_path=str(ROOT / "nextgen/core/Cargo.toml")),
-                dict(package, manifest_path="nextgen/desktop/src-tauri/Cargo.toml"),
                 {key: value for key, value in package.items() if key != "source"},
                 {key: value for key, value in package.items() if key != "manifest_path"},
             ):
                 with self.subTest(package=impostor):
                     self.assertEqual(license_text_inventory(impostor), [])
+
+            # The relative path must point to the real manifest even when the
+            # packaging workflow launches these tests from nextgen/desktop.
+            with chdir(ROOT):
+                relative = dict(package, manifest_path="nextgen/desktop/src-tauri/Cargo.toml")
+                self.assertEqual(license_text_inventory(relative), [])
 
     def test_declared_license_file_must_stay_inside_package_root(self):
         import tempfile
