@@ -24,9 +24,9 @@ Design circuits, translate register-transfer notation, inspect processor executi
 | Channel | Windows x64 | Status |
 |---|---|---|
 | **Stable 1.0.0** | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) | Public |
-| Beta | [Development branch](https://github.com/mohammadrezamie/mano-studio/tree/develop/nextgen-v2) | Next release in development |
+| **Beta 1.1.0-beta.1** | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | [Public prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) |
 
-[Release notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) · [Checksums and installation](docs/DOWNLOADS.md) · [Report a bug](https://github.com/mohammadrezamie/mano-studio/issues)
+[Stable notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) · [Beta notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) · [Checksums and installation](docs/DOWNLOADS.md) · [Report a bug](https://github.com/mohammadrezamie/mano-studio/issues)
 
 Setup includes the offline WebView2 Evergreen installer and reuses an existing runtime. Portable requires an installed WebView2 runtime. Both are unsigned manual downloads; verify the SHA-256 checksums. No separate Python, Qt or Node.js runtime is needed. Keep original files and Gen 1 installations; automatic migration is not qualified. Hosted Windows installation and export checks passed; a separate clean disconnected-machine test was not performed.
 
