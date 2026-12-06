@@ -1,4 +1,4 @@
-name: Verified review download availability
+name: Verified public release download availability
 on:
   schedule:
     - cron: '23 6 * * *'
@@ -11,9 +11,11 @@ on:
       - scripts/check_review_downloads.py
       - tests/test_review_downloads.py
       - .github/workflows/review-download-availability.yml
+      - 'release-approvals/gen2-v1.json'
+      - 'release-approvals/gen2-beta-publication.json'
+      - 'release-approvals/gen2-beta-candidate-evidence.json'
 permissions:
   contents: read
-  actions: read
 jobs:
   availability:
     runs-on: ubuntu-latest
@@ -27,7 +29,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pytest
       - run: python -m pytest -q tests/test_review_downloads.py
-      - name: Verify current exact review links
+      - name: Verify public release tags and asset metadata
         run: python -m scripts.check_review_downloads
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

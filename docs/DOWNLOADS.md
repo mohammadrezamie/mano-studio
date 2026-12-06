@@ -25,7 +25,7 @@ All five exact candidate workflows succeeded. The public tag points to `cf1e21e0
 
 ## Public Beta prerelease — v1.1.0-beta.1
 
-Published 6 December 2026. This is a separate **Beta prerelease**, not Stable. Public Stable v1.0.0 remains the GitHub Latest release. [Official Beta release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1).
+Published 6 December 2026 at 05:32 UTC (release ID 470929760; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47613499627)). This is a separate **Beta prerelease**, not Stable. Public Stable v1.0.0 remains the GitHub Latest release. [Official Beta release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1).
 
 | Beta release | Platform | Setup | Portable |
 |---|---|---|---|
@@ -48,7 +48,7 @@ The two obsolete, never-published Python release drafts were deleted on 5 Decemb
 
 Actions artifacts below remain available only for historical review; they are not the current public Stable download.
 
-If an artifact is no longer available, use the exact tested source archives: [Stable source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/c965a65ad6b864801385a5bc31f24a0721e4e25f.zip), [Beta source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/937d44afbab605fe81b94d8c8304cfe47dc6a6a1.zip). These are source code, not installers. [Source setup](../README.md#run-from-source). Track durable binary availability in [#181](https://github.com/mohammadrezamie/mano-studio/issues/181).
+If an artifact is no longer available, use the exact tested source archives: [Stable source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/c965a65ad6b864801385a5bc31f24a0721e4e25f.zip), [Beta source ZIP](https://github.com/mohammadrezamie/mano-studio/archive/937d44afbab605fe81b94d8c8304cfe47dc6a6a1.zip). These are source code, not installers. [Historical source setup](https://github.com/mohammadrezamie/mano-studio/tree/archive/gen1-python-qt#run-from-source). Track durable binary availability in [#181](https://github.com/mohammadrezamie/mano-studio/issues/181).
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ Outer digests are from GitHub artifact metadata; inner executable and archive ha
 
 ## Generation 2 engineering previews
 
-These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated four-link review check monitors the Stable and Beta downloads above, not the expiring previews in this section. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/5cf58138985c67cdff951bf87e1a29ee1b5208e0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
+These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated download check monitors the public Stable and Beta Release assets and tags, not these historical review artifacts or expiring previews. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/5cf58138985c67cdff951bf87e1a29ee1b5208e0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
 
 ### Current integrated candidate — 5 December 2026 (historical preview)
 
