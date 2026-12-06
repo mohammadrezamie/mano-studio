@@ -2885,3 +2885,67 @@ test("Loading the already-open RTL example preserves the translation and file na
   assert.deepEqual(await page.evaluate(()=>window.__exampleExport),{content:original+"\n",fileName:"class-copy.asm",format:"asm"});
  }finally{await browser?.close();server.kill();}
 });
+
+test("Sending identical reverse output back preserves the automatic RTL draft and export",async()=>{
+ const url="http://127.0.0.1:4219";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4219","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    const rtl="# HLT\nS ← 0";
+    if(command==="translate_assembly")return {rtl:args.source.trim()==="HLT"?rtl:"# CLA\nAC ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+    if(command==="translate_rtl")return {assembly:args.source===rtl?"HLT":"CLA",lines:[2],guidance:null};
+    if(command==="save_export_file"){window.__returnExport=args;return args.fileName;}
+    throw Error("Unexpected native request: "+command);
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  const rtl="# HLT\nS ← 0";
+  await page.goto(url);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  await get("rtl-file-input").setInputFiles({name:"class-copy.rtl",mimeType:"text/plain",buffer:Buffer.from(rtl)});
+  await get("rtl-file-confirm").click();
+  await get("rtl-convert").click();
+  const reverse=async asm=>{
+   await get("direction-reverse").click();
+   await get("reverse-source").fill(asm);
+   await get("reverse-convert").click();
+   await get("reverse-transfer").press("Enter");
+  };
+  await reverse("HLT");
+  assert.equal(await get("reverse-transfer-confirm").count(),0,"same input and mode need no replacement");
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-source");
+  assert.equal(await get("rtl-source").inputValue(),rtl);
+  assert.equal(await get("rtl-output").inputValue(),"HLT");
+  assert.match(await get("rtl-file-name").textContent(),/class-copy\.rtl/);
+  await get("rtl-export").click();
+  await page.waitForFunction(()=>Boolean(window.__returnExport));
+  assert.deepEqual(await page.evaluate(()=>window.__returnExport),{content:"HLT\n",fileName:"class-copy.asm",format:"asm"});
+
+  await get("rtl-mode").selectOption("untimed");
+  await reverse("HLT");
+  await get("reverse-transfer-confirm").waitFor();
+  await get("reverse-transfer-cancel").press("Escape");
+  assert.equal(await get("rtl-mode").inputValue(),"untimed","a mode change still needs confirmation");
+  assert.equal(await get("rtl-source").inputValue(),rtl);
+
+  await get("rtl-mode").selectOption("auto");
+  await get("rtl-convert").click();
+  await reverse("CLA");
+  await get("reverse-transfer-confirm").waitFor();
+  await get("reverse-transfer-confirm").press("Enter");
+  assert.equal(await get("rtl-source").inputValue(),"# CLA\nAC ← 0");
+  assert.equal(await get("rtl-output").inputValue(),"","confirmed replacement must not leave the old assembly");
+  assert.equal(await get("rtl-export").isDisabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});
