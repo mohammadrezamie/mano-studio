@@ -13,7 +13,7 @@ import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
 import type {RtlExample} from "./exampleCatalog";
 import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,rtlDiagnosticSpan} from "./rtl";
-import type {Mode,Translation,Diagnostic} from "./rtl";
+import type {Mode,Translation,Diagnostic,RtlEditorSelection,RtlSelectionBridge} from "./rtl";
 const compactSample="AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0";
 const samples:Record<Mode,string>={guided:"AC ← 1",auto:compactSample,untimed:"DR ← M[AR]\nAC ← DR",shorthand:compactSample,timed:"D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0"};
 const labels={
@@ -60,6 +60,36 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  function edit(text:string){invalidate();setSource(text);}
  const editorToggle=useRef<HTMLButtonElement>(null);
  const focusOnReturn=useRef(false);
+ const selectionBridge=useRef<RtlSelectionBridge|null>(null);
+ const viewSelection=useRef<RtlEditorSelection|null>(null);
+ function switchEditorView(){
+  const el=editor.current;
+  if(plain&&el){
+   const {selectionStart:start,selectionEnd:end,selectionDirection}=el;
+   viewSelection.current=selectionDirection==="backward"?{anchor:end,head:start}:{anchor:start,head:end};
+  }else{
+   viewSelection.current=selectionBridge.current?.read()??null;
+  }
+  setPlain(value=>!value);
+ }
+ function restoreViewSelection(){
+  if(!forwardVisible){viewSelection.current=null;return;}
+  const selection=viewSelection.current;
+  if(!selection)return;
+  // A lazy editor should not reclaim focus if the user already moved elsewhere.
+  const focus=!replacementPending&&document.activeElement===editorToggle.current;
+  if(plain&&editor.current){
+   const {anchor,head}=selection;
+   viewSelection.current=null;
+   if(focus)editor.current.focus();
+   editor.current.setSelectionRange(Math.min(anchor,head),Math.max(anchor,head),anchor>head?"backward":"forward");
+  }else if(!plain&&selectionBridge.current){
+   viewSelection.current=null;
+   selectionBridge.current.restore(selection,source,focus);
+  }
+ }
+ useLayoutEffect(restoreViewSelection,[plain,forwardVisible]);
+
  function focusForwardEditor(){
   if(plain)editor.current?.focus();
   else if(focusEditorRef.current)focusEditorRef.current();
@@ -172,8 +202,8 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  {pendingClear&&<RtlReplacePrompt visible={forwardVisible} lang={lang} label={lang==="fa"?"پاک کردن ورودی RTL":"Clear RTL source"} confirmLabel={lang==="fa"?"پاک کردن متن":"Clear source"} onResolve={resolveReplacement}>
   {lang==="fa"?"متن فعلی RTL و خروجی تبدیل پاک شوند؟ فایل روی دستگاه تغییر نمی‌کند.":"Clear the current RTL draft and translation? The original file is not changed."}
  </RtlReplacePrompt>}
- <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={()=>setPlain(v=>!v)} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
- <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={switchEditorView} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
+ <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea data-testid="rtl-output" value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
  <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button data-testid="rtl-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {result&&!result.guidance&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو؛ اگر X در خروجی است، آدرس باید پیش از اسمبل مشخص شود.":"Standard Mano Basic Computer instructions; resolve any X operand before assembling."}</p>}
  {displayedError&&(displayedError.origin==="file"?<p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>:<button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{t.line} {displayedError.line}, {t.column} {displayedError.column} · {displayedError.code} · {displayedError.message}</button>)}

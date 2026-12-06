@@ -137,3 +137,51 @@ test("Settings keeps keyboard focus inside and returns it to either opener",asyn
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Switching RTL views keeps the chosen text and selects it for the next edit",async()=>{
+ const url="http://127.0.0.1:4297";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4297","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  const editor=get("rtl-monaco"), input=editor.locator("textarea.inputarea");
+  const plain=get("rtl-source"),toggle=get("rtl-editor-toggle");
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  await input.focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("# classroom 🔬\nAC ← M[100]");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("ArrowLeft");
+  for(let i=0;i<3;i++)await page.keyboard.press("Shift+ArrowLeft");
+  await toggle.press("Enter");
+  const snapshot=await plain.evaluate(el=>({selection:el.value.slice(el.selectionStart,el.selectionEnd),
+   direction:el.selectionDirection,focused:el===document.activeElement}));
+  assert.deepEqual(snapshot,{selection:"100",direction:"backward",focused:true});
+
+  await page.keyboard.insertText("123");
+  assert.equal(await plain.inputValue(),"# classroom 🔬\nAC ← M[123]");
+  await plain.evaluate(el=>{const start=el.value.indexOf("123");el.setSelectionRange(start,start+3,"backward");});
+  await toggle.press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"]')?.contains(document.activeElement));
+  await page.keyboard.insertText("456");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("M[456]"));
+  await toggle.press("Enter");
+  assert.equal(await plain.inputValue(),"# classroom 🔬\nAC ← M[456]");
+  // The plain view exposes the initial marker that Monaco stores outside its offsets.
+  await plain.fill("\uFEFF# classroom 🔬\nAC ← M[100]");
+  await plain.evaluate(el=>{const start=el.value.indexOf("100");el.setSelectionRange(start,start+3,"forward");});
+  await toggle.press("Enter");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"]')?.contains(document.activeElement));
+  await page.keyboard.insertText("789");
+  await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("M[789]"));
+  await toggle.press("Enter");
+  assert.equal(await plain.inputValue(),"\uFEFF# classroom 🔬\nAC ← M[789]");
+
+ }finally{await browser?.close();server.kill();}
+});

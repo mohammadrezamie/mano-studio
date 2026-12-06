@@ -1,5 +1,10 @@
 import {native} from "./model";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
+export type RtlEditorSelection={anchor:number;head:number};
+export type RtlSelectionBridge={
+ read:()=>RtlEditorSelection|null;
+ restore:(selection:RtlEditorSelection,source:string,focus:boolean)=>void;
+};
 export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed";
 export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean;layout_omitted:boolean};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{

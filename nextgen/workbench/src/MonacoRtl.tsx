@@ -1,7 +1,7 @@
 import {useEffect,useRef} from "react";
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
-import type {Diagnostic} from "./rtl";
+import type {Diagnostic,RtlSelectionBridge} from "./rtl";
 import {rtlDiagnosticSpan} from "./rtl";
 
 const scope=globalThis as typeof globalThis & {MonacoEnvironment?: {getWorker:(id:string,label:string)=>Worker}};
@@ -44,10 +44,15 @@ function diagnosticRange(model:monaco.editor.ITextModel,diagnostic:Diagnostic):m
  const {start,end}=rtlDiagnosticSpan(model.getLineContent(line),diagnostic.line,diagnostic.column);
  return new monaco.Range(line,start+1,line,end+1);
 }
-type Props={focusEditorRef:{current:(()=>void)|null};insertRef:{current:((text:string,focusEditor:boolean)=>void)|null};value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};
+type Props={selectionBridge:{current:RtlSelectionBridge|null};onReady:()=>void;focusEditorRef:{current:(()=>void)|null};insertRef:{current:((text:string,focusEditor:boolean)=>void)|null};value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};
 export default function MonacoRtl(props:Props){
  const host=useRef<HTMLDivElement>(null),editor=useRef<monaco.editor.IStandaloneCodeEditor|null>(null),model=useRef<monaco.editor.ITextModel|null>(null),sync=useRef(false),latest=useRef(props);
  latest.current=props;
+ function syncSource(m:monaco.editor.ITextModel,source:string){
+  if(m.getValue(undefined,true)===source)return;
+  sync.current=true;
+  try{m.setValue(source);}finally{sync.current=false;}
+ }
  useEffect(()=>{
   let listener:monaco.IDisposable|undefined;
   try{
@@ -58,13 +63,31 @@ export default function MonacoRtl(props:Props){
    latest.current.focusEditorRef.current=()=>e.focus();
    latest.current.insertRef.current=(text,focusEditor)=>{const selection=e.getSelection();if(!selection)return;e.pushUndoStop();e.executeEdits("symbol-pad",[{range:selection,text,forceMoveMarkers:true}]);e.pushUndoStop();if(focusEditor)e.focus();};
    void document.fonts.load('400 14px "JetBrains Mono Variable"',"AC ← M[100]").then(()=>{if(editor.current===e)monaco.editor.remeasureFonts();}).catch(()=>{});
-   listener=m.onDidChangeContent(()=>{if(!sync.current)latest.current.onChange(m.getValue());});
+   listener=m.onDidChangeContent(()=>{if(!sync.current)latest.current.onChange(m.getValue(undefined,true));});
    e.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.Enter,()=>latest.current.onConvert());
+   // Monaco stores an initial BOM separately from the editable UTF-16 offsets.
+   const marker=()=>m.getValueLength(undefined,true)-m.getValueLength();
+   latest.current.selectionBridge.current={
+    read:()=>{
+     const selection=e.getSelection();
+     return selection?{anchor:m.getOffsetAt(selection.getSelectionStart())+marker(),
+      head:m.getOffsetAt(selection.getPosition())+marker()}:null;
+    },
+    restore:(selection,source,focus)=>{
+     syncSource(m,source);
+     const offset=marker();
+     const anchor=m.getPositionAt(Math.max(0,selection.anchor-offset));
+     const head=m.getPositionAt(Math.max(0,selection.head-offset));
+     e.setSelection(new monaco.Selection(anchor.lineNumber,anchor.column,head.lineNumber,head.column));
+     if(focus){e.revealPositionInCenterIfOutsideViewport(head);e.focus();}
+    }
+   };
    host.current.dataset.ready="true";
+   latest.current.onReady();
   }catch{latest.current.onFailure();}
-  return ()=>{latest.current.focusEditorRef.current=null;latest.current.insertRef.current=null;listener?.dispose();editor.current?.dispose();model.current?.dispose();editor.current=null;model.current=null;};
+  return ()=>{latest.current.selectionBridge.current=null;latest.current.focusEditorRef.current=null;latest.current.insertRef.current=null;listener?.dispose();editor.current?.dispose();model.current?.dispose();editor.current=null;model.current=null;};
  },[]);
- useEffect(()=>{const m=model.current;if(m&&m.getValue()!==props.value){sync.current=true;try{m.setValue(props.value);}finally{sync.current=false;}}},[props.value]);
+ useEffect(()=>{const m=model.current;if(m)syncSource(m,props.value);},[props.value]);
  useEffect(()=>{monaco.editor.setTheme(props.theme==="light"?"mano-light":"mano-dark");editor.current?.updateOptions({ariaLabel:props.label});},[props.theme,props.label]);
  useEffect(()=>{
   const m=model.current;if(!m)return;
