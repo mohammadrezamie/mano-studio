@@ -11,6 +11,21 @@ function Run-Checked([string]$file,[string]$argsText,[int]$timeout=180000) {
   if ($p.ExitCode -ne 0) { throw "Process failed: $file ($($p.ExitCode))" }
   if (Test-Path (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt")) { throw "Smoke diagnostic for $file" }
 }
+# NSIS spawns a temporary uninstaller child. Wait for the process tree,
+# not just the launcher PID; the Actions job supplies a hard time limit.
+function Remove-Exact($item) {
+  $uninstaller = Join-Path $item.path 'uninstall.exe'
+  $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+  if ($p.ExitCode -ne 0) { throw "Uninstaller failed ($($p.ExitCode)): $uninstaller" }
+  $deadline = [DateTime]::UtcNow.AddSeconds(30)
+  do {
+    $exeRemains = Test-Path -LiteralPath $item.exe
+    $registryRemains = @(Entries | Where-Object { $_.PSPath -eq $item.registry }).Count -ne 0
+    if (!$exeRemains -and !$registryRemains) { return }
+    Start-Sleep -Milliseconds 500
+  } while ([DateTime]::UtcNow -lt $deadline)
+  throw "Uninstall incomplete: $($item.path), executable=$exeRemains, registry=$registryRemains"
+}
 function Find-Install([string]$name,[string]$hash) {
   $matches = @(Entries | Where-Object { $_.DisplayName -eq $name -or $_.DisplayName -like "$name [0-9]*" })
   if ($matches.Count -ne 1) { throw "Expected one uninstall entry: $name" }
@@ -45,7 +60,8 @@ try {
   Run-Checked $b.exe '--smoke-test'
   Run-Checked $b.exe '--smoke-test --smoke-rtl-first'
   $report.coexistence_passed = $true
-  Run-Checked (Join-Path $b.path 'uninstall.exe') '/S'
+  Write-Host 'Both default installations and native smoke runs passed; verifying Beta uninstall now.'
+  Remove-Exact $b
   if (Test-Path -LiteralPath $b.exe) { throw 'Beta uninstall left executable' }
   if (@(Entries | Where-Object { $_.PSPath -eq $b.registry }).Count) { throw 'Beta uninstall entry remains' }
   $b = $null
@@ -55,7 +71,7 @@ try {
   $report.beta_uninstall_preserves_stable = $true
   $report.original_document_preserved = $true
   $report.stable_path = $s.path
-  Run-Checked (Join-Path $s.path 'uninstall.exe') '/S'
+  Remove-Exact $s
   if (Test-Path -LiteralPath $s.exe) { throw 'Stable uninstall left executable' }
   $s = $null
   if (@(Entries).Count) { throw 'Gen2 uninstall entries remain' }
@@ -63,6 +79,6 @@ try {
   $report | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 beta-coexistence-result.json
 } finally {
   foreach ($item in @($b,$s)) {
-    if ($item -and (Test-Path -LiteralPath (Join-Path $item.path 'uninstall.exe'))) { Run-Checked (Join-Path $item.path 'uninstall.exe') '/S' }
+    if ($item -and (Test-Path -LiteralPath (Join-Path $item.path 'uninstall.exe'))) { Remove-Exact $item }
   }
 }
