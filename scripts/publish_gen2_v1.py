@@ -181,12 +181,11 @@ def self_test():
     unsafe_names = ["../escape", "/absolute", "a/../b", "C:drive"]
     # ZipInfo normalizes backslashes to slashes on Windows while reading.
     # Test the raw separator policy on POSIX and traversal semantics on Windows.
-    unsafe_names.append("a\\..\\b" if os.sep == "\\\\" else "a\\b")
+    unsafe_names.append("a\\..\\b" if os.sep == "\\" else "a\\b")
     for name in unsafe_names:
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as archive:
-            # ZipInfo preserves the literal hostile archive name on Windows;
-            # writestr(str, ...) normalizes backslashes on that platform.
+            # Reassign after ZipInfo construction to avoid writer-side normalization.
             entry = zipfile.ZipInfo("fixture")
             entry.filename = entry.orig_filename = name
             archive.writestr(entry, b"test")
