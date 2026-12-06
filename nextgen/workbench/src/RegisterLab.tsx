@@ -1,8 +1,7 @@
 import {useRef,useState} from "react";
 import {Plus,Play,Trash2} from "lucide-react";
 import {native,problem} from "./model";
-type Kind="COUNTER"|"LEFT"|"RIGHT";
-type Sample={clock:boolean;reset:boolean;load:boolean;enable:boolean;data:number;serial:boolean;down:boolean};
+import {readRegisterDraft,useRememberSequentialDraft,type RegisterKind as Kind,type RegisterSample as Sample} from "./sequentialSessionDraft";
 type Frame={value:number;rising:boolean;shifted_out:boolean|null};
 type Invoke=<T>(cmd:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
@@ -10,7 +9,9 @@ const newSample=(clock=false):Sample=>({clock,reset:false,load:false,enable:true
 const defaultSamples=()=>[newSample(false),newSample(true),newSample(false),newSample(true),newSample(false),newSample(true)];
 export function RegisterLab({lang}:{lang:"en"|"fa"}){
  const fa=lang==="fa";
- const [kind,setKind]=useState<Kind>("COUNTER"),[width,setWidth]=useState(4),[initial,setInitial]=useState(14),[samples,setSamples]=useState<Sample[]>(defaultSamples),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [stored]=useState(readRegisterDraft);
+ const [kind,setKind]=useState<Kind>(stored?.kind??"COUNTER"),[width,setWidth]=useState(stored?.width??4),[initial,setInitial]=useState(stored?.initial??14),[samples,setSamples]=useState<Sample[]>(()=>stored?.samples??defaultSamples()),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ useRememberSequentialDraft("register",{kind,width,initial,samples});
  const revision=useRef(0);const max=2**width-1;
  const valid=Number.isInteger(initial)&&initial>=0&&initial<=max&&samples.every(s=>Number.isInteger(s.data)&&s.data>=0&&s.data<=max);
  const bin=(v:number)=>v.toString(2).padStart(width,"0");

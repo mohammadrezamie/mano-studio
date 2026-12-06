@@ -1187,6 +1187,93 @@ test("React workbench: real interaction, separate lesson, persisted language and
  }finally{if(browser)await browser.close();server.kill();}
 });
 
+test("Sequential input drafts recover in the same tab without replaying traces",async()=>{
+ const url="http://127.0.0.1:4148";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4148","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   window.__traceRequests=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="trace_flip_flop"||command==="trace_register"){
+     window.__traceRequests.push({command,args});
+     return args.samples.map(row=>command==="trace_flip_flop"
+      ?{...row,q:true,rising:false,forbidden:false}:{value:3,rising:false,shifted_out:null});
+    }
+    return {};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  await get("nav-sequential").click();
+  await get("seq-kind").selectOption("JK");
+  await get("seq-initial").click();
+  await get("seq-b-0").click();
+  await get("seq-add").click();
+  await get("seq-run").click();
+  await page.getByText("Calculated timing waveform",{exact:true}).waitFor();
+  await get("seq-register-tab").click();
+  await get("reg-kind").selectOption("RIGHT");
+  await get("reg-width").selectOption("3");
+  await get("reg-initial").fill("3");
+  await get("reg-serial-0").click();
+  await get("reg-add").click();
+  await get("reg-run").click();
+  await page.getByText("Bit timing diagram",{exact:true}).waitFor();
+  await page.getByRole("spinbutton",{name:"DATA 1",exact:true}).fill("");
+  await page.getByRole("spinbutton",{name:"DATA 2",exact:true}).fill("9");
+  assert.equal(await get("reg-run").isDisabled(),true);
+  await page.reload();
+  await get("nav-sequential").click();
+  assert.equal(await get("seq-kind").inputValue(),"JK");
+  assert.equal(await get("seq-initial").getAttribute("aria-pressed"),"true");
+  assert.equal(await get("seq-b-0").getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("[data-seq-row]").count(),6);
+  assert.equal(await page.getByText("Calculated timing waveform",{exact:true}).count(),0);
+  await get("seq-register-tab").click();
+  assert.equal(await get("reg-kind").inputValue(),"RIGHT");
+  assert.equal(await get("reg-width").inputValue(),"3");
+  assert.equal(await get("reg-initial").inputValue(),"3");
+  assert.equal(await get("reg-serial-0").getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("[data-reg-row]").count(),7);
+  assert.equal(await page.getByRole("spinbutton",{name:"DATA 1",exact:true}).inputValue(),"");
+  assert.equal(await page.getByRole("spinbutton",{name:"DATA 2",exact:true}).inputValue(),"9");
+  assert.equal(await get("reg-run").isDisabled(),true);
+  assert.equal(await page.evaluate(()=>window.__traceRequests.length),0);
+  await page.getByRole("spinbutton",{name:"DATA 1",exact:true}).fill("1");
+  await page.getByRole("spinbutton",{name:"DATA 2",exact:true}).fill("2");
+  await get("reg-run").click();
+  await page.getByText("Bit timing diagram",{exact:true}).waitFor();
+  const req=await page.evaluate(()=>window.__traceRequests[0]);
+  assert.equal(req.command,"trace_register");
+  assert.deepEqual([req.args.kind,req.args.width,req.args.initial,req.args.samples.length,req.args.samples[0].serial],["RIGHT",3,3,7,true]);
+
+  const fresh=await browser.newPage();
+  await fresh.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   sessionStorage.setItem("mano.classroom.session-draft.v1.flip",JSON.stringify({
+    version:1,kind:"SR",initial:true,samples:Array(257).fill({clock:false,a:false,b:false})
+   }));
+   sessionStorage.setItem("mano.classroom.session-draft.v1.register",JSON.stringify({
+    version:1,kind:"LEFT",width:37,initial:4,samples:[]
+   }));
+  });
+  await fresh.goto(url);
+  await fresh.getByTestId("nav-sequential").click();
+  assert.equal(await fresh.getByTestId("seq-kind").inputValue(),"D");
+  assert.equal(await fresh.locator("[data-seq-row]").count(),5);
+  await fresh.getByTestId("seq-register-tab").click();
+  assert.equal(await fresh.getByTestId("reg-width").inputValue(),"4");
+  assert.equal(await fresh.locator("[data-reg-row]").count(),6);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("CPU Assembly and clock limit survive a same-session reload",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4195","--strictPort"],{stdio:"ignore"});
  let browser;
