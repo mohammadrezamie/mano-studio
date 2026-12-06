@@ -1,3 +1,4 @@
+import {readPreference,writePreference} from "./preferences";
 import {useEffect,useMemo,useState} from "react";
 import {CheckCircle2,Download,RefreshCw,ShieldCheck,X} from "lucide-react";
 
@@ -32,7 +33,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [progress,setProgress]=useState<Progress|null>(null);
- const [lastChecked,setLastChecked]=useState(()=>localStorage.getItem("mano.update.lastChecked")??"");
+ const [lastChecked,setLastChecked]=useState(()=>readPreference("mano.update.lastChecked")??"");
  const channelLabel=useMemo(()=>channel==="stable"?t.stable:t.beta,[channel,t]);
  useEffect(()=>{
   let alive=true,unlisten:(()=>void)|undefined;
@@ -49,7 +50,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  async function check(){
   if(!invoke||!status?.package_qualified||!status.updater_configured)return;
   setBusy(true);setError("");setNotice("");setResult(null);setProgress(null);
-  const stamp=new Date().toISOString();setLastChecked(stamp);localStorage.setItem("mano.update.lastChecked",stamp);
+  const stamp=new Date().toISOString();setLastChecked(stamp);writePreference("mano.update.lastChecked",stamp);
   try{
    const response=await invoke<CheckResult>("check_for_update",{channel});
    setResult(response);
@@ -89,7 +90,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
    {desktopAvailable&&status&&status.supported&&!status.updater_configured&&<p className="updateNotice" role="status"><ShieldCheck size={17}/>{t.keyMissing}</p>}
    {desktopAvailable&&status&&status.supported&&status.updater_configured&&status.installed_channel==="preview"&&<p className="updateNotice">{t.notReady}</p>}
    {desktopAvailable&&status&&status.supported&&status.updater_configured&&!status.package_qualified&&<p className="updateNotice" role="status">{t.packageUnqualified}</p>}
-   <label className="updateChannel">{t.channel}<select value={channel} disabled={!status||status.installed_channel==="preview"||busy} onChange={e=>{const value=e.target.value as "stable"|"beta";setChannel(value);localStorage.setItem("mano.update.channel",value);setResult(null);setError("");setNotice("");}}><option value="stable">{t.stable}</option><option value="beta">{t.beta}</option></select></label>
+   <label className="updateChannel">{t.channel}<select value={channel} disabled={!status||status.installed_channel==="preview"||busy} onChange={e=>{const value=e.target.value as "stable"|"beta";setChannel(value);writePreference("mano.update.channel",value);setResult(null);setError("");setNotice("");}}><option value="stable">{t.stable}</option><option value="beta">{t.beta}</option></select></label>
    {status&&status.installed_channel!=="preview"&&channel!==status.installed_channel&&<p className="updateNotice">{t.channelSwitch}</p>}
    <div className="updateCheckRow"><span>{t.lastChecked}: {lastChecked?new Date(lastChecked).toLocaleString(lang==="fa"?"fa-IR":"en-US"):t.never}</span><button className="primary" onClick={()=>void check()} disabled={!status?.supported||!status.updater_configured||!status.package_qualified||status.installed_channel==="preview"||channel!==status.installed_channel||busy}><RefreshCw size={15}/>{busy?t.checking:t.check}</button></div>
    {result&&result.ok&&!result.available&&<p className="updateNotice" role="status"><CheckCircle2 size={17}/>{t.noUpdate}</p>}
