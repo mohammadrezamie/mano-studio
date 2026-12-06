@@ -180,7 +180,11 @@ def self_test():
     for name in ("../escape", "/absolute", "a/../b", "a\\b", "C:drive"):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as archive:
-            archive.writestr(name, b"test")
+            # ZipInfo preserves the literal hostile archive name on Windows;
+            # writestr(str, ...) normalizes backslashes on that platform.
+            entry = zipfile.ZipInfo("fixture")
+            entry.filename = entry.orig_filename = name
+            archive.writestr(entry, b"test")
         try:
             read_zip(stream.getvalue())
         except ValueError:
