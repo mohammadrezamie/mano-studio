@@ -377,3 +377,5 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 .updateSafety svg{flex:none;color:var(--accent)}
 .updateFooter{border-top:1px solid var(--line);padding-top:10px}
 @media(max-width:520px){.updateMeta{grid-template-columns:1fr}.updateCheckRow{align-items:stretch;flex-direction:column}.updateCheckRow button{width:100%}.updateDialog{padding:18px}}
+
+.updateNotification{position:fixed;inset-inline-end:18px;bottom:24px;z-index:30;max-width:min(440px,calc(100vw - 36px));display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;box-shadow:0 12px 32px #0003}.updateNotification>div{display:grid;gap:4px;flex:1;font-size:12px}.updateNotification>div>span,.updatePreferenceHint{color:var(--muted);font-size:12px}.updatePreferenceHint{margin:0;line-height:1.6}.updateNotification .primary{white-space:normal}
