@@ -3,8 +3,8 @@
   "channel": "beta",
   "publication_approved": true,
   "automatic_install_approved": false,
-  "candidate_evidence_sha256": "b4a2f92016b0e8d8c6f7a58f8eca1dd4073729bfeb07e1acedea5575f9e25fc2",
-  "notes_sha256": "65a2ab01b2c4186414049862b3e72a20ebad8dfbcbca25043604a3dc18d362f2",
+  "candidate_evidence_sha256": "a35a59caa5327af229b741a498d706c762be7aee04f106c7275b6d81af9564aa",
+  "notes_sha256": "16a77e253bbf5dbc8271c27d1207ffac0bcfb21acfd1b4a6ac2cae330a402f53",
   "assets": {
     "ManoStudio-Setup-v1.1.0-beta.1-x64.exe": "51868cc991b0063ffb6b376b386e2b28da8c73df5c3d124339f31777c3d2abfa",
     "ManoStudio-v1.1.0-beta.1-Windows-x64.zip": "37a5b041d49c9173d9cc0733ac2748bb62fbf7749cd272feb79eeb6155a41647",
