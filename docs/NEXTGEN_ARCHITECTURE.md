@@ -1,8 +1,28 @@
 # Generation 2 architecture — proposed decision record
 
-**Owner override (1 December 2026):** quality-first, language-agnostic replacement. Python/Qt, the root standalone converter and independent Gen 1 lanes are no longer required. Prior architecture constraints below are historical where inconsistent. Current Rust/Tauri/React is a candidate, not an immutable mandate. Independent scientific tests, maintainability, data migration, offline, native, license and security gates remain. See #246.
+**Status: adopted and publicly shipped.** Mano Studio Gen 2 Stable **v1.0.0** was published on 5 December 2026. The shipped desktop stack is Rust core + Tauri 2 + React/TypeScript/Vite, with Monaco for the code workbench. This is the active product architecture, not a prototype or a proposed stack. [Public release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) · [Verified downloads and limitations](DOWNLOADS.md) · [Current repository status](STATUS.md).
 
-**Status:** proposed and authorized for evaluation, 30 November 2026. [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179). No implementation or benchmark result claimed here. The project team has removed the Python-only restriction for new development. Preserve the current Python/Qt Stable and Beta lines and exact verified download artifacts until a replacement passes parity, security, licensing, and native acceptance. See [foundation](FOUNDATION_RESET.md).
+**Owner override (1 December 2026):** quality-first and language-agnostic. Python/Qt is no longer the active desktop product. The root standalone Python converter is retained as a separate academic/reference utility and compatibility artifact; it is not the Gen 2 runtime or the desktop conversion engine. Historical Gen 1 source and temporary review artifacts are not the release baseline. See [#246](https://github.com/mohammadrezamie/mano-studio/issues/246).
+
+The v1.0.0 release proves a working Windows x64 installer and Portable package, actual native Rust IPC, bidirectional RTL/Assembly workflows, bilingual UI and hosted install/launch/export/uninstall acceptance. It does **not** prove complete textbook coverage, universal HDL support, signed distribution, automatic update installation, a separate clean disconnected-machine run, or automatic migration of Gen 1 projects. Keep these limits visible in all release and marketing material.
+
+## Shipped stack and boundaries
+
+- **Core:** Rust library, typed deterministic interfaces, parsing/lowering, assembly, Mano CPU and architecture logic. Semantic tests and independent Python-baseline comparison are evidence, not a claim that every possible RTL input is supported.
+- **Desktop:** Tauri 2 native shell, narrow local IPC, explicit import/export and Windows x64 NSIS packaging. Normal core operation is offline. Setup bundles the Microsoft WebView2 Evergreen Standalone Installer and reuses an existing runtime; Portable requires a system WebView2 runtime.
+- **UI:** React/TypeScript/Vite workbench, Monaco editor, bilingual controls and local assets. The UI is not a complete IDE or fully accessible replacement for every legacy workflow yet.
+- **Learning and labs:** selected interactive workspaces and chapter-linked learning. The full 13-chapter curriculum and all requested simulators remain roadmap work.
+- **Projects and compatibility:** plain RTL/ASM interoperability and explicit `.mano` handling. Gen 1 automatic migration is not qualified; users should retain original documents and installations.
+
+## Release and security state
+
+The public Stable release is **unsigned** and distributed as a manual download. SHA-256 sidecars and release provenance are published, but checksums do not establish publisher identity. Do not bypass Windows SmartScreen or other platform security controls. The v1.0.0 owner waiver permitted publication without a separate clean disconnected-machine test; that waiver is not evidence that such a test occurred.
+
+The guarded native Update Center and opt-in notification work is under development. The package identity and automatic-check readiness gates remain closed. No production update feed, signing key, silent installation or automatic update is enabled. Tauri updater signatures and Windows Authenticode are distinct trust mechanisms and both need an explicit, reviewed deployment design before activation. See [Update Center engineering record](GEN2_UPDATE_CENTER.md).
+
+## Historical evaluation record
+
+The comparison and measurement plan below is retained for engineering history. The initial Rust/Tauri/React vertical slice was selected and shipped as v1.0.0; alternative stacks in the table are not active product candidates unless a new decision record reopens them.
 
 ## Release-first gate and startup UX
 
