@@ -365,6 +365,18 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   // Repeat the exact transfer on the installed WebView. This must not open
+   // another replacement prompt, discard the completed output, or write a file.
+   const beforeRepeat=await invoke("export_count");
+   document.querySelector('[data-testid="direction-reverse"]').click();
+   await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
+   document.querySelector('[data-testid="reverse-transfer"]').click();
+   await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
+   if(document.querySelector('[data-testid="reverse-transfer-confirm"]')
+    ||document.querySelector('[data-testid="rtl-output"]')?.value!==roundtrip.assembly
+    ||document.querySelector('[data-testid="rtl-export"]')?.disabled!==false)throw Error("Identical native reverse transfer discarded the current conversion");
+   const afterRepeat=await invoke("export_count");
+   if(afterRepeat.count!==beforeRepeat.count||afterRepeat.failure!==beforeRepeat.failure)throw Error("Repeating a transfer changed export probe state");
    stage=20;
    document.querySelector('[data-testid="direction-reverse"]').click();
    await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
