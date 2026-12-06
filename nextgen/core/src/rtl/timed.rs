@@ -2,6 +2,7 @@
 //! Each microstep is an unordered set of simultaneous transfers; steps are ordered.
 //! A decoder qualifier must agree with the recognized instruction and timing.
 use super::{canonicalize,diag,lex,Diagnostic};
+use std::{collections::HashMap, sync::OnceLock};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum Control { Bare, Memory(u8), Register, Io, Indirect, RegisterBit(u8), IoBit(u8) }
@@ -93,7 +94,10 @@ fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Di
     }
     if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Missing transfer after timing label or comma"));}
     validate_delimiters(&group,line)?;
-    groups.push(normalize_condition(group.into_iter().map(|token|token.text).collect()));Ok(groups)
+    groups.push(normalize_condition(group.into_iter().map(|token|token.text).collect()));
+    // Keep an ordered multiset: duplicate microtransfers remain visible.
+    groups.sort_unstable();
+    Ok(groups)
 }
 fn normalize_condition(mut t:Vec<String>)->Vec<String>{
     // Only unwrap IF (condition) THEN, not nested expressions or register slices.
@@ -132,13 +136,67 @@ fn normalize_condition(mut t:Vec<String>)->Vec<String>{
     if t.len()==5&&t[0]=="AC"&&t[1]=="←"&&t[2]=="DR"&&matches!(t[3].as_str(),"+"|"&")&&t[4]=="AC"{t.swap(2,4);}
     t
 }
-fn sorted(mut groups:Vec<Vec<String>>)->Vec<Vec<String>>{groups.sort();groups}
+const RESET: [&str; 3] = ["SC", "←", "0"];
+
+fn is_reset_transfer(transfer: &[String]) -> bool {
+    transfer.iter().map(String::as_str).eq(RESET)
+}
+
+struct TransferPattern {
+    full: Vec<Vec<String>>,
+    without_reset: Option<Vec<Vec<String>>>,
+}
+
+fn compile_transfer_pattern(body: &str) -> TransferPattern {
+    let full = transfers(body, 1).expect("static transfer pattern");
+    let without_reset = full.iter().any(|g| is_reset_transfer(g)).then(|| {
+        full.iter().filter(|g| !is_reset_transfer(g)).cloned().collect()
+    });
+    TransferPattern { full, without_reset }
+}
+
+fn transfer_patterns() -> &'static HashMap<&'static str, TransferPattern> {
+    static PATTERNS: OnceLock<HashMap<&'static str, TransferPattern>> = OnceLock::new();
+    PATTERNS.get_or_init(|| {
+        let auxiliary = [
+            "AR ← PC",
+            "IR ← M[AR], PC ← PC + 1",
+            "D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)",
+            "Decode IR, AR ← IR(0-11), I ← IR(15)",
+            "AR ← M[AR]",
+            "IF I = 1 THEN AR ← M[AR]",
+            "DR ← M[AR]",
+            "AC ← AC + DR, SC ← 0",
+        ];
+        let bodies = MEMORY.iter().chain(REG_IO).flat_map(|p| p.steps.iter().map(|(_, body)| *body));
+        let mut compiled = HashMap::new();
+        for body in auxiliary.into_iter().chain(bodies) {
+            compiled.entry(body).or_insert_with(|| compile_transfer_pattern(body));
+        }
+        compiled
+    })
+}
+
+fn same_transfers(step: &Step, expected: &str, optional_reset: bool) -> bool {
+    let check = |pattern: &TransferPattern| {
+        step.transfers == pattern.full ||
+            (optional_reset && pattern.without_reset.as_ref() == Some(&step.transfers))
+    };
+    // Compile only constant reference patterns, never user-provided text.
+    // A caller adding a new auxiliary literal still gets the same comparison.
+    transfer_patterns().get(expected)
+        .map_or_else(|| check(&compile_transfer_pattern(expected)), check)
+}
+
 fn matches(step:&Step,expected:&str)->bool{
-    sorted(step.transfers.clone())==sorted(transfers(expected,step.line).expect("static transfer pattern"))
+    same_transfers(step, expected, false)
 }
 fn reset(step:&Step)->bool{
-    let r=transfers("SC ← 0",step.line).expect("static reset");
-    step.transfers.iter().any(|g|g==&r[0])
+    step.transfers.iter().any(|g| is_reset_transfer(g))
+}
+fn append_transfers(step: &mut Step, current: Vec<Vec<String>>) {
+    step.transfers.extend(current);
+    step.transfers.sort_unstable();
 }
 fn exact(step:&Step,t:u8,control:Control,expected:&str)->bool{
     step.time==t&&(step.control==Control::Bare||step.control==control)&&matches(step,expected)
@@ -273,12 +331,12 @@ pub(super) fn translate_timed_plain(source:&str)->Result<Vec<TimedInstruction>,D
             let same=last.time==time&&last.control==control;
             let ended=reset(last);
             if same&&!ended{
-                last.transfers.extend(current);continue;
+                append_transfers(last, current);continue;
             }
             if ended{
                 match recognize(&block){
                     Ok(item)=>{instructions.push(item);block.clear();}
-                    Err(_) if same=>{block.last_mut().expect("nonempty block").transfers.extend(current);continue;}
+                    Err(_) if same=>{append_transfers(block.last_mut().expect("nonempty block"), current);continue;}
                     Err(d)=>return Err(d),
                 }
             }else if time<=last.time{
@@ -317,12 +375,7 @@ fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
     Ok(rows)
 }
 fn matches_untimed(step:&Step,expected:&str,final_step:bool)->bool{
-    let mut pattern=transfers(expected,step.line).expect("static pattern");
-    if sorted(step.transfers.clone())==sorted(pattern.clone()){return true;}
-    if !final_step||reset(step){return false;}
-    let sc=transfers("SC ← 0",step.line).expect("static reset");
-    pattern.retain(|group|group!=&sc[0]);
-    sorted(step.transfers.clone())==sorted(pattern)
+    same_transfers(step, expected, final_step)
 }
 fn complete_fetch(rows:&[(Step,Vec<Token>)],i:usize)->bool{
     i+2<rows.len()
