@@ -8,6 +8,11 @@
 
 These are original screenshots of the released source's React workbench, captured by the successful Chromium browser test suite at 1366 × 900. They are not generated concept images, nor screenshots of the installed Windows shell. Some desktop-only interactions use browser-test substitutes; the installed application uses the native Rust IPC. Click an image for full size. The logo is the exact SVG from the public tag.
 
+## Review without installing
+
+- [Try the standalone Python RTL-to-Assembly example](INSTRUCTOR_REVIEW.md). This is a separate academic converter; the public Stable desktop application uses the Gen 2 Rust engine.
+- [Open the IC/M artwork from public Beta v1.1.0-beta.1](https://github.com/mohammadrezamie/mano-studio/blob/v1.1.0-beta.1/nextgen/workbench/src/brand.svg). The screenshots below and the logo above are from Stable v1.0.0, not this Beta.
+
 ## 1. Home — dark theme
 
 ![Home — dark theme](assets/gen2-v1/home-dark.png)
