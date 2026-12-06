@@ -202,8 +202,16 @@ async function ready(){
    await waitGuided();
    await wait(()=>document.querySelector('[data-testid="rtl-status"]')?.textContent.includes("program.guided.asm"));
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
-   await wait(()=>document.querySelectorAll("[data-example]").length===20);
-   for(const button of document.querySelectorAll("[data-example]")){
+   const catalogCount=Number(document.querySelector('[data-testid="rtl-library-toggle"]')?.dataset.exampleCount);
+   const catalogRows=()=>[...document.querySelectorAll("#rtl-example-content [data-example]")];
+   // Keep the twenty-entry coverage floor, but verify every declared example
+   // even when new lessons expand the catalogue.
+   if(!Number.isSafeInteger(catalogCount)||catalogCount<20)throw Error("Invalid installed catalogue count: "+catalogCount);
+   try{await wait(()=>catalogRows().length===catalogCount);}
+   catch{throw Error(`Installed RTL catalogue row mismatch: expected ${catalogCount}, got ${catalogRows().length}`);}
+   const rowsToVerify=catalogRows();
+   if(new Set(rowsToVerify.map(row=>row.dataset.example)).size!==catalogCount)throw Error("The installed RTL catalogue contains duplicate IDs");
+   for(const button of rowsToVerify){
     button.click();
     await wait(()=>document.querySelector("[data-preview-example]")?.dataset.previewExample===button.dataset.example);
     const preview=document.querySelector("[data-preview-example]");
