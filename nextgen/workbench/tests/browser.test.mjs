@@ -1205,8 +1205,11 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0");
   assert.equal(await page.getByTestId("rtl-error").count(),0);
   await page.screenshot({path:"visual-evidence/workbench-rtl.png"});
-  await page.getByTestId("rtl-library-toggle").click();
-  assert.equal(await page.locator("[data-example]").count(),22);
+  const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
+  await rtlLibraryToggle.click();
+  const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
+  assert.equal(declaredCatalogCount,22);
+  assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
    await exampleSearch.fill(query);
