@@ -5,6 +5,7 @@ import {readSourceFile} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
+const SOURCE_LIMIT_BYTES=1024*1024;
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
  const fa=lang==="fa";
@@ -28,7 +29,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
   const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPending(null);
-  if(f.size>1048576){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
+  if(f.size>SOURCE_LIMIT_BYTES){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
   catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"asm"));}
@@ -44,7 +45,8 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  async function save(){
   if(!result||busy||reading||pending||exporting)return;
   const exportName=(name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+".rtl";
-  const content=result.rtl+"\n";
+  // A valid translation may already occupy the complete native export budget.
+  const content=new TextEncoder().encode(result.rtl).length<SOURCE_LIMIT_BYTES?result.rtl+"\n":result.rtl;
   if(native){
    // The native dialog owns this snapshot, not any later source revision.
    const savedRevision=revision.current;

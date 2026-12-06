@@ -2524,3 +2524,62 @@ test("Circuit, flip-flop and register work survive reload without an exit callba
   assert.equal(await page.getByText("Bit timing diagram",{exact:true}).count(),0);
  }finally{await browser?.close();server.kill();}
 });
+
+test("A full-size Rust RTL result remains exportable and can be reopened",async()=>{
+ const url="http://127.0.0.1:4205";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4205","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   // Model the bridge byte boundary without making Chromium lay out 196,000 rows.
+   // The independent Rust test uses a real generated listing at the same limit.
+   const prefix="# "+"x".repeat(1020)+"\n";
+   const instruction="AC ← 0";
+   const suffix="# "+"x".repeat(1_048_576-prefix.length*1024-2-1-new TextEncoder().encode(instruction).length)+"\n";
+   const rtl=prefix.repeat(1024)+suffix+instruction;
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_assembly"){
+     return {rtl:args.source==="CLA"?"# CLA\nAC ← 0":rtl,lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+    }
+    if(command==="save_export_file"){
+     const size=new TextEncoder().encode(args.content).length;
+     if(size>1_048_576)throw Error("Export exceeds one MiB");
+     window.__savedRtl=args.content;
+     return "classroom.rtl";
+    }
+    throw Error("Unexpected native request: "+command);
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  await get("nav-rtl").click();
+  await get("direction-reverse").click();
+  const convert=get("reverse-convert"),output=get("reverse-output"),save=get("reverse-export"),status=get("reverse-status");
+  await get("reverse-source").fill("CLA\nHLT");
+  await convert.click();
+  const display=await output.inputValue();
+  assert.equal(Buffer.byteLength(display),1_048_576);
+  await save.click();
+  await page.waitForFunction(()=>/Saved:|Save failed:/.test(document.querySelector('[data-testid="reverse-status"]')?.textContent??""));
+  assert.equal(await status.innerText(),"Saved: classroom.rtl");
+  const saved=await page.evaluate(()=>window.__savedRtl);
+  assert.ok(saved===display,"the optional newline must not change a full-size result");
+  await get("direction-forward").click();
+  await get("rtl-editor-toggle").click();
+  await get("rtl-file-input").setInputFiles({name:"classroom.rtl",mimeType:"text/plain",buffer:Buffer.from(saved)});
+  await get("rtl-file-confirm").click();
+  assert.ok(await get("rtl-source").inputValue()===saved,"the saved RTL reopens at exactly one MiB");
+  await get("direction-reverse").click();
+  await get("reverse-source").fill("CLA");
+  await convert.click();
+  assert.equal(await output.inputValue(),"# CLA\nAC ← 0");
+  await save.click();
+  await status.filter({hasText:"Saved:"}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__savedRtl),"# CLA\nAC ← 0\n");
+ }finally{await browser?.close();server.kill();}
+});

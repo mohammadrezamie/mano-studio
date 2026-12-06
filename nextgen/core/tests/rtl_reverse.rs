@@ -211,3 +211,15 @@ fn generic_operand_warning_counts_toward_the_output_byte_limit(){
  assert!(shorter.rtl.len()<=LIMIT);
  assert!(shorter.rtl.lines().last().unwrap().starts_with("# Operand addresses are comments only:"));
 }
+
+#[test]
+fn exact_mebibyte_compact_reverse_document_round_trips() {
+    // The UTF-8 output is exactly one MiB, before any optional file newline.
+    let source = "CLA\n".repeat(65_523) + &"HLT\n".repeat(14);
+    let result = assembly_to_rtl(&source, ReverseMode::Compact).unwrap();
+    assert_eq!(result.rtl.len(), 1_048_576);
+    let forward = translate_auto(&result.rtl).unwrap();
+    assert_eq!(forward.len(), 65_537);
+    assert!(forward[..65_523].iter().all(|row| row.assembly == "CLA"));
+    assert!(forward[65_523..].iter().all(|row| row.assembly == "HLT"));
+}
