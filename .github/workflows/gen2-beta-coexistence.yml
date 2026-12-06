@@ -1,0 +1,37 @@
+name: Exact Gen 2 Stable and Beta coexistence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'release-approvals/gen2-beta-candidate-evidence.json'
+      - 'scripts/verify_gen2_beta_candidate.py'
+      - 'scripts/gen2-beta-coexistence.ps1'
+      - '.github/workflows/gen2-beta-coexistence.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  coexistence:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'test/gen2-exact-beta-coexistence'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify exact candidate inputs without publication
+        run: python scripts/verify_gen2_beta_candidate.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Install both default packages and verify isolated uninstall
+        shell: pwsh
+        run: ./scripts/gen2-beta-coexistence.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-exact-beta-coexistence
+          path: beta-coexistence-result.json
+          if-no-files-found: error
+          retention-days: 14

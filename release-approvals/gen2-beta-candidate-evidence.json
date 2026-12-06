@@ -1,0 +1,30 @@
+{
+  "tag": "v1.1.0-beta.1",
+  "channel": "beta",
+  "candidate_head": "b0a96d2f42350e1555efee4bbfb2f32abde61e3e",
+  "checkout": "8a86b582cfe40aa9c5ad4f96856a85c90acdcd95",
+  "tree": "3d587fe0daa54f82af422cb1aad49722ec01fdda",
+  "frozen_merge": "447a14a977a6cf9047938d483aa3c91ba6ab9886",
+  "artifact_id": 15969386213,
+  "artifact_sha256": "afeddcebbacc4d8f6caaec37f5a027dee32c875b1f6ec4983ec831d7d083f136",
+  "runs": {
+    "Gen 2 Windows v1.1.0-beta.1 release candidate": 47603913598,
+    "Gen 2 RTL cross-engine parity": 47603913486,
+    "Tests": 47603913488
+  },
+  "assets": {
+    "ManoStudio-Setup-v1.1.0-beta.1-x64.exe": "51868cc991b0063ffb6b376b386e2b28da8c73df5c3d124339f31777c3d2abfa",
+    "ManoStudio-v1.1.0-beta.1-Windows-x64.zip": "37a5b041d49c9173d9cc0733ac2748bb62fbf7749cd272feb79eeb6155a41647",
+    "ManoStudio-Setup-v1.1.0-beta.1-x64.exe.sha256": "7459de9c0b637ed47d05c6aeb8058357df434d639252145544d6597fa7e863b6",
+    "ManoStudio-v1.1.0-beta.1-Windows-x64.zip.sha256": "a11f5c7e8d0dc456439574b09c1f1218a294c02f9e81a163eae3a82f0c211e66",
+    "option-ext-0.2.0.crate": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+    "qualification.json": "9a6f557e8502f81973cab492087af732cab56eccafae195b21232fb324b23bec"
+  },
+  "beta_exe_sha256": "053fbbe2845f9475dedb0c01c804f9e8bf07f5e040ce5ed248d20f9306120f2c",
+  "stable_release_id": 470656723,
+  "stable_setup_sha256": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+  "stable_exe_sha256": "67008459431b3152819cd3aef0d7fc9d0e2c28668bda26c3f63b9ccd5f8d4381",
+  "portable_entries": 265,
+  "notice_files": 263,
+  "publication_approved": false
+}
