@@ -7,7 +7,7 @@ fn literal_reverse_microoperations(){
  assert!(r.blocks[2].rtl.ends_with("D7 I' T3: AC ← SHR AC, AC(15) ← E, E ← AC(0), SC ← 0"));
  assert!(r.blocks[3].rtl.ends_with("D7 I T3: OUTR ← AC(0-7), FGO ← 0, SC ← 0"));
  let r=assembly_to_rtl("LDA 0ABC I",ReverseMode::Execution).unwrap();
- assert_eq!(r.rtl,"# LDA I ABC\nD7' I T3: AR ← M[AR]\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0");
+ assert_eq!(r.blocks[0].rtl,"# LDA I ABC\nD7' I T3: AR ← M[AR]\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0");
 }
 #[test]
 fn independent_32_forms_all_modes(){
@@ -172,4 +172,42 @@ fn reverse_removes_only_one_initial_bom_in_every_mode(){
    assert_eq!((err.code,err.line),("ASM_BOM",2),"{source}");
   }
  }
+}
+
+#[test]
+fn generic_memory_exports_disclose_lost_operands_without_changing_the_trace(){
+ const WARNING:&str="# Operand addresses are comments only: generic RTL reconverts memory operands to X. Choose Compact or Addressed output to retain exact addresses.";
+ let source="LDA 123\nADD I ABC\nHLT";
+ for mode in [ReverseMode::Timed,ReverseMode::Execution,ReverseMode::Untimed]{
+  let result=assembly_to_rtl(source,mode).unwrap();
+  let trace=result.blocks.iter().map(|b|b.rtl.as_str()).collect::<Vec<_>>().join("\n\n");
+  assert_eq!(result.rtl,format!("{trace}\n\n{WARNING}"));
+  let forward=translate_auto(&result.rtl).unwrap();
+  assert_eq!(forward,translate_auto(&trace).unwrap());
+  assert_eq!(forward.iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),["LDA X","ADD I X","HLT"]);
+  assert_eq!(result.blocks.iter().map(|b|(b.line,b.word)).collect::<Vec<_>>(),[(1,0x2123),(2,0x9ABC),(3,0x7001)]);
+  assert!(!assembly_to_rtl("CLA\nHLT",mode).unwrap().rtl.contains(WARNING));
+  let symbolic=assembly_to_rtl("ORG 100\nLDA VALUE\nHLT\nORG 300\nVALUE, DEC 42\nEND",mode).unwrap();
+  let mut tail=symbolic.rtl.lines().rev();
+  assert!(tail.next().unwrap().starts_with("# Incomplete program listing:"));
+  assert_eq!(tail.next(),Some(""));
+  assert_eq!(tail.next(),Some(WARNING));
+ }
+ for mode in [ReverseMode::Compact,ReverseMode::Addressed]{
+  let exact=assembly_to_rtl(source,mode).unwrap();
+  assert!(!exact.rtl.contains(WARNING));
+  assert_eq!(translate_auto(&exact.rtl).unwrap().iter().map(|b|b.assembly.as_str()).collect::<Vec<_>>(),["LDA 123","ADD I ABC","HLT"]);
+ }
+}
+
+#[test]
+fn generic_operand_warning_counts_toward_the_output_byte_limit(){
+ const LIMIT:usize=1_048_576;
+ let block_len=assembly_to_rtl("LDA 123",ReverseMode::Execution).unwrap().blocks[0].rtl.len();
+ let max_bare_count=LIMIT/(block_len+2);
+ let too_long=assembly_to_rtl(&"LDA 123\n".repeat(max_bare_count),ReverseMode::Execution).err().expect("the warning must also fit");
+ assert_eq!((too_long.code,too_long.line),("ASM_RTL_LIMIT",max_bare_count));
+ let shorter=assembly_to_rtl(&"LDA 123\n".repeat(max_bare_count-4),ReverseMode::Execution).unwrap();
+ assert!(shorter.rtl.len()<=LIMIT);
+ assert!(shorter.rtl.lines().last().unwrap().starts_with("# Operand addresses are comments only:"));
 }
