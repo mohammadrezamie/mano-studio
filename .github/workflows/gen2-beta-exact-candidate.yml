@@ -1,0 +1,209 @@
+name: Gen 2 Windows v1.1.0-beta.1 release candidate
+on:
+  pull_request:
+    branches: ['feat/gen2-beta-native-integration']
+    paths: ['nextgen/**', '.github/workflows/gen2-beta-exact-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/gen2-v1.1.0-beta.1-candidate'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: nextgen/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify canonical logo and deterministic installer artwork
+        run: node --test test-brand-geometry.mjs
+      - name: Build React workbench
+        working-directory: nextgen/workbench
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'React build failed' }
+      - name: Record toolchain, test core and bundle Rust license notices
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          rustc --version | Out-File evidence/toolchain.txt
+          cargo --version | Out-File evidence/toolchain.txt -Append
+          node --version | Out-File evidence/toolchain.txt -Append
+          python --version | Out-File evidence/toolchain.txt -Append
+          cargo test --locked --manifest-path ../core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Rust core tests failed' }
+
+          Copy-Item ../workbench/package-lock.json evidence/package-lock.json
+          python -m unittest discover -s ../audit -p 'test_*.py'
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Rust inventory and notice tests failed' }
+
+          # Generate notices before staging; stage-assets preserves them and checks Cargo.lock freshness.
+          python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
+          if ($LASTEXITCODE -ne 0) { throw 'Rust third-party license notice bundle failed' }
+          $mpl = 'src-tauri/notices/mpl-source'
+          New-Item -ItemType Directory -Force $mpl | Out-Null
+          $crate = Join-Path $mpl 'option-ext-0.2.0.crate'
+          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 120 --output $crate 'https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate'
+          if ($LASTEXITCODE -ne 0) { throw 'MPL source download failed' }
+          if ((Get-FileHash $crate -Algorithm SHA256).Hash.ToLowerInvariant() -cne '04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d') { throw 'MPL source digest mismatch' }
+          @'
+          option-ext 0.2.0 is used unmodified under MPL-2.0.
+          The exact Cargo.lock-verified source archive accompanies this distribution.
+          Upstream: https://crates.io/crates/option-ext/0.2.0
+          License: https://www.mozilla.org/MPL/2.0/
+          DOMPurify 3.5.1 is used under the Apache-2.0 alternative in its dual license.
+          Setup embeds the unmodified Microsoft WebView2 Evergreen Standalone Installer and installs it only when needed. Portable requires the installed shared runtime. See Microsoft distribution guidance: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+          '@ | Set-Content -Encoding utf8 (Join-Path $mpl 'SOURCES.txt')
+          node stage-assets.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend staging or Rust notice lock verification failed' }
+
+          Copy-Item src-tauri/notices/npm-production-inventory.json evidence/npm-production-inventory.json
+          Copy-Item src-tauri/notices/rust/index.json evidence/windows-rust-notice-index.json
+          Copy-Item src-tauri/notices/rust/THIRD_PARTY_RUST_NOTICES.txt evidence/THIRD_PARTY_RUST_NOTICES.txt
+          Copy-Item src-tauri/notices/rust/SOURCES.md evidence/rust-license-sources.md
+          Copy-Item src-tauri/icons/brand-icon-evidence.json evidence/brand-icon-evidence.json
+          Copy-Item src-tauri/icons/icon.ico evidence/brand.ico
+          Copy-Item ../workbench/src/brand.svg evidence/brand.svg
+          Copy-Item src-tauri/Cargo.lock evidence/Cargo.lock
+
+          cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | Out-File evidence/cargo-metadata.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Cargo metadata failed' }
+          python ../audit/windows_rust_inventory.py | Out-File evidence/windows-rust-inventory.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Windows x64 Rust dependency inventory failed' }
+
+          $inventory = Get-Content evidence/windows-rust-inventory.json -Raw | ConvertFrom-Json
+          if ($inventory.target -ne 'x86_64-pc-windows-msvc') { throw 'Unexpected inventory target' }
+          if ($inventory.feature_profile -ne 'default + tauri/custom-protocol') { throw 'Unexpected Tauri feature profile' }
+          if ($inventory.packages.Count -lt 1) { throw 'Empty Rust dependency inventory' }
+          $missing = @($inventory.packages | Where-Object { !$_.license_expression -and !$_.license_file_declared })
+          if ($missing.Count -gt 0) { throw ('Packages without license declarations: ' + (($missing | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
+          $withoutText = @($inventory.packages_missing_license_text)
+          if ($withoutText.Count -gt 0) { throw ('Packages without bundled license text: ' + (($withoutText | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
+          foreach ($package in $inventory.packages) {
+            foreach ($licenseFile in $package.license_text_files) {
+              if ($licenseFile.sha256 -notmatch '^[0-9a-f]{64}$') { throw ('Invalid license text hash: ' + $package.name + '/' + $licenseFile.path) }
+            }
+          }
+          $legacySyntax = @($inventory.packages_with_legacy_license_syntax)
+          @{
+            target = $inventory.target
+            feature_profile = $inventory.feature_profile
+            package_count = $inventory.packages.Count
+            packages_missing_license_text = $withoutText
+            packages_with_legacy_license_syntax = $legacySyntax
+          } | ConvertTo-Json -Depth 8 | Out-File evidence/windows-rust-license-review.json -Encoding utf8
+          Write-Host ("Rust packages: {0}; license files: {1}; legacy slash declarations requiring review: {2}" -f $inventory.packages.Count, (($inventory.packages | ForEach-Object { $_.license_text_files.Count } | Measure-Object -Sum).Sum), $legacySyntax.Count)
+
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop native export tests failed' }
+      - name: Verify offline WebView2 configuration
+        shell: pwsh
+        run: |
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.identifier -cne 'io.manostudio.gen2.beta' -or $config.productName -cne 'Mano Studio Gen2 Beta' -or $config.version -cne '1.1.0-beta.1' -or $config.bundle.windows.nsis.startMenuFolder -cne 'Mano Studio Gen2 Beta') { throw 'Beta identity mismatch' }
+          if ($config.bundle.windows.webviewInstallMode.type -cne 'offlineInstaller' -or $config.bundle.windows.webviewInstallMode.silent -ne $true) { throw 'Offline WebView2 installer configuration required' }
+      - name: Build Windows NSIS Beta candidate
+        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
+      - name: Verify resolved lock unchanged and compute package hash
+        shell: pwsh
+        run: |
+          if ((Get-FileHash ../workbench/package-lock.json).Hash -ne (Get-FileHash evidence/package-lock.json).Hash) { throw 'Frontend lock changed during build' }
+          if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
+          Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
+      - name: Install, launch actual local WebView and uninstall
+        shell: pwsh
+        run: ./smoke.ps1
+      - name: Package the same executable and verify installed notice completeness
+        shell: pwsh
+        run: |
+          python -m unittest -v test_portable_candidate
+          if ($LASTEXITCODE -ne 0) { throw 'Portable packaging tests failed' }
+          $commit = git rev-parse HEAD
+          $tree = git rev-parse 'HEAD^{tree}'
+          New-Item -ItemType Directory -Path release-output | Out-Null
+          $zip = 'release-output/ManoStudio-v1.1.0-beta.1-Windows-x64.zip'
+          $setup = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setup.Count -ne 1 -or $setup[0].Name -notmatch '1\.1\.0.*x64-setup\.exe$') { throw 'Unexpected Setup identity' }
+          # An offline installer is substantially larger than a bootstrapper.
+          if ($setup[0].Length -lt 100MB) { throw 'Setup unexpectedly small for embedded Evergreen standalone runtime' }
+          Copy-Item $setup[0].FullName 'release-output/ManoStudio-Setup-v1.1.0-beta.1-x64.exe'
+          $root = Join-Path $env:RUNNER_TEMP 'Mano Beta Exact Pair'
+          $portable = Join-Path $root 'portable'
+          $installed = Join-Path $root 'installed'
+          $install = Start-Process -FilePath $setup[0].FullName -ArgumentList @('/S',"/D=$installed") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'Pair Setup failed' }
+          try {
+            $installedExe = Join-Path $installed 'mano-studio-gen2.exe'
+            $index = @(Get-ChildItem $installed -Recurse -File -Filter 'THIRD_PARTY_RUST_NOTICES.txt')
+            if ($index.Count -ne 1) { throw 'Installed notices missing' }
+            $notices = $index[0].Directory.Parent.FullName
+            # Verify installed resources against the reviewed staged resource tree before packaging.
+            $staged = (Resolve-Path 'src-tauri/notices').Path
+            $stagedFiles = @(Get-ChildItem $staged -Recurse -File)
+            if ($stagedFiles.Count -ne @(Get-ChildItem $notices -Recurse -File).Count) { throw 'Installed notice count mismatch' }
+            foreach ($file in $stagedFiles) {
+              $rel = [IO.Path]::GetRelativePath($staged,$file.FullName)
+              if ((Get-FileHash $file.FullName).Hash -cne (Get-FileHash (Join-Path $notices $rel)).Hash) { throw ('Installed notice mismatch: ' + $rel) }
+            }
+            # Package the actual installed executable, not the pre-bundler output.
+            # Tauri/NSIS may alter executable metadata during bundling.
+            python portable_candidate.py --exe $installedExe --notices $notices --commit $commit --tree $tree --output $zip --channel beta
+            if ($LASTEXITCODE -ne 0) { throw 'Portable packaging failed' }
+            Expand-Archive -LiteralPath $zip -DestinationPath $portable
+            $exe = Join-Path $portable 'mano-studio-gen2.exe'
+            if ((Get-FileHash $exe).Hash -cne (Get-FileHash $installedExe).Hash) { throw 'Setup and Portable executable mismatch' }
+            $files = @(Get-ChildItem (Join-Path $portable 'notices') -Recurse -File)
+            if ($files.Count -ne $stagedFiles.Count) { throw 'Portable notice count mismatch' }
+            foreach ($file in $files) {
+              $rel = [IO.Path]::GetRelativePath((Join-Path $portable 'notices'),$file.FullName)
+              if ((Get-FileHash $file.FullName).Hash -cne (Get-FileHash (Join-Path $notices $rel)).Hash) { throw ('Portable notice mismatch: ' + $rel) }
+            }
+            $proc = Start-Process -FilePath $exe -WorkingDirectory $portable -ArgumentList '--smoke-test' -PassThru
+            if (!$proc.WaitForExit(90000) -or $proc.ExitCode -ne 0) { throw 'Portable smoke failed' }
+            if (Test-Path (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($proc.Id).txt")) { throw 'Portable smoke diagnostic' }
+            $report = [ordered]@{
+              version='1.1.0-beta.1'; channel='beta'; source_commit=$commit; source_tree=$tree
+              exact_pair=$true; notice_files=$files.Count; hosted_install=$true
+              portable_smoke=$true; disconnected_vm_performed=$false; gen1_migration_performed=$false
+              webview2_install_mode='offlineInstaller'; setup_bytes=$setup[0].Length; missing_runtime_bootstrap_performed=$false
+              setup_signature=(Get-AuthenticodeSignature $setup[0].FullName).Status.ToString()
+              executable_signature=(Get-AuthenticodeSignature $exe).Status.ToString()
+              exe_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+              public_release_approved=$false
+            }
+          } finally {
+            $remove = Start-Process -FilePath (Join-Path $installed 'uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+            if ($remove.ExitCode -ne 0 -or (Test-Path (Join-Path $installed 'mano-studio-gen2.exe'))) { throw 'Pair uninstall failed' }
+          }
+          $report.uninstall_passed = $true
+          $report | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 'release-output/qualification.json'
+          foreach ($file in @(Get-ChildItem 'release-output' -File | Where-Object { $_.Extension -in @('.exe','.zip') })) {
+            $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)" | Set-Content -Encoding ascii "$($file.FullName).sha256"
+          }
+          Copy-Item 'src-tauri/notices/mpl-source/option-ext-0.2.0.crate' 'release-output/option-ext-0.2.0.crate'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-desktop-packaging-evidence
+          path: nextgen/desktop/evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mano-studio-v1.1.0-beta.1-windows-x64-release-candidate
+          path: nextgen/desktop/release-output/
+          if-no-files-found: error
+          retention-days: 14
