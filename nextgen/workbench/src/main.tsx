@@ -146,6 +146,8 @@ function Workbench({mount}:{mount:HTMLElement}){
  function start(e:ReactPointerEvent<SVGGElement>,n:Part){if(e.button!==0)return;e.stopPropagation();if(drag.current)return;const p=point(e.clientX,e.clientY);setSelected(n.id);drag.current={pointerId:e.pointerId,id:n.id,startX:p.x,startY:p.y,ox:n.x,oy:n.y,x:n.x,y:n.y,old:doc,revision:editRevision.current,dragged:false,moved:false};canvas.current!.setPointerCapture(e.pointerId);}
  function move(e:ReactPointerEvent<SVGSVGElement>){
   const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;
+  // Releasing pending capture need not produce a lostpointercapture event.
+  if(!e.currentTarget.hasPointerCapture(e.pointerId)){drag.current=null;return;}
   // A gesture can edit only the circuit revision it started in or produced.
   if(d.revision!==editRevision.current){drag.current=null;return;}
   const p=point(e.clientX,e.clientY),dx=p.x-d.startX,dy=p.y-d.startY;
@@ -161,7 +163,7 @@ function Workbench({mount}:{mount:HTMLElement}){
   setDoc(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===d.id?{...n,x,y}:n)}));
  }
  function cancelDrag(e:ReactPointerEvent<SVGSVGElement>){if(drag.current?.pointerId===e.pointerId)drag.current=null;}
- function end(e:ReactPointerEvent<SVGSVGElement>){const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;drag.current=null;if(d.revision===editRevision.current&&!d.dragged){const n=doc.nodes.find(n=>n.id===d.id);if(n?.type==="INPUT")toggle(n.id);}}
+ function end(e:ReactPointerEvent<SVGSVGElement>){const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;drag.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId)&&d.revision===editRevision.current&&!d.dragged){const n=doc.nodes.find(n=>n.id===d.id);if(n?.type==="INPUT")toggle(n.id);}}
  function drop(e:ReactDragEvent<SVGSVGElement>){e.preventDefault();const kind=e.dataTransfer.getData("application/x-mano-part");if(Object.hasOwn(pins,kind)){const p=point(e.clientX,e.clientY);add(kind as Kind,p.x-NW/2,p.y-NH/2);}}
  async function importProject(file:File|undefined){
   if(!file)return;

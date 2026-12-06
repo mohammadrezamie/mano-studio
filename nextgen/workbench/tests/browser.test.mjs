@@ -2583,3 +2583,45 @@ test("A full-size Rust RTL result remains exportable and can be reopened",async(
   assert.equal(await page.evaluate(()=>window.__savedRtl),"# CLA\nAC ← 0\n");
  }finally{await browser?.close();server.kill();}
 });
+
+test("A pointer released before capture becomes active cannot toggle an input",async()=>{
+ const url="http://127.0.0.1:4206";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4206","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1360,height:840}});
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  await page.getByTestId("nav-lab").click();
+  const input=page.locator('[data-node="A"]'),value=input.locator(".nodeValue");
+  await page.waitForFunction(()=>/^[01]$/.test(document.querySelector('[data-node="A"] .nodeValue')?.textContent??""));
+  const before=await value.textContent();
+  const point=await input.evaluate(el=>{
+   const point=new DOMPoint(50,30).matrixTransform(el.getScreenCTM());
+   return {x:point.x,y:point.y};
+  });
+  const canvas=page.locator(".canvasWrap > svg");
+  await canvas.evaluate(el=>{
+   window.__captureEvents=[];
+   for(const event of ["gotpointercapture","lostpointercapture"]){
+    el.addEventListener(event,e=>window.__captureEvents.push(e.type));
+   }
+   // Register after React's delegated listener on the same root. The
+   // pointer is pending until the browser dispatches its next pointer event.
+   document.getElementById("root").addEventListener("pointerdown",e=>{
+    window.__hadPendingCapture=el.hasPointerCapture(e.pointerId);
+    el.releasePointerCapture(e.pointerId);
+   },{once:true});
+  });
+  await page.mouse.move(point.x,point.y);
+  await page.mouse.down();
+  assert.equal(await page.evaluate(()=>window.__hadPendingCapture),true);
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(()=>window.__captureEvents),[],"no lost event is required for a release while capture is pending");
+  assert.equal(await value.textContent(),before,"the ended gesture cannot toggle the input without capture");
+  await page.mouse.click(point.x,point.y);
+  await page.waitForFunction(old=>document.querySelector('[data-node="A"] .nodeValue')?.textContent!==old,before);
+ }finally{await browser?.close();server.kill();}
+});
