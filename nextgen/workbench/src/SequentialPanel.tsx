@@ -2,8 +2,7 @@ import {useRef,useState} from "react";
 import {Activity,Play,Plus,Trash2,RotateCcw} from "lucide-react";
 import {native,problem} from "./model";
 import {RegisterLab} from "./RegisterLab";
-type Kind="D"|"T"|"JK"|"SR";
-type Sample={clock:boolean;a:boolean;b:boolean};
+import {readFlipDraft,useRememberSequentialDraft,type FlipKind as Kind,type FlipSample as Sample} from "./sequentialSessionDraft";
 type Frame=Sample&{q:boolean|null;rising:boolean;forbidden:boolean};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
@@ -29,7 +28,9 @@ function Waveform({frames,initial,kind,fa}:{frames:Frame[];initial:boolean;kind:
 export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fa=lang==="fa";
  const [device,setDevice]=useState<"flip"|"register">("flip");
- const [kind,setKind]=useState<Kind>("D"),[initial,setInitial]=useState(false),[samples,setSamples]=useState<Sample[]>(sample),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [stored]=useState(readFlipDraft);
+ const [kind,setKind]=useState<Kind>(stored?.kind??"D"),[initial,setInitial]=useState(stored?.initial??false),[samples,setSamples]=useState<Sample[]>(()=>stored?.samples??sample()),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ useRememberSequentialDraft("flip",{kind,initial,samples});
  const revision=useRef(0);
  const a=kind==="JK"?"J":kind==="SR"?"S":kind,b=kind==="JK"?"K":"R",two=kind==="JK"||kind==="SR";
  function invalidate(){revision.current++;setFrames(null);setBusy(false);setError("");}
