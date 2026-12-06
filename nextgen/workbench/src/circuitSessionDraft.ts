@@ -1,4 +1,5 @@
-import {useEffect,useLayoutEffect,useRef} from "react";
+import {useMemo} from "react";
+import {useLabDraftCheckpoint} from "./draftCheckpoint";
 import type {ExampleKind} from "./circuitExamples";
 import type {Circuit} from "./model";
 import {PROJECT_LIMIT,readProject,writeProject} from "./project";
@@ -20,22 +21,11 @@ export function readCircuitDraft():CircuitDraft|null{
  }catch{return null;}
 }
 
+const serialize=(draft:CircuitDraft)=>JSON.stringify({version:1,example:draft.example,
+ doc:writeProject(draft.doc),baseline:writeProject(draft.baseline)});
+
 /** Reload recovery only; selection, evaluation, and Undo history remain transient. */
 export function useRememberCircuitDraft(doc:Circuit,baseline:Circuit,example:ExampleKind){
- const latest=useRef<CircuitDraft>({doc,baseline,example});
- useLayoutEffect(()=>{latest.current={doc,baseline,example};},[doc,baseline,example]);
- useEffect(()=>{
-  const remember=()=>{
-   try{
-    const draft=latest.current;
-    window.sessionStorage.setItem(KEY,JSON.stringify({version:1,example:draft.example,
-     doc:writeProject(draft.doc),baseline:writeProject(draft.baseline)}));
-   }catch{
-    // Do not recover a stale circuit if the current one could not be stored.
-    try{window.sessionStorage.removeItem(KEY);}catch{/* Storage is optional. */}
-   }
-  };
-  window.addEventListener("pagehide",remember);
-  return ()=>window.removeEventListener("pagehide",remember);
- },[]);
+ const snapshot=useMemo(()=>({doc,baseline,example}),[doc,baseline,example]);
+ useLabDraftCheckpoint(KEY,snapshot,serialize);
 }
