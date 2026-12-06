@@ -1,4 +1,4 @@
-import {useRef,useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {readSourceFile} from "./project";
@@ -12,6 +12,9 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const [result,setResult]=useState<ReverseTranslation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
+ const keep=useRef<HTMLButtonElement>(null);
+ // A file read may finish while another workspace owns focus.
+ useLayoutEffect(()=>{if(active&&pending)keep.current?.focus();},[active,pending]);
  function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
@@ -66,7 +69,9 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
  <button className="primary" data-testid="reverse-convert" disabled={!native||busy||reading||!!pending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
  {!native&&<p className="hint">{fa?"تبدیل واقعی در نسخه دسکتاپ انجام می‌شود.":"Actual translation is available in the desktop app."}</p>}
- {pending&&<div className="rtlReplacePrompt"><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
+ {pending&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی متن اسمبلی":"Replace Assembly source"} onKeyDown={event=>{
+  if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveReplacement(false);}
+ }}><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button ref={keep} data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
  <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
  <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||busy||reading||!!pending} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={()=>void save()}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
  {error&&(error.origin==="file"?<p data-testid="reverse-error" className="rtlError" role="alert">{error.code} · {localizeDiagnostic(error,lang).message}</p>:<button data-testid="reverse-error" className="rtlError" onClick={focusError}>{fa?"خط":"Line"} {error.line} · {error.code} · {localizeDiagnostic(error,lang).message}</button>)}
