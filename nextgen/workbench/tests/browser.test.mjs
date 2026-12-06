@@ -1679,6 +1679,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
     window.smokeRequests=0;
     window.__TAURI__={core:{invoke:async(command,args)=>{
      if(command==="smoke_enabled"){window.smokeRequests++;return enabled;}
+     if(command==="update_center_status")return {app_version:"0.2.0",installed_channel:"preview",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
      if(command==="simulate_circuit"){
       if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
        window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
@@ -1984,3 +1985,99 @@ for(const workspace of ["rtl","assembly","circuit"]){
   }finally{await browser?.close();server.kill();}
  });
 }
+
+
+test("Update Center is fail-closed in the browser preview and makes no remote request",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4174","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4174")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1100,height:800}});
+  const remoteRequests=[];page.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith("http://127.0.0.1:4174/"))remoteRequests.push(r.url());});
+  await page.goto("http://127.0.0.1:4174");
+  await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("button",{name:"Updates"}).click();
+  await page.getByRole("dialog",{name:"Update Center"}).waitFor();
+  await page.getByText("Update checks are available only in the installed desktop application.").waitFor();
+  assert.equal(await page.getByRole("button",{name:"Check for updates"}).isDisabled(),true);
+  await page.getByRole("button",{name:"Close Update Center"}).first().click();
+  assert.equal(await page.getByRole("dialog",{name:"Update Center"}).count(),0);
+  assert.deepEqual(remoteRequests,[]);
+ }finally{if(browser)await browser.close();server.kill();}
+});
+
+
+test("Update Center disables cancellation once signature verification begins",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4173","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4173")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1100,height:800}});
+  await page.addInitScript(()=>{
+   window.__TAURI__={
+    core:{invoke:async(command)=>{
+     if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
+     if(command==="check_for_update")return {ok:true,code:"UPDATE_AVAILABLE",message:"Available",current_version:"1.0.0",channel:"stable",available:true,update:{version:"1.0.1",notes:"Test notes",published_at:null,size_bytes:1024,sha256:"a".repeat(64)}};
+     if(command==="install_update")return new Promise(resolve=>{window.__finishUpdate=resolve;});
+     if(command==="cancel_update")return {ok:false,code:"CANCEL_NOT_AVAILABLE",message:"Verification or installation has started."};
+     throw new Error("Unexpected native command: "+command);
+    }},
+    event:{listen:async(_name,handler)=>{window.__updateProgress=handler;return ()=>{};}}
+   };
+  });
+  page.on("dialog",dialog=>void dialog.accept());
+  await page.goto("http://127.0.0.1:4173");
+  await page.getByRole("dialog",{name:"Quick tour"}).waitFor();
+  await page.getByRole("button",{name:"Skip tour"}).click();
+  await page.getByRole("button",{name:"Updates"}).click();
+  await page.getByRole("dialog",{name:"Update Center"}).waitFor();
+  await page.getByRole("button",{name:"Check for updates"}).click();
+  await page.getByText("1.0.1",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Install and restart"}).click();
+  const cancel=page.getByRole("button",{name:"Cancel download"});
+  await cancel.waitFor();
+  assert.equal(await cancel.isDisabled(),false);
+  await page.evaluate(()=>window.__updateProgress?.({payload:{phase:"verifying",downloaded:1024,total:1024}}));
+   await page.getByText("Verifying signature and digest",{exact:true}).waitFor();
+  assert.equal(await cancel.isDisabled(),true);
+  await page.evaluate(()=>window.__updateProgress?.({payload:{phase:"installing",downloaded:1024,total:1024}}));
+   await page.getByText("Launching installer",{exact:true}).waitFor();
+  assert.equal(await cancel.isDisabled(),true);
+  await page.evaluate(()=>window.__finishUpdate?.({ok:false,code:"UPDATE_SIGNATURE_INVALID",message:"Signature rejected"}));
+  await page.getByText("The installer signature or signed version did not verify.").waitFor();
+  assert.equal(await cancel.isDisabled(),true);
+  await page.getByRole("button",{name:"Close Update Center"}).first().click();
+ }finally{if(browser)await browser.close();server.kill();}
+});
+
+
+test("Update Center localizes release-feed rejection in Persian",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4172","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch("http://127.0.0.1:4172")).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1100,height:800}});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","fa");
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={
+    core:{invoke:async(command)=>{
+     if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
+     if(command==="check_for_update")return {ok:false,code:"MANIFEST_IDENTITY",message:"Internal English diagnostic",current_version:"1.0.0",channel:"stable",available:false,update:null};
+     throw new Error("Unexpected native command: "+command);
+    }},
+    event:{listen:async()=>()=>{}}
+   };
+  });
+  await page.goto("http://127.0.0.1:4172");
+  await page.getByRole("button",{name:"به‌روزرسانی‌ها"}).click();
+  await page.getByRole("dialog",{name:"مرکز به‌روزرسانی"}).waitFor();
+  await page.getByRole("button",{name:"بررسی به‌روزرسانی"}).click();
+  await page.getByText("اطلاعات انتشار یا فایل نصب با سیاست اعتبارسنجی مطابقت ندارد.").waitFor();
+  assert.equal(await page.getByText("Internal English diagnostic").count(),0);
+ }finally{if(browser)await browser.close();server.kill();}
+});

@@ -348,3 +348,34 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 :root[data-motion=true]:not([data-reduce=true]) .startupMark.brandLogo img{animation:brand-settle .46s var(--ease-glass) both}
 @keyframes brand-settle{from{transform:translateY(4px) scale(.96);opacity:.7}to{transform:translateY(0) scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce),(forced-colors:active){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}}
+
+/* Native update center — explicit status, restrained layout and accessible progress. */
+.updateDialog{width:min(610px,100%);max-height:min(86vh,760px);overflow:auto;gap:15px}
+.updateHeader,.updateCheckRow,.updateCandidateHead,.updateFooter,.updateProgress>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.updateHeader h2{font-size:20px;margin-top:3px}
+.updateMeta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.updateMeta>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);min-width:0}
+.updateMeta span,.updateCheckRow>span,.updateFooter>span{font-size:11px;color:var(--muted)}
+.updateMeta strong{font-size:12px;overflow-wrap:anywhere}
+.updateNotice,.updateSafety{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);font-size:12px;line-height:1.7;color:var(--muted)}
+.updateNotice[role=alert]{border-color:color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger)}
+.updateChannel{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.updateChannel select{width:100%;color:var(--text);background:var(--canvas);border:1px solid var(--line);border-radius:9px;padding:8px}
+.updateCheckRow{flex-wrap:wrap}
+.updateCandidate{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);padding:14px}
+.updateCandidateHead strong{display:block;font-size:22px;font-variant-numeric:tabular-nums;margin-top:4px}
+.updateCandidateHead>span{font-size:12px;color:var(--muted)}
+.updateNotes{display:grid;gap:6px;font-size:12px}
+.updateNotes pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto;font:12px/1.65 var(--code-font);color:var(--muted)}
+.updateDigest summary{cursor:pointer;color:var(--muted);font-size:11px}
+.updateDigest code{display:block;overflow-wrap:anywhere;margin-top:7px;font-size:10px;color:var(--muted)}
+.updateProgress{display:grid;gap:8px}
+.updateProgress>div{font-size:11px;color:var(--muted)}
+.updateProgress progress{width:100%;height:8px;accent-color:var(--accent)}
+.updateProgress button{justify-self:end}
+.updateSafety{font-size:11px}
+.updateSafety svg{flex:none;color:var(--accent)}
+.updateFooter{border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:520px){.updateMeta{grid-template-columns:1fr}.updateCheckRow{align-items:stretch;flex-direction:column}.updateCheckRow button{width:100%}.updateDialog{padding:18px}}
+
+.updateNotification{position:fixed;inset-inline-end:18px;bottom:24px;z-index:30;max-width:min(440px,calc(100vw - 36px));display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;box-shadow:0 12px 32px #0003}.updateNotification>div{display:grid;gap:4px;flex:1;font-size:12px}.updateNotification>div>span,.updatePreferenceHint{color:var(--muted);font-size:12px}.updatePreferenceHint{margin:0;line-height:1.6}.updateNotification .primary{white-space:normal}
