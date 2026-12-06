@@ -9,7 +9,7 @@ function searchKey(value:string){
    return String(code-(code>=0x06f0?0x06f0:0x0660));
   })
   .replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\u200c/g," ")
-  .replace(/<-|<=|:=/g,"←").replace(/['’′]/g,"′")
+  .replace(/<-|<=|:=|⟵|⇐|⟸|≔/g,"←").replace(/['’′]/g,"′")
   .replace(/\s*([←′()[\],:+×÷∧])\s*/g,"$1")
   .replace(/\s+/g," ").trim();
 }

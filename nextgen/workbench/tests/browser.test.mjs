@@ -526,6 +526,45 @@ test("RTL error navigation accounts for a pasted UTF-8 marker without moving lat
  }finally{await browser?.close();server.kill();}
 });
 
+test("RTL library search matches the accepted Unicode assignment arrows without merging tokens",async()=>{
+ const url="http://127.0.0.1:4144";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>localStorage.setItem("mano.tour","done"));
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-library-toggle").click();
+  const search=page.getByTestId("rtl-example-search");
+  for(const arrow of ["←","<-","<=",":=","⟵","⇐","⟸","≔"]){
+   await search.fill("AC "+arrow+" M[ ۱۰۰ ]");
+   assert.equal(await page.locator('[data-example="load"]').isVisible(),true,arrow);
+   await search.fill("AC "+arrow+" AC' ");
+   assert.equal(await page.locator('[data-example="complement"]').isVisible(),true,arrow);
+  }
+  await search.fill("AC ≔ M[BIN(۱۱۰۰۱۰۰)]");
+  const binary=page.locator('[data-preview-example="binary-address"]');
+  assert.equal(await binary.getAttribute("data-preview-mode"),"auto");
+  assert.equal(await binary.locator(".rtlExampleCode pre").last().textContent(),"LDA 064");
+  await search.fill("AC ⇐ AC ÷ ٢");
+  const division=page.locator('[data-preview-example="divide-unsigned"]');
+  assert.equal(await division.getAttribute("data-preview-mode"),"guided");
+  assert.equal(await division.locator(".rtlExampleCode pre").last().textContent(),"CLE\nCIR");
+  await search.fill("A C ⟸ M[100]");
+  assert.equal(await page.locator("[data-example]").count(),0);
+  await search.fill("IF AC = 0 THEN PC ⟵ PC + 1");
+  assert.equal(await page.locator('[data-example="skip"]').isVisible(),true,"conditional equality stays searchable");
+  assert.equal(await page.locator('[data-preview-example="skip"] .rtlExampleCode pre').first().textContent(),"IF AC = 0 THEN PC ← PC + 1");
+  await page.getByTestId("rtl-library-load").click();
+  await page.getByTestId("rtl-example-confirm").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"IF AC = 0 THEN PC ← PC + 1");
+ }finally{await browser?.close();server.kill();}
+});
+
 test("A circuit import cannot carry an in-progress gesture into the replacement",async()=>{
  const url="http://127.0.0.1:4142";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});
@@ -1167,7 +1206,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("rtl-error").count(),0);
   await page.screenshot({path:"visual-evidence/workbench-rtl.png"});
   await page.getByTestId("rtl-library-toggle").click();
-  assert.equal(await page.locator("[data-example]").count(),20);
+  assert.equal(await page.locator("[data-example]").count(),22);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
    await exampleSearch.fill(query);
@@ -1180,7 +1219,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await exampleSearch.fill("");
 
   await page.getByTestId("rtl-example-category").selectOption("guided");
-  assert.equal(await page.locator("[data-example]").count(),5);
+  assert.equal(await page.locator("[data-example]").count(),6);
   await page.getByTestId("rtl-example-search").fill("scratch");
   assert.equal(await page.locator("[data-example]").count(),1);
   await page.getByTestId("rtl-library-load").click();
