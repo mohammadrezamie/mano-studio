@@ -111,6 +111,69 @@ test("Circuit dragging remains owned by the initiating pointer",async()=>{
  }finally{await browser?.close();server.kill();}
 });
 
+test("Restricted preference storage does not block startup or the update interface",async()=>{
+ const url="http://127.0.0.1:4138";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4138","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const errors=[];page.on("pageerror",error=>errors.push(String(error)));
+  await page.addInitScript(()=>{
+   Object.defineProperty(window,"localStorage",{configurable:true,get(){
+    throw new DOMException("Storage denied by browser policy","SecurityError");
+   }});
+  });
+  await page.goto(url);
+  const tour=page.getByRole("dialog",{name:"Quick tour"});
+  await tour.waitFor({timeout:5000});
+  await tour.getByRole("button",{name:"فارسی"}).click();
+  assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
+  await page.getByTestId("startup-tour-skip").click();
+  await page.getByTestId("nav-lab").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]')?.dataset.engine==="browser");
+  await page.locator("header").getByRole("button",{name:"تنظیمات"}).click();
+  const settings=page.getByRole("dialog",{name:"تنظیمات"});
+  await settings.getByRole("status").getByText(/فقط تا زمانی که این صفحه باز است/).waitFor();
+  await settings.getByRole("button",{name:"روشن",exact:true}).click();
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==="light");
+  assert.equal(await page.getByTestId("automatic-update-toggle").isChecked(),false);
+  await settings.getByRole("button",{name:"پایان",exact:true}).click();
+  await page.getByRole("button",{name:"به‌روزرسانی‌ها",exact:true}).click();
+  const browserUpdater=page.getByRole("dialog",{name:/مرکز به‌روزرسانی/});
+  await browserUpdater.waitFor();
+  assert.equal(await browserUpdater.getByRole("button",{name:"بررسی به‌روزرسانی",exact:true}).isDisabled(),true);
+  assert.deepEqual(errors,[]);
+  await page.close();
+
+  const nativePreview=await browser.newPage();
+  const nativeErrors=[];nativePreview.on("pageerror",error=>nativeErrors.push(String(error)));
+  await nativePreview.addInitScript(()=>{
+   localStorage.setItem("mano.tour","done");
+   Storage.prototype.setItem=function(){throw new DOMException("Storage quota exhausted","QuotaExceededError");};
+   window.__manoStorageCheckCalls=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    window.__manoStorageCheckCalls.push([command,args]);
+    if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
+    if(command==="check_for_update")return {ok:true,available:false,code:"UP_TO_DATE",channel:"stable",current_version:"1.0.0"};
+    return {};
+   }}};
+  });
+  await nativePreview.goto(url);
+  assert.equal(await nativePreview.getByTestId("startup-splash").count(),0);
+  await nativePreview.getByRole("button",{name:"Updates"}).click();
+  const nativeUpdater=nativePreview.getByRole("dialog",{name:"Update Center"});
+  const check=nativeUpdater.getByRole("button",{name:"Check for updates"});
+  await check.click();
+  await nativePreview.waitForFunction(()=>window.__manoStorageCheckCalls.some(([command])=>command==="check_for_update"));
+  await nativeUpdater.getByRole("status").getByText(/already using the latest qualified version/i).waitFor();
+  assert.equal(await check.isEnabled(),true,"an unavailable preference write must not leave checking latched");
+  assert.deepEqual(await nativePreview.evaluate(()=>window.__manoStorageCheckCalls.filter(([command])=>command==="check_for_update")),[["check_for_update",{channel:"stable"}]]);
+  assert.deepEqual(nativeErrors,[]);
+ }finally{await browser?.close();server.kill();}
+});
+
 test("Forward RTL replacement prompts keep keyboard focus on the safe choice and restore the active editor",async()=>{
  const url="http://127.0.0.1:4146";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4146","--strictPort"],{stdio:"ignore"});

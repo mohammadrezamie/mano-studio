@@ -26,6 +26,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/vazirmatn";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
+import {readPreference,writePreference} from "./preferences";
 import "./design-system.css";
 type Lang="en"|"fa";
 const words={
@@ -40,10 +41,10 @@ const fit=(v:number,max:number)=>Math.max(8,Math.min(max,Math.round(v/5)*5));
 // Moving an existing part uses the same full bounds as project import.
 const moveAxis=(origin:number,delta:number,max:number)=>Math.max(0,Math.min(max,origin+Math.round(delta/5)*5));
 function Workbench({mount}:{mount:HTMLElement}){
- const [lang,setLang]=useState<Lang>(()=>localStorage.getItem("mano.lang")==="fa"?"fa":"en");
- const [theme,setTheme]=useState(()=>localStorage.getItem("mano.theme")==="light"?"light":"dark");
- const [reduce,setReduce]=useState(()=>localStorage.getItem("mano.reduce")==="true");
- const [motion,setMotion]=useState(()=>localStorage.getItem("mano.motion")!=="false");
+ const [lang,setLang]=useState<Lang>(()=>readPreference("mano.lang")==="fa"?"fa":"en");
+ const [theme,setTheme]=useState(()=>readPreference("mano.theme")==="light"?"light":"dark");
+ const [reduce,setReduce]=useState(()=>readPreference("mano.reduce")==="true");
+ const [motion,setMotion]=useState(()=>readPreference("mano.motion")!=="false");
  const [route,setRouteState]=useState<Workspace>("home");
  const navigationRequest=useRef(0);
  function setRoute(next:Workspace){navigationRequest.current++;setRouteState(next);}
@@ -60,14 +61,16 @@ function Workbench({mount}:{mount:HTMLElement}){
  const projectRequest=useRef(0),projectFile=useRef<HTMLInputElement>(null);
  const [highlightedNet,setHighlightedNet]=useState<string|null>(null);
  const [values,setValues]=useState<Values>({}),[status,setStatus]=useState(""),[pending,setPending]=useState(true),[tick,rerun]=useState(0);
- const [splash,setSplash]=useState(()=>localStorage.getItem("mano.tour")!=="done");
+ const [splash,setSplash]=useState(()=>readPreference("mano.tour")!=="done");
  useEffect(()=>{if(!splash)return;const timer=window.setTimeout(()=>setSplash(false),1100);return ()=>window.clearTimeout(timer);},[splash]);
- const [filter,setFilter]=useState(""),[settings,setSettings]=useState(false),[about,setAbout]=useState(false),[updates,setUpdates]=useState(false),[tour,setTour]=useState<number|null>(()=>localStorage.getItem("mano.tour")==="done"?null:0);
- const [autoUpdates,setAutoUpdates]=useState(()=>localStorage.getItem("mano.update.auto")==="true");
+ const [filter,setFilter]=useState(""),[settings,setSettings]=useState(false),[about,setAbout]=useState(false),[updates,setUpdates]=useState(false),[tour,setTour]=useState<number|null>(()=>readPreference("mano.tour")==="done"?null:0);
+ const [volatilePreferences,setVolatilePreferences]=useState(false);
+ function rememberPreference(key:string,value:string){if(!writePreference(key,value))setVolatilePreferences(true);}
+ const [autoUpdates,setAutoUpdates]=useState(()=>readPreference("mano.update.auto")==="true");
  const [updateNotice,setUpdateNotice]=useState<UpdateNotice|null>(null);
  const nextAutomaticCheck=useRef(0);
  useEffect(()=>{
-  localStorage.setItem("mano.update.auto",String(autoUpdates));
+  rememberPreference("mano.update.auto",String(autoUpdates));
   if(!autoUpdates)setUpdateNotice(null);
  },[autoUpdates]);
  useEffect(()=>{
@@ -75,8 +78,8 @@ function Workbench({mount}:{mount:HTMLElement}){
   const invoke=(window as Window&{__TAURI__?:{core?:{invoke?:(command:string,args?:Record<string,unknown>)=>Promise<unknown>}}}).__TAURI__?.core?.invoke;
   return startUpdateNotifications({
    enabled:autoUpdates,invoke,schedule:(fn,delay)=>window.setTimeout(()=>void fn(),delay),cancel:id=>window.clearTimeout(id),
-   readLast:channel=>localStorage.getItem("mano.update.notified."+channel),
-   writeLast:(channel,version)=>localStorage.setItem("mano.update.notified."+channel,version),
+   readLast:channel=>readPreference("mano.update.notified."+channel),
+   writeLast:(channel,version)=>{writePreference("mano.update.notified."+channel,version);},
    onAvailable:setUpdateNotice,visible:()=>document.visibilityState==="visible",
    readNextCheck:()=>nextAutomaticCheck.current,writeNextCheck:deadline=>{nextAutomaticCheck.current=deadline;}
   });
@@ -94,9 +97,9 @@ function Workbench({mount}:{mount:HTMLElement}){
  const seq=useRef(0),canvas=useRef<SVGSVGElement>(null);
  const drag=useRef<{pointerId:number;id:string;startX:number;startY:number;ox:number;oy:number;x:number;y:number;old:Circuit;revision:number;dragged:boolean;moved:boolean}|null>(null);
  const t=words[lang]; const exampleTitle=example==="half"?t.half:example==="full"?t.full:example==="blank"?t.blank:example==="custom"?(lang==="fa"?"مدار واردشده":"Imported circuit"):experiments.find(e=>e.id===example)![lang]; const component=doc.nodes.find(n=>n.id===selected);
- useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";localStorage.setItem("mano.lang",lang);},[lang]);
- useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.reduce=String(reduce);localStorage.setItem("mano.theme",theme);localStorage.setItem("mano.reduce",String(reduce));},[theme,reduce]);
- useEffect(()=>{document.documentElement.dataset.motion=String(motion);localStorage.setItem("mano.motion",String(motion));},[motion]);
+ useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";rememberPreference("mano.lang",lang);},[lang]);
+ useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.reduce=String(reduce);rememberPreference("mano.theme",theme);rememberPreference("mano.reduce",String(reduce));},[theme,reduce]);
+ useEffect(()=>{document.documentElement.dataset.motion=String(motion);rememberPreference("mano.motion",String(motion));},[motion]);
  useEffect(()=>{let alive=true;setPending(true);setValues({});setStatus("");evaluate(doc).then(v=>{if(alive){setValues(v);setPending(false);}}).catch(e=>{if(alive){setStatus(problem(e));setPending(false);}});return()=>{alive=false};},[doc,tick]);
  function remember(old:Circuit){setHistory(h=>[...h.slice(-49),{doc:old,example,baseline}]);}
  function commit(next:Circuit){projectRequest.current++;setProjectState(null);setProjectExportStatus("");editRevision.current++;wireRevision.current++;setReplacement(null);remember(doc);setDoc(next);setStatus("");}
@@ -199,7 +202,7 @@ function Workbench({mount}:{mount:HTMLElement}){
    if(editRevision.current===savedRevision)setProjectExportStatus((lang==="fa"?"خطای ذخیره پروژه: ":"Project save failed: ")+(e instanceof Error?e.message:String(e)));
   }finally{setProjectExporting(false);}
  }
- function finishTour(){localStorage.setItem("mano.tour","done");setTour(null);}
+ function finishTour(){rememberPreference("mano.tour","done");setTour(null);}
  const signal=(id:string|undefined)=>id===undefined?null:values[id]??null;
  const color=(id:string)=>signal(id)===1?"var(--high)":signal(id)===0?"var(--low)":"var(--unknown)";
  const activeNet=highlightedNet&&doc.wires.some(w=>w.from===highlightedNet)?highlightedNet:null;
@@ -221,7 +224,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  <footer className="glass footer"><span><span className="dot"/> {t.scope}</span><span>{lang.toUpperCase()} · {native?"Native Rust IPC":"Browser model"}</span></footer>
  {updateNotice&&!updates&&!settings&&!about&&!workspaceLocked&&<aside className="glass updateNotification" role="status"><div><strong>{lang==="fa"?"نسخه جدید در دسترس است":"A new version is available"}</strong><span dir="ltr">{updateNotice.version}</span></div><button className="primary" onClick={()=>{setUpdateNotice(null);setUpdates(true);}}>{lang==="fa"?"مرکز به‌روزرسانی":"Open Update Center"}</button><button className="icon" aria-label={lang==="fa"?"بستن اعلان":"Dismiss update notification"} onClick={()=>setUpdateNotice(null)}>×</button></aside>}
  {about&&<AboutPanel lang={lang} onClose={()=>setAbout(false)}/>} {updates&&<UpdateCenter lang={lang} onClose={()=>setUpdates(false)}/>}
- {settings&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")setSettings(false)}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.settings}><h2>{t.settings}</h2><h3>{t.choose}</h3><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><h3>{t.appearance}</h3><div className="choices"><button aria-pressed={theme==="light"} onClick={()=>setTheme("light")}><Sun size={18}/>{t.light}</button><button aria-pressed={theme==="dark"} onClick={()=>setTheme("dark")}><Moon size={18}/>{t.dark}</button></div><label className="check"><input data-testid="reduce-toggle" type="checkbox" checked={reduce} onChange={e=>setReduce(e.target.checked)}/>{t.reduce}</label><label className="check"><input data-testid="motion-toggle" type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/>{lang==="fa"?"انیمیشن‌های نرم رابط":"Interface animations"}</label><label className="check"><input data-testid="automatic-update-toggle" type="checkbox" checked={autoUpdates} onChange={e=>setAutoUpdates(e.target.checked)}/>{lang==="fa"?"بررسی خودکار نسخه جدید":"Automatically check for updates"}</label><p className="updatePreferenceHint">{lang==="fa"?"فقط در نسخهٔ نصب‌شده و تأییدشده فعال می‌شود. نصب همیشه با اجازهٔ شماست.":"Only active in a qualified installed build. Installation always requires confirmation."}</p><button autoFocus className="primary" onClick={()=>setSettings(false)}>{t.finish}</button></section></div>}
+ {settings&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")setSettings(false)}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.settings}><h2>{t.settings}</h2>{volatilePreferences&&<p role="status" className="hint">{lang==="fa"?"تنظیمات ممکن است فقط تا زمانی که این صفحه باز است باقی بمانند.":"Storage is unavailable. Changes may last only until you reload or close this page."}</p>}<h3>{t.choose}</h3><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><h3>{t.appearance}</h3><div className="choices"><button aria-pressed={theme==="light"} onClick={()=>setTheme("light")}><Sun size={18}/>{t.light}</button><button aria-pressed={theme==="dark"} onClick={()=>setTheme("dark")}><Moon size={18}/>{t.dark}</button></div><label className="check"><input data-testid="reduce-toggle" type="checkbox" checked={reduce} onChange={e=>setReduce(e.target.checked)}/>{t.reduce}</label><label className="check"><input data-testid="motion-toggle" type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/>{lang==="fa"?"انیمیشن‌های نرم رابط":"Interface animations"}</label><label className="check"><input data-testid="automatic-update-toggle" type="checkbox" checked={autoUpdates} onChange={e=>setAutoUpdates(e.target.checked)}/>{lang==="fa"?"بررسی خودکار نسخه جدید":"Automatically check for updates"}</label><p className="updatePreferenceHint">{lang==="fa"?"فقط در نسخهٔ نصب‌شده و تأییدشده فعال می‌شود. نصب همیشه با اجازهٔ شماست.":"Only active in a qualified installed build. Installation always requires confirmation."}</p><button autoFocus className="primary" onClick={()=>setSettings(false)}>{t.finish}</button></section></div>}
  {splash&&<div className="startupSplash" data-testid="startup-splash" role="status" aria-label={lang==="fa"?"آماده‌سازی مانو استودیو":"Preparing Mano Studio"}><div className="startupCard"><div className="startupMark brandLogo"><BrandMark size={88}/></div><h1>{lang==="fa"?"مانو استودیو":"Mano Studio"}</h1><p>{lang==="fa"?"محیط مهندسی و یادگیری معماری کامپیوتر":"Computer architecture engineering & learning"}</p><div className="startupTrack" aria-hidden="true"><div/></div><span className="hint">{lang==="fa"?"آماده‌سازی محیط کار…":"Preparing the workbench…"}</span></div></div>}
  {tour!==null&&!splash&&<div className="overlay" onKeyDown={e=>{if(e.key==="Escape")finishTour()}}><section className="glass dialog" role="dialog" aria-modal="true" aria-label={t.guide}><div className="logo big brandLogo"><BrandMark size={58}/></div><span className="eyebrow">MANO STUDIO · {tour+1}/4</span><h1>{tourPages[lang][tour][0]}</h1><p>{tourPages[lang][tour][1]}</p>{tour===0&&<><div className="choices"><button onClick={()=>setLang("en")}>English {lang==="en"&&<Check size={16}/>}</button><button onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<Check size={16}/>}</button></div><p className="credit">{t.credit}</p></>}<div className="tourActions"><button data-testid="startup-tour-skip" onClick={finishTour}>{t.skip}</button><div className="grow"/><button disabled={tour===0} onClick={()=>setTour(tour-1)}>{t.back}</button><button autoFocus className="primary" onClick={()=>tour===3?finishTour():setTour(tour+1)}>{tour===3?t.finish:t.next}</button></div></section></div>}
  </div>
