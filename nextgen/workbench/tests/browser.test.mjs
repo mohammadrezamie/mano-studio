@@ -964,10 +964,13 @@ test("React workbench: real interaction, separate lesson, persisted language and
   // Qt v2 also accepts an omitted positions field, which is equivalent to an empty layout.
   const layoutless=JSON.parse(rawQt.toString("utf8"));
   delete layoutless.positions;
+  const versionOne={...layoutless,version:1};
   let generatedPositions;
   for(const [name,payload] of [
    ["layoutless.mano-logic.json",layoutless],
    ["layoutless.mano",{format:"mano-studio",version:1,kind:"circuit",payload:layoutless}],
+   ["legacy-v1.mano-logic.json",versionOne],
+   ["legacy-v1.mano",{format:"mano-studio",version:1,kind:"circuit",payload:versionOne}],
   ]){
    await pickerProject.setInputFiles({name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(payload))});
    await page.waitForFunction(()=>{
@@ -990,6 +993,13 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   await page.locator('[data-node="Cin"]').press("Enter");
   await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="1");
+  // A v1 file with unexpected layout data cannot be silently reinterpreted.
+  await pickerProject.setInputFiles({name:"v1-with-layout.mano-logic.json",mimeType:"application/json",
+   buffer:Buffer.from(JSON.stringify({...versionOne,positions:[["A",17,27]]}))});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
+  assert.equal(await page.locator('[data-probe="S"]').textContent(),"1");
+  assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"0");
+  assert.equal(await page.locator('[data-node="A"]').getAttribute("transform"),"translate("+generatedPositions[0].x+" "+generatedPositions[0].y+")");
   const legacy=JSON.parse(legacyBytes.toString("utf8"));
   const atEdge=structuredClone(legacy);
   const aPosition=atEdge.payload.positions.find(([id])=>id==="A");

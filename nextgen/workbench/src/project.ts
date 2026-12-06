@@ -58,10 +58,11 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
 }
 function importQtCircuit(raw:unknown):Circuit{
  if(!record(raw)||raw.format!=="mano-logic")fail();
- if(raw.version!==2)legacyUnsupported();
+ if(raw.version!==1&&raw.version!==2)legacyUnsupported();
  const fields=["format","version","inputs","gates","outputs"];
- // The Qt v2 reader treats an omitted positions field as an empty layout.
- const hasPositions=Object.hasOwn(raw,"positions");
+ // The original v1 schema had no layout. Do not silently drop extra fields.
+ // Qt's v2 schema permits an omitted positions field.
+ const hasPositions=raw.version===2&&Object.hasOwn(raw,"positions");
  const savedPositions=hasPositions?raw.positions:[];
  if(hasPositions)fields.push("positions");
  if(!exactKeys(raw,fields)||
