@@ -1578,6 +1578,24 @@ test("CPU inspector validates memory addresses and links verified trace frames t
   await page.getByTestId("cpu-run").click();
   const address=page.getByTestId("cpu-memory-address");
   await address.waitFor();
+  const cpuPageErrors=[];
+  page.on("pageerror",error=>cpuPageErrors.push(error.name));
+  const traceClock=page.getByTestId("cpu-clock");
+  const burstClock=async testId=>{
+   await page.getByTestId(testId).evaluate(async button=>{
+    // Deliver several activations before a commit can disable the control.
+    for(let i=0;i<12;i++)button.click();
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+   });
+  };
+  await burstClock("cpu-next");
+  assert.deepEqual(cpuPageErrors,[],"A burst must not destabilize the trace workbench");
+  assert.match(await traceClock.textContent(),/^2 \/ 2/);
+  assert.equal(await page.getByTestId("cpu-next").isDisabled(),true);
+  await burstClock("cpu-prev");
+  assert.deepEqual(cpuPageErrors,[]);
+  assert.match(await traceClock.textContent(),/^0 \/ 2/);
+  assert.equal(await page.getByTestId("cpu-prev").isDisabled(),true);
   await page.getByTestId("cpu-next").click();
   const exampleButton=page.getByTestId("cpu-panel").getByRole("button",{name:"Example",exact:true});
   const keepDraft=page.getByTestId("cpu-example-cancel");
