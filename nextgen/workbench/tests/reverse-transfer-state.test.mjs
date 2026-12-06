@@ -51,3 +51,60 @@ test("Reverse transfer keeps the RTL draft and result until replacement is confi
   assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
  } finally { await browser?.close(); server.kill(); }
 });
+
+test("Assembly replacements start on Keep and cancel safely from the keyboard", async () => {
+ const url="http://127.0.0.1:4147";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4147","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async command=>command==="translate_assembly"?{rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false}:{}}};
+   const read=File.prototype.arrayBuffer;
+   File.prototype.arrayBuffer=function(){
+    if(this.name==="delayed.asm")return new Promise(resolve=>{window.finishAssemblyRead=()=>resolve(read.call(this));});
+    return read.call(this);
+   };
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("direction-reverse").click();
+  const source=get("reverse-source"),keep=get("reverse-file-cancel"),replace=get("reverse-file-confirm");
+  const output=get("reverse-output"),save=get("reverse-export");
+  const focused=async locator=>assert.equal(await locator.evaluate(el=>document.activeElement===el),true);
+  await source.fill("CLA");
+  await get("reverse-convert").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="AC ← 0");
+  await get("reverse-example").press("Enter");
+  await keep.waitFor();
+  await focused(keep);
+  await page.keyboard.press("Tab");
+  await focused(replace);
+  await page.keyboard.press("Escape");
+  await keep.waitFor({state:"detached"});
+  await focused(source);
+  assert.equal(await source.inputValue(),"CLA");
+  assert.equal(await output.inputValue(),"AC ← 0");
+  assert.equal(await save.isEnabled(),true);
+
+  await get("reverse-file").setInputFiles({name:"delayed.asm",mimeType:"text/plain",buffer:Buffer.from("HLT")});
+  await page.waitForFunction(()=>typeof window.finishAssemblyRead==="function");
+  await get("direction-forward").click();
+  const toReverse=get("direction-reverse");
+  await toReverse.focus();
+  await page.evaluate(()=>window.finishAssemblyRead());
+  await keep.waitFor({state:"attached"});
+  await focused(toReverse);
+  await toReverse.press("Enter");
+  await focused(keep);
+  await replace.press("Enter");
+  await focused(source);
+  assert.equal(await source.inputValue(),"HLT");
+  assert.equal(await output.inputValue(),"");
+  assert.equal(await save.isDisabled(),true);
+ }finally{await browser?.close();server.kill();}
+});
