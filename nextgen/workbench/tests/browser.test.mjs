@@ -1773,6 +1773,72 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
  } finally {await browser?.close();server.kill();}
 });
 
+for(const operation of ["open","export"]){
+ test("A later circuit drag frame invalidates a pending project "+operation,async()=>{
+  const url="http://127.0.0.1:4142";
+  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4142","--strictPort"],{stdio:"ignore"});
+  let browser;
+  try{
+   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+   browser=await chromium.launch();
+   const page=await browser.newPage({viewport:{width:1360,height:840}});
+   await page.addInitScript(nativeSave=>{
+    localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+    const read=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=async function(){
+     if(this.name==="later.mano")await new Promise(resolve=>{window.__finishProjectRead=resolve;});
+     const bytes=await read.call(this);
+     if(this.name==="later.mano")window.__projectReadFinished=true;
+     return bytes;
+    };
+    if(nativeSave)window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="save_export_file")return new Promise(resolve=>{
+      window.__finishProjectSave=()=>resolve(args.fileName);
+     });
+     return {};
+    }}};
+   },operation==="export");
+   await page.goto(url);
+   const get=id=>page.getByTestId(id);
+   await get("nav-lab").click();
+   const input=page.locator('[data-node="A"]');
+   const original=await input.getAttribute("transform");
+   const {x,y}=await input.evaluate(el=>{
+    const point=new DOMPoint(50,30).matrixTransform(el.getScreenCTM());
+    return {x:point.x,y:point.y};
+   });
+   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+22,y);
+   const first=await input.getAttribute("transform");
+   assert.notEqual(first,original,"the gesture already committed its first movement");
+   const save=get("project-export"),state=get(operation==="open"?"project-status":"project-export-status");
+   if(operation==="open"){
+    const replacement={format:"mano-project",version:1,kind:"circuit",payload:{nodes:[{id:"OTHER",type:"INPUT",x:80,y:80,value:1}],wires:[]}};
+    await get("project-file").setInputFiles({name:"later.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(replacement))});
+    await page.waitForFunction(()=>typeof window.__finishProjectRead==="function");
+    assert.match(await state.innerText(),/Reading project/);
+   }else{
+    await save.press("Enter");
+    await page.waitForFunction(()=>typeof window.__finishProjectSave==="function");
+    assert.match(await state.innerText(),/Saving project/);
+   }
+   await page.mouse.move(x+52,y);await page.mouse.up();
+   assert.notEqual(await input.getAttribute("transform"),first);
+   await page.evaluate(kind=>{
+    if(kind==="open")window.__finishProjectRead();else window.__finishProjectSave();
+   },operation);
+   if(operation==="open")await page.waitForFunction(()=>window.__projectReadFinished===true);
+   else await page.waitForFunction(()=>!document.querySelector('[data-testid="project-export"]')?.disabled);
+   assert.equal(await state.count(),0,"no stale reading or saving message remains after completion");
+   assert.equal(await save.isEnabled(),true,"export remains available after either operation settles");
+   assert.equal(await page.locator('[data-node="OTHER"]').count(),0);
+   const undo=page.getByRole("button",{name:"Undo",exact:true});
+   await undo.click();
+   assert.equal(await input.getAttribute("transform"),original);
+   assert.equal(await undo.isDisabled(),true,"both movements still form one undoable gesture");
+  }finally{await browser?.close();server.kill();}
+ });
+}
+
 test("Circuit import rejects ambiguous or unsupported project fields without replacing the active circuit",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4196","--strictPort"],{stdio:"ignore"});
  let browser;

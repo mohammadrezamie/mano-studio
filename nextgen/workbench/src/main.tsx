@@ -103,10 +103,11 @@ function Workbench({mount}:{mount:HTMLElement}){
  useEffect(()=>{document.documentElement.dataset.motion=String(motion);rememberPreference("mano.motion",String(motion));},[motion]);
  useEffect(()=>{let alive=true;setPending(true);setValues({});setStatus("");evaluate(doc).then(v=>{if(alive){setValues(v);setPending(false);}}).catch(e=>{if(alive){setStatus(problem(e));setPending(false);}});return()=>{alive=false};},[doc,tick]);
  function remember(old:Circuit){setHistory(h=>[...h.slice(-49),{doc:old,example,baseline}]);}
- function commit(next:Circuit){projectRequest.current++;setProjectState(null);setProjectExportStatus("");editRevision.current++;wireRevision.current++;setReplacement(null);remember(doc);setDoc(next);setStatus("");}
+ function invalidateProjectSnapshot(){projectRequest.current++;setProjectState(null);setProjectExportStatus("");}
+ function commit(next:Circuit){invalidateProjectSnapshot();editRevision.current++;wireRevision.current++;setReplacement(null);remember(doc);setDoc(next);setStatus("");}
  function load(kind:Exclude<ExampleKind,"custom">){const next=makeExample(kind);commit(next);setExample(kind);setBaseline(next);setSelected(null);setSource(null);setHighlightedNet(null);setRoute("lab");}
  function resetCircuit(){commit(structuredClone(baseline));setSelected(null);setSource(null);setHighlightedNet(null);}
- function undo(){const previous=history.at(-1);if(previous){projectRequest.current++;setProjectState(null);setProjectExportStatus("");editRevision.current++;wireRevision.current++;setReplacement(null);setDoc(previous.doc);setExample(previous.example);setBaseline(previous.baseline);setHistory(h=>h.slice(0,-1));setSelected(null);setSource(null);setHighlightedNet(null);}}
+ function undo(){const previous=history.at(-1);if(previous){invalidateProjectSnapshot();editRevision.current++;wireRevision.current++;setReplacement(null);setDoc(previous.doc);setExample(previous.example);setBaseline(previous.baseline);setHistory(h=>h.slice(0,-1));setSelected(null);setSource(null);setHighlightedNet(null);}}
  function add(kind:Kind,x=180+(seq.current%5)*30,y=42+(seq.current%6)*48){if(componentLimitReached)return;let id:string;do{id="N"+(++seq.current);}while(doc.nodes.some(n=>n.id===id));commit({...doc,nodes:[...doc.nodes,{id,type:kind,x:fit(x,W-NW-8),y:fit(y,H-NH-8),value:0}]});setSelected(id);}
  function toggle(id:string){commit({...doc,nodes:doc.nodes.map(n=>n.id===id&&n.type==="INPUT"?{...n,value:n.value===1?0:1}:n)});}
  function applyTruth(inputs:string[],bits:number[]){
@@ -153,7 +154,9 @@ function Workbench({mount}:{mount:HTMLElement}){
   const x=moveAxis(d.ox,dx,W-NW),y=moveAxis(d.oy,dy,H-NH);
   if(x===d.x&&y===d.y)return;
   d.x=x;d.y=y;
-  if(!d.moved){projectRequest.current++;setProjectState(null);setProjectExportStatus("");remember(d.old);d.moved=true;setReplacement(null);}
+  // A file read or save can start between two frames of the same gesture.
+  invalidateProjectSnapshot();
+  if(!d.moved){remember(d.old);d.moved=true;setReplacement(null);}
   d.revision=++editRevision.current;wireRevision.current++;
   setDoc(prev=>({...prev,nodes:prev.nodes.map(n=>n.id===d.id?{...n,x,y}:n)}));
  }
