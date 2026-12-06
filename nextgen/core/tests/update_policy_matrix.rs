@@ -40,8 +40,8 @@ fn exhaustive_order_and_channel_switch_matrix() {
         assert_eq!(installed.channel(), installed_channel);
         for (j, &(target_text, target_channel)) in ORDERED.iter().enumerate() {
             let target = Version::parse(target_text).expect("literal candidate version");
-            let tag = format!("gen2-v{target_text}");
-            let url = format!("https://github.com/mohammadrezamie/mano-studio/releases/download/{tag}/ManoStudio-Gen2-Setup-v{target_text}-x64.exe");
+            let tag = format!("v{target_text}");
+            let url = format!("https://github.com/mohammadrezamie/mano-studio/releases/download/{tag}/ManoStudio-Setup-v{target_text}-x64.exe");
             let c = candidate(target_text, &tag, &url, target_channel);
             assert_eq!(installed.cmp(&target), i.cmp(&j));
             for requested in [STABLE, BETA] {
@@ -71,8 +71,8 @@ fn exhaustive_order_and_channel_switch_matrix() {
 #[test]
 fn both_update_and_switch_reject_mutated_release_identity() {
     for &(target_text, channel) in ORDERED {
-        let tag = format!("gen2-v{target_text}");
-        let url = format!("https://github.com/mohammadrezamie/mano-studio/releases/download/{tag}/ManoStudio-Gen2-Setup-v{target_text}-x64.exe");
+        let tag = format!("v{target_text}");
+        let url = format!("https://github.com/mohammadrezamie/mano-studio/releases/download/{tag}/ManoStudio-Setup-v{target_text}-x64.exe");
         let base = || candidate(target_text, &tag, &url, channel);
         let same = Version::parse(if channel == STABLE {"0.0.0"} else {"0.0.0-beta.1"}).unwrap();
         let other = Version::parse(if channel == STABLE {"0.0.0-beta.1"} else {"0.0.0"}).unwrap();
@@ -83,6 +83,7 @@ fn both_update_and_switch_reject_mutated_release_identity() {
             url.replace("mano-studio/", "another-repository/"),
             url.replace("/download/", "/latest/download/"),
             url.replace("-Setup-", "-Portable-"),
+            url.replace("ManoStudio-Setup-", "ManoStudio-Gen2-Setup-"),
             url.replace("-x64.exe", "-arm64.exe"),
             format!("{url}?download=1"),
             format!("{url}#payload"),
