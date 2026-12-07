@@ -31,3 +31,41 @@ fn spaces_between_prefix_terms_and_contiguous_subscript_digits_are_valid() {
         assert_eq!((timed[0].line, timed[0].assembly().as_str()), (2, "CLA"), "{source:?}");
     }
 }
+
+#[test]
+fn persian_and_arabic_indic_digits_are_decoded_only_in_timing_labels() {
+    let source=concat!(
+        "# mixed-script classroom trace\r\n",
+        "R′T۰: AR ← PC; R′T١: IR ← M[AR], PC ← PC + 1; ",
+        "R′T۲: D₀, …, D₇ ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15); ",
+        "D۷ I′ T٣ rB۱۰: E ← 0, SC ← 0\r",
+        "D٢T۴: DR ← M[AR]; D۲T٥: AC ← DR, SC ← 0\r",
+        "D٧ I T۳ pB۶: IEN ← 0, SC ← 0"
+    );
+    let expected=[(2,"CLE"),(3,"LDA X"),(4,"IOF")];
+    let timed=translate_timed(source).unwrap();
+    assert_eq!(timed.iter().map(|item|(item.line,item.assembly())).collect::<Vec<_>>(),
+        expected.iter().map(|(line,asm)|(*line,asm.to_string())).collect::<Vec<_>>());
+    let auto=translate_auto(source).unwrap();
+    assert_eq!(auto.iter().map(|item|(item.line,item.assembly.as_str())).collect::<Vec<_>>(),expected);
+
+    // Normalization is not a license to join separate digits, widen the
+    // counter, change the instruction bit, or interpret localized operands.
+    for (row,code,mark) in [
+        ("T۰ ٣: AC ← 0, SC ← 0","RTL_TIMING_NUMBER",'٣'),
+        ("D۷I′T۳rB۱ ١: AC ← 0, SC ← 0","RTL_TIMING_NUMBER",'١'),
+        ("T۱۶: AC ← 0, SC ← 0","RTL_TIMING",'T'),
+        ("D۷I′T۳rB۱۰: AC ← 0, SC ← 0","RTL_DECODER_MISMATCH",'D'),
+        ("T۳: AC ← ۰, SC ← 0","RTL_SYNTAX",'۰'),
+        ("D۲T۴: DR ← M[۱۰۰]","RTL_SYNTAX",'۱'),
+        ("T۳: AC(۱) ← E, SC ← 0","RTL_SYNTAX",'۱'),
+    ] {
+        let doc=format!("# new row\r\n{row}");
+        let column=row.chars().position(|c|c==mark).unwrap()+1;
+        for error in [translate_auto(&doc).unwrap_err(),translate_timed(&doc).unwrap_err()]{
+            assert_eq!((error.code,error.line,error.column),(code,2,column),"{row}");
+        }
+    }
+    assert!(translate_auto("T３: AC ← 0, SC ← 0").is_err());
+    assert!(translate_timed("D７I′T3rB11: AC ← 0, SC ← 0").is_err());
+}
