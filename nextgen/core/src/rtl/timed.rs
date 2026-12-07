@@ -460,7 +460,8 @@ fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
     for (i,raw) in super::source_lines(source).enumerate(){
         let line=i+1;
         for tokens in super::sequential_groups(raw,line)?{
-            rows.push((Step{time:0,control:Control::Bare,line,column:1,transfers:transfers_from_tokens(&tokens,line)?},tokens));
+            let column=tokens[0].column; // sequential_groups only returns nonempty groups
+            rows.push((Step{time:0,control:Control::Bare,line,column,transfers:transfers_from_tokens(&tokens,line)?},tokens));
         }
     }
     Ok(rows)
@@ -468,12 +469,20 @@ fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
 fn matches_untimed(step:&Step,expected:&str,final_step:bool)->bool{
     same_transfers(step, expected, final_step)
 }
-fn complete_fetch(rows:&[(Step,Vec<Token>)],i:usize)->bool{
-    i+2<rows.len()
-        &&matches(&rows[i].0,"AR ← PC")
-        &&matches(&rows[i+1].0,"IR ← M[AR], PC ← PC + 1")
-        &&(matches(&rows[i+2].0,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
-          ||matches(&rows[i+2].0,"Decode IR, AR ← IR(0-11), I ← IR(15)"))
+fn validate_untimed_fetch(rows:&[(Step,Vec<Token>)],i:usize)->Result<(),Diagnostic>{
+    let first=&rows[i].0;
+    let read=rows.get(i+1).map(|row|&row.0)
+        .ok_or_else(||first.diagnostic("RTL_FETCH","Missing instruction read after AR ← PC"))?;
+    if !matches(read,"IR ← M[AR], PC ← PC + 1"){
+        return Err(read.diagnostic("RTL_FETCH","Expected IR ← M[AR] and PC ← PC + 1 together"));
+    }
+    let decode=rows.get(i+2).map(|row|&row.0)
+        .ok_or_else(||read.diagnostic("RTL_FETCH","Missing decode after instruction read"))?;
+    if !matches(decode,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+        && !matches(decode,"Decode IR, AR ← IR(0-11), I ← IR(15)"){
+        return Err(decode.diagnostic("RTL_FETCH","Expected decode, AR ← IR(0-11) and I ← IR(15) together"));
+    }
+    Ok(())
 }
 fn compact(row:&(Step,Vec<Token>),rules:&[(&Rule,Vec<Token>)],symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Instruction,Diagnostic>{
     super::recognize(&row.1,rules,row.0.line,symbols)
@@ -497,17 +506,17 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
     let rules=compiled_rules();
     let mut output=Vec::new();let mut i=0;
     while i<rows.len(){
-        let first=i;let mut exec=i;let mut indirect=false;
+        let mut exec=i;let mut indirect=false;
         let fetch=matches(&rows[i].0,"AR ← PC");
         if fetch{
-            if !complete_fetch(&rows,i){return Err(error(rows[i].0.line,"RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));}
+            validate_untimed_fetch(&rows,i)?;
             exec+=3;
         }
         if exec<rows.len()&&(matches(&rows[exec].0,"IF I = 1 THEN AR ← M[AR]")
             ||(fetch&&matches(&rows[exec].0,"AR ← M[AR]"))){
             indirect=true;exec+=1;
         }
-        if exec>=rows.len(){return Err(error(rows[first].0.line,"RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
+        if exec>=rows.len(){return Err(rows[exec-1].0.diagnostic("RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
         let mut candidates:Vec<(usize,AssemblyLine)>=Vec::new();
         if !fetch&&!indirect{
             if let Ok(instruction)=compact(&rows[exec],rules,symbols){
@@ -536,11 +545,11 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
                     }
                 }
                 if exec+1<rows.len()&&matches(&rows[exec].0,"DR ← M[AR]")&&matches_untimed(&rows[exec+1].0,"AC ← AC + DR, SC ← 0",true){
-                    return Err(error(rows[exec+1].0.line,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
+                    return Err(rows[exec+1].0.diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
                 }
-                return Err(error(rows[exec].0.line,"RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
+                return Err(rows[exec].0.diagnostic("RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
             }
-            _=>return Err(error(rows[exec].0.line,"RTL_AMBIGUOUS","Multiple instruction interpretations; use explicit timing or instruction shorthand")),
+            _=>return Err(rows[exec].0.diagnostic("RTL_AMBIGUOUS","Multiple instruction interpretations; use explicit timing or instruction shorthand")),
         }
     }
     Ok(output)
