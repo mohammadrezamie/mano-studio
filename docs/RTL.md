@@ -212,7 +212,8 @@ textbook slice forms are:
     CIR: AC(0-14) ← AC(1-15), AC(15) ← E, E ← AC(0)
     CIL: AC(1-15) ← AC(0-14), AC(0) ← E, E ← AC(15)
 
-The equivalent compact SHR(AC)/SHL(AC) form is also accepted. The shift and
+Gen 2 also accepts `AC ← SHR(AC)` and `AC ← SHL(AC)` in place of the shift
+transfer above. Neither spelling is a complete rotate on its own. The shift and
 both carry-bit transfers must belong to the same microstep (or the same untimed
 comma-separated group), because all assignments sample the old AC/E values.
 
