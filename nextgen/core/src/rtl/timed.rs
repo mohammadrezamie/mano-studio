@@ -7,7 +7,12 @@ use std::{collections::HashMap, sync::OnceLock};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum Control { Bare, NormalFetch, Memory(u8), Register, Io, Indirect, RegisterBit(u8), IoBit(u8) }
 #[derive(Clone,Debug)]
-struct Step { time:u8, control:Control, line:usize, transfers:Vec<Vec<String>> }
+struct Step { time:u8, control:Control, line:usize, column:usize, transfers:Vec<Vec<String>> }
+impl Step {
+    fn diagnostic(&self,code:&'static str,message:&'static str)->Diagnostic {
+        diag(self.line,self.column,code,message)
+    }
+}
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct TimedInstruction {
     pub line:usize, pub mnemonic:&'static str, pub memory:bool, pub indirect:bool, pub operand:Option<u16>,
@@ -228,16 +233,16 @@ fn timed_transfer_limit() -> usize {
     static LIMIT: OnceLock<usize> = OnceLock::new();
     *LIMIT.get_or_init(|| transfer_patterns().values().map(|p| p.full.len()).max().expect("static transfer patterns"))
 }
-fn check_transfer_limit(count: usize, line: usize) -> Result<(), Diagnostic> {
+fn check_transfer_limit(count: usize, line: usize, column: usize) -> Result<(), Diagnostic> {
     if count > timed_transfer_limit() {
-        return Err(error(line, "RTL_TRANSFER_LIMIT", "This timing step has more simultaneous transfers than any supported Mano step"));
+        return Err(diag(line, column, "RTL_TRANSFER_LIMIT", "This timing step has more simultaneous transfers than any supported Mano step"));
     }
     Ok(())
 }
-fn append_transfers(step: &mut Step, current: Vec<Vec<String>>, line: usize) -> Result<(), Diagnostic> {
+fn append_transfers(step: &mut Step, current: Vec<Vec<String>>, line: usize, column: usize) -> Result<(), Diagnostic> {
     // Split rows only add transfers. Once the canonical ceiling is exceeded,
     // a later row cannot complete this step. Do not keep sorting a growing group.
-    check_transfer_limit(step.transfers.len()+current.len(), line)?;
+    check_transfer_limit(step.transfers.len()+current.len(), line, column)?;
     step.transfers.extend(current);
     step.transfers.sort_unstable();
     Ok(())
@@ -291,7 +296,6 @@ fn control_matches(control:Control,pattern:&Pattern)->bool{
         .is_some_and(|(_,word)|(*word&0x0fff)==(1u16<<bit))
 }
 fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
-    let line=block[0].line;
     let mut exec=block;let mut indirect=false;
     if block[0].time<=2{
         // R′ is the normal-cycle guard, not an instruction or an
@@ -303,7 +307,7 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             ||!exact(&block[1],1,fetch,"IR ← M[AR], PC ← PC + 1")
             ||!(exact(&block[2],2,fetch,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
                  ||exact(&block[2],2,fetch,"Decode IR, AR ← IR(0-11), I ← IR(15)")){
-            return Err(error(line,"RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
+            return Err(block[0].diagnostic("RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
         }
         exec=&block[3..];
     }
@@ -317,7 +321,7 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             (fetched&&matches(s,"AR ← M[AR]")))))){
         indirect=true;exec=&exec[1..];
     }
-    if exec.is_empty(){return Err(error(line,"RTL_NO_INSTRUCTION","Fetch or pointer path contains no execution"));}
+    if exec.is_empty(){return Err(block[0].diagnostic("RTL_NO_INSTRUCTION","Fetch or pointer path contains no execution"));}
     for (patterns,memory) in [(MEMORY,true),(REG_IO,false)]{
         if indirect&&!memory{continue;}
         for pattern in patterns{
@@ -337,18 +341,18 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
         for pattern in patterns{
             if exec.len()!=pattern.steps.len()||!exec.iter().zip(pattern.steps).all(|(s,(_,body))|matches(s,body)){continue;}
             if let Some((s,_))=exec.iter().zip(pattern.steps).find(|(s,(t,_))|s.time!=*t){
-                return Err(error(s.line,"RTL_STEP_TIMING","Transfers match a known instruction but occur at the wrong timing step"));
+                return Err(s.diagnostic("RTL_STEP_TIMING","Transfers match a known instruction but occur at the wrong timing step"));
             }
             if let Some(s)=exec.iter().find(|s|s.control!=Control::Bare&&!control_matches(s.control,pattern)){
-                return Err(error(s.line,"RTL_DECODER_MISMATCH","Decoder or instruction-bit qualifier contradicts the instruction's actual transfers"));
+                return Err(s.diagnostic("RTL_DECODER_MISMATCH","Decoder or instruction-bit qualifier contradicts the instruction's actual transfers"));
             }
-            return Err(error(exec[0].line,"RTL_CONTROL_MIXED","Use consistent decoder qualifiers throughout the instruction"));
+            return Err(exec[0].diagnostic("RTL_CONTROL_MIXED","Use consistent decoder qualifiers throughout the instruction"));
         }
     }
     if exec.len()==2&&matches(&exec[0],"DR ← M[AR]")&&matches(&exec[1],"AC ← AC + DR, SC ← 0"){
-        return Err(error(exec[1].line,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
+        return Err(exec[1].diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
     }
-    Err(error(exec[0].line,"RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
+    Err(exec[0].diagnostic("RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
 }
 /// Accept strict timed blocks, optional canonical fetch/decode and indirect path,
 /// plus decoder-qualified or bare execution fragments. An explicit indirect
@@ -384,10 +388,11 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
         if raw.trim().is_empty(){
             return Err(diag(line,offset+1,"RTL_SYNTAX","Empty timed transfer group"));
         }
-        let (head,body)=raw.split_once(':').ok_or_else(||diag(line,offset+1,"RTL_TIMING","Timed input requires a label on each transfer group"))?;
+        let column=offset+raw.chars().take_while(|c|c.is_whitespace()).count()+1;
+        let (head,body)=raw.split_once(':').ok_or_else(||diag(line,column,"RTL_TIMING","Timed input requires a label on each transfer group"))?;
         let (control,time)=prefix(head,line).map_err(|mut d|{d.column+=offset;d})?;
         let current=transfers(body,line).map_err(|mut d|{d.column+=offset+head.chars().count()+1;d})?;
-        check_transfer_limit(current.len(), line)?;
+        check_transfer_limit(current.len(), line, column)?;
         if let Some(last)=block.last_mut(){
             // A completed reset ends the instruction even if the next
             // instruction uses the same decoder and timing (e.g. CLA, INC).
@@ -399,23 +404,23 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
             let same=last.time==time&&last.control==control;
             let ended=reset(last);
             if same&&!ended{
-                append_transfers(last, current, line)?;continue;
+                append_transfers(last, current, line, column)?;continue;
             }
             if ended{
                 match recognize(&block){
                     Ok(item)=>{instructions.push(item);block.clear();}
-                    Err(_) if same=>{append_transfers(block.last_mut().expect("nonempty block"), current, line)?;continue;}
+                    Err(_) if same=>{append_transfers(block.last_mut().expect("nonempty block"), current, line, column)?;continue;}
                     Err(d)=>return Err(d),
                 }
             }else if time<=last.time{
-                return Err(error(line,"RTL_TIMING_ORDER","Timing must advance within an instruction; split same-time transfers must share the qualifier"));
+                return Err(diag(line,column,"RTL_TIMING_ORDER","Timing must advance within an instruction; split same-time transfers must share the qualifier"));
             }
         }
-        block.push(Step{time,control,line,transfers:current});
-        if block.len()>16{return Err(error(line,"RTL_TIMING","Too many distinct timing steps"));}
+        block.push(Step{time,control,line,column,transfers:current});
+        if block.len()>16{return Err(diag(line,column,"RTL_TIMING","Too many distinct timing steps"));}
     }
     if let Some(last)=block.last(){
-        if !reset(last){return Err(error(last.line,"RTL_INCOMPLETE","Instruction requires final SC reset"));}
+        if !reset(last){return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));}
         instructions.push(recognize(&block)?);
     }
     if instructions.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No timed instructions provided"));}
@@ -437,7 +442,7 @@ fn collect_untimed(source:&str)->Result<Vec<(Step,Vec<Token>)>,Diagnostic>{
     for (i,raw) in super::source_lines(source).enumerate(){
         let line=i+1;
         for tokens in super::sequential_groups(raw,line)?{
-            rows.push((Step{time:0,control:Control::Bare,line,transfers:transfers_from_tokens(&tokens,line)?},tokens));
+            rows.push((Step{time:0,control:Control::Bare,line,column:1,transfers:transfers_from_tokens(&tokens,line)?},tokens));
         }
     }
     Ok(rows)
