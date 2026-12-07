@@ -262,6 +262,8 @@ must not export a partial or guessed program.
 
 The parser retains the complete control prefix on each parsed microoperation. It recognizes D0T4 through D6T6 memory-reference execution, D7 I' T3 register-reference execution, D7 I T3 input/output execution, and D7' I T3 indirect pointer fetch. A D0-D7 decode assignment is a separate decode marker and is never mistaken for an active decoder output.
 
+In the Gen 2 timed parser, the two control terms may also be written in the opposite order: I' D7 T3 (register reference), I D7 T3 (I/O), or I D7' T3 (indirect pointer fetch). The complement must stay on the original term. Explicit rB/pB selectors and timing validation are unchanged.
+
 D0-D6 execution fragments can be translated without repeating the fetch cycle because the decoder output proves the opcode. The required T-step transfers, same-step parallel effects, and final SC ← 0 are still checked. Incomplete or mismatched decoder-qualified fragments produce diagnostics and cannot export partial Assembly.
 
 See `examples/textbook_decoder_qualified.rtl` and its expected Assembly fixture for the full 25-instruction matrix, including complete fetch/decode paths, both direct and indirect memory paths, register-reference and I/O groups.
