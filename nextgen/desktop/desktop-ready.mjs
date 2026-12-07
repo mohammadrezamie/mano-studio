@@ -228,6 +228,22 @@ async function ready(){
     await clickWhenEnabled('[data-testid="rtl-convert"]',41);
     await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===expected&&!document.querySelector('[data-testid="rtl-export"]')?.disabled);
    }
+   // An inline timing label must select the timed dialect even after :=.
+   const inlineMixed="# Classroom trace\n\u2003 AC := 0, SC ← 0; \u2003D۷ I′ T۳ rB۱۰: E ← 0, SC ← 0";
+   const firstGroup=inlineMixed.indexOf("AC");
+   for(const inlineMode of ["auto","guided"]){
+    mode.value=inlineMode;mode.dispatchEvent(new Event("change",{bubbles:true}));
+    setSource(inlineMixed);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.split(/\W+/u).includes("RTL_TIMING"));
+    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Mixed inline dialects exposed output or export");
+    document.querySelector('[data-testid="rtl-error"]').click();
+    await wait(()=>document.activeElement===input&&input.selectionStart===firstGroup&&input.selectionEnd===firstGroup+1);
+    setSource(input.value.slice(0,input.selectionStart)+"T3: "+input.value.slice(input.selectionStart));
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE"&&!document.querySelector('[data-testid="rtl-export"]')?.disabled);
+   }
+   mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
    setSource(localizedTrace+"\n"+invalidLine);
    // END precise prefix installed check
    const retainedDraft=input.value;

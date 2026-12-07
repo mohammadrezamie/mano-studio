@@ -24,7 +24,9 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     for (i,raw) in super::source_lines(source).enumerate(){
         let text=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
         if text.trim().is_empty(){continue;}
-        if row.is_some(){return Err(original);}
+        // A semicolon starts another group even on the same physical row.
+        // Leave multi-group diagnostics to the standard engine.
+        if row.is_some()||text.contains(';'){return Err(original);}
         row=Some((i+1,text));
     }
     let Some((line,text))=row else{return Err(original);};
