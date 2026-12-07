@@ -1,3 +1,8 @@
+## 2026-12-07 — compact ISZ equality order
+
+- Extend the existing direct and indirect compact ISZ templates to accept literal-first zero equality, matching the already supported register predicate convention. Keep canonical reverse output unchanged and require every repeated address to resolve identically. No change to timed execution or other predicates.
+- Regression adds eight valid source variants across three entry points, three mismatched-address cases and five unsafe predicate/transfer cases. Fresh exact-head Rust CI required; not executed locally. No public release or updater change.
+
 ## 2026-12-06 — forward Beta RTL baseline reconciliation
 
 Public Gen 2 Stable v1.0.0 is the release baseline. This change imports its independently tested RTL numeric-radix, instruction-selector, parallel-timing and guided runtime implementation and regression tests into the forward development branch. Compared both trees against common ancestor cca97018214271aa4c91696e4e1e953c40420292; all 8 imported core paths are non-conflicting. The forward branch's independent assembly line-ending and reverse-engine improvements are retained byte-for-byte. This is a core-only integration step; native export/workbench reconciliation, Beta packaging/version identity and release qualification are still separate. No public binary changed. Run fresh independent parity, core and full regression gates on this combined tree.
