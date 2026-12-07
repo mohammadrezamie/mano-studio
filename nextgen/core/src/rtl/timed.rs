@@ -19,13 +19,36 @@ impl TimedInstruction {
     }
 }
 fn error(line:usize,code:&'static str,message:&'static str)->Diagnostic {diag(line,1,code,message)}
-fn normalized_timing_head(raw:&str)->String{
-    raw.chars().filter(|c|!c.is_whitespace()).map(|c|match c {
+fn timing_prefix_symbol(c:char)->char{
+    match c {
         '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
         _=>c.to_ascii_uppercase(),
-    }).collect()
+    }
+}
+fn normalized_timing_head(raw:&str)->String{
+    raw.chars().filter(|c|!c.is_whitespace()).map(timing_prefix_symbol).collect()
+}
+fn split_timing_number(raw:&str)->Option<usize>{
+    let mut previous_digit=false;
+    let mut gap_after_digit=false;
+    for (index,c) in raw.chars().enumerate(){
+        if c.is_whitespace(){
+            gap_after_digit|=previous_digit;
+            continue;
+        }
+        let digit=timing_prefix_symbol(c).is_ascii_digit();
+        if digit&&gap_after_digit{return Some(index+1);}
+        previous_digit=digit;
+        gap_after_digit=false;
+    }
+    None
 }
 fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
+    // Spacing around prefix terms is flexible, but the digits of one
+    // clock or instruction-bit selector may not be joined across a gap.
+    if let Some(column)=split_timing_number(raw){
+        return Err(diag(line,column,"RTL_TIMING_NUMBER","Keep the digits of a timing-prefix number together"));
+    }
     let label_column=raw.chars().take_while(|c|c.is_whitespace()).count()+1;
     let timing_column=raw.char_indices().filter(|(_,c)|c.eq_ignore_ascii_case(&'T')).last()
         .map(|(index,_)|raw[..index].chars().count()+1).unwrap_or(label_column);

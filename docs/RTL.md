@@ -59,7 +59,7 @@ Examples:
 
 ## Timing labels and instruction boundaries
 
-Mano's sequence counter SC is 4 bits wide, so valid timing labels range from T0 through T15. Labels outside this range are rejected rather than treated as arbitrary software line numbers.
+Mano's sequence counter SC is 4 bits wide, so valid timing labels range from T0 through T15. Labels outside this range are rejected rather than treated as arbitrary software line numbers. Spaces between prefix terms are allowed, but keep the digits of each time or instruction-bit number together: `T 3` and `rB₁₁` are valid; `T0 3` and `rB₁ ₁` are not.
 
 Timing labels are optional. A complete sequence with T0 through T6 and the
 same sequence without labels have the same meaning.
