@@ -45,6 +45,11 @@ identifier or numeric address is never deleted.
   it begins another recognizable RTL statement. Otherwise, it starts a trailing
   comment. An explicit shared T label is authoritative: transfers with the same
   T value remain simultaneous even if separated by semicolons.
+- In Gen 2 strict timed input, semicolons on the same physical row are allowed
+  only between **explicitly labelled** groups, for example
+  `R′T₀: AR ← PC; R′T₁: IR ← M[AR], PC ← PC + 1`. Repeating a label is
+  equivalent to splitting that microstep across physical rows. Use `#` or
+  `//` for comments; an unlabelled or empty semicolon group is invalid.
 - # starts a comment to the end of the line.
 - Blank lines are ignored.
 - Several transfers may also be placed on separate lines with the same T label.

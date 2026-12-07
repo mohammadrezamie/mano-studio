@@ -360,16 +360,33 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     if super::reverse::has_address_metadata(source){return super::reverse::translate_addressed(source);}
     translate_timed_body(super::document_body(source))
 }
+// A semicolon starts another explicitly labelled group, never an inferred
+// clock or an implicit comment. Preserve the physical row and scalar offset.
+fn timed_groups(body:&str)->impl Iterator<Item=(usize,usize,&str)>{
+    super::physical_rows(body).enumerate().flat_map(|(idx,raw)|{
+        let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+        let line=idx+1;
+        let blank=visible.trim().is_empty();
+        visible.split(';').scan(0usize,move |offset,part|{
+            if blank{return None;}
+            let col=*offset;
+            *offset+=part.chars().count()+1;
+            Some((line,col,part))
+        })
+    })
+}
+
 // The caller has already checked the complete document and handled its BOM.
 // Addressed instruction bodies are fragments, not individual documents.
 pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
-    for (idx,raw) in super::physical_rows(body).enumerate(){
-        let line=idx+1;let raw=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
-        if raw.trim().is_empty(){continue;}
-        let (head,body)=raw.split_once(':').ok_or_else(||error(line,"RTL_TIMING","Timed input requires a label on each transfer line"))?;
-        let (control,time)=prefix(head,line)?;
-        let current=transfers(body,line).map_err(|mut d|{d.column+=head.chars().count()+1;d})?;
+    for (line,offset,raw) in timed_groups(body){
+        if raw.trim().is_empty(){
+            return Err(diag(line,offset+1,"RTL_SYNTAX","Empty timed transfer group"));
+        }
+        let (head,body)=raw.split_once(':').ok_or_else(||diag(line,offset+1,"RTL_TIMING","Timed input requires a label on each transfer group"))?;
+        let (control,time)=prefix(head,line).map_err(|mut d|{d.column+=offset;d})?;
+        let current=transfers(body,line).map_err(|mut d|{d.column+=offset+head.chars().count()+1;d})?;
         check_transfer_limit(current.len(), line)?;
         if let Some(last)=block.last_mut(){
             // A completed reset ends the instruction even if the next
