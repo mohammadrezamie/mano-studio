@@ -549,6 +549,15 @@ test("RTL library search matches the accepted Unicode assignment arrows without 
   const binary=page.locator('[data-preview-example="binary-address"]');
   assert.equal(await binary.getAttribute("data-preview-mode"),"auto");
   assert.equal(await binary.locator(".rtlExampleCode pre").last().textContent(),"LDA 064");
+  for(const query of ["D0...D7","D₀…D₇","D۰ … D۷","d٠ ... d٧","D₀, …, D₇"]){
+   await search.fill(query);
+   const preview=page.locator('[data-preview-example="normal-fetch"]');
+   assert.equal(await preview.getAttribute("data-preview-mode",{timeout:3000}),"timed",query);
+   assert.match(await preview.locator(".rtlExampleCode pre").first().textContent(),/R′T₀: AR ← PC; R′T₁:/u);
+   assert.equal(await preview.locator(".rtlExampleCode pre").last().textContent(),"CLE");
+  }
+  await search.fill("D 0…D7");
+  assert.equal(await page.locator("[data-example]").count(),0);
   await search.fill("AC ⇐ AC ÷ ٢");
   const division=page.locator('[data-preview-example="divide-unsigned"]');
   assert.equal(await division.getAttribute("data-preview-mode"),"guided");
@@ -1218,7 +1227,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
   await rtlLibraryToggle.click();
   const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
-  assert.equal(declaredCatalogCount,22);
+  assert.equal(declaredCatalogCount,23);
   assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
