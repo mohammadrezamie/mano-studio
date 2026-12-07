@@ -76,3 +76,54 @@ fn localized_digits_and_paired_arabic_commas_are_bounded_to_the_complete_decoder
     assert!(mano_core::rtl::translate_auto("T۳: E ← 0، SC ← 0").is_err());
     assert!(mano_core::rtl::translate_auto("AC ← M[۱۰۰]").is_err());
 }
+
+#[test]
+fn a_complete_explicit_decoder_list_is_the_same_vector() {
+    for alphabet in ["01234567", "۰۱۲۳۴۵۶۷", "٠١٢٣٤٥٦٧", "₀₁₂₃₄₅₆₇"] {
+        for separator in [",", ", ", " ،\u{2003}"] {
+            let full = alphabet.chars().map(|digit| format!("d{digit}")).collect::<Vec<_>>().join(separator);
+            let decode = DECODE.replace("VECTOR", &full);
+            let timed = format!("R′T₀: AR ← PC; R′T₁: IR ← M[AR], PC ← PC+1; R′T₂: {decode}; D₇ I′ T₃: E ← 0, SC ← 0");
+            let untimed = format!("AR ← PC\r\nIR ← M[AR], PC ← PC+1\r\n{decode}\r\nE ← 0");
+            let result = translate_timed(&timed).unwrap_or_else(|e| panic!("{full}: {e:?}"));
+            assert_eq!(result[0].assembly(), "CLE");
+            assert_eq!(translate_auto(&timed).unwrap()[0].assembly, "CLE");
+            let result = translate_auto(&untimed).unwrap();
+            assert_eq!((result[0].line, result[0].assembly.as_str()), (4, "CLE"));
+        }
+    }
+}
+
+#[test]
+fn an_explicit_decoder_list_has_exact_members_and_an_exact_context() {
+    let full = "D0, D1, D2, D3, D4, D5, D6, D7";
+    for invalid in [
+        full.replace("D4, ", ""),
+        full.replace("D4", "D3"),
+        full.replace("D4, D5", "D5, D4"),
+        full.replace("D4", "D４"),
+        full.replace("D4", "D 4"),
+        full.replace("D4", "D40"),
+        full.replace("D4,", "D4,,"),
+        full.replace("D4,", "D4"),
+        format!("{full}, D8"),
+    ] {
+        let decode = DECODE.replace("VECTOR", &invalid);
+        let timed = format!("T0: AR ← PC\nT1: IR ← M[AR], PC ← PC+1\nT2: {decode}\nD7I'T3: E ← 0, SC ← 0");
+        let untimed = format!("AR ← PC; IR ← M[AR], PC ← PC+1; {decode}; E ← 0");
+        assert!(translate_timed(&timed).is_err(), "{invalid}");
+        assert!(translate_auto(&timed).is_err(), "{invalid}");
+        assert!(translate_auto(&untimed).is_err(), "{invalid}");
+    }
+    for source in [
+        format!("T3: {full} ← Decode IR(12-14), E ← 0, SC ← 0"),
+        format!("AR ← PC; IR ← M[AR], PC ← PC + 1; {full} ← Decode IR(0-11), AR ← IR(0-11), I ← IR(15); E ← 0"),
+        format!("AC ← M[{full}]"),
+    ] {
+        assert!(translate_auto(&source).is_err(), "{source}");
+    }
+
+    let row = format!("T0: AR ← PC; T1: IR ← M[AR], PC ← PC+1; T2: {full} ← Decode IR(12-14), AR ← IR(0-11), I ← 💥; T3: E ← 0, SC ← 0");
+    let error = translate_auto(&row).unwrap_err();
+    assert_eq!((error.code, error.column), ("RTL_SYNTAX", row.chars().position(|c| c == '💥').unwrap() + 1));
+}

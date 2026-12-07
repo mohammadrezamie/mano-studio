@@ -44,43 +44,60 @@ fn double_assignment_arrow(first:char,second:Option<char>)->bool{
     matches!((first,second),('<',Some('-'|'='))|(':',Some('=')))
 }
 
-// Only the complete decoder-vector destination normalizes localized
-// endpoints or punctuation. No normalization reaches other transfers.
+// Recognize only the complete decoder destination, not a series of
+// unrelated assignments. Keep offsets into the original characters.
 fn decoder_vector(chars:&[char])->Option<(usize,usize,usize)>{
-    let starts_endpoint=|slice:&[char],expected:char|match slice{
-        ['D'|'d',digit,..]=>localized_decimal_digit(*digit)==expected
-            ||matches!((expected,*digit),('0','₀')|('7','₇')),
+    let starts_decoder=|index:usize,expected:u32|match chars.get(index..){
+        Some(['D'|'d',digit,..])=> {
+            localized_decimal_digit(*digit) as u32==u32::from(b'0')+expected
+                || *digit as u32=='₀' as u32+expected
+        }
         _=>false,
     };
     let comma_at=|index:usize|matches!(chars.get(index),Some(','|'،'));
-    if !starts_endpoint(chars,'0'){return None;}
+    if !starts_decoder(0,0){return None;}
     let skip_space=|mut i:usize|{
         while chars.get(i).is_some_and(|c|c.is_whitespace()){i+=1;}
         i
     };
     let mut at=skip_space(2);
     let comma=comma_at(at);
-    if comma{at=skip_space(at+1);}
     let separator=at;
-    at=match chars.get(at..)?{
-        ['.', '.', '.', ..]=>at+3,
-        ['…', ..]=>at+1,
-        ['-'|'−'|'–', ..] if !comma=>at+1,
-        _=>return None,
+    if comma{at=skip_space(at+1);}
+    let (separator,right)=if comma&&starts_decoder(at,1){
+        // The unabbreviated vector has exactly eight ordered destinations;
+        // every comma between them belongs to this single transfer.
+        for expected in 1..=7 {
+            if !starts_decoder(at,expected){return None;}
+            if expected==7{break;}
+            at=skip_space(at+2);
+            if !comma_at(at){return None;}
+            at=skip_space(at+1);
+        }
+        (separator,at)
+    }else{
+        let abbreviation=at;
+        at=match chars.get(at..)?{
+            ['.', '.', '.', ..]=>at+3,
+            ['…', ..]=>at+1,
+            ['-'|'−'|'–', ..] if !comma=>at+1,
+            _=>return None,
+        };
+        at=skip_space(at);
+        if comma{
+            if !comma_at(at){return None;}
+            at=skip_space(at+1);
+        }
+        if !starts_decoder(at,7){return None;}
+        (abbreviation,at)
     };
-    at=skip_space(at);
-    if comma{
-        if !comma_at(at){return None;}
-        at=skip_space(at+1);
-    }
-    if !starts_endpoint(chars.get(at..)?, '7'){return None;}
-    let end=at+2;
+    let end=right+2;
     let arrow=skip_space(end);
     let c=*chars.get(arrow)?;
     if c!='='&&!single_assignment_arrow(c)&&!double_assignment_arrow(c,chars.get(arrow+1).copied()){
         return None;
     }
-    Some((separator,at,end))
+    Some((separator,right,end))
 }
 
 fn supported_bit_index(register:&str,index:&str)->bool{
