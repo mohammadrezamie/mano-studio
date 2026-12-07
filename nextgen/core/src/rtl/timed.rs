@@ -247,9 +247,6 @@ fn append_transfers(step: &mut Step, current: Vec<Vec<String>>, line: usize, col
     step.transfers.sort_unstable();
     Ok(())
 }
-fn exact(step:&Step,t:u8,control:Control,expected:&str)->bool{
-    step.time==t&&(step.control==Control::Bare||step.control==control)&&matches(step,expected)
-}
 struct Pattern { name:&'static str, control:Control, steps:&'static [(u8,&'static str)] }
 const MEMORY:&[Pattern]=&[
     Pattern{name:"AND",control:Control::Memory(0),steps:&[(4,"DR ← M[AR]"),(5,"AC ← AC & DR, SC ← 0")]},
@@ -301,14 +298,22 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
         // R′ is the normal-cycle guard, not an instruction or an
         // abbreviation for the uncomplemented interrupt-cycle control.
         let fetch=block[0].control;
-        if block.len()<4||!matches!(fetch,Control::Bare|Control::NormalFetch)
-            ||block[..3].iter().any(|s|s.control!=fetch)
-            ||!exact(&block[0],0,fetch,"AR ← PC")
-            ||!exact(&block[1],1,fetch,"IR ← M[AR], PC ← PC + 1")
-            ||!(exact(&block[2],2,fetch,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
-                 ||exact(&block[2],2,fetch,"Decode IR, AR ← IR(0-11), I ← IR(15)")){
-            return Err(block[0].diagnostic("RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
+        const FETCH_ERROR:&str="Incomplete or inconsistent fetch/decode sequence";
+        if !matches!(fetch,Control::Bare|Control::NormalFetch){
+            return Err(block[0].diagnostic("RTL_FETCH",FETCH_ERROR));
         }
+        // Keep the accepted sequence unchanged. When a real step is present
+        // but wrong, point to that step instead of the start of the fetch.
+        for (index,step) in block.iter().take(3).enumerate(){
+            let valid=step.time==index as u8&&step.control==fetch&&match index{
+                0=>matches(step,"AR ← PC"),
+                1=>matches(step,"IR ← M[AR], PC ← PC + 1"),
+                _=>matches(step,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+                    ||matches(step,"Decode IR, AR ← IR(0-11), I ← IR(15)"),
+            };
+            if !valid{return Err(step.diagnostic("RTL_FETCH",FETCH_ERROR));}
+        }
+        if block.len()<4{return Err(block[0].diagnostic("RTL_FETCH",FETCH_ERROR));}
         exec=&block[3..];
     }
     // A qualified D7'I or explicit I=1 pointer step is sufficient evidence

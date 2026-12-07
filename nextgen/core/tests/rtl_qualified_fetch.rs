@@ -36,3 +36,39 @@ fn interrupt_cycles_wrong_qualifiers_and_partial_fetches_cannot_emit_assembly() 
         }
     }
 }
+
+#[test]
+fn fetch_diagnostics_point_to_the_first_inconsistent_actual_step() {
+    const FETCH_0: &str = "R′T₀: AR ← PC";
+    const FETCH_1: &str = "R′T₁: IR ← M[AR], PC ← PC + 1";
+    const FETCH_2: &str = "R′T₂: D₀, …, D₇ ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)";
+    const EXEC: &str = "I′D₇T₃: E ← 0, SC ← 0";
+    for (first,second,third,bad) in [
+        ("R′T₀: AR ← AC", FETCH_1, FETCH_2, 0usize),
+        (FETCH_0, "R′T₁: IR ← M[AR], PC ← PC + 2", FETCH_2, 1),
+        (FETCH_0, "T₁: IR ← M[AR], PC ← PC + 1", FETCH_2, 1),
+        (FETCH_0, FETCH_1, "R′T₂: D₀, …, D₇ ← Decode IR(12-14), AR ← IR(0-11), I ← IR(14)", 2),
+        (FETCH_0, FETCH_1, "D2T₂: D₀, …, D₇ ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)", 2),
+        // An execution step appears where canonical T2 is still required.
+        (FETCH_0, FETCH_1, "T3: AR ← IR(0-11)", 2),
+    ] {
+        let sections=[first,second,third,EXEC];
+        let last=if third.starts_with("T3:"){3}else{4};
+        let row=sections[..last].join(";  ");
+        let offset=sections[..bad].iter().map(|s|s.chars().count()+3).sum::<usize>();
+        let inline=format!("# classroom\r\n{row}");
+        let multiline=format!("# classroom\r\n{}",sections[..last].join("\r\n"));
+        // Ensure every input reaches capped recognition after a reset.
+        let (inline,multiline)=if last==3{
+            (format!("{inline}, SC ← 0"),format!("{multiline}, SC ← 0"))
+        }else{(inline,multiline)};
+        for (text,line,column) in [(inline,2,offset+1),(multiline,bad+2,1)]{
+            for d in [
+                mano_core::rtl::translate_timed(&text).unwrap_err(),
+                mano_core::rtl::translate_auto(&text).unwrap_err(),
+            ]{
+                assert_eq!((d.code,d.line,d.column),("RTL_FETCH",line,column),"{text}");
+            }
+        }
+    }
+}
