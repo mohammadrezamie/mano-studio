@@ -364,7 +364,13 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             if let Some(s)=exec.iter().find(|s|s.control!=Control::Bare&&!control_matches(s.control,pattern)){
                 return Err(s.diagnostic("RTL_DECODER_MISMATCH","Decoder or instruction-bit qualifier contradicts the instruction's actual transfers"));
             }
-            return Err(exec[0].diagnostic("RTL_CONTROL_MIXED","Use consistent decoder qualifiers throughout the instruction"));
+            // The first execution group establishes the notation style.
+            // Highlight the later group that actually changes it, not the
+            // first valid group. Match timing and decoder errors above first.
+            let bare = exec[0].control == Control::Bare;
+            if let Some(s) = exec.iter().skip(1).find(|s| (s.control == Control::Bare) != bare) {
+                return Err(s.diagnostic("RTL_CONTROL_MIXED","Use consistent decoder qualifiers throughout the instruction"));
+            }
         }
     }
     if exec.len()==2&&matches(&exec[0],"DR ← M[AR]")&&matches(&exec[1],"AC ← AC + DR, SC ← 0"){
