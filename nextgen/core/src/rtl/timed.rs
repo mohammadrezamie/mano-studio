@@ -5,7 +5,7 @@ use super::{canonicalize,diag,lex,Diagnostic};
 use std::{collections::HashMap, sync::OnceLock};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-enum Control { Bare, Memory(u8), Register, Io, Indirect, RegisterBit(u8), IoBit(u8) }
+enum Control { Bare, NormalFetch, Memory(u8), Register, Io, Indirect, RegisterBit(u8), IoBit(u8) }
 #[derive(Clone,Debug)]
 struct Step { time:u8, control:Control, line:usize, transfers:Vec<Vec<String>> }
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -67,7 +67,9 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     let time=t.parse::<u8>().ok().filter(|n|*n<=15)
         .ok_or_else(||diag(line,timing_column,"RTL_TIMING","Sequence counter must be T0 through T15"))?;
     let control=match control{
-        ""=>Control::Bare,"D0"=>Control::Memory(0),"D1"=>Control::Memory(1),"D2"=>Control::Memory(2),
+        ""=>Control::Bare,"R'" if time<=2=>Control::NormalFetch,
+        "R"=>return Err(diag(line,label_column,"RTL_INTERRUPT_CYCLE","An interrupt cycle is not an Assembly instruction")),
+        "D0"=>Control::Memory(0),"D1"=>Control::Memory(1),"D2"=>Control::Memory(2),
         "D3"=>Control::Memory(3),"D4"=>Control::Memory(4),"D5"=>Control::Memory(5),"D6"=>Control::Memory(6),
         // The D7 and I terms are a conjunction; reversing their order does
         // not change which term is complemented or what a selector means.
@@ -292,11 +294,15 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     let line=block[0].line;
     let mut exec=block;let mut indirect=false;
     if block[0].time<=2{
-        if block.len()<4||block[..3].iter().any(|s|s.control!=Control::Bare)
-            ||!exact(&block[0],0,Control::Bare,"AR ← PC")
-            ||!exact(&block[1],1,Control::Bare,"IR ← M[AR], PC ← PC + 1")
-            ||!(exact(&block[2],2,Control::Bare,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
-                 ||exact(&block[2],2,Control::Bare,"Decode IR, AR ← IR(0-11), I ← IR(15)")){
+        // R′ is the normal-cycle guard, not an instruction or an
+        // abbreviation for the uncomplemented interrupt-cycle control.
+        let fetch=block[0].control;
+        if block.len()<4||!matches!(fetch,Control::Bare|Control::NormalFetch)
+            ||block[..3].iter().any(|s|s.control!=fetch)
+            ||!exact(&block[0],0,fetch,"AR ← PC")
+            ||!exact(&block[1],1,fetch,"IR ← M[AR], PC ← PC + 1")
+            ||!(exact(&block[2],2,fetch,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+                 ||exact(&block[2],2,fetch,"Decode IR, AR ← IR(0-11), I ← IR(15)")){
             return Err(error(line,"RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
         }
         exec=&block[3..];
@@ -520,6 +526,11 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
             if body.starts_with('='){return false;}
             if head.contains(['←','⟵','⇐','⟸','≔','<','=']){return false;}
             let normalized=normalized_timing_head(head);
+            if let Some(after)=normalized.strip_prefix("R'").or_else(||normalized.strip_prefix('R')){
+                // Route normal and explicitly unsupported interrupt cycles
+                // to the timed parser rather than interpreting their bodies as shorthand.
+                return matches!(after.as_bytes(),[b'T', second, ..] if second.is_ascii_digit());
+            }
             // An initial I (possibly complemented) can precede a D term.
             // Keep malformed control labels in timed mode for diagnostics.
             let prefix=match normalized.strip_prefix('I'){

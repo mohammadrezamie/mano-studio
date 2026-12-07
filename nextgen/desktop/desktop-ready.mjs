@@ -171,6 +171,14 @@ async function ready(){
    document.querySelector('[data-testid="rtl-error"]').click();
    await wait(()=>document.activeElement===input&&input.value.slice(input.selectionStart,input.selectionEnd)==="₁"&&input.value[input.selectionStart-1]===" ");
    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Split native selector emitted assembly");
+   const normalFetch="R′T₀: AR ← PC\nR′T₁: IR ← M[AR], PC ← PC + 1\nR′T₂: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nI′ D₇ T₃ rB₁₀: E ← 0, SC ← 0";
+   setSource(normalFetch);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
+   setSource(normalFetch.replace("R′T₀","RT0"));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INTERRUPT_CYCLE"));
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("An interrupt-cycle qualifier was treated as normal fetch");
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    setSource(decoderTrace);
    await wait(()=>!document.querySelector('[data-testid="rtl-error"]'));

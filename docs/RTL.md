@@ -82,10 +82,8 @@ microstep.
 ## Instruction-level shorthand
 
 A plain T label can annotate shorthand. A decoder or control prefix otherwise
-requires a matching control sequence. The one legacy exception is a standalone
-`R′T₀: AC ← AC + M[address]` with a direct literal address, retained for
-existing ADD input. It does not apply to branches, indirect reads, other
-timing steps, or additional transfers.
+requires a matching control sequence. The legacy Python converter's standalone
+`R′T₀: AC ← AC + M[address]` shorthand does not represent a Gen 2 fetch block.
 
 The following forms represent the architectural behavior of all 25 named
 instructions. These are compact instruction templates, not a claim that every
@@ -159,6 +157,11 @@ A typical fetch/decode prefix is:
 Decode IR may be used instead of the decoder-output assignment. Fetch/decode
 transfers are control plumbing and are never emitted as separate Assembly
 instructions.
+The same complete prefix can use `R′T₀`, `R′T₁`, and `R′T₂` throughout,
+as in [Mano, Table 5-6](https://www.gniotips.in/pdf/ebook/2026/sem-1/computer-system-architecture-by-morris-mano.pdf#page=170).
+This guard marks the normal instruction cycle. The uncomplemented interrupt
+cycle (`RT₀` through `RT₂`) is not translated. A partial fetch or mixed
+qualified and bare fetch steps do not produce Assembly.
 
 ### Memory-reference execution patterns
 
