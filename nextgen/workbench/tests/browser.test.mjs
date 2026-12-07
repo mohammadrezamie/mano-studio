@@ -549,14 +549,14 @@ test("RTL library search matches the accepted Unicode assignment arrows without 
   const binary=page.locator('[data-preview-example="binary-address"]');
   assert.equal(await binary.getAttribute("data-preview-mode"),"auto");
   assert.equal(await binary.locator(".rtlExampleCode pre").last().textContent(),"LDA 064");
-  for(const query of ["D0...D7","D₀…D₇","D۰ … D۷","d٠ ... d٧","D₀, …, D₇","D۰، …، D۷","d٠، ...، d٧"]){
+  for(const query of ["D0...D7","D₀…D₇","D۰ … D۷","d٠ ... d٧","D₀, …, D₇","D۰، …، D۷","d٠، ...، d٧","D₀ – D۷","d٠-d٧","D0, D1, D2, D3, D4, D5, D6, D7","D۰، d١, D₂, d3، D۴, D٥، D₆, D۷"]){
    await search.fill(query);
    const preview=page.locator('[data-preview-example="normal-fetch"]');
    assert.equal(await preview.getAttribute("data-preview-mode",{timeout:3000}),"timed",query);
    assert.match(await preview.locator(".rtlExampleCode pre").first().textContent(),/R′T₀: AR ← PC; R′T₁:/u);
    assert.equal(await preview.locator(".rtlExampleCode pre").last().textContent(),"CLE");
   }
-  for(const broken of ["D 0…D7","D۰، … D۷","D۰ …، D۷"]){
+  for(const broken of ["D 0…D7","D۰، … D۷","D۰ …، D۷","D0 — D7","D0-D 7","D0,D1,D2,D3,D4,D6,D5,D7","D0,D1,D2,D3,D4,D5,D6,D7,D8","D0,D1,D2,D3,D4,D5,D 6,D7"]){
    await search.fill(broken);
    assert.equal(await page.locator("[data-example]").count(),0,broken);
   }
