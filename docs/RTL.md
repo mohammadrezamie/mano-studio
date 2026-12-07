@@ -31,7 +31,7 @@ reported, not guessed.
 | Indirect memory | M[M[100]] | One level of indirection is supported. |
 | Time label | T0:, T 3 :, t3:, T10: | Labels are optional. |
 | Control-time label | R′T₀:, D₁T₄: | Unicode subscript digits and prime marks are normalized. |
-| Decoder group | D0-D7, D0...D7, D0, ..., D7 | All denote the Mano decoder outputs. |
+| Decoder group | `D0-D7`, `D0...D7`, `D0, ..., D7`, `D₀ … D₇` | All denote the complete Mano decoder destination. Commas around an ellipsis must be paired. |
 | Decoder marker | Decode IR | May be used as a standalone decode marker. |
 
 Keywords and register names are case-insensitive ASCII. Unicode letters that case-fold into ASCII are invalid in code; the documented Unicode symbols and comments remain supported. Whitespace may vary around

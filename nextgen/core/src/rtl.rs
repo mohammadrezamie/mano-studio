@@ -35,14 +35,55 @@ fn double_assignment_arrow(first:char,second:Option<char>)->bool{
     matches!((first,second),('<',Some('-'|'='))|(':',Some('=')))
 }
 
+// Only the full decoder-vector destination may contain an ellipsis or
+// subscript digits. Do not normalize other words, operands, or punctuation.
+fn decoder_vector(chars:&[char])->Option<(usize,usize,usize)>{
+    if !matches!(chars,['D'|'d','0'|'₀',..]){return None;}
+    let skip_space=|mut i:usize|{
+        while chars.get(i).is_some_and(|c|c.is_whitespace()){i+=1;}
+        i
+    };
+    let mut at=skip_space(2);
+    let comma=chars.get(at)==Some(&',');
+    if comma{at=skip_space(at+1);}
+    let separator=at;
+    at=match chars.get(at..)?{
+        ['.', '.', '.', ..]=>at+3,
+        ['…', ..]=>at+1,
+        ['-'|'−'|'–', ..] if !comma=>at+1,
+        _=>return None,
+    };
+    at=skip_space(at);
+    if comma{
+        if chars.get(at)!=Some(&','){return None;}
+        at=skip_space(at+1);
+    }
+    if !matches!(chars.get(at..)?,['D'|'d','7'|'₇',..]){return None;}
+    let end=at+2;
+    let arrow=skip_space(end);
+    let c=*chars.get(arrow)?;
+    if c!='='&&!single_assignment_arrow(c)&&!double_assignment_arrow(c,chars.get(arrow+1).copied()){
+        return None;
+    }
+    Some((separator,at,end))
+}
+
 // Preserve token boundaries: "A C" is not "AC". Columns count Unicode scalar values.
 fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
     let chars:Vec<char>=line.chars().collect();
-    let mut result=Vec::new();let mut i=0;
+    let mut result:Vec<Token>=Vec::new();let mut i=0;
     while i<chars.len(){
         let c=chars[i];let col=i+1;
         if c.is_whitespace(){i+=1;continue;}
         if c=='#'||(c=='/'&&chars.get(i+1)==Some(&'/')){break;}
+        if matches!(c,'D'|'d')&&result.last().map_or(true,|t|t.text==","){
+            if let Some((separator,right,end))=decoder_vector(&chars[i..]){
+                result.extend([("D0",col),("-",col+separator),("D7",col+right)]
+                    .map(|(text,column)|Token{text:text.into(),column}));
+                i+=end;
+                continue;
+            }
+        }
         let text=if c.is_ascii_alphanumeric()||c=='_'{
             let start=i;i+=1;
             while i<chars.len()&&(chars[i].is_ascii_alphanumeric()||chars[i]=='_'){i+=1;}
