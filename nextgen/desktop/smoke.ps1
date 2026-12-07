@@ -14,20 +14,33 @@ $setups = @(Get-ChildItem "$PSScriptRoot\src-tauri\target\release\bundle\nsis" -
 if ($setups.Count -ne 1) { throw "Expected one NSIS setup" }
 $setup = $setups[0]
 $setupHash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-$builtExe = Join-Path $PSScriptRoot 'src-tauri/target/release/mano-studio-gen2.exe'
-if (!(Test-Path -LiteralPath $builtExe -PathType Leaf)) { throw 'Built application not found' }
-$builtHash = (Get-FileHash -LiteralPath $builtExe -Algorithm SHA256).Hash.ToLowerInvariant()
+$appName = 'mano-studio-gen2.exe'
+# Tauri patches the application with an NSIS bundle marker, then restores
+# the unbundled Cargo output. Verify the app embedded in this exact Setup.
+$sevenZip = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+if (!(Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to inspect the Setup payload' }
+$embeddedRoot = Join-Path $env:RUNNER_TEMP ("mano-nsis-payload-" + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $embeddedRoot | Out-Null
+try {
+    & $sevenZip x "-o$embeddedRoot" -y -spd -- $setup.FullName $appName
+    if ($LASTEXITCODE -ne 0) { throw 'Could not extract the application payload from Setup' }
+    $embeddedExe = Join-Path $embeddedRoot $appName
+    if (!(Test-Path -LiteralPath $embeddedExe -PathType Leaf)) { throw 'Setup application payload not found' }
+    $embeddedHash = (Get-FileHash -LiteralPath $embeddedExe -Algorithm SHA256).Hash.ToLowerInvariant()
+} finally {
+    Remove-Item -LiteralPath $embeddedRoot -Recurse -Force
+}
 $install = Start-Process -FilePath $setup.FullName -ArgumentList @('/S', "/D=$root") -PassThru -Wait
 if ($install.ExitCode -ne 0) { throw "Setup failed: $($install.ExitCode)" }
 try {
-    $exe = Join-Path $root 'mano-studio-gen2.exe'
+    $exe = Join-Path $root $appName
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Installed executable missing" }
     $installedHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($installedHash -ne $builtHash) { throw 'Installed application SHA-256 differs from the build' }
+    if ($installedHash -ne $embeddedHash) { throw 'Installed application SHA-256 differs from the exact Setup payload' }
     $installedApp = [ordered]@{
         schema = 1
         setup_sha256 = $setupHash
-        name = 'mano-studio-gen2.exe'
+        name = $appName
         bytes = (Get-Item -LiteralPath $exe).Length
         sha256 = $installedHash
     }

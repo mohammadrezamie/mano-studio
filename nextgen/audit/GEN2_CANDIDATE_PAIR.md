@@ -56,11 +56,14 @@ The Setup PE is the NSIS stub, which can be x86 even when the application is
 Windows x64. Certificate-table presence is not signature verification.
 
 New Setup runs also record the installed application size and SHA-256 after
-confirming it matches the Setup job's build and completing launch, export, and
-uninstall tests. The record names the exact Setup SHA-256. The pair report
+confirming it matches the application extracted from that exact NSIS installer
+and completing launch, export, and uninstall tests. Tauri adds a bundle marker
+before packaging Setup and restores the unbundled binary afterward, so the
+unbundled Cargo output is not the reference for that comparison. The record names the exact Setup SHA-256. The pair report
 checks this binding and compares the recorded executable to the Portable
 archive member. An older archive without evidence reports `null`; separate
-builds with different payloads report `false`. Add `--require-installed-app`
+builds with different payloads report `false`, including builds whose bundle
+markers differ. Add `--require-installed-app`
 when selecting a pair that must contain a byte-identical application. This
 checks the executable, not equality of dependencies, output folders, or runtime
 state.
