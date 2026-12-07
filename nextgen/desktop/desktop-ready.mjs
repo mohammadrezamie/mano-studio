@@ -175,6 +175,9 @@ async function ready(){
    setSource(normalFetch);
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
+   setSource(normalFetch.replaceAll("\n","; "));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
    setSource(normalFetch.replace("R′T₀","RT0"));
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INTERRUPT_CYCLE"));
