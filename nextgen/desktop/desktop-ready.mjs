@@ -165,6 +165,12 @@ async function ready(){
    const decoderError=document.querySelector('[data-testid="rtl-error"]')?.textContent??"";
    if(!/^(?:Line|خط)\s+2[,،]/u.test(decoderError.trim()))throw Error("Native decoder error points to the wrong physical line");
    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Invalid native decoder selector left output or export available");
+   setSource(decoderTrace.replace("rB₁₁","rB₁ ₁"));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_TIMING_NUMBER"));
+   document.querySelector('[data-testid="rtl-error"]').click();
+   await wait(()=>document.activeElement===input&&input.value.slice(input.selectionStart,input.selectionEnd)==="₁"&&input.value[input.selectionStart-1]===" ");
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Split native selector emitted assembly");
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    setSource(decoderTrace);
    await wait(()=>!document.querySelector('[data-testid="rtl-error"]'));
