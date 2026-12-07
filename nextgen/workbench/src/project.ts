@@ -133,6 +133,24 @@ function importQtCircuit(raw:unknown):Circuit{
  }
  return {nodes,wires};
 }
+export function circuitProjectFileLimit(name:string):number{
+ return isQtSourceProject(name)?QT_SOURCE_PROJECT_LIMIT_BYTES:PROJECT_LIMIT;
+}
+export function readCircuitProjectFile(bytes:ArrayBuffer,name:string):Circuit{
+ if(bytes.byteLength>circuitProjectFileLimit(name))throw Error("PROJECT_LIMIT");
+ const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+ if(bytes.byteLength<=PROJECT_LIMIT)return readProject(text);
+ // A larger .mano file can only produce a workspace hint, never a circuit.
+ const candidate:unknown=JSON.parse(text);
+ if(!record(candidate)||candidate.format!=="mano-studio"||
+    (candidate.kind!=="rtl"&&candidate.kind!=="asm"))throw Error("PROJECT_LIMIT");
+ return routeQtSource(text,candidate.kind);
+}
+function routeQtSource(text:string,kind:"rtl"|"asm"):never{
+ // Only a valid legacy source envelope should point to another workspace.
+ readSourceText(text,"source.mano",kind);
+ throw Error(kind==="rtl"?"PROJECT_LEGACY_RTL":"PROJECT_LEGACY_ASM");
+}
 export function readProject(text:string):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
@@ -143,11 +161,7 @@ export function readProject(text:string):Circuit{
   if(parsed.format==="mano-logic")return importQtCircuit(parsed);
   if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
   if(parsed.version!==1)legacyUnsupported();
-  if(parsed.kind==="rtl"||parsed.kind==="asm"){
-   // Only a valid legacy source envelope should point to another workspace.
-   readSourceText(text,"source.mano",parsed.kind);
-   throw Error(parsed.kind==="rtl"?"PROJECT_LEGACY_RTL":"PROJECT_LEGACY_ASM");
-  }
+  if(parsed.kind==="rtl"||parsed.kind==="asm")routeQtSource(text,parsed.kind);
   if(parsed.kind!=="circuit")legacyUnsupported();
   return importQtCircuit(parsed.payload);
  }
