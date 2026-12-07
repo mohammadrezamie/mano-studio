@@ -1,7 +1,9 @@
 import {useLayoutEffect,useRef,useState} from "react";
-import {Cpu,Play,ChevronLeft,ChevronRight,RotateCcw} from "lucide-react";
+import {Cpu,Play,ChevronLeft,ChevronRight,RotateCcw,FileText} from "lucide-react";
 import {native} from "./model";
-import {localizeDiagnostic} from "./rtl";
+import {localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
+import type {Diagnostic} from "./rtl";
+import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {CpuDataflow} from "./CpuDataflow";
 import type {DataflowFrame} from "./CpuDataflow";
@@ -36,12 +38,15 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fa=lang==="fa";
  const {source,setSource,mode:limit,setMode:setLimit}=useSessionDraft<number>("cpu",example,128,clockLimits);
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
- const [pendingExample,setPendingExample]=useState(false);
+ const [pending,setPending]=useState<{text:string;fileName?:string}|null>(null);
+ const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
  const revision=useRef(0);
  const exampleButton=useRef<HTMLButtonElement>(null);
+ const fileButton=useRef<HTMLButtonElement>(null);
+ const fileInput=useRef<HTMLInputElement>(null);
  const keepButton=useRef<HTMLButtonElement>(null);
  const editor=useRef<HTMLTextAreaElement>(null);
- useLayoutEffect(()=>{if(active&&pendingExample)keepButton.current?.focus();},[active,pendingExample]);
+ useLayoutEffect(()=>{if(active&&pending)keepButton.current?.focus();},[active,pending]);
  function jumpToSource(line:number){
   const element=editor.current;
   if(!element||!Number.isSafeInteger(line)||line<1)return;
@@ -52,16 +57,39 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
   element.setSelectionRange(start,start+text.length);
  }
 
- function invalidate(){revision.current++;setTrace(null);setIndex(0);setBusy(false);setError(null);setPendingExample(false);}
- function applyExample(){invalidate();setSource(example);editor.current?.focus();}
- function requestExample(){
-  if(source===example)return;
-  if(source.trim()){setPendingExample(true);return;}
-  applyExample();
+ function invalidate(){
+  revision.current++;setTrace(null);setIndex(0);setBusy(false);setError(null);
+  setReading(false);setFileError(null);setPending(null);
  }
- function keepDraft(){setPendingExample(false);exampleButton.current?.focus();}
+ function replaceSource(text:string){invalidate();setSource(text);editor.current?.focus();}
+ function requestExample(){
+  if(reading||pending||source===example)return;
+  if(source.trim()){setPending({text:example});return;}
+  replaceSource(example);
+ }
+ function keepDraft(){
+  setPending(null);
+  (pending?.fileName?fileButton:exampleButton).current?.focus();
+ }
+ async function loadFile(file?:File){
+  if(!file)return;
+  // Do not discard existing evidence until the user accepts different source.
+  const id=++revision.current;
+  setPending(null);setFileError(null);setBusy(false);setReading(false);
+  const limitError=sourceContainerLimitError(file.size,file.name);
+  if(limitError){setFileError(sourceFileDiagnostic(new Error(limitError),file.name,"asm"));return;}
+  setReading(true);
+  try{
+   const text=readSourceFile(await file.arrayBuffer(),file.name,"asm");
+   if(id!==revision.current||text===source)return;
+   if(source.trim())setPending({text,fileName:file.name});
+   else replaceSource(text);
+  }catch(cause){
+   if(id===revision.current)setFileError(sourceFileDiagnostic(cause,file.name,"asm"));
+  }finally{if(id===revision.current)setReading(false);}
+ }
  async function run(){
-  if(!native||busy||pendingExample||!tauri?.core?.invoke)return;
+  if(!native||busy||reading||pending||!source.trim()||!tauri?.core?.invoke)return;
   const id=++revision.current;setBusy(true);setError(null);setTrace(null);setIndex(0);
   try{const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});if(id===revision.current)setTrace(t);}
   catch(e){if(id===revision.current)setError(readCpuFault(e));}
@@ -85,13 +113,15 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  <div className="rtlHeading"><div className="logo"><Cpu size={23}/></div><div><h1>{fa?"پردازنده کامپیوتر پایه":"Basic Computer"}</h1><p className="hint">{fa?"ردیابی واقعی چرخه‌های ساعت از موتور Rust":"Actual clock traces from the native Rust engine"}</p></div></div>
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
- <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} onClick={requestExample}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="cpu-run" disabled={!native||busy||pendingExample||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
- {pendingExample&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی با مثال":"Replace with example"} onKeyDown={event=>{
+ <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading} onClick={requestExample}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" disabled={!native||busy||reading||!!pending||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
+ {reading&&<p role="status">{fa?"در حال خواندن فایل…":"Reading file…"}</p>}
+ {fileError&&<p data-testid="cpu-file-error" className="rtlError" role="alert"><bdi>{fileError.code}</bdi> · {localizeDiagnostic(fileError,lang).message}</p>}
+ {pending&&<div className="rtlReplacePrompt" role="group" aria-label={pending.fileName?(fa?"جایگزینی با فایل":"Replace with file"):(fa?"جایگزینی با مثال":"Replace with example")} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();keepDraft();}
  }}>
- <p>{fa?"برنامه اسمبلی فعلی و رد اجرای آن با مثال جایگزین شود؟":"Replace the current Assembly draft and discard its trace?"}</p>
- <button ref={keepButton} data-testid="cpu-example-cancel" onClick={keepDraft}>{fa?"حفظ متن":"Keep draft"}</button>
- <button data-testid="cpu-example-confirm" className="primary" onClick={applyExample}>{fa?"جایگزینی":"Replace"}</button>
+ <p>{pending.fileName?(fa?"برنامه اسمبلی فعلی و رد اجرای آن با این فایل جایگزین شود؟":"Replace the current Assembly draft with this file and discard its trace?"):(fa?"برنامه اسمبلی فعلی و رد اجرای آن با مثال جایگزین شود؟":"Replace the current Assembly draft and discard its trace?")} <bdi>{pending.fileName}</bdi></p>
+ <button ref={keepButton} data-testid={pending.fileName?"cpu-file-cancel":"cpu-example-cancel"} onClick={keepDraft}>{fa?"حفظ متن":"Keep draft"}</button>
+ <button data-testid={pending.fileName?"cpu-file-confirm":"cpu-example-confirm"} className="primary" onClick={()=>replaceSource(pending.text)}>{fa?"جایگزینی":"Replace"}</button>
  </div>}</div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>
  {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>moveClock(-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?"T"+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>moveClock(1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>setIndex(trace!.frames.length)}>{fa?"پایان رد":"Last frame"}</button></div>
