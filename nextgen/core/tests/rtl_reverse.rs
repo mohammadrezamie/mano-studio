@@ -277,3 +277,32 @@ fn addressed_word_diagnostics_point_to_the_original_declaration() {
         assert_eq!(translate_auto(&source).unwrap()[0].assembly, "LDA 00A");
     }
 }
+
+#[test]
+fn addressed_rtl_reports_missing_instruction_on_its_physical_declaration() {
+    use mano_core::rtl::{translate_guided, translate_timed};
+    let cases = [
+        ("\t#@mano-word 7800", 1, 14),
+        ("# introductory comment\n  #@mano-word 7800\n# another comment\n// still no instruction", 2, 15),
+        ("#@mano-word 7400\nT3: E ← 0, SC ← 0\n\t#@mano-word 7800", 3, 14),
+        ("#@mano-word 7800\n#@mano-word 7001\nT3: S ← 0, SC ← 0", 1, 13),
+        ("#@mano-word 7800\n#@mano-word ???", 1, 13),
+    ];
+    for newline in ["\n", "\r\n", "\r"] {
+        for (text, line, column) in cases {
+            let input = format!("\u{feff}{}", text.replace('\n', newline));
+            for error in [
+                translate_auto(&input).unwrap_err(),
+                translate_timed(&input).unwrap_err(),
+                translate_guided(&input).unwrap_err(),
+            ] {
+                assert_eq!((error.code, error.line, error.column), ("RTL_NO_INSTRUCTION", line, column), "{input:?}");
+            }
+        }
+        let source = "#@mano-word 7800\nT3: AC ← 0, SC ← 0\n#@mano-word 7001\nT3: S ← 0, SC ← 0".replace('\n', newline);
+        assert_eq!(
+            translate_auto(&source).unwrap().iter().map(|row| row.assembly.as_str()).collect::<Vec<_>>(),
+            ["CLA", "HLT"],
+        );
+    }
+}
