@@ -25,11 +25,11 @@ reported, not guessed.
 | Assignment | ←, <-, :=, <=, = | ← is preferred. <= is an assignment alias, not a comparison operator. |
 | Logical AND | AND, ∧, & | These forms are equivalent. |
 | Complement | AC', AC′, ¬AC, ~AC | A single apostrophe/prime or unary complement. |
-| Bit index | AC(15), AC[15] | Zero-based bit index. |
-| Bit range | AC(0-7), AC[0:7], AC[7:0] | Parentheses and brackets are accepted. |
+| Bit index | AC(15), AC[15], AC[۱۵] | Zero-based bit index; supported AC/IR selectors accept Persian and Arabic-Indic decimal digits. |
+| Bit range | AC(0-7), AC[0:7], AC[7:0], AC[۷:۰] | Parentheses and brackets are accepted for supported AC/IR slices. |
 | Memory | M[AR], M [ AR ], M[100] | Spaces around brackets are insignificant. |
 | Indirect memory | M[M[100]] | One level of indirection is supported. |
-| Time label | T0:, T 3 :, t3:, T10:, T۳: | Labels are optional. Persian and Arabic-Indic decimal digits are supported in labels only. |
+| Time label | T0:, T 3 :, t3:, T10:, T۳: | Labels are optional. Persian and Arabic-Indic digits are supported in timing labels and in the separately documented selectors and decoder vector. |
 | Control-time label | R′T₀:, D₁T₄:, D۷ I′ T٣ rB۱۰: | Prime marks and ASCII, subscript, Persian and Arabic-Indic label digits are normalized. Number tokens cannot be split by whitespace. |
 | Decoder group | `D0-D7`, `D0...D7`, `D0, ..., D7`, `D₀ … D₇`, `D۰، …، D۷` | All denote the complete Mano decoder destination. Persian and Arabic-Indic endpoints and paired Arabic commas are accepted only in this complete vector. |
 | Decoder marker | Decode IR | May be used as a standalone decode marker. |
