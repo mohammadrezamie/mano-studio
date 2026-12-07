@@ -186,8 +186,11 @@ async function ready(){
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="rtl-example-search"]'));
    const search=document.querySelector('[data-testid="rtl-example-search"]');
-   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(search,"D0...D7");
-   search.dispatchEvent(new Event("input",{bubbles:true}));
+   const setExampleSearch=value=>{
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(search,value);
+    search.dispatchEvent(new Event("input",{bubbles:true}));
+   };
+   setExampleSearch("D0...D7");
    await wait(()=>!!document.querySelector('[data-preview-example="normal-fetch"]'));
    document.querySelector('[data-testid="rtl-library-load"]').click();
    await wait(()=>!!document.querySelector('[data-testid="rtl-example-cancel"]'));
@@ -199,6 +202,11 @@ async function ready(){
    await wait(()=>mode.value==="timed"&&input.value.includes("D₀…D₇"));
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
+   // The example library intentionally retains its query while collapsed.
+   // Return this probe to the unfiltered catalogue before the later full audit.
+   setExampleSearch("");
+   await wait(()=>document.querySelectorAll("#rtl-example-content [data-example]").length===
+    Number(document.querySelector('[data-testid="rtl-library-toggle"]').dataset.exampleCount));
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    setSource(decoderTrace);
