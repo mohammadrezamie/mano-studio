@@ -40,7 +40,10 @@ identifier or numeric address is never deleted.
 
 ### Separators and comments
 
-- A comma separates simultaneous microoperations in one untimed group.
+- A comma separates simultaneous microoperations in one untimed group or at
+  the same explicit timing label. In Gen 2 microoperation modes, a leading,
+  repeated, or trailing comma points to the comma that leaves a transfer
+  empty, even after an inline semicolon. Invalid input produces no Assembly.
 - A semicolon separates sequential untimed statement groups when the text after
   it begins another recognizable RTL statement. Otherwise, it starts a trailing
   comment. An explicit shared T label is authoritative: transfers with the same

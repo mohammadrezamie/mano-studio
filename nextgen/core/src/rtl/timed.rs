@@ -121,13 +121,18 @@ fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Di
     let mut groups=Vec::new();let mut group=Vec::new();
     for token in tokens{
         if token.text==","{
-            if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Empty transfer"));}
+            if group.is_empty(){return Err(diag(line,token.column,"RTL_SYNTAX","Empty transfer"));}
             validate_delimiters(&group,line)?;
             let transfers=std::mem::take(&mut group).into_iter().map(|token|token.text).collect();
             groups.push(normalize_condition(transfers));
         }else{group.push(token.clone());}
     }
-    if group.is_empty(){return Err(error(line,"RTL_SYNTAX","Missing transfer after timing label or comma"));}
+    if group.is_empty(){
+        // If a transfer cannot follow a trailing comma, select that comma.
+        // A truly empty timed body still points just after its label.
+        let column=tokens.last().map_or(1,|token|token.column);
+        return Err(diag(line,column,"RTL_SYNTAX","Missing transfer after timing label or comma"));
+    }
     validate_delimiters(&group,line)?;
     groups.push(normalize_condition(group.into_iter().map(|token|token.text).collect()));
     // Keep an ordered multiset: duplicate microtransfers remain visible.
