@@ -44,16 +44,22 @@ fn double_assignment_arrow(first:char,second:Option<char>)->bool{
     matches!((first,second),('<',Some('-'|'='))|(':',Some('=')))
 }
 
-// Only the full decoder-vector destination may contain an ellipsis or
-// subscript digits. Do not normalize other words, operands, or punctuation.
+// Only the complete decoder-vector destination normalizes localized
+// endpoints or punctuation. No normalization reaches other transfers.
 fn decoder_vector(chars:&[char])->Option<(usize,usize,usize)>{
-    if !matches!(chars,['D'|'d','0'|'₀',..]){return None;}
+    let starts_endpoint=|slice:&[char],expected:char|match slice{
+        ['D'|'d',digit,..]=>localized_decimal_digit(*digit)==expected
+            ||matches!((expected,*digit),('0','₀')|('7','₇')),
+        _=>false,
+    };
+    let comma_at=|index:usize|matches!(chars.get(index),Some(','|'،'));
+    if !starts_endpoint(chars,'0'){return None;}
     let skip_space=|mut i:usize|{
         while chars.get(i).is_some_and(|c|c.is_whitespace()){i+=1;}
         i
     };
     let mut at=skip_space(2);
-    let comma=chars.get(at)==Some(&',');
+    let comma=comma_at(at);
     if comma{at=skip_space(at+1);}
     let separator=at;
     at=match chars.get(at..)?{
@@ -64,10 +70,10 @@ fn decoder_vector(chars:&[char])->Option<(usize,usize,usize)>{
     };
     at=skip_space(at);
     if comma{
-        if chars.get(at)!=Some(&','){return None;}
+        if !comma_at(at){return None;}
         at=skip_space(at+1);
     }
-    if !matches!(chars.get(at..)?,['D'|'d','7'|'₇',..]){return None;}
+    if !starts_endpoint(chars.get(at..)?, '7'){return None;}
     let end=at+2;
     let arrow=skip_space(end);
     let c=*chars.get(arrow)?;
