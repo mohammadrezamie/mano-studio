@@ -13,11 +13,24 @@ if (Test-Path $root) { throw "Unexpected existing smoke path" }
 $setups = @(Get-ChildItem "$PSScriptRoot\src-tauri\target\release\bundle\nsis" -Filter '*setup.exe')
 if ($setups.Count -ne 1) { throw "Expected one NSIS setup" }
 $setup = $setups[0]
+$setupHash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+$builtExe = Join-Path $PSScriptRoot 'src-tauri/target/release/mano-studio-gen2.exe'
+if (!(Test-Path -LiteralPath $builtExe -PathType Leaf)) { throw 'Built application not found' }
+$builtHash = (Get-FileHash -LiteralPath $builtExe -Algorithm SHA256).Hash.ToLowerInvariant()
 $install = Start-Process -FilePath $setup.FullName -ArgumentList @('/S', "/D=$root") -PassThru -Wait
 if ($install.ExitCode -ne 0) { throw "Setup failed: $($install.ExitCode)" }
 try {
     $exe = Join-Path $root 'mano-studio-gen2.exe'
-    if (!(Test-Path $exe)) { throw "Installed executable missing" }
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Installed executable missing" }
+    $installedHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($installedHash -ne $builtHash) { throw 'Installed application SHA-256 differs from the build' }
+    $installedApp = [ordered]@{
+        schema = 1
+        setup_sha256 = $setupHash
+        name = 'mano-studio-gen2.exe'
+        bytes = (Get-Item -LiteralPath $exe).Length
+        sha256 = $installedHash
+    }
 
     # Verify the actual installed resource tree contains every hash-verified Rust
     # license/notice text, not just the pre-build evidence directory.
@@ -64,3 +77,8 @@ try {
     if (Test-Path (Join-Path $root 'mano-studio-gen2.exe')) { throw 'Executable remained after uninstall' }
     Get-ChildItem -Path $temp -Filter 'mano-studio-smoke-failure-*.txt' -ErrorAction SilentlyContinue | Remove-Item -Force
 }
+
+# Upload this evidence only after the installed app passed both smoke orders and uninstall.
+$evidence = Join-Path $PSScriptRoot 'evidence'
+$installedApp | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'installed-app.json') -Encoding utf8
+Write-Host 'Recorded the exact installed application SHA-256 after successful smoke and uninstall.'
