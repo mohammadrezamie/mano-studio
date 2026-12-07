@@ -19,14 +19,17 @@ impl TimedInstruction {
     }
 }
 fn error(line:usize,code:&'static str,message:&'static str)->Diagnostic {diag(line,1,code,message)}
+fn normalized_timing_head(raw:&str)->String{
+    raw.chars().filter(|c|!c.is_whitespace()).map(|c|match c {
+        '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
+        _=>c.to_ascii_uppercase(),
+    }).collect()
+}
 fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     let label_column=raw.chars().take_while(|c|c.is_whitespace()).count()+1;
     let timing_column=raw.char_indices().filter(|(_,c)|c.eq_ignore_ascii_case(&'T')).last()
         .map(|(index,_)|raw[..index].chars().count()+1).unwrap_or(label_column);
-    let s:String=raw.chars().filter(|c|!c.is_whitespace()).map(|c|match c {
-        '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
-        _=>c.to_ascii_uppercase(),
-    }).collect();
+    let s=normalized_timing_head(raw);
     let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
     // Explicit textbook instruction-bit selectors must not be discarded.
     // rB is register-reference; pB is I/O. See upstream reference review.
@@ -43,7 +46,9 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     let control=match control{
         ""=>Control::Bare,"D0"=>Control::Memory(0),"D1"=>Control::Memory(1),"D2"=>Control::Memory(2),
         "D3"=>Control::Memory(3),"D4"=>Control::Memory(4),"D5"=>Control::Memory(5),"D6"=>Control::Memory(6),
-        "D7I'"=>Control::Register,"D7I"=>Control::Io,"D7'I"=>Control::Indirect,
+        // The D7 and I terms are a conjunction; reversing their order does
+        // not change which term is complemented or what a selector means.
+        "D7I'"|"I'D7"=>Control::Register,"D7I"|"ID7"=>Control::Io,"D7'I"|"ID7'"=>Control::Indirect,
         _=>return Err(diag(line,label_column,"RTL_CONTROL","Unsupported or ambiguous decoder qualifier")),
     };
     let control=if let Some((kind,raw_bit))=selector{
@@ -490,13 +495,19 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
         if let Some((head,body))=clean.split_once(':'){
             // A colon immediately followed by '=' is the assignment token :=, not a timing label.
             if body.starts_with('='){return false;}
-            let head=head.trim_start().to_ascii_uppercase();
-            // Do not mistake DR assignments, decode expressions or := for labels.
-            let mut chars=head.chars();
-            let first=chars.next();
-            let second=chars.find(|c|!c.is_whitespace());
-            matches!(first,Some('T'|'D'))&&second.is_some_and(|c|c.is_ascii_digit()||matches!(c,'₀'|'₁'|'₂'|'₃'|'₄'|'₅'|'₆'|'₇'|'₈'|'₉'))
-                &&!head.contains(['←','⟵','⇐','⟸','≔','<','='])
+            if head.contains(['←','⟵','⇐','⟸','≔','<','=']){return false;}
+            let normalized=normalized_timing_head(head);
+            // An initial I (possibly complemented) can precede a D term.
+            // Keep malformed control labels in timed mode for diagnostics.
+            let prefix=match normalized.strip_prefix('I'){
+                Some(after)=>{
+                    let after=after.strip_prefix('\'').unwrap_or(after);
+                    if !after.starts_with('D'){return false;}
+                    after
+                }
+                None=>normalized.as_str(),
+            };
+            matches!(prefix.as_bytes(),[b'T'|b'D', second, ..] if second.is_ascii_digit())
         }else{false}
     });
     if labelled||super::reverse::has_address_metadata(source){
