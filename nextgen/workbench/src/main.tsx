@@ -20,7 +20,7 @@ import {startUpdateNotifications} from "./update-notifications.js";
 import type {UpdateNotice} from "./update-notifications.js";
 import {BrandMark} from "./BrandMark";
 import {GateGraphic} from "./GateGraphic";
-import {readProject,writeProject,PROJECT_LIMIT,MAX_CIRCUIT_PARTS} from "./project";
+import {readCircuitProjectFile,writeProject,circuitProjectFileLimit,MAX_CIRCUIT_PARTS} from "./project";
 import {readCircuitDraft,useRememberCircuitDraft} from "./circuitSessionDraft";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/vazirmatn";
@@ -191,10 +191,10 @@ function Workbench({mount}:{mount:HTMLElement}){
   if(!file)return;
   const request=++projectRequest.current,revision=editRevision.current,navigation=navigationRequest.current;
   wireRevision.current++;setReplacement(null);setSource(null);
-  if(file.size>PROJECT_LIMIT){setProjectState("limit");return;}
+  if(file.size>circuitProjectFileLimit(file.name)){setProjectState("limit");return;}
   setProjectState("reading");
   try{
-   const next=readProject(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
+   const next=readCircuitProjectFile(await file.arrayBuffer(),file.name);
    await evaluate(next);
    if(request!==projectRequest.current||revision!==editRevision.current)return;
    commit(next);setExample("custom");setBaseline(next);setSelected(null);setHighlightedNet(null);setSource(null);
@@ -204,7 +204,7 @@ function Workbench({mount}:{mount:HTMLElement}){
   }catch(e){
    if(request!==projectRequest.current||revision!==editRevision.current)return;
    switch(e instanceof Error?e.message:""){
-    case "PROJECT_LIMIT":setProjectState("limit");break;
+    case "PROJECT_LIMIT":case "SOURCE_FILE_LIMIT":setProjectState("limit");break;
     case "PROJECT_LEGACY_UNSUPPORTED":setProjectState("legacy");break;
     case "PROJECT_LEGACY_RTL":setProjectState("rtl");break;
     case "PROJECT_LEGACY_ASM":setProjectState("asm");break;

@@ -2237,15 +2237,15 @@ test("Circuit import explains Qt migration limits without changing the open circ
   const decoder=await readFile(new URL("./fixtures/qt-beta-enabled-low-decoder.mano",import.meta.url));
   const fullAdder=await readFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url));
   for(const [lang,lab,messages] of [
-   ["en","Circuit lab",["Project loaded",/open it in the Qt edition/i,/RTL workspace/,/Assembly workspace/,/Invalid circuit project/]],
-   ["fa","آزمایشگاه مدار",["پروژه بارگذاری شد",/نسخهٔ Qt باز کنید/,/محیط RTL/,/محیط اسمبلی/,/پروژه مدار نامعتبر است/]],
+   ["en","Circuit lab",["Project loaded",/open it in the Qt edition/i,/RTL workspace/,/Assembly workspace/,/Invalid circuit project/,/exceeds size/i]],
+   ["fa","آزمایشگاه مدار",["پروژه بارگذاری شد",/نسخهٔ Qt باز کنید/,/محیط RTL/,/محیط اسمبلی/,/پروژه مدار نامعتبر است/,/بیش از حد مجاز/]],
   ]){
    const page=await browser.newPage();
    await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
    await page.goto(url);
    await page.locator(".rail").getByRole("button",{name:lab,exact:true}).click();
    const picker=page.getByTestId("project-file"),status=page.getByTestId("project-status");
-   const pick=(buffer)=>picker.setInputFiles({name:"qt-project.mano",mimeType:"application/json",buffer});
+   const pick=(buffer,name="qt-project.mano")=>picker.setInputFiles({name,mimeType:"application/json",buffer});
    await pick(fullAdder);
    await page.waitForFunction(label=>document.querySelector('[data-testid="project-status"]')?.textContent===label,messages[0]);
    const topology=()=>page.locator('[data-node],.wire').evaluateAll(elements=>elements.map(e=>e.outerHTML));
@@ -2260,6 +2260,27 @@ test("Circuit import explains Qt migration limits without changing the open circ
     await page.waitForFunction(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
     assert.match(await status.textContent(),expected);
     assert.deepEqual(await topology(),previous,"failed migration leaves the imported topology untouched");
+   }
+   const comment=("# "+"x".repeat(868)+"\\".repeat(130)+"\r\n").repeat(1000);
+   const largeRtl=qtText("rtl",comment+"AC ← 0"),largeAsm=qtText("asm",comment+"CLA");
+   assert.ok(largeRtl.length>1_048_576&&largeRtl.length<2_000_000);
+   for(const [data,expected,name] of [
+    [largeRtl,messages[2],"large-rtl.MANO"],
+    [largeAsm,messages[3],"large-asm.mano"],
+    [Buffer.from(largeRtl.toString().replace('"kind":"rtl"','"kind":"rtl","kind":"rtl"')),messages[4],"ambiguous-source.mano"],
+    [qtText("asm",comment+"x".repeat(100_000)),messages[5],"oversized-text.mano"],
+    [Buffer.alloc(1_048_577),messages[5],"oversized-circuit.json"],
+    [qtText("rtl","\\".repeat(1_000_000)),messages[5],"oversized-envelope.mano"],
+    [Buffer.from('{"format":"mano-project","version":1,"kind":"circuit","payload":{"nodes":[],"wires":[]}}'+" ".repeat(1_048_576)),messages[5],"oversized-circuit.mano"],
+   ]){
+    // Distinguish each asynchronous outcome from a previous size error.
+    if(expected===messages[5]){
+     await pick(largeRtl,"large-rtl.MANO");
+     await status.filter({hasText:messages[2]}).waitFor({timeout:4000});
+    }
+    await pick(data,name);
+    await status.filter({hasText:expected}).waitFor({timeout:4000});
+    assert.deepEqual(await topology(),previous,"a routing hint never changes the circuit");
    }
    await pick(fullAdder);
    await page.waitForFunction(label=>document.querySelector('[data-testid="project-status"]')?.textContent===label,messages[0]);
