@@ -1,3 +1,8 @@
+## 2026-12-07 — compact ISZ equality order
+
+- Extend the existing direct and indirect compact ISZ templates to accept literal-first zero equality, matching the already supported register predicate convention. Keep canonical reverse output unchanged and require every repeated address to resolve identically. No change to timed execution or other predicates.
+- Regression adds eight valid source variants across three entry points, three mismatched-address cases and five unsafe predicate/transfer cases. Fresh exact-head Rust CI required; not executed locally. No public release or updater change.
+
 ## Shared assembly BOM validation follow-up
 
 - Exact-head Ubuntu Rust run 47490012505 exposed a second normalization path: the symbolic assembler forwarded each instruction as an independent numeric listing, accepting an embedded BOM. The failing regression was retained. Both public assemblers now validate the entire source before per-line delegation, with `ASM_BOM` and an accurate line number for BOM characters in code after the one permitted initial marker. Unicode comments remain supported. Direct numeric/symbolic tests cover malformed code, labels and valid comments.
