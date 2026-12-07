@@ -3105,3 +3105,96 @@ test("Qt source envelopes can be larger than their bounded recovered text",async
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Computer opens Assembly files without replacing a draft or trace before consent",async()=>{
+ const url="http://127.0.0.1:4217";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4217","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__cpuRequests=[];
+   const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command!=="trace_cpu")return {};
+    window.__cpuRequests.push(args);
+    return {image:[[0x100,0x7001]],initial,stop:"HALT",frames:[{timing:0,registers:{...initial,running:false},memory_read:null,memory_write:null,rtl:"S ← 0",source_line:2}]};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  await get("nav-cpu").click();
+  const authorText="ORG 100\nHLT\nEND",replacement="ORG 101\nCLA\nHLT\nEND";
+  const editor=get("cpu-source"),picker=get("cpu-file"),clock=get("cpu-clock");
+  const file=page.getByRole("button",{name:"Open assembly file",exact:true});
+  await file.waitFor({timeout:3000});
+  await editor.fill(authorText);
+  await get("cpu-limit").selectOption("32");
+  await get("cpu-run").click();
+  await clock.waitFor();
+  await get("cpu-next").click();
+  const firstFrame=await clock.textContent();
+  const open=(name,buffer)=>picker.setInputFiles({name,buffer,mimeType:"application/octet-stream"});
+  await open("existing.asm",Buffer.from(authorText));
+  assert.equal(await get("cpu-file-confirm").count(),0);
+  assert.equal(await clock.textContent(),firstFrame);
+  const legacy=Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind:"asm",payload:replacement.replace(/\n/g,"\r\n")}));
+  await open("legacy.mano",legacy);
+  const keep=get("cpu-file-cancel");
+  await keep.waitFor();
+  assert.equal(await keep.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await editor.inputValue(),authorText);
+  assert.equal(await clock.textContent(),firstFrame);
+  assert.equal(await get("cpu-run").isDisabled(),true);
+  await keep.press("Escape");
+  assert.equal(await file.evaluate(e=>document.activeElement===e),true);
+  await open("not-assembly.mano",Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind:"rtl",payload:"AC ← 0"})));
+  await get("cpu-file-error").filter({hasText:"SOURCE_PROJECT_FORMAT"}).waitFor();
+  assert.equal(await editor.inputValue(),authorText);
+  assert.equal(await clock.textContent(),firstFrame);
+
+  // A file read completing after a new edit cannot ask to replace that new draft.
+  await page.evaluate(()=>{
+   const read=File.prototype.arrayBuffer;
+   File.prototype.arrayBuffer=async function(){
+    if(this.name!=="delay.asm")return read.call(this);
+    await new Promise(resolve=>window.__releaseCpuFile=resolve);
+    try{return await read.call(this);}finally{requestAnimationFrame(()=>window.__cpuFileReadCompleted=true);}
+   };
+  });
+  await open("delay.asm",Buffer.from(replacement));
+  await page.waitForFunction(()=>typeof window.__releaseCpuFile==="function");
+  await editor.fill(authorText+"\n; new edit");
+  await page.evaluate(()=>window.__releaseCpuFile());
+  await page.waitForFunction(()=>window.__cpuFileReadCompleted===true);
+  assert.equal(await get("cpu-file-confirm").count(),0);
+  assert.equal(await editor.inputValue(),authorText+"\n; new edit");
+  await open("next.mano",legacy);
+  await get("cpu-file-confirm").waitFor();
+  assert.equal(await editor.inputValue(),authorText+"\n; new edit");
+  await get("cpu-file-confirm").click();
+  assert.equal(await editor.inputValue(),replacement);
+  assert.equal(await get("cpu-limit").inputValue(),"32");
+  assert.equal(await clock.count(),0);
+  assert.equal(await editor.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await page.evaluate(()=>window.__cpuRequests.length),1);
+  await get("cpu-run").click();
+  await clock.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__cpuRequests),[{source:authorText,limit:32},{source:replacement,limit:32}]);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی"}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  await page.getByRole("button",{name:"باز کردن فایل اسمبلی",exact:true}).waitFor();
+  await open("oversized.asm",Buffer.alloc(1_048_577,0x20));
+  await get("cpu-file-error").filter({hasText:"ASM_LIMIT"}).waitFor();
+  assert.match(await get("cpu-file-error").textContent(),/بیش از/);
+  assert.equal(await editor.inputValue(),replacement);
+  assert.equal(await get("cpu-stop").textContent(),"توقف HLT");
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});
