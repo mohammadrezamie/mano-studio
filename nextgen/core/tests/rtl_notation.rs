@@ -24,7 +24,7 @@ fn no_unsafe_normalization(){
 fn diagnostics_point_to_actual_problem(){
  for (s,code,line) in [
   ("D2T4: DR ← M[AR]\nD2T5: AC ← AC + DR, E ← Cout, SC ← 0","RTL_DECODER_MISMATCH",1),
-  ("D2T4: DR ← M[AR]\nT5: AC ← DR, SC ← 0","RTL_CONTROL_MIXED",1),
+  ("D2T4: DR ← M[AR]\nT5: AC ← DR, SC ← 0","RTL_CONTROL_MIXED",2),
   ("D2T4: DR ← M[AR]\nD2T6: AC ← DR, SC ← 0","RTL_STEP_TIMING",2),
   ("D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR, SC ← 0","RTL_MISSING_CARRY",2),
   ("DR ← M[AR]\nAC ← AC + DR","RTL_MISSING_CARRY",2),
