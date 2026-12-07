@@ -11,5 +11,7 @@ The independent RTL/ASM route uses the bounded native shorthand and timed APIs t
 The installed WebView smoke also converts a decoder-qualified sequence with
 Persian and Arabic-Indic bit indices, then rejects a localized strict constant
 and selects its exact character without leaving partial output or export
-enabled. This is an installed conversion check, not a new disk-save,
+enabled. It also checks precise selection and repair of a malformed timing or
+instruction-bit prefix following a valid microstep on the same line. This is an
+installed conversion check, not a new disk-save,
 clean-machine upgrade, or publisher-authenticity check.

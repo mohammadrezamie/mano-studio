@@ -210,6 +210,26 @@ async function ready(){
    document.querySelector('[data-testid="rtl-error"]').click();
    await wait(()=>document.activeElement===input&&input.value.slice(input.selectionStart,input.selectionEnd)==="۱"&&input.value.slice(0,input.selectionStart).split("\n").length===4);
    // END localized selector installed check
+   // BEGIN precise prefix installed check
+   // Start with valid work, select the exact bad character, and repair only that selection.
+   for(const [malformed, marker, replacement, code, expected] of [
+    ["D۲T۴   Ｘ: DR ← M[AR]; D۲T۵: AC ← DR, SC ← 0","Ｘ","","RTL_TIMING","CLE\nLDA X"],
+    ["D۷I′T₃rB ۱؟: AC ← 0, SC ← 0","؟","۱","RTL_CONTROL","CLE\nCLA"],
+   ]){
+    const source="# Classroom trace\nT₃: E ← 0, SC ← 0; "+malformed;
+    setSource(source);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.split(/\W+/u).includes(code));
+    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Malformed prefix left partial output or export available");
+    document.querySelector('[data-testid="rtl-error"]').click();
+    const offset=source.indexOf(marker);
+    await wait(()=>document.activeElement===input&&input.selectionStart===offset&&input.selectionEnd===offset+marker.length);
+    setSource(input.value.slice(0,input.selectionStart)+replacement+input.value.slice(input.selectionEnd));
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===expected&&!document.querySelector('[data-testid="rtl-export"]')?.disabled);
+   }
+   setSource(localizedTrace+"\n"+invalidLine);
+   // END precise prefix installed check
    const retainedDraft=input.value;
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="rtl-example-search"]'));
