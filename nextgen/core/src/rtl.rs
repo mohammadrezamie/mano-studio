@@ -252,7 +252,25 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         out.push(tokens[i].clone());i+=1;
     }
-    unwrap_conditions(out)
+    let mut tokens=unwrap_conditions(out);
+    // Equality is symmetric, but only admit literal-first versions of the
+    // existing single-register predicates. The opcode, transfer, clock and
+    // decoder still have to match the complete reference pattern.
+    let mut i=0;
+    while i+5<=tokens.len(){
+        if let [head,literal,comparison,state,then]=&mut tokens[i..i+5]{
+            if head.text=="IF"&&comparison.text=="="&&then.text=="THEN"&&
+                matches!((literal.text.as_str(),state.text.as_str()),
+                    ("0","AC"|"AC(15)"|"E"|"DR")|("1","AC(15)"|"FGI"|"FGO"|"I")){
+                // Keep source-column slots tied to their original offsets.
+                std::mem::swap(&mut literal.text,&mut state.text);
+                i+=5;
+                continue;
+            }
+        }
+        i+=1;
+    }
+    tokens
 }
 
 // Remove one balanced pair per IF condition, without rewriting nested

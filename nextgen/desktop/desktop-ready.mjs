@@ -195,8 +195,8 @@ async function ready(){
    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("An interrupt-cycle qualifier was treated as normal fetch");
    // BEGIN localized selector installed check
    // Keep the new scanner bound to real WebView input and native IPC. A
-   // localized bit number is valid, but a localized strict constant is not.
-   const localizedTrace="D۷ I′ T۳ rB۴: IF AC(۱۵) = 0 THEN PC ← PC + 1, SC ← 0\nD٧ I T۳ pB۱۱: AC[۷:۰] ← INPR, FGI ← 0, SC ← 0\nD۷ I′ T۳ rB۷: AC ← SHR(AC), AC(۱۵) ← E, E ← AC(۰), SC ← 0";
+   // localized bit number is valid, but a localized strict constant is not. The SPA condition deliberately places its literal first.
+   const localizedTrace="D۷ I′ T۳ rB۴: IF 0 = AC(۱۵) THEN PC ← PC + 1, SC ← 0\nD٧ I T۳ pB۱۱: AC[۷:۰] ← INPR, FGI ← 0, SC ← 0\nD۷ I′ T۳ rB۷: AC ← SHR(AC), AC(۱۵) ← E, E ← AC(۰), SC ← 0";
    const localizedExpected="SPA\nINP\nCIR";
    setSource(localizedTrace);
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
