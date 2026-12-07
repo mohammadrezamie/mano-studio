@@ -55,10 +55,13 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
         return Err(diag(line,column,"RTL_TIMING_NUMBER","Keep the digits of a timing-prefix number together"));
     }
     let label_column=raw.chars().take_while(|c|c.is_whitespace()).count()+1;
-    let timing_column=raw.char_indices().filter(|(_,c)|c.eq_ignore_ascii_case(&'T')).last()
-        .map(|(index,_)|raw[..index].chars().count()+1).unwrap_or(label_column);
     let s=normalized_timing_head(raw);
     let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
+    // The normalized label has no whitespace; recover the original scalar
+    // column only on error, so localized digits and spacing do not move it.
+    let column_at=|index|raw.chars().enumerate().filter(|(_,c)|!c.is_whitespace())
+        .nth(index).map_or_else(||raw.chars().count()+1,|(i,_)|i+1);
+    let clock_start=control.chars().count()+1;
     // Explicit textbook instruction-bit selectors must not be discarded.
     // rB is register-reference; pB is I/O. See upstream reference review.
     let (t,selector)=if let Some((clock,bit))=t.split_once("RB"){
@@ -66,11 +69,11 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     }else if let Some((clock,bit))=t.split_once("PB"){
         (clock,Some(("PB",bit)))
     }else{(t,None)};
-    if t.is_empty()||!t.bytes().all(|c|c.is_ascii_digit()){
-        return Err(diag(line,timing_column+1,"RTL_TIMING","Invalid sequence-counter label"));
+    if let Some(index)=t.chars().position(|c|!c.is_ascii_digit()).or(t.is_empty().then_some(0)){
+        return Err(diag(line,column_at(clock_start+index),"RTL_TIMING","Invalid sequence-counter label"));
     }
     let time=t.parse::<u8>().ok().filter(|n|*n<=15)
-        .ok_or_else(||diag(line,timing_column,"RTL_TIMING","Sequence counter must be T0 through T15"))?;
+        .ok_or_else(||diag(line,column_at(clock_start-1),"RTL_TIMING","Sequence counter must be T0 through T15"))?;
     let control=match control{
         ""=>Control::Bare,"R'" if time<=2=>Control::NormalFetch,
         "R"=>return Err(diag(line,label_column,"RTL_INTERRUPT_CYCLE","An interrupt cycle is not an Assembly instruction")),
@@ -82,12 +85,21 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
         _=>return Err(diag(line,label_column,"RTL_CONTROL","Unsupported or ambiguous decoder qualifier")),
     };
     let control=if let Some((kind,raw_bit))=selector{
-        let bit=raw_bit.parse::<u8>().ok().filter(|b|raw_bit.bytes().all(|c|c.is_ascii_digit())&&*b<=11)
-            .ok_or_else(||diag(line,label_column,"RTL_CONTROL","Invalid instruction-bit selector; use B0 through B11"))?;
+        let selector_start=clock_start+t.len();
+        let bit_start=selector_start+kind.len();
+        const BIT_ERROR:&str="Invalid instruction-bit selector; use B0 through B11";
+        if raw_bit.is_empty(){
+            return Err(diag(line,column_at(bit_start-1),"RTL_CONTROL",BIT_ERROR));
+        }
+        if let Some(index)=raw_bit.chars().position(|c|!c.is_ascii_digit()){
+            return Err(diag(line,column_at(bit_start+index),"RTL_CONTROL",BIT_ERROR));
+        }
+        let bit=raw_bit.parse::<u8>().ok().filter(|b|*b<=11)
+            .ok_or_else(||diag(line,column_at(bit_start),"RTL_CONTROL",BIT_ERROR))?;
         match (control,kind){
             (Control::Register,"RB")=>Control::RegisterBit(bit),
             (Control::Io,"PB") if bit>=6=>Control::IoBit(bit),
-            _=>return Err(diag(line,label_column,"RTL_CONTROL","Instruction-bit selector contradicts the decoder group")),
+            _=>return Err(diag(line,column_at(selector_start),"RTL_CONTROL","Instruction-bit selector contradicts the decoder group")),
         }
     }else{control};
     Ok((control,time))
