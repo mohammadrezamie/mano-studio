@@ -124,7 +124,7 @@ fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Di
             if group.is_empty(){return Err(diag(line,token.column,"RTL_SYNTAX","Empty transfer"));}
             validate_delimiters(&group,line)?;
             let transfers=std::mem::take(&mut group).into_iter().map(|token|token.text).collect();
-            groups.push(normalize_condition(transfers));
+            groups.push(normalize_transfer(transfers));
         }else{group.push(token.clone());}
     }
     if group.is_empty(){
@@ -134,12 +134,12 @@ fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Di
         return Err(diag(line,column,"RTL_SYNTAX","Missing transfer after timing label or comma"));
     }
     validate_delimiters(&group,line)?;
-    groups.push(normalize_condition(group.into_iter().map(|token|token.text).collect()));
+    groups.push(normalize_transfer(group.into_iter().map(|token|token.text).collect()));
     // Keep an ordered multiset: duplicate microtransfers remain visible.
     groups.sort_unstable();
     Ok(groups)
 }
-fn normalize_condition(mut t:Vec<String>)->Vec<String>{
+fn normalize_transfer(mut t:Vec<String>)->Vec<String>{
     // Only unwrap IF (condition) THEN, not nested expressions or register slices.
     if t.first().is_some_and(|s|s=="IF")&&t.get(1).is_some_and(|s|s=="("){
         if let Some(i)=t.iter().position(|s|s=="THEN"){
@@ -170,6 +170,14 @@ fn normalize_condition(mut t:Vec<String>)->Vec<String>{
         }
     }else if let Some(i)=t.iter().position(|s|s=="THEN"){
         if t.get(i+2).is_some_and(|s|s=="="){t[i+2]="←".into();}
+    }
+    // The documented SHR(AC)/SHL(AC) spelling is the same transfer as
+    // SHR AC/SHL AC. The rotate template still requires both E transfers
+    // in the same step, and unsupported operands or grouping stay intact.
+    if t.len()==6&&t[0]=="AC"&&t[1]=="←"&&matches!(t[2].as_str(),"SHR"|"SHL")
+        &&t[3]=="("&&t[4]=="AC"&&t[5]==")"{
+        t.pop();
+        t.remove(3);
     }
     // Normalize only the exact commutative AC/DR operation, preserving
     // the destination, other transfers, carry, and timing requirements.
