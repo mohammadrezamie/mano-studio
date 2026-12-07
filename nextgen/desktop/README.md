@@ -7,3 +7,9 @@ Windows x64 NSIS current-user install embeds the offline WebView2 installer. No 
 ## Native RTL UI candidate
 
 The independent RTL/ASM route uses the bounded native shorthand and timed APIs through typed IPC, with explicit modes, UTF-8 local file import, examples, no stale/partial output, actionable diagnostics and export only on success. Browser preview disables conversion; no fake engine. Installed smoke must exercise real React controls and successful shorthand/timed output plus invalid-input recovery. Initial textarea editor is intentionally dependency-free; Monaco, mixed/multistep untimed parsing, exact Python parity and export/native acceptance remain separate gates.
+
+The installed WebView smoke also converts a decoder-qualified sequence with
+Persian and Arabic-Indic bit indices, then rejects a localized strict constant
+and selects its exact character without leaving partial output or export
+enabled. This is an installed conversion check, not a new disk-save,
+clean-machine upgrade, or publisher-authenticity check.

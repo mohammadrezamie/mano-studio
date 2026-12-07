@@ -182,6 +182,23 @@ async function ready(){
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INTERRUPT_CYCLE"));
    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("An interrupt-cycle qualifier was treated as normal fetch");
+   // BEGIN localized selector installed check
+   // Keep the new scanner bound to real WebView input and native IPC. A
+   // localized bit number is valid, but a localized strict constant is not.
+   const localizedTrace="D۷ I′ T۳ rB۴: IF AC(۱۵) = 0 THEN PC ← PC + 1, SC ← 0\nD٧ I T۳ pB۱۱: AC[۷:۰] ← INPR, FGI ← 0, SC ← 0\nD۷ I′ T۳ rB۷: AC ← SHR(AC), AC(۱۵) ← E, E ← AC(۰), SC ← 0";
+   const localizedExpected="SPA\nINP\nCIR";
+   setSource(localizedTrace);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===localizedExpected);
+   await wait(()=>!document.querySelector('[data-testid="rtl-export"]')?.disabled);
+   const invalidLine="T۳: IF AC(۱۵) = 0 THEN PC ← PC + ۱, SC ← 0";
+   setSource(localizedTrace+"\n"+invalidLine);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_SYNTAX"));
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Invalid localized constant left partial output");
+   document.querySelector('[data-testid="rtl-error"]').click();
+   await wait(()=>document.activeElement===input&&input.value.slice(input.selectionStart,input.selectionEnd)==="۱"&&input.value.slice(0,input.selectionStart).split("\n").length===4);
+   // END localized selector installed check
    const retainedDraft=input.value;
    document.querySelector('[data-testid="rtl-library-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-testid="rtl-example-search"]'));
