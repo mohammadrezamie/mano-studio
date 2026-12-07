@@ -10,6 +10,9 @@ function searchKey(value:string){
   })
   .replace(/[₀-₉]/g,digit=>String(digit.charCodeAt(0)-0x2080))
   .replace(/…/g,"...").replace(/\bd0\s*[,،]\s*\.\.\.\s*[,،]\s*d7\b/g,"d0...d7")
+  // Search aliases only; the engine independently verifies whole RTL traces.
+  .replace(/\bd0\s*[-−–]\s*d7\b/g,"d0...d7")
+  .replace(/\bd0\s*[,،]\s*d1\s*[,،]\s*d2\s*[,،]\s*d3\s*[,،]\s*d4\s*[,،]\s*d5\s*[,،]\s*d6\s*[,،]\s*d7\b/g,"d0...d7")
   .replace(/\s*\.\.\.\s*/g,"...")
   .replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\u200c/g," ")
   .replace(/<-|<=|:=|⟵|⇐|⟸|≔/g,"←").replace(/['’′]/g,"′")

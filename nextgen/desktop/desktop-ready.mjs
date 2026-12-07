@@ -178,6 +178,17 @@ async function ready(){
    setSource(normalFetch.replaceAll("\n","; "));
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
+   // BEGIN complete decoder-vector installed check
+   const completeVector="D۰، d١, D₂, d3، D۴, D٥، D₆, D۷";
+   const expandedFetch=normalFetch.replace("D₀, …, D₇",completeVector);
+   setSource(expandedFetch);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
+   setSource(expandedFetch.replace("D۴, D٥","D٥, D۴"));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>!!document.querySelector('[data-testid="rtl-error"]'));
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Reordered decoder vector left output or export available");
+   // END complete decoder-vector installed check
    setSource(normalFetch.replace("R′T₀","RT0"));
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INTERRUPT_CYCLE"));
@@ -207,7 +218,7 @@ async function ready(){
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(search,value);
     search.dispatchEvent(new Event("input",{bubbles:true}));
    };
-   setExampleSearch("D0...D7");
+   setExampleSearch(completeVector);
    await wait(()=>!!document.querySelector('[data-preview-example="normal-fetch"]'));
    document.querySelector('[data-testid="rtl-library-load"]').click();
    await wait(()=>!!document.querySelector('[data-testid="rtl-example-cancel"]'));
