@@ -2,6 +2,7 @@ import {useRef,useState} from "react";
 import {Activity,Play,Plus,Trash2,RotateCcw} from "lucide-react";
 import {native,problem} from "./model";
 import {RegisterLab} from "./RegisterLab";
+import {LabExamplePrompt,sameSampleRows} from "./LabExamplePrompt";
 import {readFlipDraft,useRememberSequentialDraft,type FlipKind as Kind,type FlipSample as Sample} from "./sequentialSessionDraft";
 type Frame=Sample&{q:boolean|null;rising:boolean;forbidden:boolean};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
@@ -32,12 +33,19 @@ export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const [kind,setKind]=useState<Kind>(stored?.kind??"D"),[initial,setInitial]=useState(stored?.initial??false),[samples,setSamples]=useState<Sample[]>(()=>stored?.samples??sample()),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  useRememberSequentialDraft("flip",{kind,initial,samples});
  const revision=useRef(0);
+ const [pendingExample,setPendingExample]=useState(false);
+ const exampleButton=useRef<HTMLButtonElement>(null);
  const a=kind==="JK"?"J":kind==="SR"?"S":kind,b=kind==="JK"?"K":"R",two=kind==="JK"||kind==="SR";
- function invalidate(){revision.current++;setFrames(null);setBusy(false);setError("");}
+ function invalidate(){revision.current++;setFrames(null);setBusy(false);setError("");setPendingExample(false);}
  function update(next:Sample[]){invalidate();setSamples(next);}
+ function askExample(){if(!sameSampleRows(samples,sample()))setPendingExample(true);}
+ function resolveExample(replace:boolean){
+  if(replace)update(sample());else setPendingExample(false);
+  exampleButton.current?.focus();
+ }
  function toggle(i:number,k:keyof Sample){update(samples.map((s,j)=>i===j?{...s,[k]:!s[k]}:s));}
  async function run(){
- if(!native||busy||!tauri?.core?.invoke||!samples.length)return;
+ if(!native||busy||pendingExample||!tauri?.core?.invoke||!samples.length)return;
  const id=++revision.current;setBusy(true);setError("");setFrames(null);
  try{const result=await tauri.core.invoke<Frame[]>("trace_flip_flop",{kind,initial,samples});if(id===revision.current)setFrames(result);}
  catch(e){if(id===revision.current)setError(problem(e));}
@@ -49,7 +57,8 @@ export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  {!native&&<p className="hint">{fa?"برای محاسبه واقعی از نسخه دسکتاپ استفاده کنید. در مرورگر فقط ورودی را ویرایش کنید.":"Use the desktop application for actual evaluation. The browser allows input editing only."}</p>}
  <div className="seqDeviceTabs"><button aria-pressed={device==="flip"} onClick={()=>setDevice("flip")}>{fa?"فلیپ‌فلاپ":"Flip-flops"}</button><button data-testid="seq-register-tab" aria-pressed={device==="register"} onClick={()=>setDevice("register")}>{fa?"ثبات و شمارنده":"Registers and counters"}</button></div>
  <div hidden={device!=="flip"} className="seqFlipContent">
- <div className="seqControls"><label>{fa?"نوع فلیپ‌فلاپ":"Flip-flop"}<select data-testid="seq-kind" value={kind} onChange={e=>{invalidate();setKind(e.target.value as Kind);}}>{["D","T","JK","SR"].map(k=><option key={k}>{k}</option>)}</select></label><button data-testid="seq-initial" aria-pressed={initial} onClick={()=>{invalidate();setInitial(v=>!v);}}>Q₀ = {bit(initial)}</button><button data-testid="seq-example" onClick={()=>update(sample())}><RotateCcw size={16}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="seq-run" disabled={!native||busy||!samples.length} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال محاسبه…":"Evaluating…"):(fa?"محاسبه رد زمانی":"Generate timing trace")}</button></div>
+ <div className="seqControls"><label>{fa?"نوع فلیپ‌فلاپ":"Flip-flop"}<select data-testid="seq-kind" value={kind} onChange={e=>{invalidate();setKind(e.target.value as Kind);}}>{["D","T","JK","SR"].map(k=><option key={k}>{k}</option>)}</select></label><button data-testid="seq-initial" aria-pressed={initial} onClick={()=>{invalidate();setInitial(v=>!v);}}>Q₀ = {bit(initial)}</button><button ref={exampleButton} data-testid="seq-example" onClick={askExample}><RotateCcw size={16}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="seq-run" disabled={!native||busy||pendingExample||!samples.length} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال محاسبه…":"Evaluating…"):(fa?"محاسبه رد زمانی":"Generate timing trace")}</button></div>
+ {pendingExample&&<LabExamplePrompt lang={lang} active={active&&device==="flip"} onResolve={resolveExample}/>}
  <p className="hint">{descriptions[kind][fa?1:0]}</p>
  <div className="seqTableScroll"><table className="seqTable" data-testid="seq-samples" dir="ltr"><thead><tr>{["#", "CLK",a,...(two?[b]:[]),"Q",fa?"لبه":"Edge",fa?"حذف":"Remove"].map((x,i)=><th key={i} scope="col">{x}</th>)}</tr></thead><tbody>
  {samples.map((s,i)=><tr key={i} data-seq-row={i}><th scope="row">{i+1}</th>{(["clock","a",...(two?["b"]:[])] as (keyof Sample)[]).map(k=><td key={k}><button data-testid={"seq-"+k+"-"+i} aria-label={(k==="clock"?"CLK":k==="a"?a:b)+" "+(i+1)} aria-pressed={s[k]} onClick={()=>toggle(i,k)}>{bit(s[k])}</button></td>)}<td data-seq-q={i}>{frames?bit(frames[i].q):"—"}</td><td>{frames?.[i].forbidden?(fa?"ممنوع":"Forbidden"):frames?.[i].rising?"↑":"—"}</td><td><button aria-label={(fa?"حذف نمونه ":"Remove sample ")+(i+1)} onClick={()=>update(samples.filter((_,j)=>i!==j))}><Trash2 size={14}/></button></td></tr>)}
@@ -58,6 +67,6 @@ export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  {error&&<p role="alert" className="rtlError">{error}</p>}
  {frames&&<div className="seqResult"><h2>{fa?"نمودار زمانی محاسبه‌شده":"Calculated timing waveform"}</h2><Waveform frames={frames} initial={initial} kind={kind} fa={fa}/>{frames.some(f=>f.forbidden)&&<p role="status">{fa?"حالت ممنوع SR: خروجی نامشخص است.":"Forbidden SR input: Q is unknown."}</p>}</div>}
  <p className="hint">{fa?"مدل منطقی ایده‌آل و نمونه‌برداری گسسته؛ ساعت اولیه صفر است. تغییر ورودی در سطح ثابت یا لبه پایین‌رونده Q را تغییر نمی‌دهد. این آزمایش فعلاً قطعه قابل سیم‌کشی نیست و تأخیر فیزیکی را مدل نمی‌کند.":"Ideal discrete-sample logic, initial clock low. Steady levels and falling edges do not update Q. This experiment is not yet a wireable component or physical-delay model."}</p>
- </div><div hidden={device!=="register"}><RegisterLab lang={lang}/></div>
+ </div><div hidden={device!=="register"}><RegisterLab lang={lang} active={active&&device==="register"}/></div>
  </section>;
 }
