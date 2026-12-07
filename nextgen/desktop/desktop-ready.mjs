@@ -150,6 +150,26 @@ async function ready(){
    // Exercise the new notation and structured errors through actual native IPC.
    const notation=await invoke("translate_rtl",{source:"ac ⟵ m(0xAC)\nAC ← M(M(0x123))",mode:"auto"});
    if(notation.assembly!=="LDA 0AC\nLDA I 123")throw Error("Native notation normalization failed");
+   // Exercise equivalent textbook control terms in the actual workbench, not
+   // just at the parser boundary. A contradictory bit must never leave output.
+   const decoderTrace="# Decoder-qualified classroom trace\nI′ D₇ T₃ rB₁₁: AC ← 0, SC ← 0\nI D7′ T3: AR ← M[AR]\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0\nI D7 T3 pB11: AC(0-7) ← INPR, FGI ← 0, SC ← 0";
+   const expectedDecoderOutput="CLA\nLDA I X\nINP";
+   mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   setSource(decoderTrace);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===expectedDecoderOutput);
+   setSource(decoderTrace.replace("rB₁₁","rB₁₀"));
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_DECODER_MISMATCH"));
+   const decoderError=document.querySelector('[data-testid="rtl-error"]')?.textContent??"";
+   if(!/^(?:Line|خط)\s+2[,،]/u.test(decoderError.trim()))throw Error("Native decoder error points to the wrong physical line");
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Invalid native decoder selector left output or export available");
+   mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   setSource(decoderTrace);
+   await wait(()=>!document.querySelector('[data-testid="rtl-error"]'));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===expectedDecoderOutput);
    setSource("D1T4: DR ← M(AR)\nD1T5: AC ← AC + DR, SC ← 0");
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();
