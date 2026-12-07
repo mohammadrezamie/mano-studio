@@ -252,7 +252,7 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         out.push(tokens[i].clone());i+=1;
     }
-    let mut tokens=unwrap_conditions(out);
+    let mut tokens=unwrap_skip_actions(unwrap_conditions(out));
     // Equality is symmetric, but only admit literal-first versions of the
     // existing single-register predicates. The opcode, transfer, clock and
     // decoder still have to match the complete reference pattern.
@@ -270,6 +270,28 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         i+=1;
     }
+    tokens
+}
+
+// Normalize exactly one pair around the complete PC increment action.
+// Apply to every dialect, retaining original columns for surviving tokens.
+fn unwrap_skip_actions(mut tokens:Vec<Token>)->Vec<Token>{
+    let mut remove=vec![false;tokens.len()];
+    let mut start=0;
+    for (i,t) in tokens.iter().enumerate(){
+        if t.text==","{start=i+1;continue;}
+        if t.text!="THEN"||tokens[start].text!="IF"{continue;}
+        if let [open,pc,arrow,source,plus,one,close,..]=&tokens[i+1..]{
+            if open.text=="("&&pc.text=="PC"&&matches!(arrow.text.as_str(),"←"|"=")
+                &&source.text=="PC"&&plus.text=="+"&&one.text=="1"&&close.text==")"
+                &&tokens.get(i+8).map_or(true,|next|next.text==","){
+                remove[i+1]=true;
+                remove[i+7]=true;
+            }
+        }
+    }
+    let mut at=0;
+    tokens.retain(|_|{let keep=!remove[at];at+=1;keep});
     tokens
 }
 
