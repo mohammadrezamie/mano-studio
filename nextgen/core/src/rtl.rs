@@ -28,7 +28,7 @@ fn diag(line:usize,column:usize,code:&'static str,message:&'static str)->Diagnos
 #[derive(Clone,Debug)]
 struct Token { text:String, column:usize }
 
-// Used explicitly by timing labels and guided integer expressions, not by the strict RTL body lexer.
+// Normalize decimal characters only in explicitly scoped syntax.
 fn localized_decimal_digit(c:char)->char{
  match c{
   '\u{0660}'..='\u{0669}'=>(b'0'+(c as u32-0x0660) as u8) as char,
@@ -83,6 +83,55 @@ fn decoder_vector(chars:&[char])->Option<(usize,usize,usize)>{
     Some((separator,at,end))
 }
 
+fn supported_bit_index(register:&str,index:&str)->bool{
+    matches!((register,index),("AC","0"|"15")|("IR","15"))
+}
+
+fn ordered_bit_range<'a>(register:&str,first:&'a str,last:&'a str)->Option<(&'a str,&'a str)>{
+    let allowed=|lo:&str,hi:&str|matches!((register,lo,hi),
+        ("AC","0","7"|"14")|("AC","1","15")|("IR","0","11")|("IR","12","14"));
+    if allowed(first,last){Some((first,last))}
+    else if allowed(last,first){Some((last,first))}
+    else{None}
+}
+
+// Normalize a complete, supported AC/IR selector only. Never change a
+// surrounding numeral, address, identifier, or the physical source column.
+fn localized_register_selector(register:&str,chars:&[char])->Option<(String,usize)>{
+    if !matches!(register,"AC"|"IR"){return None;}
+    let close=match chars.first()?{'('=>')','['=>']',_=>return None};
+    let skip_space=|at:&mut usize|{
+        while chars.get(*at).is_some_and(|c|c.is_whitespace()){*at+=1;}
+    };
+    let number=|at:&mut usize,localized:&mut bool|->Option<String>{
+        skip_space(at);
+        let mut value=String::new();
+        while let Some(&c)=chars.get(*at){
+            let digit=localized_decimal_digit(c);
+            if !digit.is_ascii_digit(){break;}
+            if value.len()==2{return None;}
+            *localized|=c!=digit;
+            value.push(digit);
+            *at+=1;
+        }
+        (!value.is_empty()).then_some(value)
+    };
+    let mut at=1;
+    let mut localized=false;
+    let first=number(&mut at,&mut localized)?;
+    skip_space(&mut at);
+    let canonical=if matches!(chars.get(at),Some('-'|'−'|'–'|':')){
+        at+=1;
+        let last=number(&mut at,&mut localized)?;
+        skip_space(&mut at);
+        let (lo,hi)=ordered_bit_range(register,&first,&last)?;
+        format!("{register}({lo}-{hi})")
+    }else if supported_bit_index(register,&first){
+        format!("{register}({first})")
+    }else{return None;};
+    (localized&&chars.get(at)==Some(&close)).then_some((canonical,at+1))
+}
+
 // Preserve token boundaries: "A C" is not "AC". Columns count Unicode scalar values.
 fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
     let chars:Vec<char>=line.chars().collect();
@@ -91,6 +140,15 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
         let c=chars[i];let col=i+1;
         if c.is_whitespace(){i+=1;continue;}
         if c=='#'||(c=='/'&&chars.get(i+1)==Some(&'/')){break;}
+        if matches!(c,'('|'['){
+            if let Some(register)=result.last_mut(){
+                if let Some((selector,length))=localized_register_selector(&register.text,&chars[i..]){
+                    register.text=selector;
+                    i+=length;
+                    continue;
+                }
+            }
+        }
         if matches!(c,'D'|'d')&&result.last().map_or(true,|t|t.text==","){
             if let Some((separator,right,end))=decoder_vector(&chars[i..]){
                 result.extend([("D0",col),("-",col+separator),("D7",col+right)]
@@ -162,19 +220,14 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         if matches!(tokens[i].text.as_str(),"AC"|"IR"){
             let register=tokens[i].text.as_str();
             let tail=&tokens[i+1..];
-            let allowed=|a:&str,b:&str|match register{
-                "AC"=>matches!((a,b),("0","7")|("0","14")|("1","15")),
-                "IR"=>matches!((a,b),("0","11")|("12","14")),
-                _=>false,
-            };
             let pair=|open:&str,close:&str|matches!((open,close),("(",")")|("[","]"));
             if tail.len()>=3&&pair(&tail[0].text,&tail[2].text)&&
-                (register=="AC"&&matches!(tail[1].text.as_str(),"0"|"15")||register=="IR"&&tail[1].text=="15"){
+                supported_bit_index(register,&tail[1].text){
                 out.push(Token{text:format!("{}({})",register,tail[1].text),column:tokens[i].column});i+=4;continue;
             }
             if tail.len()>=5&&pair(&tail[0].text,&tail[4].text)&&matches!(tail[2].text.as_str(),"-"|":"){
                 let (a,b)=(&tail[1].text,&tail[3].text);
-                let bounds=if allowed(a,b){Some((a,b))}else if allowed(b,a){Some((b,a))}else{None};
+                let bounds=ordered_bit_range(register,a,b);
                 if let Some((lo,hi))=bounds{
                     out.push(Token{text:format!("{register}({lo}-{hi})"),column:tokens[i].column});i+=6;continue;
                 }

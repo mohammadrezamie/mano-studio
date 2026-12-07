@@ -33,7 +33,7 @@ fn spaces_between_prefix_terms_and_contiguous_subscript_digits_are_valid() {
 }
 
 #[test]
-fn persian_and_arabic_indic_digits_are_decoded_only_in_timing_labels() {
+fn localized_timing_prefixes_preserve_numeric_boundaries() {
     let source=concat!(
         "# mixed-script classroom trace\r\n",
         "R′T۰: AR ← PC; R′T١: IR ← M[AR], PC ← PC + 1; ",
