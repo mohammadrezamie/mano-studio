@@ -243,3 +243,37 @@ fn addressed_rtl_does_not_treat_each_instruction_as_a_new_file() {
   assert_eq!(translate_auto(&comment).unwrap().len(), 2);
  }
 }
+
+#[test]
+fn addressed_word_diagnostics_point_to_the_original_declaration() {
+    use mano_core::rtl::{translate_guided, translate_timed};
+    let cases = [
+        ("#@mano-word\u{2003}78Ｆ0", "Ｆ", "RTL_WORD_METADATA"),
+        ("#@mano-word 7800F", "F", "RTL_WORD_METADATA"),
+        ("#@mano-word 7800\t trailing", "trailing", "RTL_WORD_METADATA"),
+        ("#@mano-word 78", "78", "RTL_WORD_METADATA"),
+        ("#@mano-word", "d", "RTL_WORD_METADATA"),
+        ("#@mano-wordish 7800", "ish", "RTL_WORD_METADATA"),
+        ("#@mano-word 7001", "7001", "RTL_WORD_MISMATCH"),
+    ];
+    for newline in ["\n", "\r\n", "\r"] {
+        for (declaration, marker, code) in cases {
+            let prefix = format!("\u{feff}# valid first{newline}#@mano-word 7400{newline}T3: E ← 0, SC ← 0{newline}");
+            let row = format!("\t \u{2003}{declaration}");
+            let start = if marker == "d" { row.rfind(marker) } else { row.find(marker) }.unwrap();
+            let column = row[..start].chars().count() + 1;
+            let source = format!("{prefix}{row}{newline}T3: AC ← 0, SC ← 0");
+            for error in [
+                translate_auto(&source).unwrap_err(),
+                translate_timed(&source).unwrap_err(),
+                translate_guided(&source).unwrap_err(),
+            ] {
+                assert_eq!((error.code, error.line, error.column), (code, 4, column), "{source:?}");
+            }
+        }
+        let source = format!("#@mano-word \u{2003}780a{newline}T3: AC ← 0, SC ← 0");
+        assert_eq!(translate_timed(&source).unwrap_err().code, "RTL_WORD_MISMATCH");
+        let source = format!("\t#@mano-word \u{2003}200a{newline}D2T4: DR ← M[AR]{newline}D2T5: AC ← DR, SC ← 0");
+        assert_eq!(translate_auto(&source).unwrap()[0].assembly, "LDA 00A");
+    }
+}

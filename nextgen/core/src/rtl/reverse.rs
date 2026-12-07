@@ -106,35 +106,58 @@ pub(super) fn reject_address_metadata(source:&str)->Result<(),Diagnostic>{
  }
  Ok(())
 }
+// Keep ASCII-word validation separate from the physical Unicode columns used
+// by the editor. Stop at the first bad character or unexpected extra token.
+fn parse_address_header(raw:&str,line:usize)->Result<(u16,usize),Diagnostic>{
+ const KEY:&str="#@mano-word";
+ const MESSAGE:&str="Expected #@mano-word followed by exactly four hexadecimal digits";
+ let visible=raw.trim_start();
+ let keyword_end=raw.len()-visible.len()+KEY.len();
+ let rest=&raw[keyword_end..];
+ let column=|byte|raw[..byte].chars().count()+1;
+ let invalid=|byte|diag(line,column(byte),"RTL_WORD_METADATA",MESSAGE);
+ if rest.starts_with(|c:char|!c.is_whitespace()){return Err(invalid(keyword_end));}
+ let value=rest.trim_start();
+ let start=raw.len()-value.len();
+ if value.is_empty(){return Err(invalid(keyword_end-1));}
+ let word_end=value.find(char::is_whitespace).unwrap_or(value.len());
+ let word=&value[..word_end];
+ for (offset,digit) in word.char_indices(){
+  if offset>=4||!digit.is_ascii_hexdigit(){return Err(invalid(start+offset));}
+ }
+ if word.len()!=4{return Err(invalid(start));}
+ let extra=value[word_end..].trim_start();
+ if !extra.is_empty(){return Err(invalid(raw.len()-extra.len()));}
+ let word=u16::from_str_radix(word,16).map_err(|_|invalid(start))?;
+ Ok((word,column(start)))
+}
 pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedInstruction>,Diagnostic>{
  if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
  use super::timed::{translate_timed_body,TimedInstruction};
- fn finish(header:usize,word:u16,body:&str)->Result<TimedInstruction,Diagnostic>{
+ fn finish(header:usize,word:u16,word_column:usize,body:&str)->Result<TimedInstruction,Diagnostic>{
   let mut items=translate_timed_body(body).map_err(|mut d|{d.line+=header;d})?;
   if items.len()!=1{return Err(diag(header,1,"RTL_WORD_METADATA","Each word declaration must describe exactly one complete instruction"));}
   let mut item=items.remove(0);
   item.line+=header;
   // Only accept the address after the real opcode and indirect mode match.
   if item.memory{item.operand=Some(word&0xfff);}
-  let encoded=encode_listing(&item.assembly()).map_err(|_|diag(header,1,"RTL_WORD_METADATA","Cannot encode declared instruction"))?;
-  if encoded[0].word!=word{return Err(diag(header,1,"RTL_WORD_MISMATCH","Declared instruction word contradicts RTL opcode or indirect mode"));}
+  let encoded=encode_listing(&item.assembly()).map_err(|_|diag(header,word_column,"RTL_WORD_METADATA","Cannot encode declared instruction"))?;
+  if encoded[0].word!=word{return Err(diag(header,word_column,"RTL_WORD_MISMATCH","Declared instruction word contradicts RTL opcode or indirect mode"));}
   Ok(item)
  }
- let mut output=Vec::new();let mut header:Option<(usize,u16)>=None;let mut body=String::new();
+ let mut output=Vec::new();let mut header:Option<(usize,u16,usize)>=None;let mut body=String::new();
  for (i,raw) in super::source_lines(source).enumerate(){
   let line=i+1;let clean=raw.trim();
   if clean.starts_with("#@mano-word"){
-   let parts=clean.split_whitespace().collect::<Vec<_>>();
-   let word=match parts.as_slice(){["#@mano-word",hex] if hex.len()==4&&hex.bytes().all(|b|b.is_ascii_hexdigit())=>u16::from_str_radix(hex,16).ok(),_=>None}
-    .ok_or_else(||diag(line,1,"RTL_WORD_METADATA","Expected #@mano-word followed by exactly four hexadecimal digits"))?;
-   if let Some((start,previous))=header{output.push(finish(start,previous,&body)?);}
-   header=Some((line,word));body.clear();
+   let (word,word_column)=parse_address_header(raw,line)?;
+   if let Some((start,previous,column))=header{output.push(finish(start,previous,column,&body)?);}
+   header=Some((line,word,word_column));body.clear();
   }else if header.is_some(){body.push_str(raw);body.push('\n');}
   else if !clean.is_empty()&&!clean.starts_with('#')&&!clean.starts_with("//"){
    return Err(diag(line,1,"RTL_WORD_METADATA","Every addressed instruction requires its own preceding word declaration"));
   }
  }
- if let Some((line,word))=header{output.push(finish(line,word,&body)?);}
+ if let Some((line,word,column))=header{output.push(finish(line,word,column,&body)?);}
  if output.is_empty(){return Err(diag(1,1,"RTL_WORD_METADATA","No addressed instruction declared"));}
  Ok(output)
 }
