@@ -271,6 +271,35 @@ async function ready(){
    if(!document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("2 / 21"))throw Error("Source jump altered the selected CPU clock");
    const originalCpuSource=cpuSource.value;
    const setCpuSource=value=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(cpuSource,value);cpuSource.dispatchEvent(new Event("input",{bubbles:true}));};
+   // Use an in-memory File in the installed WebView. This checks the
+   // application's import flow and real Rust trace, not the OS file chooser.
+   const cpuNode=id=>document.querySelector('[data-testid="'+id+'"]');
+   const importCpuFile=(kind,payload)=>{
+    const files=new DataTransfer();
+    const envelope={format:"mano-studio",version:1,kind,payload};
+    files.items.add(new File(["\uFEFF"+JSON.stringify(envelope)],"cpu-classroom.mano",{type:"application/json"}));
+    const input=cpuNode("cpu-file");
+    input.files=files.files;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+   };
+   const importedProgram="ORG 101\nCLA\nINC\nHLT\nEND";
+   importCpuFile("rtl","AC ← 0");
+   await wait(()=>cpuNode("cpu-file-error")?.textContent.includes("SOURCE_PROJECT_FORMAT"));
+   if(cpuSource.value!==originalCpuSource||!cpuNode("cpu-clock")?.textContent.startsWith("2 / 21"))throw Error("Rejected CPU import changed the draft or trace");
+   importCpuFile("asm",importedProgram.replace(/\n/g,"\r\n"));
+   await wait(()=>document.activeElement===cpuNode("cpu-file-cancel"));
+   if(cpuSource.value!==originalCpuSource||!cpuNode("cpu-clock")?.textContent.startsWith("2 / 21")||!cpuNode("cpu-run").disabled)throw Error("Pending CPU import changed the draft or trace");
+   cpuNode("cpu-file-cancel").click();
+   await wait(()=>!cpuNode("cpu-file-confirm")&&!cpuNode("cpu-run").disabled);
+   if(cpuSource.value!==originalCpuSource||!cpuNode("cpu-clock")?.textContent.startsWith("2 / 21"))throw Error("Keeping the CPU draft changed the trace");
+   importCpuFile("asm",importedProgram.replace(/\n/g,"\r\n"));
+   await wait(()=>!!cpuNode("cpu-file-confirm"));
+   cpuNode("cpu-file-confirm").click();
+   await wait(()=>cpuSource.value===importedProgram&&!cpuNode("cpu-clock")&&!cpuNode("cpu-run").disabled);
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 12"));
+   cpuNode("cpu-last").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("12 / 12")&&cpuNode("cpu-stop")?.textContent==="Halted"&&document.querySelector('[data-register="AC"] strong')?.textContent==="0001");
    setCpuSource("ORG 100\n  LDA MISSING\nEND");
    document.querySelector('[data-testid="cpu-run"]').click();
    await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("Line 2 · ASM_UNDEFINED_LABEL"));
