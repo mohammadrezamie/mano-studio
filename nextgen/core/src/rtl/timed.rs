@@ -27,7 +27,7 @@ fn error(line:usize,code:&'static str,message:&'static str)->Diagnostic {diag(li
 fn timing_prefix_symbol(c:char)->char{
     match c {
         '′'|'’'=>'\'', '₀'=>'0','₁'=>'1','₂'=>'2','₃'=>'3','₄'=>'4','₅'=>'5','₆'=>'6','₇'=>'7','₈'=>'8','₉'=>'9',
-        _=>c.to_ascii_uppercase(),
+        _=>super::localized_decimal_digit(c).to_ascii_uppercase(),
     }
 }
 fn normalized_timing_head(raw:&str)->String{

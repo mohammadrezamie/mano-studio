@@ -28,6 +28,15 @@ fn diag(line:usize,column:usize,code:&'static str,message:&'static str)->Diagnos
 #[derive(Clone,Debug)]
 struct Token { text:String, column:usize }
 
+// Used explicitly by timing labels and guided integer expressions, not by the strict RTL body lexer.
+fn localized_decimal_digit(c:char)->char{
+ match c{
+  '\u{0660}'..='\u{0669}'=>(b'0'+(c as u32-0x0660) as u8) as char,
+  '\u{06f0}'..='\u{06f9}'=>(b'0'+(c as u32-0x06f0) as u8) as char,
+  _=>c,
+ }
+}
+
 fn single_assignment_arrow(c:char)->bool{
     matches!(c,'\u{2190}'|'\u{27f5}'|'\u{21d0}'|'\u{27f8}'|'\u{2254}')
 }

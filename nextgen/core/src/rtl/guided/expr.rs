@@ -1,19 +1,11 @@
 //! Bounded integer expression parser, only for the explicitly guided mode.
 //! No host language evaluation; all arithmetic is checked before narrowing.
-use super::super::{diag,Diagnostic};
+use super::super::{diag,localized_decimal_digit as ascii_digit,Diagnostic};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum Kind{Number(i64),Plus,Minus,Mul,Div,Rem,Open,Close,End}
 #[derive(Clone,Copy)]
 struct Lexeme{kind:Kind,column:usize}
 struct Parser{tokens:Vec<Lexeme>,pos:usize,line:usize}
-
-fn ascii_digit(c:char)->char{
- match c{
-  '\u{0660}'..='\u{0669}'=>(b'0'+(c as u32-0x0660) as u8) as char,
-  '\u{06f0}'..='\u{06f9}'=>(b'0'+(c as u32-0x06f0) as u8) as char,
-  _=>c,
- }
-}
 
 pub(super) fn literal_char(c:char)->bool{ascii_digit(c).is_ascii_alphanumeric()}
 

@@ -29,8 +29,8 @@ reported, not guessed.
 | Bit range | AC(0-7), AC[0:7], AC[7:0] | Parentheses and brackets are accepted. |
 | Memory | M[AR], M [ AR ], M[100] | Spaces around brackets are insignificant. |
 | Indirect memory | M[M[100]] | One level of indirection is supported. |
-| Time label | T0:, T 3 :, t3:, T10: | Labels are optional. |
-| Control-time label | R′T₀:, D₁T₄: | Unicode subscript digits and prime marks are normalized. |
+| Time label | T0:, T 3 :, t3:, T10:, T۳: | Labels are optional. Persian and Arabic-Indic decimal digits are supported in labels only. |
+| Control-time label | R′T₀:, D₁T₄:, D۷ I′ T٣ rB۱۰: | Prime marks and ASCII, subscript, Persian and Arabic-Indic label digits are normalized. Number tokens cannot be split by whitespace. |
 | Decoder group | `D0-D7`, `D0...D7`, `D0, ..., D7`, `D₀ … D₇` | All denote the complete Mano decoder destination. Commas around an ellipsis must be paired. |
 | Decoder marker | Decode IR | May be used as a standalone decode marker. |
 
@@ -290,4 +290,4 @@ Successful CLI exports are staged in a temporary file beside the destination, fl
 
 ### Guided numeric expressions in the Gen 2 workbench
 
-The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. Digit normalization is limited to the guided expression tokenizer: it does not change textbook timing labels, register indices, hexadecimal memory addresses, symbol names, or automatic/strict instruction matching. Use the existing ASCII notation in those contexts.
+The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. These two explicit rules do not normalize register indices, addresses, Assembly text, or other strict RTL operands. Use the documented ASCII forms in those contexts.
