@@ -1316,6 +1316,11 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("seq-kind").inputValue(),"JK");
   assert.equal(await page.locator("[data-seq-row]").count(),6);
   await page.getByTestId("seq-example").click();
+  assert.equal(await page.locator("[data-seq-row]").count(),6);
+  const keepPersianDraft=page.getByRole("button",{name:"پیش‌نویس بماند",exact:true});
+  await keepPersianDraft.waitFor();
+  assert.equal(await keepPersianDraft.evaluate(e=>document.activeElement===e),true);
+  await page.getByRole("button",{name:"جایگزینی با مثال",exact:true}).click();
   assert.equal(await page.locator("[data-seq-row]").count(),5);
   await page.setViewportSize({width:720,height:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
@@ -2946,6 +2951,87 @@ test("Sending identical reverse output back preserves the automatic RTL draft an
   assert.equal(await get("rtl-source").inputValue(),"# CLA\nAC ← 0");
   assert.equal(await get("rtl-output").inputValue(),"","confirmed replacement must not leave the old assembly");
   assert.equal(await get("rtl-export").isDisabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Sequential examples replace a draft only after explicit confirmation",async()=>{
+ const url="http://127.0.0.1:4213";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4213","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");
+   localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="trace_flip_flop")return args.samples.map(row=>({...row,q:true,rising:false,forbidden:false}));
+    if(command==="trace_register")return args.samples.map(()=>({value:3,rising:false,shifted_out:null}));
+    return {};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  const kept=page.getByRole("button",{name:"Keep draft",exact:true});
+  const useExample=page.getByRole("button",{name:"Replace with example",exact:true});
+  await page.goto(url);
+  await get("nav-sequential").click();
+  await get("seq-kind").selectOption("JK");
+  await get("seq-initial").click();
+  await get("seq-add").click();
+  await get("seq-run").click();
+  const waveform=page.getByText("Calculated timing waveform",{exact:true});
+  await waveform.waitFor();
+  await get("seq-example").click();
+  assert.equal(await page.locator("[data-seq-row]").count(),6,"asking must not discard a sixth sample");
+  await kept.waitFor();
+  assert.equal(await kept.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await waveform.isVisible(),true);
+  assert.equal(await get("seq-run").isDisabled(),true);
+  await kept.press("Escape");
+  assert.equal(await kept.count(),0);
+  assert.equal(await get("seq-example").evaluate(e=>document.activeElement===e),true);
+  assert.equal(await waveform.isVisible(),true);
+  await get("seq-example").click();
+  await useExample.click();
+  assert.equal(await page.locator("[data-seq-row]").count(),5);
+  assert.equal(await get("seq-kind").inputValue(),"JK");
+  assert.equal(await get("seq-initial").getAttribute("aria-pressed"),"true");
+  assert.equal(await waveform.count(),0);
+  await get("seq-run").click();
+  await waveform.waitFor();
+  await get("seq-example").click();
+  assert.equal(await kept.count(),0,"the same sample rows are a no-op");
+  assert.equal(await waveform.isVisible(),true);
+
+  await get("seq-register-tab").click();
+  await get("reg-kind").selectOption("RIGHT");
+  await get("reg-width").selectOption("3");
+  await get("reg-initial").fill("3");
+  await get("reg-add").click();
+  await get("reg-run").click();
+  const registerWave=page.getByText("Bit timing diagram",{exact:true});
+  await registerWave.waitFor();
+  await get("reg-example").click();
+  assert.equal(await page.locator("[data-reg-row]").count(),7);
+  assert.equal(await get("reg-kind").inputValue(),"RIGHT");
+  await kept.waitFor();
+  assert.equal(await kept.evaluate(e=>document.activeElement===e),true);
+  assert.equal(await registerWave.isVisible(),true);
+  await kept.click();
+  assert.equal(await get("reg-example").evaluate(e=>document.activeElement===e),true);
+  assert.equal(await get("reg-initial").inputValue(),"3");
+  assert.equal(await registerWave.isVisible(),true);
+  await get("reg-example").click();
+  await useExample.click();
+  assert.equal(await get("reg-kind").inputValue(),"COUNTER");
+  assert.equal(await get("reg-width").inputValue(),"4");
+  assert.equal(await get("reg-initial").inputValue(),"14");
+  assert.equal(await page.locator("[data-reg-row]").count(),6);
+  assert.equal(await registerWave.count(),0);
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.kill();}
 });
