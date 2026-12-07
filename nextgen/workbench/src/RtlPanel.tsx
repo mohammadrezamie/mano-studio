@@ -6,7 +6,7 @@ class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {buildGuidedAssembly} from "./guided-export.js";
-import {readSourceFile} from "./project";
+import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
@@ -165,7 +165,8 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
   const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
-  if(f.size>1048576){setError({line:1,column:1,code:"RTL_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
+  const limit=sourceContainerLimitError(f.size,f.name);
+  if(limit){setError(sourceFileDiagnostic(new Error(limit),f.name,"rtl"));return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
   catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"rtl"));}
