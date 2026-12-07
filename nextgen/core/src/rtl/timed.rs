@@ -586,8 +586,11 @@ pub fn translate_auto_with_symbols(source:&str,program:&crate::assembly::Program
 }
 fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
-    let labelled=super::source_lines(source).any(|raw|{
-        let clean=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("").trim();
+    // A physical row may start with shorthand or an assignment colon and
+    // still contain a timing label in a later sequential group. Inspect
+    // exactly the same comment-stripped groups used by the timed parser.
+    let labelled=timed_groups(super::document_body(source)).any(|(_,_,raw)|{
+        let clean=raw.trim();
         if let Some((head,body))=clean.split_once(':'){
             // A colon immediately followed by '=' is the assignment token :=, not a timing label.
             if body.starts_with('='){return false;}
