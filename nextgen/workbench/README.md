@@ -96,7 +96,7 @@ The browser fixture `tests/fixtures/qt-beta-full-adder.mano` was produced by `na
 
 The unwrapped browser fixture is the unmodified Qt Beta `full-adder-halves.mano-logic.json` sample from the same commit.
 
-The RTL and Assembly file pickers also accept matching Qt Beta v1 source projects (.mano) up to one MiB. Import loads only the source text, normalizes line endings like plain-text import, and asks for confirmation before replacing a different non-empty draft. The original file is never changed. Version, document kind, payload type and duplicate keys are checked; open the appropriate editor for each source kind. The two source fixtures were written by Qt Beta's `mano_file.save` at the same commit as the circuit fixture.
+The RTL and Assembly file pickers also accept matching Qt Beta v1 source project containers (.mano) up to the original 2,000,000-byte file limit. The recovered UTF-8 source, after line-ending normalization, must still fit within one MiB; plain-text file limits and circuit import limits remain one MiB. Import loads only the source text, normalizes line endings like plain-text import, and asks for confirmation before replacing a different non-empty draft. The original file is never changed. Version, document kind, payload type and duplicate keys are checked; open the appropriate editor for each source kind. The two source fixtures were written by Qt Beta's `mano_file.save` at the same commit as the circuit fixture.
 
 When reverse translation omits data words or does not preserve the original Assembly program layout, the RTL text includes an incomplete-listing comment. It stays with the text when copied, exported, or transferred back to the RTL editor. Keep the original Assembly to rebuild the complete program.
 

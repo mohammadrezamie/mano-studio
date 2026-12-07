@@ -1,11 +1,10 @@
 import {useLayoutEffect,useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
-import {readSourceFile} from "./project";
+import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
-const SOURCE_LIMIT_BYTES=1024*1024;
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
  const fa=lang==="fa";
@@ -33,7 +32,8 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
   const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPending(null);
-  if(f.size>SOURCE_LIMIT_BYTES){setError({line:1,column:1,code:"ASM_LIMIT",message:"File exceeds one MiB",origin:"file"});return;}
+  const limit=sourceContainerLimitError(f.size,f.name);
+  if(limit){setError(sourceFileDiagnostic(new Error(limit),f.name,"asm"));return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
   catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"asm"));}

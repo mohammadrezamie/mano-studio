@@ -3035,3 +3035,52 @@ test("Sequential examples replace a draft only after explicit confirmation",asyn
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Qt source envelopes can be larger than their bounded recovered text",async()=>{
+ const url="http://127.0.0.1:4216";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4216","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");});
+  const get=id=>page.getByTestId(id);
+  const max=1_048_576;
+  const comment="# "+"x".repeat(868)+"\\".repeat(130)+"\r\n";
+  const encode=(kind,payload)=>Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind,payload},null,2)+"\n");
+  const pick=(picker,name,buffer)=>picker.setInputFiles({name,mimeType:"application/octet-stream",buffer});
+  await page.goto(url);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  for(const [kind,tail,prefix,file] of [
+   ["rtl","AC ← 0","rtl","rtl-file-input"],["asm","CLA\r\nHLT","reverse","reverse-file"],
+  ]){
+   if(kind==="asm")await get("direction-reverse").click();
+   const source=get(prefix+"-source"),picker=get(file),error=get(prefix+"-error");
+   const leading=comment.repeat(1000);
+   const payload=leading+tail,expected=payload.replace(/\r\n/g,"\n");
+   const project=encode(kind,payload);
+   assert.ok(project.length>max&&project.length<=2_000_000);
+   assert.ok(Buffer.byteLength(expected)<max);
+   const prior=await source.inputValue();
+   await pick(picker,"lesson.MANO",project);
+   await get(prefix+"-file-confirm").waitFor({timeout:4000});
+   assert.ok(await source.inputValue()===prior,"the original draft remains until confirmation");
+   await get(prefix+"-file-confirm").click();
+   assert.ok(await source.inputValue()===expected,"the normalized Qt payload is recovered without truncation");
+   await pick(picker,"oversized-source.mano",encode(kind,leading+"# "+"x".repeat(100_000)+"\n"+tail));
+   await error.filter({hasText:kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT"}).waitFor();
+   assert.ok(await source.inputValue()===expected);
+   await pick(picker,"oversized-envelope.mano",encode(kind,"\\".repeat(1_000_000)));
+   await error.filter({hasText:"SOURCE_PROJECT_LIMIT"}).waitFor();
+   assert.ok(await source.inputValue()===expected);
+   await pick(picker,"oversized."+kind,Buffer.alloc(max+1,0x23));
+   await error.filter({hasText:kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT"}).waitFor();
+   assert.ok(await source.inputValue()===expected);
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});

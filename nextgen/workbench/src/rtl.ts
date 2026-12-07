@@ -38,6 +38,8 @@ export function rtlDiagnosticSpan(row:string,line:number,column:number):{start:n
 export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm"):Diagnostic{
  const reason=error instanceof Error?error.message:"";
  const base={line:1,column:1,origin:"file" as const};
+ if(reason==="SOURCE_FILE_LIMIT")return {...base,code:kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT",message:"Source exceeds one MiB. Split the document before importing."};
+ if(reason==="SOURCE_PROJECT_LIMIT")return {...base,code:reason,message:"Qt source project exceeds 2,000,000 bytes. Split it in the Qt edition before importing."};
  if(reason==="SOURCE_FILE_BINARY")return {...base,code:reason,message:"File contains NUL characters. Save the source as UTF-8 text and try again."};
  if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Only one UTF-8 byte-order marker (BOM) is permitted at the beginning of the file or source."};
  if(/\.mano$/i.test(name))return {...base,code:"SOURCE_PROJECT_FORMAT",message:"Select a valid Qt Beta "+kind.toUpperCase()+" source project."};
@@ -97,6 +99,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_UNTIMED_NO_EQUIVALENT:"ریزعملیات بدون زمان با هیچ دستور کامل پشتیبانی‌شده‌ای منطبق نیستند.",
  RTL_AMBIGUOUS:"بیش از یک تفسیر ممکن است؛ زمان‌بندی یا دستور فشرده را مشخص کنید.",
  RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
+ SOURCE_PROJECT_LIMIT:"اندازهٔ سند Qt بیش از ۲٬۰۰۰٬۰۰۰ بایت است؛ پیش از واردکردن آن را در نسخهٔ Qt تقسیم کنید.",
  SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
  SOURCE_FILE_BOM:"نشانگر آغاز متن UTF-8 (BOM) فقط یک بار در ابتدای فایل یا متن منبع مجاز است.",
  SOURCE_FILE_BINARY:"فایل نویسهٔ نال دارد؛ متن را با کدگذاری UTF-8 ذخیره کنید و دوباره امتحان کنید.",

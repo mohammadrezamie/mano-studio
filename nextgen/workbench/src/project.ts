@@ -2,6 +2,13 @@ import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind} from "./model";
 
 export const PROJECT_LIMIT=1024*1024;
+export const SOURCE_LIMIT_BYTES=1024*1024;
+const QT_SOURCE_PROJECT_LIMIT_BYTES=2_000_000;
+const isQtSourceProject=(name:string)=>/\.mano$/i.test(name);
+export function sourceContainerLimitError(bytes:number,name:string):"SOURCE_PROJECT_LIMIT"|"SOURCE_FILE_LIMIT"|null{
+ if(isQtSourceProject(name))return bytes>QT_SOURCE_PROJECT_LIMIT_BYTES?"SOURCE_PROJECT_LIMIT":null;
+ return bytes>SOURCE_LIMIT_BYTES?"SOURCE_FILE_LIMIT":null;
+}
 export const MAX_CIRCUIT_PARTS=500;
 const MAX_WIRES=1000;
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
@@ -35,6 +42,8 @@ function rejectRepeatedSourceBom(text:string){
 }
 
 export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):string{
+ const limit=sourceContainerLimitError(bytes.byteLength,name);
+ if(limit)throw Error(limit);
  // Retain every marker on decode so this boundary can distinguish one from two.
  const text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);
  return readSourceText(text,name,kind);
@@ -43,7 +52,7 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
 export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
  rejectRepeatedSourceBom(text);
  if(text.startsWith(BOM))text=text.slice(1);
- if(/\.mano$/i.test(name)){
+ if(isQtSourceProject(name)){
   const parsed:unknown=JSON.parse(text);
   rejectDuplicateKeys(text);
   if(!record(parsed)||!exactKeys(parsed,["format","version","kind","payload"])||
@@ -54,7 +63,9 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
  }
  // UTF-8 decoding alone accepts NUL bytes, including common BOM-less UTF-16 inputs.
  if(text.includes("\u0000"))throw Error("SOURCE_FILE_BINARY");
- return text.replace(/\r\n?/g,"\n");
+ const source=text.replace(/\r\n?/g,"\n");
+ if(new TextEncoder().encode(source).length>SOURCE_LIMIT_BYTES)throw Error("SOURCE_FILE_LIMIT");
+ return source;
 }
 function importQtCircuit(raw:unknown):Circuit{
  if(!record(raw)||raw.format!=="mano-logic")fail();
