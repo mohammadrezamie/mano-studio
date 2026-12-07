@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from portable_candidate import EXE, package, sha
@@ -88,6 +89,46 @@ class PortableCandidateTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "MPL corresponding source"):
                     package(self.exe, self.notices, "a"*40, "b"*40, self.output, channel="stable")
                 self.assertFalse(self.output.exists())
+
+    def test_stable_versions_are_explicit_and_never_leak_into_preview(self):
+        for version in ("", "1.0", "01.0.1", "1.0.1-beta.1", "v1.0.1",
+                        "1.0.65536", "1.0.1\n", "../1.0.1", 101):
+            with self.subTest(version=version):
+                with self.assertRaisesRegex(ValueError, "canonical stable"):
+                    package(self.exe, self.notices, "a"*40, "b"*40, self.output,
+                            channel="stable", version=version)
+                self.assertFalse(self.output.exists())
+        with self.assertRaisesRegex(ValueError, "Preview archives"):
+            package(self.exe, self.notices, "a"*40, "b"*40, self.output, version="1.0.1")
+        self.assertFalse(self.output.exists())
+
+    def test_stable_version_is_consistent_in_manifest_and_open_first(self):
+        # Synthetic PE and corresponding-source fixture: mock only the first
+        # pinned upstream digest check, not the actual ZIP integrity checks.
+        fixture = b"synthetic corresponding source"
+        self.put("mpl-source/option-ext-0.2.0.crate", fixture)
+        self.put("mpl-source/SOURCES.txt", b"fixture notice")
+        for supplied, expected in ((None, "1.0.0"), ("1.0.1", "1.0.1"), ("1.2.3", "1.2.3")):
+            with self.subTest(version=supplied):
+                output = self.root / (expected + ".zip")
+                first = True
+                def fixture_sha(data):
+                    nonlocal first
+                    if first and data == fixture:
+                        first = False
+                        return "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+                    return sha(data)
+                with patch("portable_candidate.sha", side_effect=fixture_sha):
+                    manifest = package(self.exe, self.notices, "a"*40, "b"*40,
+                                       output, channel="stable", version=supplied)
+                self.assertFalse(first)
+                self.assertEqual(manifest["version"], expected)
+                with zipfile.ZipFile(output) as archive:
+                    self.assertEqual(json.loads(archive.read("release-manifest.json")), manifest)
+                    self.assertTrue(archive.read("OPEN-FIRST.txt").startswith(
+                        f"Mano Studio {expected} -".encode()))
+                    for item in manifest["files"]:
+                        self.assertEqual(sha(archive.read(item["path"])), item["sha256"])
 
     def test_never_overwrites_existing_archive(self):
         self.output.write_bytes(b"existing")
