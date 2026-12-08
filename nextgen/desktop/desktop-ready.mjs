@@ -147,12 +147,22 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ADD X");
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
-   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,"D2T4: DR ← M[AR]");
-   input.dispatchEvent(new Event("input",{bubbles:true}));
-   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
-   document.querySelector('[data-testid="rtl-convert"]').click();
-   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INCOMPLETE"));
-   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Partial output exposed");
+   // Distinguish an unfinished execution from a complete execution missing
+   // only its reset. Neither rejected document may expose or export Assembly.
+   for(const [source,code] of [
+    ["D2T4: DR ← M[AR]","RTL_TIMED_MISSING_EXECUTION"],
+    ["D2T4: DR ← M[AR]\nD2T5: AC ← DR","RTL_INCOMPLETE"],
+   ]){
+    setSource(source);
+    await wait(()=>!document.querySelector('[data-testid="rtl-error"]')&&
+     document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(()=>!!document.querySelector('[data-testid="rtl-error"]')?.textContent);
+    const diagnostic=document.querySelector('[data-testid="rtl-error"]').textContent;
+    if(!diagnostic.includes(code))throw Error("Expected "+code+" for the timed execution fixture; received "+diagnostic);
+    if(document.querySelector('[data-testid="rtl-output"]').value!==""||!document.querySelector('[data-testid="rtl-export"]').disabled)
+     throw Error("Rejected timed execution exposed partial Assembly or export");
+   }
    // Exercise the new notation and structured errors through actual native IPC.
    const notation=await invoke("translate_rtl",{source:"ac ⟵ m(0xAC)\nAC ← M(M(0x123))",mode:"auto"});
    if(notation.assembly!=="LDA 0AC\nLDA I 123")throw Error("Native notation normalization failed");
