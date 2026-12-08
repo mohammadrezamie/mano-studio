@@ -3656,7 +3656,7 @@ test("Only actual placeholder operands are marked, and the first can be selected
  }finally{await browser?.close();server.kill();}
 });
 
-test("Timed fetch-only diagnostics explain the missing classroom step in both languages",async()=>{
+test("Incomplete fetch and indirect address diagnostics guide both dialects in both languages",async()=>{
  const url="http://127.0.0.1:4144";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -3664,27 +3664,37 @@ test("Timed fetch-only diagnostics explain the missing classroom step in both la
   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
   const rows=["R′T0: AR ← PC","R′T1: IR ← M[AR], PC ← PC + 1","R′T2: Decode IR, AR ← IR(0-11), I ← IR(15)"];
-  const cases=[
+  const timedCases=[
    ["RTL_FETCH_MISSING_READ","Add the T1 instruction read after AR ← PC","مرحلهٔ خواندن دستور در T1"],
    ["RTL_FETCH_MISSING_DECODE","Add the T2 decode after the instruction read","مرحلهٔ رمزگشایی در T2"],
    ["RTL_FETCH_NO_EXECUTION","Fetch and decode are complete; add the instruction's execution steps","مرحله‌های اجرای خود دستور"],
   ];
+  const untimed=rows.map(row=>row.slice(row.indexOf(": ")+2));
+  const cases=[
+   ...timedCases.map(([code,en,fa],i)=>[rows.slice(0,i+1).join("\n"),i+1,code,en,fa]),
+   [untimed[0],1,"RTL_UNTIMED_FETCH_MISSING_READ","Add the instruction read after AR ← PC","مرحلهٔ خواندن دستور را اضافه کنید"],
+   [untimed.slice(0,2).join("\n"),2,"RTL_UNTIMED_FETCH_MISSING_DECODE","Add the decode step after the instruction read","مرحلهٔ رمزگشایی را اضافه کنید"],
+   [untimed.join("\n"),3,"RTL_FETCH_NO_EXECUTION",timedCases[2][1],timedCases[2][2]],
+   ...["T3: IF I = 1 THEN AR ← M[AR]","IF I = 1 THEN AR ← M[AR]"].map(source=>[source,1,
+    "RTL_INDIRECT_NO_EXECUTION","The indirect address is resolved; add the memory instruction's execution steps","مرحله‌های اجرای دستور حافظه را اضافه کنید"]),
+  ];
   for(const lang of ["en","fa"]){
    const context=await browser.newContext();
    const page=await context.newPage();
-   await page.addInitScript(({lang,cases,rows})=>{
+   await page.addInitScript(({lang,cases})=>{
     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
     window.__TAURI__={core:{invoke:async(command,args)=>{
      if(command!=="translate_rtl")return {};
-     const i=cases.findIndex((_,index)=>args.source===rows.slice(0,index+1).join("\n"));
-     if(i<0)throw Error("Unexpected source for the fetch fixture");
-     throw {line:i+1,column:1,code:cases[i][0],message:cases[i][1]};
+     const found=cases.find(([source])=>args.source===source);
+     if(!found)throw Error("Unexpected source for the incomplete instruction fixture");
+     const [,line,code,message]=found;
+     throw {line,column:1,code,message};
     }}};
-   },{lang,cases,rows});
+   },{lang,cases});
    await page.goto(url);
    await page.getByTestId("nav-rtl").click();
-   for(const [i,[code,en,fa]] of cases.entries()){
-    await page.getByTestId("rtl-file-input").setInputFiles({name:"fetch.rtl",mimeType:"text/plain",buffer:Buffer.from(rows.slice(0,i+1).join("\n"))});
+   for(const [source,,code,en,fa] of cases){
+    await page.getByTestId("rtl-file-input").setInputFiles({name:"fetch.rtl",mimeType:"text/plain",buffer:Buffer.from(source)});
     await page.getByTestId("rtl-file-confirm").click();
     await page.getByTestId("rtl-convert").click();
     const error=page.getByTestId("rtl-error").filter({hasText:code});

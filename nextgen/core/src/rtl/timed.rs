@@ -380,20 +380,27 @@ fn validate_timed_fetch(block:&[Step])->Result<(),Diagnostic>{
     Err(block[block.len()-1].diagnostic(missing.0,missing.1))
 }
 
+fn timed_indirect_pointer(step:&Step,fetched:bool)->bool{
+    step.time==3&&(
+        (step.control==Control::Indirect&&matches(step,"AR ← M[AR]"))||
+        (step.control==Control::Bare&&(matches(step,"IF I = 1 THEN AR ← M[AR]")||
+            (fetched&&matches(step,"AR ← M[AR]")))))
+}
+fn indirect_needs_execution(step:&Step)->Diagnostic{
+    step.diagnostic("RTL_INDIRECT_NO_EXECUTION","The indirect address is resolved; add the memory instruction's execution steps")
+}
+
 fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     let mut exec=block;let mut indirect=false;
-    if block[0].time<=2{
+    let fetched=block[0].time<=2;
+    if fetched{
         validate_timed_fetch(block)?;
         exec=&block[3..];
     }
     // A qualified D7'I or explicit I=1 pointer step is sufficient evidence
     // even in an execution fragment. A bare unconditional pointer transfer
     // still requires the preceding complete canonical fetch/decode sequence.
-    let fetched=block[0].time<=2;
-    if exec.first().is_some_and(|s|s.time==3&&(
-        (s.control==Control::Indirect&&matches(s,"AR ← M[AR]"))||
-        (s.control==Control::Bare&&(matches(s,"IF I = 1 THEN AR ← M[AR]")||
-            (fetched&&matches(s,"AR ← M[AR]")))))){
+    if exec.first().is_some_and(|step|timed_indirect_pointer(step,fetched)){
         indirect=true;exec=&exec[1..];
     }
     if exec.is_empty(){return Err(block[0].diagnostic("RTL_NO_INSTRUCTION","Fetch or pointer path contains no execution"));}
@@ -513,6 +520,11 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
             if last.time<=2&&timed_fetch_step(&block[0],0,block[0].control){
                 validate_timed_fetch(&block)?;
             }
+            let fetched=block.len()==4&&timed_fetch_step(&block[0],0,block[0].control);
+            if (block.len()==1||fetched)&&timed_indirect_pointer(last,fetched){
+                if fetched{validate_timed_fetch(&block)?;}
+                return Err(indirect_needs_execution(last));
+            }
             return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));
         }
         instructions.push(recognize(&block)?);
@@ -548,12 +560,12 @@ fn matches_untimed(step:&Step,expected:&str,final_step:bool)->bool{
 fn validate_untimed_fetch(rows:&[(Step,Vec<Token>)],i:usize)->Result<(),Diagnostic>{
     let first=&rows[i].0;
     let read=rows.get(i+1).map(|row|&row.0)
-        .ok_or_else(||first.diagnostic("RTL_FETCH","Missing instruction read after AR ← PC"))?;
+        .ok_or_else(||first.diagnostic("RTL_UNTIMED_FETCH_MISSING_READ","Add the instruction read after AR ← PC"))?;
     if !matches(read,"IR ← M[AR], PC ← PC + 1"){
         return Err(read.diagnostic("RTL_FETCH","Expected IR ← M[AR] and PC ← PC + 1 together"));
     }
     let decode=rows.get(i+2).map(|row|&row.0)
-        .ok_or_else(||read.diagnostic("RTL_FETCH","Missing decode after instruction read"))?;
+        .ok_or_else(||read.diagnostic("RTL_UNTIMED_FETCH_MISSING_DECODE","Add the decode step after the instruction read"))?;
     if !matches(decode,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
         && !matches(decode,"Decode IR, AR ← IR(0-11), I ← IR(15)"){
         return Err(decode.diagnostic("RTL_FETCH","Expected decode, AR ← IR(0-11) and I ← IR(15) together"));
@@ -592,7 +604,11 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
             ||(fetch&&matches(&rows[exec].0,"AR ← M[AR]"))){
             indirect=true;exec+=1;
         }
-        if exec>=rows.len(){return Err(rows[exec-1].0.diagnostic("RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
+        if exec>=rows.len(){
+            let last=&rows[exec-1].0;
+            return Err(if indirect{indirect_needs_execution(last)}
+                else{last.diagnostic("RTL_FETCH_NO_EXECUTION","Fetch and decode are complete; add the instruction's execution steps")});
+        }
         let mut candidates:Vec<(usize,AssemblyLine)>=Vec::new();
         if !fetch&&!indirect{
             if let Ok(instruction)=compact(&rows[exec],rules,symbols){
