@@ -513,6 +513,10 @@ async function ready(){
    if(!addressed.rtl.startsWith("#@mano-word 9123\n"))throw Error("Address metadata missing");
    const exact=await invoke("translate_rtl",{source:addressed.rtl,mode:"timed"});
    if(exact.assembly!=="ADD I 123\nCLA")throw Error("Addressed round trip mismatch");
+   const complement=await invoke("translate_rtl",{source:"AC ← ~(AC); E ← NOT(E)",mode:"auto"});
+   if(complement.assembly!=="CMA\nCME"||String(complement.lines)!=="1,1")throw Error("Whole-register complement aliases changed the expected instructions or source lines");
+   const timedComplement=await invoke("translate_rtl",{source:"D7 I′ T٣ rB9: AC ← ¬(AC), SC ← 0",mode:"timed"});
+   if(timedComplement.assembly!=="CMA")throw Error("Qualified accumulator complement did not translate");
    let conflict=false;try{await invoke("translate_rtl",{source:addressed.rtl.replace("9123","1123"),mode:"auto"});}catch(e){conflict=e?.code==="RTL_WORD_MISMATCH";}
    if(!conflict)throw Error("Conflicting address metadata accepted");
    document.querySelector('[data-testid="reverse-transfer"]').click();
