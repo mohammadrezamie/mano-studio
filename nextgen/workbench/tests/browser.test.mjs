@@ -1013,6 +1013,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.locator('[data-node="A"] rect').click();await page.locator('[data-node="B"] rect').click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("CARRY1"));
   await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+  await page.getByTestId("project-replace-confirm").click();
   await page.getByRole("button",{name:"Add component INPUT"}).click();
   await page.getByRole("button",{name:"Add component PROBE"}).click();
   await page.locator("[data-out]").click();await page.locator("[data-in]").click();
@@ -1210,6 +1211,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.screenshot({path:"visual-evidence/workbench-gate-symbols.png"});
   for(const [kind,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
    await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+   await page.getByTestId("project-replace-confirm").click();
    for(const type of ["INPUT","INPUT",kind,"PROBE"])await page.getByRole("button",{name:"Add component "+type,exact:true}).click();
    const parts=page.locator("[data-node]");
    for(const [from,to,pin] of [[0,2,0],[1,2,1],[2,3,0]]){
@@ -3477,6 +3479,56 @@ test("Opening a different circuit cannot replace an edited draft without confirm
    await page.getByRole("button",{name:lang==="fa"?"بازگشت":"Undo",exact:true}).click();
    assert.equal(await page.locator('[data-node="REPLACEMENT"]').count(),0);
    assert.equal(await input.getAttribute("transform"),newer,"Undo restores the exact prior edited snapshot");
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Starting a new circuit from the menu or lab keeps an edited circuit until confirmed",async()=>{
+ const url="http://127.0.0.1:4400";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4400","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const labels=[["en","New circuit","Undo"],["fa","مدار جدید","بازگشت"]];
+  for(const [lang,newLabel,undoLabel] of labels){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:844}:{width:1280,height:800}});
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+   },lang);
+   const get=id=>page.getByTestId(id);
+   await page.goto(url);
+   await get("nav-lab").click();
+   const input=page.locator('[data-node="A"]');
+   const start=await input.getAttribute("transform");
+   await input.press("ArrowRight");
+   const edited=await input.getAttribute("transform");
+   assert.notEqual(edited,start);
+
+   const fileMenu=page.locator("header details summary");
+   await get("nav-rtl").click();
+   await fileMenu.click();
+   await page.locator("header").getByRole("button",{name:newLabel,exact:true}).click();
+   const prompt=get("project-replace-prompt"),keep=get("project-replace-keep");
+   await prompt.waitFor({timeout:3000});
+   assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await input.getAttribute("transform"),edited);
+   await keep.press("Escape");
+   assert.equal(await prompt.count(),0);
+   assert.equal(await fileMenu.evaluate(el=>document.activeElement===el),true,"the closed menu returns focus to its summary");
+   assert.equal(await input.getAttribute("transform"),edited);
+   await page.reload();
+   await get("nav-lab").click();
+   assert.equal(await input.getAttribute("transform"),edited);
+
+   await page.locator(".projectActions").getByRole("button",{name:newLabel,exact:true}).click();
+   await prompt.waitFor();
+   await get("project-replace-confirm").click();
+   await input.waitFor({state:"detached"});
+   assert.equal(await page.locator("[data-node]").count(),0);
+   await page.getByRole("button",{name:undoLabel,exact:true}).click();
+   assert.equal(await input.getAttribute("transform"),edited);
    await page.close();
   }
  }finally{await browser?.close();server.kill();}

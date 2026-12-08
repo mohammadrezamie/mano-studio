@@ -477,6 +477,19 @@ async function ready(){
     await wait(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
     if(legacyProbe()!=="10"||document.querySelectorAll(".wire").length!==6)throw Error("Invalid legacy layout replaced the current circuit");
    }
+   const circuitButton=id=>document.querySelector('[data-testid="'+id+'"]');
+   circuitButton("project-new").click();
+   await wait(()=>document.activeElement===circuitButton("project-replace-keep"));
+   if(legacyProbe()!=="10")throw Error("Starting a blank circuit replaced an edited project before confirmation");
+   circuitButton("project-replace-keep").click();
+   await wait(()=>!circuitButton("project-replace-prompt"));
+   if(legacyProbe()!=="10")throw Error("Keeping an edited circuit changed its native simulator output");
+   circuitButton("project-new").click();
+   await wait(()=>!!circuitButton("project-replace-confirm"));
+   circuitButton("project-replace-confirm").click();
+   await wait(()=>document.querySelectorAll("[data-node]").length===0);
+   document.querySelector('[aria-label="Undo"]').click();
+   await wait(()=>legacyProbe()==="10"&&document.querySelectorAll(".wire").length===6);
    stage=15;
    document.querySelector('[data-testid="nav-sequential"]').click();
    await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
