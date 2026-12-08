@@ -27,7 +27,7 @@ fn interrupt_cycles_wrong_qualifiers_and_partial_fetches_cannot_emit_assembly() 
         (format!("RT0: AR ← 0, TR ← PC\nRT1: M[AR] ← TR, PC ← 0\nRT2: PC ← PC+1, IEN ← 0, R ← 0, SC ← 0"),"RTL_INTERRUPT_CYCLE"),
         (format!("{FETCH}\nR′T3: E ← 0, SC ← 0"),"RTL_CONTROL"),
         (format!("R′T0: AC ← AC + M[100]"),"RTL_INCOMPLETE"),
-        (format!("{FETCH}"),"RTL_INCOMPLETE"),
+        (format!("{FETCH}"),"RTL_FETCH_NO_EXECUTION"),
         (format!("{}\n{CLE}",FETCH.replace("r'T1","T1")),"RTL_FETCH"),
         (format!("{}\n{CLE}",FETCH.replace("AR ← PC","AR ← 0")),"RTL_FETCH"),
     ] {

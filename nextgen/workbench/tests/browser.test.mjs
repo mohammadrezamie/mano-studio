@@ -3655,3 +3655,45 @@ test("Only actual placeholder operands are marked, and the first can be selected
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Timed fetch-only diagnostics explain the missing classroom step in both languages",async()=>{
+ const url="http://127.0.0.1:4144";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const rows=["R′T0: AR ← PC","R′T1: IR ← M[AR], PC ← PC + 1","R′T2: Decode IR, AR ← IR(0-11), I ← IR(15)"];
+  const cases=[
+   ["RTL_FETCH_MISSING_READ","Add the T1 instruction read after AR ← PC","مرحلهٔ خواندن دستور در T1"],
+   ["RTL_FETCH_MISSING_DECODE","Add the T2 decode after the instruction read","مرحلهٔ رمزگشایی در T2"],
+   ["RTL_FETCH_NO_EXECUTION","Fetch and decode are complete; add the instruction's execution steps","مرحله‌های اجرای خود دستور"],
+  ];
+  for(const lang of ["en","fa"]){
+   const context=await browser.newContext();
+   const page=await context.newPage();
+   await page.addInitScript(({lang,cases,rows})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command!=="translate_rtl")return {};
+     const i=cases.findIndex((_,index)=>args.source===rows.slice(0,index+1).join("\n"));
+     if(i<0)throw Error("Unexpected source for the fetch fixture");
+     throw {line:i+1,column:1,code:cases[i][0],message:cases[i][1]};
+    }}};
+   },{lang,cases,rows});
+   await page.goto(url);
+   await page.getByTestId("nav-rtl").click();
+   for(const [i,[code,en,fa]] of cases.entries()){
+    await page.getByTestId("rtl-file-input").setInputFiles({name:"fetch.rtl",mimeType:"text/plain",buffer:Buffer.from(rows.slice(0,i+1).join("\n"))});
+    await page.getByTestId("rtl-file-confirm").click();
+    await page.getByTestId("rtl-convert").click();
+    const error=page.getByTestId("rtl-error").filter({hasText:code});
+    await error.waitFor();
+    assert.ok((await error.innerText()).includes(lang==="en"?en:fa));
+    assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+    assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+   }
+   await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

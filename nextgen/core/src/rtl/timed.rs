@@ -352,28 +352,38 @@ fn execution_prefix_len<'a>(
             .count())
         .max().unwrap_or(0)
 }
+fn timed_fetch_step(step:&Step,index:usize,fetch:Control)->bool{
+    matches!(fetch,Control::Bare|Control::NormalFetch)
+        &&step.time==index as u8&&step.control==fetch&&match index{
+            0=>matches(step,"AR ← PC"),
+            1=>matches(step,"IR ← M[AR], PC ← PC + 1"),
+            _=>matches(step,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+                ||matches(step,"Decode IR, AR ← IR(0-11), I ← IR(15)"),
+        }
+}
+
+fn validate_timed_fetch(block:&[Step])->Result<(),Diagnostic>{
+    // R′ is the normal-cycle guard, not an instruction. Point to a wrong
+    // step when one is present; otherwise explain what must follow.
+    let fetch=block[0].control;
+    for (index,step) in block.iter().take(3).enumerate(){
+        if !timed_fetch_step(step,index,fetch){
+            return Err(step.diagnostic("RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
+        }
+    }
+    let missing=match block.len(){
+        1=>("RTL_FETCH_MISSING_READ","Add the T1 instruction read after AR ← PC"),
+        2=>("RTL_FETCH_MISSING_DECODE","Add the T2 decode after the instruction read"),
+        3=>("RTL_FETCH_NO_EXECUTION","Fetch and decode are complete; add the instruction's execution steps"),
+        _=>return Ok(()),
+    };
+    Err(block[block.len()-1].diagnostic(missing.0,missing.1))
+}
+
 fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     let mut exec=block;let mut indirect=false;
     if block[0].time<=2{
-        // R′ is the normal-cycle guard, not an instruction or an
-        // abbreviation for the uncomplemented interrupt-cycle control.
-        let fetch=block[0].control;
-        const FETCH_ERROR:&str="Incomplete or inconsistent fetch/decode sequence";
-        if !matches!(fetch,Control::Bare|Control::NormalFetch){
-            return Err(block[0].diagnostic("RTL_FETCH",FETCH_ERROR));
-        }
-        // Keep the accepted sequence unchanged. When a real step is present
-        // but wrong, point to that step instead of the start of the fetch.
-        for (index,step) in block.iter().take(3).enumerate(){
-            let valid=step.time==index as u8&&step.control==fetch&&match index{
-                0=>matches(step,"AR ← PC"),
-                1=>matches(step,"IR ← M[AR], PC ← PC + 1"),
-                _=>matches(step,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
-                    ||matches(step,"Decode IR, AR ← IR(0-11), I ← IR(15)"),
-            };
-            if !valid{return Err(step.diagnostic("RTL_FETCH",FETCH_ERROR));}
-        }
-        if block.len()<4{return Err(block[0].diagnostic("RTL_FETCH",FETCH_ERROR));}
+        validate_timed_fetch(block)?;
         exec=&block[3..];
     }
     // A qualified D7'I or explicit I=1 pointer step is sufficient evidence
@@ -497,7 +507,14 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
         if block.len()>16{return Err(diag(line,column,"RTL_TIMING","Too many distinct timing steps"));}
     }
     if let Some(last)=block.last(){
-        if !reset(last){return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));}
+        if !reset(last){
+            // A document ending within a recognizable fetch needs more than
+            // an SC reset. Never suggest resetting the fetch/decode step.
+            if last.time<=2&&timed_fetch_step(&block[0],0,block[0].control){
+                validate_timed_fetch(&block)?;
+            }
+            return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));
+        }
         instructions.push(recognize(&block)?);
     }
     if instructions.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No timed instructions provided"));}

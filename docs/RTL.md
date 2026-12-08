@@ -180,6 +180,11 @@ accepted for compatibility.
 
 ## Microoperation sequence recognition
 
+If a timed document ends during a recognized fetch, the diagnostic identifies
+the missing instruction read, decode, or execution after the last present
+fetch step. A complete fetch by itself is not an Assembly instruction, and
+adding an SC reset to fetch is not a substitute for execution.
+
 A typical fetch/decode prefix is:
 
     T0: AR ← PC

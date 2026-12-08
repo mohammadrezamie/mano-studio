@@ -1,0 +1,36 @@
+use mano_core::rtl::{translate_auto, translate_timed};
+
+const FIRST: &str = "R′T۰: AR ← PC";
+const READ: &str = "R′T۱: IR ← M[AR], PC ← PC + 1";
+const DECODE: &str = "R′T۲: D۰-D۷ ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)";
+
+fn reject(source: &str, code: &str, line: usize, column: usize) {
+    for d in [translate_auto(source).unwrap_err(), translate_timed(source).unwrap_err()] {
+        assert_eq!((d.code, d.line, d.column), (code, line, column), "{source}");
+    }
+}
+
+#[test]
+fn fetch_only_documents_name_the_missing_step_at_the_last_present_step() {
+    reject(FIRST, "RTL_FETCH_MISSING_READ", 1, 1);
+    let inline = format!("{FIRST}؛\u{2003}{READ}");
+    reject(&inline, "RTL_FETCH_MISSING_DECODE", 1, FIRST.chars().count() + 3);
+    let fetch = format!("\u{feff}# notes\r\n{FIRST}\r\n{READ}\r\n\u{2003}{DECODE}");
+    reject(&fetch, "RTL_FETCH_NO_EXECUTION", 4, 2);
+    let next = format!("T3: E ← 0, SC ← 0; {FIRST}; {READ}; {DECODE}");
+    reject(&next, "RTL_FETCH_NO_EXECUTION", 1, next[..next.find(DECODE).unwrap()].chars().count() + 1);
+    let plain = format!("{}\n{}\n{}", FIRST.replace("R′", ""), READ.replace("R′", ""), DECODE.replace("R′", ""));
+    reject(&plain, "RTL_FETCH_NO_EXECUTION", 3, 1);
+}
+
+#[test]
+fn malformed_fetch_and_missing_execution_reset_are_distinct() {
+    let bad_read = format!("{FIRST}\n  R′T1: AC ← 0");
+    reject(&bad_read, "RTL_FETCH", 2, 3);
+    let bad_decode = format!("{FIRST}\n{READ}\n  R′T2: I ← IR(15)");
+    reject(&bad_decode, "RTL_FETCH", 3, 3);
+    let full = format!("{FIRST}\n{READ}\n{DECODE}\n D7 I′ T3: E ← 0");
+    reject(&full, "RTL_INCOMPLETE", 4, 2);
+    let repaired = format!("{full}, SC ← 0");
+    assert_eq!(translate_auto(&repaired).unwrap()[0].assembly, "CLE");
+}
