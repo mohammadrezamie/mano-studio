@@ -1,3 +1,13 @@
+## 2026-12-08 — Windows source import size accounting
+
+- The RTL translator, reverse translator, and Basic Computer now allow explicitly marked UTF-16 source files to use more bytes on disk than in the editor. The normalized text still has the same 1 MiB UTF-8 limit, plain UTF-8 retains its existing file limit, and Qt JSON is unchanged. Oversized files do not replace drafts.
+- The workbench regression checks both byte orders and passes the untruncated source through all three workspace commands. Native Windows CI is required on the exact candidate; no public download changes.
+
+## 2026-12-07 — compact ISZ equality order
+
+- Extend the existing direct and indirect compact ISZ templates to accept literal-first zero equality, matching the already supported register predicate convention. Keep canonical reverse output unchanged and require every repeated address to resolve identically. No change to timed execution or other predicates.
+- Regression adds eight valid source variants across three entry points, three mismatched-address cases and five unsafe predicate/transfer cases. Fresh exact-head Rust CI required; not executed locally. No public release or updater change.
+
 ## 2026-12-06 — forward Beta RTL baseline reconciliation
 
 Public Gen 2 Stable v1.0.0 is the release baseline. This change imports its independently tested RTL numeric-radix, instruction-selector, parallel-timing and guided runtime implementation and regression tests into the forward development branch. Compared both trees against common ancestor cca97018214271aa4c91696e4e1e953c40420292; all 8 imported core paths are non-conflicting. The forward branch's independent assembly line-ending and reverse-engine improvements are retained byte-for-byte. This is a core-only integration step; native export/workbench reconciliation, Beta packaging/version identity and release qualification are still separate. No public binary changed. Run fresh independent parity, core and full regression gates on this combined tree.
@@ -765,3 +775,7 @@ The splash and quick tour keep the underlying workspace out of keyboard focus an
 ### Gen 2 guided integer literals
 
 The guided expression parser accepts Persian and Arabic-Indic decimal digits alongside ASCII digits. Fixed addresses, instruction notation and strict modes are unchanged. Regressions cover radix and width errors, original diagnostic columns, no implicit token joining, AC/E execution, and a deterministic 768-expression digit-variant matrix. This is scoped arithmetic input support, not arbitrary RTL execution.
+
+### Gen 2 compact BSA and I/O transfer order, 8 December 2026
+
+Compact RTL accepts either textual order for BSA's branch/save pair and for the INP/OUT data-and-flag pair, provided the transfers share one comma-separated group. BSA's repeated addresses still have to agree and the I/O instructions still need the corresponding flag clear. Canonical Assembly-to-RTL output and timed control rules are unchanged. The Rust suite includes all 8,192 BSA address/mode combinations and rejects mixed addressing, wrong flag controls and sequential splits. Offline Chromium exercised the real Rust conversion and export in both directions. Fresh Windows CI is required; no public release changes.

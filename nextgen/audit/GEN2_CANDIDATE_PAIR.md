@@ -55,9 +55,24 @@ recorded dependency inputs, not the installed contents or a signed build.
 The Setup PE is the NSIS stub, which can be x86 even when the application is
 Windows x64. Certificate-table presence is not signature verification.
 
+New Setup runs also record the installed application size and SHA-256 after
+confirming it matches the application extracted from that exact NSIS installer
+and completing launch, export, and uninstall tests. Tauri adds a bundle marker
+before packaging Setup and restores the unbundled binary afterward, so the
+unbundled Cargo output is not the reference for that comparison. The record names the exact Setup SHA-256. The pair report
+checks this binding and compares the recorded executable to the Portable
+archive member. An older archive without evidence reports `null`; separate
+builds with different payloads report `false`, including builds whose bundle
+markers differ. Add `--require-installed-app`
+when selecting a pair that must contain a byte-identical application. This
+checks the executable, not equality of dependencies, output folders, or runtime
+state.
+
 The output is **preview evidence, not release approval or signed provenance**.
-It does not run binaries, inspect the installed Setup payload itself, authenticate
-a publisher, or establish commercial redistribution rights. A final public
+The verifier does not run binaries or independently inspect the installed Setup
+payload. The installed record comes from the hosted smoke test, not a publisher
+signature or an offline acceptance run. The report does not establish
+commercial redistribution rights. A final public
 candidate still needs an exact release manifest and signed build evidence,
 manual native Windows and offline install/migration/rollback checks, and
 security and redistribution review. The old Qt staging and promotion workflows

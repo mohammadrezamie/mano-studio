@@ -217,6 +217,26 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
     }
     let mut out=Vec::new();let mut i=0;
     while i<tokens.len(){
+        // Only a whole AC or E can complement itself. Rewrite one exact
+        // standalone transfer to the existing prefix-complement template.
+        // Leave slices, nested groups, and extra operands for strict matching.
+        if (i==0 || tokens[i-1].text==",") && matches!(tokens[i].text.as_str(),"AC"|"E")
+            && tokens.get(i+1).is_some_and(|a|matches!(a.text.as_str(),"←"|"="))
+        {
+            let register=&tokens[i].text;
+            let at_boundary=|end:usize|tokens.get(end).map_or(true,|t|t.text==",");
+            let operand=match &tokens[i+2..]{
+                [op,open,value,close,..] if matches!(op.text.as_str(),"~"|"NOT")&&open.text=="("
+                    && value.text.as_str()==register.as_str()&&close.text==")"&&at_boundary(i+6)=>Some((op,value,6)),
+                [op,value,..] if op.text=="NOT"&& value.text.as_str()==register.as_str()&&at_boundary(i+4)=>Some((op,value,4)),
+                _=>None,
+            };
+            if let Some((op,value,len))=operand{
+                out.extend([tokens[i].clone(),tokens[i+1].clone(),Token{text:"~".into(),column:op.column},value.clone()]);
+                i+=len;
+                continue;
+            }
+        }
         // Treat an explicit address wrapper as one literal token. Emit it
         // directly rather than shifting the remaining input for every match.
         // Bare 0B10 still means hexadecimal; only operands interpret wrappers.
@@ -318,6 +338,7 @@ const RULES:&[Rule]=&[
     Rule{pattern:"PC ← @",mnemonic:"BUN",indirect:false},
     Rule{pattern:"M[@] ← PC, PC ← @ + 1",mnemonic:"BSA",indirect:false},
     Rule{pattern:"M[@] ← M[@] + 1, IF M[@] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
+    Rule{pattern:"M[@] ← M[@] + 1, IF 0 = M[@] THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
     Rule{pattern:"AC ← AC & M[M[@]]",mnemonic:"AND",indirect:true},
     Rule{pattern:"AC ← M[M[@]] & AC",mnemonic:"AND",indirect:true},
     Rule{pattern:"AC ← AC + M[M[@]]",mnemonic:"ADD",indirect:true},
@@ -327,6 +348,7 @@ const RULES:&[Rule]=&[
     Rule{pattern:"PC ← M[@]",mnemonic:"BUN",indirect:true},
     Rule{pattern:"M[M[@]] ← PC, PC ← M[@] + 1",mnemonic:"BSA",indirect:true},
     Rule{pattern:"M[M[@]] ← M[M[@]] + 1, IF M[M[@]] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:true},
+    Rule{pattern:"M[M[@]] ← M[M[@]] + 1, IF 0 = M[M[@]] THEN PC ← PC + 1",mnemonic:"ISZ",indirect:true},
     Rule{pattern:"AC ← 0",mnemonic:"CLA",indirect:false},
     Rule{pattern:"E ← 0",mnemonic:"CLE",indirect:false},
     Rule{pattern:"AC ← AC'",mnemonic:"CMA",indirect:false},
@@ -347,6 +369,12 @@ const RULES:&[Rule]=&[
     Rule{pattern:"IF FGO = 1 THEN PC ← PC + 1",mnemonic:"SKO",indirect:false},
     Rule{pattern:"IEN ← 1",mnemonic:"ION",indirect:false},
     Rule{pattern:"IEN ← 0",mnemonic:"IOF",indirect:false},
+    // Equivalent ordering of complete parallel templates. Keep the primary
+    // patterns above for deterministic Assembly-to-RTL output.
+    Rule{pattern:"PC ← @ + 1, M[@] ← PC",mnemonic:"BSA",indirect:false},
+    Rule{pattern:"PC ← M[@] + 1, M[M[@]] ← PC",mnemonic:"BSA",indirect:true},
+    Rule{pattern:"FGI ← 0, AC(0-7) ← INPR",mnemonic:"INP",indirect:false},
+    Rule{pattern:"FGO ← 0, OUTR ← AC(0-7)",mnemonic:"OUT",indirect:false},
 ];
 // Compile immutable templates once per process; all callers share read-only tokens.
 fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{

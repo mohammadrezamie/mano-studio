@@ -16,7 +16,7 @@ reported, not guessed.
 - Addresses are case-insensitive and output in uppercase, zero-padded to three
   hexadecimal digits.
 - A register name that also looks hexadecimal is not a literal address. Use `0AC` or `00E` for those fixed addresses, including inside memory brackets.
-- UTF-8 input is supported, including a UTF-8 BOM. Gen 2 treats LF, CRLF and legacy standalone CR as physical line endings in RTL and Assembly, including files that mix them. A line comment does not hide the next physical row.
+- UTF-8 input is supported, including a UTF-8 BOM. The Gen 2 workbench file pickers also open plain UTF-16 text with one explicit little- or big-endian BOM, including Assembly in Computer. Marked UTF-16 files may use up to 2 MiB plus their two-byte BOM on disk, but recovered text must still fit the 1 MiB UTF-8 editor limit. Unmarked text and Qt JSON projects remain UTF-8 only; invalid encoding, repeated markers, NUL characters, or over-limit data do not replace the current draft. File exports remain UTF-8. Gen 2 treats LF, CRLF and legacy standalone CR as physical line endings in RTL and Assembly, including files that mix them. A line comment does not hide the next physical row.
 
 ## Lexical rules and accepted aliases
 
@@ -124,6 +124,11 @@ possible RTL program is convertible.
 | SKO | IF FGO = 1 THEN PC ← PC + 1 |
 | ION | IEN ← 1 |
 | IOF | IEN ← 0 |
+
+BSA, INP and OUT also accept the two transfers in reverse textual order
+within the same comma-separated group. BSA still requires matching effective
+addresses. A semicolon is sequential, not a way to split these compact
+instructions. Assembly-to-RTL continues to generate the canonical forms above.
 
 ### Direct and indirect addressing
 

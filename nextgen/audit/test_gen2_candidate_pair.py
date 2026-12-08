@@ -102,11 +102,18 @@ class PreviewPairTests(unittest.TestCase):
                               "id": run, "repository_id": pair.REPO_ID, "head_repository_id": pair.REPO_ID,
                               "head_sha": self.args.head}}
 
-    def evidence(self, locks=None):
+    def evidence(self, locks=None, *, installed=None):
         if locks is None:
             locks = {name: data for name, (_, data) in self.locks.items()}
-        self.set_artifact("evidence", pair.EVIDENCE_ARTIFACT, 1,
-                          archive({"setup-sha256.json": json.dumps(self.setup_digest), **locks}))
+        files = {"setup-sha256.json": json.dumps(self.setup_digest), **locks}
+        if installed is not None:
+            files["installed-app.json"] = json.dumps(installed)
+        self.set_artifact("evidence", pair.EVIDENCE_ARTIFACT, 1, archive(files))
+
+    def installed_record(self, **overrides):
+        return {"schema": 1, "setup_sha256": sha(self.setup_exe), "name": pair.APP,
+                "bytes": len(self.exe), "sha256": sha(self.exe), **overrides}
+
 
     def portable(self):
         payload = archive({**self.files, "preview-manifest.json": json.dumps(self.manifest)})
@@ -122,6 +129,8 @@ class PreviewPairTests(unittest.TestCase):
         self.assertEqual(result["source"]["checkout_kind"], "pr_merge_of_expected_head")
         self.assertEqual(result["setup"]["sha256"], sha(self.setup_exe))
         self.assertEqual(result["setup"]["pe_architecture"], "x86")
+        self.assertIsNone(result["setup"]["installed_app"])
+        self.assertIsNone(result["setup"]["installed_matches_portable"])
         for name, (source_path, data) in self.locks.items():
             self.assertEqual(result["setup"]["build_locks"][name], {
                 "source_path": source_path, "source_sha256": sha(data),
@@ -132,6 +141,42 @@ class PreviewPairTests(unittest.TestCase):
         self.assertFalse(result["setup"]["certificate_table_present"])
         self.assertFalse(result["publisher_authenticity_verified"])
         self.assertFalse(result["public_release_approved"])
+
+    def test_records_the_installed_app_and_matches_portable_exactly(self):
+        self.args.require_installed_app = True
+        record = self.installed_record()
+        self.evidence(installed=record)
+        result = pair.verify(self.args, self.meta)
+        self.assertEqual(result["setup"]["installed_app"], record)
+        self.assertIs(result["setup"]["installed_matches_portable"], True)
+
+    def test_strict_check_requires_actual_installed_app_evidence(self):
+        self.args.require_installed_app = True
+        with self.assertRaisesRegex(ValueError, "missing installed application evidence"):
+            pair.verify(self.args, self.meta)
+
+    def test_installed_application_evidence_must_bind_the_same_setup(self):
+        self.evidence(installed=self.installed_record(setup_sha256=sha(self.exe)))
+        with self.assertRaisesRegex(ValueError, "different Setup"):
+            pair.verify(self.args, self.meta)
+
+    def test_different_installed_binary_is_reported_but_rejected_when_match_is_required(self):
+        for overrides in ({"sha256": sha(self.exe + b"Different")}, {"bytes": len(self.exe) + 1}):
+            with self.subTest(overrides=overrides):
+                self.args.require_installed_app = False
+                self.evidence(installed=self.installed_record(**overrides))
+                self.assertIs(pair.verify(self.args, self.meta)["setup"]["installed_matches_portable"], False)
+                self.args.require_installed_app = True
+                with self.assertRaisesRegex(ValueError, "does not match the Portable"):
+                    pair.verify(self.args, self.meta)
+
+    def test_rejects_invalid_installed_evidence_even_in_legacy_mode(self):
+        for overrides in ({"schema": True}, {"name": "another.exe"}, {"bytes": True},
+                          {"bytes": 0}, {"sha256": "wrong"}, {"extra": "not accepted"}):
+            with self.subTest(overrides=overrides):
+                self.evidence(installed=self.installed_record(**overrides))
+                with self.assertRaisesRegex(ValueError, "Invalid installed application evidence"):
+                    pair.verify(self.args, self.meta)
 
     def test_rejects_setup_build_lock_that_disagrees_with_reviewed_tree(self):
         locks = {name: data for name, (_, data) in self.locks.items()}

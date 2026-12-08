@@ -513,6 +513,10 @@ async function ready(){
    if(!addressed.rtl.startsWith("#@mano-word 9123\n"))throw Error("Address metadata missing");
    const exact=await invoke("translate_rtl",{source:addressed.rtl,mode:"timed"});
    if(exact.assembly!=="ADD I 123\nCLA")throw Error("Addressed round trip mismatch");
+   const complement=await invoke("translate_rtl",{source:"AC ← ~(AC); E ← NOT(E)",mode:"auto"});
+   if(complement.assembly!=="CMA\nCME"||String(complement.lines)!=="1,1")throw Error("Whole-register complement aliases changed the expected instructions or source lines");
+   const timedComplement=await invoke("translate_rtl",{source:"D7 I′ T٣ rB9: AC ← ¬(AC), SC ← 0",mode:"timed"});
+   if(timedComplement.assembly!=="CMA")throw Error("Qualified accumulator complement did not translate");
    let conflict=false;try{await invoke("translate_rtl",{source:addressed.rtl.replace("9123","1123"),mode:"auto"});}catch(e){conflict=e?.code==="RTL_WORD_MISMATCH";}
    if(!conflict)throw Error("Conflicting address metadata accepted");
    document.querySelector('[data-testid="reverse-transfer"]').click();
@@ -521,6 +525,9 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   const roundTripNotice=document.querySelector('[data-testid="rtl-round-trip-notice"]')?.textContent??"";
+   if(!(/original data words|کلمه‌های دادهٔ اصلی/.test(roundTripNotice)&&/original memory layout|چیدمان حافظهٔ اصلی/.test(roundTripNotice))||
+      /Original operand addresses|آدرس عملوند اصلی/.test(roundTripNotice))throw Error("Forward round trip lost the reverse program notice or misreported exact operands");
    // Repeat the exact transfer on the installed WebView. This must not open
    // another replacement prompt, discard the completed output, or write a file.
    const beforeRepeat=await invoke("export_count");
