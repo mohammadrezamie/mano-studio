@@ -44,8 +44,22 @@ function rejectRepeatedSourceBom(text:string){
 export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):string{
  const limit=sourceContainerLimitError(bytes.byteLength,name);
  if(limit)throw Error(limit);
- // Retain every marker on decode so this boundary can distinguish one from two.
- const text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);
+ // Plain source files may come from Windows editors that wrote UTF-16.
+ // Never infer an encoding for unmarked text or change the Qt JSON codec.
+ const marker=new Uint8Array(bytes,0,Math.min(bytes.byteLength,4));
+ let encoding="utf-8";
+ if(!isQtSourceProject(name)){
+  const little=marker[0]===0xff&&marker[1]===0xfe;
+  const big=marker[0]===0xfe&&marker[1]===0xff;
+  if((little&&marker[2]===0&&marker[3]===0)||
+     (marker[0]===0&&marker[1]===0&&marker[2]===0xfe&&marker[3]===0xff))throw Error("SOURCE_FILE_ENCODING");
+  if(little||big)encoding=little?"utf-16le":"utf-16be";
+ }
+ // Retain every marker so that a second marker cannot vanish during decoding.
+ let text:string;
+ try{text=new TextDecoder(encoding,{fatal:true,ignoreBOM:true}).decode(bytes);}
+ catch(error){if(encoding!=="utf-8")throw Error("SOURCE_FILE_ENCODING");throw error;}
+ if(encoding!=="utf-8"&&text.startsWith(BOM+"\uFFFE"))throw Error("SOURCE_FILE_BOM");
  return readSourceText(text,name,kind);
 }
 

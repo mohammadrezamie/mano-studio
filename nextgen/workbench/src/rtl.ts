@@ -67,7 +67,8 @@ export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm")
  if(reason==="SOURCE_FILE_LIMIT")return {...base,code:kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT",message:"Source exceeds one MiB. Split the document before importing."};
  if(reason==="SOURCE_PROJECT_LIMIT")return {...base,code:reason,message:"Qt source project exceeds 2,000,000 bytes. Split it in the Qt edition before importing."};
  if(reason==="SOURCE_FILE_BINARY")return {...base,code:reason,message:"File contains NUL characters. Save the source as UTF-8 text and try again."};
- if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Only one UTF-8 byte-order marker (BOM) is permitted at the beginning of the file or source."};
+ if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Use only one UTF-8 or UTF-16 byte-order marker (BOM) at the beginning of the source file."};
+ if(reason==="SOURCE_FILE_ENCODING")return {...base,code:reason,message:"This source file is not valid UTF-16 text. Save it as UTF-8 or UTF-16 with a single BOM and try again."};
  if(/\.mano$/i.test(name))return {...base,code:"SOURCE_PROJECT_FORMAT",message:"Select a valid Qt Beta "+kind.toUpperCase()+" source project."};
  return {...base,code:"RTL_FILE",message:"Unable to read a UTF-8 "+(kind==="rtl"?"RTL":"assembly")+" file"};
 }
@@ -129,7 +130,8 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
  SOURCE_PROJECT_LIMIT:"اندازهٔ سند Qt بیش از ۲٬۰۰۰٬۰۰۰ بایت است؛ پیش از واردکردن آن را در نسخهٔ Qt تقسیم کنید.",
  SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
- SOURCE_FILE_BOM:"نشانگر آغاز متن UTF-8 (BOM) فقط یک بار در ابتدای فایل یا متن منبع مجاز است.",
+ SOURCE_FILE_BOM:"نشانگر آغاز متن (BOM) فقط یک بار در ابتدای فایل UTF-8 یا UTF-16 مجاز است.",
+ SOURCE_FILE_ENCODING:"این فایل متن UTF-16 معتبر نیست. آن را با UTF-8 یا UTF-16 دارای یک نشانگر آغاز متن ذخیره کنید و دوباره امتحان کنید.",
  SOURCE_FILE_BINARY:"فایل نویسهٔ نال دارد؛ متن را با کدگذاری UTF-8 ذخیره کنید و دوباره امتحان کنید.",
  RTL_FILE:"خواندن فایل UTF-8 ممکن نیست؛ کدگذاری فایل را بررسی کنید.",
  RTL_INTERNAL:"موتور تبدیل نتیجه معتبر برنگرداند. دوباره تلاش کنید.",
