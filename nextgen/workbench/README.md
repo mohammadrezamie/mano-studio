@@ -107,3 +107,7 @@ The RTL and Assembly editors and the separate CPU Assembly editor recover their 
 The circuit lab also recovers the current topology, layout and input values, together with the original example or import used by Reset. It reevaluates the circuit after reload; selection, pending wires and Undo history start fresh. This temporary copy is separate from exported `.mano` files, and invalid or unavailable session storage falls back to the default example.
 
 A native Save As operation writes only the snapshot passed to the dialog. If a later edit or conversion supersedes that snapshot, the earlier success, cancellation, or error is not displayed as the status of the newer draft. The next export remains available after the earlier dialog finishes.
+
+### Reverse-conversion notices
+
+Assembly-to-RTL can omit data words, original layout, or operand addresses. Returning such a listing to the forward translator preserves the warning, including when the RTL is reopened from a file. The editor still displays the canonical instruction listing; exported ASM adds non-executable comments describing these limits. A notice in imported text is a warning, not proof of the document's origin or a replacement for the original Assembly program.
