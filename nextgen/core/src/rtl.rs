@@ -369,6 +369,12 @@ const RULES:&[Rule]=&[
     Rule{pattern:"IF FGO = 1 THEN PC ← PC + 1",mnemonic:"SKO",indirect:false},
     Rule{pattern:"IEN ← 1",mnemonic:"ION",indirect:false},
     Rule{pattern:"IEN ← 0",mnemonic:"IOF",indirect:false},
+    // Equivalent ordering of complete parallel templates. Keep the primary
+    // patterns above for deterministic Assembly-to-RTL output.
+    Rule{pattern:"PC ← @ + 1, M[@] ← PC",mnemonic:"BSA",indirect:false},
+    Rule{pattern:"PC ← M[@] + 1, M[M[@]] ← PC",mnemonic:"BSA",indirect:true},
+    Rule{pattern:"FGI ← 0, AC(0-7) ← INPR",mnemonic:"INP",indirect:false},
+    Rule{pattern:"FGO ← 0, OUTR ← AC(0-7)",mnemonic:"OUT",indirect:false},
 ];
 // Compile immutable templates once per process; all callers share read-only tokens.
 fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{

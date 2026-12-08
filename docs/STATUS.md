@@ -775,3 +775,7 @@ The splash and quick tour keep the underlying workspace out of keyboard focus an
 ### Gen 2 guided integer literals
 
 The guided expression parser accepts Persian and Arabic-Indic decimal digits alongside ASCII digits. Fixed addresses, instruction notation and strict modes are unchanged. Regressions cover radix and width errors, original diagnostic columns, no implicit token joining, AC/E execution, and a deterministic 768-expression digit-variant matrix. This is scoped arithmetic input support, not arbitrary RTL execution.
+
+### Gen 2 compact BSA and I/O transfer order, 8 December 2026
+
+Compact RTL accepts either textual order for BSA's branch/save pair and for the INP/OUT data-and-flag pair, provided the transfers share one comma-separated group. BSA's repeated addresses still have to agree and the I/O instructions still need the corresponding flag clear. Canonical Assembly-to-RTL output and timed control rules are unchanged. The Rust suite includes all 8,192 BSA address/mode combinations and rejects mixed addressing, wrong flag controls and sequential splits. Offline Chromium exercised the real Rust conversion and export in both directions. Fresh Windows CI is required; no public release changes.

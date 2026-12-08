@@ -125,6 +125,11 @@ possible RTL program is convertible.
 | ION | IEN ← 1 |
 | IOF | IEN ← 0 |
 
+BSA, INP and OUT also accept the two transfers in reverse textual order
+within the same comma-separated group. BSA still requires matching effective
+addresses. A semicolon is sequential, not a way to split these compact
+instructions. Assembly-to-RTL continues to generate the canonical forms above.
+
 ### Direct and indirect addressing
 
 For instruction-level memory templates, one nested memory reference denotes
