@@ -34,3 +34,22 @@ fn malformed_fetch_and_missing_execution_reset_are_distinct() {
     let repaired = format!("{full}, SC ← 0");
     assert_eq!(translate_auto(&repaired).unwrap()[0].assembly, "CLE");
 }
+
+#[test]
+fn indirect_pointer_prefix_needs_memory_execution_not_a_reset_on_the_pointer() {
+    for pointer in ["T3: IF I = 1 THEN AR ← M[AR]", "D7′IT3: AR ← M[AR]"] {
+        reject(pointer, "RTL_INDIRECT_NO_EXECUTION", 1, 1);
+    }
+    let pointer = "T3: AR ← M[AR]";
+    let full = format!("{FIRST}; {READ}; {DECODE}؛\u{2003}{pointer}");
+    reject(&full, "RTL_INDIRECT_NO_EXECUTION", 1, full[..full.find(pointer).unwrap()].chars().count() + 1);
+    reject(pointer, "RTL_INCOMPLETE", 1, 1);
+    let repaired = format!("{full}; T4: DR ← M[AR]; T5: AC ← DR, SC ← 0");
+    assert_eq!(translate_auto(&repaired).unwrap()[0].assembly, "LDA I X");
+
+    let bad = format!("{FIRST}
+R′T1: AC ← 0
+{DECODE}
+{pointer}");
+    reject(&bad, "RTL_FETCH", 2, 1);
+}

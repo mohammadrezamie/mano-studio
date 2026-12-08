@@ -276,6 +276,10 @@ from comments or instruction position.
 | MICROOP_CONFLICTING_ASSIGNMENT | Different values assigned to one destination at the same T step |
 | MICRO_TIMING_ORDER | Timing labels move backwards within one instruction |
 | RTL_TIMING_MISSING_CLOCK | A timed label has a T but no clock number; add 0 through 15 after T |
+| RTL_FETCH_MISSING_READ / RTL_UNTIMED_FETCH_MISSING_READ | A recognized fetch is missing the instruction read; only the timed dialect requires the T1 label |
+| RTL_FETCH_MISSING_DECODE / RTL_UNTIMED_FETCH_MISSING_DECODE | A recognized fetch is missing the decode step; only the timed dialect requires the T2 label |
+| RTL_FETCH_NO_EXECUTION | Fetch and decode were supplied, but the instruction execution is missing |
+| RTL_INDIRECT_NO_EXECUTION | The recognized indirect-address step is not followed by a memory instruction’s execution |
 | RTL_TIMING_SIGN | A timed label starts its clock number with a sign; replace it with an unsigned T0 through T15 clock |
 | MICROOP_INCOMPLETE_STEP | Timing label has no following microoperation |
 | MICROOP_NO_INSTRUCTION | Valid control/fetch transfers do not form an executable instruction |
