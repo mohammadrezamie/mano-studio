@@ -4,10 +4,12 @@ import type {Circuit,Part,Wire,Kind} from "./model";
 export const PROJECT_LIMIT=1024*1024;
 export const SOURCE_LIMIT_BYTES=1024*1024;
 const QT_SOURCE_PROJECT_LIMIT_BYTES=2_000_000;
+// Allow two transport bytes per single-byte editor character, plus the BOM.
+const UTF16_SOURCE_CONTAINER_LIMIT_BYTES=2*SOURCE_LIMIT_BYTES+2;
 const isQtSourceProject=(name:string)=>/\.mano$/i.test(name);
 export function sourceContainerLimitError(bytes:number,name:string):"SOURCE_PROJECT_LIMIT"|"SOURCE_FILE_LIMIT"|null{
  if(isQtSourceProject(name))return bytes>QT_SOURCE_PROJECT_LIMIT_BYTES?"SOURCE_PROJECT_LIMIT":null;
- return bytes>SOURCE_LIMIT_BYTES?"SOURCE_FILE_LIMIT":null;
+ return bytes>UTF16_SOURCE_CONTAINER_LIMIT_BYTES?"SOURCE_FILE_LIMIT":null;
 }
 export const MAX_CIRCUIT_PARTS=500;
 const MAX_WIRES=1000;
@@ -55,6 +57,8 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
      (marker[0]===0&&marker[1]===0&&marker[2]===0xfe&&marker[3]===0xff))throw Error("SOURCE_FILE_ENCODING");
   if(little||big)encoding=little?"utf-16le":"utf-16be";
  }
+ // Only explicitly marked UTF-16 may use the wider transport allowance.
+ if(encoding==="utf-8"&&!isQtSourceProject(name)&&bytes.byteLength>SOURCE_LIMIT_BYTES)throw Error("SOURCE_FILE_LIMIT");
  // Retain every marker so that a second marker cannot vanish during decoding.
  let text:string;
  try{text=new TextDecoder(encoding,{fatal:true,ignoreBOM:true}).decode(bytes);}

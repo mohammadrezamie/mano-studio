@@ -1,3 +1,8 @@
+## 2026-12-08 — Windows source import size accounting
+
+- The RTL translator, reverse translator, and Basic Computer now allow explicitly marked UTF-16 source files to use more bytes on disk than in the editor. The normalized text still has the same 1 MiB UTF-8 limit, plain UTF-8 retains its existing file limit, and Qt JSON is unchanged. Oversized files do not replace drafts.
+- The workbench regression checks both byte orders and passes the untruncated source through all three workspace commands. Native Windows CI is required on the exact candidate; no public download changes.
+
 ## 2026-12-07 — compact ISZ equality order
 
 - Extend the existing direct and indirect compact ISZ templates to accept literal-first zero equality, matching the already supported register predicate convention. Keep canonical reverse output unchanged and require every repeated address to resolve identically. No change to timed execution or other predicates.
