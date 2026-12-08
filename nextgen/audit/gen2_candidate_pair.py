@@ -159,6 +159,24 @@ def check_setup_build_locks(evidence, names, git, checkout):
     return records
 
 
+def check_installed_app(evidence, names, setup_hash):
+    name = "installed-app.json"
+    if name not in names:
+        return None  # Older preview archives did not record the installed file.
+    invalid = "Invalid installed application evidence"
+    require(0 < evidence.getinfo(name).file_size <= 1024, invalid)
+    record = json.loads(evidence.read(name).decode("utf-8-sig"))
+    require(isinstance(record, dict)
+            and record.keys() == {"schema", "name", "bytes", "sha256", "setup_sha256"}
+            and type(record["schema"]) is int and record["schema"] == 1
+            and record["name"] == APP
+            and type(record["bytes"]) is int and 512 <= record["bytes"] <= 64 * 1024 * 1024
+            and all(isinstance(record[key], str) and re.fullmatch(r"[a-f0-9]{64}", record[key])
+                    for key in ("sha256", "setup_sha256")), invalid)
+    require(record["setup_sha256"] == setup_hash, "Installed application evidence refers to a different Setup")
+    return record
+
+
 def check_checkout_log(contents, expected, label):
     log = contents.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     log_commits = re.findall(r"(?m)^[^\n]*git\.exe[\" ]+log -1 --format=%H[^\n]*\n[^\n]*?([a-f0-9]{40})\s*$", log)
@@ -200,6 +218,7 @@ def verify(args, meta):
         require(ci_hash["Algorithm"] == "SHA256" and ci_hash["Hash"].lower() == setup["sha256"]
                 and ci_hash["Path"].replace("\\", "/").split("/")[-1] == setup_name,
                 "Setup binary disagrees with CI digest record")
+        installed = check_installed_app(e, evidence_names, setup["sha256"])
 
     with zipfile.ZipFile(args.portable) as z:
         require(exact_names(z) == {PORTABLE, PORTABLE + ".sha256"}, "Unexpected Portable wrapper contents")
@@ -228,6 +247,12 @@ def verify(args, meta):
                             f"Portable manifest mismatch: {name}")
             portable_app = pe_asset(p, APP, {"x64"})
 
+    installed_matches = None if installed is None else all(
+        installed[key] == portable_app[key] for key in ("bytes", "sha256"))
+    if getattr(args, "require_installed_app", False):
+        require(installed is not None, "Setup is missing installed application evidence")
+        require(installed_matches, "The installed application does not match the Portable executable")
+
     return {
         "schema": 1,
         "public_release_approved": False,
@@ -236,7 +261,8 @@ def verify(args, meta):
                    "checkout_kind": checkout_kind, "local_git_binding_verified": True,
                    "setup_checkout_log_matches": True, "portable_checkout_log_matches": True},
         "setup": {**setup, "run": setup_run["id"], "artifact": meta["setup"]["id"],
-                  "evidence_artifact": meta["evidence"]["id"], "build_locks": setup_build_locks},
+                  "evidence_artifact": meta["evidence"]["id"], "build_locks": setup_build_locks,
+                  "installed_app": installed, "installed_matches_portable": installed_matches},
         "portable": {"name": PORTABLE, "bytes": len(payload), "sha256": zip_hash, "app": portable_app,
                      "run": portable_run["id"], "artifact": meta["portable"]["id"], "requires_system_webview2": True},
     }
@@ -250,6 +276,8 @@ def main():
                         help="Root of a trusted clone with the exact source objects already fetched")
     for name in ("head", "checkout", "tree"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--require-installed-app", action="store_true",
+                        help="Require a hosted installed application record that matches Portable byte for byte")
     args = parser.parse_args()
     try:
         report = verify(args, read_json(args.metadata))

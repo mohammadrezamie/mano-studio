@@ -1,7 +1,6 @@
-## 2026-12-07 — shared parenthesized skip action
+## 2026-12-08 — reconcile shared parenthesized skip action
 
-- Move the existing exact `THEN (PC ← PC + 1)` normalization into the shared token canonicalizer, so compact, timed and automatic modes use one rule. Retain address checks and physical source columns; reject nested grouping and additional or changed transfers. No new instruction semantics.
-- Regression includes 48 register/I/O variants across five API calls, four compact ISZ variants, one timed ISZ, one mismatched address, and seven malformed actions. Fresh exact-head CI required; no local execution or publication claim. Depends on compact ISZ equality PR #471.
+- Carry #472's exact single-action normalization and regression cases onto current Beta after #482. Preserve all intervening changes. Original five CI workflows passed; fresh combined-tree qualification required before merge. No release change.
 
 ## 2026-12-07 — compact ISZ equality order
 

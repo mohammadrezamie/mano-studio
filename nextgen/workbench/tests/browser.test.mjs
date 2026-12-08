@@ -3209,3 +3209,97 @@ test("Computer opens Assembly files without replacing a draft or trace before co
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Windows UTF-16 source text opens safely in both translators and Computer",async()=>{
+ const url="http://127.0.0.1:4257";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4257","--strictPort"],{stdio:"ignore"});
+ const utf16=(source,big=false)=>{const bytes=Buffer.from("\uFEFF"+source,"utf16le");return big?bytes.swap16():bytes;};
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage(),errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__sourceRequests=[];
+   const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    const responses={
+     translate_rtl:{assembly:"CLA",lines:[1],guidance:null},
+     translate_assembly:{rtl:"AC \u2190 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false},
+     trace_cpu:{image:[[0x100,0x7001]],initial,stop:"HALT",frames:[{timing:0,registers:{...initial,running:false},
+      memory_read:null,memory_write:null,rtl:"S \u2190 0",source_line:2}]},
+    };
+    if(Object.hasOwn(responses,command))window.__sourceRequests.push([command,args.source]);
+    return responses[command]??{};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  const title="# \u06A9\u0644\u0627\u0633 \u{1F9EA}";
+  const cases=[
+   {nav:"nav-rtl",open:"rtl-editor-toggle",source:"rtl-source",old:"S \u2190 0",next:title+"\rAC \u2190 0\r\nS \u2190 0",
+    file:"rtl-file-input",error:"rtl-error",kind:"rtl",prompt:"rtl-file",action:"rtl-convert",command:"translate_rtl",big:false},
+   {open:"direction-reverse",source:"reverse-source",old:"HLT",next:title+"\r\nORG 100\rCLA\r\nHLT\rEND",
+    file:"reverse-file",error:"reverse-error",kind:"asm",prompt:"reverse-file",action:"reverse-convert",command:"translate_assembly",big:true},
+   {nav:"nav-cpu",source:"cpu-source",old:"HLT",next:"ORG 100\r\nCLA\rHLT\r\nEND",
+    file:"cpu-file",error:"cpu-file-error",kind:"asm",prompt:"cpu-file",action:"cpu-run",command:"trace_cpu",big:false},
+  ];
+  for(const item of cases){
+   if(item.nav)await get(item.nav).click();
+   if(item.open)await get(item.open).click();
+   const source=get(item.source),picker=get(item.file),prompt=get(item.prompt+"-confirm"),error=get(item.error),action=get(item.action);
+   const pick=(name,buffer)=>picker.setInputFiles({name,buffer,mimeType:"application/octet-stream"});
+   await source.fill(item.old);
+   const name="classroom."+item.kind, valid=utf16(item.next,item.big);
+   await pick(name,valid);
+   await prompt.or(error).waitFor();
+   assert.equal(await prompt.count(),1,"a BOM-marked UTF-16 file should reach the ordinary safe replacement prompt");
+   assert.equal(await source.inputValue(),item.old);
+   await get(item.prompt+"-cancel").click();
+   assert.equal(await source.inputValue(),item.old);
+   const unsafe=[
+    [name,utf16(item.next+"\u0000",item.big),"SOURCE_FILE_BINARY"],
+    [name,utf16("\uFEFF"+item.next,item.big),"SOURCE_FILE_BOM"],
+    [name,Buffer.concat([valid,Buffer.from([1])]),"SOURCE_FILE_ENCODING"],
+    [name,utf16(item.next+"\uD800",item.big),"SOURCE_FILE_ENCODING"],
+    [name,utf16("\u2190".repeat(349_526),item.big),item.kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT"],
+    [name,Buffer.from([0,0,0xfe,0xff,0,0,0,0x41]),"SOURCE_FILE_ENCODING"],
+    [name,Buffer.from([0xff,0xfe,0,0,0x41,0,0,0]),"SOURCE_FILE_ENCODING"],
+    ["legacy.mano",utf16(JSON.stringify({format:"mano-studio",version:1,kind:item.kind,payload:item.next}),item.big),"SOURCE_PROJECT_FORMAT"],
+   ];
+   for(const [fileName,bytes,code] of unsafe){
+    await pick(fileName,bytes);
+    await error.filter({hasText:code}).waitFor();
+    assert.equal(await prompt.count(),0);
+    assert.equal(await source.inputValue(),item.old);
+   }
+   // A marked Windows file may use more bytes than the recovered editor text.
+   const padded=("# "+"a".repeat(1021)+"\r\n").repeat(600)+item.next;
+   const expanded=utf16(padded,item.big),decoded=padded.replace(/\r\n?/g,"\n");
+   const max=1_048_576;
+   assert.ok(expanded.length>max&&Buffer.byteLength(decoded)<max);
+   const limitCode=item.kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT";
+   for(const bytes of [
+    Buffer.alloc(max+1,0x23),
+    utf16("#"+"a".repeat(max+1),item.big),
+    utf16("#"+"\u2070".repeat(360_000),item.big),
+   ]){
+    await pick(name,bytes);
+    await error.filter({hasText:limitCode}).waitFor();
+    assert.equal(await prompt.count(),0);
+    assert.ok(await source.inputValue()===item.old);
+   }
+   await pick(name,expanded);
+   await prompt.or(error).waitFor();
+   assert.equal(await prompt.count(),1,"the recovered UTF-8 bytes, not the UTF-16 transport, govern the editor limit");
+   assert.ok(await source.inputValue()===item.old);
+   await prompt.click();
+   assert.ok(await source.inputValue()===decoded,"the full program and all comment lines are recovered");
+   await action.click();
+   await page.waitForFunction(([command,source])=>window.__sourceRequests.some(x=>x[0]===command&&x[1]===source),[item.command,decoded]);
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});

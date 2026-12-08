@@ -1,7 +1,11 @@
-## 2026-12-07 — shared parenthesized skip action
+## 2026-12-08 — reconcile shared parenthesized skip action
 
-- Move the existing exact `THEN (PC ← PC + 1)` normalization into the shared token canonicalizer, so compact, timed and automatic modes use one rule. Retain address checks and physical source columns; reject nested grouping and additional or changed transfers. No new instruction semantics.
-- Regression includes 48 register/I/O variants across five API calls, four compact ISZ variants, one timed ISZ, one mismatched address, and seven malformed actions. Fresh exact-head CI required; no local execution or publication claim. Depends on compact ISZ equality PR #471.
+- Carry #472's exact single-action normalization and regression cases onto current Beta after #482. Preserve all intervening changes. Original five CI workflows passed; fresh combined-tree qualification required before merge. No release change.
+
+## 2026-12-08 — Windows source import size accounting
+
+- The RTL translator, reverse translator, and Basic Computer now allow explicitly marked UTF-16 source files to use more bytes on disk than in the editor. The normalized text still has the same 1 MiB UTF-8 limit, plain UTF-8 retains its existing file limit, and Qt JSON is unchanged. Oversized files do not replace drafts.
+- The workbench regression checks both byte orders and passes the untruncated source through all three workspace commands. Native Windows CI is required on the exact candidate; no public download changes.
 
 ## 2026-12-07 — compact ISZ equality order
 
@@ -775,3 +779,7 @@ The splash and quick tour keep the underlying workspace out of keyboard focus an
 ### Gen 2 guided integer literals
 
 The guided expression parser accepts Persian and Arabic-Indic decimal digits alongside ASCII digits. Fixed addresses, instruction notation and strict modes are unchanged. Regressions cover radix and width errors, original diagnostic columns, no implicit token joining, AC/E execution, and a deterministic 768-expression digit-variant matrix. This is scoped arithmetic input support, not arbitrary RTL execution.
+
+### Gen 2 compact BSA and I/O transfer order, 8 December 2026
+
+Compact RTL accepts either textual order for BSA's branch/save pair and for the INP/OUT data-and-flag pair, provided the transfers share one comma-separated group. BSA's repeated addresses still have to agree and the I/O instructions still need the corresponding flag clear. Canonical Assembly-to-RTL output and timed control rules are unchanged. The Rust suite includes all 8,192 BSA address/mode combinations and rejects mixed addressing, wrong flag controls and sequential splits. Offline Chromium exercised the real Rust conversion and export in both directions. Fresh Windows CI is required; no public release changes.

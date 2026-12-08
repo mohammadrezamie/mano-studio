@@ -20,3 +20,20 @@ The old PR #247 parity result is historical evidence from its stale source branc
 - Raw discrepancy evidence and provenance artifact.
 
 The run is the current-head parity gate, not proof of complete language coverage. It does not replace Windows/Ubuntu Rust regression, source-map and diagnostic assertions, timed/control-qualifier stress, randomized semantic mutation, or independent execution checks for guided-only lowering. Do not use this audit alone to qualify a Stable/Beta release.
+
+### Check a Stable Portable executable's version before qualification
+
+After extracting the Portable candidate to a scratch directory, compare its actual Windows executable's version to the reviewed checkout. This requires Python 3.11 or newer and does not launch the app:
+
+```sh
+python nextgen/audit/verify_stable_portable_identity.py \
+  --source /path/to/reviewed-stable-checkout \
+  --portable /path/to/extracted-portable \
+  --version 1.0.0
+```
+
+Pass the exact version under review, without the leading `v`. The check agrees Cargo, Cargo.lock, the Tauri version/window and the existing Gen 2 application ID with the Stable manifest; it then checks the Portable executable's recorded size and SHA-256 and reads both fixed FileVersion and ProductVersion from the executable's Windows resource. Relabelling the manifest cannot turn an older executable into a new candidate. Preview and prerelease versions are deliberately not accepted by this Stable check.
+
+Run the regression tests with `python -m unittest discover -s nextgen/audit -p test_verify_stable_portable_identity.py`. The executable inspection follows the Microsoft [PE format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) and [VS_FIXEDFILEINFO](https://learn.microsoft.com/en-us/windows/win32/api/verrsrc/ns-verrsrc-vs_fixedfileinfo).
+
+This check does not attest the source or publisher, establish Setup/Portable equality, prove native installation, upgrade or rollback, or authorize release. Those remain separate exact-candidate checks.
