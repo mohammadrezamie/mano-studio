@@ -160,17 +160,6 @@ fn normalize_transfer(mut t:Vec<String>)->Vec<String>{
             }
         }
     }
-    // A parenthesized single skip action is another textbook-style notation.
-    // Do not unwrap arbitrary expressions or multiple assignments.
-    if t.first().is_some_and(|s|s=="IF"){
-        if let Some(i)=t.iter().position(|s|s=="THEN"){
-            if t.len()==i+8&&t[i+1]=="("&&t[i+2]=="PC"&&
-                matches!(t[i+3].as_str(),"←"|"=")&&t[i+4]=="PC"&&
-                t[i+5]=="+"&&t[i+6]=="1"&&t[i+7]==")"{
-                t.pop();t.remove(i+1);
-            }
-        }
-    }
     // A bare '=' assignment is allowed only at the destination boundary.
     // IF conditions retain their equality token.
     if t.first().is_some_and(|s|s!="IF"){

@@ -1,3 +1,7 @@
+## 2026-12-08 — reconcile shared parenthesized skip action
+
+- Carry #472's exact single-action normalization and regression cases onto current Beta after #482. Preserve all intervening changes. Original five CI workflows passed; fresh combined-tree qualification required before merge. No release change.
+
 ## 2026-12-08 — Windows source import size accounting
 
 - The RTL translator, reverse translator, and Basic Computer now allow explicitly marked UTF-16 source files to use more bytes on disk than in the editor. The normalized text still has the same 1 MiB UTF-8 limit, plain UTF-8 retains its existing file limit, and Qt JSON is unchanged. Oversized files do not replace drafts.

@@ -1,3 +1,7 @@
+## 2026-12-08 — reconcile shared parenthesized skip action
+
+- Carry #472's exact single-action normalization and regression cases onto current Beta after #482. Preserve all intervening changes. Original five CI workflows passed; fresh combined-tree qualification required before merge. No release change.
+
 ## 2026-12-07 — compact ISZ equality order
 
 - Extend the existing direct and indirect compact ISZ templates to accept literal-first zero equality, matching the already supported register predicate convention. Keep canonical reverse output unchanged and require every repeated address to resolve identically. No change to timed execution or other predicates.
