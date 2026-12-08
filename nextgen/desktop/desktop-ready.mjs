@@ -585,6 +585,14 @@ async function ready(){
    const halfAdderTab=document.querySelector('.tabs .tab');
    if(!(halfAdderTab instanceof HTMLButtonElement))throw Error("Half-adder fixture tab unavailable");
    halfAdderTab.click();
+   await wait(()=>document.activeElement===circuitButton("project-replace-keep"));
+   if(legacyProbe()!=="10")throw Error("Opening the half-adder example replaced an edited circuit before confirmation");
+   circuitButton("project-replace-keep").click();
+   await wait(()=>!circuitButton("project-replace-prompt"));
+   if(legacyProbe()!=="10")throw Error("Keeping an edited circuit changed its native simulator output");
+   halfAdderTab.click();
+   await wait(()=>!!circuitButton("project-replace-confirm"));
+   circuitButton("project-replace-confirm").click();
    await wait(()=>document.querySelectorAll("[data-node]").length===6
     &&document.querySelector('[data-node="SUM"]')
     &&document.querySelector('[data-node="CARRY"]')
