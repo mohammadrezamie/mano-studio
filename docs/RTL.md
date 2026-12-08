@@ -134,6 +134,12 @@ Compact BSA and ISZ also accept the unit increment with `1` first. The same
 checks still apply to direct and indirect addresses, and ISZ requires its
 zero test on the incremented memory value, in that order.
 
+For the complete conditional skip action, `THEN (PC ← 1 + PC)`,
+`THEN PC ← 1 + PC`, and `THEN PC ← PC + 1` describe the same increment
+in compact, timed and untimed Gen 2 RTL. Grouping and operand order do not
+relax the condition, decoder, clock, matching address or parallel-transfer
+requirements. Reverse conversion retains the canonical register-first form.
+
 ### Direct and indirect addressing
 
 For instruction-level memory templates, one nested memory reference denotes

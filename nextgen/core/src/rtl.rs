@@ -272,7 +272,7 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         out.push(tokens[i].clone());i+=1;
     }
-    let mut tokens=unwrap_skip_actions(unwrap_conditions(out));
+    let mut tokens=normalize_skip_actions(unwrap_conditions(out));
     // Equality is symmetric, but only admit literal-first versions of the
     // existing single-register predicates. The opcode, transfer, clock and
     // decoder still have to match the complete reference pattern.
@@ -293,22 +293,32 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
     tokens
 }
 
-// Normalize exactly one pair around the complete PC increment action.
-// Apply to every dialect, retaining original columns for surviving tokens.
-fn unwrap_skip_actions(mut tokens:Vec<Token>)->Vec<Token>{
+// The exact conditional PC increment may put the unit first and/or use
+// one pair of parentheses around the action. Keep other grouping and
+// source-column slots intact so strict templates still prove the instruction.
+fn normalize_skip_actions(mut tokens:Vec<Token>)->Vec<Token>{
     let mut remove=vec![false;tokens.len()];
     let mut start=0;
-    for (i,t) in tokens.iter().enumerate(){
-        if t.text==","{start=i+1;continue;}
-        if t.text!="THEN"||tokens[start].text!="IF"{continue;}
-        if let [open,pc,arrow,source,plus,one,close,..]=&tokens[i+1..]{
-            if open.text=="("&&pc.text=="PC"&&matches!(arrow.text.as_str(),"←"|"=")
-                &&source.text=="PC"&&plus.text=="+"&&one.text=="1"&&close.text==")"
-                &&tokens.get(i+8).map_or(true,|next|next.text==","){
-                remove[i+1]=true;
-                remove[i+7]=true;
-            }
+    for i in 0..tokens.len(){
+        if tokens[i].text==","{start=i+1;continue;}
+        if tokens[i].text!="THEN"||tokens[start].text!="IF"{continue;}
+        let grouped=tokens.get(i+1).is_some_and(|t|t.text=="(");
+        let action=i+1+usize::from(grouped);
+        let end=action+5;
+        let boundary=end+usize::from(grouped);
+        let Some([pc,arrow,lhs,plus,rhs])=tokens.get(action..end) else{continue;};
+        if pc.text!="PC"||!matches!(arrow.text.as_str(),"←"|"=")||plus.text!="+"
+            ||(grouped&&!tokens.get(end).is_some_and(|t|t.text==")"))
+            ||!tokens.get(boundary).map_or(true,|t|t.text==","){continue;}
+        match (lhs.text.as_str(),rhs.text.as_str()){
+            ("PC","1")=>{},
+            ("1","PC")=>{
+                let (left,right)=tokens.split_at_mut(action+4);
+                std::mem::swap(&mut left[action+2].text,&mut right[0].text);
+            },
+            _=>continue,
         }
+        if grouped{remove[i+1]=true;remove[end]=true;}
     }
     let mut at=0;
     tokens.retain(|_|{let keep=!remove[at];at+=1;keep});
