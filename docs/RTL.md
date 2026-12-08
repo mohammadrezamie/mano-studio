@@ -267,6 +267,7 @@ from comments or instruction position.
 | MICROOP_INVALID_CONDITION | Unsupported IF condition or branch action |
 | MICROOP_CONFLICTING_ASSIGNMENT | Different values assigned to one destination at the same T step |
 | MICRO_TIMING_ORDER | Timing labels move backwards within one instruction |
+| RTL_TIMING_MISSING_CLOCK | A timed label has a T but no clock number; add 0 through 15 after T |
 | MICROOP_INCOMPLETE_STEP | Timing label has no following microoperation |
 | MICROOP_NO_INSTRUCTION | Valid control/fetch transfers do not form an executable instruction |
 | MICROOP_NO_EQUIVALENT | Valid microoperation has no proven standalone Mano ISA equivalent |
@@ -315,7 +316,7 @@ Successful CLI exports are staged in a temporary file beside the destination, fl
 
 ### Guided numeric expressions in the Gen 2 workbench
 
-The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. These two explicit rules do not normalize register indices, addresses, Assembly text, or other strict RTL operands. Use the documented ASCII forms in those contexts.
+The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. Supported AC and IR bit selectors also accept Persian and Arabic-Indic digits (for example, `AC(۱۵)` or `IR[۱۲:۱۴]`). These exceptions do not normalize memory addresses, Assembly text, unsupported register selectors, or other strict RTL operands.
 
 ### Unit-increment operand order
 

@@ -526,6 +526,51 @@ test("RTL error navigation accounts for a pasted UTF-8 marker without moving lat
  }finally{await browser?.close();server.kill();}
 });
 
+test("Missing RTL clock navigation inserts a digit without replacing the colon",async()=>{
+ const url="http://127.0.0.1:4397";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4397","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const bad="# clock on the next line\nT: AC ← 0, SC ← 0";
+  const fixed=bad.replace("T:","T۳:");
+  for(const [lang,editor] of [["en","Monaco"],["fa","plain"]]){
+   const page=await browser.newPage();
+   await page.addInitScript(({lang,bad,fixed})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command!=="translate_rtl")return {};
+     window.lastClockSource=args.source;
+     if(args.source===bad)throw {line:2,column:2,code:"RTL_TIMING_MISSING_CLOCK",message:"Add a clock number after T (T0 through T15)"};
+     if(args.source===fixed)return {assembly:"CLA",lines:[2],guidance:null};
+     throw Error("Unexpected RTL input");
+    }}};
+   },{lang,bad,fixed});
+   await page.goto(url);
+   await page.getByTestId("nav-rtl").click();
+   if(editor==="plain")await page.getByTestId("rtl-editor-toggle").click();
+   await page.getByTestId("rtl-file-input").setInputFiles({name:"missing-clock.rtl",mimeType:"text/plain",buffer:Buffer.from(bad)});
+   await page.getByTestId("rtl-file-confirm").click();
+   await page.getByTestId("rtl-convert").click();
+   const diagnostic=page.getByTestId("rtl-error");
+   await diagnostic.waitFor();
+   assert.match(await diagnostic.textContent(),lang==="en"?/Line 2, Column 2.*Add a clock number after T/:/خط 2.*پس از T شماره/);
+   assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+   await diagnostic.press("Enter");
+   const source=editor==="plain"?page.getByTestId("rtl-source"):page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+   assert.equal(await source.evaluate(el=>document.activeElement===el),true,editor);
+   await page.keyboard.insertText("۳");
+   await page.getByTestId("rtl-convert").click();
+   await page.waitForFunction(bad=>window.lastClockSource!==bad,bad);
+   assert.equal(await page.evaluate(()=>window.lastClockSource),fixed,editor);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   assert.equal(await page.getByTestId("rtl-export").isEnabled(),true);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("Localized RTL punctuation finds examples without confusing group boundaries",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4287","--strictPort"],{stdio:"ignore"});
  const url="http://127.0.0.1:4287";
