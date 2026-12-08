@@ -1,3 +1,7 @@
+## 2026-12-08 — locate malformed execution groups in RTL traces
+
+For rejected timed and untimed traces, keep the specific existing diagnostic when possible. Otherwise, when a known memory-instruction execution prefix matches exactly, report the first divergent group rather than the earlier correct group. The result remains a rejection; accepted syntax, instruction mappings, and public downloads are unchanged.
+
 ## 2026-12-08 — make the hosted workbench check reproducible
 
 The Gen 2 browser gate pins Ubuntu 24.04 and allows 18 minutes for dependency setup plus the full workbench suite. On an earlier Ubuntu 26.04 run, browser dependencies took about 11 minutes, so the 12-minute job limit cancelled the suite after 16 passing tests. The retry completed all 74 tests. Pinning the image keeps operating-system upgrades explicit; the larger timeout leaves room for transient setup delays. The locked browser dependencies, test commands, evidence uploads, and Beta-only scope are unchanged.

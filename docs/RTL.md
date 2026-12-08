@@ -325,3 +325,5 @@ The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integ
 ### Unit-increment operand order
 
 The Rust engine treats `R ← 1 + R` as `R ← R + 1` for the whole-register AC, AR, DR, and PC increments in supported timed and untimed traces. A conditional PC increment still needs its exact skip condition. Compact standalone `AC ← 1 + AC` is also `INC`. This does not infer a missing transfer, carry, flag, or sequence-counter reset. Reverse output retains the canonical register-first form.
+
+When a complete timed or untimed instruction cannot be recognized, the generic diagnostic points to the first mismatching execution group after the longest verified memory-instruction prefix, if that group exists. A prefix is not an instruction and never produces partial assembly. Specific timing, decoder, and carry diagnostics still take precedence.
