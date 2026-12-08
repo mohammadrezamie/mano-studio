@@ -69,7 +69,9 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     }
     let label_column=raw.chars().take_while(|c|c.is_whitespace()).count()+1;
     let s=normalized_timing_head(raw);
-    let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
+    // No supported control term contains T. A later T must be diagnosed
+    // inside the clock or selector, not reinterpreted as a new delimiter.
+    let (control,t)=s.split_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
     // The normalized label has no whitespace; recover the original scalar
     // column only on error, so localized digits and spacing do not move it.
     let column_at=|index|raw.chars().enumerate().filter(|(_,c)|!c.is_whitespace())
@@ -77,10 +79,10 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     let clock_start=control.chars().count()+1;
     // Explicit textbook instruction-bit selectors must not be discarded.
     // rB is register-reference; pB is I/O. See upstream reference review.
-    let (t,selector)=if let Some((clock,bit))=t.split_once("RB"){
-        (clock,Some(("RB",bit)))
-    }else if let Some((clock,bit))=t.split_once("PB"){
-        (clock,Some(("PB",bit)))
+    // The first selector in source order owns its suffix. A mixed or
+    // duplicated selector is diagnosed at the first unexpected character.
+    let (t,selector)=if let Some(at)=t.find("RB").into_iter().chain(t.find("PB")).min(){
+        (&t[..at],Some((&t[at..at+2],&t[at+2..])))
     }else{(t,None)};
     if t.is_empty(){
         return Err(diag(line,column_at(clock_start),"RTL_TIMING_MISSING_CLOCK","Add a clock number after T (T0 through T15)"));

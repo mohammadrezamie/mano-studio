@@ -215,6 +215,7 @@ async function ready(){
    for(const [malformed, marker, replacement, code, expected] of [
     ["D۲T۴   Ｘ: DR ← M[AR]; D۲T۵: AC ← DR, SC ← 0","Ｘ","","RTL_TIMING","CLE\nLDA X"],
     ["D۷I′T₃rB ۱؟: AC ← 0, SC ← 0","؟","۱","RTL_CONTROL","CLE\nCLA"],
+    ["D۷ I′ T۳T: AC ← 0, SC ← 0","T","","RTL_TIMING","CLE\nCLA"],
    ]){
     const source="# Classroom trace\nT₃: E ← 0, SC ← 0; "+malformed;
     setSource(source);
@@ -222,7 +223,7 @@ async function ready(){
     await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.split(/\W+/u).includes(code));
     if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Malformed prefix left partial output or export available");
     document.querySelector('[data-testid="rtl-error"]').click();
-    const offset=source.indexOf(marker);
+    const offset=source.lastIndexOf(marker);
     await wait(()=>document.activeElement===input&&input.selectionStart===offset&&input.selectionEnd===offset+marker.length);
     setSource(input.value.slice(0,input.selectionStart)+replacement+input.value.slice(input.selectionEnd));
     await clickWhenEnabled('[data-testid="rtl-convert"]',41);

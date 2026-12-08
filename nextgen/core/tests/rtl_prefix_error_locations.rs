@@ -35,3 +35,40 @@ fn out_of_range_clocks_and_semantic_bit_mismatches_keep_their_distinct_codes() {
     let valid = translate_auto("  D۷I′ T₃ r B ۱۱ : AC ← 0, SC ← 0").unwrap();
     assert_eq!(valid[0].assembly,"CLA");
 }
+
+#[test]
+fn suffix_letters_cannot_redefine_the_clock_or_take_priority_over_an_earlier_selector() {
+    use mano_core::rtl::translate_guided;
+    for (malformed, marker, code) in [
+        ("D۷I′T₃T: AC ← 0, SC ← 0", "T:", "RTL_TIMING"),
+        ("T۳RESET: E ← 0, SC ← 0", "RESET", "RTL_TIMING"),
+        ("T۳ rB۱۰ TEXT: E ← 0, SC ← 0", "TEXT", "RTL_CONTROL"),
+        ("D۷IT₃ pB۱۱ rB۱۰: AC(0-7) ← INPR, FGI ← 0, SC ← 0", "rB۱۰", "RTL_CONTROL"),
+        ("D۷I′T₃ rB۱۱ pB۱۰: AC ← 0, SC ← 0", "pB۱۰", "RTL_CONTROL"),
+    ] {
+        for separator in ["؛\u{2003}", "\r\n"] {
+            let first = "T₃: E ← 0, SC ← 0";
+            let row = format!("# first\r\n{first}{separator}  {malformed}");
+            let local = malformed[..malformed.find(marker).unwrap()].chars().count()+3;
+            let (line, column) = if separator.starts_with('؛') {
+                (2, first.chars().count()+separator.chars().count()+local)
+            } else {
+                (3, local)
+            };
+            for err in [translate_auto(&row).unwrap_err(), translate_timed(&row).unwrap_err(), translate_guided(&row).unwrap_err()] {
+                assert_eq!((err.code,err.line,err.column),(code,line,column),"{row}");
+            }
+        }
+    }
+}
+
+#[test]
+fn addressed_mode_rejects_a_duplicate_clock_on_the_real_body_column() {
+    let source = "#@mano-word 7800\r\n\u{2003}D۷ I′ T۳T: AC ← 0, SC ← 0";
+    let row=source.lines().nth(1).unwrap();
+    let column=row[..row.find("T:").unwrap()].chars().count()+1;
+    let err=translate_auto(source).unwrap_err();
+    assert_eq!((err.code,err.line,err.column),("RTL_TIMING",2,column));
+    let repaired=source.replace("T۳T:","T۳:");
+    assert_eq!(translate_auto(&repaired).unwrap()[0].assembly,"CLA");
+}
