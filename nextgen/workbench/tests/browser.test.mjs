@@ -3678,6 +3678,8 @@ test("Incomplete fetch, pointer and execution diagnostics guide both dialects in
    ...["T3: IF I = 1 THEN AR ← M[AR]","IF I = 1 THEN AR ← M[AR]"].map(source=>[source,1,
     "RTL_INDIRECT_NO_EXECUTION","The indirect address is resolved; add the memory instruction's execution steps","مرحله‌های اجرای دستور حافظه را اضافه کنید"]),
    ["D₂T₄: DR ← M[AR]",1,"RTL_TIMED_MISSING_EXECUTION","Add the remaining memory execution steps before resetting SC","مرحله‌های باقی‌ماندهٔ اجرای دستور حافظه را اضافه کنید"],
+   ["DR ← M[AR]",1,"RTL_UNTIMED_MISSING_EXECUTION","Add the remaining memory execution steps; untimed RTL does not require an SC reset","در حالت بدون زمان به صفر کردن SC نیازی نیست"],
+   ["D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR",2,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E","در ADD انتقال نقلی الزامی است"],
    ["D2T4: DR ← M[AR]\nD2T5: AC ← DR",2,"RTL_INCOMPLETE","Instruction requires final SC reset","صفر شدن SC در حالت زمان‌دار"],
   ];
   for(const lang of ["en","fa"]){

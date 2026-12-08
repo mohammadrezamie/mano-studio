@@ -386,22 +386,39 @@ fn timed_indirect_pointer(step:&Step,fetched:bool)->bool{
         (step.control==Control::Bare&&(matches(step,"IF I = 1 THEN AR ← M[AR]")||
             (fetched&&matches(step,"AR ← M[AR]")))))
 }
-fn is_truncated_memory_execution(block:&[Step])->bool{
-    let fetched=block[0].time<=2;
+fn timed_execution_suffix(block:&[Step])->Option<&[Step]>{
+    let fetched=block.first()?.time<=2;
     let mut exec=block;
     if fetched{
         let control=block[0].control;
         if block.len()<4||!block.iter().take(3).enumerate()
-            .all(|(i,step)|timed_fetch_step(step,i,control)){return false;}
+            .all(|(i,step)|timed_fetch_step(step,i,control)){return None;}
         exec=&block[3..];
     }
     if exec.first().is_some_and(|step|timed_indirect_pointer(step,fetched)){exec=&exec[1..];}
+    Some(exec)
+}
+fn is_truncated_memory_execution(exec:&[Step])->bool{
     let Some(first)=exec.first() else{return false;};
     let bare=first.control==Control::Bare;
     MEMORY.iter().any(|pattern|exec.len()<pattern.steps.len()
         &&exec.iter().zip(pattern.steps).all(|(step,(time,body))|step.time==*time
             &&(if bare{step.control==Control::Bare}else{control_matches(step.control,pattern)})
             &&matches(step,body)))
+}
+fn missing_add_carry(read:&Step,sum:&Step)->bool{
+    matches(read,"DR ← M[AR]")&&same_transfers(sum,"AC ← AC + DR, SC ← 0",true)
+}
+fn missing_carry(step:&Step)->Diagnostic{
+    step.diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout")
+}
+fn timed_missing_carry(exec:&[Step])->Option<Diagnostic>{
+    let [read,sum]=exec else{return None;};
+    // A missing reset must not hide a missing carry. Conversely, never
+    // suggest an ADD repair for a different decoder, clock or extra effect.
+    (read.time==4&&sum.time==5&&read.control==sum.control
+        &&matches!(read.control,Control::Bare|Control::Memory(1))
+        &&missing_add_carry(read,sum)).then(||missing_carry(sum))
 }
 fn indirect_needs_execution(step:&Step)->Diagnostic{
     step.diagnostic("RTL_INDIRECT_NO_EXECUTION","The indirect address is resolved; add the memory instruction's execution steps")
@@ -454,9 +471,7 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             }
         }
     }
-    if exec.len()==2&&matches(&exec[0],"DR ← M[AR]")&&matches(&exec[1],"AC ← AC + DR, SC ← 0"){
-        return Err(exec[1].diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
-    }
+    if let Some(d)=timed_missing_carry(exec){return Err(d);}
     let bare=exec[0].control==Control::Bare;
     let matched=execution_prefix_len(exec.iter(),|step,pattern,time,body,_|{
         step.time==time&&(if bare{step.control==Control::Bare}else{control_matches(step.control,pattern)})
@@ -542,9 +557,12 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
                 if fetched{validate_timed_fetch(&block)?;}
                 return Err(indirect_needs_execution(last));
             }
-            if is_truncated_memory_execution(&block){
-                return Err(last.diagnostic("RTL_TIMED_MISSING_EXECUTION",
-                    "Add the remaining memory execution steps before resetting SC"));
+            if let Some(exec)=timed_execution_suffix(&block){
+                if let Some(d)=timed_missing_carry(exec){return Err(d);}
+                if is_truncated_memory_execution(exec){
+                    return Err(last.diagnostic("RTL_TIMED_MISSING_EXECUTION",
+                        "Add the remaining memory execution steps before resetting SC"));
+                }
             }
             return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));
         }
@@ -657,11 +675,15 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
                         if d.code!="RTL_UNSUPPORTED"{return Err(d);}
                     }
                 }
-                if exec+1<rows.len()&&matches(&rows[exec].0,"DR ← M[AR]")&&matches_untimed(&rows[exec+1].0,"AC ← AC + DR, SC ← 0",true){
-                    return Err(rows[exec+1].0.diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
+                if exec+1<rows.len()&&missing_add_carry(&rows[exec].0,&rows[exec+1].0){
+                    return Err(missing_carry(&rows[exec+1].0));
                 }
                 let matched=execution_prefix_len(rows[exec..].iter().map(|row|&row.0),
                     |step,_,_,body,final_step|matches_untimed(step,body,final_step));
+                if matched>0&&exec+matched==rows.len(){
+                    return Err(rows[exec+matched-1].0.diagnostic("RTL_UNTIMED_MISSING_EXECUTION",
+                        "Add the remaining memory execution steps; untimed RTL does not require an SC reset"));
+                }
                 let offending=rows.get(exec+matched).unwrap_or(&rows[exec]);
                 return Err(offending.0.diagnostic("RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
             }

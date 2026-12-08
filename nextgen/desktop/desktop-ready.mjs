@@ -149,19 +149,22 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
    // Distinguish an unfinished execution from a complete execution missing
    // only its reset. Neither rejected document may expose or export Assembly.
-   for(const [source,code] of [
-    ["D2T4: DR ← M[AR]","RTL_TIMED_MISSING_EXECUTION"],
-    ["D2T4: DR ← M[AR]\nD2T5: AC ← DR","RTL_INCOMPLETE"],
+   for(const [inputMode,source,code] of [
+    ["timed","D2T4: DR ← M[AR]","RTL_TIMED_MISSING_EXECUTION"],
+    ["timed","D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR","RTL_MISSING_CARRY"],
+    ["timed","D2T4: DR ← M[AR]\nD2T5: AC ← DR","RTL_INCOMPLETE"],
+    ["untimed","DR ← M[AR]","RTL_UNTIMED_MISSING_EXECUTION"],
    ]){
+    mode.value=inputMode;mode.dispatchEvent(new Event("change",{bubbles:true}));
     setSource(source);
     await wait(()=>!document.querySelector('[data-testid="rtl-error"]')&&
      document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
     await clickWhenEnabled('[data-testid="rtl-convert"]',41);
     await wait(()=>!!document.querySelector('[data-testid="rtl-error"]')?.textContent);
     const diagnostic=document.querySelector('[data-testid="rtl-error"]').textContent;
-    if(!diagnostic.includes(code))throw Error("Expected "+code+" for the timed execution fixture; received "+diagnostic);
+    if(!diagnostic.includes(code))throw Error("Expected "+code+" for the execution completion fixture; received "+diagnostic);
     if(document.querySelector('[data-testid="rtl-output"]').value!==""||!document.querySelector('[data-testid="rtl-export"]').disabled)
-     throw Error("Rejected timed execution exposed partial Assembly or export");
+     throw Error("Rejected execution exposed partial Assembly or export");
    }
    // Exercise the new notation and structured errors through actual native IPC.
    const notation=await invoke("translate_rtl",{source:"ac ⟵ m(0xAC)\nAC ← M(M(0x123))",mode:"auto"});
