@@ -1043,6 +1043,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const pickerProject=page.getByTestId("project-file");
   const importFixture=async value=>pickerProject.setInputFiles({name:"fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(value))});
   await importFixture(project);
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
   const download=page.waitForEvent("download");
@@ -1082,6 +1083,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   const rawQt=await readFile(new URL("./fixtures/qt-beta-full-adder.mano-logic.json",import.meta.url));
   await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano-logic.json",mimeType:"application/json",buffer:rawQt});
+  await page.getByTestId("project-replace-confirm").click();
   // Reloading the Qt design alone resets all inputs; saved Qt files hold topology, not current input values.
   await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
@@ -1131,6 +1133,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const aPosition=atEdge.payload.positions.find(([id])=>id==="A");
   aPosition.splice(1,2,820,384);
   await importFixture(atEdge);
+  await page.getByTestId("project-replace-confirm").click();
   const edgeGate=page.locator('[data-node="A"]');
   await page.waitForFunction(()=>document.querySelector('[data-node="A"]')?.getAttribute("transform")==="translate(820 384)");
   await edgeGate.press("ArrowRight");
@@ -1183,6 +1186,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
    assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"0");
   }
   await importFixture(project);
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   await page.getByRole("button",{name:"Add component INPUT"}).click();
   const ids=await page.locator("[data-node]").evaluateAll(ns=>ns.map(n=>n.dataset.node));
@@ -3416,5 +3420,64 @@ test("Windows UTF-16 source text opens safely in both translators and Computer",
    await page.waitForFunction(([command,source])=>window.__sourceRequests.some(x=>x[0]===command&&x[1]===source),[item.command,decoded]);
   }
   assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Opening a different circuit cannot replace an edited draft without confirmation",async()=>{
+ const url="http://127.0.0.1:4399";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4399","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const project={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"REPLACEMENT",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"REPLACEMENT",pin:0}]};
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:844}:{width:1280,height:800}});
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+   },lang);
+   const get=id=>page.getByTestId(id);
+   const open=()=>get("project-file").setInputFiles({name:"different.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(project))});
+   await page.goto(url);
+   await get("nav-lab").click();
+   const input=page.locator('[data-node="A"]');
+   const start=await input.getAttribute("transform");
+   await input.press("ArrowRight");
+   const edited=await input.getAttribute("transform");
+   assert.notEqual(edited,start);
+
+   await open();
+   const prompt=get("project-replace-prompt"),keep=get("project-replace-keep");
+   await prompt.waitFor({timeout:3000});
+   assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await input.getAttribute("transform"),edited);
+   assert.equal(await page.locator('[data-node="REPLACEMENT"]').count(),0);
+   await keep.press("Escape");
+   assert.equal(await prompt.count(),0);
+   assert.equal(await input.getAttribute("transform"),edited);
+   assert.equal(await get("project-open").evaluate(el=>document.activeElement===el),true);
+   await page.reload();
+   await get("nav-lab").click();
+   assert.equal(await input.getAttribute("transform"),edited,"the unmodified draft remains the recovered one");
+
+   await open();
+   await prompt.waitFor();
+   await input.press("ArrowRight");
+   const newer=await input.getAttribute("transform");
+   assert.notEqual(newer,edited);
+   assert.equal(await prompt.count(),0,"a newer circuit edit invalidates the pending replacement");
+   assert.equal(await page.locator('[data-node="REPLACEMENT"]').count(),0);
+
+   await open();
+   await prompt.waitFor();
+   await get("project-replace-confirm").click();
+   await page.locator('[data-node="REPLACEMENT"]').waitFor();
+   await page.getByRole("button",{name:lang==="fa"?"بازگشت":"Undo",exact:true}).click();
+   assert.equal(await page.locator('[data-node="REPLACEMENT"]').count(),0);
+   assert.equal(await input.getAttribute("transform"),newer,"Undo restores the exact prior edited snapshot");
+   await page.close();
+  }
  }finally{await browser?.close();server.kill();}
 });
