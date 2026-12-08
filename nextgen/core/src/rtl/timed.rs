@@ -180,6 +180,18 @@ fn normalize_transfer(mut t:Vec<String>)->Vec<String>{
         t.pop();
         t.remove(3);
     }
+    // A unit increment is commutative only in this exact self-assignment.
+    // The only conditional variant used by the templates increments PC.
+    let action_start=if t.first().is_some_and(|s|s=="IF"){
+        t.iter().position(|s|s=="THEN").map(|index|index+1)
+    }else{Some(0)};
+    if let Some(start)=action_start{
+        let action=&mut t[start..];
+        if action.len()==5&&action[1]=="←"&&action[2]=="1"&&action[3]=="+"&&action[0]==action[4]
+            &&(action[0]=="PC"||(start==0&&matches!(action[0].as_str(),"AC"|"AR"|"DR"))){
+            action.swap(2,4);
+        }
+    }
     // Normalize only the exact commutative AC/DR operation, preserving
     // the destination, other transfers, carry, and timing requirements.
     if t.len()==5&&t[0]=="AC"&&t[1]=="←"&&t[2]=="DR"&&matches!(t[3].as_str(),"+"|"&")&&t[4]=="AC"{t.swap(2,4);}
