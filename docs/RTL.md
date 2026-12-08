@@ -39,6 +39,10 @@ reported, not guessed.
 Keywords and register names are case-insensitive ASCII. Unicode letters that case-fold into ASCII are invalid in code; the documented Unicode symbols and comments remain supported. Whitespace may vary around
 operators, commas, brackets and parentheses, but whitespace inside an
 identifier or numeric address is never deleted.
+The Persian editor's symbol keyboard includes both localized separators beside
+their ASCII counterparts. Example search matches either spelling without
+treating parallel and sequential boundaries as interchangeable.
+
 
 ### Separators and comments
 

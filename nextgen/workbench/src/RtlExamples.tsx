@@ -16,7 +16,8 @@ function searchKey(value:string){
   .replace(/\s*\.\.\.\s*/g,"...")
   .replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\u200c/g," ")
   .replace(/<-|<=|:=|⟵|⇐|⟸|≔/g,"←").replace(/['’′]/g,"′")
-  .replace(/\s*([←′()[\],:+×÷∧])\s*/g,"$1")
+  .replace(/،/g,",").replace(/؛/g,";")
+  .replace(/\s*([←′()[\],;:+×÷∧])\s*/g,"$1")
   .replace(/\s+/g," ").trim();
 }
 const searchIndex=rtlExamples.map(example=>({

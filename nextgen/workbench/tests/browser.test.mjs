@@ -526,6 +526,69 @@ test("RTL error navigation accounts for a pasted UTF-8 marker without moving lat
  }finally{await browser?.close();server.kill();}
 });
 
+test("Localized RTL punctuation finds examples without confusing group boundaries",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4287","--strictPort"],{stdio:"ignore"});
+ const url="http://127.0.0.1:4287";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-library-toggle").click();
+  const search=page.getByTestId("rtl-example-search");
+  const prefix="R′T₀: AR ← PC";
+  const memory="R′T₁: IR ← M[AR]";
+  const increment="PC ← PC + 1";
+  for(const [seq,parallel] of [["؛","،"],[";",","],[" ؛ "," , "]]){
+   await search.fill(prefix+seq+memory+parallel+increment);
+   assert.equal(await page.locator('[data-preview-example="normal-fetch"] .rtlExampleCode pre').last().textContent({timeout:3000}),"CLE");
+  }
+  for(const wrong of [prefix+"،"+memory,prefix+"؛"+memory+"؛"+increment]){
+   await search.fill(wrong);
+   assert.equal(await page.locator("[data-example]").count(),0,wrong);
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Localized RTL punctuation is available in both editors without losing the selection",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4288","--strictPort"],{stdio:"ignore"});
+ const url="http://127.0.0.1:4288";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const source=page.getByTestId("rtl-source");
+  const original="AC ← 0; E ← 0";
+  await source.fill(original);
+  await source.evaluate(el=>{el.focus();el.setSelectionRange(6,7);});
+  await page.getByTestId("rtl-pad-toggle").click();
+  const semicolon=page.locator('[data-symbol="؛"]');
+  await semicolon.waitFor({timeout:3000});
+  assert.match(await semicolon.getAttribute("aria-label"),/ترتیبی/);
+  await semicolon.press("Enter");
+  assert.equal(await source.inputValue(),"AC ← 0؛ E ← 0");
+  assert.equal(await semicolon.evaluate(el=>el===document.activeElement),true);
+  const simultaneous="OUTR ← AC(0-7), FGO ← 0";
+  await source.fill(simultaneous);
+  await source.evaluate(el=>{el.focus();const start=el.value.indexOf(",");el.setSelectionRange(start,start+1);});
+  await page.getByTestId("rtl-editor-toggle").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  const comma=page.locator('[data-symbol="،"]');
+  assert.match(await comma.getAttribute("aria-label"),/هم‌زمان/);
+  await comma.press("Space");
+  await page.getByTestId("rtl-editor-toggle").click();
+  assert.equal(await source.inputValue(),"OUTR ← AC(0-7)، FGO ← 0");
+ }finally{await browser?.close();server.kill();}
+});
+
 test("RTL library search matches the accepted Unicode assignment arrows without merging tokens",async()=>{
  const url="http://127.0.0.1:4144";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
