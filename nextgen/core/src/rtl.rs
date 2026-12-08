@@ -217,6 +217,26 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
     }
     let mut out=Vec::new();let mut i=0;
     while i<tokens.len(){
+        // Only a whole AC or E can complement itself. Rewrite one exact
+        // standalone transfer to the existing prefix-complement template.
+        // Leave slices, nested groups, and extra operands for strict matching.
+        if (i==0 || tokens[i-1].text==",") && matches!(tokens[i].text.as_str(),"AC"|"E")
+            && tokens.get(i+1).is_some_and(|a|matches!(a.text.as_str(),"←"|"="))
+        {
+            let register=&tokens[i].text;
+            let at_boundary=|end:usize|tokens.get(end).map_or(true,|t|t.text==",");
+            let operand=match &tokens[i+2..]{
+                [op,open,value,close,..] if matches!(op.text.as_str(),"~"|"NOT")&&open.text=="("
+                    && value.text.as_str()==register.as_str()&&close.text==")"&&at_boundary(i+6)=>Some((op,value,6)),
+                [op,value,..] if op.text=="NOT"&& value.text.as_str()==register.as_str()&&at_boundary(i+4)=>Some((op,value,4)),
+                _=>None,
+            };
+            if let Some((op,value,len))=operand{
+                out.extend([tokens[i].clone(),tokens[i+1].clone(),Token{text:"~".into(),column:op.column},value.clone()]);
+                i+=len;
+                continue;
+            }
+        }
         // Treat an explicit address wrapper as one literal token. Emit it
         // directly rather than shifting the remaining input for every match.
         // Bare 0B10 still means hexadecimal; only operands interpret wrappers.

@@ -105,3 +105,7 @@ Verification checkpoint: the original #254 head passed the general and cross-eng
 ## Formatting and long-program stress
 
 Explicit assignment aliases include ←, ⟵, <-, <=, :=, =, ⇐, ⟸ and ≔; Unicode minus/en dash map to the existing minus token. Exactly one balanced parenthesized IF condition may be normalized. The existing single-register equality conditions also accept the literal first (for example, `IF 0 = E THEN ...`); arbitrary predicates, unsupported flags, and incorrect transfer or timing patterns still reject. Timed split rows with the same qualifier/time can finish a reset-first incomplete instruction, but cannot append to an already complete instruction. Independent literal stress fixtures exercise 32 compact forms and all 25 timed instructions, indirect fragments, CRLF/BOM, case, Unicode whitespace, comments, primes and memory parentheses. Unsupported/ambiguous syntax still fails atomically. Fresh CI required.
+
+### Whole-register complement spelling
+
+Compact and microoperation input accept `~(AC)` / `¬(AC)` and `NOT AC` / `NOT(AC)` for accumulator complement, and the same spellings for `E` complement. Each alias must be a complete assignment to that very same whole register. The existing prime forms, opcodes, timed reset and decoder requirements are unchanged. Nested expressions, register slices and combined register-reference instructions are not inferred.
