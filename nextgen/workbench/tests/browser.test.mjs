@@ -3709,3 +3709,65 @@ test("Incomplete fetch, pointer and execution diagnostics guide both dialects in
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Keeping source during an import preserves its conversion diagnostic in both directions",async()=>{
+ const url="http://127.0.0.1:4331";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4331","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.conversionInvokes=0;
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl"||command==="translate_assembly"){
+     window.conversionInvokes++;
+     if(args.source==="HLT")return {rtl:"# HLT\nS ← 0",lines:[1],data_words:0,symbolic:false};
+     if(args.source==="S ← 0")return {assembly:"HLT",lines:[1],guidance:null};
+     if(command==="translate_rtl")throw {code:"RTL_TIMED_MISSING_EXECUTION",line:2,column:1,message:"Add the remaining memory execution steps before resetting SC"};
+     throw {code:"ASM_UNRESOLVED",line:2,column:1,message:"Supply the effective address before execution"};
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  for(const s of [
+   {id:"rtl",ext:"rtl",picker:"rtl-file-input",draft:"T3: AC ← 0, SC ← 0\nD2T4: DR ← M[AR]",next:"S ← 0",code:"RTL_TIMED_MISSING_EXECUTION",output:"HLT"},
+   {id:"reverse",ext:"asm",picker:"reverse-file",draft:"CLA\nADD X",next:"HLT",code:"ASM_UNRESOLVED",output:"# HLT\nS ← 0"},
+  ]){
+   if(s.id==="reverse")await page.getByTestId("direction-reverse").click();
+   const get=id=>page.getByTestId(s.id+"-"+id);
+   const pick=text=>page.getByTestId(s.picker).setInputFiles({name:"classroom."+s.ext,mimeType:"text/plain",buffer:Buffer.from(text)});
+   const count=()=>page.evaluate(()=>window.conversionInvokes);
+   await get("source").fill(s.draft);
+   await get("convert").click();
+   await get("error").filter({hasText:s.code}).waitFor();
+   const before=await count();
+   await pick(s.draft);
+   await page.waitForFunction(id=>!document.querySelector('[data-testid="'+id+'-convert"]').disabled,s.id);
+   assert.equal(await get("error").filter({hasText:s.code}).count(),1,"identical file must not erase the existing diagnosis");
+   await pick(s.next);
+   await get("file-cancel").click();
+   assert.match(await get("error").innerText(),new RegExp(s.code),"keeping source must keep its diagnosis");
+   await pick("bad\u0000file");
+   await get("error").filter({hasText:"SOURCE_FILE_BINARY"}).waitFor();
+   await pick(s.draft);
+   await get("error").filter({hasText:s.code}).waitFor();
+   await get("error").click();
+   assert.equal(await get("source").evaluate(node=>node===document.activeElement),true);
+   assert.equal(await get("source").inputValue(),s.draft);
+   assert.equal(await get("output").inputValue(),"");
+   assert.equal(await get("export").isDisabled(),true);
+   assert.equal(await count(),before,"file choices must not replay conversion");
+   await pick(s.next);
+   await get("file-confirm").click();
+   assert.equal(await get("error").count(),0,"accepted replacement clears the old diagnostic");
+   await get("convert").click();
+   await page.waitForFunction(([id,value])=>document.querySelector('[data-testid="'+id+'-output"]')?.value===value,[s.id,s.output]);
+  }
+ }finally{await browser?.close();server.kill();}
+});
