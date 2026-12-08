@@ -73,7 +73,7 @@ fn localized_digits_and_paired_arabic_commas_are_bounded_to_the_complete_decoder
     for error in [mano_core::rtl::translate_timed(&source).unwrap_err(),mano_core::rtl::translate_auto(&source).unwrap_err()]{
         assert_eq!((error.code,error.line,error.column),("RTL_SYNTAX",2,row.chars().position(|c|c=='💥').unwrap()+1));
     }
-    assert!(mano_core::rtl::translate_auto("T۳: E ← 0، SC ← 0").is_err());
+    assert_eq!(mano_core::rtl::translate_auto("T۳: E ← 0، SC ← 0").unwrap()[0].assembly,"CLE");
     assert!(mano_core::rtl::translate_auto("AC ← M[۱۰۰]").is_err());
 }
 
