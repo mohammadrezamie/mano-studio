@@ -339,6 +339,19 @@ fn control_matches(control:Control,pattern:&Pattern)->bool{
     crate::assembly::FIXED.iter().find(|(name,_)|*name==pattern.name)
         .is_some_and(|(_,word)|(*word&0x0fff)==(1u16<<bit))
 }
+// A diagnostic can advance over a verified prefix, but cannot infer an
+// instruction from that prefix. This is consulted only after recognition fails.
+fn execution_prefix_len<'a>(
+    steps: impl Iterator<Item=&'a Step> + Clone,
+    step_matches: impl Fn(&Step,&Pattern,u8,&str,bool)->bool,
+)->usize{
+    MEMORY.iter().filter(|pattern|pattern.steps.len()>1)
+        .map(|pattern|steps.clone().zip(pattern.steps).enumerate()
+            .take_while(|(i,(step,(time,body)))|
+                step_matches(step,pattern,*time,body,*i+1==pattern.steps.len()))
+            .count())
+        .max().unwrap_or(0)
+}
 fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     let mut exec=block;let mut indirect=false;
     if block[0].time<=2{
@@ -410,7 +423,13 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     if exec.len()==2&&matches(&exec[0],"DR ← M[AR]")&&matches(&exec[1],"AC ← AC + DR, SC ← 0"){
         return Err(exec[1].diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
     }
-    Err(exec[0].diagnostic("RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
+    let bare=exec[0].control==Control::Bare;
+    let matched=execution_prefix_len(exec.iter(),|step,pattern,time,body,_|{
+        step.time==time&&(if bare{step.control==Control::Bare}else{control_matches(step.control,pattern)})
+            &&matches(step,body)
+    });
+    let offending=exec.get(matched).unwrap_or(&exec[0]);
+    Err(offending.diagnostic("RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
 }
 /// Accept strict timed blocks, optional canonical fetch/decode and indirect path,
 /// plus decoder-qualified or bare execution fragments. An explicit indirect
@@ -587,7 +606,10 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
                 if exec+1<rows.len()&&matches(&rows[exec].0,"DR ← M[AR]")&&matches_untimed(&rows[exec+1].0,"AC ← AC + DR, SC ← 0",true){
                     return Err(rows[exec+1].0.diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
                 }
-                return Err(rows[exec].0.diagnostic("RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
+                let matched=execution_prefix_len(rows[exec..].iter().map(|row|&row.0),
+                    |step,_,_,body,final_step|matches_untimed(step,body,final_step));
+                let offending=rows.get(exec+matched).unwrap_or(&rows[exec]);
+                return Err(offending.0.diagnostic("RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
             }
             _=>return Err(rows[exec].0.diagnostic("RTL_AMBIGUOUS","Multiple instruction interpretations; use explicit timing or instruction shorthand")),
         }
