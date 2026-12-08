@@ -69,7 +69,10 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     }else if let Some((clock,bit))=t.split_once("PB"){
         (clock,Some(("PB",bit)))
     }else{(t,None)};
-    if let Some(index)=t.chars().position(|c|!c.is_ascii_digit()).or(t.is_empty().then_some(0)){
+    if t.is_empty(){
+        return Err(diag(line,column_at(clock_start),"RTL_TIMING_MISSING_CLOCK","Add a clock number after T (T0 through T15)"));
+    }
+    if let Some(index)=t.chars().position(|c|!c.is_ascii_digit()){
         return Err(diag(line,column_at(clock_start+index),"RTL_TIMING","Invalid sequence-counter label"));
     }
     let time=t.parse::<u8>().ok().filter(|n|*n<=15)
@@ -600,7 +603,7 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
             if let Some(after)=normalized.strip_prefix("R'").or_else(||normalized.strip_prefix('R')){
                 // Route normal and explicitly unsupported interrupt cycles
                 // to the timed parser rather than interpreting their bodies as shorthand.
-                return matches!(after.as_bytes(),[b'T', second, ..] if second.is_ascii_digit());
+                return after=="T"||matches!(after.as_bytes(),[b'T', second, ..] if second.is_ascii_digit());
             }
             // An initial I (possibly complemented) can precede a D term.
             // Keep malformed control labels in timed mode for diagnostics.
@@ -612,7 +615,7 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
                 }
                 None=>normalized.as_str(),
             };
-            matches!(prefix.as_bytes(),[b'T'|b'D', second, ..] if second.is_ascii_digit())
+            prefix=="T"||matches!(prefix.as_bytes(),[b'T'|b'D', second, ..] if second.is_ascii_digit())
         }else{false}
     });
     if labelled||super::reverse::has_address_metadata(source){

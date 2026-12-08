@@ -51,14 +51,15 @@ export function diagnostic(e:unknown):Diagnostic{
 }
 
 /** Map native scalar columns to editor offsets, preserving a pasted document marker. */
-export function rtlDiagnosticSpan(row:string,line:number,column:number):{start:number;end:number}{
+export function rtlDiagnosticSpan(row:string,line:number,column:number,code?:string):{start:number;end:number}{
  // The Rust parser consumes one document-initial BOM before numbering columns.
  // An editor can still display that marker internally (e.g. after paste).
  const marker=line===1&&row.startsWith("\uFEFF")?1:0;
  const scalars=Array.from(row.slice(marker));
  const index=column-1;
  const start=marker+scalars.slice(0,index).join("").length;
- return {start,end:start+(scalars[index]?.length??0)};
+ // Missing clock numbers are inserted before the indicated token, not over it.
+ return {start,end:start+(code==="RTL_TIMING_MISSING_CLOCK"?0:(scalars[index]?.length??0))};
 }
 
 export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm"):Diagnostic{
@@ -112,6 +113,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_UNSUPPORTED:"این ساختار فشرده معادل دستور پشتیبانی‌شدهٔ مانو نیست.",
  RTL_LIMIT:"اندازه ورودی از سقف یک مِبی‌بایت بیشتر است.",
  RTL_NO_INSTRUCTION:"هیچ دستور کامل قابل تبدیل پیدا نشد.",
+ RTL_TIMING_MISSING_CLOCK:"پس از T شمارهٔ گام زمانی را وارد کنید (از T0 تا T15).",
  RTL_TIMING:"برچسب زمانی معتبر نیست؛ از T0 تا T15 استفاده کنید.",
  RTL_TIMING_NUMBER:"رقم‌های یک عدد را در برچسب زمان یا انتخاب‌گر بیت بدون فاصله بنویسید.",
  RTL_INTERRUPT_CYCLE:"چرخهٔ وقفه یک دستور اسمبلی نیست و تبدیل نمی‌شود.",

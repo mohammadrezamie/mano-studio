@@ -182,7 +182,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   if(!element)return;
   const lines=element.value.split("\n"),row=lines[error.line-1];
   if(row===undefined)return;
-  const {start,end}=rtlDiagnosticSpan(row,error.line,error.column);
+  const {start,end}=rtlDiagnosticSpan(row,error.line,error.column,error.code);
   const offset=lines.slice(0,error.line-1).reduce((n,line)=>n+line.length+1,0);
   element.focus();element.setSelectionRange(offset+start,offset+end);
  }
