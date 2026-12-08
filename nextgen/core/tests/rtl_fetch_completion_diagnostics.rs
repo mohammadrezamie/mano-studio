@@ -53,3 +53,26 @@ R′T1: AC ← 0
 {pointer}");
     reject(&bad, "RTL_FETCH", 2, 1);
 }
+
+#[test]
+fn truncated_memory_execution_names_missing_steps_instead_of_a_reset() {
+    let read = "D₂T₄: DR ← M[AR]";
+    reject(read, "RTL_TIMED_MISSING_EXECUTION", 1, 1);
+    let bare_read = "T4: DR ← M[AR]";
+    reject(bare_read, "RTL_TIMED_MISSING_EXECUTION", 1, 1);
+    let isz_increment = "D6T5: DR ← DR + 1";
+    let isz_prefix = format!("D6T4: DR ← M[AR]؛\u{2003}{isz_increment}");
+    let column = isz_prefix[..isz_prefix.find(isz_increment).unwrap()].chars().count() + 1;
+    reject(&isz_prefix, "RTL_TIMED_MISSING_EXECUTION", 1, column);
+    let completed = format!("{isz_prefix}; D6T6: M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1, SC ← 0");
+    assert_eq!(translate_auto(&completed).unwrap()[0].assembly, "ISZ X");
+
+    let branch_prefix = format!("{FIRST}\n{READ}\n{DECODE}\nT3: AR ← M[AR]\n  D5T4: M[AR] ← PC, AR ← AR + 1");
+    reject(&branch_prefix, "RTL_TIMED_MISSING_EXECUTION", 5, 3);
+    let completed = format!("{branch_prefix}\nD5T5: PC ← AR, SC ← 0");
+    assert_eq!(translate_auto(&completed).unwrap()[0].assembly, "BSA I X");
+
+    reject("D5T4: DR ← M[AR]", "RTL_INCOMPLETE", 1, 1);
+    reject("D6T4: DR ← M[AR]\nT5: DR ← DR + 1", "RTL_INCOMPLETE", 2, 1);
+    reject("D2T4: DR ← M[AR]\nD2T5: AC ← DR", "RTL_INCOMPLETE", 2, 1);
+}
