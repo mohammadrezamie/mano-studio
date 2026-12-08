@@ -1,3 +1,7 @@
+## 2026-12-08 — keep the current RTL document during repeated transfers
+
+Sending identical reverse output in automatic mode leaves the translated output and file name intact and dismisses any older, unconfirmed replacement. An explicit mode-only switch for the same source invalidates the old translation without dropping its imported filename. Browser regression covers both paths; the installed Windows smoke also checks that a repeated transfer cancels an older example prompt without writing a file. No engine, release, or download change.
+
 ## 2026-12-08 — reconcile shared parenthesized skip action
 
 - Carry #472's exact single-action normalization and regression cases onto current Beta after #482. Preserve all intervening changes. Original five CI workflows passed; fresh combined-tree qualification required before merge. No release change.
