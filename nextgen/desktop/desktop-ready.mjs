@@ -521,6 +521,9 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===roundtrip.assembly);
+   const roundTripNotice=document.querySelector('[data-testid="rtl-round-trip-notice"]')?.textContent??"";
+   if(!(/original data words|کلمه‌های دادهٔ اصلی/.test(roundTripNotice)&&/original memory layout|چیدمان حافظهٔ اصلی/.test(roundTripNotice))||
+      /Original operand addresses|آدرس عملوند اصلی/.test(roundTripNotice))throw Error("Forward round trip lost the reverse program notice or misreported exact operands");
    // Repeat the exact transfer on the installed WebView. This must not open
    // another replacement prompt, discard the completed output, or write a file.
    const beforeRepeat=await invoke("export_count");
