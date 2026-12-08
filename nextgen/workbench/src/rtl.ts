@@ -126,6 +126,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_UNTIMED_FETCH_MISSING_READ:"پس از انتقال PC به AR، مرحلهٔ خواندن دستور را اضافه کنید.",
  RTL_UNTIMED_FETCH_MISSING_DECODE:"پس از خواندن دستور، مرحلهٔ رمزگشایی را اضافه کنید.",
  RTL_INDIRECT_NO_EXECUTION:"آدرس غیرمستقیم مشخص است؛ مرحله‌های اجرای دستور حافظه را اضافه کنید.",
+ RTL_TIMED_MISSING_EXECUTION:"پیش از صفر کردن SC، مرحله‌های باقی‌ماندهٔ اجرای دستور حافظه را اضافه کنید.",
  RTL_TIMED_NO_EQUIVALENT:"زمان‌بندی، شرط و ریزعملیات با هیچ دستور کامل پشتیبانی‌شده‌ای منطبق نیستند.",
  RTL_STEP_TIMING:"ریزعملیات با یک دستور شناخته‌شده منطبق است، اما در مرحله زمانی نادرست قرار دارد؛ شماره T را با جدول مانو مقایسه کنید.",
  RTL_DECODER_MISMATCH:"کد رمزگشا یا بیت انتخاب دستور با ریزعملیات سازگار نیست؛ شماره D و B را بررسی کنید.",

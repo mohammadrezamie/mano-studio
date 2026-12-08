@@ -3656,7 +3656,7 @@ test("Only actual placeholder operands are marked, and the first can be selected
  }finally{await browser?.close();server.kill();}
 });
 
-test("Incomplete fetch and indirect address diagnostics guide both dialects in both languages",async()=>{
+test("Incomplete fetch, pointer and execution diagnostics guide both dialects in both languages",async()=>{
  const url="http://127.0.0.1:4144";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -3677,6 +3677,8 @@ test("Incomplete fetch and indirect address diagnostics guide both dialects in b
    [untimed.join("\n"),3,"RTL_FETCH_NO_EXECUTION",timedCases[2][1],timedCases[2][2]],
    ...["T3: IF I = 1 THEN AR ← M[AR]","IF I = 1 THEN AR ← M[AR]"].map(source=>[source,1,
     "RTL_INDIRECT_NO_EXECUTION","The indirect address is resolved; add the memory instruction's execution steps","مرحله‌های اجرای دستور حافظه را اضافه کنید"]),
+   ["D₂T₄: DR ← M[AR]",1,"RTL_TIMED_MISSING_EXECUTION","Add the remaining memory execution steps before resetting SC","مرحله‌های باقی‌ماندهٔ اجرای دستور حافظه را اضافه کنید"],
+   ["D2T4: DR ← M[AR]\nD2T5: AC ← DR",2,"RTL_INCOMPLETE","Instruction requires final SC reset","صفر شدن SC در حالت زمان‌دار"],
   ];
   for(const lang of ["en","fa"]){
    const context=await browser.newContext();
