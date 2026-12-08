@@ -36,7 +36,7 @@ def read_amd64_exe(path):
     return data
 
 
-STABLE_INFO = """Mano Studio 1.0.0 - Windows x64 no-install edition
+STABLE_INFO = """Mano Studio {version} - Windows x64 no-install edition
 
 Extract the entire ZIP into a writable folder and run mano-studio-gen2.exe.
 The Microsoft Edge WebView2 Evergreen Runtime must already be installed.
@@ -49,14 +49,24 @@ verified automatic migration. See notices/ for license and source details.
 """
 
 
-def package(exe, notices, commit, tree, output, *, channel="preview"):
+def package(exe, notices, commit, tree, output, *, channel="preview", version=None):
     if channel not in {"preview", "stable"}:
         raise ValueError("Unsupported channel")
+    if channel == "stable":
+        # Preserve the frozen initial release invocation; subsequent candidates
+        # must pass their independently verified application version explicitly.
+        version = "1.0.0" if version is None else version
+        if not isinstance(version, str) or not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", version) or any(
+            int(part) > 65535 for part in version.split(".")
+        ):
+            raise ValueError("Expected a canonical stable major.minor.patch version")
+    elif version is not None:
+        raise ValueError("Preview archives cannot declare a stable version")
     if exe.name != EXE or not all(re.fullmatch(r"[a-f0-9]{40}", x) for x in (commit, tree)):
         raise ValueError("Expected application filename, commit and tree")
     if notices.is_symlink() or not notices.is_dir():
         raise ValueError("Expected a staged notice directory")
-    payload = {EXE: read_amd64_exe(exe), "OPEN-FIRST.txt": (STABLE_INFO if channel == "stable" else INFO).encode()}
+    payload = {EXE: read_amd64_exe(exe), "OPEN-FIRST.txt": (STABLE_INFO.format(version=version) if channel == "stable" else INFO).encode()}
     seen = set()
     for p in sorted(notices.rglob("*")):
         if p.is_symlink():
@@ -129,7 +139,7 @@ def package(exe, notices, commit, tree, output, *, channel="preview"):
     manifest_name = "preview-manifest.json"
     if channel == "stable":
         manifest.pop("public_release_approved")
-        manifest["version"] = "1.0.0"
+        manifest["version"] = version
         manifest["publication_authority"] = "Official GitHub release metadata and separate verified release evidence"
         manifest_name = "release-manifest.json"
     payload[manifest_name] = (json.dumps(manifest, indent=2) + "\n").encode()
@@ -157,8 +167,9 @@ def main():
     parser.add_argument("--tree", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--channel", choices=("preview", "stable"), default="preview")
+    parser.add_argument("--version", help="Canonical Stable application version; initial v1.0.0 workflow remains compatible")
     a = parser.parse_args()
-    package(a.exe, a.notices, a.commit, a.tree, a.output, channel=a.channel)
+    package(a.exe, a.notices, a.commit, a.tree, a.output, channel=a.channel, version=a.version)
 
 
 if __name__ == "__main__":

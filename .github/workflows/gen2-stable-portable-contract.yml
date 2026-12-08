@@ -1,0 +1,32 @@
+name: Gen 2 Stable Portable contract
+on:
+  pull_request:
+    branches: ['release/gen2-stable-v1']
+    paths:
+      - 'nextgen/desktop/portable_candidate.py'
+      - 'nextgen/desktop/test_portable_candidate.py'
+      - 'nextgen/audit/verify_stable_portable_identity.py'
+      - 'nextgen/audit/test_verify_stable_portable_identity.py'
+      - '.github/workflows/gen2-stable-portable-contract.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: nextgen/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_portable_candidate
+      - run: python -m unittest discover -s ../audit -p test_verify_stable_portable_identity.py -v
