@@ -130,6 +130,10 @@ within the same comma-separated group. BSA still requires matching effective
 addresses. A semicolon is sequential, not a way to split these compact
 instructions. Assembly-to-RTL continues to generate the canonical forms above.
 
+Compact BSA and ISZ also accept the unit increment with `1` first. The same
+checks still apply to direct and indirect addresses, and ISZ requires its
+zero test on the incremented memory value, in that order.
+
 ### Direct and indirect addressing
 
 For instruction-level memory templates, one nested memory reference denotes

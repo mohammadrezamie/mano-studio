@@ -398,6 +398,16 @@ const RULES:&[Rule]=&[
     Rule{pattern:"FGI ← 0, AC(0-7) ← INPR",mnemonic:"INP",indirect:false},
     Rule{pattern:"FGO ← 0, OUTR ← AC(0-7)",mnemonic:"OUT",indirect:false},
     Rule{pattern:"AC ← 1 + AC",mnemonic:"INC",indirect:false},
+    // A unit increment may put 1 first. ISZ still tests the new value
+    // of the very same memory operand after incrementing it.
+    Rule{pattern:"M[@] ← PC, PC ← 1 + @",mnemonic:"BSA",indirect:false},
+    Rule{pattern:"PC ← 1 + @, M[@] ← PC",mnemonic:"BSA",indirect:false},
+    Rule{pattern:"M[M[@]] ← PC, PC ← 1 + M[@]",mnemonic:"BSA",indirect:true},
+    Rule{pattern:"PC ← 1 + M[@], M[M[@]] ← PC",mnemonic:"BSA",indirect:true},
+    Rule{pattern:"M[@] ← 1 + M[@], IF M[@] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
+    Rule{pattern:"M[@] ← 1 + M[@], IF 0 = M[@] THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
+    Rule{pattern:"M[M[@]] ← 1 + M[M[@]], IF M[M[@]] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:true},
+    Rule{pattern:"M[M[@]] ← 1 + M[M[@]], IF 0 = M[M[@]] THEN PC ← PC + 1",mnemonic:"ISZ",indirect:true},
 ];
 // Compile immutable templates once per process; all callers share read-only tokens.
 fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{
