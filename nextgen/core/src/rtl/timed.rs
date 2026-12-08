@@ -33,6 +33,19 @@ fn timing_prefix_symbol(c:char)->char{
 fn normalized_timing_head(raw:&str)->String{
     raw.chars().filter(|c|!c.is_whitespace()).map(timing_prefix_symbol).collect()
 }
+fn clock_sign(c:char)->bool{matches!(c,'+'|'-'|'−')}
+fn looks_like_clock_label(label:&str)->bool{
+    let Some(clock)=label.strip_prefix('T') else{return false;};
+    let mut chars=clock.chars();
+    match chars.next(){
+        None=>true,
+        Some(c) if c.is_ascii_digit()=>true,
+        // A signed number is not a valid clock but still belongs to the
+        // timed parser. Do not treat arbitrary T-prefixed words as labels.
+        Some(c) if clock_sign(c)=>chars.next().is_none_or(|digit|digit.is_ascii_digit()),
+        _=>false,
+    }
+}
 fn split_timing_number(raw:&str)->Option<usize>{
     let mut previous_digit=false;
     let mut gap_after_digit=false;
@@ -71,6 +84,9 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     }else{(t,None)};
     if t.is_empty(){
         return Err(diag(line,column_at(clock_start),"RTL_TIMING_MISSING_CLOCK","Add a clock number after T (T0 through T15)"));
+    }
+    if t.chars().next().is_some_and(clock_sign){
+        return Err(diag(line,column_at(clock_start),"RTL_TIMING_SIGN","Clock numbers cannot have a sign; use T0 through T15"));
     }
     if let Some(index)=t.chars().position(|c|!c.is_ascii_digit()){
         return Err(diag(line,column_at(clock_start+index),"RTL_TIMING","Invalid sequence-counter label"));
@@ -603,7 +619,7 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
             if let Some(after)=normalized.strip_prefix("R'").or_else(||normalized.strip_prefix('R')){
                 // Route normal and explicitly unsupported interrupt cycles
                 // to the timed parser rather than interpreting their bodies as shorthand.
-                return after=="T"||matches!(after.as_bytes(),[b'T', second, ..] if second.is_ascii_digit());
+                return looks_like_clock_label(after);
             }
             // An initial I (possibly complemented) can precede a D term.
             // Keep malformed control labels in timed mode for diagnostics.
@@ -615,7 +631,7 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
                 }
                 None=>normalized.as_str(),
             };
-            prefix=="T"||matches!(prefix.as_bytes(),[b'T'|b'D', second, ..] if second.is_ascii_digit())
+            looks_like_clock_label(prefix)||matches!(prefix.as_bytes(),[b'D', second, ..] if second.is_ascii_digit())
         }else{false}
     });
     if labelled||super::reverse::has_address_metadata(source){

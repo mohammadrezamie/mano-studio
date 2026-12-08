@@ -115,6 +115,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_NO_INSTRUCTION:"هیچ دستور کامل قابل تبدیل پیدا نشد.",
  RTL_TIMING_MISSING_CLOCK:"پس از T شمارهٔ گام زمانی را وارد کنید (از T0 تا T15).",
  RTL_TIMING:"برچسب زمانی معتبر نیست؛ از T0 تا T15 استفاده کنید.",
+ RTL_TIMING_SIGN:"شمارهٔ گام زمانی نباید علامت داشته باشد؛ از T0 تا T15 استفاده کنید.",
  RTL_TIMING_NUMBER:"رقم‌های یک عدد را در برچسب زمان یا انتخاب‌گر بیت بدون فاصله بنویسید.",
  RTL_INTERRUPT_CYCLE:"چرخهٔ وقفه یک دستور اسمبلی نیست و تبدیل نمی‌شود.",
  RTL_CONTROL:"شرط یا کد رمزگشا معتبر نیست یا ابهام دارد.",
