@@ -5,6 +5,8 @@ on:
     paths:
       - 'nextgen/desktop/portable_candidate.py'
       - 'nextgen/desktop/test_portable_candidate.py'
+      - 'nextgen/audit/verify_stable_portable_identity.py'
+      - 'nextgen/audit/test_verify_stable_portable_identity.py'
       - '.github/workflows/gen2-stable-portable-contract.yml'
 permissions:
   contents: read
@@ -27,3 +29,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest -v test_portable_candidate
+      - run: python -m unittest discover -s ../audit -p test_verify_stable_portable_identity.py -v
