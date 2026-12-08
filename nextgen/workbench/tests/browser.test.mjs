@@ -1043,6 +1043,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const pickerProject=page.getByTestId("project-file");
   const importFixture=async value=>pickerProject.setInputFiles({name:"fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(value))});
   await importFixture(project);
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
   const download=page.waitForEvent("download");
@@ -1082,6 +1083,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   const rawQt=await readFile(new URL("./fixtures/qt-beta-full-adder.mano-logic.json",import.meta.url));
   await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano-logic.json",mimeType:"application/json",buffer:rawQt});
+  await page.getByTestId("project-replace-confirm").click();
   // Reloading the Qt design alone resets all inputs; saved Qt files hold topology, not current input values.
   await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
@@ -1131,6 +1133,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const aPosition=atEdge.payload.positions.find(([id])=>id==="A");
   aPosition.splice(1,2,820,384);
   await importFixture(atEdge);
+  await page.getByTestId("project-replace-confirm").click();
   const edgeGate=page.locator('[data-node="A"]');
   await page.waitForFunction(()=>document.querySelector('[data-node="A"]')?.getAttribute("transform")==="translate(820 384)");
   await edgeGate.press("ArrowRight");
@@ -1183,6 +1186,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
    assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"0");
   }
   await importFixture(project);
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   await page.getByRole("button",{name:"Add component INPUT"}).click();
   const ids=await page.locator("[data-node]").evaluateAll(ns=>ns.map(n=>n.dataset.node));
