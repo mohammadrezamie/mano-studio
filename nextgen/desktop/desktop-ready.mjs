@@ -156,6 +156,10 @@ async function ready(){
    // Exercise the new notation and structured errors through actual native IPC.
    const notation=await invoke("translate_rtl",{source:"ac ⟵ m(0xAC)\nAC ← M(M(0x123))",mode:"auto"});
    if(notation.assembly!=="LDA 0AC\nLDA I 123")throw Error("Native notation normalization failed");
+   mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   setSource("AC ← M[ DEC ( 1۲٣ ) ]\nPC ← M[BIN(١١٠٠١٠٠)]\nM[HEX(٠F)] ← AC");
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 07B\nBUN I 064\nSTA 00F");
    // Exercise equivalent textbook control terms in the actual workbench, not
    // just at the parser boundary. A contradictory bit must never leave output.
    const decoderTrace="# Decoder-qualified classroom trace\nI′ D₇ T₃ rB₁₁: AC ← 0, SC ← 0\nI D7′ T3: AR ← M[AR]\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0\nI D7 T3 pB11: AC(0-7) ← INPR, FGI ← 0, SC ← 0";
