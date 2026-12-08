@@ -408,7 +408,7 @@ fn timed_groups(body:&str)->impl Iterator<Item=(usize,usize,&str)>{
         let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
         let line=idx+1;
         let blank=visible.trim().is_empty();
-        visible.split(';').scan(0usize,move |offset,part|{
+        visible.split(super::sequential_separator).scan(0usize,move |offset,part|{
             if blank{return None;}
             let col=*offset;
             *offset+=part.chars().count()+1;

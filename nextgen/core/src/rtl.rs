@@ -185,7 +185,8 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
             i+=1;
             match c{
                 arrow if single_assignment_arrow(arrow)=>"←".into(),'∧'|'&'=>"&".into(),'−'|'–'=>"-".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
-                '='|'+'|'-'|'('|')'|'['|']'|':'|','=>c.to_string(),
+                '،'|','=>",".into(),
+                '='|'+'|'-'|'('|')'|'['|']'|':'=>c.to_string(),
                 '@' if template=>"@".into(),
                 _=>return Err(diag(number,col,"RTL_SYNTAX","Unrecognized token in instruction-level RTL")),
             }
@@ -496,12 +497,15 @@ fn source_lines(source:&str)->impl Iterator<Item=&str>{
     physical_rows(document_body(source))
 }
 
+// Both spellings take one Unicode scalar column and have sequential semantics.
+fn sequential_separator(symbol:char)->bool{matches!(symbol,';'|'؛')}
+
 // Empty groups are syntax errors; a blank/comment-only line is allowed.
 fn sequential_groups(raw:&str,line:usize)->Result<Vec<Vec<Token>>,Diagnostic>{
     let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
     if visible.trim().is_empty(){return Ok(Vec::new());}
     let mut groups=Vec::new();let mut offset=0;
-    for segment in visible.split(';'){
+    for segment in visible.split(sequential_separator){
         let tokens=canonicalize(lex(segment,line,false).map_err(|mut d|{d.column+=offset;d})?);
         if tokens.is_empty(){return Err(diag(line,offset+1,"RTL_SYNTAX","Empty sequential transfer group"));}
         groups.push(tokens.into_iter().map(|mut t|{t.column+=offset;t}).collect());

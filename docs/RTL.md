@@ -31,8 +31,10 @@ reported, not guessed.
 | Indirect memory | M[M[100]] | One level of indirection is supported. |
 | Time label | T0:, T 3 :, t3:, T10:, T۳: | Labels are optional. Persian and Arabic-Indic digits are supported in timing labels and in the separately documented selectors and decoder vector. |
 | Control-time label | R′T₀:, D₁T₄:, D۷ I′ T٣ rB۱۰: | Prime marks and ASCII, subscript, Persian and Arabic-Indic label digits are normalized. Number tokens cannot be split by whitespace. |
-| Decoder group | `D0-D7`, `D0...D7`, `D0, ..., D7`, `D₀ … D₇`, `D۰، …، D۷`, `D0, D1, D2, D3, D4, D5, D6, D7` | All denote the complete Mano decoder destination. The explicit list must contain exactly D0 through D7, in order, followed by the assignment operator. Persian, Arabic-Indic and subscript digits and Arabic commas are scoped to this vector; the real decode and other fetch transfers are still required. |
+| Decoder group | `D0-D7`, `D0...D7`, `D0, ..., D7`, `D₀ … D₇`, `D۰، …، D۷`, `D0, D1, D2, D3, D4, D5, D6, D7` | All denote the complete Mano decoder destination. The explicit list must contain exactly D0 through D7, in order, followed by the assignment operator. Persian, Arabic-Indic and subscript digits are accepted within the vector; the real decode and other fetch transfers are still required. |
 | Decoder marker | Decode IR | May be used as a standalone decode marker. |
+| Parallel transfer separator | `,` or `،` | Both commas keep transfers in the same step. |
+| Sequential group separator | `;` or `؛` | Both semicolons start a new group. A timed group still needs its own label. |
 
 Keywords and register names are case-insensitive ASCII. Unicode letters that case-fold into ASCII are invalid in code; the documented Unicode symbols and comments remain supported. Whitespace may vary around
 operators, commas, brackets and parentheses, but whitespace inside an

@@ -26,7 +26,7 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
         if text.trim().is_empty(){continue;}
         // A semicolon starts another group even on the same physical row.
         // Leave multi-group diagnostics to the standard engine.
-        if row.is_some()||text.contains(';'){return Err(original);}
+        if row.is_some()||text.contains(super::sequential_separator){return Err(original);}
         row=Some((i+1,text));
     }
     let Some((line,text))=row else{return Err(original);};
