@@ -1,3 +1,7 @@
+## 2026-12-08 — make the hosted workbench check reproducible
+
+The Gen 2 browser gate pins Ubuntu 24.04 and allows 18 minutes for dependency setup plus the full workbench suite. On an earlier Ubuntu 26.04 run, browser dependencies took about 11 minutes, so the 12-minute job limit cancelled the suite after 16 passing tests. The retry completed all 74 tests. Pinning the image keeps operating-system upgrades explicit; the larger timeout leaves room for transient setup delays. The locked browser dependencies, test commands, evidence uploads, and Beta-only scope are unchanged.
+
 ## 2026-12-08 — locate unresolved Assembly operands before running
 
 The forward workbench identifies actual `X` operands in the native Assembly listing. Its bilingual notice is associated with output and export, and a keyboard-accessible action selects the first placeholder in the read-only listing. A draft can still be exported verbatim; the assembler still requires a real effective address, and nothing infers or inserts an address. The notice clears with an edited source or a result containing only exact operands.
