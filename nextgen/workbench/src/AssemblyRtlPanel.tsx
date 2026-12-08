@@ -10,12 +10,15 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  const fa=lang==="fa";
  const {mode,setMode,source,setSource}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed"]);
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
- const [result,setResult]=useState<ReverseTranslation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
+ const [result,setResult]=useState<ReverseTranslation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
+ // File read failures do not replace the diagnosis attached to the current source.
+ const [fileError,setFileError]=useState<Diagnostic|null>(null);
+ const error=fileError??conversionError;
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
  const keep=useRef<HTMLButtonElement>(null);
  // A file read may finish while another workspace owns focus.
  useLayoutEffect(()=>{if(active&&pending)keep.current?.focus();},[active,pending]);
- function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
+ function invalidate(){revision.current++;setResult(null);setConversionError(null);setFileError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
  function loadExample(){
@@ -31,19 +34,19 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  async function load(f?:File){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
-  const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPending(null);
+  const id=++revision.current;setExportStatus("");setFileError(null);setBusy(false);setReading(false);setPending(null);
   const limit=sourceContainerLimitError(f.size,f.name);
-  if(limit){setError(sourceFileDiagnostic(new Error(limit),f.name,"asm"));return;}
+  if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"asm"));return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
-  catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"asm"));}
+  catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"asm"));}
   finally{if(id===revision.current)setReading(false);}
  }
  async function convert(){
   if(!native||busy||reading||pending||!source.trim())return;
-  const id=++revision.current;setExportStatus("");setBusy(true);setResult(null);setError(null);
+  const id=++revision.current;setExportStatus("");setBusy(true);setResult(null);setConversionError(null);setFileError(null);
   try{const r=await reverseTranslate(source,mode);if(id===revision.current)setResult(r);}
-  catch(e){if(id===revision.current)setError(diagnostic(e));}
+  catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
  async function save(){

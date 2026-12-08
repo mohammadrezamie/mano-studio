@@ -36,7 +36,7 @@ function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel
 }
 export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;theme:string}){
  const {mode,setMode,source,setSource}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
- const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
+ const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
  const forwardVisible=active&&direction==="forward";
  const [hasOpenedEditor,setHasOpenedEditor]=useState(false);
@@ -45,7 +45,11 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  },[forwardVisible]);
  // Keep Monaco mounted across view switches so a read-only visit to the plain editor does not discard Undo.
  const forwardActive=forwardVisible||hasOpenedEditor;
+ // An import error may temporarily cover, but must not erase, the active source diagnosis.
+ const [fileError,setFileError]=useState<Diagnostic|null>(null);
+ const error=fileError??conversionError;
  const displayedError=useMemo(()=>error?localizeDiagnostic(error,lang):null,[error,lang]);
+ const editorError=useMemo(()=>conversionError?localizeDiagnostic(conversionError,lang):null,[conversionError,lang]);
  const roundTrip=useMemo(()=>result?roundTripCaveats(source):null,[result,source]);
  const unresolvedOperands=useMemo(()=>{
   if(!result)return null;
@@ -76,7 +80,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function clearReplacement(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);}
- function invalidate(){clearReplacement();revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);setExportStatus("");}
+ function invalidate(){clearReplacement();revision.current++;setResult(null);setConversionError(null);setFileError(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  const editorToggle=useRef<HTMLButtonElement>(null);
  const focusOnReturn=useRef(false);
@@ -170,9 +174,9 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  function applyExample(example:Pick<RtlExample,"source"|"mode">){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}
  async function convert(){
   if(reading||busy||replacementPending)return;
-  const id=++revision.current;setExportStatus("");setResult(null);setError(null);setBusy(true);
+  const id=++revision.current;setExportStatus("");setResult(null);setConversionError(null);setFileError(null);setBusy(true);
   try{const response=await translate(source,mode);if(id===revision.current)setResult(response);}
-  catch(e){if(id===revision.current)setError(diagnostic(e));}
+  catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
  async function exportFile(annotated=false){
@@ -198,12 +202,12 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  async function loadFile(f:File|undefined){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
-  const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
+  const id=++revision.current;setExportStatus("");setFileError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
   const limit=sourceContainerLimitError(f.size,f.name);
-  if(limit){setError(sourceFileDiagnostic(new Error(limit),f.name,"rtl"));return;}
+  if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"rtl"));return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
-  catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"rtl"));}
+  catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"rtl"));}
   finally{if(id===revision.current)setReading(false);}
  }
  function focusError(){
@@ -238,7 +242,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   {lang==="fa"?"متن فعلی RTL و خروجی تبدیل پاک شوند؟ فایل روی دستگاه تغییر نمی‌کند.":"Clear the current RTL draft and translation? The original file is not changed."}
  </RtlReplacePrompt>}
  <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={switchEditorView} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
- <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={displayedError?.origin==="file"?null:displayedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={unresolvedId} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={editorError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={unresolvedId} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
  {unresolvedOperands&&<div className="rtlActions">
   <p id="rtl-unresolved-operands" data-testid="rtl-unresolved-operands" className="rtlError" role="status">
    {lang==="fa"?`${unresolvedOperands.count.toLocaleString("fa-IR")} عملوند هنوز آدرس ندارد. `:`${unresolvedOperands.count} ${unresolvedOperands.count===1?"operand has":"operands have"} no address yet. `}

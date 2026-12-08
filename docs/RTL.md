@@ -292,6 +292,8 @@ from comments or instruction position.
 | INPUT_TYPE | API input was not a text string |
 | INTERNAL_TRANSLATION_ERROR | The GUI caught an unexpected internal engine exception and withheld output |
 
+Importing identical source or declining a replacement preserves the active conversion diagnosis. A file read failure is reported separately and does not erase the existing source diagnosis.
+
 A failed translation never exposes a successful Assembly result. The CLI and GUI
 must not export a partial or guessed program.
 
