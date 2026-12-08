@@ -3607,3 +3607,51 @@ test("Circuit examples from the academy, menu and lab preserve edited work until
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Only actual placeholder operands are marked, and the first can be selected in both languages",async()=>{
+ const url="http://127.0.0.1:4228";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4228","--strictPort"],{stdio:"ignore"});
+ const unresolved="LDA 00E\nBUN I X\nADD X\nHLT", resolved="LDA 00E\nBUN I 100\nADD 00F\nHLT";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   await page.addInitScript(({lang,unresolved,resolved})=>{
+    localStorage.setItem("mano.lang",lang);
+    localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="translate_rtl")return {assembly:args.source.includes("M[AR]")?unresolved:resolved,lines:[1,2,3,4],guidance:null};
+     if(command==="save_export_file"){window.__operandExport=args;return args.fileName;}
+     throw Error("Unexpected native request: "+command);
+    }}};
+   },{lang,unresolved,resolved});
+   const get=id=>page.getByTestId(id);
+   await page.goto(url);
+   await get("nav-rtl").click();
+   await get("rtl-editor-toggle").click();
+   const source=get("rtl-source"),output=get("rtl-output"),warning=get("rtl-unresolved-operands");
+   await source.fill("AC ← M[00E]\nIF I = 1 THEN AR ← M[AR]\nPC ← AR\nDR ← M[AR]\nAC ← AC + DR, E ← Cout\nS ← 0");
+   await get("rtl-convert").click();
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-output"]').value===text,unresolved);
+   assert.equal(await warning.count(),1,"a native X placeholder needs an explicit notice");
+   assert.match(await warning.textContent(),lang==="fa"?/۲.*X/s:/2.*X/s);
+   assert.equal(await output.getAttribute("aria-describedby"),"rtl-unresolved-operands");
+   assert.equal(await get("rtl-export").getAttribute("aria-describedby"),"rtl-unresolved-operands");
+   await get("rtl-unresolved-jump").press("Enter");
+   assert.deepEqual(await output.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),
+     [true,unresolved.indexOf("X"),unresolved.indexOf("X")+1]);
+   await get("rtl-export").click();
+   await page.waitForFunction(()=>Boolean(window.__operandExport));
+   assert.equal((await page.evaluate(()=>window.__operandExport)).content,unresolved+"\n");
+   await source.fill("AC ← M[00E]\nPC ← M[100]\nAC ← AC + M[00F]\nS ← 0");
+   assert.equal(await warning.count(),0,"changing source clears an obsolete warning");
+   await get("rtl-convert").click();
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-output"]').value===text,resolved);
+   assert.equal(await warning.count(),0,"known hexadecimal operands need no warning");
+   assert.equal(await get("rtl-export").getAttribute("aria-describedby"),null);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

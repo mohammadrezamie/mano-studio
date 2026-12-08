@@ -1,3 +1,7 @@
+## 2026-12-08 — locate unresolved Assembly operands before running
+
+The forward workbench identifies actual `X` operands in the native Assembly listing. Its bilingual notice is associated with output and export, and a keyboard-accessible action selects the first placeholder in the read-only listing. A draft can still be exported verbatim; the assembler still requires a real effective address, and nothing infers or inserts an address. The notice clears with an edited source or a result containing only exact operands.
+
 ## 2026-12-08 — keep the current RTL document during repeated transfers
 
 Sending identical reverse output in automatic mode leaves the translated output and file name intact and dismisses any older, unconfirmed replacement. An explicit mode-only switch for the same source invalidates the old translation without dropping its imported filename. Browser regression covers both paths; the installed Windows smoke also checks that a repeated transfer cancels an older example prompt without writing a file. No engine, release, or download change.

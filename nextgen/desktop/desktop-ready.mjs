@@ -125,6 +125,12 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value.startsWith("D2T4"));
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
+   await wait(()=>!!document.querySelector('[data-testid="rtl-unresolved-operands"]'));
+   const assemblyOutput=document.querySelector('[data-testid="rtl-output"]');
+   document.querySelector('[data-testid="rtl-unresolved-jump"]').click();
+   if(document.activeElement!==assemblyOutput||assemblyOutput.selectionStart!==4||assemblyOutput.selectionEnd!==5||
+    document.querySelector('[data-testid="rtl-export"]').getAttribute("aria-describedby")!=="rtl-unresolved-operands")
+    throw Error("The X operand cannot be located or is not announced with export");
    const input=document.querySelector('[data-testid="rtl-source"]');
    const setSource=text=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,text);input.dispatchEvent(new Event("input",{bubbles:true}));};
    mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
