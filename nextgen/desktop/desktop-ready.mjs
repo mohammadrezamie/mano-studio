@@ -557,11 +557,14 @@ async function ready(){
    // Repeat the exact transfer on the installed WebView. This must not open
    // another replacement prompt, discard the completed output, or write a file.
    const beforeRepeat=await invoke("export_count");
+   document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-confirm"]'));
    document.querySelector('[data-testid="direction-reverse"]').click();
    await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
    document.querySelector('[data-testid="reverse-transfer"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    if(document.querySelector('[data-testid="reverse-transfer-confirm"]')
+    ||document.querySelector('[data-testid="rtl-example-confirm"]')
     ||document.querySelector('[data-testid="rtl-output"]')?.value!==roundtrip.assembly
     ||document.querySelector('[data-testid="rtl-export"]')?.disabled!==false)throw Error("Identical native reverse transfer discarded the current conversion");
    const afterRepeat=await invoke("export_count");

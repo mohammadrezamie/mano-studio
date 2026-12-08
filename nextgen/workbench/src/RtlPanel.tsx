@@ -57,7 +57,8 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const focusEditorRef=useRef<(()=>void)|null>(null);
  const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
- function invalidate(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);setExportStatus("");}
+ function clearReplacement(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);}
+ function invalidate(){clearReplacement();revision.current++;setResult(null);setError(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  const editorToggle=useRef<HTMLButtonElement>(null);
  const focusOnReturn=useRef(false);
@@ -103,7 +104,11 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  },[forwardVisible,plain,replacementPending]);
  function resolveReplacement(confirmed:boolean){
   if(pendingClear){if(confirmed){setFileName("");edit("");}else setPendingClear(false);}
-  else if(pendingReverse!==null){if(confirmed){setFileName("");edit(pendingReverse);setMode("auto");}else setPendingReverse(null);}
+  else if(pendingReverse!==null){
+   if(!confirmed)setPendingReverse(null);
+   else if(pendingReverse===source)changeMode("auto");
+   else{setFileName("");edit(pendingReverse);setMode("auto");}
+  }
   else if(pendingFile){if(confirmed)acceptFile(pendingFile);else setPendingFile(null);}
   else if(pendingExample){if(confirmed)applyExample(pendingExample);else setPendingExample(null);}
   else return;
@@ -112,13 +117,17 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  function requestReverseTransfer(text:string){
   // Identical automatic input is a navigation action, not a document replacement.
   if(source===text&&mode==="auto"){
+   // The latest explicit transfer supersedes older replacement choices,
+   // but an in-flight translation of these same bytes can still finish.
+   if(reading){revision.current++;setReading(false);}
+   clearReplacement();
    focusOnReturn.current=true;
    setDirection("forward");
    return;
   }
   // Supersede older pending work without clearing the current draft or result.
   revision.current++;setExportStatus("");
-  setReading(false);setBusy(false);setPendingClear(false);setPendingFile(null);setPendingExample(null);
+  setReading(false);setBusy(false);clearReplacement();
   setDirection("forward");setPendingReverse(text);
  }
  function insertSymbol(text:string,focusEditor:boolean){
@@ -132,8 +141,12 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  }
  function changeMode(value:Mode){invalidate();setMode(value);}
  function loadExample(example:Pick<RtlExample,"source"|"mode">){
-  if(reading||busy||pendingClear||(source===example.source&&mode===example.mode))return;
-  if(source.trim()&&source!==example.source){setPendingReverse(null);setPendingFile(null);setPendingExample(example);return;}
+  if(reading||busy||pendingClear)return;
+  if(source===example.source){
+   if(mode!==example.mode)changeMode(example.mode);
+   return;
+  }
+  if(source.trim()){setPendingReverse(null);setPendingFile(null);setPendingExample(example);return;}
   applyExample(example);
  }
  function applyExample(example:Pick<RtlExample,"source"|"mode">){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}

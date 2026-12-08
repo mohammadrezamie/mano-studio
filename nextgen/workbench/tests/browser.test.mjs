@@ -3044,6 +3044,16 @@ test("Loading the already-open RTL example preserves the translation and file na
   await get("rtl-export").click();
   await page.waitForFunction(()=>Boolean(window.__exampleExport));
   assert.deepEqual(await page.evaluate(()=>window.__exampleExport),{content:original+"\n",fileName:"class-copy.asm",format:"asm"});
+
+  await get("rtl-file-input").setInputFiles({name:"clear-notes.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await get("rtl-file-confirm").click();
+  await convert.click();
+  await get("rtl-library-toggle").click();
+  await get("rtl-library-load").click();
+  assert.equal(await mode.inputValue(),"auto");
+  assert.equal(await source.inputValue(),"AC ← 0");
+  assert.equal(await result.inputValue(),"");
+  assert.match(await get("rtl-file-name").textContent(),/clear-notes\.rtl/,"the example changed only the mode");
  }finally{await browser?.close();server.kill();}
 });
 
@@ -3082,8 +3092,10 @@ test("Sending identical reverse output back preserves the automatic RTL draft an
    await get("reverse-convert").click();
    await get("reverse-transfer").press("Enter");
   };
+  await reverse("CLA");
+  await get("reverse-transfer-confirm").waitFor();
   await reverse("HLT");
-  assert.equal(await get("reverse-transfer-confirm").count(),0,"same input and mode need no replacement");
+  assert.equal(await get("reverse-transfer-confirm").count(),0,"identical transfer supersedes the older unconfirmed replacement");
   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-source");
   assert.equal(await get("rtl-source").inputValue(),rtl);
   assert.equal(await get("rtl-output").inputValue(),"HLT");
@@ -3099,7 +3111,13 @@ test("Sending identical reverse output back preserves the automatic RTL draft an
   assert.equal(await get("rtl-mode").inputValue(),"untimed","a mode change still needs confirmation");
   assert.equal(await get("rtl-source").inputValue(),rtl);
 
-  await get("rtl-mode").selectOption("auto");
+  await get("rtl-convert").click();
+  assert.equal(await get("rtl-output").inputValue(),"HLT");
+  await reverse("HLT");
+  await get("reverse-transfer-confirm").press("Enter");
+  assert.equal(await get("rtl-mode").inputValue(),"auto");
+  assert.equal(await get("rtl-output").inputValue(),"","changing mode invalidates its previous translation");
+  assert.match(await get("rtl-file-name").textContent(),/class-copy\.rtl/,"the same source still belongs to the imported file");
   await get("rtl-convert").click();
   await reverse("CLA");
   await get("reverse-transfer-confirm").waitFor();
