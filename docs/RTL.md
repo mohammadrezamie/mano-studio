@@ -93,6 +93,8 @@ microstep.
 - A timing label with no following transfer is incomplete.
 - T labels are timing metadata, not Assembly symbols or instruction labels.
 
+A timing prefix has one clock label and at most one instruction-bit selector. If a second clock or selector appears in the same prefix, the diagnostic points to the unexpected part in the original source instead of relocating the first clock or selector.
+
 ## Instruction-level shorthand
 
 A plain T label can annotate shorthand. A decoder or control prefix otherwise
