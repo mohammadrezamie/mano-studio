@@ -455,7 +455,19 @@ async function ready(){
     ["legacy-v1.mano-logic.json",legacyCircuit],
     ["legacy-v1.mano",{format:"mano-studio",version:1,kind:"circuit",payload:legacyCircuit}],
    ]){
+    const edited=legacyProbe()==="10";
     openLegacyCircuit(name,body);
+    if(edited){
+     const circuitControl=id=>document.querySelector('[data-testid="'+id+'"]');
+     await wait(()=>document.activeElement===circuitControl("project-replace-keep"));
+     if(legacyProbe()!=="10")throw Error("Pending legacy project replaced the edited circuit");
+     circuitControl("project-replace-keep").click();
+     await wait(()=>!circuitControl("project-replace-prompt"));
+     if(legacyProbe()!=="10")throw Error("Keeping the legacy project changed its output");
+     openLegacyCircuit(name,body);
+     await wait(()=>!!circuitControl("project-replace-confirm"));
+     circuitControl("project-replace-confirm").click();
+    }
     await wait(legacyLoaded);
     for(const [id,bits] of [["LegacyA","10"],["LegacyB","01"],["LegacyA","10"]]){
      document.querySelector('[data-node="'+id+'"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
