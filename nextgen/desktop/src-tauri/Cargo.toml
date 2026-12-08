@@ -1,6 +1,6 @@
 [package]
 name = "mano-studio-gen2"
-version = "1.0.0"
+version = "1.0.1"
 description = "Mano Studio Generation 2 desktop workbench"
 edition = "2021"
 license = "MIT"
