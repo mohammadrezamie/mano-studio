@@ -3252,7 +3252,7 @@ test("Windows UTF-16 source text opens safely in both translators and Computer",
    const source=get(item.source),picker=get(item.file),prompt=get(item.prompt+"-confirm"),error=get(item.error),action=get(item.action);
    const pick=(name,buffer)=>picker.setInputFiles({name,buffer,mimeType:"application/octet-stream"});
    await source.fill(item.old);
-   const name="classroom."+item.kind, valid=utf16(item.next,item.big), normalized=item.next.replace(/\r\n?/g,"\n");
+   const name="classroom."+item.kind, valid=utf16(item.next,item.big);
    await pick(name,valid);
    await prompt.or(error).waitFor();
    assert.equal(await prompt.count(),1,"a BOM-marked UTF-16 file should reach the ordinary safe replacement prompt");
@@ -3275,11 +3275,30 @@ test("Windows UTF-16 source text opens safely in both translators and Computer",
     assert.equal(await prompt.count(),0);
     assert.equal(await source.inputValue(),item.old);
    }
-   await pick(name,valid);
+   // A marked Windows file may use more bytes than the recovered editor text.
+   const padded=("# "+"a".repeat(1021)+"\r\n").repeat(600)+item.next;
+   const expanded=utf16(padded,item.big),decoded=padded.replace(/\r\n?/g,"\n");
+   const max=1_048_576;
+   assert.ok(expanded.length>max&&Buffer.byteLength(decoded)<max);
+   const limitCode=item.kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT";
+   for(const bytes of [
+    Buffer.alloc(max+1,0x23),
+    utf16("#"+"a".repeat(max+1),item.big),
+    utf16("#"+"\u2070".repeat(360_000),item.big),
+   ]){
+    await pick(name,bytes);
+    await error.filter({hasText:limitCode}).waitFor();
+    assert.equal(await prompt.count(),0);
+    assert.ok(await source.inputValue()===item.old);
+   }
+   await pick(name,expanded);
+   await prompt.or(error).waitFor();
+   assert.equal(await prompt.count(),1,"the recovered UTF-8 bytes, not the UTF-16 transport, govern the editor limit");
+   assert.ok(await source.inputValue()===item.old);
    await prompt.click();
-   assert.equal(await source.inputValue(),normalized);
+   assert.ok(await source.inputValue()===decoded,"the full program and all comment lines are recovered");
    await action.click();
-   await page.waitForFunction(([command,source])=>window.__sourceRequests.some(x=>x[0]===command&&x[1]===source),[item.command,normalized]);
+   await page.waitForFunction(([command,source])=>window.__sourceRequests.some(x=>x[0]===command&&x[1]===source),[item.command,decoded]);
   }
   assert.deepEqual(errors,[]);
  }finally{await browser?.close();server.kill();}
