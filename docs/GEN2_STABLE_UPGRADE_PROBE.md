@@ -14,3 +14,7 @@ This branch does not alter the currently running candidate workflow. The probe h
 ## Exact artifact workflow
 
 The label-triggered read-only workflow is bound to PR #484, same-repository QA branch, candidate run 47992151246 / head 050b4740 and source tree 73f2d8a7. It refuses to run against unfinished/failed or expired artifacts, requires candidate qualification and checksum consistency, and checks the upgraded installed executable against the exact qualified Setup/Portable pair. The runner must identify itself as GitHub-hosted Windows. After candidate success, apply the existing `track: stable` label to #484 to run this isolated probe (remove/reapply for a new trigger if necessary). Do not apply before success. This is hosted upgrade evidence only; no promotion or automatic installation permission.
+
+## Candidate failure and replacement — 2026-12-08
+
+The initial run 47992151246 failed at the exact MIT license mapping for the new desktop version; no executable artifact was produced. #483 fixes the mapping without relaxing license checks. The workflow now pins replacement run 47993234202, head 6ae12de4714e43e82c1cda9814b70c14a0644546 and tree eb0be212a07b6d2a352014300e8c99f5a33a4737. Do not trigger until the replacement build succeeds. The previous push-event workflow record 47993025794 failed without any jobs; it is not an executed upgrade test. The intended label event still requires confirmation.

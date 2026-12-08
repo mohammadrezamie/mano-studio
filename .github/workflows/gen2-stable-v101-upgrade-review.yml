@@ -20,16 +20,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/47992151246" | ConvertFrom-Json
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/47993234202" | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'Candidate run lookup failed' }
           if ($run.status -cne 'completed' -or $run.conclusion -cne 'success' -or
-              $run.head_sha -cne '050b47404196651dd301100b4e0f4a5be1d1e8d0' -or
+              $run.head_sha -cne '6ae12de4714e43e82c1cda9814b70c14a0644546' -or
               $run.head_branch -cne 'release/gen2-v1.0.1-candidate' -or
               $run.event -cne 'pull_request' -or $run.path -cne '.github/workflows/gen2-stable-v101-candidate.yml' -or
               @($run.pull_requests | Where-Object { $_.number -eq 483 }).Count -ne 1) {
             throw 'Exact candidate run is not qualified for this probe'
           }
-          $artifacts = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/47992151246/artifacts" | ConvertFrom-Json
+          $artifacts = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/47993234202/artifacts" | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'Artifact lookup failed' }
           $matches = @($artifacts.artifacts | Where-Object { $_.name -ceq 'mano-studio-v1.0.1-windows-x64-release-candidate' -and !$_.expired })
           if ($matches.Count -ne 1) { throw 'Expected one non-expired exact candidate artifact' }
@@ -38,14 +38,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47992151246
+          run-id: 47993234202
           name: mano-studio-v1.0.1-windows-x64-release-candidate
           path: candidate
       - name: Verify candidate evidence and run hosted upgrade
         shell: pwsh
         run: |
           $q = Get-Content candidate/qualification.json -Raw | ConvertFrom-Json
-          if ($q.source_tree -cne '73f2d8a77158b205d094763115d1cc657c5bec52' -or
+          if ($q.source_tree -cne 'eb0be212a07b6d2a352014300e8c99f5a33a4737' -or
               $q.version -cne '1.0.1' -or $q.channel -cne 'stable' -or
               $q.exact_pair -ne $true -or $q.executable_version_verified -ne $true -or
               $q.hosted_install -ne $true -or $q.portable_smoke -ne $true -or

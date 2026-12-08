@@ -36,6 +36,7 @@ LICENSE_OVERRIDES = {
     "mano-core@0.1.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
     "mano-studio-gen2@0.2.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
     "mano-studio-gen2@1.0.0": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
+    "mano-studio-gen2@1.0.1": {"path": "LICENSE", "origin": "repository", "license": "MIT"},
     "webview2-com@0.39.1": {
         "path": "nextgen/desktop/third-party/rust-licenses/WebView2-RS-LICENSE.txt",
         "origin": "upstream", "license": "MIT",

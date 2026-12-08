@@ -152,6 +152,7 @@ class InventoryTests(unittest.TestCase):
             ("mano-core", "0.1.0", "MIT", "repository"),
             ("mano-studio-gen2", "0.2.0", "MIT", "repository"),
             ("mano-studio-gen2", "1.0.0", "MIT", "repository"),
+            ("mano-studio-gen2", "1.0.1", "MIT", "repository"),
         ]
         for name, version, license_expression, origin in packages:
             with self.subTest(package=name):
@@ -164,6 +165,19 @@ class InventoryTests(unittest.TestCase):
                 self.assertEqual(records[0]["origin"], origin)
                 self.assertEqual(len(records[0]["sha256"]), 64)
                 self.assertGreater(records[0]["size_bytes"], 100)
+
+    def test_stable_patch_override_remains_exact_and_requires_mit(self):
+        import hashlib
+        from windows_rust_inventory import ROOT
+        package = {"name": "mano-studio-gen2", "version": "1.0.1", "license": "MIT"}
+        payload = (ROOT / "LICENSE").read_bytes()
+        self.assertEqual(license_text_inventory(package), [{
+            "path": "LICENSE", "origin": "repository",
+            "size_bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
+        }])
+        with self.assertRaisesRegex(ValueError, "license override expects"):
+            license_text_inventory(dict(package, license="Apache-2.0"))
+        self.assertEqual(license_text_inventory(dict(package, version="1.0.2")), [])
 
     def test_declared_license_file_must_stay_inside_package_root(self):
         import tempfile
