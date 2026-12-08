@@ -137,3 +137,61 @@ fn adjacent_address_wrappers_stay_separate_and_invalid() {
     let error = translate_shorthand(bad_digit).unwrap_err();
     assert_eq!((error.line, error.column, error.code), (1, 8, "RTL_ADDRESS"));
 }
+
+fn with_local_digits(source: &str, zero: char) -> String {
+    source.chars().map(|ch| {
+        if ch.is_ascii_digit() { char::from_u32(zero as u32 + ch as u32 - '0' as u32).unwrap() }
+        else { ch }
+    }).collect()
+}
+
+#[test]
+fn explicit_radices_accept_both_local_digit_sets_across_the_address_space() {
+    for zero in ['۰', '٠'] {
+        for base in 0..4 {
+            for start in (0..4096u16).step_by(128) {
+                let mut input = Vec::new();
+                let mut expected = Vec::new();
+                for a in start..start+128 {
+                    let token = with_local_digits(&literal(a,base), zero);
+                    input.push(format!("AC ← M[{token}]"));
+                    input.push(format!("PC := M({token})"));
+                    expected.push(format!("LDA {a:03X}"));
+                    expected.push(format!("BUN I {a:03X}"));
+                }
+                let source = input.join("\r\n");
+                let strict = translate_shorthand(&source).unwrap();
+                let auto = translate_auto(&source).unwrap();
+                assert_eq!(strict.iter().map(|r|r.assembly()).collect::<Vec<_>>(), expected);
+                assert_eq!(auto.into_iter().map(|r|r.assembly).collect::<Vec<_>>(), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn localized_address_digits_preserve_token_boundaries_radix_and_width() {
+    assert_eq!(translate_auto("AC ← M[ DEC ( 1۲٣ ) ]").unwrap()[0].assembly, "LDA 07B");
+    assert_eq!(translate_auto("M[DEC(۱۰۰)] ← PC, PC ← HEX(٦4) + 1").unwrap()[0].assembly, "BSA 064");
+    let guided = translate_guided("M[DEC(۱۰۰)] ← 1").unwrap();
+    assert_eq!(guided.lines.last().unwrap().assembly, "STA 064");
+    let scratch = translate_guided("AC ← AC * 3 USING M[OCT(١٤٤)]").unwrap();
+    assert!(scratch.lines.iter().any(|r|r.assembly=="ADD 064"));
+    for (input,code) in [
+        ("AC ← M[BIN(۲)]", "RTL_ADDRESS"),
+        ("AC ← M[OCT(٨)]", "RTL_ADDRESS"),
+        ("AC ← M[DEC(۴۰۹۶)]", "ADDRESS_RANGE"),
+        ("PC ← HEX(١٠٠٠)", "ADDRESS_RANGE"),
+        ("M[DEC(۱۰۰)] ← PC, PC ← HEX(١٠٠) + 1", "RTL_ADDRESS_MISMATCH"),
+    ] {
+        assert_eq!(translate_auto(input).unwrap_err().code, code, "{input}");
+    }
+    for input in [
+        "AC ← M[۱۲۳]", "PC ← ١٢٣", "AC ← M[DEC(۱ ۲۳)]", "AC ← M[DEC(١۲ 3)]",
+        "AC ← M[DEC(-۱۲۳)]", "AC ← M[DEC(۱۲۳]]", "AC ← M[DEC(₁₂₃)]", "AC ← M[DEC(１２３)]",
+        "AC ← ۰", "AC ← AC + ١",
+    ] {
+        assert!(translate_auto(input).is_err(), "{input}");
+        assert!(translate_shorthand(input).is_err(), "{input}");
+    }
+}

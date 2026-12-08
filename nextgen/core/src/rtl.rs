@@ -174,10 +174,19 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
                 continue;
             }
         }
-        let text=if c.is_ascii_alphanumeric()||c=='_'{
+        // A named radix already fixes the interpretation. Only its single
+        // operand token may use Persian or Arabic-Indic decimal digits.
+        let radix_digits=matches!(result.as_slice(),[..,base,open]
+            if open.text=="("&&matches!(base.text.as_str(),"HEX"|"DEC"|"BIN"|"OCT"));
+        let word_char=|ch:char|ch.is_ascii_alphanumeric()||ch=='_'
+            ||(radix_digits&&localized_decimal_digit(ch).is_ascii_digit());
+        let text=if word_char(c){
             let start=i;i+=1;
-            while i<chars.len()&&(chars[i].is_ascii_alphanumeric()||chars[i]=='_'){i+=1;}
-            let word=chars[start..i].iter().collect::<String>().to_ascii_uppercase();
+            while i<chars.len()&&word_char(chars[i]){i+=1;}
+            let mut word:String=if radix_digits{
+                chars[start..i].iter().copied().map(localized_decimal_digit).collect()
+            }else{chars[start..i].iter().collect()};
+            word.make_ascii_uppercase();
             if word=="AND" {"&".into()} else {word}
         }else if double_assignment_arrow(c,chars.get(i+1).copied()){
             i+=2;"←".into()

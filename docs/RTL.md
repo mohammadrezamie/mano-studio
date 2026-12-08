@@ -28,6 +28,7 @@ reported, not guessed.
 | Bit index | AC(15), AC[15], AC[۱۵] | Zero-based bit index; supported AC/IR selectors accept Persian and Arabic-Indic decimal digits. |
 | Bit range | AC(0-7), AC[0:7], AC[7:0], AC[۷:۰] | Parentheses and brackets are accepted for supported AC/IR slices. |
 | Memory | M[AR], M [ AR ], M[100] | Spaces around brackets are insignificant. |
+| Explicit address base (Gen 2) | `HEX(AC)`, `DEC(۱۲۳)`, `BIN(١١٠٠١٠٠)`, `OCT(۱۴۴)` | Persian and Arabic-Indic digits are accepted within a single literal in a named radix. Hexadecimal letters remain ASCII. Bare addresses and the 12-bit limit are unchanged. |
 | Indirect memory | M[M[100]] | One level of indirection is supported. |
 | Time label | T0:, T 3 :, t3:, T10:, T۳: | Labels are optional. Persian and Arabic-Indic digits are supported in timing labels and in the separately documented selectors and decoder vector. |
 | Control-time label | R′T₀:, D₁T₄:, D۷ I′ T٣ rB۱۰: | Prime marks and ASCII, subscript, Persian and Arabic-Indic label digits are normalized. Number tokens cannot be split by whitespace. |
