@@ -1004,6 +1004,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Open experiment"}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
   await page.getByRole("button",{name:"Full adder",exact:true}).click();
+  await page.getByTestId("project-replace-confirm").click();
   await page.getByTestId("truth-toggle").click();
   assert.equal(await page.getByTestId("truth-table").count(),0);
   await page.getByTestId("truth-generate").click();
@@ -1225,6 +1226,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
    }
   }
   await page.getByRole("button",{name:"Half adder",exact:true}).click();
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();await page.getByRole("button",{name:"Dark",exact:true}).click();await page.getByRole("button",{name:"Finish"}).click();
   await page.screenshot({path:"visual-evidence/workbench-dark.png"});
@@ -1419,6 +1421,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("truth-apply-7").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="Y"]')?.textContent==="1");
   await page.getByTestId("circuit-experiment").selectOption("decoder");
+  await page.getByTestId("project-replace-confirm").click();
   assert.equal(await page.getByTestId("truth-table").count(),0);
   await page.getByTestId("truth-generate").click();
   await page.getByTestId("truth-table").waitFor();
@@ -3529,6 +3532,59 @@ test("Starting a new circuit from the menu or lab keeps an edited circuit until 
    assert.equal(await page.locator("[data-node]").count(),0);
    await page.getByRole("button",{name:undoLabel,exact:true}).click();
    assert.equal(await input.getAttribute("transform"),edited);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Circuit examples from the academy, menu and lab preserve edited work until confirmed",async()=>{
+ const url="http://127.0.0.1:4401";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4401","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const labels=[["en","Learn","Undo"],["fa","آموزش","بازگشت"]];
+  for(const [lang,learn,undo] of labels){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:844}:{width:1280,height:800}});
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+   },lang);
+   const get=id=>page.getByTestId(id);
+   await page.goto(url);
+   await get("nav-lab").click();
+   const input=page.locator('[data-node="A"]');
+   const start=await input.getAttribute("transform");
+   await input.press("ArrowRight");
+   const edited=await input.getAttribute("transform");
+   assert.notEqual(edited,start);
+   await page.locator("header").getByRole("button",{name:learn,exact:true}).click();
+   await get("learn-mux").click();
+   const prompt=get("project-replace-prompt"),keep=get("project-replace-keep");
+   await prompt.waitFor({timeout:3000});
+   assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await input.getAttribute("transform"),edited);
+   await keep.press("Escape");
+   assert.equal(await get("nav-lab").evaluate(el=>document.activeElement===el),true);
+
+   const fileMenu=page.locator("header details summary");
+   await fileMenu.click();
+   await page.locator("header").getByRole("button",{name:lang==="fa"?"مالتی‌پلکسر ۲ به ۱":"2-to-1 multiplexer",exact:true}).click();
+   await prompt.waitFor();
+   await keep.press("Escape");
+   assert.equal(await fileMenu.evaluate(el=>document.activeElement===el),true);
+
+   const experiment=get("circuit-experiment");
+   await experiment.selectOption("decoder");
+   await prompt.waitFor();
+   assert.equal(await experiment.inputValue(),"","the current example selector does not change until confirmation");
+   assert.equal(await input.getAttribute("transform"),edited);
+   await get("project-replace-confirm").click();
+   await page.locator('[data-probe="Y0"]').waitFor();
+   assert.equal(await experiment.inputValue(),"decoder");
+   await page.getByRole("button",{name:undo,exact:true}).click();
+   assert.equal(await input.getAttribute("transform"),edited);
+   assert.equal(await page.locator('[data-probe="Y0"]').count(),0);
    await page.close();
   }
  }finally{await browser?.close();server.kill();}
