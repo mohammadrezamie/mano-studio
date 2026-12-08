@@ -397,6 +397,7 @@ const RULES:&[Rule]=&[
     Rule{pattern:"PC ← M[@] + 1, M[M[@]] ← PC",mnemonic:"BSA",indirect:true},
     Rule{pattern:"FGI ← 0, AC(0-7) ← INPR",mnemonic:"INP",indirect:false},
     Rule{pattern:"FGO ← 0, OUTR ← AC(0-7)",mnemonic:"OUT",indirect:false},
+    Rule{pattern:"AC ← 1 + AC",mnemonic:"INC",indirect:false},
 ];
 // Compile immutable templates once per process; all callers share read-only tokens.
 fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{

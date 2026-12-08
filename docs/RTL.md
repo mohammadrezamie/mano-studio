@@ -300,3 +300,7 @@ Successful CLI exports are staged in a temporary file beside the destination, fl
 ### Guided numeric expressions in the Gen 2 workbench
 
 The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. These two explicit rules do not normalize register indices, addresses, Assembly text, or other strict RTL operands. Use the documented ASCII forms in those contexts.
+
+### Unit-increment operand order
+
+The Rust engine treats `R ← 1 + R` as `R ← R + 1` for the whole-register AC, AR, DR, and PC increments in supported timed and untimed traces. A conditional PC increment still needs its exact skip condition. Compact standalone `AC ← 1 + AC` is also `INC`. This does not infer a missing transfer, carry, flag, or sequence-counter reset. Reverse output retains the canonical register-first form.
