@@ -101,3 +101,31 @@ fn auto_missing_clock_recognition_does_not_reinterpret_assignments_or_comments()
     let unknown = translate_auto("TEMP: AC ← 0").unwrap_err();
     assert_ne!(unknown.code, "RTL_TIMING");
 }
+
+#[test]
+fn signed_clocks_select_timed_diagnostics_without_accepting_signed_steps() {
+    use mano_core::rtl::translate_guided;
+    for (row, sign) in [
+        ("T-3: AC ← 0, SC ← 0", '-'),
+        ("  t + ۳ : AC ← 0, SC ← 0", '+'),
+        ("R′T−۰: AR ← PC", '−'),
+        ("R T-۰: AR ← 0, TR ← PC", '-'),
+        ("D۷ I′ T−۳: AC ← 0, SC ← 0", '−'),
+        ("D۷ I′ T+: AC ← 0, SC ← 0", '+'),
+        ("T۳: E ← 0, SC ← 0؛ T−۳: AC ← 0, SC ← 0", '−'),
+    ] {
+        let doc = format!("\u{feff}# lecture note\r\n{row}");
+        let column = row.chars().position(|c| c == sign).unwrap() + 1;
+        for error in [
+            translate_auto(&doc).unwrap_err(),
+            translate_timed(&doc).unwrap_err(),
+            translate_guided(&doc).unwrap_err(),
+        ] {
+            assert_eq!((error.code, error.line, error.column), ("RTL_TIMING_SIGN", 2, column), "{row}");
+        }
+    }
+
+    assert_eq!(translate_auto("AC ← AC + 1 # T−3: explanatory note").unwrap()[0].assembly, "INC");
+    assert_eq!(translate_auto("T۳: AC ← 0, SC ← 0").unwrap()[0].assembly, "CLA");
+    assert_ne!(translate_auto("T-LABEL: AC ← 0").unwrap_err().code, "RTL_TIMING_SIGN");
+}

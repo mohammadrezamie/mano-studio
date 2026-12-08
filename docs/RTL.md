@@ -268,6 +268,7 @@ from comments or instruction position.
 | MICROOP_CONFLICTING_ASSIGNMENT | Different values assigned to one destination at the same T step |
 | MICRO_TIMING_ORDER | Timing labels move backwards within one instruction |
 | RTL_TIMING_MISSING_CLOCK | A timed label has a T but no clock number; add 0 through 15 after T |
+| RTL_TIMING_SIGN | A timed label starts its clock number with a sign; replace it with an unsigned T0 through T15 clock |
 | MICROOP_INCOMPLETE_STEP | Timing label has no following microoperation |
 | MICROOP_NO_INSTRUCTION | Valid control/fetch transfers do not form an executable instruction |
 | MICROOP_NO_EQUIVALENT | Valid microoperation has no proven standalone Mano ISA equivalent |
