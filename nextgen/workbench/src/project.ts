@@ -57,8 +57,10 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
      (marker[0]===0&&marker[1]===0&&marker[2]===0xfe&&marker[3]===0xff))throw Error("SOURCE_FILE_ENCODING");
   if(little||big)encoding=little?"utf-16le":"utf-16be";
  }
- // Only explicitly marked UTF-16 may use the wider transport allowance.
- if(encoding==="utf-8"&&!isQtSourceProject(name)&&bytes.byteLength>SOURCE_LIMIT_BYTES)throw Error("SOURCE_FILE_LIMIT");
+ // A single UTF-8 marker is transport, not editor text. Only marked
+ // UTF-16 may use the wider transport allowance above.
+ const utf8MarkerBytes=marker[0]===0xef&&marker[1]===0xbb&&marker[2]===0xbf?3:0;
+ if(encoding==="utf-8"&&!isQtSourceProject(name)&&bytes.byteLength>SOURCE_LIMIT_BYTES+utf8MarkerBytes)throw Error("SOURCE_FILE_LIMIT");
  // Retain every marker so that a second marker cannot vanish during decoding.
  let text:string;
  try{text=new TextDecoder(encoding,{fatal:true,ignoreBOM:true}).decode(bytes);}
