@@ -3363,7 +3363,7 @@ test("Computer opens Assembly files without replacing a draft or trace before co
  }finally{await browser?.close();server.kill();}
 });
 
-test("Windows UTF-16 source text opens safely in both translators and Computer",async()=>{
+test("BOM-marked source files preserve the editor byte limit in both translators and Computer",async()=>{
  const url="http://127.0.0.1:4257";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4257","--strictPort"],{stdio:"ignore"});
  const utf16=(source,big=false)=>{const bytes=Buffer.from("\uFEFF"+source,"utf16le");return big?bytes.swap16():bytes;};
@@ -3444,6 +3444,30 @@ test("Windows UTF-16 source text opens safely in both translators and Computer",
     assert.equal(await prompt.count(),0);
     assert.ok(await source.inputValue()===item.old);
    }
+   // A leading UTF-8 marker is transport, not part of the editor's byte budget.
+   const instruction=item.kind==="rtl"?"S \u2190 0":"HLT";
+   const comment="# classroom notes ".padEnd(1023,"x")+"\n";
+   const remainder=max-Buffer.byteLength("\n"+instruction);
+   const atLimit=comment.repeat(Math.floor(remainder/comment.length))+
+    "#".padEnd(remainder%comment.length,"x")+"\n"+instruction;
+   assert.equal(Buffer.byteLength(atLimit),max);
+   const marker=Buffer.from([0xef,0xbb,0xbf]);
+   await pick(name,Buffer.concat([marker,Buffer.from(atLimit)]));
+   await prompt.or(error).waitFor();
+   assert.equal(await prompt.count(),1,"one UTF-8 BOM must not count as editor text");
+   assert.equal(await source.inputValue(),item.old);
+   await prompt.click();
+   assert.ok(await source.inputValue()===atLimit,"accept the exact editor budget without the marker");
+   for(const [bytes,code] of [
+    [Buffer.concat([marker,Buffer.from(atLimit+"x")]),limitCode],
+    [Buffer.concat([marker,marker,Buffer.from(item.next)]),"SOURCE_FILE_BOM"],
+   ]){
+    await pick(name,bytes);
+    await error.filter({hasText:code}).waitFor();
+    assert.equal(await prompt.count(),0);
+    assert.ok(await source.inputValue()===atLimit);
+   }
+   await source.fill(item.old);
    await pick(name,expanded);
    await prompt.or(error).waitFor();
    assert.equal(await prompt.count(),1,"the recovered UTF-8 bytes, not the UTF-16 transport, govern the editor limit");
