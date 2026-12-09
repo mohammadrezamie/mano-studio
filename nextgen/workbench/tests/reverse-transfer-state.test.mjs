@@ -327,3 +327,83 @@ test("Reopened exported Assembly keeps loss warnings through another round trip"
   assert.equal(await page.evaluate(()=>window.roundTripFile),assembly);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Computer labels a reopened incomplete program and waits for a draft-specific choice",async()=>{
+ const url="http://127.0.0.1:4294";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4294","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const calls=[];
+  await page.exposeBinding("recordIncompleteCpuSource",(_,source)=>{calls.push(source);});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="trace_cpu"){
+     await window.recordIncompleteCpuSource(args.source);
+     return {image:[],initial:{ar:0,dr:0,ir:0,ac:0,pc:0,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0},frames:[],stop:"HALT"};
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  const original="CLA\nHLT";
+  const notices=[
+   "# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
+   "# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
+   "# Round-trip notice: the original memory layout is not reproduced.",
+  ];
+  const incomplete=[original,...notices].join("\n");
+  await get("nav-cpu").click();
+  const source=get("cpu-source"),run=get("cpu-run"),warning=get("cpu-incomplete-notice"),choice=get("cpu-incomplete-choice");
+  const file={name:"incomplete.asm",mimeType:"text/plain",buffer:Buffer.from(incomplete)};
+  await source.fill(original);
+  await run.click();
+  await get("cpu-stop").waitFor();
+  await get("cpu-file").setInputFiles(file);
+  await get("cpu-file-cancel").press("Escape");
+  assert.equal(await source.inputValue(),original);
+  assert.equal(await warning.count(),0);
+  assert.equal(await get("cpu-stop").textContent(),"Halted");
+  await get("cpu-file").setInputFiles(file);
+  await get("cpu-file-confirm").click();
+  assert.equal(await source.inputValue(),incomplete);
+  await warning.waitFor({timeout:3000});
+  assert.match(await warning.innerText(),/operand addresses/);
+  assert.match(await warning.innerText(),/data words/);
+  assert.match(await warning.innerText(),/memory layout/);
+  assert.equal(await run.isDisabled(),true);
+  assert.deepEqual(calls,[original]);
+  await choice.press("Space");
+  assert.equal(await choice.isChecked(),true);
+  assert.equal(await run.isEnabled(),true);
+  assert.deepEqual(calls,[original],"Acknowledging the notice must not run the file");
+  await run.click();
+  await get("cpu-stop").waitFor();
+  assert.deepEqual(calls,[original,incomplete]);
+  const changed=incomplete+"\n# classroom practice";
+  await source.fill(changed);
+  assert.equal(await choice.isChecked(),false);
+  assert.equal(await run.isDisabled(),true);
+  await choice.check();
+  await page.reload();
+  await get("nav-cpu").click();
+  assert.equal(await source.inputValue(),changed);
+  assert.equal(await choice.isChecked(),false,"Consent is never recovered with a draft");
+  assert.equal(await run.isDisabled(),true);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی",exact:true}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await warning.innerText(),/چیدمان اصلی حافظه/);
+  assert.match(await warning.innerText(),/کلمه‌های دادهٔ اصلی/);
+  assert.equal(await run.isDisabled(),true);
+  const lookalike=original+"\n# Round-trip notice: history copied here.";
+  await source.fill(lookalike);
+  assert.equal(await warning.count(),0);
+  assert.equal(await run.isEnabled(),true);
+  assert.deepEqual(calls,[original,incomplete]);
+ }finally{await browser?.close();server.kill();}
+});
