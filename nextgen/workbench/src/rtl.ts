@@ -98,6 +98,8 @@ export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm")
  if(reason==="SOURCE_FILE_BINARY")return {...base,code:reason,message:"File contains NUL characters. Save the source as UTF-8 text and try again."};
  if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Use only one UTF-8 or UTF-16 byte-order marker (BOM) at the beginning of the source file."};
  if(reason==="SOURCE_FILE_ENCODING")return {...base,code:reason,message:"This source file is not valid UTF-16 text. Save it as UTF-8 or UTF-16 with a single BOM and try again."};
+ if(reason==="SOURCE_FILE_UTF8")return {...base,code:reason,message:"This source file is not valid UTF-8. Re-save the original text as UTF-8 or UTF-16 with a single BOM."};
+ if(reason==="SOURCE_FILE_UTF32")return {...base,code:reason,message:"UTF-32 source is not supported. Re-save the original text as UTF-8 or UTF-16 with a single BOM."};
  if(reason==="SOURCE_PROJECT_RTL")return {...base,code:reason,message:"This file contains an RTL source project. Open it in RTL to Assembly."};
  if(reason==="SOURCE_PROJECT_ASM")return {...base,code:reason,message:"This file contains an Assembly source project. Open it in Assembly to RTL or Computer."};
  if(reason==="SOURCE_PROJECT_CIRCUIT")return {...base,code:reason,message:"This is a circuit project. Open it in Circuit lab."};
@@ -178,6 +180,8 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
  SOURCE_FILE_BOM:"نشانگر آغاز متن (BOM) فقط یک بار در ابتدای فایل UTF-8 یا UTF-16 مجاز است.",
  SOURCE_FILE_ENCODING:"این فایل متن UTF-16 معتبر نیست. آن را با UTF-8 یا UTF-16 دارای یک نشانگر آغاز متن ذخیره کنید و دوباره امتحان کنید.",
+ SOURCE_FILE_UTF8:"این فایل UTF-8 معتبر نیست. متن اصلی را دوباره با UTF-8 یا UTF-16 دارای یک نشانگر آغاز متن ذخیره کنید.",
+ SOURCE_FILE_UTF32:"متن UTF-32 پشتیبانی نمی‌شود. متن اصلی را دوباره با UTF-8 یا UTF-16 دارای یک نشانگر آغاز متن ذخیره کنید.",
  SOURCE_FILE_BINARY:"فایل نویسهٔ نال دارد؛ متن را با کدگذاری UTF-8 ذخیره کنید و دوباره امتحان کنید.",
  RTL_FILE:"خواندن فایل UTF-8 ممکن نیست؛ کدگذاری فایل را بررسی کنید.",
  RTL_INTERNAL:"موتور تبدیل نتیجه معتبر برنگرداند. دوباره تلاش کنید.",
