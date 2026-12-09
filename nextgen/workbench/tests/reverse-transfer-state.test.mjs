@@ -518,3 +518,58 @@ test("Save source is independent of translation and preserves exact draft bytes"
   assert.equal(await get("reverse-save-source").isDisabled(),true);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Assembly conversion errors are announced and linked to the invalid source until it is edited",async()=>{
+ const url="http://127.0.0.1:4307";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4307","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const invalid="ORG 100\nCLA\nNOTANOP\nHLT";
+  await page.addInitScript(invalid=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_assembly"&&args.source===invalid)return new Promise((_,reject)=>{
+     window.finishAssemblyError=()=>reject({line:3,column:1,code:"ASM_OPCODE",message:"Unknown named Basic Computer instruction"});
+    });
+    if(command==="translate_assembly"&&args.source==="ORG 100\nCLA\nHLT")return {rtl:"AC ← 0\nS ← 0",lines:[2,3],data_words:0,symbolic:true,layout_omitted:true};
+    throw Error("Unexpected native request: "+command);
+   }}};
+  },invalid);
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("direction-reverse").click();
+  const panel=get("reverse-panel"),source=get("reverse-source"),jump=get("reverse-error");
+  await source.fill(invalid);
+  await source.press("Control+Enter");
+  await page.waitForFunction(()=>typeof window.finishAssemblyError==="function");
+  await page.evaluate(()=>window.finishAssemblyError());
+  await jump.waitFor();
+  assert.equal(await source.evaluate(el=>document.activeElement===el),true,"a late parser error must not move keyboard focus");
+  assert.equal(await source.getAttribute("aria-invalid"),"true");
+  const descriptionId=await source.getAttribute("aria-describedby");
+  assert.ok(descriptionId);
+  const alert=panel.getByRole("alert");
+  assert.equal(await alert.getAttribute("id"),descriptionId);
+  assert.match(await alert.textContent(),/Line 3.*ASM_OPCODE/);
+  assert.equal(await get("reverse-export").isDisabled(),true);
+  await jump.press("Enter");
+  assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"NOTANOP");
+
+  await get("reverse-file").setInputFiles({name:"invalid.asm",mimeType:"text/plain",buffer:Buffer.from([0])});
+  await panel.getByRole("alert").filter({hasText:/SOURCE_FILE_BINARY/}).waitFor();
+  assert.equal(await source.getAttribute("aria-invalid"),"true","a failed import does not make the current source diagnostic disappear");
+  const preservedDescription=await page.evaluate(id=>document.getElementById(id)?.textContent,descriptionId);
+  assert.match(preservedDescription,/Line 3.*ASM_OPCODE/);
+  await source.fill("ORG 100\nCLA\nHLT");
+  assert.equal(await source.getAttribute("aria-invalid"),null);
+  assert.equal(await source.getAttribute("aria-describedby"),null);
+  assert.equal(await alert.textContent(),"","the live region must clear without being replaced");
+  await get("reverse-convert").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="AC ← 0\nS ← 0");
+  assert.equal(await get("reverse-export").isEnabled(),true);
+ }finally{await browser?.close();server.kill();}
+});
