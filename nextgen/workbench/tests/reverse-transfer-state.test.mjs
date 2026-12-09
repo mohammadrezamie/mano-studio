@@ -197,3 +197,79 @@ test("A lossy reverse listing keeps its warning on forward conversion and ASM ex
   assert.match(await warning.innerText(),/آدرس عملوند/);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Sending translated Assembly to Computer requires consent and never runs it automatically",async()=>{
+ const url="http://127.0.0.1:4297";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4297","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const calls=[];
+  await page.exposeBinding("recordCpuSource",(_,source)=>{calls.push(source);});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl"){
+     const assembly=args.source.includes("M[AR]")?"LDA X":args.source.includes("AC ← 1")?"CLA\nINC":"CLA\nHLT";
+     return {assembly,lines:[1,2],guidance:args.source.includes("AC ← 1")?"MANO_SEQUENCE_WRAP16":null};
+    }
+    if(command==="trace_cpu"){
+     await window.recordCpuSource(args.source);
+     return {image:[],initial:{ar:0,dr:0,ir:0,ac:0,pc:0,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0},frames:[],stop:"HALT"};
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  const old="ORG 100\nHLT";
+  await get("nav-cpu").click();
+  await get("cpu-source").fill(old);
+  await get("cpu-run").click();
+  await get("cpu-stop").waitFor();
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  const translate=async(source,assembly)=>{
+   await get("rtl-source").fill(source);
+   await get("rtl-convert").click();
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-output"]')?.value===text,assembly);
+  };
+  await translate("AC ← 0\nS ← 0","CLA\nHLT");
+  const send=get("rtl-send-computer");
+  await send.waitFor({timeout:3000});
+  await send.click();
+  const keep=get("cpu-rtl-cancel"), replace=get("cpu-rtl-confirm");
+  await keep.waitFor();
+  assert.equal(await get("cpu-source").inputValue(),old);
+  assert.equal(await get("cpu-run").isDisabled(),true);
+  assert.equal(await get("cpu-stop").textContent(),"Halted");
+  assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+  await keep.press("Escape");
+  assert.equal(await get("cpu-source").inputValue(),old);
+  assert.equal(await get("cpu-stop").textContent(),"Halted");
+  assert.deepEqual(calls,[old]);
+  await get("nav-rtl").click();
+  await send.click();
+  await replace.click();
+  assert.equal(await get("cpu-source").inputValue(),"CLA\nHLT");
+  assert.equal(await get("cpu-stop").count(),0);
+  assert.deepEqual(calls,[old],"Taking the translation must not run it");
+  await get("cpu-run").click();
+  await get("cpu-stop").waitFor();
+  assert.deepEqual(calls,[old,"CLA\nHLT"]);
+  await get("nav-rtl").click();
+  await send.click();
+  await replace.click();
+  assert.equal(await get("cpu-stop").textContent(),"Halted","An identical handoff must keep the trace");
+  assert.deepEqual(calls,[old,"CLA\nHLT"]);
+  await get("nav-rtl").click();
+  await translate("DR ← M[AR]\nAC ← DR","LDA X");
+  assert.equal(await send.isDisabled(),true,"An unresolved address must not be sent");
+  await translate("AC ← 1","CLA\nINC");
+  assert.equal(await send.isDisabled(),true,"An annotated guided sequence must not be sent as ordinary code");
+  await translate("# Incomplete program listing: 1 data word not reproduced. Keep the original assembly to rebuild the complete program.\nAC ← 0\nS ← 0","CLA\nHLT");
+  assert.equal(await send.isDisabled(),true,"A known incomplete reverse round-trip must not be sent");
+ }finally{await browser?.close();server.kill();}
+});
