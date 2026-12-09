@@ -1,0 +1,37 @@
+# Owner directive — meaningful releases and zero-cost product development (9 December 2026)
+
+This is the product owner's latest direction. Read this first alongside the [interactive product contract](INTERACTIVE_PRODUCT_CONTRACT.md), [repository transition](GEN2_REPOSITORY_TRANSITION.md), and existing release/security policies. It does not relax scientific, native acceptance, legal or trust gates.
+
+## Release discipline
+
+- Keep public Stable, public Beta, Stable maintenance and forward Beta separate. Small fixes, tests and engineering artifacts should continue without waiting for larger milestones.
+- Do not turn each minor parser alias or packaging-only change into a public update. Group compatible verified changes into coherent releases that have a meaningful user-visible benefit. Urgent security, data-loss, crash or correctness fixes may warrant an independent patch; document the urgency.
+- The built Stable 1.0.1 review candidate (#483) remains an internal candidate for the existing ISZ fix and package evidence, not a requested public feature release. Preserve its evidence. Do not tag/publish it merely because the package build passed. Existing public v1.0.0 and v1.1.0-beta.1 assets remain unchanged.
+- Prefer a substantial next Beta milestone, then independently qualify appropriate improvements for Stable. Version selection follows the actual delivered scope; no arbitrary calendar deadline, inflated completion percentage or forced major-version bump.
+- A release must have a user-centered change summary, exact source/artifact provenance, independent functional and native regression evidence, honest scope and known limitations. No weakening signing, upgrade, offline or legal requirements.
+
+## Product workstreams and measurable outcomes
+
+| Priority / track | Concrete outcome | Acceptance evidence | Existing issues |
+|---|---|---|---|
+| P0 RTL/ASM and reliability | Correct bidirectional conversion, diagnostics at source, complete executable listings where representable, explicit unsupported/loss notices | Independent textbook golden cases, semantic CPU traces, installed import/convert/export/reopen tests, no unsafe false success | #246 #182 #279 |
+| P0 UX and accessibility | Cohesive bilingual desktop workbench, restrained Liquid Glass, clear primary tasks, keyboard/RTL/IME, scalable panels and reliable draft/file flow | Before/after native captures, first-use task completion and action count, keyboard/focus, 100–200% DPI, both languages, error/cancel recovery | #183 |
+| P0 performance | Profile startup, first editor ready, conversion, large-file handling, circuit interaction and CPU trace responsiveness; reduce measured bottlenecks | Reproducible baseline and candidate measurements, same hardware/runner class and fixture sizes; no fabricated improvement or arbitrary performance claim | #246 #183 |
+| P1 engineering simulation | Direct-manipulation circuit lab, real probes/timing, CPU register/memory datapath, reusable cross-chapter modules with explicit adapters | Independent numerical or trace oracle, deterministic replay, invalid topology tests, .mano round trip and native interaction | #174 #267 #272 |
+| P1 complete 13-chapter academy | Original bilingual topic-level lessons, live validated simulations where applicable, guided and independent exercises, quizzes/exams, local progress | Topic ledger with source, prerequisites, objective, model, tests, limitations and acceptance; chapter title alone never counts | #175 |
+| P0 Update Center and distribution | Real opt-in notification, bounded download, authenticity checks, explicit install, recovery, isolated Stable/Beta feeds | Signed two-version installed Windows acceptance, wrong/tampered asset rejection, offline and cancellation behavior, saved-work preservation | #278 #412 #181 |
+
+Work independently across these tracks while sharing the validated core and design system. Prioritize a complete user-facing vertical slice over a large list of disconnected superficial features. Track actual improvements by measurable task/engine evidence instead of a single invented percentage.
+
+## Zero-cost and owner-only signing decisions
+
+All new services, tools and signing routes must be free of monetary cost to the owner. Prefer existing public GitHub CI, open-source libraries, local tools and community/free plans with verified terms. Do not purchase, start a paid trial, create a billing commitment, select a paid certificate, or consume unrelated private repository quotas. Free-tier eligibility, licensing and limits must be verified before adoption; do not make a future cost guarantee about third parties.
+
+- Tauri updater signing is a separate free cryptographic mechanism; keep private key/password on the owner's trusted machine and in protected CI secrets only. Prepare non-secret configuration and synthetic test keys first; production keys must never appear in chat, issues, commits or logs.
+- Seek a genuinely free trusted Windows Authenticode route (for example SignPath Foundation if the project qualifies and the provider accepts it). Do not promise acceptance or SmartScreen bypass. A self-signed certificate is not a trusted public publisher certificate. Do not substitute Tauri signatures or hashes for Windows publisher identity.
+- When a concrete free provider/application or production trust-key provisioning step is actually actionable, give the owner the exact official link and concise step-by-step instructions, explain what data is required, and ask only for owner-side actions that cannot safely be delegated. Do not request private credentials in chat. Do not ask the owner to provision keys prematurely or repeatedly.
+- If no free trusted provider accepts the project, record the blocker; keep automated installation fail-closed and retain qualified manual downloads with accurate unsigned disclosure. Never bypass checks or spend money to remove the blocker.
+
+## Next integrated milestone
+
+Forward Beta: establish an evidence-backed product checkpoint, with a coherent RTL/ASM/Computer task flow, UX improvements and measurable performance; implement the next real shared simulation/lesson slice, and prepare the zero-cost trust workflow in parallel. The current issue ledger is the source of truth for scope; record each verified feature and remaining gap in English. A public release decision follows evidence, not the number of commits.

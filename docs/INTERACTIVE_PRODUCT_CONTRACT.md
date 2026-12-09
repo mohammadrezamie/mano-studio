@@ -57,3 +57,7 @@ Current implementation is Rust/Tauri 2/React/TypeScript/Monaco. Choose maintaine
 
 ## 8. Handoff and definition of done
 Read AGENTS, current branch and CONTINUE, #246, and this contract first. Keep repo prose English and UI bilingual. Every substantive change has a linked issue/PR, tests, honest coverage state and next step. Resolve conflicting PRs and verify integrated tree; do not flood repo with unmerged features. Record exact head, CI conclusion, artifact links, unresolved gaps and release status. No invented percentages or claims of asynchronous agent work. The product owner need not restate this directive. Previous conflicting plans are superseded in scope by this document; existing security, legal, privacy and data-preservation gates remain mandatory.
+
+## Owner clarification — 9 December 2026
+
+The [meaningful releases and zero-cost product directive](PRODUCT_MILESTONES_AND_FREE_SIGNING.md) is binding. Measure UX and performance, complete genuine simulation and lesson slices, preserve bidirectional RTL correctness, and implement qualified Update Center in parallel. Internal builds and small fixes are not automatic public releases. All new external services and signing routes must be free to the owner; retain security gates if free trusted signing is unavailable.
