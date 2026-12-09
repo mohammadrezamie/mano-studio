@@ -43,8 +43,10 @@ Keywords and register names are case-insensitive ASCII. Unicode letters that cas
 operators, commas, brackets and parentheses, but whitespace inside an
 identifier or numeric address is never deleted.
 The Persian editor's symbol keyboard includes both localized separators beside
-their ASCII counterparts. Example search matches either spelling without
-treating parallel and sequential boundaries as interchangeable.
+their ASCII counterparts. In either language, the digit row inserts ASCII
+0–9, including where strict RTL needs those digits in numeric operands.
+Example search matches either separator spelling without treating parallel
+and sequential boundaries as interchangeable.
 
 
 ### Separators and comments
