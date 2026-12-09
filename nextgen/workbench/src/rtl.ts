@@ -13,27 +13,48 @@ export async function reverseTranslate(source:string,mode:ReverseMode):Promise<R
 }
 // Recognize only the canonical comments emitted by the Rust reverse converter.
 // A comment indicates a limitation; it never authenticates the source.
-type RoundTripCaveats={operands:boolean;data:boolean;layout:boolean};
+type RoundTripCaveats={operands:boolean;data:boolean;layout:boolean;guided:boolean};
 const genericOperandNote="# Operand addresses are comments only: generic RTL reconverts memory operands to X. Choose Compact or Addressed output to retain exact addresses.";
 const incompleteProgramNote=/^# Incomplete program listing: (?:([1-9][0-9]{0,3} data words?)(?: and (non-default program layout))?|(non-default program layout)) not reproduced\. Keep the original assembly to rebuild the complete program\.$/;
 const savedRoundTripNotes={
  operands:"# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
  data:"# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
  layout:"# Round-trip notice: the original memory layout is not reproduced.",
+ guided:"# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation.",
 } as const;
+const guidedExportTypes = new Set([
+ "# MANO_SEQUENCE_BITWISE_PRESERVES_E",
+ "# MANO_SEQUENCE_CLEARS_E",
+ "# MANO_SEQUENCE_DATA_STATE_ONLY",
+ "# MANO_SEQUENCE_SCRATCH_WRAP16",
+ "# MANO_SEQUENCE_SHIFT_E",
+ "# MANO_SEQUENCE_STORE_CLEARS_E",
+ "# MANO_SEQUENCE_STORE_CLOBBERS_AC",
+ "# MANO_SEQUENCE_UNSIGNED_CLEARS_E",
+ "# MANO_SEQUENCE_UNSIGNED_PRESERVES_E",
+ "# MANO_SEQUENCE_UNSIGNED_SHIFT_E",
+ "# MANO_SEQUENCE_WRAP16",
+]);
+function hasGuidedAssemblyHeader(rows: string[]) {
+ return rows[0] === "# Mano Studio" &&
+  (rows[1] === "# Guided sequence; not a single Mano instruction" || rows[1] === "# توالی راهنما؛ خارج از دستور مستقل مانو") &&
+  guidedExportTypes.has(rows[2]);
+}
 export function roundTripCaveats(source:string,includeReverseNotes=true):RoundTripCaveats{
- const caveats={operands:false,data:false,layout:false};
- for(const raw of source.split(/\r\n?|\n/)){
+ const rows=source.replace(/^\uFEFF/,"").split(/\r\n?|\n/);
+ const caveats={operands:false,data:false,layout:false,guided:hasGuidedAssemblyHeader(rows)};
+ for(const raw of rows){
   const line=raw.trim();
   if(line===savedRoundTripNotes.operands)caveats.operands=true;
   if(line===savedRoundTripNotes.data)caveats.data=true;
   if(line===savedRoundTripNotes.layout)caveats.layout=true;
+  if(line===savedRoundTripNotes.guided)caveats.guided=true;
   if(includeReverseNotes){
    if(line===genericOperandNote)caveats.operands=true;
    const match=incompleteProgramNote.exec(line);
    if(match){caveats.data ||= !!match[1];caveats.layout ||= !!(match[2]||match[3]);}
   }
-  if(caveats.operands&&caveats.data&&caveats.layout)break;
+  if(caveats.operands&&caveats.data&&caveats.layout&&caveats.guided)break;
  }
  return caveats;
 }

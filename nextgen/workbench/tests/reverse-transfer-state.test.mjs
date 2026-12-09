@@ -407,3 +407,63 @@ test("Computer labels a reopened incomplete program and waits for a draft-specif
   assert.deepEqual(calls,[original,incomplete]);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Reopened guided instructions keep their practice-only origin through reverse transfer and export",async()=>{
+ const url="http://127.0.0.1:4307";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4307","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const note="# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation.";
+  const assembly="# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY\nCLA\nINC";
+  await page.addInitScript(({note,assembly})=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_assembly"){
+     if(args.source!==assembly)throw Error("Expected the original annotated draft");
+     return {rtl:"AC ← 0\nAC ← AC + 1\n\n"+note,lines:[4,5],data_words:0,symbolic:false,layout_omitted:false};
+    }
+    if(command==="translate_rtl")return {assembly:"CLA\nINC",lines:[1,2],guidance:null};
+    if(command==="save_export_file"){window.roundTripFile=args.content;return "guided-reopened.asm";}
+    return {};
+   }}};
+  },{note,assembly});
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  await get("direction-reverse").click();
+  await get("reverse-file").setInputFiles({name:"guided.asm",mimeType:"text/plain",buffer:Buffer.from(assembly)});
+  await get("reverse-file-confirm").click();
+  await get("reverse-convert").click();
+  const inherited=get("reverse-inherited-notice");
+  await inherited.waitFor();
+  assert.match(await inherited.innerText(),/guided sequence, not a single Mano/);
+  assert.equal(await get("reverse-data-note").count(),0);
+  await get("reverse-transfer").click();
+  await get("reverse-transfer-confirm").click();
+  await get("rtl-convert").click();
+  const notice=get("rtl-round-trip-notice");
+  await notice.waitFor();
+  assert.match(await notice.innerText(),/guided sequence/);
+  assert.equal(await get("rtl-output").inputValue(),"CLA\nINC");
+  assert.equal(await get("rtl-send-computer").isDisabled(),true);
+  assert.equal(await get("rtl-classification").count(),0);
+  await get("rtl-export").click();
+  await page.waitForFunction(()=>window.roundTripFile!==undefined);
+  assert.equal(await page.evaluate(()=>window.roundTripFile),"CLA\nINC\n\n"+note+"\n");
+  await get("nav-cpu").click();
+  await get("cpu-file").setInputFiles({name:"guided.asm",mimeType:"text/plain",buffer:Buffer.from(assembly)});
+  await get("cpu-file-confirm").click();
+  await get("cpu-incomplete-notice").waitFor();
+  assert.match(await get("cpu-incomplete-notice").innerText(),/guided sequence/);
+  assert.equal(await get("cpu-run").isDisabled(),true);
+  await get("cpu-incomplete-choice").check();
+  assert.equal(await get("cpu-run").isEnabled(),true);
+  assert.equal(await get("cpu-clock").count(),0);
+  await get("cpu-source").fill(assembly+"\n# newly edited");
+  assert.equal(await get("cpu-run").isDisabled(),true);
+ }finally{await browser?.close();server.kill();}
+});

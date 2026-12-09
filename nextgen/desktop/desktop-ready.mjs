@@ -514,6 +514,22 @@ async function ready(){
    setCpuSource(incompleteCpuProgram+"\n# classroom practice");
    await wait(()=>cpuNode("cpu-run").disabled&&cpuNode("cpu-incomplete-choice")?.checked===false&&!cpuNode("cpu-clock"));
    console.info("Installed Computer required a draft-specific choice before tracing incomplete Assembly.");
+   const guidedCpuProgram="# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY\nCLA\nINC\nHLT";
+   const guidedReverse=await invoke("translate_assembly",{source:guidedCpuProgram,mode:"compact"});
+   if(guidedReverse.layout_omitted||guidedReverse.data_words!==0||
+      !guidedReverse.rtl.includes("# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation."))throw Error("Guided Assembly provenance was lost or misclassified");
+   const guidedRoundtrip=await invoke("translate_rtl",{source:guidedReverse.rtl,mode:"auto"});
+   if(guidedRoundtrip.assembly!=="CLA\nINC\nHLT"||guidedRoundtrip.guidance)throw Error("Guided origin comment altered the reconstructed instructions");
+   importCpuFile("asm",guidedCpuProgram);
+   await wait(()=>!!cpuNode("cpu-file-confirm"));
+   cpuNode("cpu-file-confirm").click();
+   await wait(()=>cpuSource.value===guidedCpuProgram&&cpuNode("cpu-incomplete-notice")?.textContent.includes("guided sequence"));
+   if(!cpuNode("cpu-run").disabled||cpuNode("cpu-clock"))throw Error("An annotated guided program appeared as ordinary executable Assembly");
+   cpuNode("cpu-incomplete-choice").click();
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   if(cpuNode("cpu-clock"))throw Error("Reviewing a guided program executed it");
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 12")&&cpuNode("cpu-stop")?.textContent==="Halted");
    setCpuSource("ORG 100\n  LDA MISSING\nEND");
    document.querySelector('[data-testid="cpu-run"]').click();
    await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("Line 2 · ASM_UNDEFINED_LABEL"));
