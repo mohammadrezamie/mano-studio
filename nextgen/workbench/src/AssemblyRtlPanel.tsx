@@ -52,16 +52,18 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
- async function save(){
-  if(!result||busy||reading||pending||exporting)return;
-  const exportName=sourceExportName(name,"rtl");
-  // A valid translation may already occupy the complete native export budget.
-  const content=new TextEncoder().encode(result.rtl).length<SOURCE_LIMIT_BYTES?result.rtl+"\n":result.rtl;
+ async function save(sourceOnly=false){
+  if(busy||reading||pending||exporting||(sourceOnly?!source.length:!result))return;
+  const format=sourceOnly?"asm":"rtl";
+  const exportName=sourceExportName(name,format);
+  // Preserve the draft exactly; only converted output may receive a final LF.
+  const output=result?.rtl??"";
+  const content=sourceOnly?source:new TextEncoder().encode(output).length<SOURCE_LIMIT_BYTES?output+"\n":output;
   if(native){
    // The native dialog owns this snapshot, not any later source revision.
    const savedRevision=revision.current;
-   setExporting(true);setExportStatus(fa?"در حال ذخیره…":"Saving…");
-   try{const saved=await saveExportFile(content,exportName,"rtl");if(revision.current===savedRevision)setExportStatus(saved?(fa?"ذخیره شد: ":"Saved: ")+saved:(fa?"ذخیره لغو شد":"Save cancelled"));}
+   setExporting(true);setExportStatus(sourceOnly?(fa?"در حال ذخیره ورودی…":"Saving source…"):(fa?"در حال ذخیره…":"Saving…"));
+   try{const saved=await saveExportFile(content,exportName,format);if(revision.current===savedRevision)setExportStatus(saved?(sourceOnly?(fa?"ورودی ذخیره شد: ":"Source saved: "):(fa?"ذخیره شد: ":"Saved: "))+saved:(fa?"ذخیره لغو شد":"Save cancelled"));}
    catch(e){if(revision.current===savedRevision)setExportStatus((fa?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
    finally{setExporting(false);}
    return;
@@ -78,7 +80,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{fa?"تبدیل اسمبلی به RTL":"Assembly to RTL"}</h1><p className="hint">{fa?"نمایش ریزعملیات استاندارد کامپیوتر پایه مانو":"Canonical Mano Basic Computer microoperations"}</p></div></div>
  <div className="rtlDirection"><button data-testid="direction-forward" onClick={onForward}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  <div className="rtlActions"><label><span>{fa?"نوع خروجی":"Output format"}</span><select data-testid="reverse-mode" value={mode} onChange={e=>{invalidate();setMode(e.target.value as ReverseMode);}}><option value="compact">{fa?"فشرده، با آدرس دقیق":"Compact, exact operands"}</option><option value="addressed">{fa?"زمان‌دار، با حفظ آدرس":"Timed, preserve operands"}</option><option value="timed">{fa?"زمان‌دار، همراه واکشی":"Timed, with fetch"}</option><option value="execution">{fa?"زمان‌دار، فقط اجرا":"Timed execution only"}</option><option value="untimed">{fa?"ریزعملیات بدون زمان":"Untimed microoperations"}</option></select></label>
- <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
+ <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><button type="button" data-testid="reverse-save-source" disabled={!source.length||busy||reading||exporting||!!pending} onClick={()=>void save(true)}><Download size={16}/>{fa?"ذخیره ورودی اسمبلی":"Save assembly source"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
  <button className="primary" data-testid="reverse-convert" disabled={!native||busy||reading||!!pending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
  {!native&&<p className="hint">{fa?"تبدیل واقعی در نسخه دسکتاپ انجام می‌شود.":"Actual translation is available in the desktop app."}</p>}
  {pending&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی متن اسمبلی":"Replace Assembly source"} onKeyDown={event=>{

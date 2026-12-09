@@ -1,3 +1,7 @@
+## 2026-12-09 — save editable RTL/Assembly source independently
+
+- Add an explicit bilingual source Save As action to both conversion directions, using the existing native atomic file API and safe suggested filenames. Preserve the exact source text even if conversion is impossible; no automatic newline, no output substitution, no current draft replacement. Browser preview may save plain text locally without pretending to translate. Disable during pending replacement, import, conversion or save; suppress stale completion after edits. Browser fixture test covers invalid draft, exact IPC payloads, cancellation, stale status and disabled controls. Fresh exact-head browser/native tests pending. No public release change.
+
 ## 2026-12-09 — disclose unavailable source-draft recovery
 
 The Gen 2 RTL, Assembly and Basic Computer editors now disclose when this tab cannot keep its source recovery copy, including drafts above the 1 MiB UTF-8 limit and browser storage failures. The notice clears after a successful checkpoint. The current text remains editable and is never truncated; this is not a native Save As operation or a change to public downloads.
