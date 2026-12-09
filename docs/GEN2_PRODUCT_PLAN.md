@@ -125,3 +125,11 @@ The deterministic generator was run from the exact source at `8590e4d42b93c6d77b
 ## Address-preserving RTL document boundary
 
 Accept one UTF-8 byte-order marker at the beginning of a document, including a timed listing with explicit word declarations. Do not remove a second marker at the start of an instruction body: a word declaration groups instructions but does not start a new file. The strict and guided entry points keep the physical error line across LF, CRLF and CR sources. The exported instruction format, operand validation and release downloads are unchanged.
+
+Reopening a workbench-generated Assembly export carries its exact round-trip notices into later RTL output. A notice identifies an earlier omission, not data or memory layout measured in the current file. A later RTL conversion keeps those warnings and does not offer a direct Computer handoff for a known incomplete listing.
+
+Opening one of these flagged Assembly files directly in the Computer lab displays the inherited caveats before tracing. Students can explicitly choose to trace the incomplete listing for practice; editing or restoring the source resets that choice. Ordinary Assembly and the existing import confirmation are unchanged.
+
+Annotated guided Assembly retains a fixed origin notice when reopened and converted back to RTL, including after another round trip. The notice does not authenticate the file or reassert the source's original side effects. Workbench labels the sequence separately, prevents direct handoff as an ordinary RTL translation, and asks for an explicit practice choice before tracing the annotated listing in Computer. The assembler still reads the same instructions and ignores the comments.
+
+Source import now points valid Qt RTL/Assembly projects and compatible circuits to the appropriate editor instead of labeling every wrong-workspace selection malformed. It checks the source envelope, text limits, and circuit format before showing the hint, never navigates or replaces a draft automatically, and keeps any CPU trace intact. Unsupported or malformed inputs still fail without claiming that another edition can open them.

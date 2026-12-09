@@ -197,3 +197,273 @@ test("A lossy reverse listing keeps its warning on forward conversion and ASM ex
   assert.match(await warning.innerText(),/آدرس عملوند/);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Sending translated Assembly to Computer requires consent and never runs it automatically",async()=>{
+ const url="http://127.0.0.1:4297";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4297","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const calls=[];
+  await page.exposeBinding("recordCpuSource",(_,source)=>{calls.push(source);});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl"){
+     const assembly=args.source.includes("M[AR]")?"LDA X":args.source.includes("AC ← 1")?"CLA\nINC":"CLA\nHLT";
+     return {assembly,lines:[1,2],guidance:args.source.includes("AC ← 1")?"MANO_SEQUENCE_WRAP16":null};
+    }
+    if(command==="trace_cpu"){
+     await window.recordCpuSource(args.source);
+     return {image:[],initial:{ar:0,dr:0,ir:0,ac:0,pc:0,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0},frames:[],stop:"HALT"};
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  const old="ORG 100\nHLT";
+  await get("nav-cpu").click();
+  await get("cpu-source").fill(old);
+  await get("cpu-run").click();
+  await get("cpu-stop").waitFor();
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  const translate=async(source,assembly)=>{
+   await get("rtl-source").fill(source);
+   await get("rtl-convert").click();
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-output"]')?.value===text,assembly);
+  };
+  await translate("AC ← 0\nS ← 0","CLA\nHLT");
+  const send=get("rtl-send-computer");
+  await send.waitFor({timeout:3000});
+  await send.click();
+  const keep=get("cpu-rtl-cancel"), replace=get("cpu-rtl-confirm");
+  await keep.waitFor();
+  assert.equal(await get("cpu-source").inputValue(),old);
+  assert.equal(await get("cpu-run").isDisabled(),true);
+  assert.equal(await get("cpu-stop").textContent(),"Halted");
+  assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+  await keep.press("Escape");
+  assert.equal(await get("cpu-source").inputValue(),old);
+  assert.equal(await get("cpu-stop").textContent(),"Halted");
+  assert.deepEqual(calls,[old]);
+  await get("nav-rtl").click();
+  await send.click();
+  await replace.click();
+  assert.equal(await get("cpu-source").inputValue(),"CLA\nHLT");
+  assert.equal(await get("cpu-stop").count(),0);
+  assert.deepEqual(calls,[old],"Taking the translation must not run it");
+  await get("cpu-run").click();
+  await get("cpu-stop").waitFor();
+  assert.deepEqual(calls,[old,"CLA\nHLT"]);
+  await get("nav-rtl").click();
+  await send.click();
+  await replace.click();
+  assert.equal(await get("cpu-stop").textContent(),"Halted","An identical handoff must keep the trace");
+  assert.deepEqual(calls,[old,"CLA\nHLT"]);
+  await get("nav-rtl").click();
+  await translate("DR ← M[AR]\nAC ← DR","LDA X");
+  assert.equal(await send.isDisabled(),true,"An unresolved address must not be sent");
+  await translate("AC ← 1","CLA\nINC");
+  assert.equal(await send.isDisabled(),true,"An annotated guided sequence must not be sent as ordinary code");
+  await translate("# Incomplete program listing: 1 data word not reproduced. Keep the original assembly to rebuild the complete program.\nAC ← 0\nS ← 0","CLA\nHLT");
+  assert.equal(await send.isDisabled(),true,"A known incomplete reverse round-trip must not be sent");
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Reopened exported Assembly keeps loss warnings through another round trip",async()=>{
+ const url="http://127.0.0.1:4296";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4296","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const data="# Round-trip notice: original data words are not reproduced. Keep the original assembly.";
+  const layout="# Round-trip notice: the original memory layout is not reproduced.";
+  const assembly=["CLA","HLT","",data,layout,""].join("\n");
+  await page.addInitScript(({data,layout,assembly})=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_assembly"){
+     if(args.source!==assembly)throw Error("Expected reopened Assembly");
+     return {rtl:["AC ← 0","S ← 0","",data,"",layout].join("\n"),lines:[1,2],data_words:0,symbolic:false,layout_omitted:false};
+    }
+    if(command==="translate_rtl")return {assembly:"CLA\nHLT",lines:[1,2],guidance:null};
+    if(command==="save_export_file"){window.roundTripFile=args.content;return "round-trip.asm";}
+    return {};
+   }}};
+  },{data,layout,assembly});
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  await get("direction-reverse").click();
+  await get("reverse-file").setInputFiles({name:"reopened.asm",mimeType:"text/plain",buffer:Buffer.from(assembly)});
+  await get("reverse-file-confirm").click();
+  await get("reverse-convert").click();
+  const inherited=get("reverse-inherited-notice");
+  await inherited.waitFor();
+  assert.match(await inherited.innerText(),/earlier conversion/);
+  assert.match(await inherited.innerText(),/data words/);
+  assert.match(await inherited.innerText(),/memory layout/);
+  assert.equal(await get("reverse-data-note").count(),0,"do not claim a new omission in the reopened file");
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی",exact:true}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await inherited.innerText(),/تبدیل قبلی/);
+  assert.match(await inherited.innerText(),/چیدمان اصلی حافظه/);
+  await get("reverse-transfer").click();
+  await get("reverse-transfer-confirm").click();
+  await get("rtl-convert").click();
+  await get("rtl-round-trip-notice").waitFor();
+  assert.equal(await get("rtl-output").inputValue(),"CLA\nHLT");
+  assert.equal(await get("rtl-send-computer").isDisabled(),true);
+  await get("rtl-export").click();
+  await page.waitForFunction(()=>window.roundTripFile!==undefined);
+  assert.equal(await page.evaluate(()=>window.roundTripFile),assembly);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Computer labels a reopened incomplete program and waits for a draft-specific choice",async()=>{
+ const url="http://127.0.0.1:4294";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4294","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const calls=[];
+  await page.exposeBinding("recordIncompleteCpuSource",(_,source)=>{calls.push(source);});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="trace_cpu"){
+     await window.recordIncompleteCpuSource(args.source);
+     return {image:[],initial:{ar:0,dr:0,ir:0,ac:0,pc:0,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0},frames:[],stop:"HALT"};
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  const original="CLA\nHLT";
+  const notices=[
+   "# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
+   "# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
+   "# Round-trip notice: the original memory layout is not reproduced.",
+  ];
+  const incomplete=[original,...notices].join("\n");
+  await get("nav-cpu").click();
+  const source=get("cpu-source"),run=get("cpu-run"),warning=get("cpu-incomplete-notice"),choice=get("cpu-incomplete-choice");
+  const file={name:"incomplete.asm",mimeType:"text/plain",buffer:Buffer.from(incomplete)};
+  await source.fill(original);
+  await run.click();
+  await get("cpu-stop").waitFor();
+  await get("cpu-file").setInputFiles(file);
+  await get("cpu-file-cancel").press("Escape");
+  assert.equal(await source.inputValue(),original);
+  assert.equal(await warning.count(),0);
+  assert.equal(await get("cpu-stop").textContent(),"Halted");
+  await get("cpu-file").setInputFiles(file);
+  await get("cpu-file-confirm").click();
+  assert.equal(await source.inputValue(),incomplete);
+  await warning.waitFor({timeout:3000});
+  assert.match(await warning.innerText(),/operand addresses/);
+  assert.match(await warning.innerText(),/data words/);
+  assert.match(await warning.innerText(),/memory layout/);
+  assert.equal(await run.isDisabled(),true);
+  assert.deepEqual(calls,[original]);
+  await choice.press("Space");
+  assert.equal(await choice.isChecked(),true);
+  assert.equal(await run.isEnabled(),true);
+  assert.deepEqual(calls,[original],"Acknowledging the notice must not run the file");
+  await run.click();
+  await get("cpu-stop").waitFor();
+  assert.deepEqual(calls,[original,incomplete]);
+  const changed=incomplete+"\n# classroom practice";
+  await source.fill(changed);
+  assert.equal(await choice.isChecked(),false);
+  assert.equal(await run.isDisabled(),true);
+  await choice.check();
+  await page.reload();
+  await get("nav-cpu").click();
+  assert.equal(await source.inputValue(),changed);
+  assert.equal(await choice.isChecked(),false,"Consent is never recovered with a draft");
+  assert.equal(await run.isDisabled(),true);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی",exact:true}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await warning.innerText(),/چیدمان اصلی حافظه/);
+  assert.match(await warning.innerText(),/کلمه‌های دادهٔ اصلی/);
+  assert.equal(await run.isDisabled(),true);
+  const lookalike=original+"\n# Round-trip notice: history copied here.";
+  await source.fill(lookalike);
+  assert.equal(await warning.count(),0);
+  assert.equal(await run.isEnabled(),true);
+  assert.deepEqual(calls,[original,incomplete]);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Reopened guided instructions keep their practice-only origin through reverse transfer and export",async()=>{
+ const url="http://127.0.0.1:4307";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4307","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const note="# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation.";
+  const assembly="# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY\nCLA\nINC";
+  await page.addInitScript(({note,assembly})=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_assembly"){
+     if(args.source!==assembly)throw Error("Expected the original annotated draft");
+     return {rtl:"AC ← 0\nAC ← AC + 1\n\n"+note,lines:[4,5],data_words:0,symbolic:false,layout_omitted:false};
+    }
+    if(command==="translate_rtl")return {assembly:"CLA\nINC",lines:[1,2],guidance:null};
+    if(command==="save_export_file"){window.roundTripFile=args.content;return "guided-reopened.asm";}
+    return {};
+   }}};
+  },{note,assembly});
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  await get("direction-reverse").click();
+  await get("reverse-file").setInputFiles({name:"guided.asm",mimeType:"text/plain",buffer:Buffer.from(assembly)});
+  await get("reverse-file-confirm").click();
+  await get("reverse-convert").click();
+  const inherited=get("reverse-inherited-notice");
+  await inherited.waitFor();
+  assert.match(await inherited.innerText(),/guided sequence, not a single Mano/);
+  assert.equal(await get("reverse-data-note").count(),0);
+  await get("reverse-transfer").click();
+  await get("reverse-transfer-confirm").click();
+  await get("rtl-convert").click();
+  const notice=get("rtl-round-trip-notice");
+  await notice.waitFor();
+  assert.match(await notice.innerText(),/guided sequence/);
+  assert.equal(await get("rtl-output").inputValue(),"CLA\nINC");
+  assert.equal(await get("rtl-send-computer").isDisabled(),true);
+  assert.equal(await get("rtl-classification").count(),0);
+  await get("rtl-export").click();
+  await page.waitForFunction(()=>window.roundTripFile!==undefined);
+  assert.equal(await page.evaluate(()=>window.roundTripFile),"CLA\nINC\n\n"+note+"\n");
+  await get("nav-cpu").click();
+  await get("cpu-file").setInputFiles({name:"guided.asm",mimeType:"text/plain",buffer:Buffer.from(assembly)});
+  await get("cpu-file-confirm").click();
+  await get("cpu-incomplete-notice").waitFor();
+  assert.match(await get("cpu-incomplete-notice").innerText(),/guided sequence/);
+  assert.equal(await get("cpu-run").isDisabled(),true);
+  await get("cpu-incomplete-choice").check();
+  assert.equal(await get("cpu-run").isEnabled(),true);
+  assert.equal(await get("cpu-clock").count(),0);
+  await get("cpu-source").fill(assembly+"\n# newly edited");
+  assert.equal(await get("cpu-run").isDisabled(),true);
+ }finally{await browser?.close();server.kill();}
+});

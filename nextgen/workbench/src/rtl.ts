@@ -13,17 +13,48 @@ export async function reverseTranslate(source:string,mode:ReverseMode):Promise<R
 }
 // Recognize only the canonical comments emitted by the Rust reverse converter.
 // A comment indicates a limitation; it never authenticates the source.
-type RoundTripCaveats={operands:boolean;data:boolean;layout:boolean};
+type RoundTripCaveats={operands:boolean;data:boolean;layout:boolean;guided:boolean};
 const genericOperandNote="# Operand addresses are comments only: generic RTL reconverts memory operands to X. Choose Compact or Addressed output to retain exact addresses.";
 const incompleteProgramNote=/^# Incomplete program listing: (?:([1-9][0-9]{0,3} data words?)(?: and (non-default program layout))?|(non-default program layout)) not reproduced\. Keep the original assembly to rebuild the complete program\.$/;
-export function roundTripCaveats(source:string):RoundTripCaveats{
- const caveats={operands:false,data:false,layout:false};
- for(const raw of source.split(/\r\n?|\n/)){
+const savedRoundTripNotes={
+ operands:"# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
+ data:"# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
+ layout:"# Round-trip notice: the original memory layout is not reproduced.",
+ guided:"# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation.",
+} as const;
+const guidedExportTypes = new Set([
+ "# MANO_SEQUENCE_BITWISE_PRESERVES_E",
+ "# MANO_SEQUENCE_CLEARS_E",
+ "# MANO_SEQUENCE_DATA_STATE_ONLY",
+ "# MANO_SEQUENCE_SCRATCH_WRAP16",
+ "# MANO_SEQUENCE_SHIFT_E",
+ "# MANO_SEQUENCE_STORE_CLEARS_E",
+ "# MANO_SEQUENCE_STORE_CLOBBERS_AC",
+ "# MANO_SEQUENCE_UNSIGNED_CLEARS_E",
+ "# MANO_SEQUENCE_UNSIGNED_PRESERVES_E",
+ "# MANO_SEQUENCE_UNSIGNED_SHIFT_E",
+ "# MANO_SEQUENCE_WRAP16",
+]);
+function hasGuidedAssemblyHeader(rows: string[]) {
+ return rows[0] === "# Mano Studio" &&
+  (rows[1] === "# Guided sequence; not a single Mano instruction" || rows[1] === "# توالی راهنما؛ خارج از دستور مستقل مانو") &&
+  guidedExportTypes.has(rows[2]);
+}
+export function roundTripCaveats(source:string,includeReverseNotes=true):RoundTripCaveats{
+ const rows=source.replace(/^\uFEFF/,"").split(/\r\n?|\n/);
+ const caveats={operands:false,data:false,layout:false,guided:hasGuidedAssemblyHeader(rows)};
+ for(const raw of rows){
   const line=raw.trim();
-  if(line===genericOperandNote)caveats.operands=true;
-  const match=incompleteProgramNote.exec(line);
-  if(match){caveats.data ||= !!match[1];caveats.layout ||= !!(match[2]||match[3]);}
-  if(caveats.operands&&caveats.data&&caveats.layout)break;
+  if(line===savedRoundTripNotes.operands)caveats.operands=true;
+  if(line===savedRoundTripNotes.data)caveats.data=true;
+  if(line===savedRoundTripNotes.layout)caveats.layout=true;
+  if(line===savedRoundTripNotes.guided)caveats.guided=true;
+  if(includeReverseNotes){
+   if(line===genericOperandNote)caveats.operands=true;
+   const match=incompleteProgramNote.exec(line);
+   if(match){caveats.data ||= !!match[1];caveats.layout ||= !!(match[2]||match[3]);}
+  }
+  if(caveats.operands&&caveats.data&&caveats.layout&&caveats.guided)break;
  }
  return caveats;
 }
@@ -31,11 +62,8 @@ export function roundTripCaveats(source:string):RoundTripCaveats{
 export function roundTripExportNotes(caveats:RoundTripCaveats):string[]{
  // Emit only fixed, non-executable comments. Never copy a user-supplied line
  // into a generated Assembly export, or claim a verified original program.
- return [
-  caveats.operands?"# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.":"",
-  caveats.data?"# Round-trip notice: original data words are not reproduced. Keep the original assembly.":"",
-  caveats.layout?"# Round-trip notice: the original memory layout is not reproduced.":"",
- ].filter(Boolean);
+ return (Object.keys(savedRoundTripNotes) as (keyof RoundTripCaveats)[])
+  .filter(key=>caveats[key]).map(key=>savedRoundTripNotes[key]);
 }
 export type Translation={assembly:string;lines:number[];guidance?:string|null};
 export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
@@ -51,14 +79,15 @@ export function diagnostic(e:unknown):Diagnostic{
 }
 
 /** Map native scalar columns to editor offsets, preserving a pasted document marker. */
-export function rtlDiagnosticSpan(row:string,line:number,column:number):{start:number;end:number}{
+export function rtlDiagnosticSpan(row:string,line:number,column:number,code?:string):{start:number;end:number}{
  // The Rust parser consumes one document-initial BOM before numbering columns.
  // An editor can still display that marker internally (e.g. after paste).
  const marker=line===1&&row.startsWith("\uFEFF")?1:0;
  const scalars=Array.from(row.slice(marker));
  const index=column-1;
  const start=marker+scalars.slice(0,index).join("").length;
- return {start,end:start+(scalars[index]?.length??0)};
+ // Missing clock numbers are inserted before the indicated token, not over it.
+ return {start,end:start+(code==="RTL_TIMING_MISSING_CLOCK"?0:(scalars[index]?.length??0))};
 }
 
 export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm"):Diagnostic{
@@ -69,6 +98,9 @@ export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm")
  if(reason==="SOURCE_FILE_BINARY")return {...base,code:reason,message:"File contains NUL characters. Save the source as UTF-8 text and try again."};
  if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Use only one UTF-8 or UTF-16 byte-order marker (BOM) at the beginning of the source file."};
  if(reason==="SOURCE_FILE_ENCODING")return {...base,code:reason,message:"This source file is not valid UTF-16 text. Save it as UTF-8 or UTF-16 with a single BOM and try again."};
+ if(reason==="SOURCE_PROJECT_RTL")return {...base,code:reason,message:"This file contains an RTL source project. Open it in RTL to Assembly."};
+ if(reason==="SOURCE_PROJECT_ASM")return {...base,code:reason,message:"This file contains an Assembly source project. Open it in Assembly to RTL or Computer."};
+ if(reason==="SOURCE_PROJECT_CIRCUIT")return {...base,code:reason,message:"This is a circuit project. Open it in Circuit lab."};
  if(/\.mano$/i.test(name))return {...base,code:"SOURCE_PROJECT_FORMAT",message:"Select a valid Qt Beta "+kind.toUpperCase()+" source project."};
  return {...base,code:"RTL_FILE",message:"Unable to read a UTF-8 "+(kind==="rtl"?"RTL":"assembly")+" file"};
 }
@@ -112,11 +144,21 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_UNSUPPORTED:"این ساختار فشرده معادل دستور پشتیبانی‌شدهٔ مانو نیست.",
  RTL_LIMIT:"اندازه ورودی از سقف یک مِبی‌بایت بیشتر است.",
  RTL_NO_INSTRUCTION:"هیچ دستور کامل قابل تبدیل پیدا نشد.",
+ RTL_TIMING_MISSING_CLOCK:"پس از T شمارهٔ گام زمانی را وارد کنید (از T0 تا T15).",
  RTL_TIMING:"برچسب زمانی معتبر نیست؛ از T0 تا T15 استفاده کنید.",
+ RTL_TIMING_SIGN:"شمارهٔ گام زمانی نباید علامت داشته باشد؛ از T0 تا T15 استفاده کنید.",
  RTL_TIMING_NUMBER:"رقم‌های یک عدد را در برچسب زمان یا انتخاب‌گر بیت بدون فاصله بنویسید.",
  RTL_INTERRUPT_CYCLE:"چرخهٔ وقفه یک دستور اسمبلی نیست و تبدیل نمی‌شود.",
  RTL_CONTROL:"شرط یا کد رمزگشا معتبر نیست یا ابهام دارد.",
  RTL_FETCH:"چرخه واکشی یا رمزگشایی کامل و سازگار نیست.",
+ RTL_FETCH_MISSING_READ:"پس از انتقال PC به AR، مرحلهٔ خواندن دستور در T1 را اضافه کنید.",
+ RTL_FETCH_MISSING_DECODE:"پس از خواندن دستور، مرحلهٔ رمزگشایی در T2 را اضافه کنید.",
+ RTL_FETCH_NO_EXECUTION:"واکشی و رمزگشایی کامل‌اند؛ مرحله‌های اجرای خود دستور را وارد کنید.",
+ RTL_UNTIMED_FETCH_MISSING_READ:"پس از انتقال PC به AR، مرحلهٔ خواندن دستور را اضافه کنید.",
+ RTL_UNTIMED_FETCH_MISSING_DECODE:"پس از خواندن دستور، مرحلهٔ رمزگشایی را اضافه کنید.",
+ RTL_INDIRECT_NO_EXECUTION:"آدرس غیرمستقیم مشخص است؛ مرحله‌های اجرای دستور حافظه را اضافه کنید.",
+ RTL_TIMED_MISSING_EXECUTION:"پیش از صفر کردن SC، مرحله‌های باقی‌ماندهٔ اجرای دستور حافظه را اضافه کنید.",
+ RTL_UNTIMED_MISSING_EXECUTION:"مرحله‌های باقی‌ماندهٔ اجرای دستور حافظه را اضافه کنید؛ در حالت بدون زمان به صفر کردن SC نیازی نیست.",
  RTL_TIMED_NO_EQUIVALENT:"زمان‌بندی، شرط و ریزعملیات با هیچ دستور کامل پشتیبانی‌شده‌ای منطبق نیستند.",
  RTL_STEP_TIMING:"ریزعملیات با یک دستور شناخته‌شده منطبق است، اما در مرحله زمانی نادرست قرار دارد؛ شماره T را با جدول مانو مقایسه کنید.",
  RTL_DECODER_MISMATCH:"کد رمزگشا یا بیت انتخاب دستور با ریزعملیات سازگار نیست؛ شماره D و B را بررسی کنید.",
@@ -129,6 +171,9 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_AMBIGUOUS:"بیش از یک تفسیر ممکن است؛ زمان‌بندی یا دستور فشرده را مشخص کنید.",
  RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
  SOURCE_PROJECT_LIMIT:"اندازهٔ سند Qt بیش از ۲٬۰۰۰٬۰۰۰ بایت است؛ پیش از واردکردن آن را در نسخهٔ Qt تقسیم کنید.",
+ SOURCE_PROJECT_RTL:"این فایل پروژهٔ متن RTL است. آن را در مبدل RTL به اسمبلی باز کنید.",
+ SOURCE_PROJECT_ASM:"این فایل پروژهٔ متن اسمبلی است. آن را در مبدل اسمبلی به RTL یا پردازنده باز کنید.",
+ SOURCE_PROJECT_CIRCUIT:"این فایل پروژهٔ مدار است. آن را در آزمایشگاه مدار باز کنید.",
  SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
  SOURCE_FILE_BOM:"نشانگر آغاز متن (BOM) فقط یک بار در ابتدای فایل UTF-8 یا UTF-16 مجاز است.",
  SOURCE_FILE_ENCODING:"این فایل متن UTF-16 معتبر نیست. آن را با UTF-8 یا UTF-16 دارای یک نشانگر آغاز متن ذخیره کنید و دوباره امتحان کنید.",

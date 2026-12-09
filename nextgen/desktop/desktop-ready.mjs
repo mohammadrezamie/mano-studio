@@ -103,6 +103,47 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0S←0")&&document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nHLT");
+   // BEGIN installed RTL-to-Computer handoff gate
+   {
+    stage=51;
+    const node=id=>document.querySelector(`[data-testid="${id}"]`);
+    const click=id=>{
+     const button=node(id);
+     if(!(button instanceof HTMLButtonElement)||button.disabled)throw Error("Unavailable handoff control: "+id);
+     button.click();
+    };
+    const assembled="CLA\nHLT";
+    const sourceBefore=node("cpu-source")?.value;
+    if(typeof sourceBefore!=="string"||sourceBefore===assembled||node("cpu-clock"))
+     throw Error("Unexpected initial Computer smoke fixture");
+    const openHandoff=async()=>{
+     await wait(()=>!node("rtl-panel")?.hidden&&node("rtl-output")?.value===assembled&&node("rtl-send-computer")?.disabled===false);
+     click("rtl-send-computer");
+     await wait(()=>!node("cpu-panel")?.hidden&&document.activeElement===node("cpu-rtl-cancel"));
+     if(node("cpu-source").value!==sourceBefore||!node("cpu-run").disabled||node("cpu-clock"))
+      throw Error("Pending transfer changed or ran the existing Computer program");
+    };
+    await openHandoff();
+    click("cpu-rtl-cancel");
+    await wait(()=>!node("cpu-rtl-confirm")&&document.activeElement===node("cpu-source"));
+    if(node("cpu-source").value!==sourceBefore||node("cpu-clock"))throw Error("Cancelled transfer changed the Computer program");
+    click("nav-rtl");
+    await openHandoff();
+    click("cpu-rtl-confirm");
+    await wait(()=>node("cpu-source")?.value===assembled&&!node("cpu-rtl-confirm")&&node("cpu-run")?.disabled===false);
+    if(node("cpu-clock"))throw Error("Confirmed transfer ran before the explicit trace request");
+    click("cpu-run");
+    await wait(()=>node("cpu-clock")?.textContent?.startsWith("0 / 8")&&/Halted|HLT/.test(node("cpu-stop")?.textContent??""));
+    // Restore the original draft and reset the CPU view for the independent later tests.
+    const cpuInput=node("cpu-source");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(cpuInput,sourceBefore);
+    cpuInput.dispatchEvent(new Event("input",{bubbles:true}));
+    await wait(()=>cpuInput.value===sourceBefore&&!node("cpu-clock"));
+    click("nav-rtl");
+    await wait(()=>!node("rtl-panel")?.hidden&&node("rtl-output")?.value===assembled);
+    stage=18;
+   }
+   // END installed RTL-to-Computer handoff gate
    document.querySelector('[data-testid="rtl-editor-toggle"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0\nS ← 0");
    document.querySelector('[data-testid="rtl-pad-toggle"]').click();
@@ -125,6 +166,12 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value.startsWith("D2T4"));
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA X");
+   await wait(()=>!!document.querySelector('[data-testid="rtl-unresolved-operands"]'));
+   const assemblyOutput=document.querySelector('[data-testid="rtl-output"]');
+   document.querySelector('[data-testid="rtl-unresolved-jump"]').click();
+   if(document.activeElement!==assemblyOutput||assemblyOutput.selectionStart!==4||assemblyOutput.selectionEnd!==5||
+    document.querySelector('[data-testid="rtl-export"]').getAttribute("aria-describedby")!=="rtl-unresolved-operands")
+    throw Error("The X operand cannot be located or is not announced with export");
    const input=document.querySelector('[data-testid="rtl-source"]');
    const setSource=text=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,text);input.dispatchEvent(new Event("input",{bubbles:true}));};
    mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
@@ -141,15 +188,32 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ADD X");
    mode.value="timed";mode.dispatchEvent(new Event("change",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="");
-   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,"D2T4: DR ← M[AR]");
-   input.dispatchEvent(new Event("input",{bubbles:true}));
-   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
-   document.querySelector('[data-testid="rtl-convert"]').click();
-   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_INCOMPLETE"));
-   if(document.querySelector('[data-testid="rtl-output"]').value!=="")throw Error("Partial output exposed");
+   // Distinguish an unfinished execution from a complete execution missing
+   // only its reset. Neither rejected document may expose or export Assembly.
+   for(const [inputMode,source,code] of [
+    ["timed","D2T4: DR ← M[AR]","RTL_TIMED_MISSING_EXECUTION"],
+    ["timed","D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR","RTL_MISSING_CARRY"],
+    ["timed","D2T4: DR ← M[AR]\nD2T5: AC ← DR","RTL_INCOMPLETE"],
+    ["untimed","DR ← M[AR]","RTL_UNTIMED_MISSING_EXECUTION"],
+   ]){
+    mode.value=inputMode;mode.dispatchEvent(new Event("change",{bubbles:true}));
+    setSource(source);
+    await wait(()=>!document.querySelector('[data-testid="rtl-error"]')&&
+     document.querySelector('[data-testid="rtl-output"]')?.value===""&&document.querySelector('[data-testid="rtl-export"]')?.disabled);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(()=>!!document.querySelector('[data-testid="rtl-error"]')?.textContent);
+    const diagnostic=document.querySelector('[data-testid="rtl-error"]').textContent;
+    if(!diagnostic.includes(code))throw Error("Expected "+code+" for the execution completion fixture; received "+diagnostic);
+    if(document.querySelector('[data-testid="rtl-output"]').value!==""||!document.querySelector('[data-testid="rtl-export"]').disabled)
+     throw Error("Rejected execution exposed partial Assembly or export");
+   }
    // Exercise the new notation and structured errors through actual native IPC.
    const notation=await invoke("translate_rtl",{source:"ac ⟵ m(0xAC)\nAC ← M(M(0x123))",mode:"auto"});
    if(notation.assembly!=="LDA 0AC\nLDA I 123")throw Error("Native notation normalization failed");
+   mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   setSource("AC ← M[ DEC ( 1۲٣ ) ]\nPC ← M[BIN(١١٠٠١٠٠)]\nM[HEX(٠F)] ← AC");
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 07B\nBUN I 064\nSTA 00F");
    // Exercise equivalent textbook control terms in the actual workbench, not
    // just at the parser boundary. A contradictory bit must never leave output.
    const decoderTrace="# Decoder-qualified classroom trace\nI′ D₇ T₃ rB₁₁: AC ← 0, SC ← 0\nI D7′ T3: AR ← M[AR]\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0\nI D7 T3 pB11: AC(0-7) ← INPR, FGI ← 0, SC ← 0";
@@ -178,6 +242,15 @@ async function ready(){
    setSource(normalFetch.replaceAll("\n","; "));
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
+   // Render and convert the grouped pointer through the installed workbench.
+   const wrappedPointer="#@mano-word A123\nT₃: IF (1 = I) THEN (AR := M(AR)); D2T4: DR ← M[AR]; D2T5: AC ← DR, SC ← 0";
+   setSource(wrappedPointer);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA I 123");
+   setSource(wrappedPointer.replace("A123","2123"));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_WORD_MISMATCH"));
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Contradictory indirect bit left Assembly or export available");
    // BEGIN complete decoder-vector installed check
    const completeVector="D۰، d١, D₂, d3، D۴, D٥، D₆, D۷";
    const expandedFetch=normalFetch.replace("D₀, …, D₇",completeVector);
@@ -215,6 +288,7 @@ async function ready(){
    for(const [malformed, marker, replacement, code, expected] of [
     ["D۲T۴   Ｘ: DR ← M[AR]; D۲T۵: AC ← DR, SC ← 0","Ｘ","","RTL_TIMING","CLE\nLDA X"],
     ["D۷I′T₃rB ۱؟: AC ← 0, SC ← 0","؟","۱","RTL_CONTROL","CLE\nCLA"],
+    ["D۷ I′ T۳T: AC ← 0, SC ← 0","T","","RTL_TIMING","CLE\nCLA"],
    ]){
     const source="# Classroom trace\nT₃: E ← 0, SC ← 0; "+malformed;
     setSource(source);
@@ -222,7 +296,7 @@ async function ready(){
     await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.split(/\W+/u).includes(code));
     if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Malformed prefix left partial output or export available");
     document.querySelector('[data-testid="rtl-error"]').click();
-    const offset=source.indexOf(marker);
+    const offset=source.lastIndexOf(marker);
     await wait(()=>document.activeElement===input&&input.selectionStart===offset&&input.selectionEnd===offset+marker.length);
     setSource(input.value.slice(0,input.selectionStart)+replacement+input.value.slice(input.selectionEnd));
     await clickWhenEnabled('[data-testid="rtl-convert"]',41);
@@ -244,6 +318,30 @@ async function ready(){
     await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nCLE"&&!document.querySelector('[data-testid="rtl-export"]')?.disabled);
    }
    mode.value="auto";mode.dispatchEvent(new Event("change",{bubbles:true}));
+   // BEGIN execution divergence installed check
+   // First a real instruction succeeds, then the subsequent BSA trace must
+   // fail atomically and point past its known-good write/increment group.
+   for(const [source,marker,code] of [
+    ["T٣: E ← 0, SC ← 0\nD5T4: M[AR] ← PC, AR ← AR + 1؛\u2003D5T5: PC ← DR, SC ← 0","D5T5","RTL_TIMED_NO_EQUIVALENT"],
+    ["E ← 0\nM[AR] ← PC, AR ← AR + 1؛\u2003PC ← DR","PC ← DR","RTL_UNTIMED_NO_EQUIVALENT"],
+   ]){
+    const fixed=source.replace("PC ← DR","PC ← AR");
+    const hasRepairedOutput=()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE\nBSA X"&&!document.querySelector('[data-testid="rtl-export"]')?.disabled;
+    setSource(fixed);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(hasRepairedOutput);
+    setSource(source);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.split(/\W+/u).includes(code));
+    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Divergent execution exposed assembly or export");
+    document.querySelector('[data-testid="rtl-error"]').click();
+    const offset=source.lastIndexOf(marker);
+    await wait(()=>document.activeElement===input&&input.selectionStart===offset&&input.selectionEnd===offset+1);
+    setSource(fixed);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+    await wait(hasRepairedOutput);
+   }
+   // END execution divergence installed check
    setSource(localizedTrace+"\n"+invalidLine);
    // END precise prefix installed check
    const retainedDraft=input.value;
@@ -391,7 +489,8 @@ async function ready(){
    };
    const importedProgram="ORG 101\nCLA\nINC\nHLT\nEND";
    importCpuFile("rtl","AC ← 0");
-   await wait(()=>cpuNode("cpu-file-error")?.textContent.includes("SOURCE_PROJECT_FORMAT"));
+   await wait(()=>cpuNode("cpu-file-error")?.textContent.includes("SOURCE_PROJECT_RTL"));
+   if(!/RTL to Assembly|مبدل RTL به اسمبلی/.test(cpuNode("cpu-file-error").textContent))throw Error("Wrong-editor file diagnostic did not name the RTL workspace");
    if(cpuSource.value!==originalCpuSource||!cpuNode("cpu-clock")?.textContent.startsWith("2 / 21"))throw Error("Rejected CPU import changed the draft or trace");
    importCpuFile("asm",importedProgram.replace(/\n/g,"\r\n"));
    await wait(()=>document.activeElement===cpuNode("cpu-file-cancel"));
@@ -407,6 +506,40 @@ async function ready(){
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 12"));
    cpuNode("cpu-last").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("12 / 12")&&cpuNode("cpu-stop")?.textContent==="Halted"&&document.querySelector('[data-register="AC"] strong')?.textContent==="0001");
+   const incompleteCpuProgram=[
+    "CLA","HLT",
+    "# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
+    "# Round-trip notice: the original memory layout is not reproduced.",
+   ].join("\n");
+   importCpuFile("asm",incompleteCpuProgram);
+   await wait(()=>!!cpuNode("cpu-file-confirm"));
+   cpuNode("cpu-file-confirm").click();
+   await wait(()=>cpuSource.value===incompleteCpuProgram&&cpuNode("cpu-incomplete-notice")?.textContent.includes("memory layout"));
+   if(!cpuNode("cpu-run").disabled||cpuNode("cpu-clock")||cpuNode("cpu-incomplete-choice")?.checked)throw Error("Incomplete Assembly did not wait for an explicit choice");
+   cpuNode("cpu-incomplete-choice").click();
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   if(cpuNode("cpu-clock"))throw Error("Acknowledging incomplete Assembly executed the draft");
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 8")&&cpuNode("cpu-stop")?.textContent==="Halted");
+   setCpuSource(incompleteCpuProgram+"\n# classroom practice");
+   await wait(()=>cpuNode("cpu-run").disabled&&cpuNode("cpu-incomplete-choice")?.checked===false&&!cpuNode("cpu-clock"));
+   console.info("Installed Computer required a draft-specific choice before tracing incomplete Assembly.");
+   const guidedCpuProgram="# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY\nCLA\nINC\nHLT";
+   const guidedReverse=await invoke("translate_assembly",{source:guidedCpuProgram,mode:"compact"});
+   if(guidedReverse.layout_omitted||guidedReverse.data_words!==0||
+      !guidedReverse.rtl.includes("# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation."))throw Error("Guided Assembly provenance was lost or misclassified");
+   const guidedRoundtrip=await invoke("translate_rtl",{source:guidedReverse.rtl,mode:"auto"});
+   if(guidedRoundtrip.assembly!=="CLA\nINC\nHLT"||guidedRoundtrip.guidance)throw Error("Guided origin comment altered the reconstructed instructions");
+   importCpuFile("asm",guidedCpuProgram);
+   await wait(()=>!!cpuNode("cpu-file-confirm"));
+   cpuNode("cpu-file-confirm").click();
+   await wait(()=>cpuSource.value===guidedCpuProgram&&cpuNode("cpu-incomplete-notice")?.textContent.includes("guided sequence"));
+   if(!cpuNode("cpu-run").disabled||cpuNode("cpu-clock"))throw Error("An annotated guided program appeared as ordinary executable Assembly");
+   cpuNode("cpu-incomplete-choice").click();
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   if(cpuNode("cpu-clock"))throw Error("Reviewing a guided program executed it");
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 12")&&cpuNode("cpu-stop")?.textContent==="Halted");
    setCpuSource("ORG 100\n  LDA MISSING\nEND");
    document.querySelector('[data-testid="cpu-run"]').click();
    await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("Line 2 · ASM_UNDEFINED_LABEL"));
@@ -455,7 +588,19 @@ async function ready(){
     ["legacy-v1.mano-logic.json",legacyCircuit],
     ["legacy-v1.mano",{format:"mano-studio",version:1,kind:"circuit",payload:legacyCircuit}],
    ]){
+    const edited=legacyProbe()==="10";
     openLegacyCircuit(name,body);
+    if(edited){
+     const circuitControl=id=>document.querySelector('[data-testid="'+id+'"]');
+     await wait(()=>document.activeElement===circuitControl("project-replace-keep"));
+     if(legacyProbe()!=="10")throw Error("Pending legacy project replaced the edited circuit");
+     circuitControl("project-replace-keep").click();
+     await wait(()=>!circuitControl("project-replace-prompt"));
+     if(legacyProbe()!=="10")throw Error("Keeping the legacy project changed its output");
+     openLegacyCircuit(name,body);
+     await wait(()=>!!circuitControl("project-replace-confirm"));
+     circuitControl("project-replace-confirm").click();
+    }
     await wait(legacyLoaded);
     for(const [id,bits] of [["LegacyA","10"],["LegacyB","01"],["LegacyA","10"]]){
      document.querySelector('[data-node="'+id+'"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
@@ -465,6 +610,19 @@ async function ready(){
     await wait(()=>document.querySelector('[data-testid="project-status"]')?.getAttribute("role")==="alert");
     if(legacyProbe()!=="10"||document.querySelectorAll(".wire").length!==6)throw Error("Invalid legacy layout replaced the current circuit");
    }
+   const circuitButton=id=>document.querySelector('[data-testid="'+id+'"]');
+   circuitButton("project-new").click();
+   await wait(()=>document.activeElement===circuitButton("project-replace-keep"));
+   if(legacyProbe()!=="10")throw Error("Starting a blank circuit replaced an edited project before confirmation");
+   circuitButton("project-replace-keep").click();
+   await wait(()=>!circuitButton("project-replace-prompt"));
+   if(legacyProbe()!=="10")throw Error("Keeping an edited circuit changed its native simulator output");
+   circuitButton("project-new").click();
+   await wait(()=>!!circuitButton("project-replace-confirm"));
+   circuitButton("project-replace-confirm").click();
+   await wait(()=>document.querySelectorAll("[data-node]").length===0);
+   document.querySelector('[aria-label="Undo"]').click();
+   await wait(()=>legacyProbe()==="10"&&document.querySelectorAll(".wire").length===6);
    stage=15;
    document.querySelector('[data-testid="nav-sequential"]').click();
    await wait(()=>!document.querySelector('[data-testid="seq-panel"]')?.hidden);
@@ -531,11 +689,14 @@ async function ready(){
    // Repeat the exact transfer on the installed WebView. This must not open
    // another replacement prompt, discard the completed output, or write a file.
    const beforeRepeat=await invoke("export_count");
+   document.querySelector('[data-testid="rtl-example"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="rtl-example-confirm"]'));
    document.querySelector('[data-testid="direction-reverse"]').click();
    await wait(()=>!document.querySelector('[data-testid="reverse-panel"]')?.hidden);
    document.querySelector('[data-testid="reverse-transfer"]').click();
    await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
    if(document.querySelector('[data-testid="reverse-transfer-confirm"]')
+    ||document.querySelector('[data-testid="rtl-example-confirm"]')
     ||document.querySelector('[data-testid="rtl-output"]')?.value!==roundtrip.assembly
     ||document.querySelector('[data-testid="rtl-export"]')?.disabled!==false)throw Error("Identical native reverse transfer discarded the current conversion");
    const afterRepeat=await invoke("export_count");
@@ -560,6 +721,14 @@ async function ready(){
    const halfAdderTab=document.querySelector('.tabs .tab');
    if(!(halfAdderTab instanceof HTMLButtonElement))throw Error("Half-adder fixture tab unavailable");
    halfAdderTab.click();
+   await wait(()=>document.activeElement===circuitButton("project-replace-keep"));
+   if(legacyProbe()!=="10")throw Error("Opening the half-adder example replaced an edited circuit before confirmation");
+   circuitButton("project-replace-keep").click();
+   await wait(()=>!circuitButton("project-replace-prompt"));
+   if(legacyProbe()!=="10")throw Error("Keeping an edited circuit changed its native simulator output");
+   halfAdderTab.click();
+   await wait(()=>!!circuitButton("project-replace-confirm"));
+   circuitButton("project-replace-confirm").click();
    await wait(()=>document.querySelectorAll("[data-node]").length===6
     &&document.querySelector('[data-node="SUM"]')
     &&document.querySelector('[data-node="CARRY"]')

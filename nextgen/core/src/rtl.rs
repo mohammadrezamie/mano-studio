@@ -124,7 +124,10 @@ fn localized_register_selector(register:&str,chars:&[char])->Option<(String,usiz
         skip_space(at);
         let mut value=String::new();
         while let Some(&c)=chars.get(*at){
-            let digit=localized_decimal_digit(c);
+            let digit=match c{
+                '₀'..='₉'=>(b'0'+(c as u32-'₀' as u32) as u8) as char,
+                _=>localized_decimal_digit(c),
+            };
             if !digit.is_ascii_digit(){break;}
             if value.len()==2{return None;}
             *localized|=c!=digit;
@@ -174,10 +177,19 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
                 continue;
             }
         }
-        let text=if c.is_ascii_alphanumeric()||c=='_'{
+        // A named radix already fixes the interpretation. Only its single
+        // operand token may use Persian or Arabic-Indic decimal digits.
+        let radix_digits=matches!(result.as_slice(),[..,base,open]
+            if open.text=="("&&matches!(base.text.as_str(),"HEX"|"DEC"|"BIN"|"OCT"));
+        let word_char=|ch:char|ch.is_ascii_alphanumeric()||ch=='_'
+            ||(radix_digits&&localized_decimal_digit(ch).is_ascii_digit());
+        let text=if word_char(c){
             let start=i;i+=1;
-            while i<chars.len()&&(chars[i].is_ascii_alphanumeric()||chars[i]=='_'){i+=1;}
-            let word=chars[start..i].iter().collect::<String>().to_ascii_uppercase();
+            while i<chars.len()&&word_char(chars[i]){i+=1;}
+            let mut word:String=if radix_digits{
+                chars[start..i].iter().copied().map(localized_decimal_digit).collect()
+            }else{chars[start..i].iter().collect()};
+            word.make_ascii_uppercase();
             if word=="AND" {"&".into()} else {word}
         }else if double_assignment_arrow(c,chars.get(i+1).copied()){
             i+=2;"←".into()
@@ -185,7 +197,8 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
             i+=1;
             match c{
                 arrow if single_assignment_arrow(arrow)=>"←".into(),'∧'|'&'=>"&".into(),'−'|'–'=>"-".into(),'′'|'’'|'\''=>"'".into(),'¬'|'~'=>"~".into(),
-                '='|'+'|'-'|'('|')'|'['|']'|':'|','=>c.to_string(),
+                '،'|','=>",".into(),
+                '='|'+'|'-'|'('|')'|'['|']'|':'=>c.to_string(),
                 '@' if template=>"@".into(),
                 _=>return Err(diag(number,col,"RTL_SYNTAX","Unrecognized token in instruction-level RTL")),
             }
@@ -272,7 +285,7 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         out.push(tokens[i].clone());i+=1;
     }
-    let mut tokens=unwrap_skip_actions(unwrap_conditions(out));
+    let mut tokens=normalize_conditional_actions(unwrap_conditions(out));
     // Equality is symmetric, but only admit literal-first versions of the
     // existing single-register predicates. The opcode, transfer, clock and
     // decoder still have to match the complete reference pattern.
@@ -293,22 +306,42 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
     tokens
 }
 
-// Normalize exactly one pair around the complete PC increment action.
-// Apply to every dialect, retaining original columns for surviving tokens.
-fn unwrap_skip_actions(mut tokens:Vec<Token>)->Vec<Token>{
+// Allow one pair around an exact conditional PC increment or the canonical
+// indirect pointer read. Preserve every other action and grouping so strict
+// templates still prove the clock, condition and execution sequence.
+fn normalize_conditional_actions(mut tokens:Vec<Token>)->Vec<Token>{
     let mut remove=vec![false;tokens.len()];
     let mut start=0;
-    for (i,t) in tokens.iter().enumerate(){
-        if t.text==","{start=i+1;continue;}
-        if t.text!="THEN"||tokens[start].text!="IF"{continue;}
-        if let [open,pc,arrow,source,plus,one,close,..]=&tokens[i+1..]{
-            if open.text=="("&&pc.text=="PC"&&matches!(arrow.text.as_str(),"←"|"=")
-                &&source.text=="PC"&&plus.text=="+"&&one.text=="1"&&close.text==")"
-                &&tokens.get(i+8).map_or(true,|next|next.text==","){
-                remove[i+1]=true;
-                remove[i+7]=true;
-            }
+    for i in 0..tokens.len(){
+        if tokens[i].text==","{start=i+1;continue;}
+        if tokens[i].text!="THEN"||tokens[start].text!="IF"{continue;}
+        let grouped=tokens.get(i+1).is_some_and(|t|t.text=="(");
+        let action=i+1+usize::from(grouped);
+        if grouped&&matches!(tokens.get(start+1..i),
+            Some([lhs,eq,rhs]) if eq.text=="="&&matches!((lhs.text.as_str(),rhs.text.as_str()),("I","1")|("1","I")))
+            &&matches!(tokens.get(action..action+7),
+                Some([dst,arrow,m,open,src,close,end]) if dst.text=="AR"&&matches!(arrow.text.as_str(),"←"|"=")
+                    &&m.text=="M"&&open.text=="["&&src.text=="AR"&&close.text=="]"&&end.text==")")
+            &&tokens.get(action+7).map_or(true,|t|t.text==","){
+            remove[i+1]=true;
+            remove[action+6]=true;
+            continue;
         }
+        let end=action+5;
+        let boundary=end+usize::from(grouped);
+        let Some([pc,arrow,lhs,plus,rhs])=tokens.get(action..end) else{continue;};
+        if pc.text!="PC"||!matches!(arrow.text.as_str(),"←"|"=")||plus.text!="+"
+            ||(grouped&&!tokens.get(end).is_some_and(|t|t.text==")"))
+            ||!tokens.get(boundary).map_or(true,|t|t.text==","){continue;}
+        match (lhs.text.as_str(),rhs.text.as_str()){
+            ("PC","1")=>{},
+            ("1","PC")=>{
+                let (left,right)=tokens.split_at_mut(action+4);
+                std::mem::swap(&mut left[action+2].text,&mut right[0].text);
+            },
+            _=>continue,
+        }
+        if grouped{remove[i+1]=true;remove[end]=true;}
     }
     let mut at=0;
     tokens.retain(|_|{let keep=!remove[at];at+=1;keep});
@@ -397,6 +430,17 @@ const RULES:&[Rule]=&[
     Rule{pattern:"PC ← M[@] + 1, M[M[@]] ← PC",mnemonic:"BSA",indirect:true},
     Rule{pattern:"FGI ← 0, AC(0-7) ← INPR",mnemonic:"INP",indirect:false},
     Rule{pattern:"FGO ← 0, OUTR ← AC(0-7)",mnemonic:"OUT",indirect:false},
+    Rule{pattern:"AC ← 1 + AC",mnemonic:"INC",indirect:false},
+    // A unit increment may put 1 first. ISZ still tests the new value
+    // of the very same memory operand after incrementing it.
+    Rule{pattern:"M[@] ← PC, PC ← 1 + @",mnemonic:"BSA",indirect:false},
+    Rule{pattern:"PC ← 1 + @, M[@] ← PC",mnemonic:"BSA",indirect:false},
+    Rule{pattern:"M[M[@]] ← PC, PC ← 1 + M[@]",mnemonic:"BSA",indirect:true},
+    Rule{pattern:"PC ← 1 + M[@], M[M[@]] ← PC",mnemonic:"BSA",indirect:true},
+    Rule{pattern:"M[@] ← 1 + M[@], IF M[@] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
+    Rule{pattern:"M[@] ← 1 + M[@], IF 0 = M[@] THEN PC ← PC + 1",mnemonic:"ISZ",indirect:false},
+    Rule{pattern:"M[M[@]] ← 1 + M[M[@]], IF M[M[@]] = 0 THEN PC ← PC + 1",mnemonic:"ISZ",indirect:true},
+    Rule{pattern:"M[M[@]] ← 1 + M[M[@]], IF 0 = M[M[@]] THEN PC ← PC + 1",mnemonic:"ISZ",indirect:true},
 ];
 // Compile immutable templates once per process; all callers share read-only tokens.
 fn compiled_rules()->&'static [(&'static Rule,Vec<Token>)]{
@@ -441,6 +485,27 @@ fn address(token:&Token,number:usize,symbols:Option<&std::collections::BTreeMap<
     u16::from_str_radix(s,16).ok().filter(|n|*n<=0xFFF)
         .ok_or_else(||diag(number,token.column,"ADDRESS_RANGE","Effective address exceeds 12 bits"))
 }
+fn validate_delimiters(tokens:&[Token],line:usize)->Result<(),Diagnostic>{
+    let mut stack:Vec<(&str,usize)>=Vec::new();
+    for token in tokens{
+        match token.text.as_str(){
+            "("|"["=>stack.push((token.text.as_str(),token.column)),
+            ")"|"]"=>{
+                let Some((opening,_))=stack.pop() else{
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Unmatched closing delimiter"));
+                };
+                if !matches!((opening,token.text.as_str()),("(",")")|("[","]")){
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Mismatched closing delimiter"));
+                }
+            }
+            _=>{}
+        }
+    }
+    if let Some((_,column))=stack.last(){
+        return Err(diag(line,*column,"RTL_SYNTAX","Unclosed opening delimiter"));
+    }
+    Ok(())
+}
 fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Instruction,Diagnostic>{
     let mut address_fault=None;
     for (rule,pattern) in compiled{
@@ -475,16 +540,40 @@ fn source_lines(source:&str)->impl Iterator<Item=&str>{
     physical_rows(document_body(source))
 }
 
+// Both spellings take one Unicode scalar column and have sequential semantics.
+fn sequential_separator(symbol:char)->bool{matches!(symbol,';'|'؛')}
+
+struct SequentialPart<'a>{
+    text:&'a str,
+    offset:usize,
+    separator_column:usize,
+}
+
+fn sequential_parts(raw:&str)->impl Iterator<Item=SequentialPart<'_>>{
+    let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+    let blank=visible.trim().is_empty();
+    let mut parts=visible.split(sequential_separator).peekable();
+    let mut offset=0;
+    std::iter::from_fn(move || {
+        if blank{return None;}
+        let text=parts.next()?;
+        let end=offset+text.chars().count();
+        // An empty leading or middle group ends at the unexpected separator.
+        // An empty final group is caused by the preceding trailing separator.
+        let separator_column=if parts.peek().is_some(){end+1}else{offset.max(1)};
+        let part=SequentialPart{text,offset,separator_column};
+        offset=end+1;
+        Some(part)
+    })
+}
+
 // Empty groups are syntax errors; a blank/comment-only line is allowed.
 fn sequential_groups(raw:&str,line:usize)->Result<Vec<Vec<Token>>,Diagnostic>{
-    let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
-    if visible.trim().is_empty(){return Ok(Vec::new());}
-    let mut groups=Vec::new();let mut offset=0;
-    for segment in visible.split(';'){
-        let tokens=canonicalize(lex(segment,line,false).map_err(|mut d|{d.column+=offset;d})?);
-        if tokens.is_empty(){return Err(diag(line,offset+1,"RTL_SYNTAX","Empty sequential transfer group"));}
+    let mut groups=Vec::new();
+    for SequentialPart{text,offset,separator_column} in sequential_parts(raw){
+        let tokens=canonicalize(lex(text,line,false).map_err(|mut d|{d.column+=offset;d})?);
+        if tokens.is_empty(){return Err(diag(line,separator_column,"RTL_SYNTAX","Empty sequential transfer group"));}
         groups.push(tokens.into_iter().map(|mut t|{t.column+=offset;t}).collect());
-        offset+=segment.chars().count()+1;
     }
     Ok(groups)
 }
@@ -507,6 +596,11 @@ fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeM
     let mut instructions=Vec::new();
     for (i,line) in source_lines(source).enumerate(){
         for tokens in sequential_groups(line,i+1)?{
+            // A delimiter cannot span simultaneous transfers. Offsets have
+            // already been rebased to the original physical line.
+            for transfer in tokens.split(|token|token.text==","){
+                validate_delimiters(transfer,i+1)?;
+            }
             instructions.push(recognize(&tokens,compiled,i+1,symbols)?);
         }
     }

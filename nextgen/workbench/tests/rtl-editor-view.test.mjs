@@ -192,3 +192,52 @@ test("Switching RTL views keeps the chosen text and selects it for the next edit
 
  }finally{await browser?.close();server.kill();}
 });
+
+test("RTL digit keys insert ASCII operands in both editors and languages",async()=>{
+ const url="http://127.0.0.1:4293";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4293","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command!=="translate_rtl")return null;
+      if(args.source!=="IEN ← 1; AC ← M[100]")throw {code:"RTL_SYNTAX",line:1,column:1,message:"Unexpected source"};
+      return {assembly:"ION\nLDA 100",lines:[1,1],guidance:null};
+     }}};
+    },lang);
+    await page.goto(url);
+    const get=id=>page.getByTestId(id);
+    await get("nav-rtl").click();
+    await get("rtl-editor-toggle").click();
+    const source=get("rtl-source");
+    await source.fill("IEN ← ?; AC ← M[?00]");
+    await source.evaluate(el=>{el.focus();const start=el.value.indexOf("?");el.setSelectionRange(start,start+1);});
+    await get("rtl-pad-toggle").click();
+    const heading=page.getByRole("heading",{name:lang==="fa"?"رقم‌های انگلیسی":"Digits (0–9)"});
+    await heading.waitFor({timeout:3000});
+    const keys=heading.locator("..");
+    assert.deepEqual(await keys.getByRole("button").allTextContents(),Array.from("0123456789"));
+    const one=keys.getByRole("button",{name:"1",exact:true});
+    await one.press("Enter");
+    assert.equal(await source.inputValue(),"IEN ← 1; AC ← M[?00]");
+    assert.equal(await one.evaluate(el=>el===document.activeElement),true);
+    await source.evaluate(el=>{el.focus();const start=el.value.indexOf("?");el.setSelectionRange(start,start+1);});
+    await get("rtl-editor-toggle").click();
+    const monaco=get("rtl-monaco");
+    await monaco.locator("textarea.inputarea").waitFor();
+    await one.click();
+    assert.equal(await monaco.locator("textarea.inputarea").evaluate(el=>el===document.activeElement),true);
+    await get("rtl-editor-toggle").click();
+    assert.equal(await source.inputValue(),"IEN ← 1; AC ← M[100]");
+    await get("rtl-convert").click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ION\nLDA 100");
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

@@ -526,6 +526,121 @@ test("RTL error navigation accounts for a pasted UTF-8 marker without moving lat
  }finally{await browser?.close();server.kill();}
 });
 
+test("RTL clock navigation repairs a missing digit or a selected sign without replacing the colon",async()=>{
+ const url="http://127.0.0.1:4397";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4397","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const input="# clock on the next line\nT{clock}: AC ← 0, SC ← 0";
+  const fixed=input.replace("{clock}","۳");
+  const cases=[
+   {clock:"",code:"RTL_TIMING_MISSING_CLOCK",message:"Add a clock number after T (T0 through T15)",en:/Line 2, Column 2.*Add a clock number after T/,fa:/خط 2.*پس از T شماره/},
+   {clock:"−۳",code:"RTL_TIMING_SIGN",message:"Clock numbers cannot have a sign; use T0 through T15",en:/Line 2, Column 2.*Clock numbers cannot have a sign/,fa:/خط 2.*نباید علامت داشته باشد/},
+  ];
+  for(const [lang,editor] of [["en","Monaco"],["fa","plain"]])for(const {clock,code,message,...messages} of cases){
+   const bad=input.replace("{clock}",clock);
+   const page=await browser.newPage();
+   await page.addInitScript(({lang,bad,fixed,code,message})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command!=="translate_rtl")return {};
+     window.lastClockSource=args.source;
+     if(args.source===bad)throw {line:2,column:2,code,message};
+     if(args.source===fixed)return {assembly:"CLA",lines:[2],guidance:null};
+     throw Error("Unexpected RTL input");
+    }}};
+   },{lang,bad,fixed,code,message});
+   await page.goto(url);
+   await page.getByTestId("nav-rtl").click();
+   if(editor==="plain")await page.getByTestId("rtl-editor-toggle").click();
+   await page.getByTestId("rtl-file-input").setInputFiles({name:"missing-clock.rtl",mimeType:"text/plain",buffer:Buffer.from(bad)});
+   await page.getByTestId("rtl-file-confirm").click();
+   await page.getByTestId("rtl-convert").click();
+   const diagnostic=page.getByTestId("rtl-error");
+   await diagnostic.waitFor();
+   assert.match(await diagnostic.textContent(),messages[lang]);
+   assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+   await diagnostic.press("Enter");
+   const source=editor==="plain"?page.getByTestId("rtl-source"):page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+   assert.equal(await source.evaluate(el=>document.activeElement===el),true,editor);
+   if(editor==="plain")assert.equal(await source.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),clock?"−":"");
+   if(clock)await page.keyboard.press("Backspace");
+   else await page.keyboard.insertText("۳");
+   await page.getByTestId("rtl-convert").click();
+   await page.waitForFunction(bad=>window.lastClockSource!==bad,bad);
+   assert.equal(await page.evaluate(()=>window.lastClockSource),fixed,editor);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   assert.equal(await page.getByTestId("rtl-export").isEnabled(),true);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Localized RTL punctuation finds examples without confusing group boundaries",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4287","--strictPort"],{stdio:"ignore"});
+ const url="http://127.0.0.1:4287";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-library-toggle").click();
+  const search=page.getByTestId("rtl-example-search");
+  const prefix="R′T₀: AR ← PC";
+  const memory="R′T₁: IR ← M[AR]";
+  const increment="PC ← PC + 1";
+  for(const [seq,parallel] of [["؛","،"],[";",","],[" ؛ "," , "]]){
+   await search.fill(prefix+seq+memory+parallel+increment);
+   assert.equal(await page.locator('[data-preview-example="normal-fetch"] .rtlExampleCode pre').last().textContent({timeout:3000}),"CLE");
+  }
+  for(const wrong of [prefix+"،"+memory,prefix+"؛"+memory+"؛"+increment]){
+   await search.fill(wrong);
+   assert.equal(await page.locator("[data-example]").count(),0,wrong);
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Localized RTL punctuation is available in both editors without losing the selection",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4288","--strictPort"],{stdio:"ignore"});
+ const url="http://127.0.0.1:4288";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");});
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  const source=page.getByTestId("rtl-source");
+  const original="AC ← 0; E ← 0";
+  await source.fill(original);
+  await source.evaluate(el=>{el.focus();el.setSelectionRange(6,7);});
+  await page.getByTestId("rtl-pad-toggle").click();
+  const semicolon=page.locator('[data-symbol="؛"]');
+  await semicolon.waitFor({timeout:3000});
+  assert.match(await semicolon.getAttribute("aria-label"),/ترتیبی/);
+  await semicolon.press("Enter");
+  assert.equal(await source.inputValue(),"AC ← 0؛ E ← 0");
+  assert.equal(await semicolon.evaluate(el=>el===document.activeElement),true);
+  const simultaneous="OUTR ← AC(0-7), FGO ← 0";
+  await source.fill(simultaneous);
+  await source.evaluate(el=>{el.focus();const start=el.value.indexOf(",");el.setSelectionRange(start,start+1);});
+  await page.getByTestId("rtl-editor-toggle").click();
+  await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+  const comma=page.locator('[data-symbol="،"]');
+  assert.match(await comma.getAttribute("aria-label"),/هم‌زمان/);
+  await comma.press("Space");
+  await page.getByTestId("rtl-editor-toggle").click();
+  assert.equal(await source.inputValue(),"OUTR ← AC(0-7)، FGO ← 0");
+ }finally{await browser?.close();server.kill();}
+});
+
 test("RTL library search matches the accepted Unicode assignment arrows without merging tokens",async()=>{
  const url="http://127.0.0.1:4144";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
@@ -889,6 +1004,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Open experiment"}).click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM1"));
   await page.getByRole("button",{name:"Full adder",exact:true}).click();
+  await page.getByTestId("project-replace-confirm").click();
   await page.getByTestId("truth-toggle").click();
   assert.equal(await page.getByTestId("truth-table").count(),0);
   await page.getByTestId("truth-generate").click();
@@ -898,6 +1014,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.locator('[data-node="A"] rect').click();await page.locator('[data-node="B"] rect').click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("CARRY1"));
   await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+  await page.getByTestId("project-replace-confirm").click();
   await page.getByRole("button",{name:"Add component INPUT"}).click();
   await page.getByRole("button",{name:"Add component PROBE"}).click();
   await page.locator("[data-out]").click();await page.locator("[data-in]").click();
@@ -928,6 +1045,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const pickerProject=page.getByTestId("project-file");
   const importFixture=async value=>pickerProject.setInputFiles({name:"fixture.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(value))});
   await importFixture(project);
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
   const download=page.waitForEvent("download");
@@ -967,6 +1085,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   const rawQt=await readFile(new URL("./fixtures/qt-beta-full-adder.mano-logic.json",import.meta.url));
   await pickerProject.setInputFiles({name:"qt-beta-full-adder.mano-logic.json",mimeType:"application/json",buffer:rawQt});
+  await page.getByTestId("project-replace-confirm").click();
   // Reloading the Qt design alone resets all inputs; saved Qt files hold topology, not current input values.
   await page.waitForFunction(()=>document.querySelector('[data-probe="S"]')?.textContent==="0"&&document.querySelector('[data-probe="Cout"]')?.textContent==="0");
   assert.equal(await page.getByTestId("project-status").textContent(),"Project loaded");
@@ -1016,6 +1135,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const aPosition=atEdge.payload.positions.find(([id])=>id==="A");
   aPosition.splice(1,2,820,384);
   await importFixture(atEdge);
+  await page.getByTestId("project-replace-confirm").click();
   const edgeGate=page.locator('[data-node="A"]');
   await page.waitForFunction(()=>document.querySelector('[data-node="A"]')?.getAttribute("transform")==="translate(820 384)");
   await edgeGate.press("ArrowRight");
@@ -1068,6 +1188,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
    assert.equal(await page.locator('[data-probe="Cout"]').textContent(),"0");
   }
   await importFixture(project);
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="P"]')?.textContent==="0");
   await page.getByRole("button",{name:"Add component INPUT"}).click();
   const ids=await page.locator("[data-node]").evaluateAll(ns=>ns.map(n=>n.dataset.node));
@@ -1091,6 +1212,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.screenshot({path:"visual-evidence/workbench-gate-symbols.png"});
   for(const [kind,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
    await page.getByRole("button",{name:"New circuit",exact:true}).last().click();
+   await page.getByTestId("project-replace-confirm").click();
    for(const type of ["INPUT","INPUT",kind,"PROBE"])await page.getByRole("button",{name:"Add component "+type,exact:true}).click();
    const parts=page.locator("[data-node]");
    for(const [from,to,pin] of [[0,2,0],[1,2,1],[2,3,0]]){
@@ -1104,6 +1226,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
    }
   }
   await page.getByRole("button",{name:"Half adder",exact:true}).click();
+  await page.getByTestId("project-replace-confirm").click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="outputs"]').textContent.includes("SUM0"));
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();await page.getByRole("button",{name:"Dark",exact:true}).click();await page.getByRole("button",{name:"Finish"}).click();
   await page.screenshot({path:"visual-evidence/workbench-dark.png"});
@@ -1191,11 +1314,22 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-file-confirm").click();
   const qtRtlText="D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0";
   assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
-  for(const file of [await qtFile(qtAsm,"wrong-editor.mano"),
+  await picker.setInputFiles(await qtFile(qtAsm,"wrong-editor.mano"));
+  await page.getByTestId("rtl-error").filter({hasText:"SOURCE_PROJECT_ASM"}).waitFor({timeout:4000});
+  assert.match(await page.getByTestId("rtl-error").textContent(),/Assembly to RTL/);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+  assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+  await picker.setInputFiles(await qtFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url),"circuit.mano"));
+  await page.getByTestId("rtl-error").filter({hasText:"SOURCE_PROJECT_CIRCUIT"}).waitFor({timeout:4000});
+  assert.match(await page.getByTestId("rtl-error").textContent(),/Circuit lab/);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+  assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+  for(const file of [
    {name:"duplicate.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":1,"kind":"rtl","payload":"first","payload":"last"}')},
-   {name:"wrong-version.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":2,"kind":"rtl","payload":"bad"}')}]) {
+   {name:"wrong-version.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":2,"kind":"rtl","payload":"bad"}')},
+   {name:"invalid-circuit.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-project","version":1,"kind":"circuit","payload":{"nodes":[{}],"wires":[]}}')}]) {
    await picker.setInputFiles(file);
-   await page.getByTestId("rtl-error").waitFor();
+   await page.getByTestId("rtl-error").filter({hasText:"SOURCE_PROJECT_FORMAT"}).waitFor({timeout:4000});
    assert.match(await page.getByTestId("rtl-error").textContent(),/SOURCE_PROJECT_FORMAT/);
    assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
    assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
@@ -1298,6 +1432,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("truth-apply-7").click();
   await page.waitForFunction(()=>document.querySelector('[data-probe="Y"]')?.textContent==="1");
   await page.getByTestId("circuit-experiment").selectOption("decoder");
+  await page.getByTestId("project-replace-confirm").click();
   assert.equal(await page.getByTestId("truth-table").count(),0);
   await page.getByTestId("truth-generate").click();
   await page.getByTestId("truth-table").waitFor();
@@ -1417,7 +1552,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
   await reversePicker.setInputFiles(await qtFile(qtRtl,"wrong-editor.mano"));
   await page.getByTestId("reverse-error").waitFor();
-  assert.match(await page.getByTestId("reverse-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+  assert.match(await page.getByTestId("reverse-error").textContent(),/SOURCE_PROJECT_RTL.*مبدل RTL به اسمبلی/);
   assert.equal(await page.getByTestId("reverse-error").getAttribute("role"),"alert");
   assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
   await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
@@ -2920,6 +3055,16 @@ test("Loading the already-open RTL example preserves the translation and file na
   await get("rtl-export").click();
   await page.waitForFunction(()=>Boolean(window.__exampleExport));
   assert.deepEqual(await page.evaluate(()=>window.__exampleExport),{content:original+"\n",fileName:"class-copy.asm",format:"asm"});
+
+  await get("rtl-file-input").setInputFiles({name:"clear-notes.rtl",mimeType:"text/plain",buffer:Buffer.from("AC ← 0")});
+  await get("rtl-file-confirm").click();
+  await convert.click();
+  await get("rtl-library-toggle").click();
+  await get("rtl-library-load").click();
+  assert.equal(await mode.inputValue(),"auto");
+  assert.equal(await source.inputValue(),"AC ← 0");
+  assert.equal(await result.inputValue(),"");
+  assert.match(await get("rtl-file-name").textContent(),/clear-notes\.rtl/,"the example changed only the mode");
  }finally{await browser?.close();server.kill();}
 });
 
@@ -2958,8 +3103,10 @@ test("Sending identical reverse output back preserves the automatic RTL draft an
    await get("reverse-convert").click();
    await get("reverse-transfer").press("Enter");
   };
+  await reverse("CLA");
+  await get("reverse-transfer-confirm").waitFor();
   await reverse("HLT");
-  assert.equal(await get("reverse-transfer-confirm").count(),0,"same input and mode need no replacement");
+  assert.equal(await get("reverse-transfer-confirm").count(),0,"identical transfer supersedes the older unconfirmed replacement");
   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-testid")),"rtl-source");
   assert.equal(await get("rtl-source").inputValue(),rtl);
   assert.equal(await get("rtl-output").inputValue(),"HLT");
@@ -2975,7 +3122,13 @@ test("Sending identical reverse output back preserves the automatic RTL draft an
   assert.equal(await get("rtl-mode").inputValue(),"untimed","a mode change still needs confirmation");
   assert.equal(await get("rtl-source").inputValue(),rtl);
 
-  await get("rtl-mode").selectOption("auto");
+  await get("rtl-convert").click();
+  assert.equal(await get("rtl-output").inputValue(),"HLT");
+  await reverse("HLT");
+  await get("reverse-transfer-confirm").press("Enter");
+  assert.equal(await get("rtl-mode").inputValue(),"auto");
+  assert.equal(await get("rtl-output").inputValue(),"","changing mode invalidates its previous translation");
+  assert.match(await get("rtl-file-name").textContent(),/class-copy\.rtl/,"the same source still belongs to the imported file");
   await get("rtl-convert").click();
   await reverse("CLA");
   await get("reverse-transfer-confirm").waitFor();
@@ -3165,7 +3318,7 @@ test("Computer opens Assembly files without replacing a draft or trace before co
   await keep.press("Escape");
   assert.equal(await file.evaluate(e=>document.activeElement===e),true);
   await open("not-assembly.mano",Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind:"rtl",payload:"AC ← 0"})));
-  await get("cpu-file-error").filter({hasText:"SOURCE_PROJECT_FORMAT"}).waitFor();
+  await get("cpu-file-error").filter({hasText:"SOURCE_PROJECT_RTL"}).waitFor({timeout:4000});
   assert.equal(await editor.inputValue(),authorText);
   assert.equal(await clock.textContent(),firstFrame);
 
@@ -3301,5 +3454,478 @@ test("Windows UTF-16 source text opens safely in both translators and Computer",
    await page.waitForFunction(([command,source])=>window.__sourceRequests.some(x=>x[0]===command&&x[1]===source),[item.command,decoded]);
   }
   assert.deepEqual(errors,[]);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Opening a different circuit cannot replace an edited draft without confirmation",async()=>{
+ const url="http://127.0.0.1:4399";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4399","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const project={format:"mano-circuit",version:1,
+   nodes:[{id:"A",type:"INPUT",x:40,y:70,value:1},{id:"REPLACEMENT",type:"PROBE",x:230,y:70}],
+   wires:[{from:"A",to:"REPLACEMENT",pin:0}]};
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:844}:{width:1280,height:800}});
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+   },lang);
+   const get=id=>page.getByTestId(id);
+   const open=()=>get("project-file").setInputFiles({name:"different.mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(project))});
+   await page.goto(url);
+   await get("nav-lab").click();
+   const input=page.locator('[data-node="A"]');
+   const start=await input.getAttribute("transform");
+   await input.press("ArrowRight");
+   const edited=await input.getAttribute("transform");
+   assert.notEqual(edited,start);
+
+   await open();
+   const prompt=get("project-replace-prompt"),keep=get("project-replace-keep");
+   await prompt.waitFor({timeout:3000});
+   assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await input.getAttribute("transform"),edited);
+   assert.equal(await page.locator('[data-node="REPLACEMENT"]').count(),0);
+   await keep.press("Escape");
+   assert.equal(await prompt.count(),0);
+   assert.equal(await input.getAttribute("transform"),edited);
+   assert.equal(await get("project-open").evaluate(el=>document.activeElement===el),true);
+   await page.reload();
+   await get("nav-lab").click();
+   assert.equal(await input.getAttribute("transform"),edited,"the unmodified draft remains the recovered one");
+
+   await open();
+   await prompt.waitFor();
+   await input.press("ArrowRight");
+   const newer=await input.getAttribute("transform");
+   assert.notEqual(newer,edited);
+   assert.equal(await prompt.count(),0,"a newer circuit edit invalidates the pending replacement");
+   assert.equal(await page.locator('[data-node="REPLACEMENT"]').count(),0);
+
+   await open();
+   await prompt.waitFor();
+   await get("project-replace-confirm").click();
+   await page.locator('[data-node="REPLACEMENT"]').waitFor();
+   await page.getByRole("button",{name:lang==="fa"?"بازگشت":"Undo",exact:true}).click();
+   assert.equal(await page.locator('[data-node="REPLACEMENT"]').count(),0);
+   assert.equal(await input.getAttribute("transform"),newer,"Undo restores the exact prior edited snapshot");
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Starting a new circuit from the menu or lab keeps an edited circuit until confirmed",async()=>{
+ const url="http://127.0.0.1:4400";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4400","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const labels=[["en","New circuit","Undo"],["fa","مدار جدید","بازگشت"]];
+  for(const [lang,newLabel,undoLabel] of labels){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:844}:{width:1280,height:800}});
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+   },lang);
+   const get=id=>page.getByTestId(id);
+   await page.goto(url);
+   await get("nav-lab").click();
+   const input=page.locator('[data-node="A"]');
+   const start=await input.getAttribute("transform");
+   await input.press("ArrowRight");
+   const edited=await input.getAttribute("transform");
+   assert.notEqual(edited,start);
+
+   const fileMenu=page.locator("header details summary");
+   await get("nav-rtl").click();
+   await fileMenu.click();
+   await page.locator("header").getByRole("button",{name:newLabel,exact:true}).click();
+   const prompt=get("project-replace-prompt"),keep=get("project-replace-keep");
+   await prompt.waitFor({timeout:3000});
+   assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await input.getAttribute("transform"),edited);
+   await keep.press("Escape");
+   assert.equal(await prompt.count(),0);
+   assert.equal(await fileMenu.evaluate(el=>document.activeElement===el),true,"the closed menu returns focus to its summary");
+   assert.equal(await input.getAttribute("transform"),edited);
+   await page.reload();
+   await get("nav-lab").click();
+   assert.equal(await input.getAttribute("transform"),edited);
+
+   await page.locator(".projectActions").getByRole("button",{name:newLabel,exact:true}).click();
+   await prompt.waitFor();
+   await get("project-replace-confirm").click();
+   await input.waitFor({state:"detached"});
+   assert.equal(await page.locator("[data-node]").count(),0);
+   await page.getByRole("button",{name:undoLabel,exact:true}).click();
+   assert.equal(await input.getAttribute("transform"),edited);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Circuit examples from the academy, menu and lab preserve edited work until confirmed",async()=>{
+ const url="http://127.0.0.1:4401";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4401","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const labels=[["en","Learn","Undo"],["fa","آموزش","بازگشت"]];
+  for(const [lang,learn,undo] of labels){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:844}:{width:1280,height:800}});
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+   },lang);
+   const get=id=>page.getByTestId(id);
+   await page.goto(url);
+   await get("nav-lab").click();
+   const input=page.locator('[data-node="A"]');
+   const start=await input.getAttribute("transform");
+   await input.press("ArrowRight");
+   const edited=await input.getAttribute("transform");
+   assert.notEqual(edited,start);
+   await page.locator("header").getByRole("button",{name:learn,exact:true}).click();
+   await get("learn-mux").click();
+   const prompt=get("project-replace-prompt"),keep=get("project-replace-keep");
+   await prompt.waitFor({timeout:3000});
+   assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await input.getAttribute("transform"),edited);
+   await keep.press("Escape");
+   assert.equal(await get("nav-lab").evaluate(el=>document.activeElement===el),true);
+
+   const fileMenu=page.locator("header details summary");
+   await fileMenu.click();
+   await page.locator("header").getByRole("button",{name:lang==="fa"?"مالتی‌پلکسر ۲ به ۱":"2-to-1 multiplexer",exact:true}).click();
+   await prompt.waitFor();
+   await keep.press("Escape");
+   assert.equal(await fileMenu.evaluate(el=>document.activeElement===el),true);
+
+   const experiment=get("circuit-experiment");
+   await experiment.selectOption("decoder");
+   await prompt.waitFor();
+   assert.equal(await experiment.inputValue(),"","the current example selector does not change until confirmation");
+   assert.equal(await input.getAttribute("transform"),edited);
+   await get("project-replace-confirm").click();
+   await page.locator('[data-probe="Y0"]').waitFor();
+   assert.equal(await experiment.inputValue(),"decoder");
+   await page.getByRole("button",{name:undo,exact:true}).click();
+   assert.equal(await input.getAttribute("transform"),edited);
+   assert.equal(await page.locator('[data-probe="Y0"]').count(),0);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Only actual placeholder operands are marked, and the first can be selected in both languages",async()=>{
+ const url="http://127.0.0.1:4228";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4228","--strictPort"],{stdio:"ignore"});
+ const unresolved="LDA 00E\nBUN I X\nADD X\nHLT", resolved="LDA 00E\nBUN I 100\nADD 00F\nHLT";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   await page.addInitScript(({lang,unresolved,resolved})=>{
+    localStorage.setItem("mano.lang",lang);
+    localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="translate_rtl")return {assembly:args.source.includes("M[AR]")?unresolved:resolved,lines:[1,2,3,4],guidance:null};
+     if(command==="save_export_file"){window.__operandExport=args;return args.fileName;}
+     throw Error("Unexpected native request: "+command);
+    }}};
+   },{lang,unresolved,resolved});
+   const get=id=>page.getByTestId(id);
+   await page.goto(url);
+   await get("nav-rtl").click();
+   await get("rtl-editor-toggle").click();
+   const source=get("rtl-source"),output=get("rtl-output"),warning=get("rtl-unresolved-operands");
+   await source.fill("AC ← M[00E]\nIF I = 1 THEN AR ← M[AR]\nPC ← AR\nDR ← M[AR]\nAC ← AC + DR, E ← Cout\nS ← 0");
+   await get("rtl-convert").click();
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-output"]').value===text,unresolved);
+   assert.equal(await warning.count(),1,"a native X placeholder needs an explicit notice");
+   assert.match(await warning.textContent(),lang==="fa"?/۲.*X/s:/2.*X/s);
+   assert.equal(await output.getAttribute("aria-describedby"),"rtl-unresolved-operands");
+   assert.equal(await get("rtl-export").getAttribute("aria-describedby"),"rtl-unresolved-operands");
+   await get("rtl-unresolved-jump").press("Enter");
+   assert.deepEqual(await output.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),
+     [true,unresolved.indexOf("X"),unresolved.indexOf("X")+1]);
+   await get("rtl-export").click();
+   await page.waitForFunction(()=>Boolean(window.__operandExport));
+   assert.equal((await page.evaluate(()=>window.__operandExport)).content,unresolved+"\n");
+   await source.fill("AC ← M[00E]\nPC ← M[100]\nAC ← AC + M[00F]\nS ← 0");
+   assert.equal(await warning.count(),0,"changing source clears an obsolete warning");
+   await get("rtl-convert").click();
+   await page.waitForFunction(text=>document.querySelector('[data-testid="rtl-output"]').value===text,resolved);
+   assert.equal(await warning.count(),0,"known hexadecimal operands need no warning");
+   assert.equal(await get("rtl-export").getAttribute("aria-describedby"),null);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Incomplete fetch, pointer and execution diagnostics guide both dialects in both languages",async()=>{
+ const url="http://127.0.0.1:4144";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4144","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const rows=["R′T0: AR ← PC","R′T1: IR ← M[AR], PC ← PC + 1","R′T2: Decode IR, AR ← IR(0-11), I ← IR(15)"];
+  const timedCases=[
+   ["RTL_FETCH_MISSING_READ","Add the T1 instruction read after AR ← PC","مرحلهٔ خواندن دستور در T1"],
+   ["RTL_FETCH_MISSING_DECODE","Add the T2 decode after the instruction read","مرحلهٔ رمزگشایی در T2"],
+   ["RTL_FETCH_NO_EXECUTION","Fetch and decode are complete; add the instruction's execution steps","مرحله‌های اجرای خود دستور"],
+  ];
+  const untimed=rows.map(row=>row.slice(row.indexOf(": ")+2));
+  const cases=[
+   ...timedCases.map(([code,en,fa],i)=>[rows.slice(0,i+1).join("\n"),i+1,code,en,fa]),
+   [untimed[0],1,"RTL_UNTIMED_FETCH_MISSING_READ","Add the instruction read after AR ← PC","مرحلهٔ خواندن دستور را اضافه کنید"],
+   [untimed.slice(0,2).join("\n"),2,"RTL_UNTIMED_FETCH_MISSING_DECODE","Add the decode step after the instruction read","مرحلهٔ رمزگشایی را اضافه کنید"],
+   [untimed.join("\n"),3,"RTL_FETCH_NO_EXECUTION",timedCases[2][1],timedCases[2][2]],
+   ...["T3: IF I = 1 THEN AR ← M[AR]","IF I = 1 THEN AR ← M[AR]"].map(source=>[source,1,
+    "RTL_INDIRECT_NO_EXECUTION","The indirect address is resolved; add the memory instruction's execution steps","مرحله‌های اجرای دستور حافظه را اضافه کنید"]),
+   ["D₂T₄: DR ← M[AR]",1,"RTL_TIMED_MISSING_EXECUTION","Add the remaining memory execution steps before resetting SC","مرحله‌های باقی‌ماندهٔ اجرای دستور حافظه را اضافه کنید"],
+   ["DR ← M[AR]",1,"RTL_UNTIMED_MISSING_EXECUTION","Add the remaining memory execution steps; untimed RTL does not require an SC reset","در حالت بدون زمان به صفر کردن SC نیازی نیست"],
+   ["D1T4: DR ← M[AR]\nD1T5: AC ← AC + DR",2,"RTL_MISSING_CARRY","ADD must also transfer carry-out to E","در ADD انتقال نقلی الزامی است"],
+   ["D2T4: DR ← M[AR]\nD2T5: AC ← DR",2,"RTL_INCOMPLETE","Instruction requires final SC reset","صفر شدن SC در حالت زمان‌دار"],
+  ];
+  for(const lang of ["en","fa"]){
+   const context=await browser.newContext();
+   const page=await context.newPage();
+   await page.addInitScript(({lang,cases})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command!=="translate_rtl")return {};
+     const found=cases.find(([source])=>args.source===source);
+     if(!found)throw Error("Unexpected source for the incomplete instruction fixture");
+     const [,line,code,message]=found;
+     throw {line,column:1,code,message};
+    }}};
+   },{lang,cases});
+   await page.goto(url);
+   await page.getByTestId("nav-rtl").click();
+   for(const [source,,code,en,fa] of cases){
+    await page.getByTestId("rtl-file-input").setInputFiles({name:"fetch.rtl",mimeType:"text/plain",buffer:Buffer.from(source)});
+    await page.getByTestId("rtl-file-confirm").click();
+    await page.getByTestId("rtl-convert").click();
+    const error=page.getByTestId("rtl-error").filter({hasText:code});
+    await error.waitFor();
+    assert.ok((await error.innerText()).includes(lang==="en"?en:fa));
+    assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+    assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
+   }
+   await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Keeping source during an import preserves its conversion diagnostic in both directions",async()=>{
+ const url="http://127.0.0.1:4331";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4331","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.conversionInvokes=0;
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl"||command==="translate_assembly"){
+     window.conversionInvokes++;
+     if(args.source==="HLT")return {rtl:"# HLT\nS ← 0",lines:[1],data_words:0,symbolic:false};
+     if(args.source==="S ← 0")return {assembly:"HLT",lines:[1],guidance:null};
+     if(command==="translate_rtl")throw {code:"RTL_TIMED_MISSING_EXECUTION",line:2,column:1,message:"Add the remaining memory execution steps before resetting SC"};
+     throw {code:"ASM_UNRESOLVED",line:2,column:1,message:"Supply the effective address before execution"};
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-editor-toggle").click();
+  for(const s of [
+   {id:"rtl",ext:"rtl",picker:"rtl-file-input",draft:"T3: AC ← 0, SC ← 0\nD2T4: DR ← M[AR]",next:"S ← 0",code:"RTL_TIMED_MISSING_EXECUTION",output:"HLT"},
+   {id:"reverse",ext:"asm",picker:"reverse-file",draft:"CLA\nADD X",next:"HLT",code:"ASM_UNRESOLVED",output:"# HLT\nS ← 0"},
+  ]){
+   if(s.id==="reverse")await page.getByTestId("direction-reverse").click();
+   const get=id=>page.getByTestId(s.id+"-"+id);
+   const pick=text=>page.getByTestId(s.picker).setInputFiles({name:"classroom."+s.ext,mimeType:"text/plain",buffer:Buffer.from(text)});
+   const count=()=>page.evaluate(()=>window.conversionInvokes);
+   await get("source").fill(s.draft);
+   await get("convert").click();
+   await get("error").filter({hasText:s.code}).waitFor();
+   const before=await count();
+   await pick(s.draft);
+   await page.waitForFunction(id=>!document.querySelector('[data-testid="'+id+'-convert"]').disabled,s.id);
+   assert.equal(await get("error").filter({hasText:s.code}).count(),1,"identical file must not erase the existing diagnosis");
+   await pick(s.next);
+   await get("file-cancel").click();
+   assert.match(await get("error").innerText(),new RegExp(s.code),"keeping source must keep its diagnosis");
+   await pick("bad\u0000file");
+   await get("error").filter({hasText:"SOURCE_FILE_BINARY"}).waitFor();
+   await pick(s.draft);
+   await get("error").filter({hasText:s.code}).waitFor();
+   await get("error").click();
+   assert.equal(await get("source").evaluate(node=>node===document.activeElement),true);
+   assert.equal(await get("source").inputValue(),s.draft);
+   assert.equal(await get("output").inputValue(),"");
+   assert.equal(await get("export").isDisabled(),true);
+   assert.equal(await count(),before,"file choices must not replay conversion");
+   await pick(s.next);
+   await get("file-confirm").click();
+   assert.equal(await get("error").count(),0,"accepted replacement clears the old diagnostic");
+   await get("convert").click();
+   await page.waitForFunction(([id,value])=>document.querySelector('[data-testid="'+id+'-output"]')?.value===value,[s.id,s.output]);
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Converted files get usable Windows suggestions without changing the source or output",async()=>{
+ const url="http://127.0.0.1:4333";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4333","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.requests=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl")return args.mode==="guided"
+     ?{assembly:"CLA\nINC",lines:[1,1],guidance:"MANO_SEQUENCE_DATA_STATE_ONLY"}
+     :{assembly:"HLT",lines:[1],guidance:null};
+    if(command==="translate_assembly")return {rtl:"# HLT\nS ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+    if(command==="save_export_file"){
+     window.requests.push(args);
+     return "recorded."+args.fileName.split(".").pop();
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  const veryLong="a".repeat(243)+"𐐀𐐀";
+  for(const item of [
+   {id:"rtl",picker:"rtl-file-input",name:"NUL.lesson.rtl",input:"S ← 0",output:"HLT",suggestion:"_NUL.lesson.asm"},
+   {id:"rtl",picker:"rtl-file-input",name:veryLong+".rtl",input:"AC ← 1",output:"CLA\nINC",mode:"guided",suggestion:"a".repeat(243)+".guided.asm"},
+   {id:"reverse",picker:"reverse-file",name:"COM¹.notes.asm",input:"HLT",output:"# HLT\nS ← 0",suggestion:"_COM¹.notes.rtl"},
+   {id:"reverse",picker:"reverse-file",name:"مدار‌یک-آزمون_Class-日本.asm",input:"HLT\n# classroom copy",output:"# HLT\nS ← 0",suggestion:"مدار‌یک-آزمون_Class-日本.rtl"},
+  ]){
+   if(item.id==="reverse"&&!(await get("reverse-panel").isVisible()))await get("direction-reverse").click();
+   await get(item.picker).setInputFiles({name:item.name,mimeType:"text/plain",buffer:Buffer.from(item.input)});
+   await get(item.id+"-file-confirm").click();
+   if(item.mode)await get("rtl-mode").selectOption(item.mode);
+   await get(item.id+"-convert").click();
+   await page.waitForFunction(([id,value])=>document.querySelector('[data-testid="'+id+'-output"]')?.value===value,[item.id,item.output]);
+   await get(item.mode?"rtl-export-guided":item.id+"-export").click();
+   await get(item.id+"-status").filter({hasText:"Saved:"}).waitFor();
+   const sent=await page.evaluate(()=>window.requests.at(-1));
+   assert.equal(sent.fileName,item.suggestion);
+   assert.ok(sent.fileName.length<=255);
+   assert.equal(await get(item.id+"-source").inputValue(),item.input);
+   assert.equal(await get(item.id+"-output").inputValue(),item.output);
+   if(item.mode)assert.ok(sent.content.endsWith(item.output+"\n"));
+   else assert.equal(sent.content,item.output+"\n");
+  }
+  assert.equal(await page.evaluate(()=>window.requests.length),4);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Source workspaces disclose when same-tab draft recovery cannot keep the current text",async()=>{
+ const url="http://127.0.0.1:4328";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4328","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const rtl="AC ← 0",asm="ORG 100\nCLA\nHLT\nEND";
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    const save=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+     if(window.failDraftCheckpoint&&this===sessionStorage&&key.startsWith("mano.classroom.session-draft.v1.")){
+      throw new DOMException("Synthetic session storage quota", "QuotaExceededError");
+     }
+     return save.call(this,key,value);
+    };
+   },lang);
+   await page.goto(url);
+   const get=id=>page.getByTestId(id);
+   const activate=async kind=>{
+    if(kind==="cpu"){await get("nav-cpu").click();return;}
+    await get("nav-rtl").click();
+    if(kind==="asm"){await get("direction-reverse").click();return;}
+    if(await get("direction-forward").isVisible())await get("direction-forward").click();
+    if(!(await get("rtl-source").isVisible()))await get("rtl-editor-toggle").click();
+   };
+   const checkpoint=kind=>"mano.classroom.session-draft.v1."+kind;
+   const remember=async(kind,text)=>page.waitForFunction(({key,text})=>{
+    const value=sessionStorage.getItem(key);
+    return value!==null&&JSON.parse(value).source===text;
+   },{key:checkpoint(kind),text},{timeout:3500});
+   for(const [kind,id,good] of [["rtl","rtl-source",rtl],["asm","reverse-source",asm],["cpu","cpu-source",asm]]){
+    await activate(kind);
+    const input=get(id),notice=get("source-recovery-"+kind);
+    await input.fill(good);
+    await remember(kind,good);
+    assert.equal(await notice.count(),0);
+    if(kind==="asm"){
+     // Dispatch a large textarea input without simulating half a million keystrokes.
+     const enterLarge=async extra=>input.evaluate((element,extra)=>{
+      const setValue=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set;
+      const row="# "+"ش".repeat(126)+"\n\n";
+      const text=row.repeat(4096)+extra;
+      setValue.call(element,text);
+      element.dispatchEvent(new Event("input",{bubbles:true}));
+      return {length:text.length,bytes:new TextEncoder().encode(text).length};
+     },extra);
+     // Multibyte text can exceed the limit while its JS code-unit length still fits.
+     const boundary=await enterLarge("");
+     assert.equal(boundary.bytes,1024*1024);
+     await page.waitForFunction(({key,length})=>{
+      const value=sessionStorage.getItem(key);
+      return value!==null&&JSON.parse(value).source.length===length;
+     },{key:checkpoint(kind),length:boundary.length},{timeout:5000});
+     assert.equal(await notice.count(),0);
+     await enterLarge("ش");
+     await notice.waitFor({timeout:3500});
+     assert.equal(await notice.getAttribute("role"),"status");
+     assert.match(await notice.textContent(),lang==="en"?/1 MiB/:/۱ مِبی‌بایت/);
+     assert.equal(await input.evaluate(e=>e.value.length),boundary.length+1);
+     assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),checkpoint(kind)),null,"no stale draft is recovered instead");
+    }
+    await page.evaluate(()=>{window.failDraftCheckpoint=true;});
+    const unsaved=good+"\n# kept in the editor";
+    await input.fill(unsaved);
+    await page.waitForFunction(({kind,lang})=>{
+     const node=document.querySelector('[data-testid="source-recovery-'+kind+'"]');
+     return node?.textContent?.includes(lang==="en"?"could not keep":"نتوانست");
+    },{kind,lang},{timeout:3500});
+    assert.equal(await input.inputValue(),unsaved);
+    assert.equal(await input.evaluate(e=>document.activeElement===e),true,"the recovery notice must not steal typing focus");
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),checkpoint(kind)),null);
+    await page.evaluate(()=>{window.failDraftCheckpoint=false;});
+    const recovered=good+"\n# recovery resumed";
+    await input.fill(recovered);
+    await remember(kind,recovered);
+    await notice.waitFor({state:"hidden"});
+   }
+   await page.reload();
+   for(const [kind,id,good] of [["rtl","rtl-source",rtl],["asm","reverse-source",asm],["cpu","cpu-source",asm]]){
+    await activate(kind);
+    assert.equal(await get(id).inputValue(),good+"\n# recovery resumed");
+   }
+   await page.close();
+  }
  }finally{await browser?.close();server.kill();}
 });

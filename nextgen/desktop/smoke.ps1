@@ -82,6 +82,7 @@ try {
     if ($rtlFirst.ExitCode -ne 0) { throw ("RTL-first native export failed: " + $rtlFirst.ExitCode + [Environment]::NewLine + $rtlDiagnostic) }
     if ($rtlDiagnostic) { throw ("Unexpected RTL-first smoke diagnostic on success:" + [Environment]::NewLine + $rtlDiagnostic) }
     Write-Host 'Installed app passed repeated RTL-first and .mano exports in one process.'
+    Write-Host 'Installed RTL-to-Computer handoff preserved the draft on cancel and halted in eight clocks only after the explicit trace request.'
 } finally {
     $uninstaller = Join-Path $root 'uninstall.exe'
     if (!(Test-Path $uninstaller)) { throw 'Uninstaller missing' }

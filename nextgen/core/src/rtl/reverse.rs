@@ -16,6 +16,39 @@ pub struct ReverseTranslation{
  pub rtl:String,pub blocks:Vec<ReverseBlock>,pub data_words:usize,pub symbolic:bool,
  pub layout_omitted:bool,
 }
+const GUIDED_ROUND_TRIP_NOTICE: &str =
+ "# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation.";
+
+// These are the fixed comments written by the forward workbench export.
+const SAVED_ROUND_TRIP_NOTICES: [&str; 4] = [
+ "# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
+ "# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
+ "# Round-trip notice: the original memory layout is not reproduced.",
+ GUIDED_ROUND_TRIP_NOTICE,
+];
+
+// Recognize the original bilingual workbench wrapper, not an arbitrary identifier
+// mentioned in the middle of an assembly listing. A wrapper is not authentication.
+fn has_guided_export_header(body: &str) -> bool {
+ let mut lines = assembly_lines(body);
+ if lines.next() != Some("# Mano Studio") ||
+    !matches!(lines.next(), Some("# Guided sequence; not a single Mano instruction" | "# توالی راهنما؛ خارج از دستور مستقل مانو")) {
+  return false;
+ }
+ matches!(lines.next(),
+   Some("# MANO_SEQUENCE_BITWISE_PRESERVES_E")
+   | Some("# MANO_SEQUENCE_CLEARS_E")
+   | Some("# MANO_SEQUENCE_DATA_STATE_ONLY")
+   | Some("# MANO_SEQUENCE_SCRATCH_WRAP16")
+   | Some("# MANO_SEQUENCE_SHIFT_E")
+   | Some("# MANO_SEQUENCE_STORE_CLEARS_E")
+   | Some("# MANO_SEQUENCE_STORE_CLOBBERS_AC")
+   | Some("# MANO_SEQUENCE_UNSIGNED_CLEARS_E")
+   | Some("# MANO_SEQUENCE_UNSIGNED_PRESERVES_E")
+   | Some("# MANO_SEQUENCE_UNSIGNED_SHIFT_E")
+   | Some("# MANO_SEQUENCE_WRAP16"))
+}
+
 fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,1,e.code,e.message)}
 fn append_export_note(rtl:&mut String,note:&str,line:usize)->Result<(),Diagnostic>{
  if rtl.len()+2+note.len()>1_048_576{return Err(diag(line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
@@ -87,6 +120,18 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   if layout_differs{omissions.push("non-default program layout".to_owned());}
   let note=format!("# Incomplete program listing: {} not reproduced. Keep the original assembly to rebuild the complete program.",omissions.join(" and "));
   append_export_note(&mut rtl,&note,last.line)?;
+ }
+ // Preserve exact standalone notices from earlier conversions. They describe
+ // the history of the input, not omissions measured in this conversion.
+ let mut inherited=[false;SAVED_ROUND_TRIP_NOTICES.len()];
+ let guided = has_guided_export_header(body);
+ for line in assembly_lines(body){
+  if let Some(index)=SAVED_ROUND_TRIP_NOTICES.iter().position(|&note|line.trim()==note){
+   inherited[index]=true;
+  }
+ }
+ for (note,keep) in SAVED_ROUND_TRIP_NOTICES.into_iter().zip(inherited){
+  if keep || (guided && note == GUIDED_ROUND_TRIP_NOTICE) {append_export_note(&mut rtl,note,last.line)?;}
  }
  Ok(ReverseTranslation{rtl,blocks,data_words,symbolic,layout_omitted:layout_differs})
 }

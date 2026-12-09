@@ -41,7 +41,7 @@ monaco.languages.registerCompletionItemProvider(language,{
 // Native diagnostics count Unicode scalars, while Monaco columns count UTF-16 code units.
 function diagnosticRange(model:monaco.editor.ITextModel,diagnostic:Diagnostic):monaco.Range{
  const line=Math.max(1,Math.min(model.getLineCount(),diagnostic.line));
- const {start,end}=rtlDiagnosticSpan(model.getLineContent(line),diagnostic.line,diagnostic.column);
+ const {start,end}=rtlDiagnosticSpan(model.getLineContent(line),diagnostic.line,diagnostic.column,diagnostic.code);
  return new monaco.Range(line,start+1,line,end+1);
 }
 type Props={selectionBridge:{current:RtlSelectionBridge|null};onReady:()=>void;focusEditorRef:{current:(()=>void)|null};insertRef:{current:((text:string,focusEditor:boolean)=>void)|null};value:string;onChange:(text:string)=>void;onConvert:()=>void;error:Diagnostic|null;focusRequest:number;label:string;theme:"light"|"dark";onFailure:()=>void};

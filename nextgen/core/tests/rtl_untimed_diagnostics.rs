@@ -41,15 +41,16 @@ fn untimed_fetch_errors_target_the_first_wrong_or_last_present_group() {
     let row = format!("{fetch}; {wrong_decode}");
     reject(&format!("AR ← PC\r\n{row}"), "RTL_FETCH", 2, column(&row, wrong_decode));
 
+    reject("AR ← PC", "RTL_UNTIMED_FETCH_MISSING_READ", 1, 1);
     let row = format!("E ← 0; AR ← PC; \t{fetch}");
-    reject(&row, "RTL_FETCH", 1, column(&row, fetch));
+    reject(&row, "RTL_UNTIMED_FETCH_MISSING_DECODE", 1, column(&row, fetch));
     let decode = "Decode IR, AR ← IR(0-11), I ← IR(15)";
     let row = format!("{fetch}; {decode}");
-    reject(&format!("AR ← PC\n{row}"), "RTL_INCOMPLETE", 2, column(&row, decode));
+    reject(&format!("AR ← PC\n{row}"), "RTL_FETCH_NO_EXECUTION", 2, column(&row, decode));
 
     let pointer = "IF I = 1 THEN AR ← M[AR]";
     let row = format!("E ← 0; {pointer}");
-    reject(&row, "RTL_INCOMPLETE", 1, column(&row, pointer));
+    reject(&row, "RTL_INDIRECT_NO_EXECUTION", 1, column(&row, pointer));
 }
 
 #[test]

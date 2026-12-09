@@ -1,7 +1,7 @@
 //! Strict, bounded recognition of complete timed Mano instruction traces.
 //! Each microstep is an unordered set of simultaneous transfers; steps are ordered.
 //! A decoder qualifier must agree with the recognized instruction and timing.
-use super::{canonicalize,diag,lex,Diagnostic};
+use super::{canonicalize,diag,lex,validate_delimiters,Diagnostic};
 use std::{collections::HashMap, sync::OnceLock};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -33,6 +33,19 @@ fn timing_prefix_symbol(c:char)->char{
 fn normalized_timing_head(raw:&str)->String{
     raw.chars().filter(|c|!c.is_whitespace()).map(timing_prefix_symbol).collect()
 }
+fn clock_sign(c:char)->bool{matches!(c,'+'|'-'|'−')}
+fn looks_like_clock_label(label:&str)->bool{
+    let Some(clock)=label.strip_prefix('T') else{return false;};
+    let mut chars=clock.chars();
+    match chars.next(){
+        None=>true,
+        Some(c) if c.is_ascii_digit()=>true,
+        // A signed number is not a valid clock but still belongs to the
+        // timed parser. Do not treat arbitrary T-prefixed words as labels.
+        Some(c) if clock_sign(c)=>chars.next().is_none_or(|digit|digit.is_ascii_digit()),
+        _=>false,
+    }
+}
 fn split_timing_number(raw:&str)->Option<usize>{
     let mut previous_digit=false;
     let mut gap_after_digit=false;
@@ -56,7 +69,9 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     }
     let label_column=raw.chars().take_while(|c|c.is_whitespace()).count()+1;
     let s=normalized_timing_head(raw);
-    let (control,t)=s.rsplit_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
+    // No supported control term contains T. A later T must be diagnosed
+    // inside the clock or selector, not reinterpreted as a new delimiter.
+    let (control,t)=s.split_once('T').ok_or_else(||diag(line,label_column,"RTL_TIMING","Expected a T timing label"))?;
     // The normalized label has no whitespace; recover the original scalar
     // column only on error, so localized digits and spacing do not move it.
     let column_at=|index|raw.chars().enumerate().filter(|(_,c)|!c.is_whitespace())
@@ -64,12 +79,18 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     let clock_start=control.chars().count()+1;
     // Explicit textbook instruction-bit selectors must not be discarded.
     // rB is register-reference; pB is I/O. See upstream reference review.
-    let (t,selector)=if let Some((clock,bit))=t.split_once("RB"){
-        (clock,Some(("RB",bit)))
-    }else if let Some((clock,bit))=t.split_once("PB"){
-        (clock,Some(("PB",bit)))
+    // The first selector in source order owns its suffix. A mixed or
+    // duplicated selector is diagnosed at the first unexpected character.
+    let (t,selector)=if let Some(at)=t.find("RB").into_iter().chain(t.find("PB")).min(){
+        (&t[..at],Some((&t[at..at+2],&t[at+2..])))
     }else{(t,None)};
-    if let Some(index)=t.chars().position(|c|!c.is_ascii_digit()).or(t.is_empty().then_some(0)){
+    if t.is_empty(){
+        return Err(diag(line,column_at(clock_start),"RTL_TIMING_MISSING_CLOCK","Add a clock number after T (T0 through T15)"));
+    }
+    if t.chars().next().is_some_and(clock_sign){
+        return Err(diag(line,column_at(clock_start),"RTL_TIMING_SIGN","Clock numbers cannot have a sign; use T0 through T15"));
+    }
+    if let Some(index)=t.chars().position(|c|!c.is_ascii_digit()){
         return Err(diag(line,column_at(clock_start+index),"RTL_TIMING","Invalid sequence-counter label"));
     }
     let time=t.parse::<u8>().ok().filter(|n|*n<=15)
@@ -107,27 +128,6 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
 fn transfers(raw:&str,line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let tokens=canonicalize(lex(raw,line,false)?);
     transfers_from_tokens(&tokens,line)
-}
-fn validate_delimiters(tokens:&[Token],line:usize)->Result<(),Diagnostic>{
-    let mut stack:Vec<(&str,usize)>=Vec::new();
-    for token in tokens{
-        match token.text.as_str(){
-            "("|"["=>stack.push((token.text.as_str(),token.column)),
-            ")"|"]"=>{
-                let Some((opening,_))=stack.pop() else{
-                    return Err(diag(line,token.column,"RTL_SYNTAX","Unmatched closing delimiter"));
-                };
-                if !matches!((opening,token.text.as_str()),("(",")")|("[","]")){
-                    return Err(diag(line,token.column,"RTL_SYNTAX","Mismatched closing delimiter"));
-                }
-            }
-            _=>{}
-        }
-    }
-    if let Some((_,column))=stack.last(){
-        return Err(diag(line,*column,"RTL_SYNTAX","Unclosed opening delimiter"));
-    }
-    Ok(())
 }
 fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let mut groups=Vec::new();let mut group=Vec::new();
@@ -179,6 +179,18 @@ fn normalize_transfer(mut t:Vec<String>)->Vec<String>{
         &&t[3]=="("&&t[4]=="AC"&&t[5]==")"{
         t.pop();
         t.remove(3);
+    }
+    // A unit increment is commutative only in this exact self-assignment.
+    // The only conditional variant used by the templates increments PC.
+    let action_start=if t.first().is_some_and(|s|s=="IF"){
+        t.iter().position(|s|s=="THEN").map(|index|index+1)
+    }else{Some(0)};
+    if let Some(start)=action_start{
+        let action=&mut t[start..];
+        if action.len()==5&&action[1]=="←"&&action[2]=="1"&&action[3]=="+"&&action[0]==action[4]
+            &&(action[0]=="PC"||(start==0&&matches!(action[0].as_str(),"AC"|"AR"|"DR"))){
+            action.swap(2,4);
+        }
     }
     // Normalize only the exact commutative AC/DR operation, preserving
     // the destination, other transfers, carry, and timing requirements.
@@ -306,38 +318,102 @@ fn control_matches(control:Control,pattern:&Pattern)->bool{
     crate::assembly::FIXED.iter().find(|(name,_)|*name==pattern.name)
         .is_some_and(|(_,word)|(*word&0x0fff)==(1u16<<bit))
 }
+// A diagnostic can advance over a verified prefix, but cannot infer an
+// instruction from that prefix. This is consulted only after recognition fails.
+fn execution_prefix_len<'a>(
+    steps: impl Iterator<Item=&'a Step> + Clone,
+    step_matches: impl Fn(&Step,&Pattern,u8,&str,bool)->bool,
+)->usize{
+    MEMORY.iter().filter(|pattern|pattern.steps.len()>1)
+        .map(|pattern|steps.clone().zip(pattern.steps).enumerate()
+            .take_while(|(i,(step,(time,body)))|
+                step_matches(step,pattern,*time,body,*i+1==pattern.steps.len()))
+            .count())
+        .max().unwrap_or(0)
+}
+fn timed_fetch_step(step:&Step,index:usize,fetch:Control)->bool{
+    matches!(fetch,Control::Bare|Control::NormalFetch)
+        &&step.time==index as u8&&step.control==fetch&&match index{
+            0=>matches(step,"AR ← PC"),
+            1=>matches(step,"IR ← M[AR], PC ← PC + 1"),
+            _=>matches(step,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
+                ||matches(step,"Decode IR, AR ← IR(0-11), I ← IR(15)"),
+        }
+}
+
+fn validate_timed_fetch(block:&[Step])->Result<(),Diagnostic>{
+    // R′ is the normal-cycle guard, not an instruction. Point to a wrong
+    // step when one is present; otherwise explain what must follow.
+    let fetch=block[0].control;
+    for (index,step) in block.iter().take(3).enumerate(){
+        if !timed_fetch_step(step,index,fetch){
+            return Err(step.diagnostic("RTL_FETCH","Incomplete or inconsistent fetch/decode sequence"));
+        }
+    }
+    let missing=match block.len(){
+        1=>("RTL_FETCH_MISSING_READ","Add the T1 instruction read after AR ← PC"),
+        2=>("RTL_FETCH_MISSING_DECODE","Add the T2 decode after the instruction read"),
+        3=>("RTL_FETCH_NO_EXECUTION","Fetch and decode are complete; add the instruction's execution steps"),
+        _=>return Ok(()),
+    };
+    Err(block[block.len()-1].diagnostic(missing.0,missing.1))
+}
+
+fn timed_indirect_pointer(step:&Step,fetched:bool)->bool{
+    step.time==3&&(
+        (step.control==Control::Indirect&&matches(step,"AR ← M[AR]"))||
+        (step.control==Control::Bare&&(matches(step,"IF I = 1 THEN AR ← M[AR]")||
+            (fetched&&matches(step,"AR ← M[AR]")))))
+}
+fn timed_execution_suffix(block:&[Step])->Option<&[Step]>{
+    let fetched=block.first()?.time<=2;
+    let mut exec=block;
+    if fetched{
+        let control=block[0].control;
+        if block.len()<4||!block.iter().take(3).enumerate()
+            .all(|(i,step)|timed_fetch_step(step,i,control)){return None;}
+        exec=&block[3..];
+    }
+    if exec.first().is_some_and(|step|timed_indirect_pointer(step,fetched)){exec=&exec[1..];}
+    Some(exec)
+}
+fn is_truncated_memory_execution(exec:&[Step])->bool{
+    let Some(first)=exec.first() else{return false;};
+    let bare=first.control==Control::Bare;
+    MEMORY.iter().any(|pattern|exec.len()<pattern.steps.len()
+        &&exec.iter().zip(pattern.steps).all(|(step,(time,body))|step.time==*time
+            &&(if bare{step.control==Control::Bare}else{control_matches(step.control,pattern)})
+            &&matches(step,body)))
+}
+fn missing_add_carry(read:&Step,sum:&Step)->bool{
+    matches(read,"DR ← M[AR]")&&same_transfers(sum,"AC ← AC + DR, SC ← 0",true)
+}
+fn missing_carry(step:&Step)->Diagnostic{
+    step.diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout")
+}
+fn timed_missing_carry(exec:&[Step])->Option<Diagnostic>{
+    let [read,sum]=exec else{return None;};
+    // A missing reset must not hide a missing carry. Conversely, never
+    // suggest an ADD repair for a different decoder, clock or extra effect.
+    (read.time==4&&sum.time==5&&read.control==sum.control
+        &&matches!(read.control,Control::Bare|Control::Memory(1))
+        &&missing_add_carry(read,sum)).then(||missing_carry(sum))
+}
+fn indirect_needs_execution(step:&Step)->Diagnostic{
+    step.diagnostic("RTL_INDIRECT_NO_EXECUTION","The indirect address is resolved; add the memory instruction's execution steps")
+}
+
 fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
     let mut exec=block;let mut indirect=false;
-    if block[0].time<=2{
-        // R′ is the normal-cycle guard, not an instruction or an
-        // abbreviation for the uncomplemented interrupt-cycle control.
-        let fetch=block[0].control;
-        const FETCH_ERROR:&str="Incomplete or inconsistent fetch/decode sequence";
-        if !matches!(fetch,Control::Bare|Control::NormalFetch){
-            return Err(block[0].diagnostic("RTL_FETCH",FETCH_ERROR));
-        }
-        // Keep the accepted sequence unchanged. When a real step is present
-        // but wrong, point to that step instead of the start of the fetch.
-        for (index,step) in block.iter().take(3).enumerate(){
-            let valid=step.time==index as u8&&step.control==fetch&&match index{
-                0=>matches(step,"AR ← PC"),
-                1=>matches(step,"IR ← M[AR], PC ← PC + 1"),
-                _=>matches(step,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
-                    ||matches(step,"Decode IR, AR ← IR(0-11), I ← IR(15)"),
-            };
-            if !valid{return Err(step.diagnostic("RTL_FETCH",FETCH_ERROR));}
-        }
-        if block.len()<4{return Err(block[0].diagnostic("RTL_FETCH",FETCH_ERROR));}
+    let fetched=block[0].time<=2;
+    if fetched{
+        validate_timed_fetch(block)?;
         exec=&block[3..];
     }
     // A qualified D7'I or explicit I=1 pointer step is sufficient evidence
     // even in an execution fragment. A bare unconditional pointer transfer
     // still requires the preceding complete canonical fetch/decode sequence.
-    let fetched=block[0].time<=2;
-    if exec.first().is_some_and(|s|s.time==3&&(
-        (s.control==Control::Indirect&&matches(s,"AR ← M[AR]"))||
-        (s.control==Control::Bare&&(matches(s,"IF I = 1 THEN AR ← M[AR]")||
-            (fetched&&matches(s,"AR ← M[AR]")))))){
+    if exec.first().is_some_and(|step|timed_indirect_pointer(step,fetched)){
         indirect=true;exec=&exec[1..];
     }
     if exec.is_empty(){return Err(block[0].diagnostic("RTL_NO_INSTRUCTION","Fetch or pointer path contains no execution"));}
@@ -374,10 +450,14 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
             }
         }
     }
-    if exec.len()==2&&matches(&exec[0],"DR ← M[AR]")&&matches(&exec[1],"AC ← AC + DR, SC ← 0"){
-        return Err(exec[1].diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
-    }
-    Err(exec[0].diagnostic("RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
+    if let Some(d)=timed_missing_carry(exec){return Err(d);}
+    let bare=exec[0].control==Control::Bare;
+    let matched=execution_prefix_len(exec.iter(),|step,pattern,time,body,_|{
+        step.time==time&&(if bare{step.control==Control::Bare}else{control_matches(step.control,pattern)})
+            &&matches(step,body)
+    });
+    let offending=exec.get(matched).unwrap_or(&exec[0]);
+    Err(offending.diagnostic("RTL_TIMED_NO_EQUIVALENT","No complete supported instruction matches the timing, decoder and transfers"))
 }
 /// Accept strict timed blocks, optional canonical fetch/decode and indirect path,
 /// plus decoder-qualified or bare execution fragments. An explicit indirect
@@ -391,27 +471,18 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
 }
 // A semicolon starts another explicitly labelled group, never an inferred
 // clock or an implicit comment. Preserve the physical row and scalar offset.
-fn timed_groups(body:&str)->impl Iterator<Item=(usize,usize,&str)>{
-    super::physical_rows(body).enumerate().flat_map(|(idx,raw)|{
-        let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
-        let line=idx+1;
-        let blank=visible.trim().is_empty();
-        visible.split(';').scan(0usize,move |offset,part|{
-            if blank{return None;}
-            let col=*offset;
-            *offset+=part.chars().count()+1;
-            Some((line,col,part))
-        })
-    })
+fn timed_groups(body:&str)->impl Iterator<Item=(usize,super::SequentialPart<'_>)>{
+    super::physical_rows(body).enumerate().flat_map(|(idx,raw)|
+        super::sequential_parts(raw).map(move |part|(idx+1,part)))
 }
 
 // The caller has already checked the complete document and handled its BOM.
 // Addressed instruction bodies are fragments, not individual documents.
 pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
-    for (line,offset,raw) in timed_groups(body){
+    for (line,super::SequentialPart{text:raw,offset,separator_column}) in timed_groups(body){
         if raw.trim().is_empty(){
-            return Err(diag(line,offset+1,"RTL_SYNTAX","Empty timed transfer group"));
+            return Err(diag(line,separator_column,"RTL_SYNTAX","Empty timed transfer group"));
         }
         let column=offset+raw.chars().take_while(|c|c.is_whitespace()).count()+1;
         let (head,body)=raw.split_once(':').ok_or_else(||diag(line,column,"RTL_TIMING","Timed input requires a label on each transfer group"))?;
@@ -445,7 +516,26 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
         if block.len()>16{return Err(diag(line,column,"RTL_TIMING","Too many distinct timing steps"));}
     }
     if let Some(last)=block.last(){
-        if !reset(last){return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));}
+        if !reset(last){
+            // A document ending within a recognizable fetch needs more than
+            // an SC reset. Never suggest resetting the fetch/decode step.
+            if last.time<=2&&timed_fetch_step(&block[0],0,block[0].control){
+                validate_timed_fetch(&block)?;
+            }
+            let fetched=block.len()==4&&timed_fetch_step(&block[0],0,block[0].control);
+            if (block.len()==1||fetched)&&timed_indirect_pointer(last,fetched){
+                if fetched{validate_timed_fetch(&block)?;}
+                return Err(indirect_needs_execution(last));
+            }
+            if let Some(exec)=timed_execution_suffix(&block){
+                if let Some(d)=timed_missing_carry(exec){return Err(d);}
+                if is_truncated_memory_execution(exec){
+                    return Err(last.diagnostic("RTL_TIMED_MISSING_EXECUTION",
+                        "Add the remaining memory execution steps before resetting SC"));
+                }
+            }
+            return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));
+        }
         instructions.push(recognize(&block)?);
     }
     if instructions.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No timed instructions provided"));}
@@ -479,12 +569,12 @@ fn matches_untimed(step:&Step,expected:&str,final_step:bool)->bool{
 fn validate_untimed_fetch(rows:&[(Step,Vec<Token>)],i:usize)->Result<(),Diagnostic>{
     let first=&rows[i].0;
     let read=rows.get(i+1).map(|row|&row.0)
-        .ok_or_else(||first.diagnostic("RTL_FETCH","Missing instruction read after AR ← PC"))?;
+        .ok_or_else(||first.diagnostic("RTL_UNTIMED_FETCH_MISSING_READ","Add the instruction read after AR ← PC"))?;
     if !matches(read,"IR ← M[AR], PC ← PC + 1"){
         return Err(read.diagnostic("RTL_FETCH","Expected IR ← M[AR] and PC ← PC + 1 together"));
     }
     let decode=rows.get(i+2).map(|row|&row.0)
-        .ok_or_else(||read.diagnostic("RTL_FETCH","Missing decode after instruction read"))?;
+        .ok_or_else(||read.diagnostic("RTL_UNTIMED_FETCH_MISSING_DECODE","Add the decode step after the instruction read"))?;
     if !matches(decode,"D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)")
         && !matches(decode,"Decode IR, AR ← IR(0-11), I ← IR(15)"){
         return Err(decode.diagnostic("RTL_FETCH","Expected decode, AR ← IR(0-11) and I ← IR(15) together"));
@@ -523,7 +613,11 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
             ||(fetch&&matches(&rows[exec].0,"AR ← M[AR]"))){
             indirect=true;exec+=1;
         }
-        if exec>=rows.len(){return Err(rows[exec-1].0.diagnostic("RTL_INCOMPLETE","Fetch or pointer path contains no execution"));}
+        if exec>=rows.len(){
+            let last=&rows[exec-1].0;
+            return Err(if indirect{indirect_needs_execution(last)}
+                else{last.diagnostic("RTL_FETCH_NO_EXECUTION","Fetch and decode are complete; add the instruction's execution steps")});
+        }
         let mut candidates:Vec<(usize,AssemblyLine)>=Vec::new();
         if !fetch&&!indirect{
             if let Ok(instruction)=compact(&rows[exec],rules,symbols){
@@ -551,10 +645,17 @@ fn translate_untimed_impl(source:&str,symbols:Option<&std::collections::BTreeMap
                         if d.code!="RTL_UNSUPPORTED"{return Err(d);}
                     }
                 }
-                if exec+1<rows.len()&&matches(&rows[exec].0,"DR ← M[AR]")&&matches_untimed(&rows[exec+1].0,"AC ← AC + DR, SC ← 0",true){
-                    return Err(rows[exec+1].0.diagnostic("RTL_MISSING_CARRY","ADD must also transfer carry-out to E: E ← Cout"));
+                if exec+1<rows.len()&&missing_add_carry(&rows[exec].0,&rows[exec+1].0){
+                    return Err(missing_carry(&rows[exec+1].0));
                 }
-                return Err(rows[exec].0.diagnostic("RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
+                let matched=execution_prefix_len(rows[exec..].iter().map(|row|&row.0),
+                    |step,_,_,body,final_step|matches_untimed(step,body,final_step));
+                if matched>0&&exec+matched==rows.len(){
+                    return Err(rows[exec+matched-1].0.diagnostic("RTL_UNTIMED_MISSING_EXECUTION",
+                        "Add the remaining memory execution steps; untimed RTL does not require an SC reset"));
+                }
+                let offending=rows.get(exec+matched).unwrap_or(&rows[exec]);
+                return Err(offending.0.diagnostic("RTL_UNTIMED_NO_EQUIVALENT","No complete instruction matches the untimed transfers"));
             }
             _=>return Err(rows[exec].0.diagnostic("RTL_AMBIGUOUS","Multiple instruction interpretations; use explicit timing or instruction shorthand")),
         }
@@ -578,8 +679,8 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
     // A physical row may start with shorthand or an assignment colon and
     // still contain a timing label in a later sequential group. Inspect
     // exactly the same comment-stripped groups used by the timed parser.
-    let labelled=timed_groups(super::document_body(source)).any(|(_,_,raw)|{
-        let clean=raw.trim();
+    let labelled=timed_groups(super::document_body(source)).any(|(_,part)|{
+        let clean=part.text.trim();
         if let Some((head,body))=clean.split_once(':'){
             // A colon immediately followed by '=' is the assignment token :=, not a timing label.
             if body.starts_with('='){return false;}
@@ -588,7 +689,7 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
             if let Some(after)=normalized.strip_prefix("R'").or_else(||normalized.strip_prefix('R')){
                 // Route normal and explicitly unsupported interrupt cycles
                 // to the timed parser rather than interpreting their bodies as shorthand.
-                return matches!(after.as_bytes(),[b'T', second, ..] if second.is_ascii_digit());
+                return looks_like_clock_label(after);
             }
             // An initial I (possibly complemented) can precede a D term.
             // Keep malformed control labels in timed mode for diagnostics.
@@ -600,7 +701,7 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
                 }
                 None=>normalized.as_str(),
             };
-            matches!(prefix.as_bytes(),[b'T'|b'D', second, ..] if second.is_ascii_digit())
+            looks_like_clock_label(prefix)||matches!(prefix.as_bytes(),[b'D', second, ..] if second.is_ascii_digit())
         }else{false}
     });
     if labelled||super::reverse::has_address_metadata(source){

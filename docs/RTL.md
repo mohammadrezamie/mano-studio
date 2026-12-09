@@ -18,6 +18,8 @@ reported, not guessed.
 - A register name that also looks hexadecimal is not a literal address. Use `0AC` or `00E` for those fixed addresses, including inside memory brackets.
 - UTF-8 input is supported, including a UTF-8 BOM. The Gen 2 workbench file pickers also open plain UTF-16 text with one explicit little- or big-endian BOM, including Assembly in Computer. Marked UTF-16 files may use up to 2 MiB plus their two-byte BOM on disk, but recovered text must still fit the 1 MiB UTF-8 editor limit. Unmarked text and Qt JSON projects remain UTF-8 only; invalid encoding, repeated markers, NUL characters, or over-limit data do not replace the current draft. File exports remain UTF-8. Gen 2 treats LF, CRLF and legacy standalone CR as physical line endings in RTL and Assembly, including files that mix them. A line comment does not hide the next physical row.
 
+- In Gen 2, converted file suggestions keep valid Unicode letters and numbers from the source filename. The workbench adjusts reserved Windows device names and trims long suggestions without splitting characters or removing the output extension. The source file and its contents are not changed.
+
 ## Lexical rules and accepted aliases
 
 | Purpose | Accepted forms | Notes |
@@ -25,18 +27,34 @@ reported, not guessed.
 | Assignment | ←, <-, :=, <=, = | ← is preferred. <= is an assignment alias, not a comparison operator. |
 | Logical AND | AND, ∧, & | These forms are equivalent. |
 | Complement | AC', AC′, ¬AC, ~AC | A single apostrophe/prime or unary complement. |
-| Bit index | AC(15), AC[15], AC[۱۵] | Zero-based bit index; supported AC/IR selectors accept Persian and Arabic-Indic decimal digits. |
-| Bit range | AC(0-7), AC[0:7], AC[7:0], AC[۷:۰] | Parentheses and brackets are accepted for supported AC/IR slices. |
+| Bit index | AC(15), AC[15], AC[۱۵], AC(₁₅) | Zero-based bit index; supported AC/IR selectors accept Persian, Arabic-Indic and Unicode subscript digits. |
+| Bit range | AC(0-7), AC[0:7], AC[7:0], AC[۷:۰], IR[₁₂:₁₄] | Parentheses and brackets are accepted for supported AC/IR slices. |
 | Memory | M[AR], M [ AR ], M[100] | Spaces around brackets are insignificant. |
+| Explicit address base (Gen 2) | `HEX(AC)`, `DEC(۱۲۳)`, `BIN(١١٠٠١٠٠)`, `OCT(۱۴۴)` | Persian and Arabic-Indic digits are accepted within a single literal in a named radix. Hexadecimal letters remain ASCII. Bare addresses and the 12-bit limit are unchanged. |
 | Indirect memory | M[M[100]] | One level of indirection is supported. |
 | Time label | T0:, T 3 :, t3:, T10:, T۳: | Labels are optional. Persian and Arabic-Indic digits are supported in timing labels and in the separately documented selectors and decoder vector. |
 | Control-time label | R′T₀:, D₁T₄:, D۷ I′ T٣ rB۱۰: | Prime marks and ASCII, subscript, Persian and Arabic-Indic label digits are normalized. Number tokens cannot be split by whitespace. |
-| Decoder group | `D0-D7`, `D0...D7`, `D0, ..., D7`, `D₀ … D₇`, `D۰، …، D۷`, `D0, D1, D2, D3, D4, D5, D6, D7` | All denote the complete Mano decoder destination. The explicit list must contain exactly D0 through D7, in order, followed by the assignment operator. Persian, Arabic-Indic and subscript digits and Arabic commas are scoped to this vector; the real decode and other fetch transfers are still required. |
+| Decoder group | `D0-D7`, `D0...D7`, `D0, ..., D7`, `D₀ … D₇`, `D۰، …، D۷`, `D0, D1, D2, D3, D4, D5, D6, D7` | All denote the complete Mano decoder destination. The explicit list must contain exactly D0 through D7, in order, followed by the assignment operator. Persian, Arabic-Indic and subscript digits are accepted within the vector; the real decode and other fetch transfers are still required. |
 | Decoder marker | Decode IR | May be used as a standalone decode marker. |
+| Parallel transfer separator | `,` or `،` | Both commas keep transfers in the same step. |
+| Sequential group separator | `;` or `؛` | Both semicolons start a new group. A timed group still needs its own label. |
 
 Keywords and register names are case-insensitive ASCII. Unicode letters that case-fold into ASCII are invalid in code; the documented Unicode symbols and comments remain supported. Whitespace may vary around
 operators, commas, brackets and parentheses, but whitespace inside an
 identifier or numeric address is never deleted.
+The Persian editor's symbol keyboard includes both localized separators beside
+their ASCII counterparts. In either language, the digit row inserts ASCII
+0–9, including where strict RTL needs those digits in numeric operands.
+Example search matches either separator spelling without treating parallel
+and sequential boundaries as interchangeable.
+
+For standard translated Assembly with resolved operands and no known
+round-trip omissions, **Send to Basic Computer** opens the CPU workspace.
+Confirm before replacing the current draft. Cancel keeps the old draft and
+trace, and only a changed program clears the trace. Transfer never runs the
+program; choose **Generate trace** when ready. Guided output, unknown operands,
+and known incomplete round-trip listings cannot be sent directly.
+
 
 ### Separators and comments
 
@@ -44,6 +62,9 @@ identifier or numeric address is never deleted.
   the same explicit timing label. In Gen 2 microoperation modes, a leading,
   repeated, or trailing comma points to the comma that leaves a transfer
   empty, even after an inline semicolon. Invalid input produces no Assembly.
+- In strict Gen 2 modes, a mismatched or extra closing delimiter points to
+  that delimiter; a missing closer points to the unclosed opening delimiter.
+  A delimiter pair cannot span simultaneous transfers.
 - A semicolon separates sequential untimed statement groups when the text after
   it begins another recognizable RTL statement. Otherwise, it starts a trailing
   comment. An explicit shared T label is authoritative: transfers with the same
@@ -52,7 +73,7 @@ identifier or numeric address is never deleted.
   only between **explicitly labelled** groups, for example
   `R′T₀: AR ← PC; R′T₁: IR ← M[AR], PC ← PC + 1`. Repeating a label is
   equivalent to splitting that microstep across physical rows. Use `#` or
-  `//` for comments; an unlabelled or empty semicolon group is invalid.
+  `//` for comments; an unlabelled or empty semicolon group is invalid. In all Gen 2 modes, the diagnostic for an empty sequential group selects the offending ASCII or Persian semicolon.
 - # starts a comment to the end of the line.
 - Blank lines are ignored.
 - Several transfers may also be placed on separate lines with the same T label.
@@ -86,6 +107,8 @@ microstep.
   RTL, the reset closes the block at the end of its source line.
 - A timing label with no following transfer is incomplete.
 - T labels are timing metadata, not Assembly symbols or instruction labels.
+
+A timing prefix has one clock label and at most one instruction-bit selector. If a second clock or selector appears in the same prefix, the diagnostic points to the unexpected part in the original source instead of relocating the first clock or selector.
 
 ## Instruction-level shorthand
 
@@ -130,6 +153,16 @@ within the same comma-separated group. BSA still requires matching effective
 addresses. A semicolon is sequential, not a way to split these compact
 instructions. Assembly-to-RTL continues to generate the canonical forms above.
 
+Compact BSA and ISZ also accept the unit increment with `1` first. The same
+checks still apply to direct and indirect addresses, and ISZ requires its
+zero test on the incremented memory value, in that order.
+
+For the complete conditional skip action, `THEN (PC ← 1 + PC)`,
+`THEN PC ← 1 + PC`, and `THEN PC ← PC + 1` describe the same increment
+in compact, timed and untimed Gen 2 RTL. Grouping and operand order do not
+relax the condition, decoder, clock, matching address or parallel-transfer
+requirements. Reverse conversion retains the canonical register-first form.
+
 ### Direct and indirect addressing
 
 For instruction-level memory templates, one nested memory reference denotes
@@ -149,6 +182,10 @@ IR(15) during T2 and the pointer fetch is conditional during T3:
     T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
     T3: IF I = 1 THEN AR ← M[AR]
 
+One pair around the complete pointer action is equivalent: `IF (I = 1) THEN
+(AR ← M[AR])`. The timing, guard, pointer register and completeness requirements
+remain unchanged; the trace still does not establish a numeric operand.
+
 The conditional pointer fetch must follow both the address-field and I-bit
 loads. When it is present, the emitted memory-reference instruction uses the
 indirect marker. A direct path omits the pointer fetch and emits direct
@@ -160,6 +197,11 @@ example, LDA I 100). Legacy input with I after the address (LDA 100 I) remains
 accepted for compatibility.
 
 ## Microoperation sequence recognition
+
+If a timed document ends during a recognized fetch, the diagnostic identifies
+the missing instruction read, decode, or execution after the last present
+fetch step. A complete fetch by itself is not an Assembly instruction, and
+adding an SC reset to fetch is not a substitute for execution.
 
 A typical fetch/decode prefix is:
 
@@ -251,6 +293,13 @@ from comments or instruction position.
 | MICROOP_INVALID_CONDITION | Unsupported IF condition or branch action |
 | MICROOP_CONFLICTING_ASSIGNMENT | Different values assigned to one destination at the same T step |
 | MICRO_TIMING_ORDER | Timing labels move backwards within one instruction |
+| RTL_TIMING_MISSING_CLOCK | A timed label has a T but no clock number; add 0 through 15 after T |
+| RTL_FETCH_MISSING_READ / RTL_UNTIMED_FETCH_MISSING_READ | A recognized fetch is missing the instruction read; only the timed dialect requires the T1 label |
+| RTL_FETCH_MISSING_DECODE / RTL_UNTIMED_FETCH_MISSING_DECODE | A recognized fetch is missing the decode step; only the timed dialect requires the T2 label |
+| RTL_FETCH_NO_EXECUTION | Fetch and decode were supplied, but the instruction execution is missing |
+| RTL_INDIRECT_NO_EXECUTION | The recognized indirect-address step is not followed by a memory instruction’s execution |
+| RTL_TIMED_MISSING_EXECUTION | A recognized timed memory execution stops before its remaining steps; complete them before applying the final SC reset |
+| RTL_TIMING_SIGN | A timed label starts its clock number with a sign; replace it with an unsigned T0 through T15 clock |
 | MICROOP_INCOMPLETE_STEP | Timing label has no following microoperation |
 | MICROOP_NO_INSTRUCTION | Valid control/fetch transfers do not form an executable instruction |
 | MICROOP_NO_EQUIVALENT | Valid microoperation has no proven standalone Mano ISA equivalent |
@@ -260,6 +309,8 @@ from comments or instruction position.
 | UNSUPPORTED_RTL | No complete instruction-level template was recognized |
 | INPUT_TYPE | API input was not a text string |
 | INTERNAL_TRANSLATION_ERROR | The GUI caught an unexpected internal engine exception and withheld output |
+
+Importing identical source or declining a replacement preserves the active conversion diagnosis. A file read failure is reported separately and does not erase the existing source diagnosis.
 
 A failed translation never exposes a successful Assembly result. The CLI and GUI
 must not export a partial or guessed program.
@@ -299,4 +350,10 @@ Successful CLI exports are staged in a temporary file beside the destination, fl
 
 ### Guided numeric expressions in the Gen 2 workbench
 
-The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. These two explicit rules do not normalize register indices, addresses, Assembly text, or other strict RTL operands. Use the documented ASCII forms in those contexts.
+The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. Supported bracketed or parenthesized AC and IR bit selectors also accept Persian, Arabic-Indic and Unicode subscript digits (for example, `AC(۱۵)`, `IR[۱۲:۱۴]`, `AC(₁₅)` or `IR[₁₂:₁₄]`). These exceptions do not normalize memory addresses, Assembly text, unsupported register selectors, or other strict RTL operands.
+
+### Unit-increment operand order
+
+The Rust engine treats `R ← 1 + R` as `R ← R + 1` for the whole-register AC, AR, DR, and PC increments in supported timed and untimed traces. A conditional PC increment still needs its exact skip condition. Compact standalone `AC ← 1 + AC` is also `INC`. This does not infer a missing transfer, carry, flag, or sequence-counter reset. Reverse output retains the canonical register-first form.
+
+When a complete timed or untimed instruction cannot be recognized, the generic diagnostic points to the first mismatching execution group after the longest verified memory-instruction prefix, if that group exists. A prefix is not an instruction and never produces partial assembly. Specific timing, decoder, and carry diagnostics still take precedence. If a valid untimed memory prefix reaches the end of the document, add the remaining execution steps; the untimed format does not require a final SC reset. For a valid timed ADD pattern missing both carry and reset, add the carry transfer in the sum step first. A complete timed execution still requires the final reset.

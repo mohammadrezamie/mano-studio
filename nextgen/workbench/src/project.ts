@@ -70,12 +70,22 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
 export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
  rejectRepeatedSourceBom(text);
  if(text.startsWith(BOM))text=text.slice(1);
+ let fileKind=kind;
  if(isQtSourceProject(name)){
   const parsed:unknown=JSON.parse(text);
   rejectDuplicateKeys(text);
-  if(!record(parsed)||!exactKeys(parsed,["format","version","kind","payload"])||
-     parsed.format!=="mano-studio"||parsed.version!==1||parsed.kind!==kind||
+  if(!record(parsed))fail();
+  // Only steer a user elsewhere for a project that the other workspace can
+  // actually open. An invalid circuit still gets the generic file diagnostic.
+  if(parsed.format==="mano-logic"||parsed.format==="mano-circuit"||
+    (["mano-studio","mano-project","datmano"].some(format=>format===parsed.format)&&parsed.kind==="circuit")){
+   readProject(text);
+   throw Error("SOURCE_PROJECT_CIRCUIT");
+  }
+  if(!exactKeys(parsed,["format","version","kind","payload"])||
+     parsed.format!=="mano-studio"||parsed.version!==1||(parsed.kind!=="rtl"&&parsed.kind!=="asm")||
      typeof parsed.payload!=="string"||/[\uD800-\uDFFF]/u.test(parsed.payload))fail();
+  fileKind=parsed.kind;
   text=parsed.payload;
   rejectRepeatedSourceBom(text);
  }
@@ -83,6 +93,7 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
  if(text.includes("\u0000"))throw Error("SOURCE_FILE_BINARY");
  const source=text.replace(/\r\n?/g,"\n");
  if(new TextEncoder().encode(source).length>SOURCE_LIMIT_BYTES)throw Error("SOURCE_FILE_LIMIT");
+ if(fileKind!==kind)throw Error(fileKind==="rtl"?"SOURCE_PROJECT_RTL":"SOURCE_PROJECT_ASM");
  return source;
 }
 function importQtCircuit(raw:unknown):Circuit{

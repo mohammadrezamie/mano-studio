@@ -1,21 +1,27 @@
-import {useLayoutEffect,useRef,useState} from "react";
+import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
+import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
-import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
+import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
  const fa=lang==="fa";
- const {mode,setMode,source,setSource}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed"]);
+ const {mode,setMode,source,setSource,recoveryProblem}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed"]);
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
- const [result,setResult]=useState<ReverseTranslation|null>(null),[error,setError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
+ const [result,setResult]=useState<ReverseTranslation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
+ // File read failures do not replace the diagnosis attached to the current source.
+ const [fileError,setFileError]=useState<Diagnostic|null>(null);
+ const error=fileError??conversionError;
+ const inherited=useMemo(()=>result?roundTripCaveats(result.rtl,false):null,[result]);
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
  const keep=useRef<HTMLButtonElement>(null);
  // A file read may finish while another workspace owns focus.
  useLayoutEffect(()=>{if(active&&pending)keep.current?.focus();},[active,pending]);
- function invalidate(){revision.current++;setResult(null);setError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
+ function invalidate(){revision.current++;setResult(null);setConversionError(null);setFileError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
  function loadExample(){
@@ -31,24 +37,24 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  async function load(f?:File){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
-  const id=++revision.current;setExportStatus("");setError(null);setBusy(false);setReading(false);setPending(null);
+  const id=++revision.current;setExportStatus("");setFileError(null);setBusy(false);setReading(false);setPending(null);
   const limit=sourceContainerLimitError(f.size,f.name);
-  if(limit){setError(sourceFileDiagnostic(new Error(limit),f.name,"asm"));return;}
+  if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"asm"));return;}
   setReading(true);
   try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
-  catch(cause){if(id===revision.current)setError(sourceFileDiagnostic(cause,f.name,"asm"));}
+  catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"asm"));}
   finally{if(id===revision.current)setReading(false);}
  }
  async function convert(){
   if(!native||busy||reading||pending||!source.trim())return;
-  const id=++revision.current;setExportStatus("");setBusy(true);setResult(null);setError(null);
+  const id=++revision.current;setExportStatus("");setBusy(true);setResult(null);setConversionError(null);setFileError(null);
   try{const r=await reverseTranslate(source,mode);if(id===revision.current)setResult(r);}
-  catch(e){if(id===revision.current)setError(diagnostic(e));}
+  catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
  async function save(){
   if(!result||busy||reading||pending||exporting)return;
-  const exportName=(name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+".rtl";
+  const exportName=sourceExportName(name,"rtl");
   // A valid translation may already occupy the complete native export budget.
   const content=new TextEncoder().encode(result.rtl).length<SOURCE_LIMIT_BYTES?result.rtl+"\n":result.rtl;
   if(native){
@@ -79,6 +85,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveReplacement(false);}
  }}><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button ref={keep} data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
  <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
+ <SourceRecoveryNotice kind="asm" lang={lang} problem={recoveryProblem}/>
  <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||busy||reading||!!pending} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={()=>void save()}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
  {error&&(error.origin==="file"?<p data-testid="reverse-error" className="rtlError" role="alert">{error.code} · {localizeDiagnostic(error,lang).message}</p>:<button data-testid="reverse-error" className="rtlError" onClick={focusError}>{fa?"خط":"Line"} {error.line} · {error.code} · {localizeDiagnostic(error,lang).message}</button>)}
  {result?.symbolic&&<p className="hint" data-testid="reverse-symbols-note">{fa?"برچسب‌های آدرس در صورت وجود به آدرس عددی تبدیل می‌شوند.":"Named operands, when present, are resolved to numeric addresses."}</p>}
@@ -86,6 +93,14 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   {result.data_words>0&&(fa?`این خروجی ${result.data_words} کلمهٔ داده را بازتولید نمی‌کند. `:`This listing omits ${result.data_words} data word${result.data_words===1?"":"s"}. `)}
   {result.layout_omitted&&(fa?"این خروجی چیدمان اصلی حافظه را بازتولید نمی‌کند. ":"This listing does not preserve the original memory layout. ")}
   {fa?"برای ساخت دوبارهٔ برنامهٔ کامل، فایل اسمبلی اصلی را نگه دارید.":"Keep the original assembly to rebuild the complete program."}
+ </p>}
+ {inherited&&(inherited.operands||inherited.data||inherited.layout||inherited.guided)&&<p className="rtlError" role="status" data-testid="reverse-inherited-notice">
+  {fa?"فایل اسمبلی ورودی از تبدیل قبلی هشدار داشت. ":"The input already carried a warning from an earlier conversion. "}
+  {inherited.operands&&(fa?"آدرس عملوندهای اصلی حفظ نشده‌اند. ":"Original operand addresses were not preserved. ")}
+  {inherited.data&&(fa?"کلمه‌های دادهٔ اصلی حفظ نشده‌اند. ":"Original data words were not preserved. ")}
+  {inherited.layout&&(fa?"چیدمان اصلی حافظه حفظ نشده است. ":"The original memory layout was not preserved. ")}
+  {inherited.guided&&(fa?"این دستورها از یک توالی راهنما آمده‌اند؛ معادل یک ریزعملیات مانو نیستند. ":"These instructions came from a guided sequence, not a single Mano microoperation. ")}
+  {(inherited.data||inherited.layout||inherited.operands)&&(fa?"برای اجرای برنامهٔ کامل، از فایل اسمبلی اصلی استفاده کنید.":"Use the original assembly file to run the complete program.")}
  </p>}
  <p className="hint">{mode==="compact"?(fa?"در حالت فشرده، آدرس دستورها حفظ می‌شود.":"Compact mode preserves instruction operands."):mode==="addressed"?(fa?"کلمه ماشین در اعلان #@mano-word ثبت می‌شود. در تبدیل مجدد، موتور تطابق دستور و آدرس‌دهی را با ریزعملیات بررسی می‌کند؛ آدرس از اعلان صریح گرفته می‌شود، نه از حدس.":"The #@mano-word declaration preserves the machine word. Forward conversion validates the opcode and addressing mode against the actual microoperations; the operand is explicitly declared, not inferred."):(fa?"در ریزعملیات عمومی، آدرس اصلی فقط در توضیح ثبت می‌شود؛ تبدیل دوباره به اسمبلی آدرس X می‌دهد.":"Generic microoperations retain original addresses only in comments; forward translation returns X operands.")} {fa?"خروجی بر اساس ترتیب متن است، نه مسیر واقعی اجرا.":"Output follows source order, not actual execution order."}</p>
  </section>;

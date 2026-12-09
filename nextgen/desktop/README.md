@@ -12,6 +12,11 @@ The installed WebView smoke also converts a decoder-qualified sequence with
 Persian and Arabic-Indic bit indices, then rejects a localized strict constant
 and selects its exact character without leaving partial output or export
 enabled. It also checks precise selection and repair of a malformed timing or
-instruction-bit prefix following a valid microstep on the same line. This is an
-installed conversion check, not a new disk-save,
-clean-machine upgrade, or publisher-authenticity check.
+instruction-bit prefix following a valid microstep on the same line. The same
+installed path checks that malformed timed and untimed execution traces select
+their divergent group, suppress the previous output and export, and convert
+again after repair. The installed handoff check cancels once without changing
+the Computer draft, then confirms without running. An explicit trace must halt
+after eight clocks for the translated CLA and HLT, and the fixture is restored
+for the remaining tests. These checks do not qualify disk saves,
+clean-machine upgrades, or publisher authenticity.
