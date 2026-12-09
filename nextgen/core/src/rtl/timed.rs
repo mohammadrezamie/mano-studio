@@ -1,7 +1,7 @@
 //! Strict, bounded recognition of complete timed Mano instruction traces.
 //! Each microstep is an unordered set of simultaneous transfers; steps are ordered.
 //! A decoder qualifier must agree with the recognized instruction and timing.
-use super::{canonicalize,diag,lex,validate_delimiters,Diagnostic};
+use super::{canonicalize,diag,lex,unwrap_accumulator_value,validate_delimiters,Diagnostic};
 use std::{collections::HashMap, sync::OnceLock};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -126,7 +126,7 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
     Ok((control,time))
 }
 fn transfers(raw:&str,line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
-    let tokens=canonicalize(lex(raw,line,false)?);
+    let tokens=unwrap_accumulator_value(canonicalize(lex(raw,line,false)?));
     transfers_from_tokens(&tokens,line)
 }
 fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Diagnostic>{

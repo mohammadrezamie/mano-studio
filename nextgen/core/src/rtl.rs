@@ -306,6 +306,33 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
     tokens
 }
 
+// In strict RTL, a single pair around the entire AC value is notation only.
+// Keep the original token columns and require the unwrapped transfer to match
+// an existing instruction. This never changes the guided expression grammar.
+fn unwrap_accumulator_value(mut tokens:Vec<Token>)->Vec<Token>{
+    let mut at=0;
+    let mut remove=Vec::new();
+    for transfer in tokens.split(|token|token.text==","){
+        if let [dst,arrow,open,value @ ..,close] = transfer{
+            if dst.text=="AC"&&matches!(arrow.text.as_str(),"←"|"=")
+                &&open.text=="("&&close.text==")"&&!value.is_empty()
+                &&validate_delimiters(value,1).is_ok(){
+                remove.extend([at+2,at+transfer.len()-1]);
+            }
+        }
+        at+=transfer.len()+1;
+    }
+    let mut remove=remove.into_iter().peekable();
+    let mut at=0;
+    tokens.retain(|_|{
+        let keep=remove.peek()!=Some(&at);
+        if !keep{remove.next();}
+        at+=1;
+        keep
+    });
+    tokens
+}
+
 // Allow one pair around an exact conditional PC increment or the canonical
 // indirect pointer read. Preserve every other action and grouping so strict
 // templates still prove the clock, condition and execution sequence.
@@ -571,7 +598,7 @@ fn sequential_parts(raw:&str)->impl Iterator<Item=SequentialPart<'_>>{
 fn sequential_groups(raw:&str,line:usize)->Result<Vec<Vec<Token>>,Diagnostic>{
     let mut groups=Vec::new();
     for SequentialPart{text,offset,separator_column} in sequential_parts(raw){
-        let tokens=canonicalize(lex(text,line,false).map_err(|mut d|{d.column+=offset;d})?);
+        let tokens=unwrap_accumulator_value(canonicalize(lex(text,line,false).map_err(|mut d|{d.column+=offset;d})?));
         if tokens.is_empty(){return Err(diag(line,separator_column,"RTL_SYNTAX","Empty sequential transfer group"));}
         groups.push(tokens.into_iter().map(|mut t|{t.column+=offset;t}).collect());
     }
