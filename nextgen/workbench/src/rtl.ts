@@ -16,13 +16,23 @@ export async function reverseTranslate(source:string,mode:ReverseMode):Promise<R
 type RoundTripCaveats={operands:boolean;data:boolean;layout:boolean};
 const genericOperandNote="# Operand addresses are comments only: generic RTL reconverts memory operands to X. Choose Compact or Addressed output to retain exact addresses.";
 const incompleteProgramNote=/^# Incomplete program listing: (?:([1-9][0-9]{0,3} data words?)(?: and (non-default program layout))?|(non-default program layout)) not reproduced\. Keep the original assembly to rebuild the complete program\.$/;
-export function roundTripCaveats(source:string):RoundTripCaveats{
+const savedRoundTripNotes={
+ operands:"# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
+ data:"# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
+ layout:"# Round-trip notice: the original memory layout is not reproduced.",
+} as const;
+export function roundTripCaveats(source:string,includeReverseNotes=true):RoundTripCaveats{
  const caveats={operands:false,data:false,layout:false};
  for(const raw of source.split(/\r\n?|\n/)){
   const line=raw.trim();
-  if(line===genericOperandNote)caveats.operands=true;
-  const match=incompleteProgramNote.exec(line);
-  if(match){caveats.data ||= !!match[1];caveats.layout ||= !!(match[2]||match[3]);}
+  if(line===savedRoundTripNotes.operands)caveats.operands=true;
+  if(line===savedRoundTripNotes.data)caveats.data=true;
+  if(line===savedRoundTripNotes.layout)caveats.layout=true;
+  if(includeReverseNotes){
+   if(line===genericOperandNote)caveats.operands=true;
+   const match=incompleteProgramNote.exec(line);
+   if(match){caveats.data ||= !!match[1];caveats.layout ||= !!(match[2]||match[3]);}
+  }
   if(caveats.operands&&caveats.data&&caveats.layout)break;
  }
  return caveats;
@@ -31,11 +41,8 @@ export function roundTripCaveats(source:string):RoundTripCaveats{
 export function roundTripExportNotes(caveats:RoundTripCaveats):string[]{
  // Emit only fixed, non-executable comments. Never copy a user-supplied line
  // into a generated Assembly export, or claim a verified original program.
- return [
-  caveats.operands?"# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.":"",
-  caveats.data?"# Round-trip notice: original data words are not reproduced. Keep the original assembly.":"",
-  caveats.layout?"# Round-trip notice: the original memory layout is not reproduced.":"",
- ].filter(Boolean);
+ return (Object.keys(savedRoundTripNotes) as (keyof RoundTripCaveats)[])
+  .filter(key=>caveats[key]).map(key=>savedRoundTripNotes[key]);
 }
 export type Translation={assembly:string;lines:number[];guidance?:string|null};
 export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
