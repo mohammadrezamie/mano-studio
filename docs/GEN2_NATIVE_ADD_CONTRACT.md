@@ -1,0 +1,5 @@
+# Native arithmetic lesson contract tests
+
+Two independent desktop Rust unit tests call the actual trace_cpu implementation with the exact four Chapter 10 Assembly programs, rather than mocking the IPC. Verify literal assembled image, fetch/execute source lines, ADD T5 post-state, preceding operand read, preserved result and carry through HLT, and all 15 truncated clock limits. Overflow is a derived signed interpretation, not a native flag. Test-only change; no runtime behavior or public release changes.
+
+Graphify evidence: indexed main 5a831bb918fbde04536b8bef31bdb709912f4f20; target Beta f23ecf8667502d78f7181da573f03d9858261636. Scoped graphify_find/impact/tests_for(trace_cpu) identify cpu.rs and Trace/Fault types with no linked tests. Exact GitHub cpu.rs, AdditionLesson.tsx and Cargo manifest inspected; existing desktop package workflow runs desktop Cargo tests. Graph index does not establish execution correctness. Tests are newly authored and await actual CI; no new dependencies or paid service.
