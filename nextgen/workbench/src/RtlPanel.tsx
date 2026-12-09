@@ -185,8 +185,24 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
- async function exportFile(annotated=false){
-  if(!result||busy||reading||exporting||replacementPending||(!annotated&&result.guidance))return;
+ async function exportFile(annotated=false,sourceOnly=false){
+  if(busy||reading||exporting||replacementPending|| (sourceOnly?!source.length:!result||(!annotated&&result.guidance)))return;
+  if(sourceOnly){
+   const savedRevision=revision.current;
+   const snapshot=source;
+   const suggested=sourceExportName(fileName,"rtl");
+   if(native){
+    setExporting(true);setExportStatus(lang==="fa"?"در حال ذخیره ورودی…":"Saving source…");
+    try{const saved=await saveExportFile(snapshot,suggested,"rtl");if(revision.current===savedRevision)setExportStatus(saved?(lang==="fa"?"ورودی ذخیره شد: ":"Source saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));}
+    catch(e){if(revision.current===savedRevision)setExportStatus((lang==="fa"?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
+    finally{setExporting(false);}
+   }else{
+    const url=URL.createObjectURL(new Blob([snapshot],{type:"text/plain;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download=suggested;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   }
+   return;
+  }
+  if(!result)return;
   const notes=result.guidance?[t.guidance,result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"?t.guidanceScratch:"",result.guidance==="MANO_SEQUENCE_WRAP16"?t.guidanceWrap:"",result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"?t.guidanceBitwise:"",result.guidance==="MANO_SEQUENCE_SHIFT_E"?t.guidanceShift:"",result.guidance.startsWith("MANO_SEQUENCE_STORE")?t.guidanceStore:"",result.guidance.endsWith("CLEARS_E")?t.guidanceClearsE:"",result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")?t.guidanceUnsigned:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"?t.guidancePreserveE:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"?t.guidanceUnsignedShift:""].filter(Boolean):[];
   const assemblyContent=annotated?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
   const roundTripNotes=roundTrip?roundTripExportNotes(roundTrip):[];
@@ -233,7 +249,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
  {pendingReverse!==null&&<RtlReplacePrompt id="reverse-transfer" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با خروجی مبدل معکوس":"Replace with reverse translation"} onResolve={resolveReplacement}>
   {lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}
  </RtlReplacePrompt>}
- <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
+ <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><button type="button" data-testid="rtl-save-source" disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>void exportFile(false,true)}><Download size={16}/>{lang==="fa"?"ذخیره ورودی RTL":"Save RTL source"}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
  <RtlExamples lang={lang} onLoad={loadExample}/>
  <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||replacementPending}/>
