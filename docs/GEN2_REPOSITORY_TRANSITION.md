@@ -29,3 +29,7 @@ The owner-approved unpublished Python drafts 460598745 and 460607136 (146 assets
 ## Completed public Beta publication
 
 [Publication run 47613499627](https://github.com/mohammadrezamie/mano-studio/actions/runs/47613499627) succeeded. Public prerelease 470929760 was published at 05:32 UTC on 6 December 2026, with the six exact approved assets and immutable tag. Stable 470656723 remains Latest and its assets are unchanged. The frozen Beta source is distinct from the advancing develop branch. The public download check follows both official Release asset inventories, not obsolete temporary Gen 1 artifacts. No signed or automatic update capability is claimed.
+
+## Meaningful release grouping — 9 December 2026
+
+Apply [the latest owner milestone and zero-cost policy](PRODUCT_MILESTONES_AND_FREE_SIGNING.md). Keep the existing Stable 1.0.1 review candidate internal; preserve its tests and artifacts. Group ordinary minor fixes with coherent user-visible improvements. Urgent fixes retain independent qualification. No public asset changes in this governance update.
