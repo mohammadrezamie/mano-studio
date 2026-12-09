@@ -3773,3 +3773,57 @@ test("Keeping source during an import preserves its conversion diagnostic in bot
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Converted files get usable Windows suggestions without changing the source or output",async()=>{
+ const url="http://127.0.0.1:4333";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4333","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.requests=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_rtl")return args.mode==="guided"
+     ?{assembly:"CLA\nINC",lines:[1,1],guidance:"MANO_SEQUENCE_DATA_STATE_ONLY"}
+     :{assembly:"HLT",lines:[1],guidance:null};
+    if(command==="translate_assembly")return {rtl:"# HLT\nS ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+    if(command==="save_export_file"){
+     window.requests.push(args);
+     return "recorded."+args.fileName.split(".").pop();
+    }
+    return {};
+   }}};
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  const veryLong="a".repeat(243)+"𐐀𐐀";
+  for(const item of [
+   {id:"rtl",picker:"rtl-file-input",name:"NUL.lesson.rtl",input:"S ← 0",output:"HLT",suggestion:"_NUL.lesson.asm"},
+   {id:"rtl",picker:"rtl-file-input",name:veryLong+".rtl",input:"AC ← 1",output:"CLA\nINC",mode:"guided",suggestion:"a".repeat(243)+".guided.asm"},
+   {id:"reverse",picker:"reverse-file",name:"COM¹.notes.asm",input:"HLT",output:"# HLT\nS ← 0",suggestion:"_COM¹.notes.rtl"},
+   {id:"reverse",picker:"reverse-file",name:"مدار‌یک-آزمون_Class-日本.asm",input:"HLT\n# classroom copy",output:"# HLT\nS ← 0",suggestion:"مدار‌یک-آزمون_Class-日本.rtl"},
+  ]){
+   if(item.id==="reverse"&&!(await get("reverse-panel").isVisible()))await get("direction-reverse").click();
+   await get(item.picker).setInputFiles({name:item.name,mimeType:"text/plain",buffer:Buffer.from(item.input)});
+   await get(item.id+"-file-confirm").click();
+   if(item.mode)await get("rtl-mode").selectOption(item.mode);
+   await get(item.id+"-convert").click();
+   await page.waitForFunction(([id,value])=>document.querySelector('[data-testid="'+id+'-output"]')?.value===value,[item.id,item.output]);
+   await get(item.mode?"rtl-export-guided":item.id+"-export").click();
+   await get(item.id+"-status").filter({hasText:"Saved:"}).waitFor();
+   const sent=await page.evaluate(()=>window.requests.at(-1));
+   assert.equal(sent.fileName,item.suggestion);
+   assert.ok(sent.fileName.length<=255);
+   assert.equal(await get(item.id+"-source").inputValue(),item.input);
+   assert.equal(await get(item.id+"-output").inputValue(),item.output);
+   if(item.mode)assert.ok(sent.content.endsWith(item.output+"\n"));
+   else assert.equal(sent.content,item.output+"\n");
+  }
+  assert.equal(await page.evaluate(()=>window.requests.length),4);
+ }finally{await browser?.close();server.kill();}
+});
