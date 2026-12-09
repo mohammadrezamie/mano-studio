@@ -3929,3 +3929,46 @@ test("Source workspaces disclose when same-tab draft recovery cannot keep the cu
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Addition lesson hides native results until prediction and distinguishes carry from overflow",async()=>{
+ const url="http://127.0.0.1:4241";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4241","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.addRequests=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command!=="trace_cpu")return {};
+    window.addRequests.push(args);
+    const isCarry=args.source.includes("A, HEX FFFF");
+    return {stop:"HALT",frames:[{timing:5,source_line:3,registers:{ac:isCarry?0:0x8000,dr:1,e:isCarry}}]};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-learn").click();
+  await get("addition-lesson").waitFor();
+  assert.equal(await get("addition-result").count(),0);
+  assert.equal(await get("addition-reveal").isDisabled(),true);
+  assert.equal(await page.evaluate(()=>window.addRequests.length),0);
+  await get("addition-ac").fill("8000");await get("addition-e-0").click();await get("addition-v-1").click();
+  await get("addition-reveal").click();await get("addition-result").waitFor();
+  assert.match(await get("addition-result").innerText(),/AC=8000 · E=0 · V=1/);
+  assert.equal(await get("addition-progress").innerText(),"1/4");
+  const [request]=await page.evaluate(()=>window.addRequests);
+  assert.equal(request.source,"ORG 100\nLDA A\nADD B\nHLT\nORG 300\nA, HEX 7FFF\nB, HEX 0001\nEND");
+  assert.equal(request.limit,32);
+  await get("addition-case").selectOption("1");
+  assert.equal(await get("addition-result").count(),0);
+  await get("addition-ac").fill("0000");await get("addition-e-1").click();await get("addition-v-0").click();
+  await get("addition-reveal").click();await get("addition-result").waitFor();
+  assert.match(await get("addition-result").innerText(),/AC=0000 · E=1 · V=0/);
+  assert.equal(await get("addition-progress").innerText(),"2/4");
+  await page.reload();await get("nav-learn").click();
+  assert.equal(await get("addition-progress").innerText(),"2/4");
+  assert.equal(await get("addition-result").count(),0);
+ }finally{await browser?.close();server.kill();}
+});
