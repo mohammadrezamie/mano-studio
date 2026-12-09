@@ -124,7 +124,10 @@ fn localized_register_selector(register:&str,chars:&[char])->Option<(String,usiz
         skip_space(at);
         let mut value=String::new();
         while let Some(&c)=chars.get(*at){
-            let digit=localized_decimal_digit(c);
+            let digit=match c{
+                '₀'..='₉'=>(b'0'+(c as u32-'₀' as u32) as u8) as char,
+                _=>localized_decimal_digit(c),
+            };
             if !digit.is_ascii_digit(){break;}
             if value.len()==2{return None;}
             *localized|=c!=digit;
