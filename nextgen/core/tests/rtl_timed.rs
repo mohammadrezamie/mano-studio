@@ -54,7 +54,7 @@ fn explicit_indirect_execution_without_fetch(){
         ("D5T4: M[AR] ← PC, AR ← AR + 1\nD5T5: PC ← AR, SC ← 0","BSA I X"),
         ("D6T4: DR ← M[AR]\nD6T5: DR ← DR + 1\nD6T6: M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1, SC ← 0","ISZ I X"),
     ]{
-        for pointer in ["D7'I T3: AR ← M[AR]","D7′ I T₃: AR <- M[AR]","T3: IF I = 1 THEN AR ← M[AR]"]{
+        for pointer in ["D7'I T3: AR ← M[AR]","D7′ I T₃: AR <- M[AR]","T3: IF I = 1 THEN AR ← M[AR]", "T3: IF (I = 1) THEN (AR ← M[AR])"]{
             let source=format!("{pointer}\n{body}");
             assert_eq!(assembly(&source).unwrap(),expected);
             let result=mano_core::rtl::translate_auto(&source).unwrap();
