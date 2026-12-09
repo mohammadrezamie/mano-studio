@@ -12,11 +12,17 @@ const hex=(n:number,width:number)=>n.toString(16).toUpperCase().padStart(Math.ce
 export function CpuRegisterDetail({lang,current,previous}:{lang:"en"|"fa";current:State;previous:State|null}){
  const fa=lang==="fa",[selected,setSelected]=useState<Field>("ac");
  const [name,key,width]=fields.find(f=>f[1]===selected)??fields[4];
- const now=Number(current[key]),before=previous?Number(previous[key]):null;
- const valid=(n:number)=>Number.isInteger(n)&&n>=0&&n<2**width;
- const available=valid(now)&&(before===null||valid(before));
+ const flag=width===1;
+ const decode=(value:unknown):number=>flag?(typeof value==="boolean"?Number(value):NaN):(typeof value==="number"&&Number.isInteger(value)&&value>=0&&value<2**width?value:NaN);
+ const now=decode(current[key]),before=previous===null?null:decode(previous[key]);
+ const available=Number.isFinite(now)&&(before===null||Number.isFinite(before));
  const changed=available&&before!==null?now^before:0;
  const signed=width>1&&now>=2**(width-1)?now-2**width:now;
+ const changedCount=changed.toString(2).split("1").length-1;
+ const comparison=before===null
+  ?(fa?"تصویر اولیه؛ چرخه قبلی وجود ندارد.":"Initial snapshot; no preceding clock.")
+  :(fa?"مقدار قبلی (هگز): ":"Previous value (hex): ")+hex(before,width)+
+    (changedCount===0?(fa?" · بدون تغییر":" · unchanged"):(fa?" · بیت‌های تغییرکرده: ":" · changed bits: ")+changedCount);
  return <details className="cpuRegisterDetail" data-testid="cpu-register-detail">
   <summary>{fa?"بررسی بیت‌های ثبات و پرچم‌ها":"Inspect register and flag bits"}</summary>
   <label><span>{fa?"ثبات یا پرچم":"Register or flag"}</span><select data-testid="cpu-register-select" dir="ltr" value={selected} onChange={event=>setSelected(event.target.value as Field)}>{fields.map(([label,field,bits])=><option key={field} value={field}>{label} · {bits} bit</option>)}</select></label>
@@ -34,7 +40,7 @@ export function CpuRegisterDetail({lang,current,previous}:{lang:"en"|"fa";curren
      </div>;
     })}
    </div>
-   <p className="hint" data-testid="cpu-register-comparison">{before===null?(fa?"تصویر اولیه؛ چرخه قبلی وجود ندارد.":"Initial snapshot; no preceding clock."):(fa?"مقدار قبلی (هگز): ":"Previous value (hex): ")+hex(before,width)+(changed===0?(fa?" · بدون تغییر":" · unchanged"):(fa?" · بیت‌های تغییرکرده: ":" · changed bits: ")+String(changed.toString(2).split("1").length-1)}</p>
+   <p className="hint" data-testid="cpu-register-comparison">{comparison}</p>
    <p className="hint">{fa?"نمایش علامت‌دار فقط تفسیر مکمل دو از الگوی بیت است. مقایسه همیشه با چرخه قبل در رد ثبت‌شده است، نه آخرین چرخه‌ای که مشاهده کردید.":"Signed is only a two's-complement interpretation of the bit pattern. Comparison is always with the preceding recorded clock, not the last viewed clock."}</p>
   </>}
  </details>;
