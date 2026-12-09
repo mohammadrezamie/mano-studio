@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 
 type Draft<M extends string|number>={source:string;mode:M};
+export type DraftRecoveryProblem="limit"|"unavailable"|null;
 const MAX_DRAFT_BYTES=1024*1024;
 // A JSON escape can use six code units per source byte (e.g. a control character).
 // Bound the record before parsing, separately from the UTF-8 source limit.
@@ -26,22 +27,26 @@ function readDraft<M extends string|number>(key:string,fallback:Draft<M>,modes:r
 export function useSessionDraft<M extends string|number>(kind:"rtl"|"asm"|"cpu",sourceDefault:string,modeDefault:M,modes:readonly M[]){
  const key="mano.classroom.session-draft.v1."+kind;
  const [draft,setDraft]=useState(()=>readDraft(key,{source:sourceDefault,mode:modeDefault},modes));
+ const [recoveryProblem,setRecoveryProblem]=useState<DraftRecoveryProblem>(null);
  const latest=useRef(draft),dirty=useRef(false),timer=useRef<number|undefined>(undefined);
  function cancelPending(){
   window.clearTimeout(timer.current);
   timer.current=undefined;
  }
- function remember(){
+ function remember(notify=true){
   cancelPending();
   if(!dirty.current)return;
+  let problem:DraftRecoveryProblem=null;
   try{
    // Do not revive an older copy if the current source no longer fits.
    if(sourceFits(latest.current.source))window.sessionStorage.setItem(key,JSON.stringify({version:1,...latest.current}));
-   else window.sessionStorage.removeItem(key);
+   else{window.sessionStorage.removeItem(key);problem="limit";}
    dirty.current=false;
   }catch{
+   problem="unavailable";
    try{window.sessionStorage.removeItem(key);}catch{/* Storage is optional. */}
   }
+  if(notify)setRecoveryProblem(problem);
  }
  function update(change:Partial<Draft<M>>){
   latest.current={...latest.current,...change};
@@ -52,11 +57,12 @@ export function useSessionDraft<M extends string|number>(kind:"rtl"|"asm"|"cpu",
   timer.current=window.setTimeout(remember,350);
  }
  useEffect(()=>{
-  window.addEventListener("pagehide",remember);
+  const flush=()=>remember(false);
+  window.addEventListener("pagehide",flush);
   return ()=>{
-   window.removeEventListener("pagehide",remember);
+   window.removeEventListener("pagehide",flush);
    cancelPending();
   };
  },[key]);
- return {source:draft.source,mode:draft.mode,setSource:(source:string)=>update({source}),setMode:(mode:M)=>update({mode})};
+ return {source:draft.source,mode:draft.mode,recoveryProblem,setSource:(source:string)=>update({source}),setMode:(mode:M)=>update({mode})};
 }
