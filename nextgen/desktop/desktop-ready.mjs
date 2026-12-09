@@ -287,10 +287,27 @@ async function ready(){
    const invalidLine="T۳: IF AC(۱۵) = 0 THEN PC ← PC + ۱, SC ← 0";
    setSource(localizedTrace+"\n"+invalidLine);
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
-   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_SYNTAX"));
+   await wait(()=>!!document.querySelector('[data-testid="rtl-error"]')?.textContent);
+   const localizedError=document.querySelector('[data-testid="rtl-error"]').textContent;
+   if(!localizedError.includes("RTL_LOCALIZED_DIGIT"))throw Error("Native localized constant diagnostic changed: "+localizedError);
    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Invalid localized constant left partial output");
    document.querySelector('[data-testid="rtl-error"]').click();
    await wait(()=>document.activeElement===input&&input.value.slice(input.selectionStart,input.selectionEnd)==="۱"&&input.value.slice(0,input.selectionStart).split("\n").length===4);
+   // Reject an ambiguous bare address, then accept the same digits with a radix.
+   const bareAddress="AC ← M[۱۰۰]";
+   setSource(bareAddress);
+   await wait(()=>!document.querySelector('[data-testid="rtl-error"]'));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>!!document.querySelector('[data-testid="rtl-error"]')?.textContent);
+   const bareError=document.querySelector('[data-testid="rtl-error"]');
+   if(!bareError.textContent.includes("RTL_LOCALIZED_DIGIT")||!bareError.textContent.includes("HEX(۱۰۰)"))throw Error("Native bare address did not explain its radix: "+bareError.textContent);
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Invalid bare address left Assembly or export available");
+   bareError.click();
+   await wait(()=>document.activeElement===input&&input.selectionStart===bareAddress.indexOf("۱")&&input.selectionEnd===input.selectionStart+1);
+   const explicitAddress="AC ← M[HEX(۱۰۰)]";
+   setSource(explicitAddress);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA 100"&&!document.querySelector('[data-testid="rtl-export"]')?.disabled);
    // END localized selector installed check
    // BEGIN precise prefix installed check
    // Start with valid work, select the exact bad character, and repair only that selection.
