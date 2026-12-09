@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {Keyboard,ChevronDown} from "lucide-react";
 const groups=[
+ {en:"Digits (0–9)",fa:"رقم‌های انگلیسی",keys:Array.from("0123456789")},
  {en:"Operators",fa:"عملگرها",keys:["←","∧","¬","′","+","−","×","÷","%","=",",",";",":","(",")","[","]"]},
  {en:"Registers and flags",fa:"ثبات‌ها و پرچم‌ها",keys:["AC","DR","AR","PC","IR","TR","E","SC","I","S","INPR","OUTR","FGI","FGO","IEN"]},
  {en:"Timing and syntax",fa:"زمان‌بندی و نگارش",keys:["T0: ","T1: ","T2: ","T3: ","T4: ","T5: ","T6: ","D0","D1","D2","D3","D4","D5","D6","D7","IF "," THEN ","SHR ","SHL ","Cout","M[","0x","0b","0o","\n"]},
