@@ -241,3 +241,85 @@ test("RTL digit keys insert ASCII operands in both editors and languages",async(
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("RTL diagnostics announce the source problem and do not invent a line after a bridge failure",async()=>{
+ const url="http://127.0.0.1:4337";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4337","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try {
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const invalid="T3: SC ← 0, AC ← SHR AC, AC(15) ← E\nT3: E ← AC(0), AC ← AC + 1";
+  const valid="T3: AC ← 0, SC ← 0";
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({reducedMotion:"reduce"});
+   page.setDefaultTimeout(10_000);
+   await page.addInitScript(({lang,valid,invalid})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="translate_rtl"&&args.mode==="timed"&&args.source===invalid)return new Promise((_,reject)=>{
+      window.finishRtlFailure=()=>reject({line:2,column:1,code:"RTL_TRANSFER_LIMIT",message:"This timing step has more simultaneous transfers than any supported Mano step"});
+     });
+     if(command==="translate_rtl"&&args.source==="# representative limit response")throw {line:1,column:1,code:"RTL_LIMIT",message:"RTL input exceeds one MiB"};
+     if(command==="translate_rtl"&&args.source===valid&&!window.failRtlBridge)return {assembly:"CLA",lines:[1],guidance:null};
+     throw Error("Native bridge unavailable");
+    }}};
+   },{lang,valid,invalid});
+   await page.goto(url);
+   const get=id=>page.getByTestId(id);
+   await get("nav-rtl").click();
+   await get("rtl-editor-toggle").click();
+   await get("rtl-mode").selectOption("timed");
+   const panel=get("rtl-panel"),source=get("rtl-source"),message=get("rtl-error");
+   await source.fill(invalid);
+   await source.press("Control+Enter");
+   await page.waitForFunction(()=>typeof window.finishRtlFailure==="function");
+   await page.evaluate(()=>window.finishRtlFailure());
+   await message.waitFor();
+   assert.equal(await source.getAttribute("aria-invalid"),"true");
+   const describedBy=await source.getAttribute("aria-describedby");
+   assert.ok(describedBy);
+   const notice=panel.locator('[role="alert"][id="'+describedBy+'"]');
+   assert.match(await notice.textContent(),lang==="en"?/Line 2.*RTL_TRANSFER_LIMIT.*more simultaneous transfers/:/خط 2.*RTL_TRANSFER_LIMIT.*ریزعملیات هم‌زمان/);
+   assert.equal(await source.evaluate(node=>node===document.activeElement),true);
+   assert.equal(await get("rtl-export").isDisabled(),true);
+   await message.press("Enter");
+   assert.equal(await source.evaluate(el=>el.selectionStart),invalid.indexOf("\n")+1);
+
+   await get("rtl-file-input").setInputFiles({name:"broken.rtl",mimeType:"text/plain",buffer:Buffer.from([0])});
+   await panel.getByRole("alert").filter({hasText:"SOURCE_FILE_BINARY"}).waitFor();
+   assert.equal(await source.getAttribute("aria-describedby"),describedBy,"A rejected file must not erase the existing source diagnostic");
+   assert.match(await notice.textContent(),/RTL_TRANSFER_LIMIT/);
+   await source.fill(valid);
+   assert.equal(await source.getAttribute("aria-describedby"),null);
+   assert.equal(await notice.textContent(),"","Clear the same live region when the source changes");
+   await page.evaluate(()=>window.failRtlBridge=true);
+   await source.press("Control+Enter");
+   await message.waitFor();
+   assert.match(await notice.textContent(),/RTL_INTERNAL/);
+   assert.doesNotMatch(await message.textContent(),/Line \d|خط [0-9۰-۹]/);
+   assert.equal(await message.evaluate(node=>node.tagName),"P");
+   assert.equal(await source.getAttribute("aria-invalid"),null);
+   assert.equal(await source.evaluate(node=>node===document.activeElement),true);
+   await get("rtl-editor-toggle").click();
+   await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+   assert.match(await notice.textContent(),/RTL_INTERNAL/,"The shared alert remains available in the advanced editor");
+   assert.equal(await get("rtl-monaco").locator(".squiggly-error").count(),0,"A bridge failure must not mark the code");
+   await get("rtl-editor-toggle").click();
+   await source.fill("# representative limit response");
+   await source.press("Control+Enter");
+   await message.waitFor();
+   assert.match(await notice.textContent(),/RTL_LIMIT/);
+   assert.doesNotMatch(await message.textContent(),/Line \d|خط [0-9۰-۹]/);
+   assert.equal(await message.evaluate(node=>node.tagName),"P");
+   assert.equal(await source.getAttribute("aria-invalid"),"true");
+   await source.fill(valid);
+   await page.evaluate(()=>window.failRtlBridge=false);
+   await source.press("Control+Enter");
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");
+   assert.equal(await notice.textContent(),"");
+   assert.equal(await get("rtl-export").isEnabled(),true);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
