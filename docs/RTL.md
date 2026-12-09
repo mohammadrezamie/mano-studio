@@ -48,6 +48,13 @@ their ASCII counterparts. In either language, the digit row inserts ASCII
 Example search matches either separator spelling without treating parallel
 and sequential boundaries as interchangeable.
 
+For standard translated Assembly with resolved operands and no known
+round-trip omissions, **Send to Basic Computer** opens the CPU workspace.
+Confirm before replacing the current draft. Cancel keeps the old draft and
+trace, and only a changed program clears the trace. Transfer never runs the
+program; choose **Generate trace** when ready. Guided output, unknown operands,
+and known incomplete round-trip listings cannot be sent directly.
+
 
 ### Separators and comments
 

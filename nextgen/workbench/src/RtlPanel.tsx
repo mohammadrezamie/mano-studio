@@ -36,7 +36,7 @@ function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel
   <button className="primary" data-testid={id&&id+"-confirm"} onClick={()=>onResolve(true)}>{confirmLabel??(lang==="fa"?"جایگزینی":"Replace")}</button>
  </div>;
 }
-export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;theme:string}){
+export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void}){
  const {mode,setMode,source,setSource,recoveryProblem}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
@@ -78,6 +78,10 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const [pendingClear,setPendingClear]=useState(false);
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;
+ // Only complete standard output can be handed to the simulator as a program draft.
+ const assemblyForComputer=native&&result&&!busy&&!reading&&!exporting&&!replacementPending&&
+  !result.guidance&&!unresolvedOperands&&!roundTrip?.operands&&!roundTrip?.data&&!roundTrip?.layout
+  ?result.assembly:"";
  const focusEditorRef=useRef<(()=>void)|null>(null);
  const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
@@ -255,7 +259,9 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   </button>
  </div>}
  <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem}/>
- <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button data-testid="rtl-export" aria-describedby={unresolvedId} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={unresolvedId} disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
+ <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={unresolvedId} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
+  {lang==="fa"?"انتقال به آزمایش پردازنده":"Send to Basic Computer"}
+ </button><button data-testid="rtl-export" aria-describedby={unresolvedId} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={unresolvedId} disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">
   {lang==="fa"?"این RTL از تبدیل معکوس هشدار دارد. ":"This RTL carries a reverse-conversion notice. "}
   {roundTrip.operands&&(lang==="fa"?"آدرس عملوند اصلی حفظ نشده است؛ X را پیش از اسمبل تعیین کنید. ":"Original operand addresses were not preserved; resolve X before assembly. ")}

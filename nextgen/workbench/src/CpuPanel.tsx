@@ -35,11 +35,11 @@ const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__
 const example="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND";
 const clockLimits=[32,128,256,512] as const;
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
-export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
+export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"en"|"fa";active:boolean;assemblyHandoff:string|null;onConsumeAssembly:(value:null)=>void}){
  const fa=lang==="fa";
  const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem}=useSessionDraft<number>("cpu",example,128,clockLimits);
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
- const [pending,setPending]=useState<{text:string;fileName?:string}|null>(null);
+ const [pending,setPending]=useState<{text:string;fileName?:string;fromRtl?:boolean}|null>(null);
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
  const revision=useRef(0);
  const exampleButton=useRef<HTMLButtonElement>(null);
@@ -47,6 +47,13 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fileInput=useRef<HTMLInputElement>(null);
  const keepButton=useRef<HTMLButtonElement>(null);
  const editor=useRef<HTMLTextAreaElement>(null);
+ useLayoutEffect(()=>{
+  if(!active||assemblyHandoff===null)return;
+  // A newer handoff supersedes an unfinished file read, not the current program or trace.
+  revision.current++;setBusy(false);setReading(false);setFileError(null);
+  setPending({text:assemblyHandoff,fromRtl:true});
+  onConsumeAssembly(null);
+ },[active,assemblyHandoff,onConsumeAssembly]);
  useLayoutEffect(()=>{if(active&&pending)keepButton.current?.focus();},[active,pending]);
  function jumpToSource(line:number){
   const element=editor.current;
@@ -70,7 +77,7 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  }
  function keepDraft(){
   setPending(null);
-  (pending?.fileName?fileButton:exampleButton).current?.focus();
+  (pending?.fromRtl?editor:pending?.fileName?fileButton:exampleButton).current?.focus();
  }
  async function loadFile(file?:File){
   if(!file)return;
@@ -118,12 +125,12 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  <SourceRecoveryNotice kind="cpu" lang={lang} problem={recoveryProblem}/>
  {reading&&<p role="status">{fa?"در حال خواندن فایل…":"Reading file…"}</p>}
  {fileError&&<p data-testid="cpu-file-error" className="rtlError" role="alert"><bdi>{fileError.code}</bdi> · {localizeDiagnostic(fileError,lang).message}</p>}
- {pending&&<div className="rtlReplacePrompt" role="group" aria-label={pending.fileName?(fa?"جایگزینی با فایل":"Replace with file"):(fa?"جایگزینی با مثال":"Replace with example")} onKeyDown={event=>{
+ {pending&&<div className="rtlReplacePrompt" role="group" aria-label={pending.fromRtl?(fa?"جایگزینی با خروجی مبدل":"Replace with translated Assembly"):pending.fileName?(fa?"جایگزینی با فایل":"Replace with file"):(fa?"جایگزینی با مثال":"Replace with example")} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();keepDraft();}
  }}>
- <p>{pending.fileName?(fa?"برنامه اسمبلی فعلی و رد اجرای آن با این فایل جایگزین شود؟":"Replace the current Assembly draft with this file and discard its trace?"):(fa?"برنامه اسمبلی فعلی و رد اجرای آن با مثال جایگزین شود؟":"Replace the current Assembly draft and discard its trace?")} <bdi>{pending.fileName}</bdi></p>
- <button ref={keepButton} data-testid={pending.fileName?"cpu-file-cancel":"cpu-example-cancel"} onClick={keepDraft}>{fa?"حفظ متن":"Keep draft"}</button>
- <button data-testid={pending.fileName?"cpu-file-confirm":"cpu-example-confirm"} className="primary" onClick={()=>replaceSource(pending.text)}>{fa?"جایگزینی":"Replace"}</button>
+ <p>{pending.fromRtl?(fa?"خروجی مبدل جایگزین برنامه فعلی شود؟ برنامه اجرا نمی‌شود. رد اجرای قبلی فقط در صورت تغییر متن پاک می‌شود.":"Use the translated Assembly as the current program? It will not run automatically. A different program clears the previous trace."):pending.fileName?(fa?"برنامه اسمبلی فعلی و رد اجرای آن با این فایل جایگزین شود؟":"Replace the current Assembly draft with this file and discard its trace?"):(fa?"برنامه اسمبلی فعلی و رد اجرای آن با مثال جایگزین شود؟":"Replace the current Assembly draft and discard its trace?")} <bdi>{pending.fileName}</bdi></p>
+ <button ref={keepButton} data-testid={pending.fromRtl?"cpu-rtl-cancel":pending.fileName?"cpu-file-cancel":"cpu-example-cancel"} onClick={keepDraft}>{fa?"حفظ متن":"Keep draft"}</button>
+ <button data-testid={pending.fromRtl?"cpu-rtl-confirm":pending.fileName?"cpu-file-confirm":"cpu-example-confirm"} className="primary" onClick={()=>{if(pending.fromRtl&&pending.text===source)keepDraft();else replaceSource(pending.text);}}>{fa?"جایگزینی":"Replace"}</button>
  </div>}</div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>
  {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>moveClock(-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?"T"+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>moveClock(1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>setIndex(trace!.frames.length)}>{fa?"پایان رد":"Last frame"}</button></div>
