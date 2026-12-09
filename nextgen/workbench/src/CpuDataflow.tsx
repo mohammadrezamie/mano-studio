@@ -1,4 +1,5 @@
 import {useMemo,useState} from "react";
+import {indexMemoryTrace} from "./memory-trace.js";
 type MemoryAccess=[number,number];
 export type DataflowFrame={timing:number;rtl:string;memory_read:MemoryAccess|null;memory_write:MemoryAccess|null;source_line:number|null;registers:{ir:number;sc:number}};
 export type MemoryImage={image:MemoryAccess[];frames:DataflowFrame[]};
@@ -10,18 +11,15 @@ export function CpuDataflow({lang,trace,index,source,onSourceLine}:{lang:"en"|"f
  const valid=/^(?:0x)?[0-9a-f]{1,3}$/i.test(entered);
  const target=valid?parseInt(entered,16):0;
  const frame=index>0?trace.frames[index-1]:null;
- const memory=useMemo(()=>{
-  const words=new Map(trace.image);
-  for(const f of trace.frames.slice(0,index)){if(f.memory_write)words.set(f.memory_write[0],f.memory_write[1]);}
-  return words;
- },[trace,index]);
+ const memory=useMemo(()=>indexMemoryTrace(trace),[trace]);
+ const sourceLines=useMemo(()=>source.split(/\r?\n/),[source]);
  const read=frame?.memory_read,write=frame?.memory_write;
  const access=read??write;
  const op=frame?(frame.registers.ir>>12)&7:0;
  const register=read?(frame?.timing===1?"IR":frame?.timing===3?"AR":"DR"):(write?(op===3?"AC":op===5?"PC":"DR"):null);
  const from=read?"MEMORY":register,to=read?register:"MEMORY";
  const sourceLine=frame?.source_line;
- const sourceText=sourceLine&&Number.isSafeInteger(sourceLine)&&sourceLine>0?source.split(/\r?\n/)[sourceLine-1]:undefined;
+ const sourceText=sourceLine&&Number.isSafeInteger(sourceLine)&&sourceLine>0?sourceLines[sourceLine-1]:undefined;
  return <section className="cpuDataflow" aria-label={fa?"مسیر انتقال داده":"Data transfer"}>
  <div className="cpuFlowHeader"><h2>{fa?"مسیر انتقال داده":"Data transfer"}</h2><span className="chip">{frame?"T"+frame.timing:"READY"}</span></div>
  <div className="cpuRtlAction" data-testid="cpu-rtl-action" dir="ltr">{frame?frame.rtl:"—"}{frame&&frame.registers.sc===0?", SC ← 0":""}</div>
@@ -36,7 +34,7 @@ export function CpuDataflow({lang,trace,index,source,onSourceLine}:{lang:"en"|"f
  <label className="cpuMemoryAddress"><span>{fa?"آدرس هگز (000–FFF، پیشوند 0x اختیاری)":"Hex address (000–FFF, optional 0x prefix)"}</span><input data-testid="cpu-memory-address" dir="ltr" value={address} onChange={e=>setAddress(e.target.value)} aria-invalid={!valid} aria-describedby={valid?undefined:"cpu-memory-address-error"}/></label>
  {valid?<div className="cpuMemoryTable" dir="ltr" data-testid="cpu-memory-table">{Array.from({length:Math.min(8,4096-target)},(_,i)=>{
  const a=target+i;
- return <div key={a} data-memory-address={hex(a,3)} className={access?.[0]===a?"cpuMemoryActive":""}><span>{hex(a,3)}</span><strong>{hex(memory.get(a)??0)}</strong><small>{write?.[0]===a?"WRITE":read?.[0]===a?"READ":""}</small></div>;
+ return <div key={a} data-memory-address={hex(a,3)} className={access?.[0]===a?"cpuMemoryActive":""}><span>{hex(a,3)}</span><strong>{hex(memory.wordAt(a,index))}</strong><small>{write?.[0]===a?"WRITE":read?.[0]===a?"READ":""}</small></div>;
  })}</div>:<p id="cpu-memory-address-error" role="alert" className="hint">{fa?"آدرس ۱۲ بیتی معتبر وارد کنید.":"Enter a valid 12-bit hexadecimal address."}</p>}
  <p className="hint">{fa?"این نمای مفهومی انتقال واقعی داده است، نه نقشه کامل سیم‌کشی گذرگاه. حافظه از تصویر اولیه و نوشته‌های ثبت‌شده بازسازی می‌شود.":"Conceptual view of actual transfers, not the complete bus schematic. Memory is reconstructed from the initial image and recorded writes."}</p>
  </section>;
