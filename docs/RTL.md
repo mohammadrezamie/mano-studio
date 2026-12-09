@@ -27,8 +27,8 @@ reported, not guessed.
 | Assignment | ←, <-, :=, <=, = | ← is preferred. <= is an assignment alias, not a comparison operator. |
 | Logical AND | AND, ∧, & | These forms are equivalent. |
 | Complement | AC', AC′, ¬AC, ~AC | A single apostrophe/prime or unary complement. |
-| Bit index | AC(15), AC[15], AC[۱۵] | Zero-based bit index; supported AC/IR selectors accept Persian and Arabic-Indic decimal digits. |
-| Bit range | AC(0-7), AC[0:7], AC[7:0], AC[۷:۰] | Parentheses and brackets are accepted for supported AC/IR slices. |
+| Bit index | AC(15), AC[15], AC[۱۵], AC(₁₅) | Zero-based bit index; supported AC/IR selectors accept Persian, Arabic-Indic and Unicode subscript digits. |
+| Bit range | AC(0-7), AC[0:7], AC[7:0], AC[۷:۰], IR[₁₂:₁₄] | Parentheses and brackets are accepted for supported AC/IR slices. |
 | Memory | M[AR], M [ AR ], M[100] | Spaces around brackets are insignificant. |
 | Explicit address base (Gen 2) | `HEX(AC)`, `DEC(۱۲۳)`, `BIN(١١٠٠١٠٠)`, `OCT(۱۴۴)` | Persian and Arabic-Indic digits are accepted within a single literal in a named radix. Hexadecimal letters remain ASCII. Bare addresses and the 12-bit limit are unchanged. |
 | Indirect memory | M[M[100]] | One level of indirection is supported. |
@@ -334,7 +334,7 @@ Successful CLI exports are staged in a temporary file beside the destination, fl
 
 ### Guided numeric expressions in the Gen 2 workbench
 
-The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. Supported AC and IR bit selectors also accept Persian and Arabic-Indic digits (for example, `AC(۱۵)` or `IR[۱۲:۱۴]`). These exceptions do not normalize memory addresses, Assembly text, unsupported register selectors, or other strict RTL operands.
+The optional Guided mode accepts ASCII, Persian and Arabic-Indic digits in integer expressions, including digits after the existing `0x`, `0o` and `0b` prefixes. For example, `AC ← ۱۲ + ٣` evaluates to decimal 15. The engine retains the existing size and radix checks, division-by-zero diagnostics and annotated output rules. The same Persian and Arabic-Indic digits are accepted in the counters and selector numbers of explicit RTL timing labels, including in Auto. Supported bracketed or parenthesized AC and IR bit selectors also accept Persian, Arabic-Indic and Unicode subscript digits (for example, `AC(۱۵)`, `IR[۱۲:۱۴]`, `AC(₁₅)` or `IR[₁₂:₁₄]`). These exceptions do not normalize memory addresses, Assembly text, unsupported register selectors, or other strict RTL operands.
 
 ### Unit-increment operand order
 
