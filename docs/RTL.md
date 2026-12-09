@@ -182,6 +182,10 @@ IR(15) during T2 and the pointer fetch is conditional during T3:
     T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
     T3: IF I = 1 THEN AR ← M[AR]
 
+One pair around the complete pointer action is equivalent: `IF (I = 1) THEN
+(AR ← M[AR])`. The timing, guard, pointer register and completeness requirements
+remain unchanged; the trace still does not establish a numeric operand.
+
 The conditional pointer fetch must follow both the address-field and I-bit
 loads. When it is present, the emitted memory-reference instruction uses the
 indirect marker. A direct path omits the pointer fetch and emits direct

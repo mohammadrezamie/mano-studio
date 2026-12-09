@@ -242,6 +242,15 @@ async function ready(){
    setSource(normalFetch.replaceAll("\n","; "));
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
+   // Render and convert the grouped pointer through the installed workbench.
+   const wrappedPointer="#@mano-word A123\nT₃: IF (1 = I) THEN (AR := M(AR)); D2T4: DR ← M[AR]; D2T5: AC ← DR, SC ← 0";
+   setSource(wrappedPointer);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="LDA I 123");
+   setSource(wrappedPointer.replace("A123","2123"));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_WORD_MISMATCH"));
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Contradictory indirect bit left Assembly or export available");
    // BEGIN complete decoder-vector installed check
    const completeVector="D۰، d١, D₂, d3، D۴, D٥، D₆, D۷";
    const expandedFetch=normalFetch.replace("D₀, …, D₇",completeVector);

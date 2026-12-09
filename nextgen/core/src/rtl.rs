@@ -285,7 +285,7 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
         }
         out.push(tokens[i].clone());i+=1;
     }
-    let mut tokens=normalize_skip_actions(unwrap_conditions(out));
+    let mut tokens=normalize_conditional_actions(unwrap_conditions(out));
     // Equality is symmetric, but only admit literal-first versions of the
     // existing single-register predicates. The opcode, transfer, clock and
     // decoder still have to match the complete reference pattern.
@@ -306,10 +306,10 @@ fn canonicalize(mut tokens:Vec<Token>)->Vec<Token>{
     tokens
 }
 
-// The exact conditional PC increment may put the unit first and/or use
-// one pair of parentheses around the action. Keep other grouping and
-// source-column slots intact so strict templates still prove the instruction.
-fn normalize_skip_actions(mut tokens:Vec<Token>)->Vec<Token>{
+// Allow one pair around an exact conditional PC increment or the canonical
+// indirect pointer read. Preserve every other action and grouping so strict
+// templates still prove the clock, condition and execution sequence.
+fn normalize_conditional_actions(mut tokens:Vec<Token>)->Vec<Token>{
     let mut remove=vec![false;tokens.len()];
     let mut start=0;
     for i in 0..tokens.len(){
@@ -317,6 +317,16 @@ fn normalize_skip_actions(mut tokens:Vec<Token>)->Vec<Token>{
         if tokens[i].text!="THEN"||tokens[start].text!="IF"{continue;}
         let grouped=tokens.get(i+1).is_some_and(|t|t.text=="(");
         let action=i+1+usize::from(grouped);
+        if grouped&&matches!(tokens.get(start+1..i),
+            Some([lhs,eq,rhs]) if eq.text=="="&&matches!((lhs.text.as_str(),rhs.text.as_str()),("I","1")|("1","I")))
+            &&matches!(tokens.get(action..action+7),
+                Some([dst,arrow,m,open,src,close,end]) if dst.text=="AR"&&matches!(arrow.text.as_str(),"←"|"=")
+                    &&m.text=="M"&&open.text=="["&&src.text=="AR"&&close.text=="]"&&end.text==")")
+            &&tokens.get(action+7).map_or(true,|t|t.text==","){
+            remove[i+1]=true;
+            remove[action+6]=true;
+            continue;
+        }
         let end=action+5;
         let boundary=end+usize::from(grouped);
         let Some([pc,arrow,lhs,plus,rhs])=tokens.get(action..end) else{continue;};
