@@ -750,6 +750,56 @@ async function ready(){
    await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
    document.querySelector('[data-testid="project-export"]').click();
    await waitExport(initialExport.rtl_first?4:6);
+   // Exercise the new Academy through the real installed WebView and Rust IPC.
+   // Preserve the student's local progress even in an explicitly launched smoke session.
+   stage=30;
+   const academyProgressKey="mano.learn.addition.v1";
+   const previousAcademyProgress=localStorage.getItem(academyProgressKey);
+   const academyNode=id=>document.querySelector('[data-testid="'+id+'"]');
+   const academySelect=(id,value)=>{
+    const control=academyNode(id);
+    if(!(control instanceof HTMLSelectElement))throw Error("Missing Academy select "+id);
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(control,value);
+    control.dispatchEvent(new Event("change",{bubbles:true}));
+   };
+   try{
+    localStorage.removeItem(academyProgressKey);
+    await clickWhenEnabled('[data-testid="nav-learn"]',30);
+    await wait(()=>!!academyNode("addition-lesson")&&!!academyNode("capture-lesson"));
+    const arithmetic=[["8000",0,1],["0000",1,0],["0000",1,1],["0007",0,0]];
+    for(let i=0;i<arithmetic.length;i++){
+     const [ac,e,v]=arithmetic[i];
+     academySelect("addition-case",String(i));
+     await wait(()=>academyNode("addition-ac")?.value===""&&!academyNode("addition-result"));
+     const input=academyNode("addition-ac");
+     if(!(input instanceof HTMLInputElement))throw Error("Missing ADD answer input");
+     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,ac);
+     input.dispatchEvent(new Event("input",{bubbles:true}));
+     await clickWhenEnabled('[data-testid="addition-e-'+e+'"]',30);
+     await clickWhenEnabled('[data-testid="addition-v-'+v+'"]',30);
+     await clickWhenEnabled('[data-testid="addition-reveal"]',30);
+     await wait(()=>!!academyNode("addition-result")||!!academyNode("addition-error"));
+     const actual=academyNode("addition-result")?.querySelector("strong")?.textContent;
+     if(actual!=="AC="+ac+" · E="+e+" · V="+v)throw Error("Native ADD lesson case "+i+" mismatch: "+actual);
+     await wait(()=>academyNode("addition-progress")?.textContent===(i+1)+"/4");
+    }
+    await clickWhenEnabled('[data-testid="capture-add"]',30);
+    await clickWhenEnabled('[data-testid="capture-run"]',30);
+    await wait(()=>!!academyNode("capture-waveform"));
+    const q=()=>[...academyNode("capture-lesson").querySelectorAll("[data-capture-q]")].map(el=>el.textContent).join("");
+    if(q()!=="011100")throw Error("Native SUM capture waveform values mismatch: "+q());
+    if(academyNode("capture-waveform").querySelectorAll("svg path").length!==3)throw Error("Missing native CLK/D/Q traces");
+    academySelect("capture-net","CARRY");
+    await wait(()=>!academyNode("capture-waveform"));
+    await clickWhenEnabled('[data-testid="capture-run"]',30);
+    await wait(()=>!!academyNode("capture-waveform"));
+    if(q()!=="000011")throw Error("Native CARRY capture waveform values mismatch: "+q());
+    await clickWhenEnabled('[data-testid="capture-remove"]',30);
+    await wait(()=>!academyNode("capture-waveform"));
+   }finally{
+    if(previousAcademyProgress===null)localStorage.removeItem(academyProgressKey);
+    else localStorage.setItem(academyProgressKey,previousAcademyProgress);
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
