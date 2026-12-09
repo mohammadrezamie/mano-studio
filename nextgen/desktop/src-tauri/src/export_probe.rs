@@ -174,7 +174,51 @@ impl Probe {
 
 #[cfg(test)]
 mod tests {
-    use super::RTL;
+    use super::{Probe, ASM, RTL, MANO};
+
+    fn complete_output_exports(probe: &Probe, rtl_first: bool) {
+        if !rtl_first {
+            for _ in 0..2 { probe.save("asm", ASM).unwrap(); }
+        }
+        for _ in 0..2 { probe.save("rtl", RTL).unwrap(); }
+        for _ in 0..2 { probe.save("mano", MANO).unwrap(); }
+    }
+
+    #[test]
+    fn exact_source_drafts_do_not_increment_output_count() {
+        for rtl_first in [false, true] {
+            let probe = Probe::new(rtl_first).unwrap();
+            complete_output_exports(&probe, rtl_first);
+            let normal = if rtl_first { 4 } else { 6 };
+            for (i, (kind, content)) in [
+                ("rtl", "AC ← ?\n# draft RTL"),
+                ("asm", "INVALID\n# draft ASM"),
+                ("asm", "INVALID\n# draft CPU"),
+            ].iter().enumerate() {
+                let path = probe.save(kind, content).unwrap();
+                assert_eq!(std::fs::read(path).unwrap(), content.as_bytes());
+                let status = probe.status().unwrap();
+                assert_eq!(status.count, normal);
+                assert_eq!(status.source_count, (i+1) as u8);
+                assert_eq!(status.failure, 0);
+            }
+            assert!(probe.save("asm", "INVALID\n# draft CPU").is_err());
+            assert_eq!(probe.status().unwrap().source_count, 3);
+            assert_eq!(probe.status().unwrap().failure, 21);
+        }
+    }
+
+    #[test]
+    fn source_fixture_rejects_an_extra_newline() {
+        let probe = Probe::new(true).unwrap();
+        complete_output_exports(&probe, true);
+        assert!(probe.save("rtl", "AC ← ?\n# draft RTL\n").is_err());
+        let status = probe.status().unwrap();
+        assert_eq!(status.count, 4);
+        assert_eq!(status.source_count, 0);
+        assert_eq!(status.failure, 28);
+    }
+
     use mano_core::rtl::{assembly_to_rtl, translate_auto, ReverseMode};
 
     #[test]

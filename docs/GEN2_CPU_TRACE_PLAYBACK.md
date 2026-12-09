@@ -3,3 +3,7 @@
 Owner product milestone #521; UX and simulator issues #183/#174. Add user-initiated play/pause/replay, first-frame seek and four playback rates to the existing native trace viewer. Every displayed register, memory and data-transfer state comes from the same precomputed Rust trace; playback does not execute or reassemble the program, and the rate is display timing, not simulated hardware clock frequency. Manual stepping/seeking pauses playback. Stop at final frame, pause when leaving the workspace, when replacement/import/trace activity blocks viewing, or when document visibility is lost. No automatic replay on return. Respect existing explicit run and incomplete-listing review gates.
 
 Browser fixture regression exercises frame boundaries, one IPC execution, replay, manual pause, navigation and editing. Actual native Windows and browser qualification pending. This is a playback UX increment, not a new CPU timing engine or full simulation coverage. No public release changes.
+
+## Selected clock and trace outcome
+
+The `S` flag is the run bit from the selected Rust snapshot, not the playback control. It is still 1 before an `HLT` instruction has taken effect and drops to 0 at the halt clock. The separately labeled trace outcome describes the complete recorded trace; reaching the capture's clock limit is incomplete execution, not a CPU halt. Seeking backward shows the original earlier run bit without executing the program again.

@@ -764,6 +764,7 @@ async function ready(){
     for(let i=0;i<100;i++){
      const status=await invoke("export_count");
      if(status.failure)throw Error("Native source save probe failed: "+status.failure);
+     if(status.source_count>expected)throw Error("Unexpected duplicate source save");
      if(status.source_count===expected){
       if(status.count!==(initialExport.rtl_first?4:6))throw Error("Source save changed normal export count");
       return;
@@ -773,8 +774,11 @@ async function ready(){
     throw Error("Native source save did not reach disk verification: "+expected);
    };
    await clickWhenEnabled('[data-testid="nav-rtl"]',30);
-   await clickWhenEnabled('[data-testid="direction-forward"]',30);
-   await wait(()=>!sourceNode("rtl-panel")?.hidden);
+   await wait(()=>sourceNode("rtl-panel")?.hidden===false||sourceNode("reverse-panel")?.hidden===false);
+   if(sourceNode("rtl-panel")?.hidden!==false){
+    await clickWhenEnabled('[data-testid="direction-forward"]',30);
+   }
+   await wait(()=>sourceNode("rtl-panel")?.hidden===false);
    if(!sourceNode("rtl-source")||sourceNode("rtl-source").getClientRects().length===0){
     await clickWhenEnabled('[data-testid="rtl-editor-toggle"]',30);
    }
@@ -785,14 +789,14 @@ async function ready(){
    await wait(()=>/Source saved:|ورودی ذخیره شد:/.test(sourceNode("rtl-status")?.textContent??""));
    if(sourceNode("rtl-source")?.value!=="AC ← ?\n# draft RTL"||sourceNode("rtl-output")?.value!=="")throw Error("Saving RTL draft altered input or produced output");
    await clickWhenEnabled('[data-testid="direction-reverse"]',30);
-   await wait(()=>!sourceNode("reverse-panel")?.hidden);
+   await wait(()=>sourceNode("reverse-panel")?.hidden===false);
    typeSource("reverse-source","INVALID\n# draft ASM");
    await clickWhenEnabled('[data-testid="reverse-save-source"]',30);
    await waitSourceSave(2);
    await wait(()=>/Source saved:|ورودی ذخیره شد:/.test(sourceNode("reverse-status")?.textContent??""));
    if(sourceNode("reverse-source")?.value!=="INVALID\n# draft ASM"||sourceNode("reverse-output")?.value!=="")throw Error("Saving reverse draft altered input or produced output");
    await clickWhenEnabled('[data-testid="nav-cpu"]',30);
-   await wait(()=>!sourceNode("cpu-panel")?.hidden);
+   await wait(()=>sourceNode("cpu-panel")?.hidden===false);
    typeSource("cpu-source","INVALID\n# draft CPU");
    await clickWhenEnabled('[data-testid="cpu-save-source"]',30);
    await waitSourceSave(3);
