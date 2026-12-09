@@ -23,6 +23,7 @@ struct Progress {
     count: u8,
     failure: u8,
     guided: bool,
+    source_count: u8,
 }
 pub struct Probe(Arc<Inner>);
 #[derive(serde::Serialize)]
@@ -31,6 +32,7 @@ pub struct Status {
     failure: u8,
     rtl_first: bool,
     guided: bool,
+    source_count: u8,
 }
 
 impl Drop for Inner {
@@ -98,7 +100,21 @@ impl Probe {
             return Ok(path.to_string_lossy().into_owned());
         }
 
-        let expected = match (self.0.rtl_first, state.count, kind) {
+        // Source Save As follows the unchanged output-export sequence.
+        // Match literal invalid drafts, without the output-only newline suffix.
+        let normal_count = if self.0.rtl_first { 4 } else { 6 };
+        let source_phase = state.count == normal_count;
+        let expected = if source_phase {
+            match (state.source_count, kind) {
+                (0, "rtl") => ("draft.rtl", "AC ← ?\n# draft RTL"),
+                (1, "asm") => ("reverse-draft.asm", "INVALID\n# draft ASM"),
+                (2, "asm") => ("cpu-draft.asm", "INVALID\n# draft CPU"),
+                _ => {
+                    state.failure = 21;
+                    return Err("Unexpected native source save order or format".into());
+                }
+            }
+        } else { match (self.0.rtl_first, state.count, kind) {
             (false, 0, "asm") => ("program-first.asm", ASM),
             (false, 1, "asm") => ("program-second.asm", ASM),
             (false, 2, "rtl") => ("program-first.rtl", RTL),
@@ -113,7 +129,7 @@ impl Probe {
                 state.failure = 21;
                 return Err("Unexpected native export order or format".into());
             }
-        };
+        }};
 
         if content.as_bytes() != expected.1.as_bytes() {
             state.failure = 28;
@@ -136,7 +152,7 @@ impl Probe {
                 return Err("Native export bytes differ after disk readback".into());
             }
         }
-        state.count += 1;
+        if source_phase { state.source_count += 1; } else { state.count += 1; }
         Ok(path.to_string_lossy().into_owned())
     }
 
@@ -151,13 +167,58 @@ impl Probe {
             failure: state.failure,
             rtl_first: self.0.rtl_first,
             guided: state.guided,
+            source_count: state.source_count,
         })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::RTL;
+    use super::{Probe, ASM, RTL, MANO};
+
+    fn complete_output_exports(probe: &Probe, rtl_first: bool) {
+        if !rtl_first {
+            for _ in 0..2 { probe.save("asm", ASM).unwrap(); }
+        }
+        for _ in 0..2 { probe.save("rtl", RTL).unwrap(); }
+        for _ in 0..2 { probe.save("mano", MANO).unwrap(); }
+    }
+
+    #[test]
+    fn exact_source_drafts_do_not_increment_output_count() {
+        for rtl_first in [false, true] {
+            let probe = Probe::new(rtl_first).unwrap();
+            complete_output_exports(&probe, rtl_first);
+            let normal = if rtl_first { 4 } else { 6 };
+            for (i, (kind, content)) in [
+                ("rtl", "AC ← ?\n# draft RTL"),
+                ("asm", "INVALID\n# draft ASM"),
+                ("asm", "INVALID\n# draft CPU"),
+            ].iter().enumerate() {
+                let path = probe.save(kind, content).unwrap();
+                assert_eq!(std::fs::read(path).unwrap(), content.as_bytes());
+                let status = probe.status().unwrap();
+                assert_eq!(status.count, normal);
+                assert_eq!(status.source_count, (i+1) as u8);
+                assert_eq!(status.failure, 0);
+            }
+            assert!(probe.save("asm", "INVALID\n# draft CPU").is_err());
+            assert_eq!(probe.status().unwrap().source_count, 3);
+            assert_eq!(probe.status().unwrap().failure, 21);
+        }
+    }
+
+    #[test]
+    fn source_fixture_rejects_an_extra_newline() {
+        let probe = Probe::new(true).unwrap();
+        complete_output_exports(&probe, true);
+        assert!(probe.save("rtl", "AC ← ?\n# draft RTL\n").is_err());
+        let status = probe.status().unwrap();
+        assert_eq!(status.count, 4);
+        assert_eq!(status.source_count, 0);
+        assert_eq!(status.failure, 28);
+    }
+
     use mano_core::rtl::{assembly_to_rtl, translate_auto, ReverseMode};
 
     #[test]
