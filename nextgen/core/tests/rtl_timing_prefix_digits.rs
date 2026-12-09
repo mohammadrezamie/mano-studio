@@ -56,9 +56,9 @@ fn localized_timing_prefixes_preserve_numeric_boundaries() {
         ("D۷I′T۳rB۱ ١: AC ← 0, SC ← 0","RTL_TIMING_NUMBER",'١'),
         ("T۱۶: AC ← 0, SC ← 0","RTL_TIMING",'T'),
         ("D۷I′T۳rB۱۰: AC ← 0, SC ← 0","RTL_DECODER_MISMATCH",'D'),
-        ("T۳: AC ← ۰, SC ← 0","RTL_SYNTAX",'۰'),
-        ("D۲T۴: DR ← M[۱۰۰]","RTL_SYNTAX",'۱'),
-        ("T۳: AC(۱) ← E, SC ← 0","RTL_SYNTAX",'۱'),
+        ("T۳: AC ← ۰, SC ← 0","RTL_LOCALIZED_DIGIT",'۰'),
+        ("D۲T۴: DR ← M[۱۰۰]","RTL_LOCALIZED_DIGIT",'۱'),
+        ("T۳: AC(۱) ← E, SC ← 0","RTL_LOCALIZED_DIGIT",'۱'),
     ] {
         let doc=format!("# new row\r\n{row}");
         let column=row.chars().position(|c|c==mark).unwrap()+1;

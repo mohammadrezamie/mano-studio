@@ -34,3 +34,10 @@ addresses, four explicit radices and 14 direct/indirect memory forms) and
 2,048 out-of-range case instances; both public shorthand and auto APIs are
 checked independently. Additional legacy, symbol, mixed-radix and guided
 regressions are included. Exact-head test execution is required before merge.
+
+Bare instruction addresses still use ASCII digits. If Persian or Arabic-Indic
+digits appear where strict RTL does not support them, the editor points to
+the original digit and explains explicit radices such as `HEX(۱۰۰)`. This
+diagnostic does not change which forms are accepted: explicit radix literals,
+existing localized timing and supported bit-selector syntax, and guided
+integer expressions keep their existing behavior.

@@ -200,6 +200,10 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
                 '،'|','=>",".into(),
                 '='|'+'|'-'|'('|')'|'['|']'|':'=>c.to_string(),
                 '@' if template=>"@".into(),
+                digit if localized_decimal_digit(digit)!=digit=>return Err(diag(
+                    number,col,"RTL_LOCALIZED_DIGIT",
+                    "Use ASCII digits here. In an explicit address radix, such as HEX(۱۰۰), localized digits are allowed.",
+                )),
                 _=>return Err(diag(number,col,"RTL_SYNTAX","Unrecognized token in instruction-level RTL")),
             }
         };
@@ -550,7 +554,7 @@ fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:O
         }
         if !failed{return Ok(Instruction{line,mnemonic:rule.mnemonic,operand,indirect:rule.indirect});}
     }
-    Err(address_fault.unwrap_or_else(||diag(line,tokens.first().map_or(1,|t|t.column),"RTL_UNSUPPORTED","Not a complete instruction-level template; timed/internal transfers are not supported by this initial Rust stage")))
+    Err(address_fault.unwrap_or_else(||diag(line,tokens.first().map_or(1,|t|t.column),"RTL_UNSUPPORTED","This group does not match a complete supported RTL instruction in the selected notation")))
 }
 // Semicolon separates sequential groups, never simultaneous transfers.
 // Strip comments before splitting, preserve physical line and Unicode columns.
