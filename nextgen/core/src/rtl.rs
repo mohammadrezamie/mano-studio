@@ -512,16 +512,37 @@ fn source_lines(source:&str)->impl Iterator<Item=&str>{
 // Both spellings take one Unicode scalar column and have sequential semantics.
 fn sequential_separator(symbol:char)->bool{matches!(symbol,';'|'؛')}
 
+struct SequentialPart<'a>{
+    text:&'a str,
+    offset:usize,
+    separator_column:usize,
+}
+
+fn sequential_parts(raw:&str)->impl Iterator<Item=SequentialPart<'_>>{
+    let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+    let blank=visible.trim().is_empty();
+    let mut parts=visible.split(sequential_separator).peekable();
+    let mut offset=0;
+    std::iter::from_fn(move || {
+        if blank{return None;}
+        let text=parts.next()?;
+        let end=offset+text.chars().count();
+        // An empty leading or middle group ends at the unexpected separator.
+        // An empty final group is caused by the preceding trailing separator.
+        let separator_column=if parts.peek().is_some(){end+1}else{offset.max(1)};
+        let part=SequentialPart{text,offset,separator_column};
+        offset=end+1;
+        Some(part)
+    })
+}
+
 // Empty groups are syntax errors; a blank/comment-only line is allowed.
 fn sequential_groups(raw:&str,line:usize)->Result<Vec<Vec<Token>>,Diagnostic>{
-    let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
-    if visible.trim().is_empty(){return Ok(Vec::new());}
-    let mut groups=Vec::new();let mut offset=0;
-    for segment in visible.split(sequential_separator){
-        let tokens=canonicalize(lex(segment,line,false).map_err(|mut d|{d.column+=offset;d})?);
-        if tokens.is_empty(){return Err(diag(line,offset+1,"RTL_SYNTAX","Empty sequential transfer group"));}
+    let mut groups=Vec::new();
+    for SequentialPart{text,offset,separator_column} in sequential_parts(raw){
+        let tokens=canonicalize(lex(text,line,false).map_err(|mut d|{d.column+=offset;d})?);
+        if tokens.is_empty(){return Err(diag(line,separator_column,"RTL_SYNTAX","Empty sequential transfer group"));}
         groups.push(tokens.into_iter().map(|mut t|{t.column+=offset;t}).collect());
-        offset+=segment.chars().count()+1;
     }
     Ok(groups)
 }

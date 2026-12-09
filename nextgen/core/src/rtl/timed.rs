@@ -492,27 +492,18 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
 }
 // A semicolon starts another explicitly labelled group, never an inferred
 // clock or an implicit comment. Preserve the physical row and scalar offset.
-fn timed_groups(body:&str)->impl Iterator<Item=(usize,usize,&str)>{
-    super::physical_rows(body).enumerate().flat_map(|(idx,raw)|{
-        let visible=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
-        let line=idx+1;
-        let blank=visible.trim().is_empty();
-        visible.split(super::sequential_separator).scan(0usize,move |offset,part|{
-            if blank{return None;}
-            let col=*offset;
-            *offset+=part.chars().count()+1;
-            Some((line,col,part))
-        })
-    })
+fn timed_groups(body:&str)->impl Iterator<Item=(usize,super::SequentialPart<'_>)>{
+    super::physical_rows(body).enumerate().flat_map(|(idx,raw)|
+        super::sequential_parts(raw).map(move |part|(idx+1,part)))
 }
 
 // The caller has already checked the complete document and handled its BOM.
 // Addressed instruction bodies are fragments, not individual documents.
 pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
-    for (line,offset,raw) in timed_groups(body){
+    for (line,super::SequentialPart{text:raw,offset,separator_column}) in timed_groups(body){
         if raw.trim().is_empty(){
-            return Err(diag(line,offset+1,"RTL_SYNTAX","Empty timed transfer group"));
+            return Err(diag(line,separator_column,"RTL_SYNTAX","Empty timed transfer group"));
         }
         let column=offset+raw.chars().take_while(|c|c.is_whitespace()).count()+1;
         let (head,body)=raw.split_once(':').ok_or_else(||diag(line,column,"RTL_TIMING","Timed input requires a label on each transfer group"))?;
@@ -709,8 +700,8 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
     // A physical row may start with shorthand or an assignment colon and
     // still contain a timing label in a later sequential group. Inspect
     // exactly the same comment-stripped groups used by the timed parser.
-    let labelled=timed_groups(super::document_body(source)).any(|(_,_,raw)|{
-        let clean=raw.trim();
+    let labelled=timed_groups(super::document_body(source)).any(|(_,part)|{
+        let clean=part.text.trim();
         if let Some((head,body))=clean.split_once(':'){
             // A colon immediately followed by '=' is the assignment token :=, not a timing label.
             if body.starts_with('='){return false;}
