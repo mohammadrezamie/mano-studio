@@ -36,6 +36,8 @@ function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel
   <button className="primary" data-testid={id&&id+"-confirm"} onClick={()=>onResolve(true)}>{confirmLabel??(lang==="fa"?"جایگزینی":"Replace")}</button>
  </div>;
 }
+const RTL_SOURCE_DIAGNOSTIC_ID="mano-rtl-source-diagnostic";
+const rtlEnvironmentFaults=new Set(["RTL_INTERNAL","RTL_MODE","NATIVE_REQUIRED"]);
 export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void}){
  const {mode,setMode,source,setSource,recoveryProblem}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
@@ -52,6 +54,11 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
  const error=fileError??conversionError;
  const displayedError=useMemo(()=>error?localizeDiagnostic(error,lang):null,[error,lang]);
  const editorError=useMemo(()=>conversionError?localizeDiagnostic(conversionError,lang):null,[conversionError,lang]);
+ const invalidSource=!!editorError&&!rtlEnvironmentFaults.has(editorError.code);
+ const locatedError=editorError&&invalidSource&&editorError.code!=="RTL_LIMIT"?editorError:null;
+ const sourceDiagnostic=editorError
+  ? (locatedError?`${t.line} ${locatedError.line}, ${t.column} ${locatedError.column} · `:"")+editorError.code+" · "+editorError.message
+  : "";
  const roundTrip=useMemo(()=>result?roundTripCaveats(source):null,[result,source]);
  const unresolvedOperands=useMemo(()=>{
   if(!result)return null;
@@ -233,14 +240,14 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   finally{if(id===revision.current)setReading(false);}
  }
  function focusError(){
-  if(!error||error.origin==="file")return;
+  if(!locatedError||fileError)return;
   if(!plain){setFocusRequest(n=>n+1);return;}
   const element=editor.current;
   if(!element)return;
-  const lines=element.value.split("\n"),row=lines[error.line-1];
+  const lines=element.value.split("\n"),row=lines[locatedError.line-1];
   if(row===undefined)return;
-  const {start,end}=rtlDiagnosticSpan(row,error.line,error.column,error.code);
-  const offset=lines.slice(0,error.line-1).reduce((n,line)=>n+line.length+1,0);
+  const {start,end}=rtlDiagnosticSpan(row,locatedError.line,locatedError.column,locatedError.code);
+  const offset=lines.slice(0,locatedError.line-1).reduce((n,line)=>n+line.length+1,0);
   element.focus();element.setSelectionRange(offset+start,offset+end);
  }
  return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
@@ -264,7 +271,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   {lang==="fa"?"متن فعلی RTL و خروجی تبدیل پاک شوند؟ فایل روی دستگاه تغییر نمی‌کند.":"Clear the current RTL draft and translation? The original file is not changed."}
  </RtlReplacePrompt>}
  <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={switchEditorView} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
- <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={editorError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={unresolvedId} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={locatedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} aria-invalid={invalidSource||undefined} aria-describedby={sourceDiagnostic?RTL_SOURCE_DIAGNOSTIC_ID:undefined} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={unresolvedId} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
  {unresolvedOperands&&<div className="rtlActions">
   <p id="rtl-unresolved-operands" data-testid="rtl-unresolved-operands" className="rtlError" role="status">
    {lang==="fa"?`${unresolvedOperands.count.toLocaleString("fa-IR")} عملوند هنوز آدرس ندارد. `:`${unresolvedOperands.count} ${unresolvedOperands.count===1?"operand has":"operands have"} no address yet. `}
@@ -275,7 +282,8 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   </button>
  </div>}
  <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem}/>
- <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={unresolvedId} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
+ <span id={RTL_SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
+ <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={unresolvedId} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
   {lang==="fa"?"انتقال به آزمایش پردازنده":"Send to Basic Computer"}
  </button><button data-testid="rtl-export" aria-describedby={unresolvedId} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={unresolvedId} disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout||roundTrip.guided)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">
@@ -287,7 +295,11 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   {(roundTrip.data||roundTrip.layout)&&(lang==="fa"?"فایل اسمبلی اصلی را نگه دارید.":"Keep the original assembly file.")}
  </p>}
  {result&&!result.guidance&&!roundTrip?.guided&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو.":"Standard Mano Basic Computer instructions."}</p>}
- {displayedError&&(displayedError.origin==="file"?<p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>:<button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{t.line} {displayedError.line}, {t.column} {displayedError.column} · {displayedError.code} · {displayedError.message}</button>)}
+ {displayedError?.origin==="file"
+  ? <p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>
+  : sourceDiagnostic&&(locatedError
+    ? <button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{sourceDiagnostic}</button>
+    : <p className="rtlError" data-testid="rtl-error" title={error?.message}>{sourceDiagnostic}</p>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")&&t.guidanceUnsigned} {result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"&&t.guidancePreserveE} {result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"&&t.guidanceUnsignedShift} {result.guidance==="MANO_SEQUENCE_UNSIGNED_CLEARS_E"&&t.guidanceClearsE} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"&&t.guidanceBitwise} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}
  <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={requestReverseTransfer}/></>;
 }
