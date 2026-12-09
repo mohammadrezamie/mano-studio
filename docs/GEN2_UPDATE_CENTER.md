@@ -1,6 +1,6 @@
 # Current release and updater integration contract — 6 December 2026
 
-**Published Stable v1.0.0 has no active native updater.** It contains the offline eligibility policy only. The previous native updater slice in #287 remains unmerged and must be reconciled with current native export and release branches. Its original tag/filename assumptions are superseded by this contract.
+**Published Stable v1.0.0 and Beta v1.1.0-beta.1 have no active native updater.** Guarded native integration and notifications are present in forward development (#403), not active in either public binary. Both readiness gates remain closed. The original #287 tag/filename assumptions are superseded by this contract.
 
 ## Canonical release identity
 
@@ -50,3 +50,9 @@ The former native updater module, bilingual UI and tests are reconciled on the c
 ## Opt-in automatic notification candidate
 
 The frontend preference defaults to off and persists locally. A native-only scheduler waits 15 seconds after startup/dialogs, checks at six-hour intervals, skips hidden windows, deduplicates notifications by channel and version and never calls installation. It discards stale asynchronous results after cancellation. Manual check and explicit install confirmation remain separate. The native status must report all readiness flags, including automatic_checks_enabled and package_qualified; both are deliberately false in the guarded integration, so this code cannot enable network activity in a production build yet. Unit tests use fake scheduling and IPC, not live release feeds. A signed native end-to-end rollout remains blocked on package qualification and signing.
+
+## Native package identity evidence — reconciliation
+
+Carry the exact read-only package_evidence.rs blob from #434 (244df73e692137d16674ef27321dc1c2a915b83e) onto current Beta fe5fba2d88c31b2ec2161674886f78565d838f25. #434's independent Tests, Windows packaging, Windows Rust inventory and Portable workflows succeeded (47694590061, 47694590117, 47694590053, 47694590043). Preserve newer exact NSIS payload hash verification, installed export/Academy acceptance, and RTL-to-Computer handoff smoke. Both installed smoke orders must observe nsis-registered; a byte-identical copy in an unregistered directory must observe unregistered. Add the already locked winreg 0.56.0 as a Windows-only direct dependency without introducing another version. Read-only HKCU evidence, not proof of publisher identity, authenticity or qualification. package_qualified and automatic_checks_enabled remain false. No registry writes, keys, feed activation or release changes. Fresh exact CI required.
+
+Graphify evidence: indexed main 5a831bb918fbde04536b8bef31bdb709912f4f20 lacks updater.rs and UpdateCenter.tsx. Scoped graph_stats, impact(update_center_status), tests_for(UpdateCenter.tsx), file_neighbors(updater.rs) expose this limitation; legacy Python semantic suggestions are not the target. Exact #434 diff, current Beta source, pinned lock, current-user NSIS config and successful historical workflow runs determine scope. See #412 and main docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md for free-only signing policy.
