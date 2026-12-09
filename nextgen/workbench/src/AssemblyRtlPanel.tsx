@@ -8,6 +8,10 @@ import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
+const assemblyLineFaults=new Set([
+ "ASM_ADDRESS","ASM_AFTER_END","ASM_BOM","ASM_DATA","ASM_DIRECTIVE","ASM_DUPLICATE_LABEL","ASM_LABEL",
+ "ASM_OPCODE","ASM_OPERAND","ASM_OVERLAP","ASM_RANGE","ASM_UNDEFINED_LABEL","ASM_UNRESOLVED",
+]);
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
  const fa=lang==="fa";
@@ -16,8 +20,20 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  const [result,setResult]=useState<ReverseTranslation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
  // File read failures do not replace the diagnosis attached to the current source.
  const [fileError,setFileError]=useState<Diagnostic|null>(null);
+ const faultCode=conversionError?.code??"";
+ const instructionFault=assemblyLineFaults.has(faultCode);
+ const outputLimit=faultCode==="ASM_RTL_LIMIT";
+ const sourceInvalid=instructionFault||faultCode==="ASM_EMPTY"||faultCode==="ASM_LIMIT";
+ // A reverse-conversion size limit can identify a useful split point without
+ // marking syntactically valid Assembly as an invalid instruction.
+ const destinationLine=conversionError&&(instructionFault||(outputLimit&&conversionError.line>1))
+  ? conversionError.line
+  : null;
+ const diagnosticAction=destinationLine===null?"":outputLimit
+  ? (fa?`تقسیم پیش از خط ${destinationLine}`:`Split before line ${destinationLine}`)
+  : `${fa?"خط":"Line"} ${destinationLine}`;
  const sourceDiagnostic=conversionError
-  ? `${fa?"خط":"Line"} ${conversionError.line} · ${conversionError.code} · ${localizeDiagnostic(conversionError,lang).message}`
+  ? [diagnosticAction,conversionError.code,localizeDiagnostic(conversionError,lang).message].filter(Boolean).join(" · ")
   : "";
  const inherited=useMemo(()=>result?roundTripCaveats(result.rtl,false):null,[result]);
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
@@ -76,11 +92,11 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  }
  function focusError(){
   const element=editor.current;
-  if(!conversionError||!element)return;
-  const rows=element.value.split("\n"),index=conversionError.line-1;
+  if(destinationLine===null||!element)return;
+  const rows=element.value.split("\n"),index=destinationLine-1;
   if(rows[index]===undefined)return;
   const offset=rows.slice(0,index).reduce((n,s)=>n+s.length+1,0);
-  element.focus();element.setSelectionRange(offset,offset+rows[index].length);
+  element.focus();element.setSelectionRange(offset,outputLimit?offset:offset+rows[index].length);
  }
  return <section className="glass rtlPanel" hidden={!active} data-testid="reverse-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{fa?"تبدیل اسمبلی به RTL":"Assembly to RTL"}</h1><p className="hint">{fa?"نمایش ریزعملیات استاندارد کامپیوتر پایه مانو":"Canonical Mano Basic Computer microoperations"}</p></div></div>
@@ -92,12 +108,14 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  {pending&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی متن اسمبلی":"Replace Assembly source"} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveReplacement(false);}
  }}><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button ref={keep} data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
- <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" aria-invalid={conversionError?.code.startsWith("ASM_")||undefined} aria-describedby={sourceDiagnostic?SOURCE_DIAGNOSTIC_ID:undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
+ <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" aria-invalid={sourceInvalid||undefined} aria-describedby={sourceDiagnostic?SOURCE_DIAGNOSTIC_ID:undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
  <SourceRecoveryNotice kind="asm" lang={lang} problem={recoveryProblem}/>
  <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||busy||reading||!!pending} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={()=>void save()}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
  <span id={SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
  {fileError?<p data-testid="reverse-error" className="rtlError" role="alert">{fileError.code} · {localizeDiagnostic(fileError,lang).message}</p>
-  :sourceDiagnostic&&<button data-testid="reverse-error" className="rtlError" onClick={focusError}>{sourceDiagnostic}</button>}
+  :sourceDiagnostic&&(destinationLine===null
+    ? <p data-testid="reverse-error" className="rtlError">{sourceDiagnostic}</p>
+    : <button data-testid="reverse-error" className="rtlError" onClick={focusError}>{sourceDiagnostic}</button>)}
  {result?.symbolic&&<p className="hint" data-testid="reverse-symbols-note">{fa?"برچسب‌های آدرس در صورت وجود به آدرس عددی تبدیل می‌شوند.":"Named operands, when present, are resolved to numeric addresses."}</p>}
  {result&&(result.data_words>0||result.layout_omitted)&&<p className="hint" data-testid="reverse-data-note">
   {result.data_words>0&&(fa?`این خروجی ${result.data_words} کلمهٔ داده را بازتولید نمی‌کند. `:`This listing omits ${result.data_words} data word${result.data_words===1?"":"s"}. `)}
