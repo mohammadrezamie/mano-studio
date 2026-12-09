@@ -80,7 +80,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;
  // Only complete standard output can be handed to the simulator as a program draft.
  const assemblyForComputer=native&&result&&!busy&&!reading&&!exporting&&!replacementPending&&
-  !result.guidance&&!unresolvedOperands&&!roundTrip?.operands&&!roundTrip?.data&&!roundTrip?.layout
+  !result.guidance&&!unresolvedOperands&&!roundTrip?.operands&&!roundTrip?.data&&!roundTrip?.layout&&!roundTrip?.guided
   ?result.assembly:"";
  const focusEditorRef=useRef<(()=>void)|null>(null);
  const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
@@ -262,14 +262,15 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
  <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={unresolvedId} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
   {lang==="fa"?"انتقال به آزمایش پردازنده":"Send to Basic Computer"}
  </button><button data-testid="rtl-export" aria-describedby={unresolvedId} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={unresolvedId} disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
- {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">
+ {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout||roundTrip.guided)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">
   {lang==="fa"?"این RTL از تبدیل معکوس هشدار دارد. ":"This RTL carries a reverse-conversion notice. "}
   {roundTrip.operands&&(lang==="fa"?"آدرس عملوند اصلی حفظ نشده است؛ X را پیش از اسمبل تعیین کنید. ":"Original operand addresses were not preserved; resolve X before assembly. ")}
   {roundTrip.data&&(lang==="fa"?"کلمه‌های دادهٔ اصلی بازسازی نمی‌شوند. ":"The original data words are not reproduced. ")}
   {roundTrip.layout&&(lang==="fa"?"چیدمان حافظهٔ اصلی بازسازی نمی‌شود. ":"The original memory layout is not reproduced. ")}
+  {roundTrip.guided&&(lang==="fa"?"این دستورها از یک توالی راهنما آمده‌اند؛ معادل یک ریزعملیات مانو نیستند. ":"These instructions came from a guided sequence, not a single Mano microoperation. ")}
   {(roundTrip.data||roundTrip.layout)&&(lang==="fa"?"فایل اسمبلی اصلی را نگه دارید.":"Keep the original assembly file.")}
  </p>}
- {result&&!result.guidance&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو.":"Standard Mano Basic Computer instructions."}</p>}
+ {result&&!result.guidance&&!roundTrip?.guided&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو.":"Standard Mano Basic Computer instructions."}</p>}
  {displayedError&&(displayedError.origin==="file"?<p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>:<button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{t.line} {displayedError.line}, {t.column} {displayedError.column} · {displayedError.code} · {displayedError.message}</button>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")&&t.guidanceUnsigned} {result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"&&t.guidancePreserveE} {result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"&&t.guidanceUnsignedShift} {result.guidance==="MANO_SEQUENCE_UNSIGNED_CLEARS_E"&&t.guidanceClearsE} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"&&t.guidanceBitwise} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}
  <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={requestReverseTransfer}/></>;

@@ -43,3 +43,33 @@ fn only_standalone_exact_notices_survive_and_do_not_validate_unresolved_operands
     let d = assembly_to_rtl(&invalid, ReverseMode::Compact).unwrap_err();
     assert_eq!((d.line, d.code), (1, "ASM_UNRESOLVED"));
 }
+
+const GUIDED: &str =
+    "# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation.";
+
+#[test]
+fn guided_origin_survives_reopening_a_bilingual_annotated_export() {
+    for subtitle in [
+        "Guided sequence; not a single Mano instruction",
+        "توالی راهنما؛ خارج از دستور مستقل مانو",
+    ] {
+        let guided = format!("\u{feff}# Mano Studio\r\n# {subtitle}\r\n# MANO_SEQUENCE_DATA_STATE_ONLY\r\nCLA\r\nINC");
+        for mode in [ReverseMode::Compact, ReverseMode::Timed, ReverseMode::Execution, ReverseMode::Untimed, ReverseMode::Addressed] {
+            let reversed = assembly_to_rtl(&guided, mode).unwrap();
+            assert!(reversed.rtl.lines().any(|line| line == GUIDED));
+            assert_eq!(reversed.blocks.iter().map(|b| b.word).collect::<Vec<_>>(), [0x7800, 0x7020]);
+            let rebuilt = translate_auto(&reversed.rtl).unwrap().into_iter()
+                .map(|item| item.assembly).collect::<Vec<_>>();
+            assert_eq!(rebuilt, ["CLA", "INC"]);
+        }
+    }
+    let repeated = assembly_to_rtl(&format!("CLA\nINC\n{GUIDED}\n{GUIDED}"), ReverseMode::Compact).unwrap();
+    assert_eq!(repeated.rtl.lines().filter(|line| *line == GUIDED).count(), 1);
+    for source in [
+        "CLA\n# MANO_SEQUENCE_DATA_STATE_ONLY\nINC",
+        "# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_FAKE\nCLA",
+        "CLA\n# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY",
+    ] {
+        assert!(!assembly_to_rtl(source, ReverseMode::Compact).unwrap().rtl.contains(GUIDED));
+    }
+}
