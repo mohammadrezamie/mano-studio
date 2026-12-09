@@ -496,6 +496,24 @@ async function ready(){
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 12"));
    cpuNode("cpu-last").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("12 / 12")&&cpuNode("cpu-stop")?.textContent==="Halted"&&document.querySelector('[data-register="AC"] strong')?.textContent==="0001");
+   const incompleteCpuProgram=[
+    "CLA","HLT",
+    "# Round-trip notice: original data words are not reproduced. Keep the original assembly.",
+    "# Round-trip notice: the original memory layout is not reproduced.",
+   ].join("\n");
+   importCpuFile("asm",incompleteCpuProgram);
+   await wait(()=>!!cpuNode("cpu-file-confirm"));
+   cpuNode("cpu-file-confirm").click();
+   await wait(()=>cpuSource.value===incompleteCpuProgram&&cpuNode("cpu-incomplete-notice")?.textContent.includes("memory layout"));
+   if(!cpuNode("cpu-run").disabled||cpuNode("cpu-clock")||cpuNode("cpu-incomplete-choice")?.checked)throw Error("Incomplete Assembly did not wait for an explicit choice");
+   cpuNode("cpu-incomplete-choice").click();
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   if(cpuNode("cpu-clock"))throw Error("Acknowledging incomplete Assembly executed the draft");
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 8")&&cpuNode("cpu-stop")?.textContent==="Halted");
+   setCpuSource(incompleteCpuProgram+"\n# classroom practice");
+   await wait(()=>cpuNode("cpu-run").disabled&&cpuNode("cpu-incomplete-choice")?.checked===false&&!cpuNode("cpu-clock"));
+   console.info("Installed Computer required a draft-specific choice before tracing incomplete Assembly.");
    setCpuSource("ORG 100\n  LDA MISSING\nEND");
    document.querySelector('[data-testid="cpu-run"]').click();
    await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("Line 2 · ASM_UNDEFINED_LABEL"));

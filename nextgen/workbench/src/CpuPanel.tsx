@@ -1,7 +1,7 @@
-import {useLayoutEffect,useRef,useState} from "react";
+import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Cpu,Play,ChevronLeft,ChevronRight,RotateCcw,FileText} from "lucide-react";
 import {native} from "./model";
-import {localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
+import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats} from "./rtl";
 import type {Diagnostic} from "./rtl";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
@@ -41,6 +41,10 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
  const [pending,setPending]=useState<{text:string;fileName?:string;fromRtl?:boolean}|null>(null);
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
+ const [reviewedIncomplete,setReviewedIncomplete]=useState(false);
+ const caveats=useMemo(()=>roundTripCaveats(source,false),[source]);
+ const incomplete=caveats.operands||caveats.data||caveats.layout;
+ const traceBlocked=incomplete&&!reviewedIncomplete;
  const revision=useRef(0);
  const exampleButton=useRef<HTMLButtonElement>(null);
  const fileButton=useRef<HTMLButtonElement>(null);
@@ -69,7 +73,8 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   revision.current++;setTrace(null);setIndex(0);setBusy(false);setError(null);
   setReading(false);setFileError(null);setPending(null);
  }
- function replaceSource(text:string){invalidate();setSource(text);editor.current?.focus();}
+ function editSource(text:string){invalidate();setReviewedIncomplete(false);setSource(text);}
+ function replaceSource(text:string){editSource(text);editor.current?.focus();}
  function requestExample(){
   if(reading||pending||source===example)return;
   if(source.trim()){setPending({text:example});return;}
@@ -97,7 +102,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   }finally{if(id===revision.current)setReading(false);}
  }
  async function run(){
-  if(!native||busy||reading||pending||!source.trim()||!tauri?.core?.invoke)return;
+  if(!native||busy||reading||pending||traceBlocked||!source.trim()||!tauri?.core?.invoke)return;
   const id=++revision.current;setBusy(true);setError(null);setTrace(null);setIndex(0);
   try{const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});if(id===revision.current)setTrace(t);}
   catch(e){if(id===revision.current)setError(readCpuFault(e));}
@@ -121,7 +126,18 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  <div className="rtlHeading"><div className="logo"><Cpu size={23}/></div><div><h1>{fa?"پردازنده کامپیوتر پایه":"Basic Computer"}</h1><p className="hint">{fa?"ردیابی واقعی چرخه‌های ساعت از موتور Rust":"Actual clock traces from the native Rust engine"}</p></div></div>
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
- <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading} onClick={requestExample}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" disabled={!native||busy||reading||!!pending||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
+ <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>editSource(e.target.value)}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading} onClick={requestExample}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" aria-describedby={incomplete?"cpu-incomplete-notice":undefined} disabled={!native||busy||reading||!!pending||traceBlocked||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
+ {incomplete&&<div className="rtlError">
+  <p id="cpu-incomplete-notice" data-testid="cpu-incomplete-notice" role="status">
+   {fa?"این فایل هشدارِ ناقص‌بودن برنامه را از تبدیل قبلی دارد. ":"This file carries a warning that the original program was not fully reproduced. "}
+   {caveats.operands&&(fa?"آدرس عملوندهای اصلی حفظ نشده‌اند. ":"Original operand addresses were not preserved. ")}
+   {caveats.data&&(fa?"کلمه‌های دادهٔ اصلی حفظ نشده‌اند. ":"Original data words were not preserved. ")}
+   {caveats.layout&&(fa?"چیدمان اصلی حافظه حفظ نشده است. ":"The original memory layout was not preserved. ")}
+   {fa?"برای اجرای برنامهٔ کامل، فایل اسمبلی اصلی را باز کنید.":"Open the original Assembly file to run the complete program."}
+  </p>
+  {native&&<label><input type="checkbox" data-testid="cpu-incomplete-choice" checked={reviewedIncomplete} disabled={busy||reading||!!pending}
+    onChange={event=>setReviewedIncomplete(event.target.checked)}/> {fa?"این فهرست ناقص را فقط برای تمرین بررسی می‌کنم.":"I want to trace this incomplete listing for practice."}</label>}
+ </div>}
  <SourceRecoveryNotice kind="cpu" lang={lang} problem={recoveryProblem}/>
  {reading&&<p role="status">{fa?"در حال خواندن فایل…":"Reading file…"}</p>}
  {fileError&&<p data-testid="cpu-file-error" className="rtlError" role="alert"><bdi>{fileError.code}</bdi> · {localizeDiagnostic(fileError,lang).message}</p>}
