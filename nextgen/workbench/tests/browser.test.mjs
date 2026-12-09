@@ -4050,6 +4050,10 @@ test("Composed capture lesson edits bounded samples and plots only returned trac
   await page.goto(url);await get("nav-learn").click();
   const lesson=get("capture-lesson"),wave=get("capture-waveform");
   await lesson.waitFor();
+  // The unimplemented circuit_truth_table fixture deliberately returns {}; the Academy must remain usable.
+  const truth=get("half-lesson").locator(".lessonTruth");
+  await truth.locator("summary").click();
+  await truth.getByText("Truth table unavailable.",{exact:true}).waitFor();
   assert.equal(await lesson.locator("tbody tr").count(),5);
   await get("capture-add").click();assert.equal(await lesson.locator("tbody tr").count(),6);
   await get("capture-run").click();await wave.waitFor();
@@ -4068,5 +4072,62 @@ test("Composed capture lesson edits bounded samples and plots only returned trac
   await page.evaluate(()=>window.badCapture=true);
   await get("capture-run").click();await lesson.getByRole("alert").waitFor();
   assert.equal(await wave.count(),0);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("CPU draft Save As preserves exact assembly, trace, cancellation and source filename",async()=>{
+ const url="http://127.0.0.1:4243";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4243","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.cpuSaves=[];
+   const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="save_export_file"){window.cpuSaves.push(args);return await new Promise(resolve=>{window.finishCpuSave=resolve;});}
+    if(command==="trace_cpu")return {image:[[0x100,0x7001]],initial,stop:"LIMIT",frames:[{timing:0,registers:{...initial,ar:0x100,sc:1},memory_read:null,memory_write:null,rtl:"AR ← PC",source_line:null}]};
+    return {};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-cpu").click();
+  const source=get("cpu-source"),save=get("cpu-save-source"),status=get("cpu-save-status");
+  await source.fill("");
+  assert.equal(await save.isDisabled(),true);
+  const draft="ORG 100\nHLT\n# classroom";
+  await get("cpu-file").setInputFiles({name:"lesson.asm",mimeType:"text/plain",buffer:Buffer.from(draft)});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="cpu-source"]')?.value==="ORG 100\nHLT\n# classroom");
+  assert.match(await get("cpu-source-name").innerText(),/lesson.asm/);
+  await get("cpu-run").click();await get("cpu-clock").waitFor();
+  await get("cpu-next").click();
+  const clock=await get("cpu-clock").innerText();
+  await save.click();await page.waitForFunction(()=>window.cpuSaves.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.cpuSaves[0]),{content:draft,fileName:"lesson.asm",format:"asm"});
+  assert.equal(await save.isDisabled(),true);
+  await page.evaluate(()=>window.finishCpuSave(null));
+  await page.waitForFunction(()=>document.querySelector('[data-testid="cpu-save-status"]')?.textContent.includes("cancelled"));
+  assert.equal(await source.inputValue(),draft);
+  assert.equal(await get("cpu-clock").innerText(),clock);
+  await source.fill("INVALID\n# still saveable");
+  await save.click();await page.waitForFunction(()=>window.cpuSaves.length===2);
+  assert.equal(await page.evaluate(()=>window.cpuSaves[1].content),"INVALID\n# still saveable");
+  await source.fill("CLA");
+  await page.evaluate(()=>window.finishCpuSave("old.asm"));
+  await page.waitForFunction(()=>!document.querySelector('[data-testid="cpu-save-source"]').disabled);
+  assert.equal(await status.count(),0);
+  assert.equal(await source.inputValue(),"CLA");
+  await get("cpu-file").setInputFiles({name:"other.asm",mimeType:"text/plain",buffer:Buffer.from("HLT")});
+  await get("cpu-file-cancel").waitFor();
+  assert.equal(await save.isDisabled(),true);
+  await get("cpu-file-cancel").click();
+  assert.match(await get("cpu-source-name").innerText(),/lesson.asm/);
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی",exact:true}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await save.innerText(),/ذخیره برنامه اسمبلی/);
  }finally{await browser?.close();server.kill();}
 });

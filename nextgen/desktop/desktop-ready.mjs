@@ -251,6 +251,15 @@ async function ready(){
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-error"]')?.textContent.includes("RTL_WORD_MISMATCH"));
    if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Contradictory indirect bit left Assembly or export available");
+   // Use real WebView input and Rust IPC for grouped sums and omitted carry.
+   const wrappedSum="#@mano-word 1123\nD1T4: DR ← M[AR]; D1T5: AC ← (DR + AC), E ← Cout, SC ← 0";
+   setSource(wrappedSum);
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="ADD 123");
+   setSource(wrappedSum.replace(", E ← Cout",""));
+   await clickWhenEnabled('[data-testid="rtl-convert"]',41);
+   await wait(()=>!!document.querySelector('[data-testid="rtl-error"]'));
+   if(document.querySelector('[data-testid="rtl-output"]')?.value!==""||!document.querySelector('[data-testid="rtl-export"]')?.disabled)throw Error("Missing carry after a grouped sum left Assembly or export available");
    // BEGIN complete decoder-vector installed check
    const completeVector="D۰، d١, D₂, d3، D۴, D٥، D₆, D۷";
    const expandedFetch=normalFetch.replace("D₀, …, D₇",completeVector);

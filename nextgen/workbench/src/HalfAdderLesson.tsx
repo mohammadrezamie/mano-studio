@@ -25,7 +25,23 @@ export function HalfAdderLesson({lang}:{lang:Lang}){
  useEffect(()=>{let active=true;setFailure(false);const doc=initial();doc.nodes=doc.nodes.map(n=>n.id==="A"?{...n,value:a}:n.id==="B"?{...n,value:b}:n);
   evaluate(doc).then(v=>{if(active)setValues({a,b,v});}).catch(()=>{if(active){setValues(null);setFailure(true);}});return()=>{active=false;};
  },[a,b]);
- useEffect(()=>{let active=true;makeTruthTable(initial()).then(v=>{if(active)setTable(v);}).catch(()=>{if(active)setTableError(true);});return()=>{active=false;};},[]);
+ useEffect(()=>{
+  let active=true;
+  makeTruthTable(initial()).then(v=>{
+   if(!active)return;
+   // An incomplete IPC payload must not crash the other Academy lessons.
+   if(!v||!Array.isArray(v.inputs)||!Array.isArray(v.probes)||!Array.isArray(v.rows)||
+      v.inputs.length!==2||v.probes.length!==2||v.rows.length!==4||
+      !v.inputs.includes("A")||!v.inputs.includes("B")||!v.probes.includes("SUM")||!v.probes.includes("CARRY")||
+      v.rows.some(row=>!row||!Array.isArray(row.inputs)||!Array.isArray(row.outputs)||
+       row.inputs.length!==2||row.outputs.length!==2||
+       row.inputs.some(bit=>bit!==0&&bit!==1)||row.outputs.some(bit=>bit!==0&&bit!==1&&bit!==null))){
+    setTable(null);setTableError(true);return;
+   }
+   setTable(v);
+  }).catch(()=>{if(active){setTable(null);setTableError(true);}});
+  return()=>{active=false;};
+ },[]);
  const current=values?.a===a&&values.b===b?values.v:null;
  const sum=current?.SUM,carry=current?.CARRY;
  const ready=current!==null&&(sum===0||sum===1)&&(carry===0||carry===1);
