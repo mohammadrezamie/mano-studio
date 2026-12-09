@@ -18,5 +18,9 @@ their divergent group, suppress the previous output and export, and convert
 again after repair. The installed handoff check cancels once without changing
 the Computer draft, then confirms without running. An explicit trace must halt
 after eight clocks for the translated CLA and HLT, and the fixture is restored
-for the remaining tests. These checks do not qualify disk saves,
-clean-machine upgrades, or publisher authenticity.
+for the remaining tests. The installed smoke also exercises the file-input
+handler with in-memory fixtures: an oversized marked file must preserve the
+draft and output, while an exactly 1 MiB UTF-8 RTL payload with a single leading
+BOM must open only after confirmation and convert through local Rust IPC.
+This is not a native file-picker or Save As dialog, clean-machine upgrade, or publisher
+authenticity check.
