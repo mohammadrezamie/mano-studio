@@ -146,6 +146,55 @@ async function ready(){
    // END installed RTL-to-Computer handoff gate
    document.querySelector('[data-testid="rtl-editor-toggle"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0\nS ← 0");
+   // BEGIN installed marked-source budget gate
+   {
+    const node=id=>document.querySelector(`[data-testid="${id}"]`);
+    const source=node("rtl-source");
+    const previous=source.value;
+    const result="CLA\nHLT";
+    const prefix=previous+"\n";
+    const budget=1024*1024;
+    const remaining=budget-new TextEncoder().encode(prefix).length;
+    const line="#".padEnd(1023,"x")+"\n";
+    const extra=remaining%line.length;
+    const payload=prefix+line.repeat(Math.floor(remaining/line.length))+(extra?"#".padEnd(extra,"x"):"");
+    if(new TextEncoder().encode(payload).length!==budget)throw Error("Invalid marked-source fixture size");
+    const pick=(name,text)=>{
+     const input=node("rtl-file-input");
+     const files=new DataTransfer();
+     files.items.add(new File(["\uFEFF",text],name,{type:"text/plain"}));
+     input.files=files.files;
+     input.dispatchEvent(new Event("change",{bubbles:true}));
+    };
+    stage=52;
+    pick("too-large.rtl",payload+"x");
+    await wait(()=>node("rtl-error")?.textContent?.includes("RTL_LIMIT"));
+    if(source.value!==previous||node("rtl-output").value!==result||node("rtl-file-confirm"))
+     throw Error("Oversized marked file altered the open draft or its result");
+
+    stage=53;
+    pick("exact-budget.rtl",payload);
+    await wait(()=>!!node("rtl-file-confirm")||!!node("rtl-error"));
+    if(!node("rtl-file-confirm")||source.value!==previous||node("rtl-output").value!==result)
+     throw Error("A marker outside the editor budget must allow safe confirmation");
+    node("rtl-file-confirm").click();
+    await wait(()=>source.value===payload&&node("rtl-output").value===""&&!node("rtl-file-confirm"));
+
+    stage=54;
+    await clickWhenEnabled('[data-testid="rtl-convert"]',54);
+    await wait(()=>node("rtl-output").value===result);
+    if(source.value!==payload)throw Error("Native conversion lost source after exact-budget import");
+
+    stage=55;
+    pick("smoke.rtl",previous);
+    await wait(()=>!!node("rtl-file-confirm"));
+    node("rtl-file-confirm").click();
+    await wait(()=>source.value===previous&&node("rtl-output").value==="");
+    await clickWhenEnabled('[data-testid="rtl-convert"]',55);
+    await wait(()=>node("rtl-output").value===result);
+    stage=18;
+   }
+   // END installed marked-source budget gate
    document.querySelector('[data-testid="rtl-pad-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-symbol="←"]'));
    const plainSource=document.querySelector('[data-testid="rtl-source"]');plainSource.focus();plainSource.setSelectionRange(3,4);
