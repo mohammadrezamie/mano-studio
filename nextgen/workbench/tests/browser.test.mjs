@@ -3979,3 +3979,94 @@ test("CPU playback reuses recorded frames, stops at boundaries and pauses when l
   assert.equal(await page.evaluate(()=>window.traceInvocations),1);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Addition lesson hides native results until prediction and distinguishes carry from overflow",async()=>{
+ const url="http://127.0.0.1:4241";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4241","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.addRequests=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command!=="trace_cpu")return {};
+    window.addRequests.push(args);
+    const isCarry=args.source.includes("A, HEX FFFF");
+    return {stop:"HALT",frames:[{timing:5,source_line:3,registers:{ac:isCarry?0:0x8000,dr:1,e:isCarry}}]};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-learn").click();
+  await get("addition-lesson").waitFor();
+  assert.equal(await get("addition-result").count(),0);
+  assert.equal(await get("addition-reveal").isDisabled(),true);
+  assert.equal(await page.evaluate(()=>window.addRequests.length),0);
+  await get("addition-ac").fill("8000");await get("addition-e-0").click();await get("addition-v-1").click();
+  await get("addition-reveal").click();await get("addition-result").waitFor();
+  assert.match(await get("addition-result").innerText(),/AC=8000 · E=0 · V=1/);
+  assert.equal(await get("addition-progress").innerText(),"1/4");
+  const [request]=await page.evaluate(()=>window.addRequests);
+  assert.equal(request.source,"ORG 100\nLDA A\nADD B\nHLT\nORG 300\nA, HEX 7FFF\nB, HEX 0001\nEND");
+  assert.equal(request.limit,32);
+  await get("addition-case").selectOption("1");
+  assert.equal(await get("addition-result").count(),0);
+  await get("addition-ac").fill("0000");await get("addition-e-1").click();await get("addition-v-0").click();
+  await get("addition-reveal").click();await get("addition-result").waitFor();
+  assert.match(await get("addition-result").innerText(),/AC=0000 · E=1 · V=0/);
+  assert.equal(await get("addition-progress").innerText(),"2/4");
+  await page.reload();await get("nav-learn").click();
+  assert.equal(await get("addition-progress").innerText(),"2/4");
+  assert.equal(await get("addition-result").count(),0);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Composed capture lesson edits bounded samples and plots only returned trace",async()=>{
+ const url="http://127.0.0.1:4242";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4242","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.captureRequests=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command!=="capture_circuit")return {};
+    window.captureRequests.push(args);
+    let q=args.initial,clock=false;
+    const frames=args.samples.map(s=>{
+     const d=Boolean(args.net==="SUM"?s.inputs.A^s.inputs.B:s.inputs.A&s.inputs.B);
+     const rising=!clock&&s.clock;if(rising)q=d;clock=s.clock;
+     return {clock,d,q,rising};
+    });
+    return window.badCapture?frames.slice(0,-1):frames;
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-learn").click();
+  const lesson=get("capture-lesson"),wave=get("capture-waveform");
+  await lesson.waitFor();
+  assert.equal(await lesson.locator("tbody tr").count(),5);
+  await get("capture-add").click();assert.equal(await lesson.locator("tbody tr").count(),6);
+  await get("capture-run").click();await wave.waitFor();
+  assert.equal(await page.evaluate(()=>window.captureRequests[0].samples.length),6);
+  assert.equal(await lesson.locator('[data-capture-q="2"]').innerText(),"1");
+  assert.equal(await lesson.locator('[data-capture-q="4"]').innerText(),"0");
+  assert.equal(await wave.locator("svg path").count(),3);
+  await get("capture-remove").click();assert.equal(await wave.count(),0);
+  assert.equal(await lesson.locator("tbody tr").count(),5);
+  for(let i=5;i<16;i++)await get("capture-add").click();
+  assert.equal(await get("capture-add").isDisabled(),true);
+  assert.equal(await lesson.locator("tbody tr").count(),16);
+  for(let i=16;i>1;i--)await get("capture-remove").click();
+  assert.equal(await get("capture-remove").isDisabled(),true);
+  await get("capture-add").click();
+  await page.evaluate(()=>window.badCapture=true);
+  await get("capture-run").click();await lesson.getByRole("alert").waitFor();
+  assert.equal(await wave.count(),0);
+ }finally{await browser?.close();server.kill();}
+});

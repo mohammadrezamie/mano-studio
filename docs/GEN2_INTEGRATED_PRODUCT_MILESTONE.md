@@ -1,0 +1,3 @@
+# Integrated product milestone — 2026-12-09
+
+Base: 27e98ce62b4d2172b8525966121a12726f9135fe; #523 playback merged with four green checks and 84/84 browser tests. Integrate exact current source of #522 (source Save As), #524 (memory history index), #525 (ADD lesson), #526 (capture waveform) without discarding earlier playback or ISZ tests. Shared browser tests are independently appended, not replaced. Individual PRs remain historical review evidence and must not be merged separately if this combined tree lands. All integrated checks must pass before merge; no release promotion. #524 local benchmark is algorithm-only, not a whole-app speed claim. Signing remains separately gated and free-only per #521.
