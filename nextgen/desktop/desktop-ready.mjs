@@ -103,6 +103,47 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0S←0")&&document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nHLT");
+   // BEGIN installed RTL-to-Computer handoff gate
+   {
+    stage=51;
+    const node=id=>document.querySelector(`[data-testid="${id}"]`);
+    const click=id=>{
+     const button=node(id);
+     if(!(button instanceof HTMLButtonElement)||button.disabled)throw Error("Unavailable handoff control: "+id);
+     button.click();
+    };
+    const assembled="CLA\nHLT";
+    const sourceBefore=node("cpu-source")?.value;
+    if(typeof sourceBefore!=="string"||sourceBefore===assembled||node("cpu-clock"))
+     throw Error("Unexpected initial Computer smoke fixture");
+    const openHandoff=async()=>{
+     await wait(()=>!node("rtl-panel")?.hidden&&node("rtl-output")?.value===assembled&&node("rtl-send-computer")?.disabled===false);
+     click("rtl-send-computer");
+     await wait(()=>!node("cpu-panel")?.hidden&&document.activeElement===node("cpu-rtl-cancel"));
+     if(node("cpu-source").value!==sourceBefore||!node("cpu-run").disabled||node("cpu-clock"))
+      throw Error("Pending transfer changed or ran the existing Computer program");
+    };
+    await openHandoff();
+    click("cpu-rtl-cancel");
+    await wait(()=>!node("cpu-rtl-confirm")&&document.activeElement===node("cpu-source"));
+    if(node("cpu-source").value!==sourceBefore||node("cpu-clock"))throw Error("Cancelled transfer changed the Computer program");
+    click("nav-rtl");
+    await openHandoff();
+    click("cpu-rtl-confirm");
+    await wait(()=>node("cpu-source")?.value===assembled&&!node("cpu-rtl-confirm")&&node("cpu-run")?.disabled===false);
+    if(node("cpu-clock"))throw Error("Confirmed transfer ran before the explicit trace request");
+    click("cpu-run");
+    await wait(()=>node("cpu-clock")?.textContent?.startsWith("0 / 8")&&/Halted|HLT/.test(node("cpu-stop")?.textContent??""));
+    // Restore the original draft and reset the CPU view for the independent later tests.
+    const cpuInput=node("cpu-source");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(cpuInput,sourceBefore);
+    cpuInput.dispatchEvent(new Event("input",{bubbles:true}));
+    await wait(()=>cpuInput.value===sourceBefore&&!node("cpu-clock"));
+    click("nav-rtl");
+    await wait(()=>!node("rtl-panel")?.hidden&&node("rtl-output")?.value===assembled);
+    stage=18;
+   }
+   // END installed RTL-to-Computer handoff gate
    document.querySelector('[data-testid="rtl-editor-toggle"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-source"]')?.value==="AC ← 0\nS ← 0");
    document.querySelector('[data-testid="rtl-pad-toggle"]').click();
