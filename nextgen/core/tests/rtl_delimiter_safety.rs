@@ -89,3 +89,26 @@ fn parenthesized_skip_conditions_normalize_without_crossing_transfers() {
     let error=translate_auto(&text).unwrap_err();
     assert_eq!((error.line,error.column,error.code),(2,1,"RTL_UNTIMED_NO_EQUIVALENT"));
 }
+
+#[test]
+fn explicit_shorthand_points_to_the_same_delimiter_as_auto() {
+    use mano_core::rtl::translate_shorthand;
+    for (group,marker) in [
+        ("AC ← M[123)", ')'),
+        ("AC ← M[123", '['),
+        ("AC ← M(DEC(۲۶)]", ']'),
+        ("AC ← 0)", ')'),
+        ("AC ← (0, SC ← 0)", '('),
+    ] {
+        let row=format!("\tAC ← 0 ؛ {group}");
+        let column=row.chars().enumerate().filter_map(|(i,c)|(c==marker).then_some(i+1)).last().unwrap();
+        let source=format!("# classroom sample\r\n{row}");
+        let shorthand=translate_shorthand(&source).expect_err(&source);
+        let automatic=translate_auto(&source).expect_err(&source);
+        assert_eq!((shorthand.code,shorthand.line,shorthand.column),("RTL_SYNTAX",2,column),"{source}");
+        assert_eq!((automatic.code,automatic.line,automatic.column),("RTL_SYNTAX",2,column),"{source}");
+    }
+
+    let good="AC ← M(DEC(۲۶)) ؛ IF (E = 0) THEN PC ← PC + 1";
+    assert_eq!(translate_shorthand(good).unwrap().iter().map(|x|x.assembly()).collect::<Vec<_>>(),["LDA 01A","SZE"]);
+}
