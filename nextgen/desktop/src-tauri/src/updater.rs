@@ -630,6 +630,25 @@ mod tests {
     }
 
     #[test]
+    fn offline_signed_payload_rejects_tampered_bytes_and_version_comment() {
+        // Public throwaway vectors from Tauri's updater offline_tests
+        // (plugins-workspace/plugins/updater/src/updater.rs). Not a release key.
+        const KEY: &str = "untrusted comment: minisign public key: A49EF4746FA6E6D7\nRWTX5qZvdPSepDGWg2bz8n6ArQnBMwgQK1geVosorcbLzcunD+KJ+cYe";
+        const SIG: &str = "untrusted comment: signature from tauri secret key\nRUTX5qZvdPSepPF2zsjvP/L/TQtBLRnWRvaq+4omK1UEugtQp/USrGiI1v762sDy3id3aor7bRC9ETyeot6lMHHrWoZ5hjUM1Qc=\ntrusted comment: timestamp:1791649051\tfile:payload\tversion:2.0.0\nDDq2CLOEl5cQmC2eJRHlnZPVViOZsu1CjpPKQoei4A/XBfkDqGO0B+QMrcrHgEQ5qV3mne75tdFWhJpqUXh9AA==";
+        assert!(valid_public_key(&STANDARD.encode(KEY)));
+        let key = PublicKey::decode(KEY).unwrap();
+        let sig = minisign_verify::Signature::decode(SIG).unwrap();
+        assert!(key.verify(b"test", &sig, false).is_ok());
+        assert!(key.verify(b"Test", &sig, false).is_err());
+        assert!(key.verify(b"test\n", &sig, false).is_err());
+        let changed = SIG.replace("version:2.0.0", "version:2.0.1");
+        let tampered = minisign_verify::Signature::decode(&changed).unwrap();
+        assert!(key.verify(b"test", &tampered, false).is_err());
+        let wrong_key = PublicKey::from_base64("RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3").unwrap();
+        assert!(wrong_key.verify(b"test", &sig, false).is_err());
+    }
+
+    #[test]
     fn package_gate_remains_closed_until_native_identity_qualification() {
         assert!(!package_qualified());
     }
