@@ -467,3 +467,54 @@ test("Reopened guided instructions keep their practice-only origin through rever
   assert.equal(await get("cpu-run").isDisabled(),true);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Save source is independent of translation and preserves exact draft bytes",async()=>{
+ const url="http://127.0.0.1:4239";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4239","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.sourceSaves=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="save_export_file"){window.sourceSaves.push(args);return await new Promise(resolve=>{window.finishSourceSave=resolve;});}
+    if(command==="translate_rtl"||command==="translate_assembly")throw new Error("Unexpected translation");
+    return {};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-rtl").click();await get("rtl-editor-toggle").click();
+  const rtl="AC ← ?\n# incomplete";
+  await get("rtl-source").fill(rtl);
+  await get("rtl-save-source").click();
+  await page.waitForFunction(()=>window.sourceSaves.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.sourceSaves[0]),{content:rtl,fileName:"program.rtl",format:"rtl"});
+  assert.equal(await get("rtl-save-source").isDisabled(),true);
+  assert.equal(await get("rtl-export").isDisabled(),true);
+  await get("rtl-source").fill("AC ← 0");
+  await page.evaluate(()=>window.finishSourceSave("old.rtl"));
+  await get("rtl-save-source").waitFor();
+  await page.waitForFunction(()=>!document.querySelector('[data-testid="rtl-save-source"]').disabled);
+  assert.doesNotMatch(await get("rtl-status").innerText(),/old.rtl/);
+  assert.equal(await get("rtl-source").inputValue(),"AC ← 0");
+  await get("direction-reverse").click();
+  const asm="BAD\n# draft";
+  await get("reverse-source").fill(asm);
+  await get("reverse-save-source").click();
+  await page.waitForFunction(()=>window.sourceSaves.length===2);
+  assert.deepEqual(await page.evaluate(()=>window.sourceSaves[1]),{content:asm,fileName:"program.asm",format:"asm"});
+  await page.evaluate(()=>window.finishSourceSave(null));
+  await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-status"]').textContent.includes("cancelled"));
+  assert.equal(await get("reverse-source").inputValue(),asm);
+  assert.equal(await get("reverse-output").inputValue(),"");
+  await get("reverse-example").click();
+  await get("reverse-file-cancel").waitFor();
+  assert.equal(await get("reverse-save-source").isDisabled(),true);
+  await get("reverse-file-cancel").click();
+  await get("reverse-source").fill("");
+  assert.equal(await get("reverse-save-source").isDisabled(),true);
+ }finally{await browser?.close();server.kill();}
+});
