@@ -9,6 +9,7 @@ import {buildGuidedAssembly} from "./guided-export.js";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
+import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
@@ -36,7 +37,7 @@ function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel
  </div>;
 }
 export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;theme:string}){
- const {mode,setMode,source,setSource}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
+ const {mode,setMode,source,setSource,recoveryProblem}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
  const forwardVisible=active&&direction==="forward";
@@ -253,6 +254,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
    {lang==="fa"?"انتخاب اولین آدرس نامشخص":"Select first missing address"}
   </button>
  </div>}
+ <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem}/>
  <div className="rtlActions"><span role="status" data-testid="rtl-status">{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button data-testid="rtl-export" aria-describedby={unresolvedId} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={unresolvedId} disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">
   {lang==="fa"?"این RTL از تبدیل معکوس هشدار دارد. ":"This RTL carries a reverse-conversion notice. "}

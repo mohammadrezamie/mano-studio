@@ -3827,3 +3827,94 @@ test("Converted files get usable Windows suggestions without changing the source
   assert.equal(await page.evaluate(()=>window.requests.length),4);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Source workspaces disclose when same-tab draft recovery cannot keep the current text",async()=>{
+ const url="http://127.0.0.1:4328";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4328","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const rtl="AC ← 0",asm="ORG 100\nCLA\nHLT\nEND";
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    const save=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+     if(window.failDraftCheckpoint&&this===sessionStorage&&key.startsWith("mano.classroom.session-draft.v1.")){
+      throw new DOMException("Synthetic session storage quota", "QuotaExceededError");
+     }
+     return save.call(this,key,value);
+    };
+   },lang);
+   await page.goto(url);
+   const get=id=>page.getByTestId(id);
+   const activate=async kind=>{
+    if(kind==="cpu"){await get("nav-cpu").click();return;}
+    await get("nav-rtl").click();
+    if(kind==="asm"){await get("direction-reverse").click();return;}
+    if(await get("direction-forward").isVisible())await get("direction-forward").click();
+    if(!(await get("rtl-source").isVisible()))await get("rtl-editor-toggle").click();
+   };
+   const checkpoint=kind=>"mano.classroom.session-draft.v1."+kind;
+   const remember=async(kind,text)=>page.waitForFunction(({key,text})=>{
+    const value=sessionStorage.getItem(key);
+    return value!==null&&JSON.parse(value).source===text;
+   },{key:checkpoint(kind),text},{timeout:3500});
+   for(const [kind,id,good] of [["rtl","rtl-source",rtl],["asm","reverse-source",asm],["cpu","cpu-source",asm]]){
+    await activate(kind);
+    const input=get(id),notice=get("source-recovery-"+kind);
+    await input.fill(good);
+    await remember(kind,good);
+    assert.equal(await notice.count(),0);
+    if(kind==="asm"){
+     // Dispatch a large textarea input without simulating half a million keystrokes.
+     const enterLarge=async extra=>input.evaluate((element,extra)=>{
+      const setValue=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set;
+      const row="# "+"ش".repeat(126)+"\n\n";
+      const text=row.repeat(4096)+extra;
+      setValue.call(element,text);
+      element.dispatchEvent(new Event("input",{bubbles:true}));
+      return {length:text.length,bytes:new TextEncoder().encode(text).length};
+     },extra);
+     // Multibyte text can exceed the limit while its JS code-unit length still fits.
+     const boundary=await enterLarge("");
+     assert.equal(boundary.bytes,1024*1024);
+     await page.waitForFunction(({key,length})=>{
+      const value=sessionStorage.getItem(key);
+      return value!==null&&JSON.parse(value).source.length===length;
+     },{key:checkpoint(kind),length:boundary.length},{timeout:5000});
+     assert.equal(await notice.count(),0);
+     await enterLarge("ش");
+     await notice.waitFor({timeout:3500});
+     assert.equal(await notice.getAttribute("role"),"status");
+     assert.match(await notice.textContent(),lang==="en"?/1 MiB/:/۱ مِبی‌بایت/);
+     assert.equal(await input.evaluate(e=>e.value.length),boundary.length+1);
+     assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),checkpoint(kind)),null,"no stale draft is recovered instead");
+    }
+    await page.evaluate(()=>{window.failDraftCheckpoint=true;});
+    const unsaved=good+"\n# kept in the editor";
+    await input.fill(unsaved);
+    await page.waitForFunction(({kind,lang})=>{
+     const node=document.querySelector('[data-testid="source-recovery-'+kind+'"]');
+     return node?.textContent?.includes(lang==="en"?"could not keep":"نتوانست");
+    },{kind,lang},{timeout:3500});
+    assert.equal(await input.inputValue(),unsaved);
+    assert.equal(await input.evaluate(e=>document.activeElement===e),true,"the recovery notice must not steal typing focus");
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),checkpoint(kind)),null);
+    await page.evaluate(()=>{window.failDraftCheckpoint=false;});
+    const recovered=good+"\n# recovery resumed";
+    await input.fill(recovered);
+    await remember(kind,recovered);
+    await notice.waitFor({state:"hidden"});
+   }
+   await page.reload();
+   for(const [kind,id,good] of [["rtl","rtl-source",rtl],["asm","reverse-source",asm],["cpu","cpu-source",asm]]){
+    await activate(kind);
+    assert.equal(await get(id).inputValue(),good+"\n# recovery resumed");
+   }
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

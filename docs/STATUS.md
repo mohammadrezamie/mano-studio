@@ -1,3 +1,7 @@
+## 2026-12-09 — disclose unavailable source-draft recovery
+
+The Gen 2 RTL, Assembly and Basic Computer editors now disclose when this tab cannot keep its source recovery copy, including drafts above the 1 MiB UTF-8 limit and browser storage failures. The notice clears after a successful checkpoint. The current text remains editable and is never truncated; this is not a native Save As operation or a change to public downloads.
+
 ## 2026-12-08 — locate malformed execution groups in RTL traces
 
 For rejected timed and untimed traces, keep the specific existing diagnostic when possible. Otherwise, when a known memory-instruction execution prefix matches exactly, report the first divergent group rather than the earlier correct group. The result remains a rejection; accepted syntax, instruction mappings, and public downloads are unchanged.

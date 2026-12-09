@@ -5,6 +5,7 @@ import {localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
 import type {Diagnostic} from "./rtl";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
+import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {CpuDataflow} from "./CpuDataflow";
 import type {DataflowFrame} from "./CpuDataflow";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
@@ -36,7 +37,7 @@ const clockLimits=[32,128,256,512] as const;
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fa=lang==="fa";
- const {source,setSource,mode:limit,setMode:setLimit}=useSessionDraft<number>("cpu",example,128,clockLimits);
+ const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem}=useSessionDraft<number>("cpu",example,128,clockLimits);
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
  const [pending,setPending]=useState<{text:string;fileName?:string}|null>(null);
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
@@ -114,6 +115,7 @@ export function CpuPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
  <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" dir="ltr" spellCheck={false} value={source} onChange={e=>{invalidate();setSource(e.target.value);}}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading} onClick={requestExample}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" disabled={!native||busy||reading||!!pending||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
+ <SourceRecoveryNotice kind="cpu" lang={lang} problem={recoveryProblem}/>
  {reading&&<p role="status">{fa?"در حال خواندن فایل…":"Reading file…"}</p>}
  {fileError&&<p data-testid="cpu-file-error" className="rtlError" role="alert"><bdi>{fileError.code}</bdi> · {localizeDiagnostic(fileError,lang).message}</p>}
  {pending&&<div className="rtlReplacePrompt" role="group" aria-label={pending.fileName?(fa?"جایگزینی با فایل":"Replace with file"):(fa?"جایگزینی با مثال":"Replace with example")} onKeyDown={event=>{
