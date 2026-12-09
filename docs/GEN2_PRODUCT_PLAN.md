@@ -125,3 +125,5 @@ The deterministic generator was run from the exact source at `8590e4d42b93c6d77b
 ## Address-preserving RTL document boundary
 
 Accept one UTF-8 byte-order marker at the beginning of a document, including a timed listing with explicit word declarations. Do not remove a second marker at the start of an instruction body: a word declaration groups instructions but does not start a new file. The strict and guided entry points keep the physical error line across LF, CRLF and CR sources. The exported instruction format, operand validation and release downloads are unchanged.
+
+Reopening a workbench-generated Assembly export carries its exact round-trip notices into later RTL output. A notice identifies an earlier omission, not data or memory layout measured in the current file. A later RTL conversion keeps those warnings and does not offer a direct Computer handoff for a known incomplete listing.

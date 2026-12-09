@@ -273,3 +273,57 @@ test("Sending translated Assembly to Computer requires consent and never runs it
   assert.equal(await send.isDisabled(),true,"A known incomplete reverse round-trip must not be sent");
  }finally{await browser?.close();server.kill();}
 });
+
+test("Reopened exported Assembly keeps loss warnings through another round trip",async()=>{
+ const url="http://127.0.0.1:4296";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4296","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  const data="# Round-trip notice: original data words are not reproduced. Keep the original assembly.";
+  const layout="# Round-trip notice: the original memory layout is not reproduced.";
+  const assembly=["CLA","HLT","",data,layout,""].join("\n");
+  await page.addInitScript(({data,layout,assembly})=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="translate_assembly"){
+     if(args.source!==assembly)throw Error("Expected reopened Assembly");
+     return {rtl:["AC ← 0","S ← 0","",data,"",layout].join("\n"),lines:[1,2],data_words:0,symbolic:false,layout_omitted:false};
+    }
+    if(command==="translate_rtl")return {assembly:"CLA\nHLT",lines:[1,2],guidance:null};
+    if(command==="save_export_file"){window.roundTripFile=args.content;return "round-trip.asm";}
+    return {};
+   }}};
+  },{data,layout,assembly});
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  await get("direction-reverse").click();
+  await get("reverse-file").setInputFiles({name:"reopened.asm",mimeType:"text/plain",buffer:Buffer.from(assembly)});
+  await get("reverse-file-confirm").click();
+  await get("reverse-convert").click();
+  const inherited=get("reverse-inherited-notice");
+  await inherited.waitFor();
+  assert.match(await inherited.innerText(),/earlier conversion/);
+  assert.match(await inherited.innerText(),/data words/);
+  assert.match(await inherited.innerText(),/memory layout/);
+  assert.equal(await get("reverse-data-note").count(),0,"do not claim a new omission in the reopened file");
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی",exact:true}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await inherited.innerText(),/تبدیل قبلی/);
+  assert.match(await inherited.innerText(),/چیدمان اصلی حافظه/);
+  await get("reverse-transfer").click();
+  await get("reverse-transfer-confirm").click();
+  await get("rtl-convert").click();
+  await get("rtl-round-trip-notice").waitFor();
+  assert.equal(await get("rtl-output").inputValue(),"CLA\nHLT");
+  assert.equal(await get("rtl-send-computer").isDisabled(),true);
+  await get("rtl-export").click();
+  await page.waitForFunction(()=>window.roundTripFile!==undefined);
+  assert.equal(await page.evaluate(()=>window.roundTripFile),assembly);
+ }finally{await browser?.close();server.kill();}
+});

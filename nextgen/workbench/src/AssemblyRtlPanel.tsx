@@ -1,11 +1,11 @@
-import {useLayoutEffect,useRef,useState} from "react";
+import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
-import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic} from "./rtl";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
@@ -16,6 +16,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  // File read failures do not replace the diagnosis attached to the current source.
  const [fileError,setFileError]=useState<Diagnostic|null>(null);
  const error=fileError??conversionError;
+ const inherited=useMemo(()=>result?roundTripCaveats(result.rtl,false):null,[result]);
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
  const keep=useRef<HTMLButtonElement>(null);
  // A file read may finish while another workspace owns focus.
@@ -92,6 +93,13 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   {result.data_words>0&&(fa?`این خروجی ${result.data_words} کلمهٔ داده را بازتولید نمی‌کند. `:`This listing omits ${result.data_words} data word${result.data_words===1?"":"s"}. `)}
   {result.layout_omitted&&(fa?"این خروجی چیدمان اصلی حافظه را بازتولید نمی‌کند. ":"This listing does not preserve the original memory layout. ")}
   {fa?"برای ساخت دوبارهٔ برنامهٔ کامل، فایل اسمبلی اصلی را نگه دارید.":"Keep the original assembly to rebuild the complete program."}
+ </p>}
+ {inherited&&(inherited.operands||inherited.data||inherited.layout)&&<p className="rtlError" role="status" data-testid="reverse-inherited-notice">
+  {fa?"فایل اسمبلی ورودی از تبدیل قبلی ناقص بوده است. ":"The input already carried a warning from an earlier conversion. "}
+  {inherited.operands&&(fa?"آدرس عملوندهای اصلی حفظ نشده‌اند. ":"Original operand addresses were not preserved. ")}
+  {inherited.data&&(fa?"کلمه‌های دادهٔ اصلی حفظ نشده‌اند. ":"Original data words were not preserved. ")}
+  {inherited.layout&&(fa?"چیدمان اصلی حافظه حفظ نشده است. ":"The original memory layout was not preserved. ")}
+  {fa?"برای اجرای برنامهٔ کامل، از فایل اسمبلی اصلی استفاده کنید.":"Use the original assembly file to run the complete program."}
  </p>}
  <p className="hint">{mode==="compact"?(fa?"در حالت فشرده، آدرس دستورها حفظ می‌شود.":"Compact mode preserves instruction operands."):mode==="addressed"?(fa?"کلمه ماشین در اعلان #@mano-word ثبت می‌شود. در تبدیل مجدد، موتور تطابق دستور و آدرس‌دهی را با ریزعملیات بررسی می‌کند؛ آدرس از اعلان صریح گرفته می‌شود، نه از حدس.":"The #@mano-word declaration preserves the machine word. Forward conversion validates the opcode and addressing mode against the actual microoperations; the operand is explicitly declared, not inferred."):(fa?"در ریزعملیات عمومی، آدرس اصلی فقط در توضیح ثبت می‌شود؛ تبدیل دوباره به اسمبلی آدرس X می‌دهد.":"Generic microoperations retain original addresses only in comments; forward translation returns X operands.")} {fa?"خروجی بر اساس ترتیب متن است، نه مسیر واقعی اجرا.":"Output follows source order, not actual execution order."}</p>
  </section>;
