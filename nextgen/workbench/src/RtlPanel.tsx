@@ -7,6 +7,7 @@ import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {buildGuidedAssembly} from "./guided-export.js";
 import {readSourceFile,sourceContainerLimitError} from "./project";
+import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
@@ -185,7 +186,7 @@ export function RtlPanel({lang,active,theme}:{lang:"en"|"fa";active:boolean;them
   const assemblyContent=annotated?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
   const roundTripNotes=roundTrip?roundTripExportNotes(roundTrip):[];
   const content=roundTripNotes.length?assemblyContent+"\n"+roundTripNotes.join("\n")+"\n":assemblyContent;
-  const exportName=(fileName.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9._\- \u0600-\u06ff\u200c]/g,"_")||"program")+(annotated?".guided":"")+".asm";
+  const exportName=sourceExportName(fileName,annotated?"guided":"asm");
   if(native){
    // The native dialog owns this snapshot, not any later source revision.
    const savedRevision=revision.current;
