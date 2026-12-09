@@ -6,6 +6,7 @@ mod cpu;
 mod export;
 mod export_probe;
 mod updater;
+mod package_evidence;
 
 #[derive(serde::Deserialize)]
 struct CircuitNode {
@@ -187,6 +188,13 @@ fn main() {
         .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu])
         .setup(move |app| {
             if enabled {
+                if let Some(expected) = args.iter().find_map(|arg| arg.strip_prefix("--smoke-expect-package=")) {
+                    let actual = package_evidence::observe(app.handle(), updater::installed_channel());
+                    if actual != expected {
+                        return Err(std::io::Error::other(format!("Package evidence: expected {expected}, got {actual}")).into());
+                    }
+                    println!("Package evidence verified: {actual}");
+                }
                 app.manage(export_probe::Probe::new(rtl_first)?);
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
