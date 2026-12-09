@@ -1,0 +1,78 @@
+name: Gen 2 Stable v1.0.1 exact upgrade review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    branches: ['release/gen2-v1.0.1-candidate']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    if: contains(github.event.pull_request.labels.*.name, 'track: stable') && github.event.pull_request.number == 484 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/gen2-stable-v101-upgrade-review'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check upgrade script PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path nextgen/desktop/stable_upgrade_probe.ps1).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+      - name: Verify the frozen successful candidate run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/47993234202" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate run lookup failed' }
+          if ($run.status -cne 'completed' -or $run.conclusion -cne 'success' -or
+              $run.head_sha -cne '6ae12de4714e43e82c1cda9814b70c14a0644546' -or
+              $run.head_branch -cne 'release/gen2-v1.0.1-candidate' -or
+              $run.event -cne 'pull_request' -or $run.path -cne '.github/workflows/gen2-stable-v101-candidate.yml' -or
+              @($run.pull_requests | Where-Object { $_.number -eq 483 }).Count -ne 1) {
+            throw 'Exact candidate run is not qualified for this probe'
+          }
+          $artifacts = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/47993234202/artifacts" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Artifact lookup failed' }
+          $matches = @($artifacts.artifacts | Where-Object { $_.name -ceq 'mano-studio-v1.0.1-windows-x64-release-candidate' -and !$_.expired })
+          if ($matches.Count -ne 1 -or $matches[0].id -ne 16138399067 -or $matches[0].digest -cne 'sha256:d87afeaf51c077034a5934509e5374b97ead5874f3c55c6a269a29adba9882fc') { throw 'Expected the frozen non-expired exact candidate artifact' }
+          New-Item -ItemType Directory -Force upgrade-evidence | Out-Null
+          $matches[0] | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 upgrade-evidence/candidate-artifact.json
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47993234202
+          name: mano-studio-v1.0.1-windows-x64-release-candidate
+          path: candidate
+      - name: Verify candidate evidence and run hosted upgrade
+        shell: pwsh
+        run: |
+          $q = Get-Content candidate/qualification.json -Raw | ConvertFrom-Json
+          if ($q.source_tree -cne 'eb0be212a07b6d2a352014300e8c99f5a33a4737' -or
+              $q.version -cne '1.0.1' -or $q.channel -cne 'stable' -or
+              $q.exact_pair -ne $true -or $q.executable_version_verified -ne $true -or
+              $q.hosted_install -ne $true -or $q.portable_smoke -ne $true -or
+              $q.uninstall_passed -ne $true -or $q.public_release_approved -ne $false -or
+              $q.exe_sha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Unexpected candidate qualification' }
+          $name = 'ManoStudio-Setup-v1.0.1-x64.exe'
+          $candidate = Join-Path (Resolve-Path candidate).Path $name
+          $hash = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant()
+          $checksum = (Get-Content -LiteralPath "$candidate.sha256" -Raw).Trim()
+          if ($checksum -cne "$hash  $name" -or (Get-Item -LiteralPath $candidate).Length -ne $q.setup_bytes) {
+            throw 'Candidate Setup bytes disagree with qualification/checksum'
+          }
+          $previous = Join-Path $env:RUNNER_TEMP 'ManoStudio-Setup-v1.0.0-x64.exe'
+          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 300 --output $previous 'https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe'
+          if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $previous).Length -ne 304235295) { throw 'Frozen public Setup download failed' }
+          ./nextgen/desktop/stable_upgrade_probe.ps1 -PreviousSetup $previous -CandidateSetup $candidate -CandidateSha256 $hash -CandidateExeSha256 $q.exe_sha256 -Evidence upgrade-evidence/upgrade.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-stable-v101-upgrade-evidence
+          path: upgrade-evidence/
+          if-no-files-found: warn
+          retention-days: 14
