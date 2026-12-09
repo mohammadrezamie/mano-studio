@@ -1,7 +1,7 @@
 //! Strict, bounded recognition of complete timed Mano instruction traces.
 //! Each microstep is an unordered set of simultaneous transfers; steps are ordered.
 //! A decoder qualifier must agree with the recognized instruction and timing.
-use super::{canonicalize,diag,lex,Diagnostic};
+use super::{canonicalize,diag,lex,validate_delimiters,Diagnostic};
 use std::{collections::HashMap, sync::OnceLock};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -128,27 +128,6 @@ fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
 fn transfers(raw:&str,line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let tokens=canonicalize(lex(raw,line,false)?);
     transfers_from_tokens(&tokens,line)
-}
-fn validate_delimiters(tokens:&[Token],line:usize)->Result<(),Diagnostic>{
-    let mut stack:Vec<(&str,usize)>=Vec::new();
-    for token in tokens{
-        match token.text.as_str(){
-            "("|"["=>stack.push((token.text.as_str(),token.column)),
-            ")"|"]"=>{
-                let Some((opening,_))=stack.pop() else{
-                    return Err(diag(line,token.column,"RTL_SYNTAX","Unmatched closing delimiter"));
-                };
-                if !matches!((opening,token.text.as_str()),("(",")")|("[","]")){
-                    return Err(diag(line,token.column,"RTL_SYNTAX","Mismatched closing delimiter"));
-                }
-            }
-            _=>{}
-        }
-    }
-    if let Some((_,column))=stack.last(){
-        return Err(diag(line,*column,"RTL_SYNTAX","Unclosed opening delimiter"));
-    }
-    Ok(())
 }
 fn transfers_from_tokens(tokens:&[Token],line:usize)->Result<Vec<Vec<String>>,Diagnostic>{
     let mut groups=Vec::new();let mut group=Vec::new();

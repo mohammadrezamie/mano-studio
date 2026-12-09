@@ -475,6 +475,27 @@ fn address(token:&Token,number:usize,symbols:Option<&std::collections::BTreeMap<
     u16::from_str_radix(s,16).ok().filter(|n|*n<=0xFFF)
         .ok_or_else(||diag(number,token.column,"ADDRESS_RANGE","Effective address exceeds 12 bits"))
 }
+fn validate_delimiters(tokens:&[Token],line:usize)->Result<(),Diagnostic>{
+    let mut stack:Vec<(&str,usize)>=Vec::new();
+    for token in tokens{
+        match token.text.as_str(){
+            "("|"["=>stack.push((token.text.as_str(),token.column)),
+            ")"|"]"=>{
+                let Some((opening,_))=stack.pop() else{
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Unmatched closing delimiter"));
+                };
+                if !matches!((opening,token.text.as_str()),("(",")")|("[","]")){
+                    return Err(diag(line,token.column,"RTL_SYNTAX","Mismatched closing delimiter"));
+                }
+            }
+            _=>{}
+        }
+    }
+    if let Some((_,column))=stack.last(){
+        return Err(diag(line,*column,"RTL_SYNTAX","Unclosed opening delimiter"));
+    }
+    Ok(())
+}
 fn recognize(tokens:&[Token],compiled:&[(&Rule,Vec<Token>)],line:usize,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Instruction,Diagnostic>{
     let mut address_fault=None;
     for (rule,pattern) in compiled{
@@ -565,6 +586,11 @@ fn translate_shorthand_impl(source:&str,symbols:Option<&std::collections::BTreeM
     let mut instructions=Vec::new();
     for (i,line) in source_lines(source).enumerate(){
         for tokens in sequential_groups(line,i+1)?{
+            // A delimiter cannot span simultaneous transfers. Offsets have
+            // already been rebased to the original physical line.
+            for transfer in tokens.split(|token|token.text==","){
+                validate_delimiters(transfer,i+1)?;
+            }
             instructions.push(recognize(&tokens,compiled,i+1,symbols)?);
         }
     }
