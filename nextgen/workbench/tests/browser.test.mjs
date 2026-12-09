@@ -1314,11 +1314,22 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-file-confirm").click();
   const qtRtlText="D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0";
   assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
-  for(const file of [await qtFile(qtAsm,"wrong-editor.mano"),
+  await picker.setInputFiles(await qtFile(qtAsm,"wrong-editor.mano"));
+  await page.getByTestId("rtl-error").filter({hasText:"SOURCE_PROJECT_ASM"}).waitFor({timeout:4000});
+  assert.match(await page.getByTestId("rtl-error").textContent(),/Assembly to RTL/);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+  assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+  await picker.setInputFiles(await qtFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url),"circuit.mano"));
+  await page.getByTestId("rtl-error").filter({hasText:"SOURCE_PROJECT_CIRCUIT"}).waitFor({timeout:4000});
+  assert.match(await page.getByTestId("rtl-error").textContent(),/Circuit lab/);
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
+  assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+  for(const file of [
    {name:"duplicate.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":1,"kind":"rtl","payload":"first","payload":"last"}')},
-   {name:"wrong-version.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":2,"kind":"rtl","payload":"bad"}')}]) {
+   {name:"wrong-version.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-studio","version":2,"kind":"rtl","payload":"bad"}')},
+   {name:"invalid-circuit.mano",mimeType:"application/json",buffer:Buffer.from('{"format":"mano-project","version":1,"kind":"circuit","payload":{"nodes":[{}],"wires":[]}}')}]) {
    await picker.setInputFiles(file);
-   await page.getByTestId("rtl-error").waitFor();
+   await page.getByTestId("rtl-error").filter({hasText:"SOURCE_PROJECT_FORMAT"}).waitFor({timeout:4000});
    assert.match(await page.getByTestId("rtl-error").textContent(),/SOURCE_PROJECT_FORMAT/);
    assert.equal(await page.getByTestId("rtl-source").inputValue(),qtRtlText);
    assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
@@ -1541,7 +1552,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
   await reversePicker.setInputFiles(await qtFile(qtRtl,"wrong-editor.mano"));
   await page.getByTestId("reverse-error").waitFor();
-  assert.match(await page.getByTestId("reverse-error").textContent(),/SOURCE_PROJECT_FORMAT/);
+  assert.match(await page.getByTestId("reverse-error").textContent(),/SOURCE_PROJECT_RTL.*مبدل RTL به اسمبلی/);
   assert.equal(await page.getByTestId("reverse-error").getAttribute("role"),"alert");
   assert.equal(await page.getByTestId("reverse-source").inputValue(),qtAsmText);
   await page.getByTestId("reverse-source").fill("LDA 100\nINC\nHLT");
@@ -3307,7 +3318,7 @@ test("Computer opens Assembly files without replacing a draft or trace before co
   await keep.press("Escape");
   assert.equal(await file.evaluate(e=>document.activeElement===e),true);
   await open("not-assembly.mano",Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind:"rtl",payload:"AC ← 0"})));
-  await get("cpu-file-error").filter({hasText:"SOURCE_PROJECT_FORMAT"}).waitFor();
+  await get("cpu-file-error").filter({hasText:"SOURCE_PROJECT_RTL"}).waitFor({timeout:4000});
   assert.equal(await editor.inputValue(),authorText);
   assert.equal(await clock.textContent(),firstFrame);
 

@@ -98,6 +98,9 @@ export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm")
  if(reason==="SOURCE_FILE_BINARY")return {...base,code:reason,message:"File contains NUL characters. Save the source as UTF-8 text and try again."};
  if(reason==="SOURCE_FILE_BOM")return {...base,code:reason,message:"Use only one UTF-8 or UTF-16 byte-order marker (BOM) at the beginning of the source file."};
  if(reason==="SOURCE_FILE_ENCODING")return {...base,code:reason,message:"This source file is not valid UTF-16 text. Save it as UTF-8 or UTF-16 with a single BOM and try again."};
+ if(reason==="SOURCE_PROJECT_RTL")return {...base,code:reason,message:"This file contains an RTL source project. Open it in RTL to Assembly."};
+ if(reason==="SOURCE_PROJECT_ASM")return {...base,code:reason,message:"This file contains an Assembly source project. Open it in Assembly to RTL or Computer."};
+ if(reason==="SOURCE_PROJECT_CIRCUIT")return {...base,code:reason,message:"This is a circuit project. Open it in Circuit lab."};
  if(/\.mano$/i.test(name))return {...base,code:"SOURCE_PROJECT_FORMAT",message:"Select a valid Qt Beta "+kind.toUpperCase()+" source project."};
  return {...base,code:"RTL_FILE",message:"Unable to read a UTF-8 "+(kind==="rtl"?"RTL":"assembly")+" file"};
 }
@@ -168,6 +171,9 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_AMBIGUOUS:"بیش از یک تفسیر ممکن است؛ زمان‌بندی یا دستور فشرده را مشخص کنید.",
  RTL_MODE:"حالت تبدیل شناخته‌شده نیست.",
  SOURCE_PROJECT_LIMIT:"اندازهٔ سند Qt بیش از ۲٬۰۰۰٬۰۰۰ بایت است؛ پیش از واردکردن آن را در نسخهٔ Qt تقسیم کنید.",
+ SOURCE_PROJECT_RTL:"این فایل پروژهٔ متن RTL است. آن را در مبدل RTL به اسمبلی باز کنید.",
+ SOURCE_PROJECT_ASM:"این فایل پروژهٔ متن اسمبلی است. آن را در مبدل اسمبلی به RTL یا پردازنده باز کنید.",
+ SOURCE_PROJECT_CIRCUIT:"این فایل پروژهٔ مدار است. آن را در آزمایشگاه مدار باز کنید.",
  SOURCE_PROJECT_FORMAT:"یک سند معتبر از نوع متن همین ویرایشگر در نسخه بتای Qt انتخاب کنید.",
  SOURCE_FILE_BOM:"نشانگر آغاز متن (BOM) فقط یک بار در ابتدای فایل UTF-8 یا UTF-16 مجاز است.",
  SOURCE_FILE_ENCODING:"این فایل متن UTF-16 معتبر نیست. آن را با UTF-8 یا UTF-16 دارای یک نشانگر آغاز متن ذخیره کنید و دوباره امتحان کنید.",

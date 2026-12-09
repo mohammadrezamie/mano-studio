@@ -480,7 +480,8 @@ async function ready(){
    };
    const importedProgram="ORG 101\nCLA\nINC\nHLT\nEND";
    importCpuFile("rtl","AC ← 0");
-   await wait(()=>cpuNode("cpu-file-error")?.textContent.includes("SOURCE_PROJECT_FORMAT"));
+   await wait(()=>cpuNode("cpu-file-error")?.textContent.includes("SOURCE_PROJECT_RTL"));
+   if(!/RTL to Assembly|مبدل RTL به اسمبلی/.test(cpuNode("cpu-file-error").textContent))throw Error("Wrong-editor file diagnostic did not name the RTL workspace");
    if(cpuSource.value!==originalCpuSource||!cpuNode("cpu-clock")?.textContent.startsWith("2 / 21"))throw Error("Rejected CPU import changed the draft or trace");
    importCpuFile("asm",importedProgram.replace(/\n/g,"\r\n"));
    await wait(()=>document.activeElement===cpuNode("cpu-file-cancel"));
