@@ -18,3 +18,7 @@ The label-triggered read-only workflow is bound to PR #484, same-repository QA b
 ## Candidate failure and replacement — 2026-12-08
 
 The initial run 47992151246 failed at the exact MIT license mapping for the new desktop version; no executable artifact was produced. #483 fixes the mapping without relaxing license checks. The workflow now pins replacement run 47993234202, head 6ae12de4714e43e82c1cda9814b70c14a0644546 and tree eb0be212a07b6d2a352014300e8c99f5a33a4737. Do not trigger until the replacement build succeeds. The previous push-event workflow record 47993025794 failed without any jobs; it is not an executed upgrade test. The intended label event still requires confirmation.
+
+## Activation repair — 2026-12-09
+
+Run 47993234202 succeeded and produced exact candidate artifact 16138399067 (archive SHA-256 d87afeaf51c077034a5934509e5374b97ead5874f3c55c6a269a29adba9882fc). The label is present on #484, but no label-event job was observable. The workflow now also accepts ordinary PR synchronize/open/reopen events and checks the existing label and all same-repository/candidate guards. Rebuild the corrupted PowerShell parameter declaration from the original single-copy script and check PowerShell parser errors before artifact download. This does not rebuild or modify the qualified candidate. Actual hosted upgrade evidence remains pending.

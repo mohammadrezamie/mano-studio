@@ -1,20 +1,27 @@
 name: Gen 2 Stable v1.0.1 exact upgrade review
 on:
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, reopened, labeled]
     branches: ['release/gen2-v1.0.1-candidate']
 permissions:
   contents: read
   actions: read
 jobs:
   upgrade:
-    if: github.event.label.name == 'track: stable' && github.event.pull_request.number == 484 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/gen2-stable-v101-upgrade-review'
+    if: contains(github.event.pull_request.labels.*.name, 'track: stable') && github.event.pull_request.number == 484 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/gen2-stable-v101-upgrade-review'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check upgrade script PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path nextgen/desktop/stable_upgrade_probe.ps1).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { throw ($errors | Out-String) }
       - name: Verify the frozen successful candidate run
         shell: pwsh
         env:
@@ -32,7 +39,7 @@ jobs:
           $artifacts = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/47993234202/artifacts" | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'Artifact lookup failed' }
           $matches = @($artifacts.artifacts | Where-Object { $_.name -ceq 'mano-studio-v1.0.1-windows-x64-release-candidate' -and !$_.expired })
-          if ($matches.Count -ne 1) { throw 'Expected one non-expired exact candidate artifact' }
+          if ($matches.Count -ne 1 -or $matches[0].id -ne 16138399067 -or $matches[0].digest -cne 'sha256:d87afeaf51c077034a5934509e5374b97ead5874f3c55c6a269a29adba9882fc') { throw 'Expected the frozen non-expired exact candidate artifact' }
           New-Item -ItemType Directory -Force upgrade-evidence | Out-Null
           $matches[0] | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 upgrade-evidence/candidate-artifact.json
       - uses: actions/download-artifact@v4
