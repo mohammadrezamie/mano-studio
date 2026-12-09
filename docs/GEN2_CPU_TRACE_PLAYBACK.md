@@ -1,0 +1,5 @@
+# Basic Computer — trace playback
+
+Owner product milestone #521; UX and simulator issues #183/#174. Add user-initiated play/pause/replay, first-frame seek and four playback rates to the existing native trace viewer. Every displayed register, memory and data-transfer state comes from the same precomputed Rust trace; playback does not execute or reassemble the program, and the rate is display timing, not simulated hardware clock frequency. Manual stepping/seeking pauses playback. Stop at final frame, pause when leaving the workspace, when replacement/import/trace activity blocks viewing, or when document visibility is lost. No automatic replay on return. Respect existing explicit run and incomplete-listing review gates.
+
+Browser fixture regression exercises frame boundaries, one IPC execution, replay, manual pause, navigation and editing. Actual native Windows and browser qualification pending. This is a playback UX increment, not a new CPU timing engine or full simulation coverage. No public release changes.

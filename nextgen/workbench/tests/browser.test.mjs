@@ -3929,3 +3929,53 @@ test("Source workspaces disclose when same-tab draft recovery cannot keep the cu
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("CPU playback reuses recorded frames, stops at boundaries and pauses when leaving",async()=>{
+ const url="http://127.0.0.1:4240";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4240","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.traceInvocations=0;
+   const initial={ar:0,dr:0,ir:0,ac:0,pc:0x100,sc:0,i:false,e:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0};
+   window.__TAURI__={core:{invoke:async command=>{
+    if(command!=="trace_cpu")return {};
+    window.traceInvocations++;
+    return {image:[[0x100,0x7400]],initial,stop:"LIMIT",frames:Array.from({length:6},(_,i)=>({timing:i%3,registers:{...initial,ac:i+1,sc:(i+1)%3},memory_read:null,memory_write:null,rtl:"fixture clock",source_line:null}))};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-cpu").click();
+  await get("cpu-run").click();await get("cpu-playback").waitFor();
+  await get("cpu-speed").selectOption("125");
+  await get("cpu-playback").click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("6 / 6"));
+  await page.waitForFunction(()=>document.querySelector('[data-testid="cpu-playback"]')?.textContent.includes("Replay"));
+  assert.equal(await page.locator('[data-register="AC"] strong').textContent(),"0006");
+  assert.equal(await page.evaluate(()=>window.traceInvocations),1);
+  await get("cpu-speed").selectOption("1000");
+  await get("cpu-playback").click();
+  assert.match(await get("cpu-clock").textContent(),/^0 \/ 6/);
+  await get("cpu-next").click();
+  assert.match(await get("cpu-playback").textContent(),/Play clocks/);
+  const paused=await get("cpu-clock").textContent();
+  await page.waitForTimeout(1100);
+  assert.equal(await get("cpu-clock").textContent(),paused);
+  await get("cpu-playback").click();
+  await get("nav-rtl").click();
+  await page.waitForTimeout(1100);
+  await get("nav-cpu").click();
+  assert.equal(await get("cpu-clock").textContent(),paused);
+  assert.match(await get("cpu-playback").textContent(),/Play clocks/);
+  await get("cpu-first").click();
+  assert.match(await get("cpu-clock").textContent(),/^0 \/ 6/);
+  await get("cpu-playback").click();
+  await get("cpu-source").fill("CLA");
+  assert.equal(await get("cpu-clock").count(),0);
+  assert.equal(await page.evaluate(()=>window.traceInvocations),1);
+ }finally{await browser?.close();server.kill();}
+});

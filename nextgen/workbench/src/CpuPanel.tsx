@@ -1,5 +1,5 @@
-import {useLayoutEffect,useMemo,useRef,useState} from "react";
-import {Cpu,Play,ChevronLeft,ChevronRight,RotateCcw,FileText} from "lucide-react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
+import {Cpu,Play,Pause,ChevronLeft,ChevronRight,RotateCcw,FileText} from "lucide-react";
 import {native} from "./model";
 import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats} from "./rtl";
 import type {Diagnostic} from "./rtl";
@@ -42,6 +42,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const [pending,setPending]=useState<{text:string;fileName?:string;fromRtl?:boolean}|null>(null);
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
  const [reviewedIncomplete,setReviewedIncomplete]=useState(false);
+ const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(500);
  const caveats=useMemo(()=>roundTripCaveats(source,false),[source]);
  const incomplete=caveats.operands||caveats.data||caveats.layout;
  const needsReview=incomplete||caveats.guided;
@@ -71,7 +72,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  }
 
  function invalidate(){
-  revision.current++;setTrace(null);setIndex(0);setBusy(false);setError(null);
+  setPlaying(false);revision.current++;setTrace(null);setIndex(0);setBusy(false);setError(null);
   setReading(false);setFileError(null);setPending(null);
  }
  function editSource(text:string){invalidate();setReviewedIncomplete(false);setSource(text);}
@@ -104,14 +105,37 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  }
  async function run(){
   if(!native||busy||reading||pending||traceBlocked||!source.trim()||!tauri?.core?.invoke)return;
-  const id=++revision.current;setBusy(true);setError(null);setTrace(null);setIndex(0);
+  const id=++revision.current;setPlaying(false);setBusy(true);setError(null);setTrace(null);setIndex(0);
   try{const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});if(id===revision.current)setTrace(t);}
   catch(e){if(id===revision.current)setError(readCpuFault(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
+ // Playback is a view of immutable native trace frames, not a second CPU.
+ const frameCount=trace?.frames.length??0;
+ const playbackBlocked=!active||busy||reading||!!pending||!frameCount;
+ useEffect(()=>{
+  if(!playing)return;
+  if(playbackBlocked||index>=frameCount){setPlaying(false);return;}
+  const timer=window.setTimeout(()=>setIndex(i=>Math.min(frameCount,i+1)),speed);
+  return ()=>window.clearTimeout(timer);
+ },[playing,playbackBlocked,index,frameCount,speed,trace]);
+ useEffect(()=>{
+  const pauseWhenHidden=()=>{if(document.hidden)setPlaying(false);};
+  document.addEventListener("visibilitychange",pauseWhenHidden);
+  return ()=>document.removeEventListener("visibilitychange",pauseWhenHidden);
+ },[]);
+ function togglePlayback(){
+  if(playbackBlocked)return;
+  if(playing){setPlaying(false);return;}
+  if(index>=frameCount)setIndex(0);
+  setPlaying(true);
+ }
+ function seekClock(value:number){
+  setPlaying(false);setIndex(Math.max(0,Math.min(frameCount,value)));
+ }
  // React can batch several control activations before a button becomes disabled.
  function moveClock(delta:number){
-  if(trace)setIndex(i=>Math.max(0,Math.min(trace.frames.length,i+delta)));
+  setPlaying(false);if(trace)setIndex(i=>Math.max(0,Math.min(trace.frames.length,i+delta)));
  }
  const frame=trace&&index>0?trace.frames[index-1]:null;
  const regs=frame?.registers??trace?.initial;
@@ -151,8 +175,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  <button data-testid={pending.fromRtl?"cpu-rtl-confirm":pending.fileName?"cpu-file-confirm":"cpu-example-confirm"} className="primary" onClick={()=>{if(pending.fromRtl&&pending.text===source)keepDraft();else replaceSource(pending.text);}}>{fa?"جایگزینی":"Replace"}</button>
  </div>}</div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>
- {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>moveClock(-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?"T"+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>moveClock(1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>setIndex(trace!.frames.length)}>{fa?"پایان رد":"Last frame"}</button></div>
- <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>setIndex(Number(e.target.value))}/>
+ {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>moveClock(-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?"T"+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>moveClock(1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>seekClock(frameCount)}>{fa?"پایان رد":"Last frame"}</button></div>
+ <div className="rtlActions"><button type="button" data-testid="cpu-playback" disabled={playbackBlocked} onClick={togglePlayback}>{playing?<Pause size={16}/>:<Play size={16}/>} {playing?(fa?"مکث":"Pause"):index>=frameCount?(fa?"پخش دوباره":"Replay"):(fa?"پخش چرخه‌ها":"Play clocks")}</button><button type="button" data-testid="cpu-first" onClick={()=>seekClock(0)} disabled={index===0}>{fa?"ابتدای رد":"First frame"}</button><label><span>{fa?"سرعت نمایش":"Playback speed"}</span><select data-testid="cpu-speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1000}>0.5×</option><option value={500}>1×</option><option value={250}>2×</option><option value={125}>4×</option></select></label></div>
+ <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>seekClock(Number(e.target.value))}/>
  <div className="cpuRegisters" dir="ltr">{registers.map(([name,value,changed])=><div key={name} data-register={name} className={prev&&changed?"cpuChanged":""}><small>{name}</small><strong>{value}</strong>{prev&&changed&&<span aria-label={fa?"تغییر کرده":"Changed"}>•</span>}</div>)}</div>
  <div className="cpuFlags" dir="ltr">{(["fgi","fgo","ien"] as const).map(f=><span key={f}>{f.toUpperCase()} = {Number(regs[f])}</span>)}<span>INPR = {hex(regs.input,2)}</span><span>OUTR = {hex(regs.output,2)}</span></div>
  <p data-testid="cpu-write" dir="ltr" className="cpuWrite">{frame?.memory_write?"M["+hex(frame.memory_write[0],3)+"] ← "+hex(frame.memory_write[1]):"—"}</p>
