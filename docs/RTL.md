@@ -253,6 +253,13 @@ At the register-reference/I/O execution step (normally T3), the engine recognize
 - SKI/SKO: FGI/FGO condition and PC ← PC + 1
 - ION/IOF: IEN ← 1 / IEN ← 0
 
+Strict RTL accepts one pair of parentheses around the complete right-hand side
+of a whole-AC assignment, for example `AC ← (1 + AC)`, `AC ← (M[100])`,
+or a timed `AC ← (DR + AC), E ← Cout, SC ← 0`. The unwrapped transfer must
+still belong to an existing supported instruction. Address, carry, clock and
+sequence-counter requirements are unchanged. This does not allow grouping a
+transfer list or introduce general expression evaluation into strict mode.
+
 CIR and CIL are simultaneous 17-bit rotations of E:AC. The canonical
 textbook slice forms are:
 
