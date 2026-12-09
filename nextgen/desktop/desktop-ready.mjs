@@ -750,6 +750,54 @@ async function ready(){
    await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
    document.querySelector('[data-testid="project-export"]').click();
    await waitExport(initialExport.rtl_first?4:6);
+   // Exercise all three source-save controls through the native atomic writer.
+   // Source fixtures are intentionally invalid programs and lack a trailing LF.
+   stage=30;
+   const sourceNode=id=>document.querySelector('[data-testid="'+id+'"]');
+   const typeSource=(id,value)=>{
+    const input=sourceNode(id);
+    if(!(input instanceof HTMLTextAreaElement))throw Error("Missing source editor "+id);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,value);
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+   };
+   const waitSourceSave=async expected=>{
+    for(let i=0;i<100;i++){
+     const status=await invoke("export_count");
+     if(status.failure)throw Error("Native source save probe failed: "+status.failure);
+     if(status.source_count===expected){
+      if(status.count!==(initialExport.rtl_first?4:6))throw Error("Source save changed normal export count");
+      return;
+     }
+     await new Promise(r=>setTimeout(r,50));
+    }
+    throw Error("Native source save did not reach disk verification: "+expected);
+   };
+   await clickWhenEnabled('[data-testid="nav-rtl"]',30);
+   await clickWhenEnabled('[data-testid="direction-forward"]',30);
+   await wait(()=>!sourceNode("rtl-panel")?.hidden);
+   if(!sourceNode("rtl-source")||sourceNode("rtl-source").getClientRects().length===0){
+    await clickWhenEnabled('[data-testid="rtl-editor-toggle"]',30);
+   }
+   await wait(()=>!!sourceNode("rtl-source")&&sourceNode("rtl-source").getClientRects().length>0);
+   typeSource("rtl-source","AC ← ?\n# draft RTL");
+   await clickWhenEnabled('[data-testid="rtl-save-source"]',30);
+   await waitSourceSave(1);
+   await wait(()=>/Source saved:|ورودی ذخیره شد:/.test(sourceNode("rtl-status")?.textContent??""));
+   if(sourceNode("rtl-source")?.value!=="AC ← ?\n# draft RTL"||sourceNode("rtl-output")?.value!=="")throw Error("Saving RTL draft altered input or produced output");
+   await clickWhenEnabled('[data-testid="direction-reverse"]',30);
+   await wait(()=>!sourceNode("reverse-panel")?.hidden);
+   typeSource("reverse-source","INVALID\n# draft ASM");
+   await clickWhenEnabled('[data-testid="reverse-save-source"]',30);
+   await waitSourceSave(2);
+   await wait(()=>/Source saved:|ورودی ذخیره شد:/.test(sourceNode("reverse-status")?.textContent??""));
+   if(sourceNode("reverse-source")?.value!=="INVALID\n# draft ASM"||sourceNode("reverse-output")?.value!=="")throw Error("Saving reverse draft altered input or produced output");
+   await clickWhenEnabled('[data-testid="nav-cpu"]',30);
+   await wait(()=>!sourceNode("cpu-panel")?.hidden);
+   typeSource("cpu-source","INVALID\n# draft CPU");
+   await clickWhenEnabled('[data-testid="cpu-save-source"]',30);
+   await waitSourceSave(3);
+   await wait(()=>/Program saved:|برنامه ذخیره شد:/.test(sourceNode("cpu-save-status")?.textContent??""));
+   if(sourceNode("cpu-source")?.value!=="INVALID\n# draft CPU"||sourceNode("cpu-clock"))throw Error("Saving CPU draft altered input or ran the program");
    // Exercise the new Academy through the real installed WebView and Rust IPC.
    // Preserve the student's local progress even in an explicitly launched smoke session.
    stage=30;
