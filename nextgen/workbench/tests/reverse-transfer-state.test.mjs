@@ -573,3 +573,66 @@ test("Assembly conversion errors are announced and linked to the invalid source 
   assert.equal(await get("reverse-export").isEnabled(),true);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Assembly document and engine failures do not invent an offending source line",async()=>{
+ const url="http://127.0.0.1:4333";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4333","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({reducedMotion:"reduce"});
+  page.setDefaultTimeout(10_000);
+  const cases=[
+   {source:"; comment only",code:"ASM_EMPTY",line:1,message:"No instructions provided",invalid:true,fa:/هیچ دستور اجرایی/},
+   {source:"ORG 100\nDATA, DEC 5\nEND",code:"ASM_EMPTY",line:1,message:"No executable instruction provided",invalid:true,fa:/هیچ دستور اجرایی/},
+   {source:"; represent an oversized input",code:"ASM_LIMIT",line:1,message:"Assembly input exceeds one MiB",invalid:true,fa:/اندازه ورودی/},
+   {source:"ISZ I 100\n".repeat(6),mode:"timed",code:"ASM_RTL_LIMIT",line:4,split:true,message:"Generated RTL exceeds one MiB; split the listing",invalid:false,fa:/خروجی RTL از سقف/},
+   {source:"CLA\nHLT",code:"RTL_INTERNAL",line:1,message:"The translation engine did not return a result.",invalid:false,fa:/موتور تبدیل نتیجه معتبر/},
+  ];
+  // Simulate native replies only. A separate exact Rust check exercises real over-limit documents.
+  await page.addInitScript(cases=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command!=="translate_assembly")return {};
+    const item=cases.find(value=>value.source.replace(/\n$/,"")===args.source);
+    if(!item||item.code==="RTL_INTERNAL")throw Error("Native bridge unavailable");
+    throw {line:item.line,column:1,code:item.code,message:item.message};
+   }}};
+  },cases.map(({fa,...item})=>item));
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);
+  await get("nav-rtl").click();
+  await get("direction-reverse").click();
+  const source=get("reverse-source"),message=get("reverse-error");
+  for(const item of cases){
+   await get("reverse-mode").selectOption(item.mode??"compact");
+   // Compact fixtures exercise the presentation of native limit diagnostics.
+   await source.fill(item.source.replace(/\n$/,""));
+   await source.press("Control+Enter");
+   await message.waitFor();
+   assert.match(await message.textContent(),new RegExp(item.code));
+   assert.doesNotMatch(await message.textContent(),/Line \d/);
+   assert.equal(await message.evaluate(node=>node.tagName),item.split?"BUTTON":"P");
+   if(item.split)assert.match(await message.textContent(),/^Split before line 4/);
+   assert.equal(await source.getAttribute("aria-invalid"),item.invalid?"true":null);
+   assert.equal(await source.evaluate(node=>node===document.activeElement),true);
+   if(item.code!=="ASM_LIMIT")assert.equal(await get("reverse-save-source").isEnabled(),true);
+   assert.equal(await get("reverse-export").isDisabled(),true);
+   assert.equal(await get("reverse-transfer").isDisabled(),true);
+   await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+   await page.getByRole("button",{name:"فارسی"}).click();
+   await page.getByRole("button",{name:"پایان",exact:true}).click();
+   assert.match(await message.textContent(),item.fa);
+   if(item.split){
+    assert.match(await message.textContent(),/^تقسیم پیش از خط 4/);
+    await message.press("Enter");
+    const selection=await source.evaluate(el=>[el.selectionStart,el.selectionEnd]);
+    assert.deepEqual(selection,[30,30],"Focus the start of the actual split line without selecting valid code");
+   }else assert.doesNotMatch(await message.textContent(),/خط [0-9۰-۹]/);
+   await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
+   await page.getByRole("button",{name:"English",exact:true}).click();
+   await page.getByRole("button",{name:"Finish",exact:true}).click();
+  }
+ }finally{await browser?.close();server.kill();}
+});
