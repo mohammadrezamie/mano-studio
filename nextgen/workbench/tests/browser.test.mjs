@@ -2382,6 +2382,9 @@ test("Circuit import explains Qt migration limits without changing the open circ
   browser=await chromium.launch();
   const decoder=await readFile(new URL("./fixtures/qt-beta-enabled-low-decoder.mano",import.meta.url));
   const fullAdder=await readFile(new URL("./fixtures/qt-beta-full-adder.mano",import.meta.url));
+  const unsupportedDecoder=JSON.parse(decoder);
+  unsupportedDecoder.payload.gates.find(gate=>gate.op==="NAND").inputs.push("EN","A0");
+  const fiveInputDecoder=Buffer.from(JSON.stringify(unsupportedDecoder));
   for(const [lang,lab,messages] of [
    ["en","Circuit lab",["Project loaded",/open it in the Qt edition/i,/RTL workspace/,/Assembly workspace/,/Invalid circuit project/,/exceeds size/i]],
    ["fa","آزمایشگاه مدار",["پروژه بارگذاری شد",/نسخهٔ Qt باز کنید/,/محیط RTL/,/محیط اسمبلی/,/پروژه مدار نامعتبر است/,/بیش از حد مجاز/]],
@@ -2398,7 +2401,7 @@ test("Circuit import explains Qt migration limits without changing the open circ
    const previous=await topology();
    const qtText=(kind,payload)=>Buffer.from(JSON.stringify({format:"mano-studio",version:1,kind,payload}));
    for(const [data,expected] of [
-    [decoder,messages[1]], [qtText("cpu-run",{steps:[]}),messages[1]],
+    [fiveInputDecoder,messages[1]], [qtText("cpu-run",{steps:[]}),messages[1]],
     [qtText("rtl","AC ← 0"),messages[2]], [qtText("asm","CLA"),messages[3]],
     [qtText("rtl",{}),messages[4]], [Buffer.from("{broken"),messages[4]],
    ]){
@@ -2430,6 +2433,21 @@ test("Circuit import explains Qt migration limits without changing the open circ
    }
    await pick(fullAdder);
    await page.waitForFunction(label=>document.querySelector('[data-testid="project-status"]')?.textContent===label,messages[0]);
+   await pick(decoder,"enabled-low-decoder.mano");
+   await page.locator('[data-node="d3"]').waitFor();
+   assert.equal(await status.textContent(),messages[0]);
+   await page.getByTestId("truth-toggle").click();
+   await page.getByTestId("truth-generate").click();
+   const truth=page.getByTestId("truth-table");
+   await truth.waitFor();
+   assert.deepEqual((await truth.getByRole("columnheader").allTextContents()).slice(0,7),
+    ["A1","A0","EN","Y0","Y1","Y2","Y3"]);
+   const rows=await truth.locator("[data-truth-row]").evaluateAll(items=>
+    items.map(row=>Array.from(row.querySelectorAll("td")).slice(0,7).map(cell=>Number(cell.textContent))));
+   assert.deepEqual(rows,Array.from({length:8},(_,i)=>{
+    const a1=(i>>2)&1,a0=(i>>1)&1,en=i&1;
+    return [a1,a0,en,...Array.from({length:4},(_,out)=>Number(!en||out!==2*a1+a0))];
+   }),"the original Qt decoder retains every active-low result");
    await page.close();
   }
  }finally{await browser?.close();server.kill();}
