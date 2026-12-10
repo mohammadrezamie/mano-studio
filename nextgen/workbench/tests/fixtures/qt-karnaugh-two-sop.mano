@@ -1,0 +1,14 @@
+{
+  "format": "mano-studio",
+  "version": 1,
+  "kind": "karnaugh",
+  "payload": {
+    "values": [
+      0,
+      1,
+      null,
+      1
+    ],
+    "form": "SOP"
+  }
+}

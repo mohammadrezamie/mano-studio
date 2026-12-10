@@ -1,0 +1,9 @@
+.karnaughPreview {margin-block:1.4rem;padding:clamp(.65rem,3vw,1.3rem);border:1px solid currentColor;border-radius:1rem}
+.karnaughPreview header {display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.karnaughPreview h2 {margin:0;font-size:clamp(1.1rem,3vw,1.45rem)}
+.karnaughPreview .karnaughFile {overflow-wrap:anywhere}
+.karnaughPreview table {width:min(100%,32rem);margin-inline:auto;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.karnaughPreview th,.karnaughPreview td {border:1px solid currentColor;padding:.25rem;text-align:center}
+.karnaughPreview caption {margin-block:.35rem;text-align:start}
+.karnaughPreview td {background:color-mix(in srgb,currentColor 8%,transparent)}
+.karnaughPreview td strong,.karnaughPreview td small {display:block}

@@ -213,7 +213,22 @@ export function readCircuitProjectFile(bytes:ArrayBuffer,name:string):Circuit{
  return routeQtSource(text,candidate.kind);
 }
 export type SavedSourceProject={kind:"rtl"|"asm";name:string;text:string};
-export type SavedProject=SavedSourceProject|{kind:"circuit";doc:Circuit};
+export type KarnaughCell=0|1|null;
+export type SavedKarnaughProject={kind:"karnaugh";name:string;form:"SOP"|"POS";values:KarnaughCell[]};
+export type SavedProject=SavedSourceProject|SavedKarnaughProject|{kind:"circuit";doc:Circuit};
+
+class QtKarnaughPreview extends Error{
+ constructor(readonly project:Omit<SavedKarnaughProject,"name">){
+  super("PROJECT_LEGACY_UNSUPPORTED");
+ }
+}
+function routeQtKarnaugh(payload:unknown):never{
+ if(!record(payload)||!exactKeys(payload,["form","values"])||
+    (payload.form!=="SOP"&&payload.form!=="POS")||!Array.isArray(payload.values)||
+    ![4,8,16].includes(payload.values.length)||
+    !payload.values.every(v=>v===null||v===0||v===1))fail();
+ throw new QtKarnaughPreview({kind:"karnaugh",form:payload.form,values:payload.values});
+}
 
 class QtSourceRoute extends Error{
  constructor(readonly kind:"rtl"|"asm",readonly text:string){
@@ -237,6 +252,7 @@ export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
   return {kind:"circuit",doc};
  }catch(error){
   if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
+  if(error instanceof QtKarnaughPreview&&isQtSourceProject(name))return {...error.project,name};
   throw error;
  }
 }
@@ -251,6 +267,7 @@ export function readProject(text:string):Circuit{
   if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
   if(parsed.version!==1)legacyUnsupported();
   if(parsed.kind==="rtl"||parsed.kind==="asm")routeQtSource(text,parsed.kind);
+  if(parsed.kind==="karnaugh")routeQtKarnaugh(parsed.payload);
   if(parsed.kind!=="circuit")legacyUnsupported();
   return importQtCircuit(parsed.payload);
  }
