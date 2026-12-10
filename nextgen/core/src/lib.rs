@@ -8,6 +8,9 @@ pub mod sequential;
 pub mod composition;
 pub mod updates;
 pub mod arithmetic;
+pub mod cache;
+pub mod memory;
+pub mod virtual_memory;
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MAX_NODES: usize = 10_000;
