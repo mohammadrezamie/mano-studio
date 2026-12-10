@@ -1,8 +1,11 @@
-import {simulate,halfAdder} from "../../prototype/engine.mjs";
+import {simulate,halfAdder,pinCount as calculatedPinCount} from "../../prototype/engine.mjs";
 export {wirePath} from "../../prototype/vendor/logicflow/wire-path.mjs";
 export const pins = {INPUT:0,AND:2,OR:2,XOR:2,NAND:2,NOR:2,XNOR:2,NOT:1,PROBE:1} as const;
 export type Kind = keyof typeof pins;
-export type Part = {id:string;type:Kind;x:number;y:number;value?:number};
+export type WideArity = 3|4;
+export type Part = {id:string;type:Kind;x:number;y:number;value?:number;arity?:WideArity};
+export const pinCount=(part:Pick<Part,"type"|"arity">):number=>calculatedPinCount(part);
+export const pinOffset=(count:number,index:number)=>56*(index+1)/(count+1);
 export type Wire = {from:string;to:string;pin:number};
 export type Circuit = {nodes:Part[];wires:Wire[]};
 export type Values = Record<string,number|null>;

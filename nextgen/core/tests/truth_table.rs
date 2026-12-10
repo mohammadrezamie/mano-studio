@@ -1,5 +1,5 @@
 use mano_core::{Gate,Node,Wire,truth::truth_table};
-fn n(id:&str,gate:Gate,value:Option<u8>)->Node{Node{id:id.into(),gate,value}}
+fn n(id:&str,gate:Gate,value:Option<u8>)->Node{Node{id:id.into(),gate,value,arity:None}}
 fn w(from:&str,to:&str,pin:usize)->Wire{Wire{from:from.into(),to:to.into(),pin}}
 #[test]
 fn full_adder_table_literal_and_original_input_untouched(){

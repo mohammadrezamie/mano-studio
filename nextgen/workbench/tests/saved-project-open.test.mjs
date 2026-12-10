@@ -147,3 +147,69 @@ test("Home opens supported saved projects without replacing other classroom work
   }
  }finally{if(browser)await browser.close();server.kill();}
 });
+
+test("Qt three/four-input circuits keep exact truth functions, pins and native file round-trip in both languages",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const wide=await fixture("qt-beta-wide-gates.mano"),legacy=JSON.parse(wide.buffer).payload;
+  const expected=[0,0,0,0,0,0,0x8000,0xfffe,0x6996,0x7fff,0x0001,0x9669];
+  // Three-input columns repeat each independent oracle row for both values of D.
+  for(const [i,mask] of [0x80,0xfe,0x96,0x7f,0x01,0x69].entries()){
+   expected[i]=Array.from({length:16},(_,row)=>((mask>>(row>>1))&1)<<row).reduce((a,b)=>a|b,0);
+  }
+  for(const [lang,width] of [["en",1280],["fa",430]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   const page=await context.newPage();
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(language=>{localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",language);},lang);
+   await page.goto(origin);
+   await open(page,wide);
+   await waitForText(page,"project-status",lang==="fa"?/بارگذاری شد/:/Project loaded/);
+   for(const gate of legacy.gates){
+    const pins=page.locator('[data-node="'+gate.output+'"] [data-in]');
+    assert.equal(await pins.count(),gate.inputs.length);
+    assert.equal(await pins.last().getAttribute("aria-label"),gate.output+" · "+(lang==="fa"?"پایه ورودی":"Input pin")+" "+gate.inputs.length);
+   }
+   await page.getByTestId("truth-toggle").click();
+   await page.getByTestId("truth-generate").click();
+   await page.locator('[data-truth-row="15"]').waitFor();
+   const table=await page.locator("[data-truth-row]").evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll("td.truthOut")].map(c=>Number(c.textContent))));
+   assert.deepEqual(table,Array.from({length:16},(_,i)=>expected.map(mask=>(mask>>i)&1)));
+   await page.getByTestId("truth-apply-15").click();
+   await page.locator('[data-probe="YXOR3"]').filter({hasText:/^1$/}).waitFor();
+   await page.locator('[data-probe="YXOR4"]').filter({hasText:/^0$/}).waitFor();
+   const downloaded=page.waitForEvent("download");
+   await page.getByTestId("project-export").click();
+   const download=await downloaded;
+   const exported=await readFile(await download.path()),file=JSON.parse(exported);
+   assert.equal(file.payload.nodes.find(n=>n.id==="XOR4").arity,4);
+   assert.equal(file.payload.nodes.find(n=>n.id==="AND3").arity,3);
+   assert.equal(file.payload.wires.find(w=>w.to==="XOR4"&&w.pin===3).from,"D");
+   for(const [name,x,y] of legacy.positions){
+    const node=file.payload.nodes.find(n=>n.id===name.replace(/^@/,""));
+    assert.deepEqual([node.x,node.y],[x,y]);
+   }
+   await page.getByTestId("nav-home").click();
+   const malformed=structuredClone(file);
+   malformed.payload.nodes.find(n=>n.id==="XOR4").arity=5;
+   await open(page,payload("bad-wide.mano",JSON.stringify(malformed)));
+   await page.locator('[data-testid="home-project-status"][data-state="invalid"]').waitFor();
+   await page.getByTestId("nav-lab").click();
+   await page.locator('[data-probe="YXOR3"]').filter({hasText:/^1$/}).waitFor();
+   await page.getByTestId("nav-home").click();
+   await open(page,payload("wide.mano",exported));
+   await page.locator('[data-probe="YXOR3"]').filter({hasText:/^1$/}).waitFor();
+   assert.equal(await page.locator('[data-node="XOR4"] [data-in]').count(),4);
+   await page.getByTestId("gate-arity").selectOption("4");
+   await page.getByRole("button",{name:lang==="fa"?"افزودن قطعه NAND":"Add component NAND",exact:true}).click();
+   assert.equal(await page.locator('[data-node="N1"] [data-in]').count(),4);
+   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

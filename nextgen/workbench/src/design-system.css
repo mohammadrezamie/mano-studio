@@ -78,6 +78,9 @@ html[lang=fa] .hint,html[lang=fa] .credit{font-size:12.5px;line-height:1.85}
 .librarySearch svg{flex:none;color:var(--muted)}
 .librarySearch input{background:transparent!important;border:0!important;padding:7px 0!important;min-width:0}
 .librarySearch:focus-within{outline:2px solid var(--focus)}
+.gateArity{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-block:8px;color:var(--muted);font-size:.875rem}
+.gateArity select{color:var(--text);background:var(--canvas);border:1px solid var(--line);border-radius:8px;padding:4px 8px;min-inline-size:3.25rem}
+.gateArity select:focus-visible{outline:2px solid var(--focus)}
 .components{display:grid;gap:4px}
 .components button{padding:5px 8px;background:transparent;border-color:transparent;border-radius:8px;min-height:33px;gap:10px}
 .components button:hover:not(:disabled){background:var(--hover);border-color:var(--line)}

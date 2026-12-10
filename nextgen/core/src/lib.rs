@@ -27,7 +27,7 @@ impl Gate {
     }
 }
 #[derive(Clone, Debug)]
-pub struct Node { pub id: String, pub gate: Gate, pub value: Option<u8> }
+pub struct Node { pub id: String, pub gate: Gate, pub value: Option<u8>, pub arity: Option<usize> }
 #[derive(Clone, Debug)]
 pub struct Wire { pub from: String, pub to: String, pub pin: usize }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,17 +45,20 @@ pub fn simulate(nodes: &[Node], wires: &[Wire]) -> Result<BTreeMap<String, Optio
         if n.id.is_empty() || n.id.len()>128 || ids.insert(n.id.as_str(),i).is_some() {
             return Err(fault("COMPONENT_ID", &n.id));
         }
+        if n.arity.is_some_and(|count| n.gate.pins()!=2 || !matches!(count,3|4)) {
+            return Err(fault("GATE_ARITY", &n.id));
+        }
         if n.gate == Gate::Input && !matches!(n.value,Some(0|1)) {
             return Err(fault("INPUT_VALUE", &n.id));
         }
     }
-    let mut drivers = vec![[None;2];nodes.len()];
+    let mut drivers = vec![[None;4];nodes.len()];
     let mut fanout = vec![Vec::new();nodes.len()];
     let mut indegree = vec![0usize;nodes.len()];
     for w in wires {
         let from = *ids.get(w.from.as_str()).ok_or_else(||fault("WIRE_SOURCE",&w.from))?;
         let to = *ids.get(w.to.as_str()).ok_or_else(||fault("WIRE_TARGET",&w.to))?;
-        if nodes[from].gate == Gate::Probe || w.pin >= nodes[to].gate.pins() {
+        if nodes[from].gate == Gate::Probe || w.pin >= nodes[to].arity.unwrap_or_else(||nodes[to].gate.pins()) {
             return Err(fault("WIRE_PIN",&w.to));
         }
         if drivers[to][w.pin].replace(from).is_some() {
@@ -70,18 +73,15 @@ pub fn simulate(nodes: &[Node], wires: &[Wire]) -> Result<BTreeMap<String, Optio
     let mut visited = 0;
     while let Some(i)=queue.pop_front() {
         let n=&nodes[i];
-        let a=drivers[i][0].and_then(|j|result[j]);
-        let b=drivers[i][1].and_then(|j|result[j]);
+        let bits=||drivers[i][..n.arity.unwrap_or_else(||n.gate.pins())].iter().map(|driver|driver.and_then(|j|result[j]));
+        let fold=|initial,combine:fn(u8,u8)->u8| bits().try_fold(initial, |value,bit| bit.map(|bit|combine(value,bit)));
         result[i]=match n.gate {
             Gate::Input=>n.value,
-            Gate::And=>a.zip(b).map(|(x,y)|x&y),
-            Gate::Or=>a.zip(b).map(|(x,y)|x|y),
-            Gate::Xor=>a.zip(b).map(|(x,y)|x^y),
-            Gate::Nand=>a.zip(b).map(|(x,y)|1-(x&y)),
-            Gate::Nor=>a.zip(b).map(|(x,y)|1-(x|y)),
-            Gate::Xnor=>a.zip(b).map(|(x,y)|1-(x^y)),
-            Gate::Not=>a.map(|x|1-x),
-            Gate::Probe=>a,
+            Gate::And|Gate::Nand=>fold(1,|a,b|a&b).map(|bit|bit ^ u8::from(n.gate==Gate::Nand)),
+            Gate::Or|Gate::Nor=>fold(0,|a,b|a|b).map(|bit|bit ^ u8::from(n.gate==Gate::Nor)),
+            Gate::Xor|Gate::Xnor=>fold(0,|a,b|a^b).map(|bit|bit ^ u8::from(n.gate==Gate::Xnor)),
+            Gate::Not=>bits().next().flatten().map(|bit|1-bit),
+            Gate::Probe=>bits().next().flatten(),
         };
         visited+=1;
         for &j in &fanout[i] {
@@ -96,7 +96,7 @@ pub fn simulate(nodes: &[Node], wires: &[Wire]) -> Result<BTreeMap<String, Optio
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn node(id:&str,gate:Gate,value:Option<u8>)->Node{Node{id:id.into(),gate,value}}
+    fn node(id:&str,gate:Gate,value:Option<u8>)->Node{Node{id:id.into(),gate,value,arity:None}}
     fn wire(from:&str,to:&str,pin:usize)->Wire{Wire{from:from.into(),to:to.into(),pin}}
     #[test]
     fn full_adder_literal_truth_table(){
@@ -142,5 +142,38 @@ mod tests {
         for i in 1..MAX_NODES {nodes.push(node(&i.to_string(),Gate::Not,None));wires.push(wire(&(i-1).to_string(),&i.to_string(),0));}
         let result=simulate(&nodes,&wires).unwrap();assert_eq!(result[&(MAX_NODES-1).to_string()],Some(0));
         nodes.push(node("overflow",Gate::Not,None));assert_eq!(simulate(&nodes,&wires).unwrap_err().code,"LIMIT");
+    }
+}
+
+#[cfg(test)]
+mod wide_gate_tests {
+    use super::*;
+    #[test]
+    fn exact_legacy_truth_tables_and_unconnected_behavior() {
+        for (gate, three, four) in [
+            (Gate::And, 0x80_u32, 0x8000_u32),
+            (Gate::Or, 0xfe, 0xfffe),
+            (Gate::Xor, 0x96, 0x6996),
+            (Gate::Nand, 0x7f, 0x7fff),
+            (Gate::Nor, 0x01, 0x0001),
+            (Gate::Xnor, 0x69, 0x9669),
+        ] {
+            for (width, expected) in [(3, three), (4, four)] {
+                let wires: Vec<_>=(0..width).map(|pin|Wire{from:pin.to_string(),to:"g".into(),pin}).collect();
+                for row in 0..(1<<width) {
+                    let mut nodes:Vec<_>=(0..width).map(|pin|Node{id:pin.to_string(),gate:Gate::Input,value:Some(((row >> (width-1-pin)) & 1) as u8),arity:None}).collect();
+                    nodes.push(Node{id:"g".into(),gate,value:None,arity:Some(width)});
+                    assert_eq!(simulate(&nodes,&wires).unwrap()["g"],Some(((expected >> row)&1) as u8));
+                    assert_eq!(simulate(&nodes,&wires[..width-1]).unwrap()["g"],None);
+                    let mut invalid=wires.clone();
+                    invalid[width-1].pin=width;
+                    assert_eq!(simulate(&nodes,&invalid).unwrap_err().code,"WIRE_PIN");
+                }
+            }
+        }
+        for (gate,arity) in [(Gate::Input,3),(Gate::Not,4),(Gate::Probe,3),(Gate::And,0),(Gate::And,2),(Gate::Xor,5)] {
+            let node=Node{id:"g".into(),gate,value:None,arity:Some(arity)};
+            assert_eq!(simulate(&[node],&[]).unwrap_err().code,"GATE_ARITY");
+        }
     }
 }

@@ -8,7 +8,7 @@ export function TruthPanel({lang,doc,onApply}:{lang:"fa"|"en";doc:Circuit;onAppl
  const request=useRef(0);
  // Moving a node or changing a valid binary input does not change its truth
  // function. Topology changes invalidate the table immediately.
- const key=JSON.stringify([doc.nodes.map(n=>[n.id,n.type]),doc.wires]);
+ const key=JSON.stringify([doc.nodes.map(n=>[n.id,n.type,n.arity]),doc.wires]);
  const table=result?.key===key?result.table:null;
  const active=doc.nodes.filter(n=>n.type==="INPUT").map(n=>n.value);
  const ni=active.length,np=doc.nodes.filter(n=>n.type==="PROBE").length;
