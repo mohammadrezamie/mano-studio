@@ -360,3 +360,55 @@ test("CPU debugger moves by recorded instruction boundaries and pauses replay at
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Live session controls distinguish execution from history and send exact session cursors",async()=>{
+ const url="http://127.0.0.1:4276";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4276","--strictPort"],{stdio:"ignore"});
+ const fixtures=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,fixture})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.liveCalls=[];
+     let rev=0;
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="cpu_debug_start"){window.liveCalls.push({command,args});rev=0;return {session:7,revision:0,trace:{...fixture,frames:[],stop:"READY"}};}
+      if(command==="cpu_debug_advance"){
+       window.liveCalls.push({command,args});rev++;
+       const count=rev===1?0:rev===2?1:4;
+       return {session:7,revision:rev,trace:{...fixture,frames:fixture.frames.slice(0,count),stop:rev===1?"BREAKPOINT":rev===2?"PAUSED":"HALT"}};
+      }
+      return {};
+     }}};
+    },{lang,fixture:fixtures.halt});
+    const get=id=>page.getByTestId(id);
+    const clock=async n=>page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n),n);
+    await page.goto(url);await get("nav-cpu").click();await get("cpu-source").fill("HLT");await get("cpu-limit").selectOption("32");
+    await get("cpu-live-controls").locator("summary").click();
+    await get("cpu-live-ac").fill("10000");assert.equal(await get("cpu-live-start").isDisabled(),true);
+    await get("cpu-live-ac").fill("AB00");await get("cpu-live-input").fill("42");await get("cpu-live-e").check();await get("cpu-live-fgi").check();
+    await get("cpu-live-start").click();await clock("0 / 0");
+    await get("cpu-live-break").fill("1000");assert.equal(await get("cpu-live-continue").isDisabled(),true);
+    await get("cpu-live-break").fill("0");await get("cpu-live-continue").click();
+    await page.waitForFunction(()=>/Stopped before fetch|توقف پیش از واکشی/.test(document.querySelector('[data-testid="cpu-stop"]')?.textContent??""));
+    await get("cpu-live-clock").click();await clock("1 / 1");
+    await get("cpu-first").click();await clock("0 / 1");assert.equal(await get("cpu-live-instruction").isDisabled(),true);
+    await get("cpu-live-latest").click();await clock("1 / 1");
+    await get("cpu-live-instruction").click();await clock("4 / 4");assert.equal(await get("cpu-live-continue").isDisabled(),true);
+    assert.deepEqual(await page.evaluate(()=>window.liveCalls),[
+     {command:"cpu_debug_start",args:{source:"HLT",config:{ac:0xab00,e:true,input:0x42,fgi:true,fgo:true}}},
+     {command:"cpu_debug_advance",args:{session:7,expectedRevision:0,expectedClocks:0,budget:32,breakpoint:0,untilBoundary:false}},
+     {command:"cpu_debug_advance",args:{session:7,expectedRevision:1,expectedClocks:0,budget:1,breakpoint:null,untilBoundary:false}},
+     {command:"cpu_debug_advance",args:{session:7,expectedRevision:2,expectedClocks:1,budget:7,breakpoint:null,untilBoundary:true}}
+    ]);
+    await get("cpu-live-end").click();assert.equal(await get("cpu-live-continue").count(),0);await clock("4 / 4");
+    await get("cpu-source").fill("INC");assert.equal(await get("cpu-clock").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
