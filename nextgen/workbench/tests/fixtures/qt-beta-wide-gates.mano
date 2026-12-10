@@ -1,0 +1,323 @@
+{
+  "format": "mano-studio",
+  "version": 1,
+  "kind": "circuit",
+  "payload": {
+    "format": "mano-logic",
+    "version": 2,
+    "inputs": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
+    "gates": [
+      {
+        "output": "AND3",
+        "op": "AND",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      {
+        "output": "OR3",
+        "op": "OR",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      {
+        "output": "XOR3",
+        "op": "XOR",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      {
+        "output": "NAND3",
+        "op": "NAND",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      {
+        "output": "NOR3",
+        "op": "NOR",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      {
+        "output": "XNOR3",
+        "op": "XNOR",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      {
+        "output": "AND4",
+        "op": "AND",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      },
+      {
+        "output": "OR4",
+        "op": "OR",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      },
+      {
+        "output": "XOR4",
+        "op": "XOR",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      },
+      {
+        "output": "NAND4",
+        "op": "NAND",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      },
+      {
+        "output": "NOR4",
+        "op": "NOR",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      },
+      {
+        "output": "XNOR4",
+        "op": "XNOR",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ]
+      }
+    ],
+    "outputs": [
+      [
+        "YAND3",
+        "AND3"
+      ],
+      [
+        "YOR3",
+        "OR3"
+      ],
+      [
+        "YXOR3",
+        "XOR3"
+      ],
+      [
+        "YNAND3",
+        "NAND3"
+      ],
+      [
+        "YNOR3",
+        "NOR3"
+      ],
+      [
+        "YXNOR3",
+        "XNOR3"
+      ],
+      [
+        "YAND4",
+        "AND4"
+      ],
+      [
+        "YOR4",
+        "OR4"
+      ],
+      [
+        "YXOR4",
+        "XOR4"
+      ],
+      [
+        "YNAND4",
+        "NAND4"
+      ],
+      [
+        "YNOR4",
+        "NOR4"
+      ],
+      [
+        "YXNOR4",
+        "XNOR4"
+      ]
+    ],
+    "positions": [
+      [
+        "A",
+        40,
+        16
+      ],
+      [
+        "B",
+        40,
+        106
+      ],
+      [
+        "C",
+        40,
+        196
+      ],
+      [
+        "D",
+        40,
+        286
+      ],
+      [
+        "AND3",
+        170,
+        16
+      ],
+      [
+        "OR3",
+        170,
+        106
+      ],
+      [
+        "XOR3",
+        170,
+        196
+      ],
+      [
+        "NAND3",
+        170,
+        286
+      ],
+      [
+        "NOR3",
+        305,
+        16
+      ],
+      [
+        "XNOR3",
+        305,
+        106
+      ],
+      [
+        "AND4",
+        305,
+        196
+      ],
+      [
+        "OR4",
+        305,
+        286
+      ],
+      [
+        "XOR4",
+        440,
+        16
+      ],
+      [
+        "NAND4",
+        440,
+        106
+      ],
+      [
+        "NOR4",
+        440,
+        196
+      ],
+      [
+        "XNOR4",
+        440,
+        286
+      ],
+      [
+        "@YAND3",
+        575,
+        16
+      ],
+      [
+        "@YOR3",
+        575,
+        106
+      ],
+      [
+        "@YXOR3",
+        575,
+        196
+      ],
+      [
+        "@YNAND3",
+        575,
+        286
+      ],
+      [
+        "@YNOR3",
+        687,
+        16
+      ],
+      [
+        "@YXNOR3",
+        687,
+        106
+      ],
+      [
+        "@YAND4",
+        687,
+        196
+      ],
+      [
+        "@YOR4",
+        687,
+        286
+      ],
+      [
+        "@YXOR4",
+        799,
+        16
+      ],
+      [
+        "@YNAND4",
+        799,
+        106
+      ],
+      [
+        "@YNOR4",
+        799,
+        196
+      ],
+      [
+        "@YXNOR4",
+        799,
+        286
+      ]
+    ]
+  }
+}

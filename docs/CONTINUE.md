@@ -1,3 +1,7 @@
+## Gen 2 exact wider-gate circuit migration
+
+- [Open, create and round-trip three- and four-input combinational gates](GEN2_WIDE_GATE_MIGRATION.md) without approximation. The original two-input projects retain their existing contract, and unsupported Gen 1 layouts and project kinds remain unsupported. Public downloads and release gates are unchanged.
+
 ## 2026-12-10 — open saved projects from the Gen 2 Home workspace
 
 - Home can open validated Gen 1 Qt RTL and Assembly source projects in the appropriate converter, and supported legacy or native circuits in Circuit Lab. Plain source files still use their existing editor pickers; unsupported Qt workspace kinds are not converted implicitly. No schema, engine, dependency, update, deployment, or release change.

@@ -1,6 +1,6 @@
 use mano_core::{Gate,Node,Wire,composition::{capture,InputSample}};
 fn fixture()->(Vec<Node>,Vec<Wire>){
- let nodes=[("A",Gate::Input,Some(0)),("B",Gate::Input,Some(0)),("SUM",Gate::Xor,None),("CARRY",Gate::And,None)].into_iter().map(|(id,gate,value)|Node{id:id.into(),gate,value}).collect();
+ let nodes=[("A",Gate::Input,Some(0)),("B",Gate::Input,Some(0)),("SUM",Gate::Xor,None),("CARRY",Gate::And,None)].into_iter().map(|(id,gate,value)|Node{id:id.into(),gate,value,arity:None}).collect();
  let wires=[("A","SUM",0),("B","SUM",1),("A","CARRY",0),("B","CARRY",1)].into_iter().map(|(from,to,pin)|Wire{from:from.into(),to:to.into(),pin}).collect();
  (nodes,wires)
 }

@@ -1,6 +1,6 @@
 import {simulate} from "../../prototype/engine.mjs";
 import {pins} from "./model";
-import type {Circuit,Part,Wire,Kind} from "./model";
+import type {Circuit,Part,Wire,Kind,WideArity} from "./model";
 
 export const PROJECT_LIMIT=1024*1024;
 export const SOURCE_LIMIT_BYTES=1024*1024;
@@ -120,12 +120,12 @@ function importQtCircuit(raw:unknown):Circuit{
     savedPositions.length>raw.inputs.length+raw.gates.length+raw.outputs.length)fail();
 
  const nodes:Part[]=[],wires:Wire[]=[],signals=new Set<string>(),ids=new Set<string>(),layoutIds=new Map<string,string>();
- function add(name:unknown,type:Kind,layoutPrefix=""):string{
+ function add(name:unknown,type:Kind,layoutPrefix="",arity?:WideArity):string{
   if(!legacyName(name))fail();
   if(ids.has(name)){if(type==="PROBE"&&signals.has(name))legacyUnsupported();fail();}
   if(type!=="PROBE")signals.add(name);
   ids.add(name);layoutIds.set(layoutPrefix+name,name);
-  nodes.push({id:name,type,x:0,y:0,...(type==="INPUT"?{value:0}:{})});
+  nodes.push({id:name,type,x:0,y:0,...(type==="INPUT"?{value:0}:{}),...(arity?{arity}:{})});
   return name;
  }
  raw.inputs.forEach(name=>add(name,"INPUT"));
@@ -133,8 +133,10 @@ function importQtCircuit(raw:unknown):Circuit{
   if(!record(gate)||!exactKeys(gate,["output","op","inputs"])||typeof gate.op!=="string"||!Array.isArray(gate.inputs))fail();
   if(!Object.hasOwn(pins,gate.op)||gate.op==="INPUT"||gate.op==="PROBE")legacyUnsupported();
   const type=gate.op as Kind;
-  if(gate.inputs.length!==pins[type])legacyUnsupported();
-  const target=add(gate.output,type);
+  const count=gate.inputs.length;
+  const arity=pins[type]===2&&(count===3||count===4)?count:undefined;
+  if(count!==pins[type]&&!arity)legacyUnsupported();
+  const target=add(gate.output,type,"",arity);
   gate.inputs.forEach((source,pin)=>{
    if(!legacyName(source))fail();
    wires.push({from:source,to:target,pin});
@@ -247,11 +249,18 @@ export function readProject(text:string):Circuit{
    if(n.value!==0)fail();
    fields.push("value");
   }
+  let arity:WideArity|undefined;
+  if(Object.hasOwn(n,"arity")){
+   if(pins[type]!==2||(n.arity!==3&&n.arity!==4))fail();
+   arity=n.arity;fields.push("arity");
+  }
   if(!exactKeys(n,fields))fail();
-  ids.add(n.id);nodes.push({id:n.id,type,x:n.x,y:n.y,...(type==="INPUT"?{value:n.value as number}:{})});
+  const part:Part={id:n.id,type,x:n.x,y:n.y,...(type==="INPUT"?{value:n.value as number}:{}),...(arity?{arity}:{})};
+  ids.add(n.id);nodes.push(part);
  }
  for(const w of raw.wires){
-  if(!record(w)||!exactKeys(w,["from","to","pin"])||!id(w.from)||!id(w.to)||!ids.has(w.from)||!ids.has(w.to)||typeof w.pin!=="number"||!Number.isInteger(w.pin)||w.pin<0||w.pin>1)fail();
+  if(!record(w)||!exactKeys(w,["from","to","pin"])||!id(w.from)||!id(w.to)||!ids.has(w.from)||!ids.has(w.to)||typeof w.pin!=="number"||!Number.isInteger(w.pin)||w.pin<0||w.pin>3)fail();
+  // The actual simulation validates the receiving gate; preserve its graph diagnostic.
   wires.push({from:w.from,to:w.to,pin:w.pin});
  }
  return {nodes,wires};

@@ -1,3 +1,7 @@
+## Gen 2 exact wider-gate circuit migration
+
+- [Open, create and round-trip three- and four-input combinational gates](GEN2_WIDE_GATE_MIGRATION.md) without approximation. The original two-input projects retain their existing contract, and unsupported Gen 1 layouts and project kinds remain unsupported. Public downloads and release gates are unchanged.
+
 ## 2026-12-09 — save editable RTL/Assembly source independently
 
 - Add an explicit bilingual source Save As action to both conversion directions, using the existing native atomic file API and safe suggested filenames. Preserve the exact source text even if conversion is impossible; no automatic newline, no output substitution, no current draft replacement. Browser preview may save plain text locally without pretending to translate. Disable during pending replacement, import, conversion or save; suppress stale completion after edits. Browser fixture test covers invalid draft, exact IPC payloads, cancellation, stale status and disabled controls. Fresh exact-head browser/native tests pending. No public release change.

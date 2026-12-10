@@ -13,6 +13,7 @@ struct CircuitNode {
     #[serde(rename = "type")]
     kind: String,
     value: Option<u8>,
+    arity: Option<usize>,
 }
 #[derive(serde::Deserialize)]
 struct CircuitWire { from: String, to: String, pin: usize }
@@ -24,7 +25,7 @@ fn circuit_model(nodes: Vec<CircuitNode>, wires: Vec<CircuitWire>) -> Result<(Ve
     }
     let nodes=nodes.into_iter().map(|n| {
         let gate=mano_core::Gate::parse(&n.kind).ok_or_else(|| CircuitFault {code:"GATE_TYPE".into(),detail:n.kind.clone()})?;
-        Ok(mano_core::Node{id:n.id,gate,value:n.value})
+        Ok(mano_core::Node{id:n.id,gate,value:n.value,arity:n.arity})
     }).collect::<Result<Vec<_>,CircuitFault>>()?;
     let wires=wires.into_iter().map(|w|mano_core::Wire{from:w.from,to:w.to,pin:w.pin}).collect::<Vec<_>>();
     Ok((nodes,wires))

@@ -1,9 +1,11 @@
 // Original bounded, ideal binary combinational model. No clock or electrical claim.
 export const types = Object.freeze({INPUT:0, AND:2, OR:2, XOR:2, NAND:2, NOR:2, XNOR:2, NOT:1, PROBE:1});
+export const pinCount = node => node.arity ?? types[node.type];
 export function simulate(nodes, wires) {
   const byId = new Map();
   for (const n of nodes) {
     if (byId.has(n.id) || !Object.hasOwn(types,n.type)) throw Error("Invalid component");
+    if (n.arity!==undefined && (types[n.type]!==2 || (n.arity!==3 && n.arity!==4))) throw Error("Invalid gate arity");
     if (n.type==="INPUT" && n.value!==0 && n.value!==1) throw Error("Invalid binary input");
     byId.set(n.id,n);
   }
@@ -11,7 +13,7 @@ export function simulate(nodes, wires) {
   for (const w of wires) {
     const from=byId.get(w.from),to=byId.get(w.to);
     const key=w.to+":"+w.pin;
-    if (!from || !to || from.type==="PROBE" || !Number.isInteger(w.pin) || w.pin<0 || w.pin>=types[to.type] || incoming.has(key)) throw Error("Invalid or multiple-driver connection");
+    if (!from || !to || from.type==="PROBE" || !Number.isInteger(w.pin) || w.pin<0 || w.pin>=pinCount(to) || incoming.has(key)) throw Error("Invalid or multiple-driver connection");
     incoming.set(key,w.from);
   }
   const memo=new Map(), active=new Set();
@@ -20,16 +22,13 @@ export function simulate(nodes, wires) {
     if (active.has(id)) throw Error("Combinational feedback is not supported");
     active.add(id);
     const n=byId.get(id);
-    const v=Array.from({length:types[n.type]},(_,i)=>incoming.has(id+":"+i)?value(incoming.get(id+":"+i)):null);
+    const v=Array.from({length:pinCount(n)},(_,i)=>incoming.has(id+":"+i)?value(incoming.get(id+":"+i)):null);
     let result=null;
     if(n.type==="INPUT") result=n.value;
     else if(v.every(x=>x!==null)) {
-      if(n.type==="AND") result=v[0]&v[1];
-      if(n.type==="OR") result=v[0]|v[1];
-      if(n.type==="XOR") result=v[0]^v[1];
-      if(n.type==="NAND") result=1-(v[0]&v[1]);
-      if(n.type==="NOR") result=1-(v[0]|v[1]);
-      if(n.type==="XNOR") result=1-(v[0]^v[1]);
+      if(n.type==="AND"||n.type==="NAND") result=Number(v.every(x=>x===1)) ^ Number(n.type==="NAND");
+      if(n.type==="OR"||n.type==="NOR") result=Number(v.some(x=>x===1)) ^ Number(n.type==="NOR");
+      if(n.type==="XOR"||n.type==="XNOR") result=v.reduce((parity,bit)=>parity^bit,Number(n.type==="XNOR"));
       if(n.type==="NOT") result=1-v[0];
       if(n.type==="PROBE") result=v[0];
     }
