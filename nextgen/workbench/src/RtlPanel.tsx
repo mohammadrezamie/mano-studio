@@ -7,6 +7,7 @@ import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {assemblyExportWithinLimit,buildGuidedAssembly} from "./guided-export.js";
 import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
+import type {SavedSourceProject} from "./project";
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
@@ -39,7 +40,7 @@ function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel
 const BASIC_COMPUTER_WORDS=1<<12;
 const RTL_SOURCE_DIAGNOSTIC_ID="mano-rtl-source-diagnostic";
 const rtlEnvironmentFaults=new Set(["RTL_INTERNAL","RTL_MODE","NATIVE_REQUIRED"]);
-export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void}){
+export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
  const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const sourceSaveBlocked=native&&sourceOverLimit;
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
@@ -240,14 +241,29 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   const link=document.createElement("a");link.href=url;link.download=exportName;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function acceptFile(value:{name:string;text:string}){edit(value.text);setFileName(value.name);}
+ function offerFile(value:{name:string;text:string}){
+  if(value.text===source){setFileName(value.name);return;}
+  if(source.trim())setPendingFile(value);else acceptFile(value);
+ }
+ function startFileRequest(){
+  const id=++revision.current;
+  setExportStatus("");setFileError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
+  return id;
+ }
+ useLayoutEffect(()=>{
+  if(!active||!sourceProject)return;
+  if(sourceProject.kind==="asm"){setDirection("reverse");return;}
+  setDirection("forward");
+  startFileRequest();offerFile(sourceProject);onConsumeSourceProject(null);
+ },[active,sourceProject,onConsumeSourceProject]);
  async function loadFile(f:File|undefined){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
-  const id=++revision.current;setExportStatus("");setFileError(null);setBusy(false);setReading(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);setPendingClear(false);
+  const id=startFileRequest();
   const limit=sourceContainerLimitError(f.size,f.name);
   if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"rtl"));return;}
   setReading(true);
-  try{const text=readSourceFile(await f.arrayBuffer(),f.name,"rtl");if(id===revision.current){if(text===source){setFileName(f.name);return;}const value={name:f.name,text};if(source.trim()&&source!==text)setPendingFile(value);else acceptFile(value);}}
+  try{const text=readSourceFile(await f.arrayBuffer(),f.name,"rtl");if(id===revision.current)offerFile({name:f.name,text});}
   catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"rtl"));}
   finally{if(id===revision.current)setReading(false);}
  }
@@ -319,5 +335,5 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
     ? <button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{sourceDiagnostic}</button>
     : <p className="rtlError" data-testid="rtl-error" title={error?.message}>{sourceDiagnostic}</p>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")&&t.guidanceUnsigned} {result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"&&t.guidancePreserveE} {result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"&&t.guidanceUnsignedShift} {result.guidance==="MANO_SEQUENCE_UNSIGNED_CLEARS_E"&&t.guidanceClearsE} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"&&t.guidanceBitwise} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}
- <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={requestReverseTransfer}/></>;
+ <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={requestReverseTransfer} sourceProject={sourceProject?.kind==="asm"?sourceProject:null} onConsumeSourceProject={onConsumeSourceProject}/></>;
 }

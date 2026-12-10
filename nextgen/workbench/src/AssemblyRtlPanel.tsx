@@ -2,6 +2,7 @@ import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
+import type {SavedSourceProject} from "./project";
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
@@ -13,7 +14,7 @@ const assemblyLineFaults=new Set([
  "ASM_OPCODE","ASM_OPERAND","ASM_OVERLAP","ASM_RANGE","ASM_UNDEFINED_LABEL","ASM_UNRESOLVED",
 ]);
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
-export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void}){
+export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
  const fa=lang==="fa";
  const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed"]);
  const sourceSaveBlocked=native&&sourceOverLimit;
@@ -55,14 +56,27 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   if(replace)accept(pending);else setPending(null);
   editor.current?.focus();
  }
+ function offerFile(value:{name:string;text:string}){
+  if(value.text===source){setName(value.name);return;}
+  if(source.trim())setPending(value);else accept(value);
+ }
+ function startFileRequest(){
+  const id=++revision.current;
+  setExportStatus("");setFileError(null);setBusy(false);setReading(false);setPending(null);
+  return id;
+ }
+ useLayoutEffect(()=>{
+  if(!active||!sourceProject)return;
+  startFileRequest();offerFile(sourceProject);onConsumeSourceProject(null);
+ },[active,sourceProject,onConsumeSourceProject]);
  async function load(f?:File){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
-  const id=++revision.current;setExportStatus("");setFileError(null);setBusy(false);setReading(false);setPending(null);
+  const id=startFileRequest();
   const limit=sourceContainerLimitError(f.size,f.name);
   if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"asm"));return;}
   setReading(true);
-  try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current){if(text===source){setName(f.name);return;}if(source.trim()&&source!==text)setPending({name:f.name,text});else accept({name:f.name,text});}}
+  try{const text=readSourceFile(await f.arrayBuffer(),f.name,"asm");if(id===revision.current)offerFile({name:f.name,text});}
   catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"asm"));}
   finally{if(id===revision.current)setReading(false);}
  }

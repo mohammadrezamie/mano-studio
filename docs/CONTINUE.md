@@ -1,3 +1,9 @@
+## 2026-12-10 — open saved projects from the Gen 2 Home workspace
+
+- Home can open validated Gen 1 Qt RTL and Assembly source projects in the appropriate converter, and supported legacy or native circuits in Circuit Lab. Plain source files still use their existing editor pickers; unsupported Qt workspace kinds are not converted implicitly. No schema, engine, dependency, update, deployment, or release change.
+- Destination drafts are preserved until the existing replacement prompt is accepted; keeping the draft has no conversion or export side effect. Circuit validation precedes routing. Leaving Home or choosing a newer file prevents a late read from changing the current workspace.
+- Classroom acceptance covers the actual Gen 1 fixture bytes, both interface languages, the native-format browser download/reopen cycle, exact stored coordinates, duplicate and oversized envelopes, malformed wiring, and delayed file reads. This is separate from signed packaging, interactive Windows Save As, and physical offline install or upgrade acceptance.
+
 ## 2026-12-09 — save editable RTL/Assembly source independently
 
 - Add an explicit bilingual source Save As action to both conversion directions, using the existing native atomic file API and safe suggested filenames. Preserve the exact source text even if conversion is impossible; no automatic newline, no output substitution, no current draft replacement. Browser preview may save plain text locally without pretending to translate. Disable during pending replacement, import, conversion or save; suppress stale completion after edits. Browser fixture test covers invalid draft, exact IPC payloads, cancellation, stale status and disabled controls. Fresh exact-head browser/native tests pending. No public release change.
