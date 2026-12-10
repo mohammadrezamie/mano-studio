@@ -47,6 +47,12 @@ async function ready(){
    if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");
    const capture=await invoke("capture_circuit",{nodes:[{id:"A",type:"INPUT",value:0},{id:"B",type:"INPUT",value:0},{id:"G",type:"XOR"}],wires:[{from:"A",to:"G",pin:0},{from:"B",to:"G",pin:1}],net:"G",initial:false,samples:[{clock:false,inputs:{A:0,B:1}},{clock:true,inputs:{A:0,B:1}},{clock:true,inputs:{A:1,B:1}},{clock:false,inputs:{A:1,B:1}},{clock:true,inputs:{A:1,B:1}}]});
    if(capture.map(f=>Number(f.q)).join("")!=="01110"||capture.map(f=>Number(f.rising)).join("")!=="01001")throw Error("Native composed trace mismatch");
+   // Display metadata must not change native signal or probe identifiers.
+   const aliasedTable=await invoke("circuit_truth_table",{nodes:[
+    {id:"A",type:"INPUT",value:0},{id:"B",type:"INPUT",value:0},{id:"QtProbe-A",type:"PROBE",label:"A"},
+   ],wires:[{from:"B",to:"QtProbe-A",pin:0}]});
+   if(aliasedTable.inputs.join(",")!=="A,B"||aliasedTable.probes.join(",")!=="QtProbe-A"||
+      aliasedTable.rows.map(({outputs})=>outputs[0]).join(",")!=="0,1,0,1")throw Error("Native Qt probe alias changed circuit identity");
    // Exact 3/4-input arity survives Tauri IPC and controls the actual native truth table.
    const wideInputs=["A","B","C","D"].map(id=>({id,type:"INPUT",value:0}));
    const wideGates=[{id:"X3",type:"XOR",arity:3},{id:"NX4",type:"XNOR",arity:4}];

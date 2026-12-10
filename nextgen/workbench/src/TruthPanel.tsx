@@ -11,6 +11,7 @@ export function TruthPanel({lang,doc,onApply}:{lang:"fa"|"en";doc:Circuit;onAppl
  const key=JSON.stringify([doc.nodes.map(n=>[n.id,n.type,n.arity]),doc.wires]);
  const table=result?.key===key?result.table:null;
  const active=doc.nodes.filter(n=>n.type==="INPUT").map(n=>n.value);
+ const probeLabels=new Map(doc.nodes.filter(n=>n.type==="PROBE"&&n.label).map(n=>[n.id,n.label]));
  const ni=active.length,np=doc.nodes.filter(n=>n.type==="PROBE").length;
  const allowed=ni>=1&&ni<=8&&np>=1&&np<=32&&doc.nodes.length<=500&&doc.wires.length<=1000;
  async function generate(){
@@ -26,7 +27,7 @@ export function TruthPanel({lang,doc,onApply}:{lang:"fa"|"en";doc:Circuit;onAppl
  <div className="truthActions"><span className="hint" dir="ltr">{ni} IN · {np} OUT{allowed?" · "+2**ni+" rows":""}</span><button className="primary" data-testid="truth-generate" disabled={!allowed||pending===key} onClick={()=>void generate()}>{pending===key?(fa?"در حال محاسبه…":"Evaluating…"):(fa?"محاسبه جدول":"Generate table")}</button></div>
  {!allowed&&<p role="status" className="hint">{fa?"بین ۱ تا ۸ ورودی و ۱ تا ۳۲ پروب لازم است؛ حداکثر ۵۰۰ قطعه و ۱۰۰۰ سیم.":"Requires 1–8 inputs and 1–32 probes; at most 500 components and 1,000 wires."}</p>}
  {error?.key===key&&<p role="alert" className="rtlError">{error.text}</p>}
- {table?<div className="truthScroll" tabIndex={0} aria-label={fa?"نتایج جدول درستی":"Truth table results"}><table data-testid="truth-table"><thead><tr>{table.inputs.map(x=><th key={"in"+x} scope="col" dir="ltr">{x}</th>)}{table.probes.map(x=><th className="truthOut" key={"out"+x} scope="col" dir="ltr">{x}</th>)}<th scope="col">{fa?"اعمال":"Apply"}</th></tr></thead><tbody>
+ {table?<div className="truthScroll" tabIndex={0} aria-label={fa?"نتایج جدول درستی":"Truth table results"}><table data-testid="truth-table"><thead><tr>{table.inputs.map(x=><th key={"in"+x} scope="col" dir="ltr">{x}</th>)}{table.probes.map(x=><th className="truthOut" key={"out"+x} scope="col" dir="ltr">{probeLabels.get(x)??x}</th>)}<th scope="col">{fa?"اعمال":"Apply"}</th></tr></thead><tbody>
  {table.rows.map((row,i)=>{const current=row.inputs.every((v,j)=>v===active[j]);return <tr key={i} data-truth-row={i} data-current={current}>{row.inputs.map((v,j)=><td key={"i"+j}>{v}</td>)}{row.outputs.map((v,j)=><td className="truthOut" key={"o"+j}>{v??"?"}</td>)}<td><button data-testid={"truth-apply-"+i} disabled={current} onClick={()=>onApply(table.inputs,row.inputs)} aria-label={(fa?"اعمال ردیف ":"Apply row ")+(i+1)}>{current?(fa?"فعلی":"Current"):(fa?"اعمال":"Apply")}</button></td></tr>;})}
  </tbody></table></div>:result&&<p role="status" className="hint">{fa?"ساختار مدار تغییر کرد؛ جدول را دوباره محاسبه کنید.":"Circuit topology changed; regenerate the table."}</p>}
  </div>}
