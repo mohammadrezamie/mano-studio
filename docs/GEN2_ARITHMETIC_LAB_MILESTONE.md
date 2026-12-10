@@ -1,0 +1,14 @@
+# Chapter 10 native arithmetic algorithms laboratory
+
+10 December 2026. Refs #246, #582, #583.
+
+A substantive product milestone migrating the independently tested Gen 1 educational arithmetic algorithms (mano/arithmetic/arithmetic_algorithms.py, tests/test_arithmetic_algorithms.py) to the primary Rust architecture. No external code or dependency. This does not invent MUL/DIV opcodes or execute them inside the Basic Computer. Both existing RTL compiler and CPU paths are unchanged.
+
+- Four distinct real deterministic core algorithms: signed radix-2 Booth multiplication with an n+1-bit accumulator, unsigned restoring division, unsigned non-restoring division with final correction, signed magnitude-based division with two's-complement interpretation, truncation toward zero and explicit quotient overflow. Widths 4/8/12/16; strict input-domain and divide-zero errors; no silent narrowing.
+- Every algorithm records before-state, selected operation, intermediate and post-edge registers, Booth selector, shift/subtract/restore or final correction. Native bounded IPC returns at most 16 steps. Signed quotient overflow exposes the mathematical value, not a wrapped result.
+- Bilingual academy lab with hexadecimal operands and decimal interpretation, actual register bits and selectable cycles, four guided examples, prediction feedback and persisted progress for those examples only. Does not fabricate results in browser-only mode or after malformed native responses. Native trace identity, continuity, result and range checks are independent of the UI; no duplicate browser emulator.
+- Preserve existing addition lesson, chapter list, routing and UI; add a seventh quick-navigation anchor and dedicated chapter 10 experiment.
+- Independent Rust regressions compare each step and mathematical result for 262,352 exhaustive 4/8-bit algorithm cases, 1,114,112 16-bit boundary-operand cases (all left words and five boundary right words, zero permitted only for Booth), 85 12-bit boundary cases, and invalid input checks. These are authored scenarios, not a claim of passing new CI or exhaustive 16-bit Cartesian coverage.
+- Native command regression, bilingual transport fixture, and installed native acceptance of all four algorithms, division by zero, min signed Booth operand, UI step navigation and signed overflow. Existing tests retained except adjusting the expected number of academy anchors.
+
+Graphify main index 1e1d36a, scoped rank, Booth impact and seven direct/indirect legacy test links consulted; direct target source and academy routes verified. Candidate stacked on #583 to preserve the ongoing #582/583 qualification lanes. Both ancestor features and unrelated circuit/Qt work remain intact. Fresh integrated gates required before merging. No signing, release publication, dependencies, new workflows or cost.

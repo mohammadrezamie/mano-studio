@@ -72,3 +72,35 @@ test("Hardware interrupt cycles are separate from instruction fetches and preser
  assert.equal(matchingClock(result.events,0,1,{fetch:0,watch:null,mode:"both"}),null);
  assert.equal(matchingClock(result.events,0,1,{fetch:null,watch:0,mode:"write"}),2);
 });
+
+import {traceReport,reportJson,reportCsv} from "../src/trace-report.js";
+test("Trace report distinguishes partial prefixes, interrupts, restored words and zero-clock device events",()=>{
+ const regs={pc:0x100,ar:0,ir:0,dr:0,ac:0,sc:0,e:false,i:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0,r:false,tr:0};
+ const frame=(timing,sc,interrupt,read,write)=>({timing,interrupt,memory_read:read,memory_write:write,source_line:null,rtl:"not exported to csv",registers:{...regs,sc}});
+ const trace={initial:regs,image:[[0,9]],stop:"HALT",frames:[
+  frame(0,1,true,null,null),frame(1,2,true,null,[0,0x102]),frame(2,0,true,null,null),
+  frame(0,1,false,null,null),frame(1,2,false,[1,0x3100],null),frame(2,3,false,null,null),frame(3,4,false,null,null),frame(4,0,false,null,[0,9])
+ ],device_events:[{clock:0,kind:"input",byte:0x42,registers:{...regs,fgi:true,input:0x42}},{clock:3,kind:"output_ack",byte:0x41,registers:{...regs,fgo:true}}]};
+ const before=JSON.stringify(trace),part=traceReport(trace,2);
+ assert.deepEqual(part.stats,{clocks:2,instructions:0,interrupts:0,partial:true,fetches:0,dataReads:0,writes:1,deviceEvents:1,touched:1,changed:1});
+ assert.equal(part.selection,"historical_prefix");assert.equal(part.recordedStop,"HALT");
+ assert.deepEqual(part.touched,[{address:0,before:9,after:258,count:1,lastClock:2}]);
+ const full=traceReport(trace,8);
+ assert.deepEqual(full.stats,{clocks:8,instructions:1,interrupts:1,partial:false,fetches:1,dataReads:0,writes:2,deviceEvents:2,touched:1,changed:0});
+ assert.deepEqual(full.touched,[{address:0,before:9,after:9,count:2,lastClock:8}]);
+ const json=JSON.parse(reportJson(trace,2,"=UNTRUSTED()"));
+ assert.equal(json.source,"=UNTRUSTED()");assert.equal(json.frames.length,2);assert.equal(json.device_events.length,1);assert.equal(json.recordedClocks,8);
+ assert.equal(JSON.parse(reportJson(trace,0)).source,null);
+ const csv=reportCsv(trace,8).trimEnd().split("\r\n");
+ assert.equal(csv.length,12);assert.match(csv[2],/^"0","device_input"/);assert.match(csv[4],/^"2","write","RT1","0","258"/);
+ assert.match(csv[6],/^"3","output_ack"/);assert.ok(csv.every(line=>!line.includes("not exported to csv")));
+ assert.equal(JSON.stringify(trace),before);
+ assert.throws(()=>traceReport(trace,-1));assert.throws(()=>traceReport(trace,9));assert.throws(()=>traceReport(trace,1.5));
+});
+test("Maximum bounded report retains every clock and event in order",()=>{
+ const regs={pc:0,ar:0,ir:0,dr:0,ac:0,sc:0,e:false,i:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0,r:false,tr:0};
+ const trace={initial:regs,image:Array.from({length:4096},(_,a)=>[a,a]),stop:"CAPACITY",frames:Array.from({length:4096},(_,i)=>({timing:i%4,registers:{...regs,sc:(i+1)%4},source_line:null,rtl:"—",memory_read:null,memory_write:[i,i^0xffff]})),device_events:[]};
+ const json=reportJson(trace,4096);assert.ok(Buffer.byteLength(json)<8*1024*1024);
+ const parsed=JSON.parse(json);assert.equal(parsed.frames.length,4096);assert.equal(parsed.touched.length,4096);assert.equal(parsed.stats.changed,4096);
+ assert.equal(reportCsv(trace,4096).trimEnd().split("\r\n").length,4098);
+});

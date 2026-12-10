@@ -5,8 +5,9 @@ export type RtlSelectionBridge={
  read:()=>RtlEditorSelection|null;
  restore:(selection:RtlEditorSelection,source:string,focus:boolean)=>void;
 };
-export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed";
-export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean;layout_omitted:boolean};
+export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed"|"program";
+export type ProgramInfo={entry:number;words:number;data_words:number};
+export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean;layout_omitted:boolean;program?:ProgramInfo};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
  return tauri.core.invoke<ReverseTranslation>("translate_assembly",{source,mode});
@@ -65,7 +66,7 @@ export function roundTripExportNotes(caveats:RoundTripCaveats):string[]{
  return (Object.keys(savedRoundTripNotes) as (keyof RoundTripCaveats)[])
   .filter(key=>caveats[key]).map(key=>savedRoundTripNotes[key]);
 }
-export type Translation={assembly:string;lines:number[];guidance?:string|null};
+export type Translation={assembly:string;lines:number[];guidance?:string|null;program?:ProgramInfo};
 export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
@@ -141,6 +142,10 @@ export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm")
 const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_WORD_MODE:"برای RTL دارای اعلان کلمه ماشین، حالت خودکار یا زمان‌دار را انتخاب کنید؛ اعلان نباید نادیده گرفته شود.",
  RTL_WORD_METADATA:"اعلام کلمه ماشین معتبر نیست؛ هر بلوک باید یک دستور کامل و چهار رقم هگزادسیمال داشته باشد.",
+ RTL_PROGRAM_MODE:"قالب برنامه کامل RTL فقط در حالت خودکار قابل تبدیل است.",
+ RTL_PROGRAM_METADATA:"اعلان ساختار برنامه کامل RTL نامعتبر یا ناقص است؛ ریزعملیات، WORD، DATA و ENTRY را بررسی کنید.",
+ RTL_PROGRAM_OVERLAP:"یک آدرس حافظه بیش از یک بار در برنامه تخصیص یافته است.",
+ RTL_PROGRAM_ENTRY:"آدرس ENTRY باید با اولین دستور اجرایی WORD در ترتیب متن برابر باشد.",
  RTL_WORD_MISMATCH:"کلمه ماشین اعلام‌شده با عملکرد ریزعملیات یا نوع آدرس‌دهی آن سازگار نیست.",
  ASM_BOM:"این نشانگر آغاز متن (BOM) را حذف کنید. فقط یک نشانگر در ابتدای متن مجاز است.",
  ASM_LIMIT:"اندازه ورودی اسمبلی بیش از یک مِبی‌بایت است.",

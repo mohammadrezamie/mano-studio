@@ -18,6 +18,8 @@ fn format_spec(value: &str) -> Result<ExportFormat, String> {
         "guided" => Ok(ExportFormat { extension: "asm", title: "Save guided Mano assembly", filter: "Guided Mano Assembly" }),
         "rtl" => Ok(ExportFormat { extension: "rtl", title: "Save Mano RTL source", filter: "Mano RTL source" }),
         "mano" => Ok(ExportFormat { extension: "mano", title: "Save Mano circuit project", filter: "Mano circuit project" }),
+        "trace_json" => Ok(ExportFormat { extension: "json", title: "Save Mano CPU trace report", filter: "Mano trace report" }),
+        "trace_csv" => Ok(ExportFormat { extension: "csv", title: "Save Mano CPU trace table", filter: "Mano trace table" }),
         _ => Err("Unsupported export format".into()),
     }
 }
@@ -85,15 +87,23 @@ fn ensure_extension(path: &mut PathBuf, extension: &str) -> Result<(), String> {
     Ok(())
 }
 
+// A full 4,096-clock trace includes snapshots and bounded device history.
+// Do not expand the limit for any source or circuit project format.
+const MAX_TRACE_EXPORT_BYTES: usize = 8 * MAX_EXPORT_BYTES;
+fn check_export_size(bytes: usize, format: &str) -> Result<(), String> {
+    let report = matches!(format, "trace_json" | "trace_csv");
+    let limit = if report { MAX_TRACE_EXPORT_BYTES } else { MAX_EXPORT_BYTES };
+    if bytes > limit { return Err(if report {"Trace export exceeds eight MiB"}else{"Export exceeds one MiB"}.into()); }
+    Ok(())
+}
+
 pub fn save_export_file(
     content: &str,
     file_name: &str,
     format: &str,
 ) -> Result<Option<String>, String> {
-    if content.as_bytes().len() > MAX_EXPORT_BYTES {
-        return Err("Export exceeds one MiB".into());
-    }
     let spec = format_spec(format)?;
+    check_export_size(content.as_bytes().len(), format)?;
     let suggested = safe_export_name(file_name, spec.extension)?;
     let Some(mut destination) = show_save_dialog(&suggested, &spec)? else {
         return Ok(None);
@@ -533,6 +543,20 @@ mod tests {
         path
     }
 
+    #[test]
+    fn trace_formats_are_distinct_and_source_size_limit_is_unchanged() {
+        for (format,ext) in [("trace_json","json"),("trace_csv","csv")] {
+            assert_eq!(format_spec(format).unwrap().extension,ext);
+            assert!(check_export_size(MAX_TRACE_EXPORT_BYTES,format).is_ok());
+            assert!(check_export_size(MAX_TRACE_EXPORT_BYTES+1,format).is_err());
+            assert_eq!(safe_export_name("report.txt",ext).unwrap(),format!("report.{ext}"));
+        }
+        for kind in ["asm","guided","rtl","mano"] {
+            assert!(check_export_size(MAX_EXPORT_BYTES,kind).is_ok());
+            assert!(check_export_size(MAX_EXPORT_BYTES+1,kind).is_err());
+        }
+        assert!(format_spec("exe").is_err());
+    }
     #[test]
     fn suggested_names_keep_persian_and_force_the_selected_extension() {
         assert_eq!(

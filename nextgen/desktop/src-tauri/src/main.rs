@@ -3,9 +3,11 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State};
 mod cpu;
+mod arithmetic;
 mod export;
 mod export_probe;
 mod updater;
+mod package_evidence;
 mod karnaugh;
 
 #[derive(serde::Deserialize)]
@@ -85,11 +87,18 @@ fn trace_register(kind:String,width:u8,initial:u16,samples:Vec<RegSample>)->Resu
 #[derive(serde::Serialize)]
 struct RtlDiagnostic { line: usize, column: usize, code: String, message: String }
 #[derive(serde::Serialize)]
-struct RtlOutput { assembly: String, lines: Vec<usize>, guidance: Option<String> }
+struct RtlOutput { assembly: String, lines: Vec<usize>, guidance: Option<String>, #[serde(skip_serializing_if="Option::is_none")] program:Option<ProgramInfo> }
+#[derive(serde::Serialize)]
+struct ProgramInfo{entry:u16,words:usize,data_words:usize}
 
 #[tauri::command]
 fn translate_rtl(source: String, mode: String) -> Result<RtlOutput, RtlDiagnostic> {
     use mano_core::rtl::{translate_shorthand, translate_timed, translate_untimed, translate_auto};
+    if mano_core::rtl::is_program_rtl(&source){
+        if mode!="auto"{return Err(RtlDiagnostic{line:1,column:1,code:"RTL_PROGRAM_MODE".into(),message:"Full program RTL requires automatic mode".into()});}
+        let result=mano_core::rtl::rtl_program_to_assembly(&source).map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
+        return Ok(RtlOutput{assembly:result.assembly,lines:result.lines,guidance:None,program:Some(ProgramInfo{entry:result.entry,words:result.words,data_words:result.data_words})});
+    }
     let mut guidance=None;
     let mapped = match mode.as_str() {
         "guided" => mano_core::rtl::translate_guided(&source).map(|result| { guidance=result.guidance.map(str::to_owned); result.lines.into_iter().map(|i|(i.assembly,i.line)).collect::<Vec<_>>() }),
@@ -99,17 +108,21 @@ fn translate_rtl(source: String, mode: String) -> Result<RtlOutput, RtlDiagnosti
         "auto" => translate_auto(&source).map(|items| items.into_iter().map(|i|(i.assembly,i.line)).collect::<Vec<_>>()),
         _ => return Err(RtlDiagnostic { line: 1, column: 1, code:"RTL_MODE".into(), message:"Unknown translator mode".into() }),
     }.map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
-    Ok(RtlOutput { assembly: mapped.iter().map(|(s,_)|s.as_str()).collect::<Vec<_>>().join("\n"), lines: mapped.iter().map(|(_,l)|*l).collect(), guidance })
+    Ok(RtlOutput { assembly: mapped.iter().map(|(s,_)|s.as_str()).collect::<Vec<_>>().join("\n"), lines: mapped.iter().map(|(_,l)|*l).collect(), guidance,program:None })
 }
 
 #[derive(serde::Serialize)]
-struct ReverseOutput {rtl:String,lines:Vec<usize>,data_words:usize,symbolic:bool,layout_omitted:bool}
+struct ReverseOutput {rtl:String,lines:Vec<usize>,data_words:usize,symbolic:bool,layout_omitted:bool,#[serde(skip_serializing_if="Option::is_none")] program:Option<ProgramInfo>}
 #[tauri::command]
 fn translate_assembly(source:String,mode:String)->Result<ReverseOutput,RtlDiagnostic>{
  use mano_core::rtl::{assembly_to_rtl,ReverseMode};
+ if mode=="program"{
+  let result=mano_core::rtl::assembly_to_program_rtl(&source).map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
+  return Ok(ReverseOutput{rtl:result.rtl,lines:result.lines,data_words:0,symbolic:true,layout_omitted:false,program:Some(ProgramInfo{entry:result.entry,words:result.words,data_words:result.data_words})});
+ }
  let mode=ReverseMode::parse(&mode).ok_or_else(||RtlDiagnostic{line:1,column:1,code:"RTL_MODE".into(),message:"Unknown reverse translator mode".into()})?;
  let result=assembly_to_rtl(&source,mode).map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
- Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),data_words:result.data_words,symbolic:result.symbolic,layout_omitted:result.layout_omitted})
+ Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),data_words:result.data_words,symbolic:result.symbolic,layout_omitted:result.layout_omitted,program:None})
 }
 #[tauri::command]
 async fn save_export_file(
@@ -166,7 +179,7 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
 fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8, message:String) {
-    if probe.enabled && matches!(stage, 10..=40 | 56..=58) && !probe.completed.swap(true, Ordering::SeqCst) {
+    if probe.enabled && (10..=58).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
         // Preserve the actual WebView/Tauri exception for CI diagnosis. This
         // bounded, PID-scoped file exists only in explicit smoke-test mode.
         let detail = message.chars().take(4_000).collect::<String>();
@@ -187,9 +200,16 @@ fn main() {
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
         .manage(updater::UpdateRuntimeState::default())
         .manage(cpu::DebugRuntime::default())
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device, karnaugh::minimize_karnaugh])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device, arithmetic::trace_arithmetic, karnaugh::minimize_karnaugh])
         .setup(move |app| {
             if enabled {
+                if let Some(expected) = args.iter().find_map(|arg| arg.strip_prefix("--smoke-expect-package=")) {
+                    let actual = package_evidence::observe(app.handle(), updater::installed_channel());
+                    if actual != expected {
+                        return Err(std::io::Error::other(format!("Package evidence: expected {expected}, got {actual}")).into());
+                    }
+                    println!("Package evidence verified: {actual}");
+                }
                 app.manage(export_probe::Probe::new(rtl_first)?);
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
