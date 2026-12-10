@@ -1,10 +1,10 @@
 export type ReplayMarkers={fetch:string;watch:string;mode:"read"|"write"|"both"};
 export type ActiveMarkers={fetch:number|null;watch:number|null;mode:ReplayMarkers["mode"]};
 export type TraceEvent={clock:number;kind:"fetch"|"read"|"write";address:number;word:number};
-export type TraceInstruction={start:number;end:number;address:number|null;word:number|null;sourceLine:number|null;complete:boolean};
+export type TraceInstruction={start:number;end:number;address:number|null;word:number|null;sourceLine:number|null;complete:boolean;interrupt?:boolean};
 export type IndexedTrace={instructions:TraceInstruction[];events:TraceEvent[];boundaries:number[];last:number};
 export function parseTraceAddress(text:string):number|null;
-export function indexCpuTrace(trace:{frames:readonly {timing:number;memory_read:readonly [number,number]|null;memory_write:readonly [number,number]|null;source_line:number|null;registers:{sc:number}}[]}):IndexedTrace;
+export function indexCpuTrace(trace:{frames:readonly {timing:number;interrupt?:boolean;memory_read:readonly [number,number]|null;memory_write:readonly [number,number]|null;source_line:number|null;registers:{sc:number}}[]}):IndexedTrace;
 export function adjacentClock(boundaries:readonly number[],index:number,direction:number):number|null;
 export function replayMatches(event:TraceEvent,markers:ActiveMarkers):boolean;
 export function matchingClock(events:readonly TraceEvent[],index:number,direction:number,markers:ActiveMarkers):number|null;

@@ -1,4 +1,4 @@
-//! Clock-by-clock model of the non-interrupt Basic Computer instruction cycle.
+//! Clock-by-clock Basic Computer model with optional textbook interrupt cycles.
 //! Separate clock-level state transitions for memory, register and I/O operations.
 use super::{Computer,StepError,MASK};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -6,34 +6,63 @@ pub struct Registers{
     pub ar:u16,pub dr:u16,pub ir:u16,pub i:bool,pub sc:u8,
     pub ac:u16,pub pc:u16,pub e:bool,pub running:bool,
     pub input:u8,pub output:u8,pub fgi:bool,pub fgo:bool,pub ien:bool,
+    pub r:bool,pub tr:u16,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct Tick{
     pub timing:u8,pub before:Registers,pub after:Registers,
+    pub interrupt:bool,
     pub memory_write:Option<(u16,u16)>,
     pub memory_read:Option<(u16,u16)>,
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct MicroComputer{
     machine:Computer,ar:u16,dr:u16,ir:u16,i:bool,sc:u8,
+    interrupt_service:bool,r:bool,tr:u16,
 }
 impl MicroComputer{
-    pub fn new(machine:Computer)->Self{Self{machine,ar:0,dr:0,ir:0,i:false,sc:0}}
+    pub fn new(machine:Computer)->Self{Self{machine,ar:0,dr:0,ir:0,i:false,sc:0,interrupt_service:false,r:false,tr:0}}
+    /// Opt in to the synchronous Mano R-latch model. The original constructor
+    /// retains fail-closed behavior for existing non-interrupt callers.
+    pub fn with_interrupts(machine:Computer)->Self{Self{interrupt_service:true,..Self::new(machine)}}
+    pub fn interrupt_next(&self)->bool{self.interrupt_service&&self.r}
     pub fn machine(&self)->&Computer{&self.machine}
+    /// Device input is accepted only at an instruction boundary with an empty
+    /// input latch. Never overwrite an unread byte or mutate a partial clock.
+    pub fn offer_input(&mut self,byte:u8)->bool{
+        if self.sc!=0||!self.machine.running||self.machine.fgi{return false;}
+        self.machine.input=byte;self.machine.fgi=true;true
+    }
+    /// A device acknowledges the outstanding output byte at a boundary.
+    pub fn acknowledge_output(&mut self)->Option<u8>{
+        if self.sc!=0||!self.machine.running||self.machine.fgo{return None;}
+        self.machine.fgo=true;Some(self.machine.output)
+    }
     pub fn registers(&self)->Registers{
         let m=&self.machine;
         Registers{ar:self.ar,dr:self.dr,ir:self.ir,i:self.i,sc:self.sc,
             ac:m.ac,pc:m.pc,e:m.e,running:m.running,input:m.input,output:m.output,
-            fgi:m.fgi,fgo:m.fgo,ien:m.ien}
+            fgi:m.fgi,fgo:m.fgo,ien:m.ien,r:self.r,tr:self.tr}
     }
     /// Reject unsupported words and unimplemented interrupts at T0 before
     /// modifying state. External devices cannot mutate a running microcycle.
     pub fn tick(&mut self)->Result<Tick,StepError>{
         let before=self.registers();let timing=self.sc;
         let mut write=None;let mut read=None;let mut done=false;
+        if timing==0&&!self.machine.running{return Err(StepError::Halted);}
+        // R remains latched throughout RT0/RT1 and is cleared by RT2.
+        if self.interrupt_next()&&timing<=2{
+            match timing{
+                0=>{self.ar=0;self.tr=self.machine.pc;self.sc=1;},
+                1=>{self.machine.memory[0]=self.tr;write=Some((0,self.tr));self.machine.pc=0;self.sc=2;},
+                2=>{self.machine.pc=1;self.machine.ien=false;self.r=false;self.sc=0;},
+                _=>unreachable!("interrupt cycle is RT0–RT2"),
+            }
+            return Ok(Tick{timing,before,after:self.registers(),interrupt:true,memory_write:write,memory_read:None});
+        }
         if timing==0{
             if !self.machine.running{return Err(StepError::Halted);}
-            if self.machine.ien&&(self.machine.fgi||self.machine.fgo){return Err(StepError::InterruptPending);}
+            if !self.interrupt_service&&self.machine.ien&&(self.machine.fgi||self.machine.fgo){return Err(StepError::InterruptPending);}
             let w=self.machine.memory[usize::from(self.machine.pc)];
             if (w>>12)&7==7&&!matches!(w,0x7800|0x7400|0x7200|0x7100|0x7080|0x7040|
                 0x7020|0x7010|0x7008|0x7004|0x7002|0x7001|
@@ -92,8 +121,11 @@ impl MicroComputer{
             6=>{m.memory[usize::from(self.ar)]=self.dr;write=Some((self.ar,self.dr));if self.dr==0{m.skip();}done=true;},
             _=>unreachable!(),
         }
+        // Sample pre-edge flags, even for INP, OUT and IOF. ION cannot
+        // latch R on its own enabling edge. R stays latched until RT2.
+        if self.interrupt_service&&timing>=3&&before.ien&&(before.fgi||before.fgo){self.r=true;}
         self.sc=if done{0}else{timing+1};
-        Ok(Tick{timing,before,after:self.registers(),memory_write:write,memory_read:read})
+        Ok(Tick{timing,before,after:self.registers(),interrupt:false,memory_write:write,memory_read:read})
     }
 }
 
@@ -101,6 +133,7 @@ impl Tick{
     /// Control-action description for the actual recorded clock. Conditional
     /// skip descriptions intentionally retain the condition, not an unconditional PC write.
     pub fn rtl(&self)->&'static str{
+        if self.interrupt{return match self.timing{0=>"AR ← 0, TR ← PC",1=>"M[AR] ← TR, PC ← 0",2=>"PC ← PC + 1, IEN ← 0, R ← 0",_=>"—"};}
         let ir=self.before.ir;
         let op=(ir>>12)&7;
         match self.timing{
