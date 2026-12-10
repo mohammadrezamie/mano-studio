@@ -11,10 +11,13 @@ import {CpuDataflow} from "./CpuDataflow";
 import type {DataflowFrame} from "./CpuDataflow";
 import {CpuRegisterDetail} from "./CpuRegisterDetail";
 import {CpuTraceDebugger} from "./CpuTraceDebugger";
+import {CpuLiveControls} from "./CpuLiveControls";
+import type {InitialConfig,LiveCursor} from "./CpuLiveControls";
 import {indexCpuTrace,replayMatches,parseTraceAddress} from "./trace-navigation.js";
 import type {ReplayMarkers} from "./trace-navigation.js";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
 type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string};
+type LiveResponse=LiveCursor & {trace:Trace};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 type CpuFault={line:number|null;column:number|null;code:string;message:string};
 const assemblyLineFaults=new Set([
@@ -25,6 +28,10 @@ const cpuMessagesFa:Readonly<Record<string,string>>={
  CPU_INTERNAL:"اجرای برنامه ناموفق بود.",
  CPU_LIMIT:"سقف رد اجرا باید بین ۱ تا ۵۱۲ چرخه باشد.",
  CPU_LOAD:"بارگذاری تصویر برنامه ممکن نبود.",
+ CPU_DEBUG_ARGUMENT:"مقدار چرخه یا آدرس توقف نامعتبر است.",
+ CPU_DEBUG_TERMINAL:"این نشست پایان یافته است؛ نشست جدید بسازید.",
+ CPU_DEBUG_STALE:"نشست اجرا دیگر معتبر نیست؛ دوباره شروع کنید.",
+ CPU_DEBUG_SESSION:"نشست اجرا در دسترس نیست.",
  ASM_EMPTY:"هیچ دستور اجرایی در برنامه پیدا نشد."
 };
 function readCpuFault(value:unknown):CpuFault{
@@ -50,6 +57,8 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
  const [reviewedIncomplete,setReviewedIncomplete]=useState(false);
  const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(500);
+ const [live,setLive]=useState<LiveCursor|null>(null);
+ const liveRequest=useRef(false);
  const [markers,setMarkers]=useState<ReplayMarkers>({fetch:"",watch:"",mode:"both"});
  const indexedTrace=useMemo(()=>trace?indexCpuTrace(trace):null,[trace]);
  const activeMarkers=useMemo(()=>({fetch:parseTraceAddress(markers.fetch),watch:parseTraceAddress(markers.watch),mode:markers.mode}),[markers]);
@@ -68,6 +77,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  useLayoutEffect(()=>{
   if(!active||assemblyHandoff===null)return;
   // A newer handoff supersedes an unfinished file read, not the current program or trace.
+  if(liveRequest.current)setLive(null);
   revision.current++;setSaveStatus("");setBusy(false);setReading(false);setFileError(null);
   setPending({text:assemblyHandoff,fromRtl:true});
   onConsumeAssembly(null);
@@ -85,7 +95,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  }
 
  function invalidate(){
-  setPlaying(false);revision.current++;setSaveStatus("");setTrace(null);setIndex(0);setBusy(false);setError(null);
+  setLive(null);setPlaying(false);revision.current++;setSaveStatus("");setTrace(null);setIndex(0);setBusy(false);setError(null);
   setReading(false);setFileError(null);setPending(null);
  }
  function editSource(text:string){invalidate();setReviewedIncomplete(false);setSource(text);}
@@ -102,6 +112,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  async function loadFile(file?:File){
   if(!file||savingRef.current)return;
   // Do not discard existing evidence until the user accepts different source.
+  if(liveRequest.current)setLive(null);
   const id=++revision.current;
   setPending(null);setSaveStatus("");setFileError(null);setBusy(false);setReading(false);
   const limitError=sourceContainerLimitError(file.size,file.name);
@@ -136,10 +147,40 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  }
  async function run(){
   if(!native||busy||reading||pending||savingRef.current||traceBlocked||!source.trim()||!tauri?.core?.invoke)return;
-  const id=++revision.current;setPlaying(false);setBusy(true);setError(null);setTrace(null);setIndex(0);
+  if(liveRequest.current)return;
+  const id=++revision.current;setLive(null);setPlaying(false);setBusy(true);setError(null);setTrace(null);setIndex(0);
   try{const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});if(id===revision.current)setTrace(t);}
   catch(e){if(id===revision.current)setError(readCpuFault(e));}
   finally{if(id===revision.current)setBusy(false);}
+ }
+ // Live execution is a native session; replay never sends execution requests.
+ const liveBlocked=!active||!native||busy||reading||saving||!!pending||traceBlocked||sourceOverLimit||!source.trim();
+ async function startLive(config:InitialConfig){
+  if(liveBlocked||liveRequest.current||!tauri?.core?.invoke)return;
+  const id=++revision.current;liveRequest.current=true;
+  setPlaying(false);setBusy(true);setError(null);setLive(null);setTrace(null);setIndex(0);
+  try{
+   const result=await tauri.core.invoke<LiveResponse>("cpu_debug_start",{source,config});
+   if(id!==revision.current)return;
+   setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(0);
+  }catch(e){if(id===revision.current)setError(readCpuFault(e));}
+  finally{liveRequest.current=false;if(id===revision.current)setBusy(false);}
+ }
+ async function advanceLive(budget:number,breakpoint:number|null,untilBoundary:boolean){
+  if(liveBlocked||liveRequest.current||!live||!trace||index!==trace.frames.length||!tauri?.core?.invoke)return;
+  if(!["READY","PAUSED","INSTRUCTION","BREAKPOINT"].includes(trace.stop))return;
+  const id=++revision.current;liveRequest.current=true;
+  setPlaying(false);setBusy(true);setError(null);
+  try{
+   const result=await tauri.core.invoke<LiveResponse>("cpu_debug_advance",{session:live.session,expectedRevision:live.revision,expectedClocks:trace.frames.length,budget,breakpoint,untilBoundary});
+   if(id!==revision.current)return;
+   if(result.session!==live.session||result.revision!==live.revision+1)throw {code:"CPU_DEBUG_STALE",message:"Unexpected debug session response"};
+   setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(result.trace.frames.length);
+  }catch(e){
+   // A lost/stale response may have advanced the native state. Do not retry
+   // against old client state; retain recorded evidence and require restart.
+   if(id===revision.current){setLive(null);setError(readCpuFault(e));}
+  }finally{liveRequest.current=false;if(id===revision.current)setBusy(false);}
  }
  // Playback is a view of immutable native trace frames, not a second CPU.
  const frameCount=trace?.frames.length??0;
@@ -175,7 +216,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const regs=frame?.registers??trace?.initial;
  const prev=trace&&index>0?(index===1?trace.initial:trace.frames[index-2].registers):null;
  const registers=regs?[["PC",hex(regs.pc,3),prev?.pc!==regs.pc],["AR",hex(regs.ar,3),prev?.ar!==regs.ar],["IR",hex(regs.ir),prev?.ir!==regs.ir],["DR",hex(regs.dr),prev?.dr!==regs.dr],["AC",hex(regs.ac),prev?.ac!==regs.ac],["E",String(Number(regs.e)),prev?.e!==regs.e],["I",String(Number(regs.i)),prev?.i!==regs.i],["SC",String(regs.sc),prev?.sc!==regs.sc]] as const:[];
- const stopLabels:Record<string,string>={HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ پشتیبانی نشده":"Pending interrupt; not implemented",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
+ const stopLabels:Record<string,string>={READY:fa?"آماده اجرا":"Ready",PAUSED:fa?"مکث اجرای زنده":"Live execution paused",INSTRUCTION:fa?"مرز دستور":"Instruction boundary",BREAKPOINT:fa?"توقف پیش از واکشی":"Stopped before fetch",CAPACITY:fa?"سقف نشست؛ اجرا کامل نشده":"Session capacity reached; execution incomplete",HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ پشتیبانی نشده":"Pending interrupt; not implemented",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
  const stopLabel=trace?(stopLabels[trace.stop]??trace.stop):"";
  const errorLine=error?.line&&error.line<=source.split("\n").length?error.line:null;
  const errorPosition=errorLine?(fa?"خط ":"Line ")+errorLine+(error?.column
@@ -226,8 +267,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine,error.column??undefined,error.code)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
  </div>}
  </div></div>
+ {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} onAdvance={(budget,breakpoint,boundary)=>void advanceLive(budget,breakpoint,boundary)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
  {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
  {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source} onSourceLine={jumpToSource}/>}
- <p className="hint">{fa?"رد اجرا محدود و از پیش محاسبه‌شده است؛ برگشت فقط نمایش را تغییر می‌دهد. وقفه‌ها و دستگاه‌های ورودی/خروجی تعاملی هنوز پشتیبانی نمی‌شوند.":"Bounded precomputed trace; stepping backward changes the displayed snapshot only. Interrupt service and interactive I/O devices are not implemented."}</p>
+ <p className="hint">{fa?"بازپخش فقط نمایش را تغییر می‌دهد؛ نشست اجرای زنده جداگانه و محدود است. وقفه‌ها و دستگاه‌های ورودی/خروجی تعاملی هنوز پشتیبانی نمی‌شوند.":"Replay changes the displayed snapshot only; the live execution session is separate and bounded. Interrupt service and interactive I/O devices are not implemented."}</p>
  </section>;
 }
