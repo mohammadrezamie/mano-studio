@@ -1,0 +1,9 @@
+# Register and flag bit inspector
+
+Read-only inspection of all 14 native snapshot fields with architectural widths (12-bit addresses, 16-bit words, 4-bit SC, 8-bit I/O, single-bit flags). Hex, unsigned decimal, optional signed two's-complement interpretation, numbered bits and actual bit transitions relative to the preceding recorded clock. Initial snapshot has no predecessor. Seeking backwards is not a reversed CPU execution. No new native commands, state mutation or emulated CPU result. Extend existing English/Persian fixture from actual Rust HLT/BUN traces to check initial, IR fetch, PC increment, S halt and reverse/first navigation. No new dependencies. Fresh CI and native packaging required.
+
+Graphify evidence: indexed main 5a831bb918fbde04536b8bef31bdb709912f4f20 differs from target Beta f23ecf8667502d78f7181da573f03d9858261636. Scoped impact(CpuPanel/CpuDataflow) resolves native trace display caller/dependency; tests_for(CpuDataflow) returns no indexed links. Exact GitHub CPU panel, native cpu.rs snapshot, CSS and cpu-trace-context.test.mjs fixture inspected. Actual existing register highlight already correctly suppresses initial comparison; preserve it. New detail is additive; native IPC and previous tests unchanged except additional assertions. No release change.
+
+## Build correction
+
+React run 48358596031, job 148498568343, failed at TS1005 in the inline comparison expression before any browser tests ran. Move comparison formatting out of JSX into named values; validate raw boolean flags and numeric register widths without coercing null, strings or booleans into valid register words. Keep all existing tests. Graphify impact(CpuPanel) and tests_for(CpuPanel) on indexed main 5a831bb confirm the caller/dataflow boundary but lack new Beta component links; exact PR source and CI log establish this defect. Fresh CI required.
