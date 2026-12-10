@@ -1,8 +1,8 @@
 import {simulate} from "../../prototype/engine.mjs";
 import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind,WideArity} from "./model";
-import {CIRCUIT_POSITION_LIMIT,CIRCUIT_X_SPAN,CIRCUIT_Y_SPAN,DEFAULT_CIRCUIT_ORIGIN,offsetForCircuitAxis} from "./circuitCanvas";
-import type {CircuitOrigin} from "./circuitCanvas";
+import {CIRCUIT_CANVAS,CIRCUIT_POSITION_LIMIT,DEFAULT_CIRCUIT_EXTENT,DEFAULT_CIRCUIT_ORIGIN,MAX_CIRCUIT_EXTENT,expandedLayoutExtent,offsetForCircuitAxis} from "./circuitCanvas";
+import type {CircuitExtent,CircuitOrigin} from "./circuitCanvas";
 
 export const PROJECT_LIMIT=1024*1024;
 export const SOURCE_LIMIT_BYTES=1024*1024;
@@ -21,6 +21,7 @@ const id=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_-]{0
 function fail():never{throw Error("PROJECT_FORMAT");}
 function position(v:unknown,min:number,max:number):v is number{return typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;}
 const hasOffset=(origin:CircuitOrigin)=>origin.x!==0||origin.y!==0;
+const hasExtent=(extent:CircuitExtent)=>extent.width!==CIRCUIT_CANVAS.width||extent.height!==CIRCUIT_CANVAS.height;
 const legacyName=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(v);
 // The hyphen is outside Qt's signal namespace and keeps probe identity separate.
 const qtProbeId=(label:string)=>"QtProbe-"+label;
@@ -168,26 +169,35 @@ function importQtCircuit(raw:unknown):Circuit{
   positions.set(key,{x,y});
  }
  const explicit=[...positions.values()];
- const originX=offsetForCircuitAxis(explicit.map(p=>p.x),CIRCUIT_X_SPAN);
- const originY=offsetForCircuitAxis(explicit.map(p=>p.y),CIRCUIT_Y_SPAN);
- if(originX===null||originY===null)legacyUnsupported();
- const canvasOrigin={x:originX,y:originY};
- // Qt stores no input values and may omit positions. Start inputs at zero
- // and fill only absent positions; never clamp or drop an explicit position.
- for(const node of nodes){
-  let placed=positions.get(node.id);
-  if(!placed){
-   for(let y=originY+10;y<=originY+370&&!placed;y+=60){
-    for(let x=originX+10;x<=originX+780&&!placed;x+=110){
-     if(![...positions.values()].some(p=>Math.abs(p.x-x)<100&&Math.abs(p.y-y)<56))placed={x,y};
+ let extent=expandedLayoutExtent(explicit);
+ if(!extent)legacyUnsupported();
+ // Retry only when legacy files omit enough positions to exhaust one frame.
+ // Every attempt keeps the explicit coordinates and electrical document intact.
+ for(;;){
+  const originX=offsetForCircuitAxis(explicit.map(p=>p.x),extent.width-CIRCUIT_CANVAS.partWidth);
+  const originY=offsetForCircuitAxis(explicit.map(p=>p.y),extent.height-CIRCUIT_CANVAS.partHeight);
+  if(originX===null||originY===null)legacyUnsupported();
+  const canvasOrigin={x:originX,y:originY};
+  const placed=new Map(positions);
+  for(const node of nodes){
+   if(placed.has(node.id))continue;
+   let available:CircuitOrigin|undefined;
+   for(let y=originY+10;y<=originY+extent.height-CIRCUIT_CANVAS.partHeight-8&&!available;y+=60){
+    for(let x=originX+10;x<=originX+extent.width-CIRCUIT_CANVAS.partWidth-8&&!available;x+=110){
+     if(![...placed.values()].some(p=>Math.abs(p.x-x)<100&&Math.abs(p.y-y)<56))available={x,y};
     }
    }
-   if(!placed)legacyUnsupported();
-   positions.set(node.id,placed);
+   if(!available)break;
+   placed.set(node.id,available);
   }
-  Object.assign(node,placed);
+  if(placed.size===nodes.length){
+   for(const node of nodes)Object.assign(node,placed.get(node.id));
+   return {nodes,wires,...(hasOffset(canvasOrigin)?{canvasOrigin}:{}),...(hasExtent(extent)?{canvasExtent:extent}:{})};
+  }
+  if(extent.width===MAX_CIRCUIT_EXTENT.width&&extent.height===MAX_CIRCUIT_EXTENT.height)legacyUnsupported();
+  extent={width:Math.min(MAX_CIRCUIT_EXTENT.width,Math.ceil(extent.width*1.5)),
+          height:Math.min(MAX_CIRCUIT_EXTENT.height,Math.ceil(extent.height*1.5))};
  }
- return {nodes,wires,...(hasOffset(canvasOrigin)?{canvasOrigin}:{})};
 }
 export function circuitProjectFileLimit(name:string):number{
  return isQtSourceProject(name)?QT_SOURCE_PROJECT_LIMIT_BYTES:PROJECT_LIMIT;
@@ -247,14 +257,24 @@ export function readProject(text:string):Circuit{
  // .mano is the native extension. Accept the transitional datmano envelope too.
  let raw:unknown=parsed;
  let canvasOrigin:CircuitOrigin=DEFAULT_CIRCUIT_ORIGIN;
+ let canvasExtent:CircuitExtent=DEFAULT_CIRCUIT_EXTENT;
  if(record(parsed)&&(parsed.format==="mano-project"||parsed.format==="datmano")){
   if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload))fail();
   const keys=["nodes","wires"];
+  if(parsed.format==="mano-project"&&Object.hasOwn(parsed.payload,"canvasExtent")){
+   const extent=parsed.payload.canvasExtent;
+   if(!record(extent)||!exactKeys(extent,["width","height"])||
+      !position(extent.width,CIRCUIT_CANVAS.width,MAX_CIRCUIT_EXTENT.width)||
+      !position(extent.height,CIRCUIT_CANVAS.height,MAX_CIRCUIT_EXTENT.height)||
+      !Number.isInteger(extent.width)||!Number.isInteger(extent.height))fail();
+   canvasExtent={width:extent.width,height:extent.height};
+   keys.push("canvasExtent");
+  }
   if(parsed.format==="mano-project"&&Object.hasOwn(parsed.payload,"canvasOrigin")){
    const origin=parsed.payload.canvasOrigin;
    if(!record(origin)||!exactKeys(origin,["x","y"])||
-      !position(origin.x,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT-CIRCUIT_X_SPAN)||
-      !position(origin.y,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT-CIRCUIT_Y_SPAN))fail();
+      !position(origin.x,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT-(canvasExtent.width-CIRCUIT_CANVAS.partWidth))||
+      !position(origin.y,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT-(canvasExtent.height-CIRCUIT_CANVAS.partHeight)))fail();
    canvasOrigin={x:origin.x,y:origin.y};
    keys.push("canvasOrigin");
   }
@@ -265,7 +285,7 @@ export function readProject(text:string):Circuit{
  if(raw.nodes.length>MAX_CIRCUIT_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
  const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>(),probeNames=new Set<string>();
  for(const n of raw.nodes){
-  if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,canvasOrigin.x,canvasOrigin.x+CIRCUIT_X_SPAN)||!position(n.y,canvasOrigin.y,canvasOrigin.y+CIRCUIT_Y_SPAN))fail();
+  if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,canvasOrigin.x,canvasOrigin.x+canvasExtent.width-CIRCUIT_CANVAS.partWidth)||!position(n.y,canvasOrigin.y,canvasOrigin.y+canvasExtent.height-CIRCUIT_CANVAS.partHeight))fail();
   const type=n.type as Kind;
   // Older Gen 2 editors also wrote value:0 on newly placed non-input gates.
   const fields=["id","type","x","y"];
@@ -300,10 +320,10 @@ export function readProject(text:string):Circuit{
   // The actual simulation validates the receiving gate; preserve its graph diagnostic.
   wires.push({from:w.from,to:w.to,pin:w.pin});
  }
- return {nodes,wires,...(hasOffset(canvasOrigin)?{canvasOrigin}:{})};
+ return {nodes,wires,...(hasOffset(canvasOrigin)?{canvasOrigin}:{}),...(hasExtent(canvasExtent)?{canvasExtent}:{})};
 }
 export function writeProject(doc:Circuit):string{
- const text=JSON.stringify({format:"mano-project",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires,...(doc.canvasOrigin?{canvasOrigin:doc.canvasOrigin}:{})}},null,2)+"\n";
+ const text=JSON.stringify({format:"mano-project",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires,...(doc.canvasOrigin?{canvasOrigin:doc.canvasOrigin}:{}),...(doc.canvasExtent?{canvasExtent:doc.canvasExtent}:{})}},null,2)+"\n";
  readProject(text);
  return text;
 }

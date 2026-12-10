@@ -1150,6 +1150,35 @@ async function ready(){
     if(previousAcademyProgress===null)localStorage.removeItem(academyProgressKey);
     else localStorage.setItem(academyProgressKey,previousAcademyProgress);
    }
+   // Load a synthetic, Qt-shaped project through the installed Home picker.
+   // Do not open or write any external document as part of this acceptance check.
+   stage=56;
+   await clickWhenEnabled('[data-testid="nav-home"]',56);
+   await wait(()=>!!document.querySelector('[data-testid="home-project-input"]'));
+   const importFile=document.querySelector('[data-testid="home-project-input"]');
+   const layoutFiles=new DataTransfer();
+   layoutFiles.items.add(new File([JSON.stringify({format:"mano-studio",version:1,kind:"circuit",payload:{
+    format:"mano-logic",version:2,inputs:["A","B"],gates:[{output:"X",op:"XOR",inputs:["A","B"]}],
+    outputs:[["Y","X"]],positions:[["A",-580.5,558],["X",980.25,850],["@Y",1840.25,1180]]
+   }})],"native-wide-layout.mano",{type:"application/json"}));
+   importFile.files=layoutFiles.files;
+   importFile.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>!!document.querySelector('.circuitViewport')||!!document.querySelector('[data-testid="project-replace-confirm"]'));
+   document.querySelector('[data-testid="project-replace-confirm"]')?.click();
+   await wait(()=>!!document.querySelector('.circuitViewport[data-camera="overview"]'));
+   const area=document.querySelector('.circuitViewport');
+   const actualFrame=area.querySelector('svg').getAttribute("viewBox").split(" ").map(Number);
+   if(actualFrame[2]!==2545||actualFrame[3]!==702)throw Error("Installed circuit did not preserve the expanded viewBox");
+   await clickWhenEnabled('[data-testid="circuit-view-detail"]',56);
+   await wait(()=>area.dataset.camera==="detail");
+   academySelect("circuit-view-jump","Y");
+   await wait(()=>area.scrollLeft>0&&area.scrollTop>0);
+   if(area.scrollWidth!==2545)throw Error("Installed detail view cannot reach the entire drawing");
+   if(!sourceNode("truth-generate"))await clickWhenEnabled('[data-testid="truth-toggle"]',56);
+   await clickWhenEnabled('[data-testid="truth-generate"]',56);
+   await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
+   await clickWhenEnabled('[data-testid="truth-apply-1"]',56);
+   await wait(()=>document.querySelector('[data-testid="outputs"][data-engine="rust"] [data-probe="Y"]')?.textContent==="1");
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

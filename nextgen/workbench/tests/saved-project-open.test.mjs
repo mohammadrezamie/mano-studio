@@ -340,7 +340,7 @@ test("A translated Qt layout preserves absolute coordinates and stays editable i
    assert.deepEqual(saved.payload.nodes.filter(n=>n.id!=="B").map(({id,x,y})=>[id,x,y]),[["A",-602.5,1020],["X",-290,1100],["Y",-40,1110]]);
    await page.getByTestId("nav-home").click();
    const tooWide=structuredClone(source);
-   tooWide.positions.find(p=>p[0]==="@Y")[1]=500;
+   tooWide.positions.find(p=>p[0]==="@Y")[1]=4500;
    await open(page,payload("does-not-fit.mano",JSON.stringify({format:"mano-studio",version:1,kind:"circuit",payload:tooWide})));
    await page.locator('[data-testid="home-project-status"][data-state="unsupported"]').waitFor();
    await page.getByTestId("nav-lab").click();
@@ -366,4 +366,124 @@ test("A translated Qt layout preserves absolute coordinates and stays editable i
    await context.close();
   }
  }finally{if(browser)await browser.close();server.kill();}
+});
+
+test("Large Qt diagrams stay editable with exact coordinates across overview, detail and saved projects",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const qt=await fixture("qt-beta-multiframe-layout.mano");
+  for(const [lang,width] of [["en",1440],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   const page=await context.newPage();
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(language=>{localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",language);},lang);
+   await page.goto(origin);
+   await open(page,qt);
+   const area=page.locator(".circuitViewport"),svg=area.locator("svg");
+   await area.waitFor({timeout:4000});
+   assert.equal(await area.getAttribute("data-camera"),"overview");
+   const bounds=(await svg.getAttribute("viewBox")).split(" ").map(Number);
+   assert.deepEqual(bounds.slice(2),[2545,702]);
+   const find=page.getByTestId("circuit-view-jump"),node=id=>svg.locator('[data-node="'+id+'"]');
+   const xy=id=>node(id).evaluate(el=>[el.transform.baseVal.getItem(0).matrix.e,el.transform.baseVal.getItem(0).matrix.f]);
+   assert.deepEqual(await xy("A"),[-580.5,558]);assert.deepEqual(await xy("X"),[980.25,850]);assert.deepEqual(await xy("Y"),[1840.25,1180]);
+   await page.getByTestId("circuit-view-detail").click();
+   await find.selectOption("Y");
+   assert.equal(await page.locator(".canvasLegend").isVisible(),false);
+   const scroll=await area.evaluate(el=>[el.scrollLeft,el.scrollTop,el.clientWidth,el.clientHeight,el.scrollWidth]);
+   assert.equal(scroll[4],2545);
+   assert.ok(scroll[0]>600&&scroll[1]>0);
+   const yInView=await node("Y").evaluate(n=>{
+    const a=n.closest(".circuitViewport").getBoundingClientRect(),b=n.getBoundingClientRect();
+    return b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1;
+   });
+   assert.equal(yInView,true);
+   await node("Y").focus();
+   await page.keyboard.press("ArrowLeft");
+   assert.deepEqual(await xy("Y"),[1830.25,1180]);
+   await find.selectOption("X");
+   await area.scrollIntoViewIfNeeded();
+   const drag=await node("X").evaluate(el=>{
+    const p=new DOMPoint(50,22).matrixTransform(el.getScreenCTM());
+    const q=new DOMPoint(70,32).matrixTransform(el.getScreenCTM());
+    return {start:[p.x,p.y],end:[q.x,q.y]};
+   });
+   // The actual detail view maps screen units to world units without letterboxing.
+   await page.mouse.move(...drag.start);await page.mouse.down();await page.mouse.move(...drag.end,{steps:4});await page.mouse.up();
+   assert.deepEqual(await xy("X"),[1000.25,860]);
+   await find.selectOption("Y");
+   await page.getByRole("button",{name:lang==="fa"?"افزودن قطعه NOT":"Add component NOT",exact:true}).click();
+   const placed=await node("N1").evaluate(n=>{
+    const a=n.closest(".circuitViewport").getBoundingClientRect(),b=n.getBoundingClientRect();
+    return b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1;
+   });
+   assert.equal(placed,true);
+   await page.getByRole("button",{name:lang==="fa"?"بازگشت":"Undo",exact:true}).click();
+   assert.equal(await node("N1").count(),0);
+   await page.getByTestId("circuit-view-overview").click();
+   assert.equal(await area.getAttribute("data-camera"),"overview");
+   assert.equal(await svg.getAttribute("viewBox"),bounds.join(" "));
+   assert.deepEqual(await xy("Y"),[1830.25,1180]);
+   await page.getByTestId("truth-toggle").click();
+   await page.getByTestId("truth-generate").click();
+   await page.getByTestId("truth-apply-1").click();
+   await page.locator('[data-probe="Y"]').filter({hasText:/^1$/}).waitFor();
+   const downloading=page.waitForEvent("download");
+   await page.getByTestId("project-export").click();
+   const content=await readFile(await (await downloading).path());
+   const saved=JSON.parse(content);
+   assert.deepEqual(saved.payload.canvasExtent,{width:2545,height:702});
+   assert.deepEqual(saved.payload.canvasOrigin,{x:bounds[0],y:bounds[1]});
+   assert.deepEqual(saved.payload.nodes.filter(n=>n.id!=="B").map(({id,x,y})=>[id,x,y]),
+    [["A",-580.5,558],["X",1000.25,860],["Y",1830.25,1180]]);
+   assert.deepEqual(saved.payload.wires.map(({from,to,pin})=>[from,to,pin]),[["A","X",0],["B","X",1],["X","Y",0]]);
+   await page.getByTestId("nav-home").click();
+   for(const extent of [{width:999999,height:702},{width:2545.5,height:702},{width:920,height:440}]){
+    const malformed=structuredClone(saved);malformed.payload.canvasExtent=extent;
+    await open(page,payload("invalid-extent.mano",JSON.stringify(malformed)));
+    await page.locator('[data-testid="home-project-status"][data-state="invalid"]').waitFor();
+   }
+   await page.getByTestId("nav-lab").click();
+   assert.deepEqual(await xy("Y"),[1830.25,1180]);
+   await page.getByTestId("nav-home").click();
+   await open(page,payload("large-native.mano",content));
+   await area.waitFor();
+   assert.equal(await area.getAttribute("data-camera"),"overview");
+   assert.equal(await svg.getAttribute("viewBox"),bounds.join(" "));
+   assert.deepEqual(await xy("X"),[1000.25,860]);
+   await page.locator('[data-probe="Y"]').filter({hasText:/^1$/}).waitFor();
+   await page.getByTestId("circuit-view-detail").click();
+   await page.reload();
+   await page.getByTestId("nav-lab").click();
+   await area.waitFor();
+   assert.equal(await area.getAttribute("data-camera"),"overview");
+   assert.equal(await svg.getAttribute("viewBox"),bounds.join(" "));
+   assert.deepEqual(await xy("Y"),[1830.25,1180]);
+   await page.locator('[data-probe="Y"]').filter({hasText:/^1$/}).waitFor();
+   const bodyFit=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+   assert.ok(bodyFit<=1);
+   if(lang==="en"){
+    // Accepted Qt v2 documents may omit every position, including large netlists.
+    const emptyLayout={format:"mano-logic",version:2,inputs:["A"],
+      gates:Array.from({length:90},(_,i)=>({output:"N"+(i+1),op:"NOT",inputs:[i?"N"+i:"A"]})),
+      outputs:[["Y","N90"]],positions:[]};
+    await page.getByTestId("nav-home").click();
+    await open(page,payload("dense-layout.mano",JSON.stringify({format:"mano-studio",version:1,kind:"circuit",payload:emptyLayout})));
+    await area.waitFor();
+    assert.equal(await svg.locator("[data-node]").count(),92);
+    const assigned=await svg.locator("[data-node]").evaluateAll(nodes=>nodes.map(el=>el.getAttribute("transform")));
+    assert.equal(new Set(assigned).size,92);
+    await node("A").focus();
+    await page.keyboard.press("Enter");
+    await page.locator('[data-probe="Y"]').filter({hasText:/^1$/}).waitFor();
+   }
+   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
 });
