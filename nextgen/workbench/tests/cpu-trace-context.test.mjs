@@ -412,3 +412,58 @@ test("Live session controls distinguish execution from history and send exact se
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Live device events and watch stops preserve clock counts and original history in both languages",async()=>{
+ const url="http://127.0.0.1:4277";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4277","--strictPort"],{stdio:"ignore"});
+ const fixtures=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,fixture})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.deviceCalls=[];
+     let rev=0,events=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="cpu_debug_start"){rev=0;events=[];return {session:11,revision:0,trace:{...fixture,frames:[],stop:"READY"}};}
+      if(command==="cpu_debug_device"){
+       window.deviceCalls.push({command,args});rev++;
+       events.push({clock:0,kind:"input",byte:args.action.byte,registers:{...fixture.initial,input:args.action.byte,fgi:true}});
+       return {session:11,revision:rev,trace:{...fixture,frames:[],stop:"READY",device_events:events}};
+      }
+      if(command==="cpu_debug_watch"){
+       window.deviceCalls.push({command,args});rev++;
+       // Transport fixture only: real data-access semantics are tested in Rust and installed smoke.
+       const frames=fixture.frames.slice(0,4).map(f=>({...f,registers:{...f.registers,input:0x42,fgi:true}}));
+       return {session:11,revision:rev,trace:{...fixture,frames,stop:"WATCHPOINT",device_events:events}};
+      }
+      return {};
+     }}};
+    },{lang,fixture:fixtures.halt});
+    const get=id=>page.getByTestId(id);
+    const clock=async n=>page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n),n);
+    await page.goto(url);await get("nav-cpu").click();await get("cpu-source").fill("HLT");await get("cpu-limit").selectOption("32");
+    await get("cpu-live-controls").locator("summary").click();await get("cpu-live-start").click();await clock("0 / 0");
+    await get("cpu-device-byte").fill("100");assert.equal(await get("cpu-device-input").isDisabled(),true);
+    await get("cpu-device-byte").fill("42");await get("cpu-device-input").click();await get("cpu-device-snapshot").waitFor();
+    await clock("0 / 0");assert.equal(await get("cpu-device-input").isDisabled(),true);
+    assert.match(await get("cpu-panel").innerText(),/FGI = 1/);
+    await get("cpu-live-watch").fill("1000");assert.equal(await get("cpu-live-continue").isDisabled(),true);
+    await get("cpu-live-watch").fill("300");await get("cpu-live-watch-mode").selectOption("write");
+    await get("cpu-live-continue").click();await clock("4 / 4");await get("cpu-live-watch-stop").waitFor();
+    assert.equal(await get("cpu-device-snapshot").count(),0);
+    await get("cpu-first").click();await clock("0 / 4");await get("cpu-device-snapshot").waitFor();
+    assert.equal(await get("cpu-live-continue").isDisabled(),true);
+    await get("cpu-live-latest").click();await clock("4 / 4");
+    assert.deepEqual(await page.evaluate(()=>window.deviceCalls),[
+     {command:"cpu_debug_device",args:{session:11,expectedRevision:0,expectedClocks:0,action:{kind:"input",byte:0x42}}},
+     {command:"cpu_debug_watch",args:{session:11,expectedRevision:1,expectedClocks:0,budget:32,breakpoint:null,watch:{address:0x300,mode:"write"}}}
+    ]);
+    await get("cpu-source").fill("INC");assert.equal(await get("cpu-device-history").count(),0);assert.equal(await get("cpu-clock").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

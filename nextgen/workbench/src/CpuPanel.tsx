@@ -12,11 +12,18 @@ import type {DataflowFrame} from "./CpuDataflow";
 import {CpuRegisterDetail} from "./CpuRegisterDetail";
 import {CpuTraceDebugger} from "./CpuTraceDebugger";
 import {CpuLiveControls} from "./CpuLiveControls";
-import type {InitialConfig,LiveCursor} from "./CpuLiveControls";
+import type {InitialConfig,LiveCursor,LiveWatch,DeviceAction} from "./CpuLiveControls";
 import {indexCpuTrace,replayMatches,parseTraceAddress} from "./trace-navigation.js";
 import type {ReplayMarkers} from "./trace-navigation.js";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
-type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string};
+type DeviceEvent={clock:number;kind:"input"|"output_ack";byte:number;registers:Snapshot};
+type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string;device_events?:DeviceEvent[]};
+function snapshotAt(trace:Trace,index:number):Snapshot{
+ const events=trace.device_events??[];
+ let event:DeviceEvent|undefined;
+ for(let i=events.length-1;i>=0;i--){if(events[i].clock===index){event=events[i];break;}}
+ return event?.registers??(index===0?trace.initial:trace.frames[index-1].registers);
+}
 type LiveResponse=LiveCursor & {trace:Trace};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 type CpuFault={line:number|null;column:number|null;code:string;message:string};
@@ -32,6 +39,8 @@ const cpuMessagesFa:Readonly<Record<string,string>>={
  CPU_DEBUG_TERMINAL:"این نشست پایان یافته است؛ نشست جدید بسازید.",
  CPU_DEBUG_STALE:"نشست اجرا دیگر معتبر نیست؛ دوباره شروع کنید.",
  CPU_DEBUG_SESSION:"نشست اجرا در دسترس نیست.",
+ CPU_DEVICE_STATE:"فقط در مرز دستور و با وضعیت مناسب پرچم‌ها می‌توانید با دستگاه تعامل کنید.",
+ CPU_DEVICE_CAPACITY:"ظرفیت تاریخچه رخدادهای دستگاه پر شده است.",
  ASM_EMPTY:"هیچ دستور اجرایی در برنامه پیدا نشد."
 };
 function readCpuFault(value:unknown):CpuFault{
@@ -166,13 +175,14 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   }catch(e){if(id===revision.current)setError(readCpuFault(e));}
   finally{liveRequest.current=false;if(id===revision.current)setBusy(false);}
  }
- async function advanceLive(budget:number,breakpoint:number|null,untilBoundary:boolean){
+ async function advanceLive(budget:number,breakpoint:number|null,untilBoundary:boolean,watch:LiveWatch|null=null){
   if(liveBlocked||liveRequest.current||!live||!trace||index!==trace.frames.length||!tauri?.core?.invoke)return;
-  if(!["READY","PAUSED","INSTRUCTION","BREAKPOINT"].includes(trace.stop))return;
+  if(!["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT"].includes(trace.stop))return;
   const id=++revision.current;liveRequest.current=true;
   setPlaying(false);setBusy(true);setError(null);
   try{
-   const result=await tauri.core.invoke<LiveResponse>("cpu_debug_advance",{session:live.session,expectedRevision:live.revision,expectedClocks:trace.frames.length,budget,breakpoint,untilBoundary});
+   const args={session:live.session,expectedRevision:live.revision,expectedClocks:trace.frames.length,budget,breakpoint};
+   const result=watch?await tauri.core.invoke<LiveResponse>("cpu_debug_watch",{...args,watch}):await tauri.core.invoke<LiveResponse>("cpu_debug_advance",{...args,untilBoundary});
    if(id!==revision.current)return;
    if(result.session!==live.session||result.revision!==live.revision+1)throw {code:"CPU_DEBUG_STALE",message:"Unexpected debug session response"};
    setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(result.trace.frames.length);
@@ -180,6 +190,25 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
    // A lost/stale response may have advanced the native state. Do not retry
    // against old client state; retain recorded evidence and require restart.
    if(id===revision.current){setLive(null);setError(readCpuFault(e));}
+  }finally{liveRequest.current=false;if(id===revision.current)setBusy(false);}
+ }
+ async function deviceLive(action:DeviceAction){
+  if(liveBlocked||liveRequest.current||!live||!trace||index!==trace.frames.length||!tauri?.core?.invoke)return;
+  if(!["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT"].includes(trace.stop)||snapshotAt(trace,index).sc!==0)return;
+  const id=++revision.current;liveRequest.current=true;
+  setPlaying(false);setBusy(true);setError(null);
+  try{
+   const result=await tauri.core.invoke<LiveResponse>("cpu_debug_device",{session:live.session,expectedRevision:live.revision,expectedClocks:trace.frames.length,action});
+   if(id!==revision.current)return;
+   if(result.session!==live.session||result.revision!==live.revision+1||result.trace.frames.length!==trace.frames.length)throw {code:"CPU_DEBUG_STALE",message:"Unexpected device event response"};
+   setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(result.trace.frames.length);
+  }catch(e){
+   if(id===revision.current){
+    const failure=readCpuFault(e);
+    // These native refusals are atomic. Unknown or stale responses detach.
+    if(!["CPU_DEVICE_STATE","CPU_DEVICE_CAPACITY"].includes(failure.code))setLive(null);
+    setError(failure);
+   }
   }finally{liveRequest.current=false;if(id===revision.current)setBusy(false);}
  }
  // Playback is a view of immutable native trace frames, not a second CPU.
@@ -213,10 +242,12 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   setPlaying(false);if(trace)setIndex(i=>Math.max(0,Math.min(trace.frames.length,i+delta)));
  }
  const frame=trace&&index>0?trace.frames[index-1]:null;
- const regs=frame?.registers??trace?.initial;
- const prev=trace&&index>0?(index===1?trace.initial:trace.frames[index-2].registers):null;
+ const regs=trace?snapshotAt(trace,index):undefined;
+ const prev=trace&&index>0?snapshotAt(trace,index-1):null;
+ const deviceEvents=trace?.device_events??[];
+ const selectedDeviceEvents=deviceEvents.filter(event=>event.clock===index);
  const registers=regs?[["PC",hex(regs.pc,3),prev?.pc!==regs.pc],["AR",hex(regs.ar,3),prev?.ar!==regs.ar],["IR",hex(regs.ir),prev?.ir!==regs.ir],["DR",hex(regs.dr),prev?.dr!==regs.dr],["AC",hex(regs.ac),prev?.ac!==regs.ac],["E",String(Number(regs.e)),prev?.e!==regs.e],["I",String(Number(regs.i)),prev?.i!==regs.i],["SC",String(regs.sc),prev?.sc!==regs.sc]] as const:[];
- const stopLabels:Record<string,string>={READY:fa?"آماده اجرا":"Ready",PAUSED:fa?"مکث اجرای زنده":"Live execution paused",INSTRUCTION:fa?"مرز دستور":"Instruction boundary",BREAKPOINT:fa?"توقف پیش از واکشی":"Stopped before fetch",CAPACITY:fa?"سقف نشست؛ اجرا کامل نشده":"Session capacity reached; execution incomplete",HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ پشتیبانی نشده":"Pending interrupt; not implemented",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
+ const stopLabels:Record<string,string>={WATCHPOINT:fa?"توقف پس از دسترسی حافظه":"Stopped after memory access",READY:fa?"آماده اجرا":"Ready",PAUSED:fa?"مکث اجرای زنده":"Live execution paused",INSTRUCTION:fa?"مرز دستور":"Instruction boundary",BREAKPOINT:fa?"توقف پیش از واکشی":"Stopped before fetch",CAPACITY:fa?"سقف نشست؛ اجرا کامل نشده":"Session capacity reached; execution incomplete",HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ پشتیبانی نشده":"Pending interrupt; not implemented",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
  const stopLabel=trace?(stopLabels[trace.stop]??trace.stop):"";
  const errorLine=error?.line&&error.line<=source.split("\n").length?error.line:null;
  const errorPosition=errorLine?(fa?"خط ":"Line ")+errorLine+(error?.column
@@ -259,6 +290,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>seekClock(Number(e.target.value))}/>
  <div className="cpuRegisters" dir="ltr">{registers.map(([name,value,changed])=><div key={name} data-register={name} className={prev&&changed?"cpuChanged":""}><small>{name}</small><strong>{value}</strong>{prev&&changed&&<span aria-label={fa?"تغییر کرده":"Changed"}>•</span>}</div>)}</div>
  <CpuRegisterDetail lang={lang} current={regs} previous={prev}/>
+ {selectedDeviceEvents.length>0&&<p className="hint" data-testid="cpu-device-snapshot">{fa?"وضعیت ثبات‌ها پس از رخدادهای دستگاه در این مرز است؛ این رخدادها سیکل ساعت نیستند.":"Registers include device events at this boundary; these events are not CPU clocks."}</p>}
  <div className="cpuFlags" dir="ltr"><span data-testid="cpu-run-flag" title={fa?"پرچم اجرا در چرخهٔ انتخاب‌شده":"Run flag at the selected clock"}>S = {Number(regs.running)}</span>{(["fgi","fgo","ien"] as const).map(f=><span key={f}>{f.toUpperCase()} = {Number(regs[f])}</span>)}<span>INPR = {hex(regs.input,2)}</span><span>OUTR = {hex(regs.output,2)}</span></div>
  <p data-testid="cpu-write" dir="ltr" className="cpuWrite">{frame?.memory_write?"M["+hex(frame.memory_write[0],3)+"] ← "+hex(frame.memory_write[1]):"—"}</p>
  <p role="status" data-testid="cpu-trace-endpoint" dir={fa?"rtl":"ltr"}>{fa?"نتیجهٔ رد اجرا: ":"Trace outcome: "}<span data-testid="cpu-stop">{stopLabel}</span></p></>:<p className="hint">{fa?"ابتدا رد اجرا را بسازید، سپس چرخه‌ها را جلو و عقب ببرید.":"Generate a trace, then inspect each recorded clock forward or backward."}</p>}
@@ -267,9 +299,10 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine,error.column??undefined,error.code)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
  </div>}
  </div></div>
- {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} onAdvance={(budget,breakpoint,boundary)=>void advanceLive(budget,breakpoint,boundary)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
+ {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} registers={regs??null} onAdvance={(budget,breakpoint,boundary,watch)=>void advanceLive(budget,breakpoint,boundary,watch)} onDevice={action=>void deviceLive(action)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
+ {deviceEvents.length>0&&<details className="cpuTraceDebugger" data-testid="cpu-device-history"><summary>{fa?"تاریخچه رخدادهای دستگاه":"Device event history"} ({deviceEvents.length})</summary><p className="hint">{fa?"رخدادها پس از سیکل شماره‌دار و پیش از سیکل بعدی اعمال می‌شوند؛ در یک مرز، آخرین وضعیت نمایش داده می‌شود.":"Events occur after the numbered clock and before the next clock; the last state at a boundary is displayed."}</p><div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{fa?"مرز سیکل":"Clock boundary"}</th><th>{fa?"رخداد":"Event"}</th><th>{fa?"بایت":"Byte"}</th></tr></thead><tbody>{deviceEvents.map((event,i)=><tr key={i} data-current={event.clock===index}><td><button onClick={()=>seekClock(event.clock)}>{event.clock}</button></td><td>{event.kind==="input"?(fa?"ورودی دستگاه":"Device input"):(fa?"تأیید خروجی":"Output acknowledged")}</td><td dir="ltr">{hex(event.byte,2)}</td></tr>)}</tbody></table></div></details>}
  {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
  {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source} onSourceLine={jumpToSource}/>}
- <p className="hint">{fa?"بازپخش فقط نمایش را تغییر می‌دهد؛ نشست اجرای زنده جداگانه و محدود است. وقفه‌ها و دستگاه‌های ورودی/خروجی تعاملی هنوز پشتیبانی نمی‌شوند.":"Replay changes the displayed snapshot only; the live execution session is separate and bounded. Interrupt service and interactive I/O devices are not implemented."}</p>
+ <p className="hint">{fa?"بازپخش فقط نمایش را تغییر می‌دهد؛ نشست اجرای زنده جداگانه و محدود است. تعامل دستگاه فقط در مرز دستور انجام می‌شود؛ سرویس‌دهی وقفه هنوز پشتیبانی نمی‌شود.":"Replay changes the displayed snapshot only; the live execution session is separate and bounded. Device interaction is restricted to instruction boundaries; interrupt service is not implemented."}</p>
  </section>;
 }

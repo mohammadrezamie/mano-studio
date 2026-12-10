@@ -20,6 +20,17 @@ pub struct MicroComputer{
 impl MicroComputer{
     pub fn new(machine:Computer)->Self{Self{machine,ar:0,dr:0,ir:0,i:false,sc:0}}
     pub fn machine(&self)->&Computer{&self.machine}
+    /// Device input is accepted only at an instruction boundary with an empty
+    /// input latch. Never overwrite an unread byte or mutate a partial clock.
+    pub fn offer_input(&mut self,byte:u8)->bool{
+        if self.sc!=0||!self.machine.running||self.machine.fgi{return false;}
+        self.machine.input=byte;self.machine.fgi=true;true
+    }
+    /// A device acknowledges the outstanding output byte at a boundary.
+    pub fn acknowledge_output(&mut self)->Option<u8>{
+        if self.sc!=0||!self.machine.running||self.machine.fgo{return None;}
+        self.machine.fgo=true;Some(self.machine.output)
+    }
     pub fn registers(&self)->Registers{
         let m=&self.machine;
         Registers{ar:self.ar,dr:self.dr,ir:self.ir,i:self.i,sc:self.sc,
