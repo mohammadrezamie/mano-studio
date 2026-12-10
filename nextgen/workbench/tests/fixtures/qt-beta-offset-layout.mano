@@ -1,0 +1,46 @@
+{
+  "format": "mano-studio",
+  "version": 1,
+  "kind": "circuit",
+  "payload": {
+    "format": "mano-logic",
+    "version": 2,
+    "inputs": [
+      "A",
+      "B"
+    ],
+    "gates": [
+      {
+        "output": "X",
+        "op": "XOR",
+        "inputs": [
+          "A",
+          "B"
+        ]
+      }
+    ],
+    "outputs": [
+      [
+        "Y",
+        "X"
+      ]
+    ],
+    "positions": [
+      [
+        "A",
+        -612.5,
+        1020
+      ],
+      [
+        "X",
+        -310,
+        1090
+      ],
+      [
+        "@Y",
+        -40,
+        1110
+      ]
+    ]
+  }
+}

@@ -287,3 +287,83 @@ test("Qt output names may match separate signals without losing labels, wiring o
   }
  }finally{if(browser)await browser.close();server.kill();}
 });
+
+test("A translated Qt layout preserves absolute coordinates and stays editable in the shifted canvas",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const valid=await fixture("qt-beta-offset-layout.mano"),source=JSON.parse(valid.buffer).payload;
+  for(const [lang,width] of [["en",1280],["fa",430]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   const page=await context.newPage();
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(language=>{localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",language);},lang);
+   await page.goto(origin);
+   await open(page,valid);
+   const canvas=page.locator(".canvasWrap > svg");
+   await canvas.waitFor({timeout:3000});
+   const originValues=(await canvas.getAttribute("viewBox")).split(" ").map(Number);
+   assert.ok(originValues[0]<0&&originValues[1]>0);
+   assert.deepEqual(originValues.slice(2),[920,440]);
+   const node=id=>page.locator('[data-node="'+id+'"]');
+   const coordinates=id=>node(id).evaluate(el=>[el.transform.baseVal.getItem(0).matrix.e,el.transform.baseVal.getItem(0).matrix.f]);
+   for(const [id,x,y] of source.positions)assert.deepEqual(await coordinates(id.replace(/^@/,"")),[x,y]);
+   const b=await coordinates("B");
+   assert.ok(b[0]>=originValues[0]&&b[0]+100<=originValues[0]+920);
+   assert.ok(b[1]>=originValues[1]&&b[1]+56<=originValues[1]+440);
+   await node("A").focus();
+   await page.keyboard.press("ArrowRight");
+   assert.deepEqual(await coordinates("A"),[-602.5,1020]);
+   const drag=await node("X").evaluate(el=>{
+    const p=new DOMPoint(50,22).matrixTransform(el.getScreenCTM());
+    const q=new DOMPoint(70,32).matrixTransform(el.getScreenCTM());
+    return {start:[p.x,p.y],end:[q.x,q.y]};
+   });
+   await page.mouse.move(...drag.start);
+   await page.mouse.down();
+   await page.mouse.move(...drag.end,{steps:4});
+   await page.mouse.up();
+   assert.deepEqual(await coordinates("X"),[-290,1100]);
+   await page.getByTestId("truth-toggle").click();
+   await page.getByTestId("truth-generate").click();
+   await page.getByTestId("truth-apply-1").click();
+   await page.locator('[data-probe="Y"]').filter({hasText:/^1$/}).waitFor();
+   const downloading=page.waitForEvent("download");
+   await page.getByTestId("project-export").click();
+   const content=await readFile(await (await downloading).path());
+   const saved=JSON.parse(content);
+   assert.deepEqual(saved.payload.canvasOrigin,{x:originValues[0],y:originValues[1]});
+   assert.deepEqual(saved.payload.nodes.filter(n=>n.id!=="B").map(({id,x,y})=>[id,x,y]),[["A",-602.5,1020],["X",-290,1100],["Y",-40,1110]]);
+   await page.getByTestId("nav-home").click();
+   const tooWide=structuredClone(source);
+   tooWide.positions.find(p=>p[0]==="@Y")[1]=500;
+   await open(page,payload("does-not-fit.mano",JSON.stringify({format:"mano-studio",version:1,kind:"circuit",payload:tooWide})));
+   await page.locator('[data-testid="home-project-status"][data-state="unsupported"]').waitFor();
+   await page.getByTestId("nav-lab").click();
+   assert.deepEqual(await coordinates("A"),[-602.5,1020]);
+   await page.getByTestId("nav-home").click();
+   const badOrigin=structuredClone(saved);badOrigin.payload.canvasOrigin.x=30000;
+   await open(page,payload("invalid-origin.mano",JSON.stringify(badOrigin)));
+   await page.locator('[data-testid="home-project-status"][data-state="invalid"]').waitFor();
+   await open(page,payload("offset-native.mano",content));
+   await canvas.waitFor();
+   assert.equal(await canvas.getAttribute("viewBox"),originValues.join(" "));
+   assert.deepEqual(await coordinates("X"),[-290,1100]);
+   await page.locator('[data-probe="Y"]').filter({hasText:/^1$/}).waitFor();
+   await node("X").focus();
+   await page.getByRole("button",{name:lang==="fa"?"حذف قطعه":"Delete selected",exact:true}).click();
+   assert.equal(await node("X").count(),0);
+   assert.equal(await canvas.getAttribute("viewBox"),originValues.join(" "));
+   await page.getByRole("button",{name:lang==="fa"?"بازگشت":"Undo",exact:true}).click();
+   assert.deepEqual(await coordinates("X"),[-290,1100]);
+   assert.equal(await canvas.getAttribute("viewBox"),originValues.join(" "));
+   assert.deepEqual(errors,[]);
+   assert.deepEqual(egress,[]);
+   await context.close();
+  }
+ }finally{if(browser)await browser.close();server.kill();}
+});
