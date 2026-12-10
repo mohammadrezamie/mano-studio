@@ -4185,3 +4185,86 @@ test("CPU draft Save As preserves exact assembly, trace, cancellation and source
   assert.match(await save.innerText(),/ذخیره برنامه اسمبلی/);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Update Center records only successful matching native checks and rejects inconsistent offers",async()=>{
+ const url="http://127.0.0.1:4262";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4262","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   localStorage.setItem("mano.update.lastChecked","2020-01-01T00:00:00Z");
+   localStorage.setItem("mano.update.lastSuccess.v1.beta.1.0.0-beta.1","2021-01-01T00:00:00Z");
+   window.checkCalls=0;
+   const good={ok:true,available:false,code:"UP_TO_DATE",channel:"stable",current_version:"1.0.0",update:null};
+   window.reply={...good,ok:false,code:"NETWORK_OR_SIGNATURE"};
+   window.__TAURI__={core:{invoke:async(command)=>{
+    if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
+    if(command==="check_for_update"){window.checkCalls++;if(window.reply==="offline")throw Error("offline");return window.reply;}
+    if(command==="install_update")throw Error("Unexpected install");
+    return {};
+   }}};
+  });
+  await page.goto(url);await page.getByRole("button",{name:"Updates"}).click();
+  const dialog=page.getByRole("dialog",{name:"Update Center"}),check=dialog.getByRole("button",{name:"Check for updates"});
+  const stamp=()=>page.evaluate(()=>localStorage.getItem("mano.update.lastSuccess.v1.stable.1.0.0"));
+  await check.click();await dialog.getByRole("alert").waitFor();
+  assert.equal(await stamp(),null);
+  assert.match(await dialog.locator(".updateCheckRow").innerText(),/Last successful check: Not checked yet/);
+  const good={ok:true,available:false,code:"UP_TO_DATE",channel:"stable",current_version:"1.0.0",update:null};
+  await page.evaluate(r=>{window.reply=r;},good);
+  await check.click();await dialog.getByText("You are already using the latest qualified version for this channel.").waitFor();
+  const saved=await stamp();assert.ok(Number.isFinite(Date.parse(saved)));
+  const offer={...good,available:true,code:"UPDATE_AVAILABLE",update:{version:"1.0.1",notes:"Notes",published_at:null,size_bytes:1024,sha256:"a".repeat(64)}};
+  for(const invalid of ["offline",{...offer,channel:"beta"},{...offer,current_version:"0.9.9"},{...offer,update:{...offer.update,sha256:"invalid"}},{...offer,update:{...offer.update,size_bytes:0}},{...good,available:true}]){
+   await page.evaluate(r=>{window.reply=r;},invalid);await check.click();await dialog.getByRole("alert").waitFor();
+   assert.equal(await stamp(),saved);
+   assert.equal(await dialog.getByRole("button",{name:"Install and restart"}).count(),0);
+  }
+  await dialog.getByRole("button",{name:"Close Update Center"}).first().click();
+  await page.getByRole("button",{name:"Updates"}).click();
+  await dialog.waitFor();
+  await page.waitForFunction(()=>document.querySelector(".updateCheckRow")?.textContent.includes("Last successful check:")&&!document.querySelector(".updateCheckRow")?.textContent.includes("Not checked yet"));
+  assert.equal(await stamp(),saved);
+  await page.evaluate(r=>{window.reply=r;},offer);
+  await check.click();await dialog.getByRole("button",{name:"Install and restart"}).waitFor();
+  assert.equal(await page.evaluate(()=>window.checkCalls),9);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Update readiness explains observed registration without opening native update gates in either language",async()=>{
+ const url="http://127.0.0.1:4281";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4281","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   for(const evidence of ["nsis-registered","unregistered","unverified",undefined]){
+    const page=await browser.newPage();
+    try{
+     await page.addInitScript(({lang,evidence})=>{
+      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.updateCalls=[];
+      window.__TAURI__={core:{invoke:async(command)=>{
+       if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:false,automatic_checks_enabled:false,package_evidence:evidence};
+       if(["check_for_update","install_update","cancel_update"].includes(command))window.updateCalls.push(command);return {};
+      }}};
+     },{lang,evidence});
+     await page.goto(url);await page.getByRole("button",{name:lang==="fa"?"به‌روزرسانی‌ها":"Updates",exact:true}).click();
+     const readiness=page.getByTestId("update-readiness");await readiness.locator("summary").click();
+     const registered=page.getByTestId("update-registration");
+     assert.match(await registered.innerText(),evidence==="nsis-registered"?(lang==="fa"?/نصب NSIS ثبت شده/:/NSIS registration observed/):evidence==="unregistered"?(lang==="fa"?/بدون ثبت نصب/:/Unregistered executable/):evidence==="unverified"?(lang==="fa"?/ثبت نصب تأیید نشده/:/Registration unverified/):(lang==="fa"?/در دسترس نیست/:/evidence unavailable/));
+     assert.equal(await page.getByTestId("update-key-ready").innerText(),lang==="fa"?"تأیید شده":"Confirmed");
+     assert.equal(await page.getByTestId("update-package-ready").innerText(),lang==="fa"?"تأیید نشده":"Not confirmed");
+     assert.equal(await page.getByTestId("update-auto-ready").innerText(),lang==="fa"?"تأیید نشده":"Not confirmed");
+     assert.equal(await page.getByRole("button",{name:lang==="fa"?"بررسی به‌روزرسانی":"Check for updates",exact:true}).isDisabled(),true);
+     assert.equal(await page.getByRole("button",{name:lang==="fa"?"نصب و راه‌اندازی مجدد":"Install and restart",exact:true}).count(),0);
+     assert.deepEqual(await page.evaluate(()=>window.updateCalls),[]);
+    }finally{await page.close();}
+   }
+  }
+ }finally{await browser?.close();server.kill();}
+});
