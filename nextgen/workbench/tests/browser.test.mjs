@@ -1338,18 +1338,17 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-file-confirm").click();
   await picker.setInputFiles({name:"invalid.rtl",mimeType:"text/plain",buffer:Buffer.from([0xc3,0x28])});
   await page.getByTestId("rtl-error").waitFor();
-  assert.match(await page.getByTestId("rtl-error").textContent(),/RTL_FILE/);
+  assert.match(await page.getByTestId("rtl-error").textContent(),/^SOURCE_FILE_UTF8 · This source file is not valid UTF-8/);
   assert.equal(await page.getByTestId("rtl-error").getAttribute("role"),"alert");
-  assert.match(await page.getByTestId("rtl-error").textContent(),/Unable to read/);
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
-  assert.match(await page.getByTestId("rtl-error").textContent(),/خواندن فایل UTF-8/);
-  assert.match(await page.getByTestId("rtl-error").getAttribute("title"),/Unable to read/);
+  assert.match(await page.getByTestId("rtl-error").textContent(),/^SOURCE_FILE_UTF8 · این فایل UTF-8 معتبر نیست/);
+  assert.match(await page.getByTestId("rtl-error").getAttribute("title"),/This source file is not valid UTF-8/);
   await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
   await page.getByRole("button",{name:"English"}).click();
   await page.getByRole("button",{name:"Finish"}).click();
-  assert.match(await page.getByTestId("rtl-error").textContent(),/Unable to read/);
+  assert.match(await page.getByTestId("rtl-error").textContent(),/This source file is not valid UTF-8/);
   assert.equal(await page.getByTestId("rtl-source").inputValue(),valid);
   assert.equal(await page.getByTestId("rtl-export").isDisabled(),true);
   await picker.setInputFiles({name:"oversize.rtl",mimeType:"text/plain",buffer:Buffer.alloc(1048577,65)});
@@ -3357,6 +3356,13 @@ test("Computer opens Assembly files without replacing a draft or trace before co
   await open("oversized.asm",Buffer.alloc(1_048_577,0x20));
   await get("cpu-file-error").filter({hasText:"ASM_LIMIT"}).waitFor();
   assert.match(await get("cpu-file-error").textContent(),/بیش از/);
+  await open("broken-utf8.asm",Buffer.from([0xef,0xbb,0xbf,0xc3,0x28]));
+  await get("cpu-file-error").filter({hasText:"SOURCE_FILE_UTF8"}).waitFor({timeout:4000});
+  assert.match(await get("cpu-file-error").textContent(),/UTF-8 معتبر نیست/);
+  await open("unsupported-utf32.asm",Buffer.from([0,0,0xfe,0xff,0,0,0,0x41]));
+  await get("cpu-file-error").filter({hasText:"SOURCE_FILE_UTF32"}).waitFor({timeout:4000});
+  assert.match(await get("cpu-file-error").textContent(),/UTF-32 پشتیبانی نمی‌شود/);
+  assert.equal(await get("cpu-file-confirm").count(),0);
   assert.equal(await editor.inputValue(),replacement);
   assert.equal(await get("cpu-stop").textContent(),"توقف HLT");
   assert.deepEqual(errors,[]);
@@ -3418,13 +3424,17 @@ test("BOM-marked source files preserve the editor byte limit in both translators
     [name,Buffer.concat([valid,Buffer.from([1])]),"SOURCE_FILE_ENCODING"],
     [name,utf16(item.next+"\uD800",item.big),"SOURCE_FILE_ENCODING"],
     [name,utf16("\u2190".repeat(349_526),item.big),item.kind==="rtl"?"RTL_LIMIT":"ASM_LIMIT"],
-    [name,Buffer.from([0,0,0xfe,0xff,0,0,0,0x41]),"SOURCE_FILE_ENCODING"],
-    [name,Buffer.from([0xff,0xfe,0,0,0x41,0,0,0]),"SOURCE_FILE_ENCODING"],
+    [name,Buffer.from([0xc3,0x28]),"SOURCE_FILE_UTF8","not valid UTF-8"],
+    [name,Buffer.from([0xef,0xbb,0xbf,0xc3,0x28]),"SOURCE_FILE_UTF8","not valid UTF-8"],
+    [name,Buffer.from([0,0,0xfe,0xff,0,0,0,0x41]),"SOURCE_FILE_UTF32","UTF-32 source is not supported"],
+    [name,Buffer.from([0xff,0xfe,0,0,0x41,0,0,0]),"SOURCE_FILE_UTF32","UTF-32 source is not supported"],
+    ["broken.mano",Buffer.from([0xc3,0x28]),"SOURCE_PROJECT_FORMAT"],
     ["legacy.mano",utf16(JSON.stringify({format:"mano-studio",version:1,kind:item.kind,payload:item.next}),item.big),"SOURCE_PROJECT_FORMAT"],
    ];
-   for(const [fileName,bytes,code] of unsafe){
+   for(const [fileName,bytes,code,copy] of unsafe){
     await pick(fileName,bytes);
-    await error.filter({hasText:code}).waitFor();
+    await error.filter({hasText:code}).waitFor({timeout:4000});
+    if(copy)assert.ok((await error.textContent()).includes(copy));
     assert.equal(await prompt.count(),0);
     assert.equal(await source.inputValue(),item.old);
    }

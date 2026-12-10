@@ -49,22 +49,26 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
  // Plain source files may come from Windows editors that wrote UTF-16.
  // Never infer an encoding for unmarked text or change the Qt JSON codec.
  const marker=new Uint8Array(bytes,0,Math.min(bytes.byteLength,4));
+ const qtSource=isQtSourceProject(name);
  let encoding="utf-8";
- if(!isQtSourceProject(name)){
+ if(!qtSource){
   const little=marker[0]===0xff&&marker[1]===0xfe;
   const big=marker[0]===0xfe&&marker[1]===0xff;
   if((little&&marker[2]===0&&marker[3]===0)||
-     (marker[0]===0&&marker[1]===0&&marker[2]===0xfe&&marker[3]===0xff))throw Error("SOURCE_FILE_ENCODING");
+     (marker[0]===0&&marker[1]===0&&marker[2]===0xfe&&marker[3]===0xff))throw Error("SOURCE_FILE_UTF32");
   if(little||big)encoding=little?"utf-16le":"utf-16be";
  }
  // A single UTF-8 marker is transport, not editor text. Only marked
  // UTF-16 may use the wider transport allowance above.
  const utf8MarkerBytes=marker[0]===0xef&&marker[1]===0xbb&&marker[2]===0xbf?3:0;
- if(encoding==="utf-8"&&!isQtSourceProject(name)&&bytes.byteLength>SOURCE_LIMIT_BYTES+utf8MarkerBytes)throw Error("SOURCE_FILE_LIMIT");
+ if(encoding==="utf-8"&&!qtSource&&bytes.byteLength>SOURCE_LIMIT_BYTES+utf8MarkerBytes)throw Error("SOURCE_FILE_LIMIT");
  // Retain every marker so that a second marker cannot vanish during decoding.
  let text:string;
  try{text=new TextDecoder(encoding,{fatal:true,ignoreBOM:true}).decode(bytes);}
- catch(error){if(encoding!=="utf-8")throw Error("SOURCE_FILE_ENCODING");throw error;}
+ catch(error){
+  if(qtSource)throw error;
+  throw Error(encoding==="utf-8"?"SOURCE_FILE_UTF8":"SOURCE_FILE_ENCODING");
+ }
  if(encoding!=="utf-8"&&text.startsWith(BOM+"\uFFFE"))throw Error("SOURCE_FILE_BOM");
  return readSourceText(text,name,kind);
 }
