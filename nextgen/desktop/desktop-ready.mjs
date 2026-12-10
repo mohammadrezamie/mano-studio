@@ -47,13 +47,6 @@ async function ready(){
    if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");
    const capture=await invoke("capture_circuit",{nodes:[{id:"A",type:"INPUT",value:0},{id:"B",type:"INPUT",value:0},{id:"G",type:"XOR"}],wires:[{from:"A",to:"G",pin:0},{from:"B",to:"G",pin:1}],net:"G",initial:false,samples:[{clock:false,inputs:{A:0,B:1}},{clock:true,inputs:{A:0,B:1}},{clock:true,inputs:{A:1,B:1}},{clock:false,inputs:{A:1,B:1}},{clock:true,inputs:{A:1,B:1}}]});
    if(capture.map(f=>Number(f.q)).join("")!=="01110"||capture.map(f=>Number(f.rising)).join("")!=="01001")throw Error("Native composed trace mismatch");
-   // Literal independent truth tables through the installed native IPC.
-   for(const [type,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
-    for(let i=0;i<4;i++){
-     const v=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:i>>1},{id:"B",type:"INPUT",value:i&1},{id:"G",type}],wires:[{from:"A",to:"G",pin:0},{from:"B",to:"G",pin:1}]});
-     if(v.G!==expected[i])throw Error("Native "+type+" truth table failed");
-    }
-   }
    // Exact 3/4-input arity survives Tauri IPC and controls the actual native truth table.
    const wideInputs=["A","B","C","D"].map(id=>({id,type:"INPUT",value:0}));
    const wideGates=[{id:"X3",type:"XOR",arity:3},{id:"NX4",type:"XNOR",arity:4}];
@@ -65,6 +58,13 @@ async function ready(){
    if(wideTable.rows.length!==16||wideTable.rows.some(({outputs},row)=>outputs[0]!==((0x96>>(row>>1))&1)||outputs[1]!==((0x9669>>row)&1)))throw Error("Native 3/4-input truth table mismatch");
    const wideUnknown=await invoke("simulate_circuit",{nodes:wideNodes,wires:wideWires.filter(w=>w.to!=="NX4"||w.pin!==3)});
    if(wideUnknown.P3!==0||wideUnknown.P4!==null)throw Error("Native fourth input was ignored");
+   // Literal independent truth tables through the installed native IPC.
+   for(const [type,expected] of [["NAND",[1,1,1,0]],["NOR",[1,0,0,0]],["XNOR",[1,0,0,1]]]){
+    for(let i=0;i<4;i++){
+     const v=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:i>>1},{id:"B",type:"INPUT",value:i&1},{id:"G",type}],wires:[{from:"A",to:"G",pin:0},{from:"B",to:"G",pin:1}]});
+     if(v.G!==expected[i])throw Error("Native "+type+" truth table failed");
+    }
+   }
    const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
    const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native export control did not become enabled");};
    const initialExport=await invoke("export_count");
