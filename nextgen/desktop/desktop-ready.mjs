@@ -666,6 +666,30 @@ async function ready(){
    document.querySelector('[data-testid="cpu-run"]').click();
    await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("ASM_EMPTY"));
    if(document.querySelector('[data-testid="cpu-jump-error"]'))throw Error("Document-level CPU diagnostic points to a source line");
+   // A store replaces the next source instruction. The native trace must
+   // report the actual fetched word, not attribute it to the old source.
+   const modifiedProgram="ORG 100\nLDA PATCH\nSTA TARGET\nTARGET, CLA\nHLT\nPATCH, HEX 7020\nEND";
+   const modifiedTrace=await invoke("trace_cpu",{source:modifiedProgram,limit:32});
+   if(modifiedTrace.stop!=="HALT"||modifiedTrace.frames.length!==19)throw Error("Self-modifying trace length/outcome mismatch");
+   const storeFrame=modifiedTrace.frames[10],newFetch=modifiedTrace.frames[12];
+   if(storeFrame.memory_write?.[0]!==0x102||storeFrame.memory_write?.[1]!==0x7020||storeFrame.source_line!==3)throw Error("Self-modifying store provenance mismatch");
+   if(newFetch.memory_read?.[0]!==0x102||newFetch.memory_read?.[1]!==0x7020||newFetch.registers.ir!==0x7020||modifiedTrace.frames.slice(11,15).some(f=>f.source_line!==null))throw Error("Modified instruction attributed to stale source");
+   if(modifiedTrace.frames[14].registers.ac!==0x7021||modifiedTrace.frames[16].source_line!==5)throw Error("Modified instruction execution or following source attribution mismatch");
+   setCpuSource(modifiedProgram);
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 19"));
+   seek(11);
+   await wait(()=>cpuNode("cpu-jump-source")?.textContent.includes("3")&&!cpuNode("cpu-unmapped-source"));
+   seek(12);
+   await wait(()=>!cpuNode("cpu-jump-source")&&!cpuNode("cpu-unmapped-source"));
+   seek(13);
+   await wait(()=>!!cpuNode("cpu-unmapped-source")&&!cpuNode("cpu-jump-source"));
+   seek(17);
+   await wait(()=>cpuNode("cpu-jump-source")?.textContent.includes("5")&&!cpuNode("cpu-unmapped-source"));
+   seek(13);
+   await wait(()=>!!cpuNode("cpu-unmapped-source")&&!cpuNode("cpu-jump-source"));
+   console.info("Installed Computer distinguishes a modified fetched word from its original source, including backward seek.");
    setCpuSource(originalCpuSource);
 
 
