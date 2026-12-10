@@ -19,7 +19,7 @@ pub fn translate_guided(source:&str)->Result<GuidedTranslation,Diagnostic>{
     };
     // Metadata declares a machine word. Never bypass a failed verification
     // by treating its body as an unrelated guided assignment.
-    if source.len()>1_048_576||super::reverse::has_address_metadata(source){return Err(original);}
+    if source.len()>1_048_576||original.code=="RTL_BOM"||super::reverse::has_address_metadata(source){return Err(original);}
     let mut row=None;
     for (i,raw) in super::source_lines(source).enumerate(){
         let text=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
