@@ -53,7 +53,8 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
             if label.is_some(){return Err(fault(line,"ASM_LABEL","ORG and END cannot have labels"));}
             if opcode=="ORG"{
                 if tokens.len()!=2{return Err(fault(line,"ASM_DIRECTIVE","ORG requires one hexadecimal address"));}
-                location=usize::from(hex(tokens[1],0xfff,line)?);
+                location=usize::from(hex(tokens[1],0xfff,line)
+                    .map_err(|d|operand_fault(raw,1,line,d.code,d.message))?);
             }else{
                 if tokens.len()!=1{return Err(fault(line,"ASM_DIRECTIVE","END takes no operand"));}
                 ended=true;
@@ -79,13 +80,15 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         let word=match t.as_slice(){
             ["DEC",v]=>{
                 let n=v.parse::<i32>().ok().filter(|n|(-32768..=65535).contains(n))
-                    .ok_or_else(||fault(p.line,"ASM_DATA","DEC requires a signed or unsigned 16-bit decimal value"))?;
+                    .ok_or_else(||operand_fault(p.raw,1,p.line,"ASM_DATA","DEC requires a signed or unsigned 16-bit decimal value"))?;
                 n as u16
             }
-            ["HEX",v]=>hex(v,0xffff,p.line)?,
+            ["HEX",v]=>hex(v,0xffff,p.line)
+                .map_err(|d|operand_fault(p.raw,1,p.line,d.code,d.message))?,
             ["DEC"|"HEX",..]=>return Err(fault(p.line,"ASM_DIRECTIVE","Data directive requires exactly one value")),
             _=>{
                 let mut listing=p.text.clone();
+                let mut memory_operand=None;
                 if MEMORY.contains(&t[0]){
                     let (operand,indirect,operand_index)=match t.as_slice(){
                         [_,a] if *a!="I"=>(*a,false,1),
@@ -93,6 +96,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                         [_,a,"I"] if *a!="I"=>(*a,true,1),
                         _=>return Err(fault(p.line,"ASM_OPERAND","Expected one address and optional I")),
                     };
+                    memory_operand=Some(operand_index);
                     if let Some(a)=symbols.get(operand){
                         listing=format!("{} {}{:03X}",t[0],if indirect{"I "}else{""},a);
                     }else if operand=="X"{
@@ -101,7 +105,13 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                         return Err(operand_fault(p.raw,operand_index,p.line,"ASM_UNDEFINED_LABEL","Undefined label"));
                     }
                 }
-                let encoded=encode_listing(&listing).map_err(|mut d|{d.line=p.line;d})?;
+                let encoded=encode_listing(&listing).map_err(|mut d|{
+                    if let Some(index)=memory_operand.filter(|_|matches!(d.code,"ASM_ADDRESS"|"ASM_RANGE")&&d.column.is_some()){
+                        return operand_fault(p.raw,index,p.line,d.code,d.message);
+                    }
+                    d.line=p.line;
+                    d
+                })?;
                 entry.get_or_insert(p.address);
                 encoded[0].word
             }

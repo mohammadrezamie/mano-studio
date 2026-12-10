@@ -89,7 +89,7 @@ export function sourceScalarSpan(row:string,line:number,column:number):{start:nu
  return {start,end:start+(scalars[index]?.length??0)};
 }
 function isAssemblyOperandDiagnostic(code:string){
- return code==="ASM_UNRESOLVED"||code==="ASM_UNDEFINED_LABEL";
+ return code==="ASM_UNRESOLVED"||code==="ASM_UNDEFINED_LABEL"||code==="ASM_ADDRESS"||code==="ASM_RANGE"||code==="ASM_DATA";
 }
 export function assemblyDiagnosticColumn(code:string,column:unknown):number|undefined{
  if(typeof column!=="number"||!Number.isSafeInteger(column))return;
