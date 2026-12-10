@@ -714,6 +714,37 @@ async function ready(){
    cpuNode("cpu-clear-markers").click();
    await wait(()=>cpuNode("cpu-next-match").disabled&&cpuNode("cpu-prev-match").disabled);
    console.info("Installed Computer verified instruction navigation, data watch, fetch stop and modified source provenance on real native trace.");
+   // Real native live session, independent of immutable replay.
+   setCpuSource("ORG 100\nINP\nSTA 300\nOUT\nHLT\nEND");
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   cpuNode("cpu-live-controls").querySelector("summary").click();
+   debugInput("cpu-live-ac","AB00");
+   debugInput("cpu-live-input","42");
+   cpuNode("cpu-live-e").click();cpuNode("cpu-live-fgi").click();
+   await wait(()=>!cpuNode("cpu-live-start").disabled);
+   cpuNode("cpu-live-start").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 0")&&document.querySelector('[data-register="AC"] strong')?.textContent==="AB00");
+   debugInput("cpu-live-break","100");
+   cpuNode("cpu-live-continue").click();
+   await wait(()=>cpuNode("cpu-stop")?.textContent==="Stopped before fetch"&&!cpuNode("cpu-live-clock").disabled);
+   if(!cpuNode("cpu-clock").textContent.startsWith("0 / 0"))throw Error("Live breakpoint executed a clock");
+   cpuNode("cpu-live-clock").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("1 / 1")&&!cpuNode("cpu-live-instruction").disabled);
+   cpuNode("cpu-live-instruction").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("4 / 4")&&document.querySelector('[data-register="AC"] strong')?.textContent==="AB42"&&!cpuNode("cpu-live-instruction").disabled);
+   cpuNode("cpu-live-instruction").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("9 / 9")&&cpuNode("cpu-write")?.textContent.includes("AB42"));
+   cpuNode("cpu-first").click();
+   await wait(()=>cpuNode("cpu-live-instruction").disabled&&!!cpuNode("cpu-live-latest"));
+   cpuNode("cpu-live-latest").click();
+   await wait(()=>!cpuNode("cpu-live-instruction").disabled);
+   cpuNode("cpu-live-continue").click();
+   await wait(()=>cpuNode("cpu-stop")?.textContent==="Halted"&&cpuNode("cpu-clock")?.textContent.startsWith("17 / 17"));
+   if(!cpuNode("cpu-live-continue").disabled||!cpuNode("cpu-panel").textContent.includes("OUTR = 42"))throw Error("Live terminal outcome mismatch");
+   cpuNode("cpu-live-end").click();
+   await wait(()=>!cpuNode("cpu-live-continue")&&cpuNode("cpu-clock")?.textContent.startsWith("17 / 17"));
+   cpuNode("cpu-live-controls").querySelector("summary").click();
+   console.info("Installed Computer verified real live session, pre-fetch breakpoint, partial-instruction resume, memory write, I/O and terminal state.");
    setCpuSource(originalCpuSource);
 
 
