@@ -60,5 +60,5 @@ const serialize=(draft:FlipDraft|RegisterDraft)=>JSON.stringify({version:1,...dr
 export function useRememberSequentialDraft(lab:Lab,draft:FlipDraft|RegisterDraft){
  const width="width" in draft?draft.width:undefined;
  const snapshot=useMemo(()=>draft,[draft.kind,draft.initial,draft.samples,width]);
- useLabDraftCheckpoint(key(lab),snapshot,serialize);
+ return useLabDraftCheckpoint(key(lab),snapshot,serialize);
 }

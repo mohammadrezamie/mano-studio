@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {chromium} from "playwright";
+
+test("Lab recovery failures are visible without clearing live circuit, flip-flop or register inputs",async()=>{
+ const url="http://127.0.0.1:4264";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4264","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:1360,height:840}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const write=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(key,value){
+      if(this===sessionStorage&&key==="mano.classroom.session-draft.v1."+window.blockLabDraft){
+       window.failedLabWrites=(window.failedLabWrites??0)+1;
+       throw new DOMException("Synthetic tab storage quota","QuotaExceededError");
+      }
+      return write.call(this,key,value);
+     };
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const key=kind=>"mano.classroom.session-draft.v1."+kind;
+    const saved=kind=>page.evaluate(key=>sessionStorage.getItem(key),key(kind));
+    const setFailure=kind=>page.evaluate(kind=>{window.blockLabDraft=kind;window.failedLabWrites=0;},kind);
+    const checkpoint=async(kind,property,expected)=>{
+     await page.waitForFunction(({key,property,expected})=>{
+      const record=JSON.parse(sessionStorage.getItem(key)??"null");
+      return record?.[property]===expected;
+     },{key:key(kind),property,expected},{timeout:3500});
+    };
+    async function failCheckpoint(kind,update){
+     await setFailure(kind);await update();
+     await page.waitForFunction(()=>window.failedLabWrites>0);
+     const notice=get("lab-recovery-"+kind);
+     await notice.waitFor({timeout:3500});
+     assert.equal(await notice.getAttribute("role"),"status");
+     assert.match(await notice.textContent(),lang==="fa"?/بازیابی/:/recovery copy/);
+     assert.equal(await saved(kind),null,"do not offer an older draft as if it were current");
+    }
+    await page.goto(url);await get("nav-lab").click();
+    const part=page.locator('[data-node="A"]');
+    await part.focus();await part.press("ArrowRight");
+    await checkpoint("circuit","example","half");
+    const moved=await part.getAttribute("transform");
+    await failCheckpoint("circuit",()=>part.press("ArrowRight"));
+    assert.notEqual(await part.getAttribute("transform"),moved);
+    assert.equal(await get("project-export").isEnabled(),true);
+    await setFailure(null);await part.press("ArrowRight");
+    await checkpoint("circuit","example","half");
+    const restoredPart=await part.getAttribute("transform");
+    await get("lab-recovery-circuit").waitFor({state:"hidden"});
+
+    await get("nav-sequential").click();
+    await get("seq-kind").selectOption("JK");
+    await checkpoint("flip","kind","JK");
+    await failCheckpoint("flip",()=>get("seq-kind").selectOption("SR"));
+    assert.equal(await get("seq-kind").inputValue(),"SR");
+    await setFailure(null);await get("seq-kind").selectOption("T");
+    await checkpoint("flip","kind","T");
+    await get("lab-recovery-flip").waitFor({state:"hidden"});
+
+    await get("seq-register-tab").click();
+    await get("reg-kind").selectOption("LEFT");
+    await checkpoint("register","kind","LEFT");
+    await failCheckpoint("register",()=>get("reg-initial").fill("3"));
+    assert.equal(await get("reg-initial").inputValue(),"3");
+    await setFailure(null);await get("reg-initial").fill("2");
+    await checkpoint("register","initial",2);
+    await get("lab-recovery-register").waitFor({state:"hidden"});
+
+    await page.reload();await get("nav-lab").click();
+    assert.equal(await part.getAttribute("transform"),restoredPart);
+    await get("nav-sequential").click();
+    assert.equal(await get("seq-kind").inputValue(),"T");
+    await get("seq-register-tab").click();
+    assert.equal(await get("reg-initial").inputValue(),"2");
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

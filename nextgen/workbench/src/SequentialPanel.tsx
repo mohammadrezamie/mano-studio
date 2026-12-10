@@ -1,6 +1,7 @@
 import {useRef,useState} from "react";
 import {Activity,Play,Plus,Trash2,RotateCcw} from "lucide-react";
 import {native,problem} from "./model";
+import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
 import {RegisterLab} from "./RegisterLab";
 import {LabExamplePrompt,sameSampleRows} from "./LabExamplePrompt";
 import {readFlipDraft,useRememberSequentialDraft,type FlipKind as Kind,type FlipSample as Sample} from "./sequentialSessionDraft";
@@ -31,7 +32,7 @@ export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  const [device,setDevice]=useState<"flip"|"register">("flip");
  const [stored]=useState(readFlipDraft);
  const [kind,setKind]=useState<Kind>(stored?.kind??"D"),[initial,setInitial]=useState(stored?.initial??false),[samples,setSamples]=useState<Sample[]>(()=>stored?.samples??sample()),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
- useRememberSequentialDraft("flip",{kind,initial,samples});
+ const recoveryUnavailable=useRememberSequentialDraft("flip",{kind,initial,samples});
  const revision=useRef(0);
  const [pendingExample,setPendingExample]=useState(false);
  const exampleButton=useRef<HTMLButtonElement>(null);
@@ -57,6 +58,7 @@ export function SequentialPanel({lang,active}:{lang:"en"|"fa";active:boolean}){
  {!native&&<p className="hint">{fa?"برای محاسبه واقعی از نسخه دسکتاپ استفاده کنید. در مرورگر فقط ورودی را ویرایش کنید.":"Use the desktop application for actual evaluation. The browser allows input editing only."}</p>}
  <div className="seqDeviceTabs"><button aria-pressed={device==="flip"} onClick={()=>setDevice("flip")}>{fa?"فلیپ‌فلاپ":"Flip-flops"}</button><button data-testid="seq-register-tab" aria-pressed={device==="register"} onClick={()=>setDevice("register")}>{fa?"ثبات و شمارنده":"Registers and counters"}</button></div>
  <div hidden={device!=="flip"} className="seqFlipContent">
+ <LabDraftRecoveryNotice lab="flip" lang={lang} unavailable={recoveryUnavailable}/>
  <div className="seqControls"><label>{fa?"نوع فلیپ‌فلاپ":"Flip-flop"}<select data-testid="seq-kind" value={kind} onChange={e=>{invalidate();setKind(e.target.value as Kind);}}>{["D","T","JK","SR"].map(k=><option key={k}>{k}</option>)}</select></label><button data-testid="seq-initial" aria-pressed={initial} onClick={()=>{invalidate();setInitial(v=>!v);}}>Q₀ = {bit(initial)}</button><button ref={exampleButton} data-testid="seq-example" onClick={askExample}><RotateCcw size={16}/>{fa?"مثال":"Example"}</button><button className="primary" data-testid="seq-run" disabled={!native||busy||pendingExample||!samples.length} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال محاسبه…":"Evaluating…"):(fa?"محاسبه رد زمانی":"Generate timing trace")}</button></div>
  {pendingExample&&<LabExamplePrompt lang={lang} active={active&&device==="flip"} onResolve={resolveExample}/>}
  <p className="hint">{descriptions[kind][fa?1:0]}</p>
