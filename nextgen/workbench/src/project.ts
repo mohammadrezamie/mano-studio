@@ -215,7 +215,43 @@ export function readCircuitProjectFile(bytes:ArrayBuffer,name:string):Circuit{
 export type SavedSourceProject={kind:"rtl"|"asm";name:string;text:string};
 export type KarnaughCell=0|1|null;
 export type SavedKarnaughProject={kind:"karnaugh";name:string;form:"SOP"|"POS";values:KarnaughCell[]};
-export type SavedProject=SavedSourceProject|SavedKarnaughProject|{kind:"circuit";doc:Circuit};
+type StateBit=0|1;
+export type SavedStateDesign={
+ bits:1|2|3;mode:"Moore"|"Mealy";flipflop:"D"|"T"|"JK";table:[number,StateBit][];
+};
+export type SavedStateProject={name:string;design:SavedStateDesign}&(
+ {kind:"state-design"}|{kind:"state-run";base:number;inputs:StateBit[];selected:StateBit}
+);
+export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject;
+export type SavedProject=SavedSourceProject|SavedLogicPreview|{kind:"circuit";doc:Circuit};
+
+type StatePreviewPayload=Omit<Extract<SavedStateProject,{kind:"state-design"}>,"name">|Omit<Extract<SavedStateProject,{kind:"state-run"}>,"name">;
+class QtStatePreview extends Error{
+ constructor(readonly project:StatePreviewPayload){super("PROJECT_LEGACY_UNSUPPORTED");}
+}
+function stateBit(value:unknown):value is StateBit{return value===0||value===1;}
+function readStateDesign(value:unknown):SavedStateDesign{
+ if(!record(value)||!exactKeys(value,["bits","mode","flipflop","table"])||
+    (value.bits!==1&&value.bits!==2&&value.bits!==3)||
+    (value.mode!=="Moore"&&value.mode!=="Mealy")||
+    (value.flipflop!=="D"&&value.flipflop!=="T"&&value.flipflop!=="JK")||!Array.isArray(value.table))fail();
+ const states=2**value.bits;
+ if(value.table.length!==states*2)fail();
+ const table=value.table.map((row):[number,StateBit]=>{
+  if(!Array.isArray(row)||row.length!==2||!position(row[0],0,states-1)||!Number.isInteger(row[0])||!stateBit(row[1]))fail();
+  return [row[0],row[1]];
+ });
+ if(value.mode==="Moore"&&table.some((row,i)=>i%2===1&&row[1]!==table[i-1][1]))fail();
+ return {bits:value.bits,mode:value.mode,flipflop:value.flipflop,table};
+}
+function routeQtState(kind:"state-design"|"state-run",payload:unknown):never{
+ if(kind==="state-design")throw new QtStatePreview({kind,design:readStateDesign(payload)});
+ if(!record(payload)||!exactKeys(payload,["design","base","inputs","selected"])||
+    !Array.isArray(payload.inputs)||payload.inputs.length>64||!payload.inputs.every(stateBit)||!stateBit(payload.selected))fail();
+ const design=readStateDesign(payload.design);
+ if(!position(payload.base,0,2**design.bits-1)||!Number.isInteger(payload.base))fail();
+ throw new QtStatePreview({kind,design,base:payload.base,inputs:payload.inputs,selected:payload.selected});
+}
 
 class QtKarnaughPreview extends Error{
  constructor(readonly project:Omit<SavedKarnaughProject,"name">){
@@ -252,7 +288,7 @@ export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
   return {kind:"circuit",doc};
  }catch(error){
   if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
-  if(error instanceof QtKarnaughPreview&&isQtSourceProject(name))return {...error.project,name};
+  if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview)&&isQtSourceProject(name))return {...error.project,name};
   throw error;
  }
 }
@@ -268,6 +304,7 @@ export function readProject(text:string):Circuit{
   if(parsed.version!==1)legacyUnsupported();
   if(parsed.kind==="rtl"||parsed.kind==="asm")routeQtSource(text,parsed.kind);
   if(parsed.kind==="karnaugh")routeQtKarnaugh(parsed.payload);
+  if(parsed.kind==="state-design"||parsed.kind==="state-run")routeQtState(parsed.kind,parsed.payload);
   if(parsed.kind!=="circuit")legacyUnsupported();
   return importQtCircuit(parsed.payload);
  }
