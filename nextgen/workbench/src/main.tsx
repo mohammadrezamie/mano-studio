@@ -292,7 +292,7 @@ function Workbench({mount}:{mount:HTMLElement}){
     wireRevision.current++;setReplacement(null);setSource(null);
     setRoute("lab");
     offerCircuitFile(next.doc,file.name,projectRequest.current,editRevision.current);
-   }else if(next.kind==="karnaugh"||next.kind==="state-design"||next.kind==="state-run"){
+   }else if(next.kind==="karnaugh"||next.kind==="state-design"||next.kind==="state-run"||next.kind==="databus"){
     setHomeProjectStatus(null);setLogicPreview(next);
    }else{
     setRoute("rtl");

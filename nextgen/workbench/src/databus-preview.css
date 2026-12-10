@@ -1,0 +1,7 @@
+.databusPreview .labRegisterStrip {justify-content:flex-start}
+.databusPreview .stateFileScroll,.databusPreview .databusMemory {margin-block:.45rem .8rem}
+.databusPreview .databusMemory {max-inline-size:100%;overflow-x:auto}
+.databusPreview summary {min-height:44px;cursor:pointer}
+.databusPreview table {font-size:.875rem}
+.databusPreview td {white-space:nowrap}
+.databusPreview .databusRun {margin-block:.5rem}

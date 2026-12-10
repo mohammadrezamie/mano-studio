@@ -1,6 +1,7 @@
 import {useRef,useState} from "react";
 import {ArrowRightLeft,BookOpen,CircuitBoard,Cpu,Activity,Search,ArrowUpRight,GraduationCap,FolderOpen} from "lucide-react";
 import {KarnaughPreview} from "./KarnaughPreview";
+import {DatabusPreview} from "./DatabusPreview";
 import {StateFilePreview} from "./StateFilePreview";
 import type {SavedLogicPreview} from "./project";
 export type Workspace="home"|"rtl"|"cpu"|"lab"|"sequential"|"learn";
@@ -29,6 +30,7 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,lo
  </div>{projectStatus&&<p id="home-project-status" data-testid="home-project-status" data-state={projectStatus} role={projectStatus==="reading"?"status":"alert"}>{fileStatus[lang][projectStatus]}</p>}</div><div className="homeDiagram" aria-hidden="true"><div>MEMORY</div><span>↕</span><div>12-bit address · 16-bit data</div><span>↕</span><div className="homeRegisters"><b>AC</b><b>DR</b><b>IR</b></div></div></div>
  {logicPreview&&(logicPreview.kind==="karnaugh"?
   <KarnaughPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
+  logicPreview.kind==="databus"?<DatabusPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
   <StateFilePreview project={logicPreview} lang={lang} onClose={closePreview}/>)}
  <div className="homeSectionHead"><div><h2>{fa?"محیط‌های کار":"Workspaces"}</h2><p className="hint">{fa?"پنج محیط در یک برنامه":"Five workspaces, one application"}</p></div><label className="homeSearch"><Search size={17}/><input data-testid="home-search" aria-label={fa?"جستجوی ابزار":"Find a workspace"} placeholder={fa?"جستجوی ابزار یا مفهوم":"Search tools or concepts"} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
  <div className="homeCards">{found.map(x=><button key={x.id} data-testid={"home-"+x.id} className={"homeTile "+x.kind} onClick={()=>onNavigate(x.id)}><span className="homeTileIcon"><x.icon size={23}/></span><strong>{x[lang]}</strong><span>{fa?x.faBody:x.enBody}</span><span className="homeTileLink">{fa?"باز کردن محیط":"Open workspace"}<ArrowUpRight size={15}/></span></button>)}</div>

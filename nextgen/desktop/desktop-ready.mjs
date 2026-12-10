@@ -1292,6 +1292,30 @@ async function ready(){
    sourceNode("karnaugh-group-0").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
    await wait(()=>!sourceNode("karnaugh-preview"));
    if(document.activeElement!==sourceNode("home-project-open"))throw Error("Closing installed Karnaugh preview did not return focus");
+   stage=59;
+   await clickWhenEnabled('[data-testid="nav-home"]',59);
+   const busFiles=new DataTransfer();
+   const busRam=Array(16).fill(0);busRam[3]=9;
+   busFiles.items.add(new File([JSON.stringify({format:"mano-studio",version:1,kind:"databus",payload:{
+    registers:[3,7,0],ram:busRam,events:[
+     {sources:["EXT"],destinations:["AR","RAM"],external:6},
+     {sources:["ALU"],destinations:["R0","R1"],external:0,operation:"ADC",carry:1},
+     {sources:["R0","EXT"],destinations:[],external:11},{sources:[],destinations:[],external:0},
+    ],controls:{sources:["RAM","R0"],destinations:["R1"],external:0},
+   }})],"native-databus-checkpoint.mano",{type:"application/json"}));
+   const nativeBusInput=sourceNode("home-project-input");
+   nativeBusInput.files=busFiles.files;
+   nativeBusInput.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>!!sourceNode("databus-preview"));
+   await clickWhenEnabled('[data-testid="databus-run"]',59);
+   await wait(()=>!!sourceNode("databus-trace"));
+   const nativeBusRows=[...sourceNode("databus-trace").querySelectorAll('tbody tr')].map(tr=>Array.from(tr.cells,c=>c.textContent));
+   if(JSON.stringify(nativeBusRows.map(row=>row[2]))!==JSON.stringify(["0110","1000","10XX","ZZZZ"])||
+      nativeBusRows[0][5]!=="0011: 1001 → 0110"||nativeBusRows[1][6]!=="C=0 · V=1 · N=1 · Z=0"||
+      sourceNode("databus-staged-bits").textContent!=="X000")throw Error("Native Rust checkpoint replay returned incorrect bus evidence");
+   sourceNode("databus-run").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+   await wait(()=>!sourceNode("databus-preview"));
+   if(document.activeElement!==sourceNode("home-project-open"))throw Error("Closing installed bus preview did not return focus");
    await clickWhenEnabled('[data-testid="nav-lab"]',57);
    await wait(()=>document.querySelector('[data-testid="outputs"][data-engine="rust"] [data-probe="Y"]')?.textContent==="1");
    await invoke("frontend_ready");
