@@ -7,3 +7,10 @@
 .karnaughPreview caption {margin-block:.35rem;text-align:start}
 .karnaughPreview td {background:color-mix(in srgb,currentColor 8%,transparent)}
 .karnaughPreview td strong,.karnaughPreview td small {display:block}
+.karnaughPreview td[data-group-member=true] {outline:2px solid currentColor;outline-offset:-3px}
+.karnaugh-member {font-size:.65em}
+.karnaugh-proof {margin-block-start:1rem}
+.karnaugh-result {display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap}
+.karnaugh-result code {font-family:monospace;font-size:1.15em;overflow-wrap:anywhere;unicode-bidi:isolate}
+.karnaugh-group-list {display:flex;gap:.4rem;flex-wrap:wrap;margin-block:.6rem}
+.karnaugh-group-list [aria-pressed=true] {outline:2px solid currentColor}

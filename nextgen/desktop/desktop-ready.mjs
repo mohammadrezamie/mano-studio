@@ -1196,7 +1196,15 @@ async function ready(){
    if(JSON.stringify(mapCells)!==JSON.stringify([[0,"0"],[1,"1"],[3,"1"],[2,"X"],[4,"1"],[5,"0"],[7,"0"],[6,"X"]]))throw Error("Installed Karnaugh preview changed Gray order or saved cell values");
    if(!sourceNode("karnaugh-file").textContent.includes("POS"))throw Error("Installed Karnaugh preview lost the saved normal form");
    if(document.activeElement?.id!=="karnaugh-preview-title")throw Error("Installed Karnaugh preview did not focus the title");
-   document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+   stage=58;
+   await clickWhenEnabled('[data-testid="karnaugh-minimize"]',58);
+   await wait(()=>!!sourceNode("karnaugh-expression")||!!sourceNode("karnaugh-proof-error"));
+   if(sourceNode("karnaugh-expression")?.textContent!=="(A + C) · (A' + C')")throw Error("Native Rust Karnaugh minimization returned a different POS expression");
+   await clickWhenEnabled('[data-testid="karnaugh-group-0"]',58);
+   const covered=[...sourceNode("karnaugh-map").querySelectorAll('[data-group-member="true"]')].map(cell=>Number(cell.dataset.minterm));
+   if(JSON.stringify(covered)!==JSON.stringify([0,2]))throw Error("The physical installed preview highlighted the wrong Karnaugh group");
+   if(document.querySelector('[data-minterm="2"] strong')?.textContent!=="X")throw Error("Karnaugh proof changed the saved don't-care cell");
+   sourceNode("karnaugh-group-0").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
    await wait(()=>!sourceNode("karnaugh-preview"));
    if(document.activeElement!==sourceNode("home-project-open"))throw Error("Closing installed Karnaugh preview did not return focus");
    await clickWhenEnabled('[data-testid="nav-lab"]',57);

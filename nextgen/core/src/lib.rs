@@ -3,6 +3,7 @@ pub mod rtl;
 pub mod basic;
 pub mod assembly;
 pub mod truth;
+pub mod karnaugh;
 pub mod sequential;
 pub mod composition;
 pub mod updates;
