@@ -27,5 +27,5 @@ const serialize=(draft:CircuitDraft)=>JSON.stringify({version:1,example:draft.ex
 /** Reload recovery only; selection, evaluation, and Undo history remain transient. */
 export function useRememberCircuitDraft(doc:Circuit,baseline:Circuit,example:ExampleKind){
  const snapshot=useMemo(()=>({doc,baseline,example}),[doc,baseline,example]);
- useLabDraftCheckpoint(KEY,snapshot,serialize);
+ return useLabDraftCheckpoint(KEY,snapshot,serialize);
 }

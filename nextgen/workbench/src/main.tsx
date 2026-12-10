@@ -22,6 +22,7 @@ import {BrandMark} from "./BrandMark";
 import {GateGraphic} from "./GateGraphic";
 import {readCircuitProjectFile,writeProject,circuitProjectFileLimit,MAX_CIRCUIT_PARTS} from "./project";
 import {readCircuitDraft,useRememberCircuitDraft} from "./circuitSessionDraft";
+import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/vazirmatn";
 import "@fontsource-variable/jetbrains-mono";
@@ -59,7 +60,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  const [history,setHistory]=useState<{doc:Circuit;example:ExampleKind;baseline:Circuit}[]>([]);
  const [example,setExample]=useState<ExampleKind>(()=>recoveredCircuit?.example??"half");
  const [baseline,setBaseline]=useState<Circuit>(()=>recoveredCircuit?.baseline??initial());
- useRememberCircuitDraft(doc,baseline,example);
+ const circuitRecoveryUnavailable=useRememberCircuitDraft(doc,baseline,example);
  const [selected,setSelected]=useState<string|null>(null),[source,setSource]=useState<string|null>(null);
  const [replacement,setReplacement]=useState<{from:string;to:string;pin:number;oldFrom:string}|null>(null);
  const [projectState,setProjectState]=useState<"reading"|"error"|"limit"|"legacy"|"rtl"|"asm"|"loaded"|null>(null);
@@ -301,6 +302,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  <button className="primary" data-testid="project-replace-confirm" onClick={()=>resolveProjectReplacement(true)}>{pendingProject.kind==="example"&&pendingProject.example==="blank"?t.blank:(lang==="fa"?"جایگزینی مدار":"Replace circuit")}</button>
  </div>}{projectExportStatus&&<p data-testid="project-export-status" role="status">{projectExportStatus}</p>}{projectState&&<p data-testid="project-status" role={projectState==="reading"||projectState==="loaded"?"status":"alert"}>{projectMessage[projectState]}</p>}<button className="secondary" data-testid="project-new" onClick={event=>requestExample("blank",event.currentTarget)}><Plus size={16}/>{t.blank}</button></div></aside>
  <section className="center"><div className="glass tabs"><button className={example==="half"?"tab selected":"tab"} onClick={event=>requestExample("half",event.currentTarget)}>{t.half}</button><button className={example==="full"?"tab selected":"tab"} onClick={event=>requestExample("full",event.currentTarget)}>{t.full}</button><label className="experimentPicker"><span className="hint">{lang==="fa"?"آزمایش‌های بیشتر":"More experiments"}</span><select data-testid="circuit-experiment" value={example==="mux"||example==="decoder"?example:""} onChange={e=>{if(e.target.value==="mux"||e.target.value==="decoder")requestExample(e.target.value,e.currentTarget);}}><option value="" disabled>{lang==="fa"?"انتخاب آزمایش":"Choose experiment"}</option>{experiments.map(e=><option key={e.id} value={e.id}>{e[lang]}</option>)}</select></label><div className="grow"/><span className="chip">{native?"RUST":"BROWSER"}</span></div><div className="glass toolbar"><div><span className="eyebrow">{t.logic}</span><h1>{exampleTitle}</h1></div><div className="grow"/><button className="icon" aria-label={t.undo} disabled={!history.length} onClick={undo}><Undo2 size={19}/></button><button className="icon" aria-label={t.reset} onClick={resetCircuit}><RotateCcw size={19}/></button><button className="primary" onClick={()=>rerun(i=>i+1)}><Play size={17} fill="currentColor"/>{t.run}</button>{activeNet&&<button data-testid="clear-net-trace" onClick={()=>setHighlightedNet(null)}>{t.clearTrace} · <span dir="ltr">{activeNet}</span></button>}</div>
+ <LabDraftRecoveryNotice lab="circuit" lang={lang} unavailable={circuitRecoveryUnavailable}/>
  <div className="canvasWrap"><svg ref={canvas} aria-label={t.canvas} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancelWire();}}} viewBox={"0 0 "+W+" "+H} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerDown={()=>{if(!drag.current)setSelected(null);}}>
  <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--grid)"/></pattern></defs><rect width={W} height={H} fill="url(#grid)"/>
  {doc.wires.map((w,i)=>{const a=byId.get(w.from),b=byId.get(w.to);return a&&b?<path className={"wire"+(activeNet?(activeNet===w.from?" tracedWire":" dimmedWire"):"")} key={i} data-wire-source={w.from} data-wire-target={w.to} data-wire-pin={w.pin} data-signal={signal(w.from)??"?"} d={wirePath(out(a),input(b,w.pin))} stroke={color(a.id)} strokeDasharray={signal(w.from)===null?"5 4":undefined}/>:null;})}

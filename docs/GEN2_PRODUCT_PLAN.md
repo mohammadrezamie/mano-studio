@@ -133,3 +133,7 @@ Opening one of these flagged Assembly files directly in the Computer lab display
 Annotated guided Assembly retains a fixed origin notice when reopened and converted back to RTL, including after another round trip. The notice does not authenticate the file or reassert the source's original side effects. Workbench labels the sequence separately, prevents direct handoff as an ordinary RTL translation, and asks for an explicit practice choice before tracing the annotated listing in Computer. The assembler still reads the same instructions and ignores the comments.
 
 Source import now points valid Qt RTL/Assembly projects and compatible circuits to the appropriate editor instead of labeling every wrong-workspace selection malformed. It checks the source envelope, text limits, and circuit format before showing the hint, never navigates or replaces a draft automatically, and keeps any CPU trace intact. Unsupported or malformed inputs still fail without claiming that another edition can open them.
+
+### Lab draft recovery feedback
+
+Circuit, flip-flop, and register inputs stay editable when their tab recovery copy cannot be written. The lab warns without moving focus or clearing inputs, and clears the warning after a successful checkpoint. A circuit can still be exported. Tab recovery is not a permanent save or a restore of calculated traces.
