@@ -370,7 +370,7 @@ test("File imports preserve completed translations unless new source is accepted
  }finally{await browser?.close();server.kill();}
 });
 
-test("Assembly BOM diagnostics retain their source line and explain the fix in both languages",async()=>{
+test("Assembly BOM diagnostics keep their exact position while changing the app language",async()=>{
  const url="http://127.0.0.1:4143";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4143","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -378,7 +378,7 @@ test("Assembly BOM diagnostics retain their source line and explain the fix in b
   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
   const page=await browser.newPage();
-  const message="Only one BOM at the beginning of the assembly file is supported";
+  const message="Remove this byte-order marker (BOM). Only one is allowed at the start of the document.";
   const malformed="ORG 100\n\uFEFFCLA\nHLT";
   // A native IPC fixture exercises localization, not Rust correctness.
   // The actual assembler boundary is independently covered in #345.
@@ -399,16 +399,16 @@ test("Assembly BOM diagnostics retain their source line and explain the fix in b
   await page.getByTestId("reverse-convert").click();
   const reverseError=page.getByTestId("reverse-error");
   await reverseError.waitFor();
-  assert.match(await reverseError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.match(await reverseError.textContent(),/Line 2, column 1.*ASM_BOM.*Remove this byte-order marker/);
   assert.equal(await page.getByTestId("reverse-output").inputValue(),"");
   assert.equal(await page.getByTestId("reverse-export").isDisabled(),true);
   await reverseError.press("Enter");
-  assert.equal(await reverse.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  assert.equal(await reverse.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFF");
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
-  assert.match(await reverseError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
-  assert.doesNotMatch(await reverseError.textContent(),/خطای ناشناخته|Only one BOM/);
+  assert.match(await reverseError.textContent(),/خط 2, ستون 1.*ASM_BOM.*فقط یک نشانگر در ابتدای متن/);
+  assert.doesNotMatch(await reverseError.textContent(),/خطای ناشناخته|Remove this byte-order marker/);
   assert.equal(await reverse.inputValue(),malformed);
   await page.getByTestId("nav-cpu").click();
   const cpu=page.getByTestId("cpu-source");
@@ -416,13 +416,13 @@ test("Assembly BOM diagnostics retain their source line and explain the fix in b
   await page.getByTestId("cpu-run").click();
   const cpuError=page.getByTestId("cpu-error");
   await cpuError.waitFor();
-  assert.match(await cpuError.textContent(),/خط 2.*ASM_BOM.*فقط یک بار در ابتدای متن/);
+  assert.match(await cpuError.textContent(),/خط 2, ستون 1.*ASM_BOM.*فقط یک نشانگر در ابتدای متن/);
   await page.getByTestId("cpu-jump-error").press("Enter");
-  assert.equal(await cpu.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFFCLA");
+  assert.equal(await cpu.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"\uFEFF");
   await page.getByRole("button",{name:"تنظیمات",exact:true}).first().click();
   await page.getByRole("button",{name:"English"}).click();
   await page.getByRole("button",{name:"Finish"}).click();
-  assert.match(await cpuError.textContent(),/Line 2.*ASM_BOM.*Only one BOM/);
+  assert.match(await cpuError.textContent(),/Line 2, column 1.*ASM_BOM.*Remove this byte-order marker/);
   assert.equal(await cpu.inputValue(),malformed);
  }finally{await browser?.close();server.kill();}
 });
