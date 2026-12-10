@@ -91,13 +91,24 @@ export function sourceScalarSpan(row:string,line:number,column:number):{start:nu
 function isAssemblyOperandDiagnostic(code:string){
  return code==="ASM_UNRESOLVED"||code==="ASM_UNDEFINED_LABEL"||code==="ASM_ADDRESS"||code==="ASM_RANGE"||code==="ASM_DATA";
 }
+function isAssemblyLabelDiagnostic(code:string){
+ return code==="ASM_LABEL"||code==="ASM_DUPLICATE_LABEL";
+}
 export function assemblyDiagnosticColumn(code:string,column:unknown):number|undefined{
  if(typeof column!=="number"||!Number.isSafeInteger(column))return;
  // Reverse conversion uses 1 when the assembler could only locate a row.
- if((code==="ASM_BOM"&&column>=1)||(isAssemblyOperandDiagnostic(code)&&column>1))return column;
+ if(((code==="ASM_BOM"||isAssemblyLabelDiagnostic(code))&&column>=1)||(isAssemblyOperandDiagnostic(code)&&column>1))return column;
 }
 export function assemblyDiagnosticSpan(row:string,line:number,column:number,code:string){
  const span=sourceScalarSpan(row,line,column);
+ if(isAssemblyLabelDiagnostic(code)){
+  // Invalid names can contain spaces. Preserve padding, separator, opcode and comments.
+  const label=/^[^,:#;/]*/u.exec(row.slice(span.start))?.[0]??"";
+  let length=label.length;
+  while(length>0&&/\p{White_Space}/u.test(label[length-1]))length--;
+  // An empty declaration needs an insertion point, not removal of its separator.
+  return {start:span.start,end:span.start+length};
+ }
  if(!isAssemblyOperandDiagnostic(code))return span;
  const token=/^[^\s#;/]+/u.exec(row.slice(span.start))?.[0];
  return token?{start:span.start,end:span.start+token.length}:span;

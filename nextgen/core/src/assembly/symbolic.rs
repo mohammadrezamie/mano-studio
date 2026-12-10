@@ -26,6 +26,12 @@ fn valid_label(s:&str)->bool{
         &&!matches!(s,"I"|"X"|"ORG"|"DEC"|"HEX"|"END")
         &&!MEMORY.contains(&s)&&!FIXED.iter().any(|(n,_)|*n==s)
 }
+// Only called for rows with an explicit label separator. For an empty label,
+// the first non-whitespace scalar is the separator itself.
+fn label_fault(raw:&str,line:usize,code:&'static str,message:&'static str)->EncodeError{
+    let leading=raw.len()-raw.trim_start().len();
+    EncodeError{column:Some(raw[..leading].chars().count()+1),..fault(line,code,message)}
+}
 /// Assemble a complete source with optional ORG, DEC, HEX, and final END.
 /// Unprefixed all-hex operands resolve as symbols first if declared;
 /// explicit 0x literals always denote numeric addresses.
@@ -44,13 +50,13 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         if ended{return Err(fault(line,"ASM_AFTER_END","Unexpected source after END"));}
         let (label,body)=if let Some((a,b))=text.split_once([',',':']){
             let name=a.trim();
-            if !valid_label(name){return Err(fault(line,"ASM_LABEL","Invalid or reserved label"));}
+            if !valid_label(name){return Err(label_fault(raw,line,"ASM_LABEL","Invalid or reserved label"));}
             (Some(name),b.trim())
         }else{(None,text.as_str())};
         let tokens=body.split_whitespace().collect::<Vec<_>>();
         let opcode=tokens.first().copied().unwrap_or("");
         if opcode=="ORG"||opcode=="END"{
-            if label.is_some(){return Err(fault(line,"ASM_LABEL","ORG and END cannot have labels"));}
+            if label.is_some(){return Err(label_fault(raw,line,"ASM_LABEL","ORG and END cannot have labels"));}
             if opcode=="ORG"{
                 if tokens.len()!=2{return Err(fault(line,"ASM_DIRECTIVE","ORG requires one hexadecimal address"));}
                 location=usize::from(hex(tokens[1],0xfff,line)
@@ -64,7 +70,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         if location>=4096{return Err(fault(line,"ASM_RANGE","Program exceeds 4096 memory words"));}
         if let Some(name)=label{
             if symbols.insert(name.to_owned(),location as u16).is_some(){
-                return Err(fault(line,"ASM_DUPLICATE_LABEL","Duplicate label"));
+                return Err(label_fault(raw,line,"ASM_DUPLICATE_LABEL","Duplicate label"));
             }
         }
         if body.is_empty(){continue;}
