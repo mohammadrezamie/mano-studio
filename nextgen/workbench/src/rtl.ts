@@ -89,7 +89,7 @@ export function sourceScalarSpan(row:string,line:number,column:number):{start:nu
  return {start,end:start+(scalars[index]?.length??0)};
 }
 function isAssemblyOperandDiagnostic(code:string){
- return code==="ASM_UNRESOLVED"||code==="ASM_UNDEFINED_LABEL"||code==="ASM_ADDRESS"||code==="ASM_RANGE"||code==="ASM_DATA";
+ return code==="ASM_UNRESOLVED"||code==="ASM_UNDEFINED_LABEL"||code==="ASM_ADDRESS"||code==="ASM_RANGE"||code==="ASM_DATA"||code==="ASM_OPERAND";
 }
 function isAssemblyLabelDiagnostic(code:string){
  return code==="ASM_LABEL"||code==="ASM_DUPLICATE_LABEL";
@@ -97,7 +97,7 @@ function isAssemblyLabelDiagnostic(code:string){
 export function assemblyDiagnosticColumn(code:string,column:unknown):number|undefined{
  if(typeof column!=="number"||!Number.isSafeInteger(column))return;
  // Reverse conversion uses 1 when the assembler could only locate a row.
- if(((code==="ASM_BOM"||isAssemblyLabelDiagnostic(code))&&column>=1)||(isAssemblyOperandDiagnostic(code)&&column>1))return column;
+ if(((code==="ASM_BOM"||code==="ASM_OPCODE"||isAssemblyLabelDiagnostic(code))&&column>=1)||(isAssemblyOperandDiagnostic(code)&&column>1))return column;
 }
 export function assemblyDiagnosticSpan(row:string,line:number,column:number,code:string){
  const span=sourceScalarSpan(row,line,column);
@@ -109,8 +109,8 @@ export function assemblyDiagnosticSpan(row:string,line:number,column:number,code
   // An empty declaration needs an insertion point, not removal of its separator.
   return {start:span.start,end:span.start+length};
  }
- if(!isAssemblyOperandDiagnostic(code))return span;
- const token=/^[^\s#;/]+/u.exec(row.slice(span.start))?.[0];
+ if(code!=="ASM_OPCODE"&&!isAssemblyOperandDiagnostic(code))return span;
+ const token=/^[^\p{White_Space}#;/]+/u.exec(row.slice(span.start))?.[0];
  return token?{start:span.start,end:span.start+token.length}:span;
 }
 

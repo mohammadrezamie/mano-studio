@@ -121,6 +121,9 @@ for(const [row,label,replacement,code,prefix="# transport note\nORG 100\n"] of [
  [": INC ; comment","","ENTRY","ASM_LABEL",""],
  ["\tbad name\u0085 : INC ; comment","bad name","ENTRY","ASM_LABEL"],
  ["\tENTRY , INC ; comment","ENTRY","NEXT","ASM_DUPLICATE_LABEL","ENTRY: CLA\nORG 100\n"],
+ ["HŁT ; comment","HŁT","CLA","ASM_OPCODE",""],
+ ["\tNEXT, WATT ; comment","WATT","INC","ASM_OPCODE"],
+ ["\tNEXT: CLA 42\u0085 ; comment","42","","ASM_OPERAND"],
 ]){
 test(`Assembly translator and Computer select only the diagnosed token (${code})`,async()=>{
  const url="http://127.0.0.1:4269";
@@ -151,7 +154,7 @@ test(`Assembly translator and Computer select only the diagnosed token (${code})
     const repair=async (editor,link)=>{
      await link.press("Enter");
      assert.deepEqual(await editor.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,at,at+label.length]);
-     await page.keyboard.insertText(replacement);
+     if(replacement)await page.keyboard.insertText(replacement);else await page.keyboard.press("Delete");
      assert.equal(await editor.inputValue(),fixed);
     };
     await page.goto(url);await get("nav-rtl").click();await get("direction-reverse").click();

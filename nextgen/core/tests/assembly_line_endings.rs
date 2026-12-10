@@ -195,3 +195,30 @@ fn symbolic_label_diagnostics_locate_the_declaration_without_accepting_bad_sourc
     assert_eq!(p.words.iter().map(|w| w.word).collect::<Vec<_>>(), [0x7020, 0x2000, 0x7001]);
     assert_eq!(assembly_to_rtl(valid, ReverseMode::Addressed).unwrap().blocks.len(), 3);
 }
+
+#[test]
+fn assembly_instruction_faults_point_at_the_original_mnemonic_or_extra_operand() {
+    let cases = [
+        ("\u{feff}MOV AC", "ASM_OPCODE", 1, 1, true),
+        ("# note\r\n\u{2003}\tWAT 123", "ASM_OPCODE", 2, 3, true),
+        ("CLA\r\tHLT\u{0085}0 ; note", "ASM_OPERAND", 2, 6, true),
+        ("ORG 100\r NEXT: \u{2003}MÖV 19", "ASM_OPCODE", 2, 9, false),
+        ("\u{feff}ORG 100\n\tENTRY, HLT  12 / note", "ASM_OPERAND", 2, 14, false),
+    ];
+    for (source, code, line, column, numeric) in cases {
+        let diagnostic = assemble_program(source).unwrap_err();
+        assert_eq!((diagnostic.code, diagnostic.line, diagnostic.column), (code, line, Some(column)), "{source:?}");
+        if numeric {
+            let diagnostic = encode_listing(source).unwrap_err();
+            assert_eq!((diagnostic.code, diagnostic.line, diagnostic.column), (code, line, Some(column)), "{source:?}");
+        }
+        let diagnostic = assembly_to_rtl(source, ReverseMode::Compact).unwrap_err();
+        assert_eq!((diagnostic.code, diagnostic.line, diagnostic.column), (code, line, column), "{source:?}");
+    }
+    for source in ["LDA", "LDA I I", "LDA 300 I I"] {
+        let numeric = encode_listing(source).unwrap_err();
+        let symbol = assemble_program(source).unwrap_err();
+        assert_eq!((numeric.code,numeric.column),("ASM_OPERAND",None));
+        assert_eq!((symbol.code,symbol.column),("ASM_OPERAND",None));
+    }
+}

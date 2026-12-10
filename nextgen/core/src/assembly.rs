@@ -21,6 +21,11 @@ fn operand_fault(
 ) -> EncodeError {
     let source=assembly_code(raw);
     let prefix=source.find([',',':']).map_or(0,|at|at+1);
+    token_fault(source,prefix,index,line,code,message)
+}
+fn token_fault(
+    source:&str,prefix:usize,index:usize,line:usize,code:&'static str,message:&'static str,
+)->EncodeError{
     let mut in_word=false;
     let column=source[prefix..].char_indices().filter_map(|(offset,c)|{
         let next=!c.is_whitespace();
@@ -91,9 +96,9 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
                 .ok_or_else(||operand_fault(raw,operand_index,line,"ASM_RANGE","Address exceeds 12 bits"))?;
             ((op as u16)<<12)|a|if indirect{0x8000}else{0}
         }else if let Some((_,word))=FIXED.iter().find(|(n,_)|*n==mnemonic){
-            if tokens.len()!=1{return Err(fault(line,"ASM_OPERAND","Register and I/O instructions take no operand"));}
+            if tokens.len()!=1{return Err(token_fault(assembly_code(raw),0,1,line,"ASM_OPERAND","Register and I/O instructions take no operand"));}
             *word
-        }else{return Err(fault(line,"ASM_OPCODE","Unknown named Basic Computer instruction"));};
+        }else{return Err(token_fault(assembly_code(raw),0,0,line,"ASM_OPCODE","Unknown named Basic Computer instruction"));};
         result.push(EncodedWord{line,word});
     }
     if result.is_empty(){return Err(fault(1,"ASM_EMPTY","No instructions provided"));}
