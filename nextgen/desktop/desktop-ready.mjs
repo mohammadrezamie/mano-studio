@@ -1179,6 +1179,28 @@ async function ready(){
    await wait(()=>document.querySelectorAll("[data-truth-row]").length===4);
    await clickWhenEnabled('[data-testid="truth-apply-1"]',56);
    await wait(()=>document.querySelector('[data-testid="outputs"][data-engine="rust"] [data-probe="Y"]')?.textContent==="1");
+   // Inspect only the saved map: the current circuit and Python-era file
+   // remain untouched. This native smoke supplies no external document path.
+   stage=57;
+   await clickWhenEnabled('[data-testid="nav-home"]',57);
+   await wait(()=>!!sourceNode("home-project-input"));
+   const mapFiles=new DataTransfer();
+   mapFiles.items.add(new File([JSON.stringify({format:"mano-studio",version:1,kind:"karnaugh",payload:{
+    form:"POS",values:[0,1,null,1,1,0,null,0]
+   }})],"native-karnaugh-preview.mano",{type:"application/json"}));
+   const mapPicker=sourceNode("home-project-input");
+   mapPicker.files=mapFiles.files;
+   mapPicker.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>!!sourceNode("karnaugh-map"));
+   const mapCells=[...sourceNode("karnaugh-map").querySelectorAll("td")].map(cell=>[Number(cell.dataset.minterm),cell.querySelector("strong").textContent]);
+   if(JSON.stringify(mapCells)!==JSON.stringify([[0,"0"],[1,"1"],[3,"1"],[2,"X"],[4,"1"],[5,"0"],[7,"0"],[6,"X"]]))throw Error("Installed Karnaugh preview changed Gray order or saved cell values");
+   if(!sourceNode("karnaugh-file").textContent.includes("POS"))throw Error("Installed Karnaugh preview lost the saved normal form");
+   if(document.activeElement?.id!=="karnaugh-preview-title")throw Error("Installed Karnaugh preview did not focus the title");
+   document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+   await wait(()=>!sourceNode("karnaugh-preview"));
+   if(document.activeElement!==sourceNode("home-project-open"))throw Error("Closing installed Karnaugh preview did not return focus");
+   await clickWhenEnabled('[data-testid="nav-lab"]',57);
+   await wait(()=>document.querySelector('[data-testid="outputs"][data-engine="rust"] [data-probe="Y"]')?.textContent==="1");
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
