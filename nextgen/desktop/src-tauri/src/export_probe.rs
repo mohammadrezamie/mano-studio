@@ -24,6 +24,7 @@ struct Progress {
     failure: u8,
     guided: bool,
     source_count: u8,
+    trace_count: u8,
 }
 pub struct Probe(Arc<Inner>);
 #[derive(serde::Serialize)]
@@ -33,6 +34,7 @@ pub struct Status {
     rtl_first: bool,
     guided: bool,
     source_count: u8,
+    trace_count: u8,
 }
 
 impl Drop for Inner {
@@ -67,6 +69,36 @@ impl Probe {
             .map_err(|_| "Export probe lock failed".to_string())?;
         if state.failure != 0 {
             return Err(format!("Export probe already failed: {}", state.failure));
+        }
+
+        // Dedicated report fixture: validate native interrupt lesson evidence
+        // independently without changing the existing source/output counters.
+        if matches!(kind, "trace_json" | "trace_csv") {
+            let valid = if kind == "trace_json" && state.trace_count == 0 {
+                serde_json::from_str::<serde_json::Value>(content).ok().is_some_and(|v|
+                    v["format"] == "mano-cpu-trace-report" && v["version"] == 1
+                    && v["source"].is_null() && v["selection"] == "recorded_endpoint"
+                    && v["selectedClock"] == 28 && v["recordedClocks"] == 28 && v["recordedStop"] == "HALT"
+                    && v["stats"]["instructions"] == 6 && v["stats"]["interrupts"] == 1
+                    && v["stats"]["writes"] == 1 && v["stats"]["deviceEvents"] == 0
+                    && v["frames"].as_array().is_some_and(|f| f.len() == 28)
+                    && v["frames"][9]["interrupt"] == true
+                    && v["frames"][9]["memory_write"] == serde_json::json!([0,258])
+                    && v["frames"][27]["registers"]["ac"] == 66
+                    && v["touched"] == serde_json::json!([{"address":0,"before":0,"after":258,"count":1,"lastClock":10}]))
+            } else if kind == "trace_csv" && state.trace_count == 1 {
+                content.lines().count() == 30
+                    && content.lines().next().is_some_and(|line| line.starts_with("\"clock\",\"kind\",\"timing\",\"address\",\"word\""))
+                    && content.lines().any(|line| line.starts_with("\"10\",\"write\",\"RT1\",\"0\",\"258\",\"\""))
+                    && content.lines().last().is_some_and(|line| line.starts_with("\"28\",\"clock\",\"T3\"") && line.ends_with("\"28\",\"28\",\"HALT\",\"recorded_endpoint\""))
+            } else { false };
+            if !valid { state.failure = 28; return Err("Trace report does not match native interrupt fixture".into()); }
+            let path = self.0.directory.join(if kind=="trace_json"{"trace.json"}else{"trace.csv"});
+            if path.exists() { state.failure=24; return Err("Trace report already exists".into()); }
+            if let Err(error)=write_atomically(&path,content.as_bytes()) { state.failure=27; return Err(format!("Trace report write failed: {error}")); }
+            if fs::read(&path).ok().as_deref()!=Some(content.as_bytes()) { state.failure=28; return Err("Trace report disk readback differs".into()); }
+            state.trace_count += 1;
+            return Ok(path.to_string_lossy().into_owned());
         }
 
         // Guided ASM uses the same native IPC and atomic writer, but is tracked
@@ -168,6 +200,7 @@ impl Probe {
             rtl_first: self.0.rtl_first,
             guided: state.guided,
             source_count: state.source_count,
+            trace_count: state.trace_count,
         })
     }
 }

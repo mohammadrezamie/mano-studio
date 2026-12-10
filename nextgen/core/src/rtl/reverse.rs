@@ -146,6 +146,7 @@ pub(super) fn has_address_metadata(source:&str)->bool{
  address_metadata_line(source).is_some()
 }
 pub(super) fn reject_address_metadata(source:&str)->Result<(),Diagnostic>{
+ reject_program_metadata(source)?;
  if let Some(line)=address_metadata_line(source){
   return Err(diag(line,1,"RTL_WORD_MODE","Addressed RTL requires automatic or timed mode; metadata cannot be ignored"));
  }
@@ -211,4 +212,142 @@ pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedIn
  if let Some((line,word,column))=header{output.push(finish(line,word,column,&body)?);}
  if output.is_empty(){return Err(diag(1,1,"RTL_WORD_METADATA","No addressed instruction declared"));}
  Ok(output)
+}
+
+ 
+/// Explicit full-program interchange. The non-comment header deliberately
+/// cannot be mistaken for an ordinary instruction-only RTL listing.
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct ProgramRtl{
+ pub rtl:String,pub lines:Vec<usize>,pub entry:u16,pub words:usize,pub data_words:usize,
+}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct ProgramAssembly{
+ pub assembly:String,pub lines:Vec<usize>,pub entry:u16,pub words:usize,pub data_words:usize,
+}
+const PROGRAM_HEADER:&str="MANO-PROGRAM 1";
+const PROGRAM_LIMIT:usize=1_048_576;
+pub fn is_program_rtl(source:&str)->bool{
+ super::source_lines(source).any(|l|l.trim_start().starts_with("MANO-PROGRAM"))
+}
+pub(super) fn reject_program_metadata(source:&str)->Result<(),Diagnostic>{
+ if let Some(line)=super::source_lines(source).position(|l|l.trim_start().starts_with("MANO-PROGRAM")){
+  return Err(diag(line+1,1,"RTL_PROGRAM_MODE","Use the full-program RTL compiler; instruction-only modes cannot preserve program layout"));
+ }
+ Ok(())
+}
+fn program_error(line:usize,message:&'static str)->Diagnostic{diag(line,1,"RTL_PROGRAM_METADATA",message)}
+fn program_hex(s:&str,digits:usize,line:usize)->Result<u16,Diagnostic>{
+ if s.len()!=digits||!s.bytes().all(|c|c.is_ascii_hexdigit()){
+  return Err(program_error(line,"Program address or word must have exactly the declared hexadecimal width"));
+ }
+ u16::from_str_radix(s,16).map_err(|_|program_error(line,"Invalid program address or word"))
+}
+/// Preserve every allocated word, its kind, and the first instruction entry.
+/// Comments and label spellings are not part of the executable image.
+pub fn assembly_to_program_rtl(source:&str)->Result<ProgramRtl,Diagnostic>{
+ use std::fmt::Write;
+ let program=assemble_program(source).map_err(asm_error)?;
+ let reverse=assembly_to_rtl(source,ReverseMode::Addressed)?;
+ let mut blocks=reverse.blocks.iter().peekable();
+ let mut text=format!("{PROGRAM_HEADER}\nENTRY {:03X}\n",program.entry);
+ // Retain inherited warnings, never imply that already lost source data
+ // or layout was recovered by wrapping a previously incomplete listing.
+ for notice in SAVED_ROUND_TRIP_NOTICES{
+  if reverse.rtl.lines().any(|line|line==notice){writeln!(text,"{notice}").unwrap();}
+ }
+ let mut lines=Vec::new();let mut data_words=0;
+ for w in &program.words{
+  if blocks.peek().is_some_and(|b|b.line==w.line){
+   let block=blocks.next().unwrap();
+   // Only the declared machine word supplies the exact numeric operand.
+   // The microoperation body is independently checked on import.
+   writeln!(text,"\nWORD {:03X} {:04X}",w.address,w.word).unwrap();
+   let (_,body)=block.rtl.split_once('\n').ok_or_else(||program_error(w.line,"Missing canonical RTL body"))?;
+   writeln!(text,"{body}").unwrap();
+   lines.push(w.line);
+  }else{
+   writeln!(text,"\nDATA {:03X} {:04X}",w.address,w.word).unwrap();data_words+=1;
+  }
+  if text.len()+12>PROGRAM_LIMIT{return Err(diag(w.line,1,"ASM_RTL_LIMIT","Generated program RTL exceeds one MiB; split the listing"));}
+ }
+ text.push_str("END-PROGRAM");
+ Ok(ProgramRtl{rtl:text,lines,entry:program.entry,words:program.words.len(),data_words})
+}
+/// Compile the explicit program interchange format. No metadata can silently
+/// bypass instruction matching, duplicate addresses, or a contradictory entry.
+pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
+ use std::{collections::BTreeSet,fmt::Write};
+ if source.len()>PROGRAM_LIMIT{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+ let body=source.strip_prefix('\u{feff}').unwrap_or(source);
+ let mut header=false;let mut ended=false;let mut entry=None;
+ let mut pending:Option<(usize,u16,u16,String)>=None;
+ let mut words:Vec<(usize,u16,u16,bool,String)>=Vec::new();
+ let mut used=BTreeSet::new();let mut notices=BTreeSet::new();
+ fn finish(pending:&mut Option<(usize,u16,u16,String)>,words:&mut Vec<(usize,u16,u16,bool,String)>)->Result<(),Diagnostic>{
+  if let Some((line,address,word,body))=pending.take(){
+   let item=translate_addressed(&format!("#@mano-word {word:04X}\n{body}")).map_err(|mut d|{d.line+=line-1;if d.line==line{d.column=1;}d})?;
+   if item.len()!=1{return Err(program_error(line,"Each WORD must describe one complete instruction"));}
+   words.push((line,address,word,true,item[0].assembly()));
+  }
+  Ok(())
+ }
+ for (i,raw) in super::physical_rows(body).enumerate(){
+  let line=i+1;let clean=raw.trim();
+  if let Some(at)=raw.find('\u{feff}'){return Err(diag(line,raw[..at].chars().count()+1,"RTL_BOM","Remove this byte-order marker (BOM). Only one is allowed at the start of the document."));}
+  if clean.is_empty(){if let Some((_,_,_,text))=pending.as_mut(){text.push('\n');}continue;}
+  if clean.starts_with("#@mano-word"){return Err(program_error(line,"Nested word declarations are not allowed in program RTL"));}
+  if clean.starts_with('#')||clean.starts_with("//"){
+   if SAVED_ROUND_TRIP_NOTICES.contains(&clean){notices.insert(clean);}
+   if let Some((_,_,_,text))=pending.as_mut(){writeln!(text,"{raw}").unwrap();}
+   continue;
+  }
+  if ended{return Err(program_error(line,"Unexpected source after END-PROGRAM"));}
+  if !header{
+   if clean!=PROGRAM_HEADER{return Err(program_error(line,"Expected MANO-PROGRAM 1 header"));}
+   header=true;continue;
+  }
+  let tokens=clean.split_whitespace().collect::<Vec<_>>();
+  match tokens.as_slice(){
+   ["ENTRY",address] if entry.is_none()&&words.is_empty()&&pending.is_none()=>{
+    entry=Some(program_hex(address,3,line)?);
+   }
+   [kind @ ("WORD"|"DATA"),address,word]=>{
+    if entry.is_none(){return Err(program_error(line,"Declare ENTRY before allocating words"));}
+    finish(&mut pending,&mut words)?;
+    let address=program_hex(address,3,line)?;let word=program_hex(word,4,line)?;
+    if !used.insert(address){return Err(diag(line,1,"RTL_PROGRAM_OVERLAP","Program memory address is allocated more than once"));}
+    if *kind=="WORD"{pending=Some((line,address,word,String::new()));}
+    else{words.push((line,address,word,false,format!("HEX {word:04X}")));}
+   }
+   ["END-PROGRAM"]=>{finish(&mut pending,&mut words)?;ended=true;}
+   _ if matches!(tokens.first().copied(),Some("ENTRY"|"WORD"|"DATA"|"END-PROGRAM"|"MANO-PROGRAM"))=>{
+    return Err(program_error(line,"Invalid, duplicate or misplaced program directive"));
+   }
+   _=>if let Some((_,_,_,text))=pending.as_mut(){
+    writeln!(text,"{raw}").unwrap();
+   }else{return Err(program_error(line,"Microoperations require a preceding WORD declaration"));}
+  }
+ }
+ if !ended{return Err(program_error(super::physical_rows(body).count().max(1),"Missing END-PROGRAM"));}
+ let entry=entry.ok_or_else(||program_error(1,"Missing ENTRY"))?;
+ let first=words.iter().find(|w|w.3).ok_or_else(||program_error(1,"Program needs an executable instruction"))?;
+ if first.1!=entry{return Err(diag(first.0,1,"RTL_PROGRAM_ENTRY","ENTRY must match the first executable WORD in source order"));}
+ let mut assembly=String::new();let mut next=None;let mut lines=Vec::new();let mut data_words=0;
+ for (line,address,_,instruction,text) in &words{
+  if next!=Some(usize::from(*address)){writeln!(assembly,"ORG {address:03X}").unwrap();}
+  writeln!(assembly,"{text}").unwrap();
+  next=Some(usize::from(*address)+1);
+  if *instruction{lines.push(*line);}else{data_words+=1;}
+ }
+ assembly.push_str("END");
+ for notice in SAVED_ROUND_TRIP_NOTICES{if notices.contains(notice){writeln!(assembly,"\n{notice}").unwrap();}}
+ // Confirm the emitted Assembly with the actual symbolic assembler, not
+ // another independent encoder that could mask layout or entry mistakes.
+ let rebuilt=assemble_program(&assembly).map_err(asm_error)?;
+ if rebuilt.entry!=entry||rebuilt.words.len()!=words.len()||
+  !rebuilt.words.iter().zip(&words).all(|(a,b)|a.address==b.1&&a.word==b.2){
+  return Err(program_error(1,"Reassembled image differs from the declared program"));
+ }
+ Ok(ProgramAssembly{assembly,lines,entry,words:words.len(),data_words})
 }

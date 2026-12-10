@@ -469,6 +469,7 @@ fn recognize(block:&[Step])->Result<TimedInstruction,Diagnostic>{
 /// Plain timing traces emit X; explicit validated #@mano-word annotations may preserve operands. Untimed shorthand is separate.
 pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    super::reverse::reject_program_metadata(source)?;
     if super::reverse::has_address_metadata(source){return super::reverse::translate_addressed(source);}
     translate_timed_body(super::document_body(source))
 }
@@ -685,6 +686,7 @@ pub fn translate_auto_with_symbols(source:&str,program:&crate::assembly::Program
 }
 fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<String,u16>>)->Result<Vec<AssemblyLine>,Diagnostic>{
     if source.len()>1_048_576{return Err(error(1,"RTL_LIMIT","RTL input exceeds one MiB"));}
+    super::reverse::reject_program_metadata(source)?;
     // A physical row may start with shorthand or an assignment colon and
     // still contain a timing label in a later sequential group. Inspect
     // exactly the same comment-stripped groups used by the timed parser.
