@@ -490,6 +490,12 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
         let column=offset+raw.chars().take_while(|c|c.is_whitespace()).count()+1;
         let (head,body)=raw.split_once(':').ok_or_else(||diag(line,column,"RTL_TIMING","Timed input requires a label on each transfer group"))?;
         let (control,time)=prefix(head,line).map_err(|mut d|{d.column+=offset;d})?;
+        let trimmed=body.trim_start();
+        if trimmed.starts_with('='){
+            let extra=body[..body.len()-trimmed.len()].chars().count();
+            return Err(diag(line,offset+head.chars().count()+extra+2,
+                "RTL_TIMING_SEPARATOR","Use only a colon after the timing label; remove this equals sign"));
+        }
         let current=transfers(body,line).map_err(|mut d|{d.column+=offset+head.chars().count()+1;d})?;
         check_transfer_limit(current.len(), line, column)?;
         if let Some(last)=block.last_mut(){
@@ -685,8 +691,6 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
     let labelled=timed_groups(super::document_body(source)).any(|(_,part)|{
         let clean=part.text.trim();
         if let Some((head,body))=clean.split_once(':'){
-            // A colon immediately followed by '=' is the assignment token :=, not a timing label.
-            if body.starts_with('='){return false;}
             if head.contains(['←','⟵','⇐','⟸','≔','<','=']){return false;}
             let normalized=normalized_timing_head(head);
             if let Some(after)=normalized.strip_prefix("R'").or_else(||normalized.strip_prefix('R')){
@@ -704,7 +708,12 @@ fn translate_auto_impl(source:&str,symbols:Option<&std::collections::BTreeMap<St
                 }
                 None=>normalized.as_str(),
             };
-            looks_like_clock_label(prefix)||matches!(prefix.as_bytes(),[b'D', second, ..] if second.is_ascii_digit())
+            if looks_like_clock_label(prefix){return true;}
+            let decoder=matches!(prefix.as_bytes(),[b'D', second, ..] if second.is_ascii_digit());
+            // A decoder vector can be assigned with :=. A qualified clock
+            // before := instead belongs to timed mode and needs a diagnostic.
+            decoder&&(!body.starts_with('=')||
+                prefix.find('T').is_some_and(|at|looks_like_clock_label(&prefix[at..])))
         }else{false}
     });
     if labelled||super::reverse::has_address_metadata(source){
