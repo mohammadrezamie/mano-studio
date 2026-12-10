@@ -72,3 +72,31 @@ fn diagnostics_after_legacy_comments_keep_their_own_line() {
     let numeric = encode_listing(unknown).unwrap_err();
     assert_eq!((numeric.code,numeric.line), ("ASM_OPCODE",2));
 }
+
+#[test]
+fn reverse_assembly_locates_the_first_misplaced_document_marker() {
+    let cases = [
+        ("\u{feff}\u{feff}HLT", 1, 1),
+        ("\u{feff}  H\u{feff}LT", 1, 4),
+        ("CLA # \u{feff} comment\r\n\tLDA 1\u{feff}", 2, 7),
+        ("ORG 100\r  NEXT, H\u{feff}LT\rEND", 2, 10),
+        ("ORG 100\r\nCLA\r\n   H\u{feff}LT\r\nEND", 3, 5),
+        ("CLA\r界😀\u{feff}HLT\r", 2, 3),
+    ];
+    let modes = [ReverseMode::Compact, ReverseMode::Timed, ReverseMode::Execution,
+        ReverseMode::Untimed, ReverseMode::Addressed];
+    for (source, line, column) in cases {
+        for error in [encode_listing(source).unwrap_err(), assemble_program(source).unwrap_err()] {
+            assert_eq!((error.code, error.line, error.column), ("ASM_BOM", line, Some(column)), "{source:?}");
+        }
+        for mode in modes {
+            let error = assembly_to_rtl(source, mode).unwrap_err();
+            assert_eq!((error.code, error.line, error.column), ("ASM_BOM", line, column), "{source:?}");
+        }
+    }
+    for delimiter in ['#', ';', '/'] {
+        let source = format!("\u{feff}{delimiter} \u{feff}\r\nHLT {delimiter} \u{feff}");
+        assert_eq!(encode_listing(&source).unwrap()[0].word, 0x7001);
+        assert_eq!(assemble_program(&source).unwrap().words[0].word, 0x7001);
+    }
+}

@@ -141,3 +141,5 @@ Circuit, flip-flop, and register inputs stay editable when their tab recovery co
 ### Pasted RTL marker diagnostics
 
 The strict engine accepts one document-initial byte-order marker (BOM). A later marker in a transfer or timing prefix produces a dedicated diagnostic at the original character; guided mode preserves that error. The editor can select that invisible character for removal without modifying adjacent RTL or accepting partial Assembly. Comments and the accepted source encoding rules are unchanged.
+
+The shared Assembly scanner likewise reports the first misplaced marker in the original code (not comments). Assembly to RTL and Computer select that exact character without changing the source or producing a partial result. Ordinary Assembly errors without an exact character still select their source line.
