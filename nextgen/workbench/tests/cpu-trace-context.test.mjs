@@ -178,3 +178,71 @@ test(`Assembly translator and Computer select only the diagnosed token (${code})
  }finally{await browser?.close();server.kill();}
 });
 }
+
+test("Only a supported circuit receives a Circuit Lab hint in the three source editors",async()=>{
+ const url="http://127.0.0.1:4271";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4271","--strictPort"],{stdio:"ignore"});
+ const traces=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ const nodes=[
+  {id:"IN",type:"INPUT",x:40,y:70,value:1},
+  {id:"G",type:"NOT",x:240,y:70},
+  {id:"Q",type:"PROBE",x:440,y:70},
+ ];
+ const valid=[{from:"IN",to:"G",pin:0},{from:"G",to:"Q",pin:0}];
+ const envelope=(wires,format="mano-project")=>({format,version:1,kind:"circuit",payload:{nodes,wires}});
+ const cases=[
+  [envelope(valid),"SOURCE_PROJECT_CIRCUIT"],
+  [envelope([{from:"G",to:"Q",pin:0}],"datmano"),"SOURCE_PROJECT_CIRCUIT"],
+  [envelope([{from:"IN",to:"G",pin:1}]),"SOURCE_PROJECT_CIRCUIT_GRAPH"],
+  [envelope([{from:"G",to:"IN",pin:0}]),"SOURCE_PROJECT_CIRCUIT_GRAPH"],
+  [envelope([{from:"Q",to:"G",pin:0}]),"SOURCE_PROJECT_CIRCUIT_GRAPH"],
+  [envelope([...valid,{from:"IN",to:"Q",pin:0}]),"SOURCE_PROJECT_CIRCUIT_GRAPH"],
+  [envelope([{from:"G",to:"G",pin:0}]),"SOURCE_PROJECT_CIRCUIT_GRAPH"],
+  [{format:"mano-studio",version:1,kind:"circuit",payload:{format:"mano-logic",version:1,inputs:["A"],gates:[{output:"G",op:"NOT",inputs:["G"]}],outputs:[["Q","G"]]}},"SOURCE_PROJECT_CIRCUIT_GRAPH"],
+ ];
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1280,height:840}});
+   try{
+    await page.addInitScript(({lang,traces})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.__TAURI__={core:{invoke:async(command)=>{
+      if(command==="trace_cpu")return traces.halt;
+      if(command==="translate_assembly")return {rtl:"S ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+      return {};
+     }}};
+    },{lang,traces});
+    const get=id=>page.getByTestId(id);
+    const checkFiles=async ({picker,alert,source,draft,confirmation,assertResult})=>{
+     for(const [index,[project,expected]] of cases.entries()){
+      await get(picker).setInputFiles({name:`circuit-${index}.mano`,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(project))});
+      try{await get(alert).filter({hasText:expected}).waitFor({timeout:4000});}
+      catch(error){assert.match(await get(alert).innerText(),new RegExp(expected),`case ${index}`);throw error;}
+      assert.equal(await get(alert).getAttribute("role"),"alert");
+      assert.equal(await get(source).inputValue(),draft);
+      assert.equal(await get(confirmation).count(),0);
+      if(assertResult)await assertResult();
+     }
+    };
+    await page.goto(url);await get("nav-rtl").click();
+    await get("rtl-editor-toggle").click();
+    await get("rtl-source").fill("AC ← 0");
+    await checkFiles({picker:"rtl-file-input",alert:"rtl-error",source:"rtl-source",draft:"AC ← 0",confirmation:"rtl-file-confirm"});
+    await get("direction-reverse").click();
+    await get("reverse-source").fill("HLT");
+    await get("reverse-convert").click();
+    await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="S ← 0");
+    await checkFiles({picker:"reverse-file",alert:"reverse-error",source:"reverse-source",draft:"HLT",confirmation:"reverse-file-confirm",
+     assertResult:async()=>{assert.equal(await get("reverse-output").inputValue(),"S ← 0");assert.equal(await get("reverse-export").isEnabled(),true);}});
+    await get("nav-cpu").click();
+    await get("cpu-source").fill("HLT");
+    await get("cpu-run").click();await get("cpu-clock").waitFor();
+    await checkFiles({picker:"cpu-file",alert:"cpu-file-error",source:"cpu-source",draft:"HLT",confirmation:"cpu-file-confirm",
+     assertResult:async()=>assert.match(await get("cpu-clock").textContent(),/^0 \/ 4/)});
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

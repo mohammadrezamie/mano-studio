@@ -1,3 +1,4 @@
+import {simulate} from "../../prototype/engine.mjs";
 import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind} from "./model";
 
@@ -85,7 +86,9 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
   // actually open. An invalid circuit still gets the generic file diagnostic.
   if(parsed.format==="mano-logic"||parsed.format==="mano-circuit"||
     (["mano-studio","mano-project","datmano"].some(format=>format===parsed.format)&&parsed.kind==="circuit")){
-   readProject(text);
+   const circuit=readProject(text);
+   try{simulate(circuit.nodes,circuit.wires);}
+   catch{throw Error("SOURCE_PROJECT_CIRCUIT_GRAPH");}
    throw Error("SOURCE_PROJECT_CIRCUIT");
   }
   if(!exactKeys(parsed,["format","version","kind","payload"])||
