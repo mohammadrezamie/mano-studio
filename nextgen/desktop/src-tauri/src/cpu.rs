@@ -28,7 +28,26 @@ pub struct Trace{
     image:Vec<(u16,u16)>,
     frames:Vec<Frame>,
     stop:&'static str,
+    #[serde(skip_serializing_if="Vec::is_empty")]
+    device_events:Vec<DeviceEvent>,
 }
+#[derive(Clone,serde::Serialize)]
+struct DeviceEvent{clock:usize,kind:&'static str,byte:u8,registers:Snapshot}
+#[derive(Clone,Copy,serde::Deserialize)]
+#[serde(rename_all="snake_case")]
+enum WatchMode{Read,Write,Both}
+#[derive(Clone,Copy,serde::Deserialize)]
+pub struct Watch{address:u16,mode:WatchMode}
+impl Watch{
+    fn matches(self,frame:&Frame)->bool{
+        (!matches!(self.mode,WatchMode::Write)&&frame.timing!=1&&frame.memory_read.is_some_and(|(a,_)|a==self.address))
+        ||(!matches!(self.mode,WatchMode::Read)&&frame.memory_write.is_some_and(|(a,_)|a==self.address))
+    }
+}
+#[derive(Clone,Copy,serde::Deserialize)]
+#[serde(tag="kind",rename_all="snake_case")]
+pub enum DeviceAction{Input{byte:u8},AcknowledgeOutput}
+
 #[derive(Debug,serde::Serialize)]
 pub struct Fault{line:usize,column:Option<usize>,code:&'static str,message:&'static str}
 fn fault(code:&'static str,message:&'static str)->Fault{Fault{line:1,column:None,code,message}}
@@ -63,7 +82,7 @@ impl Execution{
         for w in &program.words{source_lines[usize::from(w.address)]=Some((w.word,w.line));}
         let cpu=MicroComputer::new(machine);
         let initial=cpu.registers().into();
-        Ok(Self{cpu,trace:Trace{initial,image,frames:Vec::new(),stop:"READY"},source_lines,fetched:None})
+        Ok(Self{cpu,trace:Trace{initial,image,frames:Vec::new(),stop:"READY",device_events:Vec::new()},source_lines,fetched:None})
     }
     fn tick(&mut self)->Result<bool,StepError>{
         let t=self.cpu.tick()?;
@@ -77,11 +96,12 @@ impl Execution{
         self.trace.frames.push(Frame{timing:t.timing,registers:t.after.into(),memory_write:t.memory_write,memory_read:t.memory_read,rtl:t.rtl(),source_line:self.fetched});
         Ok(halted)
     }
-    fn advance(&mut self,budget:u16,breakpoint:Option<u16>,until_boundary:bool)->Result<(),Fault>{
-        if budget==0||budget>MAX_BATCH||breakpoint.is_some_and(|pc|pc>0xfff){
+    fn advance(&mut self,budget:u16,breakpoint:Option<u16>,until_boundary:bool)->Result<(),Fault>{self.advance_watched(budget,breakpoint,until_boundary,None)}
+    fn advance_watched(&mut self,budget:u16,breakpoint:Option<u16>,until_boundary:bool,watch:Option<Watch>)->Result<(),Fault>{
+        if budget==0||budget>MAX_BATCH||breakpoint.is_some_and(|pc|pc>0xfff)||watch.is_some_and(|w|w.address>0xfff){
             return Err(fault("CPU_DEBUG_ARGUMENT","Invalid clock budget or breakpoint address"));
         }
-        if !matches!(self.trace.stop,"READY"|"PAUSED"|"INSTRUCTION"|"BREAKPOINT"){
+        if !matches!(self.trace.stop,"READY"|"PAUSED"|"INSTRUCTION"|"BREAKPOINT"|"WATCHPOINT"){
             return Err(fault("CPU_DEBUG_TERMINAL","This session cannot advance; start a new session"));
         }
         // A second Continue at the same stopped boundary bypasses the stop
@@ -99,11 +119,27 @@ impl Execution{
                 Ok(true)=>{self.trace.stop="HALT";break;}
                 Ok(false)=>{
                     if self.trace.frames.len()>=MAX_SESSION_CLOCKS{self.trace.stop="CAPACITY";break;}
+                    if watch.is_some_and(|w|self.trace.frames.last().is_some_and(|f|w.matches(f))){self.trace.stop="WATCHPOINT";break;}
                     if until_boundary&&self.cpu.registers().sc==0{self.trace.stop="INSTRUCTION";break;}
                 }
                 Err(e)=>{self.trace.stop=terminal_error(e);break;}
             }
         }
+        Ok(())
+    }
+    fn device(&mut self,action:DeviceAction)->Result<(),Fault>{
+        if !matches!(self.trace.stop,"READY"|"PAUSED"|"INSTRUCTION"|"BREAKPOINT"|"WATCHPOINT"){
+            return Err(fault("CPU_DEBUG_TERMINAL","This session cannot accept device events"));
+        }
+        // At most two successful device actions between instruction boundaries;
+        // the additional absolute cap is a defense-in-depth history bound.
+        if self.trace.device_events.len()>=8192{return Err(fault("CPU_DEVICE_CAPACITY","Device event history capacity reached"));}
+        let (kind,byte)=match action{
+            DeviceAction::Input{byte} if self.cpu.offer_input(byte)=>("input",byte),
+            DeviceAction::AcknowledgeOutput=>("output_ack",self.cpu.acknowledge_output().ok_or_else(||fault("CPU_DEVICE_STATE","Output must be pending at an instruction boundary"))?),
+            _=>return Err(fault("CPU_DEVICE_STATE","Input latch must be empty at an instruction boundary")),
+        };
+        self.trace.device_events.push(DeviceEvent{clock:self.trace.frames.len(),kind,byte,registers:self.cpu.registers().into()});
         Ok(())
     }
 }
@@ -133,17 +169,33 @@ impl DebugSlot{
         Ok(SessionResponse{session:generation,revision:0,trace})
     }
     fn advance(&mut self,session:u32,expected_clocks:usize,budget:u16,breakpoint:Option<u16>,until_boundary:bool)->Result<SessionResponse,Fault>{
+        self.advance_watched(session,expected_clocks,budget,breakpoint,until_boundary,None)
+    }
+    fn advance_watched(&mut self,session:u32,expected_clocks:usize,budget:u16,breakpoint:Option<u16>,until_boundary:bool,watch:Option<Watch>)->Result<SessionResponse,Fault>{
         if session!=self.generation{return Err(fault("CPU_DEBUG_STALE","The debug session is no longer current"));}
         let execution=self.execution.as_mut().ok_or_else(||fault("CPU_DEBUG_STALE","No active debug session"))?;
         if expected_clocks!=execution.trace.frames.len(){return Err(fault("CPU_DEBUG_STALE","The debug session has advanced; start again"));}
         let revision=self.revision.checked_add(1).ok_or_else(||fault("CPU_DEBUG_SESSION","Session revision exhausted; start again"))?;
-        execution.advance(budget,breakpoint,until_boundary)?;
+        execution.advance_watched(budget,breakpoint,until_boundary,watch)?;
         self.revision=revision;
         Ok(SessionResponse{session,revision,trace:execution.trace.clone()})
     }
     fn advance_checked(&mut self,session:u32,expected_revision:u32,expected_clocks:usize,budget:u16,breakpoint:Option<u16>,until_boundary:bool)->Result<SessionResponse,Fault>{
         if expected_revision!=self.revision{return Err(fault("CPU_DEBUG_STALE","The debug session has advanced; start again"));}
         self.advance(session,expected_clocks,budget,breakpoint,until_boundary)
+    }
+    fn watch_checked(&mut self,session:u32,expected_revision:u32,expected_clocks:usize,budget:u16,breakpoint:Option<u16>,watch:Watch)->Result<SessionResponse,Fault>{
+        if expected_revision!=self.revision{return Err(fault("CPU_DEBUG_STALE","The debug session has advanced; start again"));}
+        self.advance_watched(session,expected_clocks,budget,breakpoint,false,Some(watch))
+    }
+    fn device_checked(&mut self,session:u32,expected_revision:u32,expected_clocks:usize,action:DeviceAction)->Result<SessionResponse,Fault>{
+        if session!=self.generation||expected_revision!=self.revision{return Err(fault("CPU_DEBUG_STALE","The debug session has advanced; start again"));}
+        let execution=self.execution.as_mut().ok_or_else(||fault("CPU_DEBUG_STALE","No active debug session"))?;
+        if expected_clocks!=execution.trace.frames.len(){return Err(fault("CPU_DEBUG_STALE","The debug session has advanced; start again"));}
+        let revision=self.revision.checked_add(1).ok_or_else(||fault("CPU_DEBUG_SESSION","Session revision exhausted; start again"))?;
+        execution.device(action)?;
+        self.revision=revision;
+        Ok(SessionResponse{session,revision,trace:execution.trace.clone()})
     }
 }
 #[tauri::command]
@@ -153,6 +205,15 @@ pub fn cpu_debug_start(source:String,config:InitialState,state:tauri::State<'_,D
 #[tauri::command]
 pub fn cpu_debug_advance(session:u32,expected_revision:u32,expected_clocks:usize,budget:u16,breakpoint:Option<u16>,until_boundary:bool,state:tauri::State<'_,DebugRuntime>)->Result<SessionResponse,Fault>{
     state.inner().0.lock().map_err(|_|fault("CPU_DEBUG_SESSION","Debug session unavailable"))?.advance_checked(session,expected_revision,expected_clocks,budget,breakpoint,until_boundary)
+}
+
+#[tauri::command]
+pub fn cpu_debug_watch(session:u32,expected_revision:u32,expected_clocks:usize,budget:u16,breakpoint:Option<u16>,watch:Watch,state:tauri::State<'_,DebugRuntime>)->Result<SessionResponse,Fault>{
+    state.inner().0.lock().map_err(|_|fault("CPU_DEBUG_SESSION","Debug session unavailable"))?.watch_checked(session,expected_revision,expected_clocks,budget,breakpoint,watch)
+}
+#[tauri::command]
+pub fn cpu_debug_device(session:u32,expected_revision:u32,expected_clocks:usize,action:DeviceAction,state:tauri::State<'_,DebugRuntime>)->Result<SessionResponse,Fault>{
+    state.inner().0.lock().map_err(|_|fault("CPU_DEBUG_SESSION","Debug session unavailable"))?.device_checked(session,expected_revision,expected_clocks,action)
 }
 
 #[cfg(test)]
@@ -321,5 +382,62 @@ mod live_tests{
         let id=slot.start("LDA BAD\nSTA TARGET\nTARGET, CLA\nHLT\nBAD, HEX 7000",config()).unwrap().session;
         let result=slot.advance(id,0,32,None,false).unwrap();
         assert_eq!((result.trace.stop,result.trace.frames.len()),("UNSUPPORTED_WORD",11));
+    }
+}
+
+#[cfg(test)]
+mod device_watch_tests{
+    use super::*;
+    #[test]
+    fn device_actions_preserve_clocks_and_reject_unread_or_midcycle_input(){
+        let mut slot=DebugSlot::default();
+        let id=slot.start("ORG 100\nINP\nOUT\nINP\nHLT\nEND",InitialState::default()).unwrap().session;
+        let event=slot.device_checked(id,0,0,DeviceAction::Input{byte:0x42}).unwrap();
+        assert_eq!((event.revision,event.trace.frames.len(),event.trace.device_events.len()),(1,0,1));
+        assert_eq!((event.trace.initial.fgi,event.trace.device_events[0].registers.fgi),(false,true));
+        assert!(slot.device_checked(id,0,0,DeviceAction::Input{byte:0x99}).is_err());
+        assert!(slot.device_checked(id,1,0,DeviceAction::Input{byte:0x99}).is_err());
+        assert!(slot.device_checked(id,1,0,DeviceAction::AcknowledgeOutput).is_err());
+        slot.advance_checked(id,1,0,1,None,false).unwrap();
+        assert!(slot.device_checked(id,2,1,DeviceAction::Input{byte:0x99}).is_err());
+        let first=slot.advance_checked(id,2,1,7,None,true).unwrap();
+        assert_eq!((first.trace.frames[3].registers.ac,first.trace.frames[3].registers.fgi),(0x42,false));
+        let out=slot.advance_checked(id,3,4,7,None,true).unwrap();
+        assert_eq!((out.trace.frames[7].registers.output,out.trace.frames[7].registers.fgo),(0x42,false));
+        let ack=slot.device_checked(id,4,8,DeviceAction::AcknowledgeOutput).unwrap();
+        assert_eq!((ack.trace.device_events[1].clock,ack.trace.device_events[1].byte,ack.trace.device_events[1].registers.fgo),(8,0x42,true));
+        let input=slot.device_checked(id,5,8,DeviceAction::Input{byte:0xff}).unwrap();
+        assert_eq!(input.trace.device_events.len(),3);
+        assert!(input.trace.device_events[2].registers.fgo);
+        assert!(!input.trace.frames[7].registers.fgo);
+        let done=slot.advance_checked(id,6,8,32,None,false).unwrap();
+        assert_eq!((done.trace.stop,done.trace.frames.len(),done.trace.frames[15].registers.ac),("HALT",16,0xff));
+        assert!(slot.device_checked(id,7,16,DeviceAction::Input{byte:0}).is_err());
+    }
+    #[test]
+    fn watch_stops_on_actual_pointer_read_and_write_not_instruction_fetch(){
+        let mut slot=DebugSlot::default();
+        let id=slot.start("ORG 100\nLDA I PTR\nSTA 300\nHLT\nPTR, HEX 0300\nORG 300\nHEX 1234\nEND",InitialState::default()).unwrap().session;
+        let watch=Watch{address:0x103,mode:WatchMode::Read};
+        let pointer=slot.watch_checked(id,0,0,32,None,watch).unwrap();
+        assert_eq!((pointer.trace.stop,pointer.trace.frames.len(),pointer.trace.frames[3].memory_read),("WATCHPOINT",4,Some((0x103,0x300))));
+        let data=slot.watch_checked(id,1,4,32,None,Watch{address:0x300,mode:WatchMode::Read}).unwrap();
+        assert_eq!((data.trace.stop,data.trace.frames.len(),data.trace.frames[4].memory_read),("WATCHPOINT",5,Some((0x300,0x1234))));
+        let write=slot.watch_checked(id,2,5,32,None,Watch{address:0x300,mode:WatchMode::Write}).unwrap();
+        assert_eq!((write.trace.stop,write.trace.frames.len(),write.trace.frames[10].memory_write),("WATCHPOINT",11,Some((0x300,0x1234))));
+        let done=slot.watch_checked(id,3,11,32,None,Watch{address:0x102,mode:WatchMode::Both}).unwrap();
+        assert_eq!((done.trace.stop,done.trace.frames.len()),("HALT",15));
+    }
+    #[test]
+    fn peripheral_event_does_not_hide_pending_interrupt(){
+        let mut slot=DebugSlot::default();
+        let config=InitialState{fgo:false,..InitialState::default()};
+        let id=slot.start("ION\nHLT",config).unwrap().session;
+        slot.advance_checked(id,0,0,7,None,true).unwrap();
+        let event=slot.device_checked(id,1,4,DeviceAction::Input{byte:1}).unwrap();
+        assert_eq!(event.trace.device_events[0].clock,4);
+        let stopped=slot.advance_checked(id,2,4,32,None,false).unwrap();
+        assert_eq!((stopped.trace.stop,stopped.trace.frames.len()),("INTERRUPT_PENDING",4));
+        assert!(stopped.trace.device_events[0].registers.fgi);
     }
 }
