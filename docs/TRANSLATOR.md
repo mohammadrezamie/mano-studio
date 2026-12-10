@@ -1,16 +1,24 @@
 # RTL-to-Assembly translator — engineering guide
 
-## Academic core
+## Current desktop engine
 
-rtl_translator.py is the standalone academic deliverable. It uses only the
-Python standard library, imports no GUI/simulator/project modules, and can be
-copied and executed independently:
+Public Gen 2 Stable and Beta use the [Rust recognizer](../nextgen/core/src/rtl.rs).
+The [desktop commands](../nextgen/desktop/src-tauri/src/main.rs) call the Rust
+engine for both conversion directions. See the [classroom review](INSTRUCTOR_REVIEW.md)
+for a first conversion in the desktop app.
+
+## Original academic converter
+
+[rtl_translator.py](../rtl_translator.py) is the original standalone academic
+deliverable, which can still be reproduced independently. It uses only the
+Python standard library and imports no GUI, simulator, or project modules:
 
     python rtl_translator.py input.rtl -o output.asm
     python -m pytest -q tests/test_translator.py tests/test_translator_isolation.py
 
-The desktop workspace calls the public translate(text) function. GUI code
-does not contain a second copy of the conversion rules.
+The legacy Python/Qt workspace called the public `translate(text)` function.
+The engineering pipeline below documents that Python implementation. It does
+not describe the internal interfaces or every accepted form of Gen 2 Rust.
 
 ## Compiler pipeline
 

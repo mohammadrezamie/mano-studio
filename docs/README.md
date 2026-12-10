@@ -9,13 +9,13 @@ Start with the [public README](../README.md). This guide separates current instr
 | What you want to do | Where to go |
 |---|---|
 | Try a build or get its source | [Download center](DOWNLOADS.md) for review downloads, expiry, checksums and source fallbacks. [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) is the permanent home of any qualified public release. |
-| Review or teach with Mano Studio | [Quick classroom review](INSTRUCTOR_REVIEW.md), [Runnable examples](../examples/), [RTL notation](RTL.md) and the [translator reference](TRANSLATOR.md). |
+| Review or teach with Mano Studio | [Gen 2 classroom review](INSTRUCTOR_REVIEW.md), [runnable examples](../examples/), [RTL notation](RTL.md) and the [translator reference](TRANSLATOR.md). The same review guide links the original standalone Python converter separately. |
 | Contribute to the current work | Read the [repository guidance](../AGENTS.md), [layout](REPOSITORY_LAYOUT.md) and [documentation policy](DOCUMENTATION_POLICY.md); then check the [Gen 2 workstream](https://github.com/mohammadrezamie/mano-studio/issues/246) before opening a parallel change. |
 
 ## Build and release evidence
 
-- **Generation 2 Rust/Tauri is the active development line.** See the [Gen 2 source and packaging guide](https://github.com/mohammadrezamie/mano-studio/blob/develop/nextgen-v2/nextgen/desktop/README.md), the [Windows no-install preview build](https://github.com/mohammadrezamie/mano-studio/pull/309) and the [Setup + Portable evidence guide](https://github.com/mohammadrezamie/mano-studio/blob/4bd455e4c91860b12c39d5c04961283ec3baf9b1/nextgen/audit/GEN2_CANDIDATE_PAIR.md). Hosted preview checks are not an independent clean Windows test or a release approval. The Portable preview requires WebView2 already installed.
-- **Generation 1 Python/Qt remains the classroom review fallback.** Its temporary builds, download instructions and source archives are maintained in the [Download center](DOWNLOADS.md). Keep original project files; a preview is not an upgrade.
+- **Generation 2 Rust/Tauri is the public Stable and active development line.** See the [Gen 2 source and packaging guide](https://github.com/mohammadrezamie/mano-studio/blob/develop/nextgen-v2/nextgen/desktop/README.md), the [Windows no-install preview build](https://github.com/mohammadrezamie/mano-studio/pull/309) and the [Setup + Portable evidence guide](https://github.com/mohammadrezamie/mano-studio/blob/4bd455e4c91860b12c39d5c04961283ec3baf9b1/nextgen/audit/GEN2_CANDIDATE_PAIR.md). Hosted preview checks are not an independent clean Windows test or a release approval. The Portable preview requires WebView2 already installed.
+- **Generation 1 Python/Qt is retained for historical review and fallback.** The current app does not require Python or Qt. See the [Download center](DOWNLOADS.md) for historical records. Keep original project files: automated migration is not qualified.
 - **Release criteria:** [Release policy](RELEASE_POLICY.md), [Quality gates](QUALITY_GATES.md), [Windows readiness](WINDOWS_READINESS.md) and the [native Save As acceptance record](https://github.com/mohammadrezamie/mano-studio/pull/301). Check the [current workstream](https://github.com/mohammadrezamie/mano-studio/issues/246) rather than interpreting a historical checkpoint as an approval.
 
 ## Reference and archives

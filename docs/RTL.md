@@ -1,7 +1,11 @@
 # Mano Basic Computer RTL input specification
 
-This document defines the supported RTL subset for the standalone
-**rtl_translator.py** engine. RTL is not a universal programming language:
+This guide describes Mano Basic Computer notation and distinguishes current
+Gen 2 Rust from the original standalone Python converter where their rules
+differ. Start with the [classroom review](INSTRUCTOR_REVIEW.md) for a runnable
+example in the published desktop app.
+
+RTL is not a universal programming language:
 only instruction-level shorthand and microoperation sequences with a provable
 equivalent in Morris Mano's Basic Computer instruction set are converted.
 Valid datapath operations that do not form a complete ISA instruction are
@@ -39,22 +43,25 @@ identifier or numeric address is never deleted.
 
 ### Separators and comments
 
-- A comma separates simultaneous microoperations in one untimed group.
-- A semicolon separates sequential untimed statement groups when the text after
-  it begins another recognizable RTL statement. Otherwise, it starts a trailing
-  comment. An explicit shared T label is authoritative: transfers with the same
-  T value remain simultaneous even if separated by semicolons.
-- # starts a comment to the end of the line.
-- Blank lines are ignored.
-- Several transfers may also be placed on separate lines with the same T label.
+- Use commas between simultaneous transfers. In published Gen 2 Stable,
+  use a comma within a timed line or repeat the label on a separate line.
+  Do not put an unlabelled transfer after a semicolon on a timed line.
+- Untimed and shorthand groups can use semicolons between sequential
+  statements. Use `#` for line comments in Gen 2. The historical Python
+  converter also uses a semicolon before trailing comment text.
+- Blank lines are ignored. A transfer group used only for fetch/decode is
+  incomplete without an executable instruction.
 
-Examples:
+Both of these Gen 2 Stable timed examples produce `CLA`:
 
-    IR ← M[AR], PC ← PC + 1
-    T3: AC ← 0 ; SC ← 0
-    T3: AC ← 0
-    T3: SC ← 0
-    AC ← 0 ; this is a trailing comment
+```text
+T3: AC ← 0, SC ← 0
+```
+
+```text
+T3: AC ← 0
+T3: SC ← 0
+```
 
 ## Timing labels and instruction boundaries
 
@@ -67,7 +74,7 @@ same sequence without labels have the same meaning.
 the same comma-separated group are simultaneous; semicolon-separated groups
 and separate untimed lines are sequential and cannot be assumed to share a
 microstep.
-- Gaps are allowed; T0, T2, T10 is not rejected merely because T1 is absent.
+- A valid clock number does not make a sequence complete. The recognizer does not fill in missing fetch or execution transfers.
 - Repeated labels are allowed for separate transfers in the same microstep.
   Conflicting writes to the same destination at the same T value are errors.
 - SC ← 0 terminates the current microprogram block. The next block is a new
