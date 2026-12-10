@@ -112,14 +112,19 @@ test("Assembly translator and Computer point to the exact pasted marker",async()
  }finally{await browser?.close();server.kill();}
 });
 
-test("Assembly translator and Computer select only the unresolved address token",async()=>{
+for(const [row,label,replacement,code] of [
+ ["\tNEXT,\u2003LDA I  MISSING ; comment","MISSING","VALUE","ASM_UNDEFINED_LABEL"],
+ ["\tNEXT,\u2003LDA I  0x1000 ; comment","0x1000","0x300","ASM_RANGE"],
+ ["\tNEXT:\u2003LDA  0xG ; comment","0xG","0x300","ASM_ADDRESS"],
+ ["\tDATA,\u2003DEC  65536 ; comment","65536","65535","ASM_DATA"],
+]){
+test(`Assembly translator and Computer select only the diagnosed token (${code})`,async()=>{
  const url="http://127.0.0.1:4269";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4269","--strictPort"],{stdio:"ignore"});
  const traces=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
- const row="\tNEXT,\u2003LDA I  MISSING ; comment";
- const line=3,column=Array.from(row.slice(0,row.indexOf("MISSING"))).length+1;
+ const line=3,column=Array.from(row.slice(0,row.indexOf(label))).length+1;
  const invalid="# transport note\nORG 100\n"+row+"\nHLT\nVALUE, DEC 5\nEND";
- const label="MISSING",fixed=invalid.replace(label,"VALUE");
+ const fixed=invalid.replace(label,replacement);
  const at=invalid.indexOf(label);
  let browser;
  try{
@@ -128,21 +133,21 @@ test("Assembly translator and Computer select only the unresolved address token"
   for(const lang of ["en","fa"]){
    const page=await browser.newPage({viewport:{width:lang==="fa"?390:1280,height:840}});
    try{
-    await page.addInitScript(({lang,traces,fixed,line,column})=>{
+    await page.addInitScript(({lang,traces,fixed,line,column,code})=>{
      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(!["trace_cpu","translate_assembly"].includes(command))return {};
-      if(args.source!==fixed)throw {line,column,code:"ASM_UNDEFINED_LABEL",message:"Undefined label"};
+      if(args.source!==fixed)throw {line,column,code,message:"Invalid assembly token"};
       if(command==="trace_cpu")return traces.halt;
       return {rtl:"S ← 0",lines:[4],data_words:1,symbolic:true,layout_omitted:true};
      }}};
-    },{lang,traces,fixed,line,column});
+    },{lang,traces,fixed,line,column,code});
     const get=id=>page.getByTestId(id);
     const position=lang==="fa"?`خط ${line}, ستون ${column}`:`Line ${line}, column ${column}`;
     const repair=async (editor,link)=>{
      await link.press("Enter");
      assert.deepEqual(await editor.evaluate(el=>[document.activeElement===el,el.selectionStart,el.selectionEnd]),[true,at,at+label.length]);
-     await page.keyboard.insertText("VALUE");
+     await page.keyboard.insertText(replacement);
      assert.equal(await editor.inputValue(),fixed);
     };
     await page.goto(url);await get("nav-rtl").click();await get("direction-reverse").click();
@@ -165,3 +170,4 @@ test("Assembly translator and Computer select only the unresolved address token"
   }
  }finally{await browser?.close();server.kill();}
 });
+}

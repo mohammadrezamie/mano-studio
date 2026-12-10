@@ -85,10 +85,10 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
             if literal=="X"{return Err(operand_fault(raw,operand_index,line,"ASM_UNRESOLVED",UNRESOLVED_ADDRESS));}
             let digits=literal.strip_prefix("0X").unwrap_or(literal);
             if digits.is_empty()||!digits.bytes().all(|c|c.is_ascii_hexdigit()){
-                return Err(fault(line,"ASM_ADDRESS","Expected a hexadecimal address; labels and directives are not supported in this numeric listing"));
+                return Err(operand_fault(raw,operand_index,line,"ASM_ADDRESS","Expected a hexadecimal address; labels and directives are not supported in this numeric listing"));
             }
             let a=u16::from_str_radix(digits,16).ok().filter(|v|*v<=0xfff)
-                .ok_or_else(||fault(line,"ASM_RANGE","Address exceeds 12 bits"))?;
+                .ok_or_else(||operand_fault(raw,operand_index,line,"ASM_RANGE","Address exceeds 12 bits"))?;
             ((op as u16)<<12)|a|if indirect{0x8000}else{0}
         }else if let Some((_,word))=FIXED.iter().find(|(n,_)|*n==mnemonic){
             if tokens.len()!=1{return Err(fault(line,"ASM_OPERAND","Register and I/O instructions take no operand"));}

@@ -131,3 +131,42 @@ fn memory_operand_diagnostics_point_at_the_original_token() {
     assert_eq!((p.words[0].line, p.words[0].word), (2, 0xA300));
     assert_eq!(assembly_to_rtl(valid, ReverseMode::Compact).unwrap().blocks[0].word, 0xA300);
 }
+
+#[test]
+fn invalid_assembly_values_point_at_the_original_value_without_changing_the_grammar() {
+    let rows = [
+        ("LDA  0x", "0x", "ASM_ADDRESS", true),
+        ("LDA I\u{2003}0xG", "0xG", "ASM_ADDRESS", true),
+        ("LDA\t1000 I", "1000", "ASM_RANGE", true),
+        ("NEXT:\u{2003}STA I  0x1000", "0x1000", "ASM_RANGE", false),
+        ("ORG\u{2003}1000", "1000", "ASM_RANGE", false),
+        ("ORG 0xG", "0xG", "ASM_ADDRESS", false),
+        ("NEXT, DEC\t65536", "65536", "ASM_DATA", false),
+        ("NEXT, DEC -32769", "-32769", "ASM_DATA", false),
+        ("NEXT: HEX 0x10000", "0x10000", "ASM_RANGE", false),
+        ("NEXT: HEX 0xG", "0xG", "ASM_ADDRESS", false),
+    ];
+    for (body, token, code, numeric) in rows {
+        let row=format!("\u{2003}\t{body} ; comment");
+        let column=row[..row.find(token).unwrap()].chars().count()+1;
+        for sep in ["\n", "\r\n", "\r"] {
+            let input=format!("\u{feff}# notes{sep}{row}{sep}HLT");
+            let error=assemble_program(&input).unwrap_err();
+            assert_eq!((error.code,error.line,error.column),(code,2,Some(column)), "{body}");
+            if numeric {
+                let error=encode_listing(&input).unwrap_err();
+                assert_eq!((error.code,error.line,error.column),(code,2,Some(column)), "{body}");
+            }
+            for mode in [ReverseMode::Compact,ReverseMode::Timed,ReverseMode::Execution,ReverseMode::Untimed,ReverseMode::Addressed] {
+                let error=assembly_to_rtl(&input,mode).unwrap_err();
+                assert_eq!((error.code,error.line,error.column),(code,2,column), "{body}");
+            }
+        }
+    }
+
+    assert_eq!(assemble_program("ORG FFE\nLDA I 0xFFF\nHLT").unwrap().words[0].word,0xAFFF);
+    let valid=assemble_program("HLT\nNEG, DEC -32768\nMAX: HEX FFFF\nLAST, DEC 65535").unwrap();
+    assert_eq!(valid.words.iter().map(|w|w.word).collect::<Vec<_>>(),vec![0x7001,0x8000,0xFFFF,0xFFFF]);
+    let invalid=assemble_program("ORG FFF\nCLA\nHLT").unwrap_err();
+    assert_eq!((invalid.code,invalid.line,invalid.column),("ASM_RANGE",3,None));
+}
