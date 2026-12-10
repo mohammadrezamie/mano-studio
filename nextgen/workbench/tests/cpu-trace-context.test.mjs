@@ -246,3 +246,58 @@ test("Only a supported circuit receives a Circuit Lab hint in the three source e
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("CPU source provenance is specific to the selected fetched instruction in both languages",async()=>{
+ const url="http://127.0.0.1:4274";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4274","--strictPort"],{stdio:"ignore"});
+ const fixtures=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ // UI contract fixture only: emulate a missing source mapping on the second
+ // instruction. The actual self-modifying machine program is tested by
+ // desktop-ready.mjs through native IPC, not this simulated transport.
+ const trace=structuredClone(fixtures.limit);
+ for(const frame of trace.frames.slice(5,10))frame.source_line=null;
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,trace})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.__TAURI__={core:{invoke:async(command)=>command==="trace_cpu"?trace:{}}};
+    },{lang,trace});
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-cpu").click();
+    await get("cpu-source").fill("BUN 000");
+    await get("cpu-limit").selectOption("32");
+    await get("cpu-run").click();await get("cpu-clock").waitFor();
+    const notice=get("cpu-unmapped-source"),jump=get("cpu-jump-source");
+    const seek=async n=>{
+     await get("cpu-panel").locator('input[type="range"]').evaluate((el,n)=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,String(n));
+      el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));
+     },n);
+     await page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n+" / "),n);
+    };
+    for(const n of [0,1,6,11]){
+     await seek(n);assert.equal(await notice.count(),0);assert.equal(await jump.count(),0);
+    }
+    await seek(2);await jump.waitFor();assert.equal(await notice.count(),0);
+    await seek(7);await notice.waitFor();assert.equal(await jump.count(),0);
+    assert.equal(await notice.textContent(),lang==="fa"
+      ?"این دستورِ خوانده‌شده با هیچ خطی از تصویر اولیه حافظه مطابقت ندارد؛ ممکن است حافظه هنگام اجرا تغییر کرده باشد."
+      :"The fetched instruction has no matching line in the original memory image; memory may have changed during execution.");
+    await seek(10);assert.equal(await notice.count(),1);assert.equal(await jump.count(),0);
+    await seek(12);await jump.waitFor();assert.equal(await notice.count(),0);
+    await jump.click();
+    assert.deepEqual(await get("cpu-source").evaluate(el=>[document.activeElement===el,el.value.slice(el.selectionStart,el.selectionEnd)]),[true,"BUN 000"]);
+    assert.match(await get("cpu-clock").textContent(),/^12 \/ 32/);
+    await seek(7);await notice.waitFor();assert.equal(await jump.count(),0);
+    await get("cpu-source").fill("HLT");
+    assert.equal(await notice.count(),0);assert.equal(await jump.count(),0);
+    assert.equal(await get("cpu-clock").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
