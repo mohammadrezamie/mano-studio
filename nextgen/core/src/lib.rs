@@ -11,6 +11,7 @@ pub mod arithmetic;
 pub mod cache;
 pub mod memory;
 pub mod virtual_memory;
+pub mod io_transfer;
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MAX_NODES: usize = 10_000;

@@ -1334,6 +1334,25 @@ async function ready(){
    await clickWhenEnabled('[data-testid="vm-view-lru"]',61);
    await wait(()=>sourceNode("vm-value")?.textContent==="Value = CAFE"&&sourceNode("vm-event")?.textContent.includes("RESIDENT"),"LRU resident word");
    }
+   {
+   stage=62;
+   const dma=await invoke("trace_dma",{mode:"cycle_steal",direction:"from_memory",start:15,words:[4660,0,65535]});
+   if(dma.frames.length!==14||JSON.stringify(dma.device)!=="[4660,0,65535]"||!dma.frames[13].irq)throw Error("Native DMA mismatch");
+   const fifo=await invoke("trace_fifo",{capacity:4,edges:[{read:true,write:9},{read:false,write:8},{read:true,write:7}]});
+   if(fifo.frames[0].error!=="underflow"||fifo.frames[2].read_value!==8||JSON.stringify(fifo.frames[2].contents)!=="[7]")throw Error("Native FIFO mismatch");
+   await clickWhenEnabled('[data-testid="jump-academy-io"]',62);
+   await clickWhenEnabled('[data-testid="dma-compare"]',62);
+   await wait(()=>!!sourceNode("dma-comparison"),"DMA compare");
+   await clickWhenEnabled('[data-testid="dma-last"]',62);
+   await wait(()=>sourceNode("dma-position")?.textContent==="6 / 6"&&sourceNode("dma-result")?.textContent==="RAM: 1234 0000 FFFF","Burst completion");
+   await clickWhenEnabled('[data-testid="dma-view-cycle_steal"]',62);
+   await clickWhenEnabled('[data-testid="dma-last"]',62);
+   await wait(()=>sourceNode("dma-position")?.textContent==="14 / 14"&&sourceNode("dma-event")?.textContent.includes("IRQ 1"),"Cycle stealing completion");
+   await clickWhenEnabled('[data-testid="fifo-run"]',62);
+   await wait(()=>sourceNode("fifo-event")?.textContent.startsWith("underflow"),"FIFO atomic rejection");
+   await clickWhenEnabled('[data-testid="fifo-last"]',62);
+   await wait(()=>sourceNode("fifo-result")?.textContent==="0003 0004 0006","FIFO exchange and drain");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
