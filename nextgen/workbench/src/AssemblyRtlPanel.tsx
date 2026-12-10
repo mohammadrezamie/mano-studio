@@ -5,7 +5,7 @@ import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./pro
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
-import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,sourceScalarSpan} from "./rtl";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
 const assemblyLineFaults=new Set([
@@ -30,10 +30,10 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
  const destinationLine=conversionError&&(instructionFault||(outputLimit&&conversionError.line>1))
   ? conversionError.line
   : null;
+ const column=assemblyDiagnosticColumn(faultCode,conversionError?.column);
  const diagnosticAction=destinationLine===null?"":outputLimit
   ? (fa?`تقسیم پیش از خط ${destinationLine}`:`Split before line ${destinationLine}`)
-  : `${fa?"خط":"Line"} ${destinationLine}`+(faultCode==="ASM_BOM"&&conversionError
-      ? `, ${fa?"ستون":"column"} ${conversionError.column}` : "");
+  : `${fa?"خط":"Line"} ${destinationLine}`+(column===undefined?"":`, ${fa?"ستون":"column"} ${column}`);
  const sourceDiagnostic=conversionError
   ? [diagnosticAction,conversionError.code,localizeDiagnostic(conversionError,lang).message].filter(Boolean).join(" · ")
   : "";
@@ -98,8 +98,8 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   const rows=element.value.split("\n"),index=destinationLine-1;
   if(rows[index]===undefined)return;
   const offset=rows.slice(0,index).reduce((n,s)=>n+s.length+1,0);
-  const selected=faultCode==="ASM_BOM"&&conversionError
-   ? sourceScalarSpan(rows[index],destinationLine,conversionError.column)
+  const selected=column!==undefined
+   ? assemblyDiagnosticSpan(rows[index],destinationLine,column,faultCode)
    : {start:0,end:outputLimit?0:rows[index].length};
   element.focus();element.setSelectionRange(offset+selected.start,offset+selected.end);
  }

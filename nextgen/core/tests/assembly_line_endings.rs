@@ -100,3 +100,34 @@ fn reverse_assembly_locates_the_first_misplaced_document_marker() {
         assert_eq!(assemble_program(&source).unwrap().words[0].word, 0x7001);
     }
 }
+
+#[test]
+fn memory_operand_diagnostics_point_at_the_original_token() {
+    for indirect in ["LDA  X", "LDA\tI\u{2003}X", "LDA\u{2003}X I"] {
+        for separator in ["\n", "\r\n", "\r"] {
+            let row = format!("\u{2003}\t{indirect} # explanatory X");
+            let column = row[..row.find('X').unwrap()].chars().count() + 1;
+            let source = format!("\u{feff}# notes{separator}{row}");
+            for error in [encode_listing(&source).unwrap_err(), assemble_program(&source).unwrap_err()] {
+                assert_eq!((error.code, error.line, error.column), ("ASM_UNRESOLVED", 2, Some(column)));
+            }
+            let reverse = assembly_to_rtl(&source, ReverseMode::Compact).unwrap_err();
+            assert_eq!((reverse.code, reverse.line, reverse.column), ("ASM_UNRESOLVED", 2, column));
+        }
+    }
+
+    for (name, code) in [("MISSING", "ASM_UNDEFINED_LABEL"), ("X", "ASM_UNRESOLVED")] {
+        let row = format!("\tNEXT,\u{2003}LDA I  {name} ; توضیح");
+        let column = row[..row.rfind(name).unwrap()].chars().count() + 1;
+        let source = format!("ORG 100\r\n{row}\rHLT\nEND");
+        let fault = assemble_program(&source).unwrap_err();
+        assert_eq!((fault.code, fault.line, fault.column), (code, 2, Some(column)));
+        let reverse = assembly_to_rtl(&source, ReverseMode::Addressed).unwrap_err();
+        assert_eq!((reverse.code, reverse.line, reverse.column), (code, 2, column));
+    }
+
+    let valid = "ORG 100\nNEXT, LDA I VALUE\nHLT\nORG 300\nVALUE, DEC 5\nEND";
+    let p = assemble_program(valid).unwrap();
+    assert_eq!((p.words[0].line, p.words[0].word), (2, 0xA300));
+    assert_eq!(assembly_to_rtl(valid, ReverseMode::Compact).unwrap().blocks[0].word, 0xA300);
+}
