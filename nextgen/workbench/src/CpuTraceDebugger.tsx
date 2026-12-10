@@ -8,7 +8,8 @@ export function CpuTraceDebugger({lang,index,trace,markers,onMarkers,onSeek}:{la
  const previous=adjacentClock(trace.boundaries,index,-1),next=adjacentClock(trace.boundaries,index,1);
  const prevMatch=matchingClock(trace.events,index,-1,active),nextMatch=matchingClock(trace.events,index,1,active);
  const matched=trace.events.some(event=>event.clock===index&&replayMatches(event,active));
- const finished=trace.instructions.filter(row=>row.complete).length;
+ const finished=trace.instructions.filter(row=>row.complete&&!row.interrupt).length;
+ const interrupts=trace.instructions.filter(row=>row.complete&&row.interrupt).length;
  const kind={fetch:fa?"واکشی دستور":"Fetch",read:fa?"خواندن داده/اشاره‌گر":"Data/pointer read",write:fa?"نوشتن":"Write"};
  return <section className="cpuTraceDebugger" data-testid="cpu-debugger" aria-label={fa?"اشکال‌زدایی رد اجرا":"Trace debugger"}>
   <h2>{fa?"اشکال‌زدایی و تاریخچه اجرا":"Trace debugger & history"}</h2>
@@ -17,6 +18,7 @@ export function CpuTraceDebugger({lang,index,trace,markers,onMarkers,onSeek}:{la
    <button data-testid="cpu-prev-instruction" disabled={previous===null} onClick={()=>previous!==null&&onSeek(previous)}>{fa?"مرز دستور قبل":"Previous instruction boundary"}</button>
    <button data-testid="cpu-next-instruction" disabled={next===null} onClick={()=>next!==null&&onSeek(next)}>{fa?"مرز دستور بعد":"Next instruction boundary"}</button>
    <span data-testid="cpu-instruction-count">{fa?"دستور کامل: ":"Completed instructions: "}{finished}</span>
+   {interrupts>0&&<span data-testid="cpu-interrupt-count">{fa?"وقفه کامل: ":"Completed interrupts: "}{interrupts}</span>}
    {trace.instructions.some(row=>!row.complete)&&<span className="hint">{fa?"آخرین دستور ناقص است.":"Final instruction is incomplete."}</span>}
   </div>
   <div className="cpuDebugControls">
@@ -31,7 +33,7 @@ export function CpuTraceDebugger({lang,index,trace,markers,onMarkers,onSeek}:{la
   {matched&&<p role="status" data-testid="cpu-match-status">{fa?"توقف مطابق در چرخهٔ ":"Matching replay stop at clock "}{index}</p>}
   <details open><summary>{fa?"تاریخچه دستورها":"Instruction history"}</summary>
    <div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{fa?"چرخه":"Clock"}</th><th>PC</th><th>IR</th><th>{fa?"منبع":"Source"}</th><th>{fa?"وضعیت":"Status"}</th></tr></thead><tbody>
-    {trace.instructions.map(row=><tr key={row.start} data-current={index>=row.start&&index<=row.end} data-testid="cpu-instruction-row"><td><button onClick={()=>onSeek(row.end)} dir="ltr">{row.start}–{row.end}</button></td><td dir="ltr">{row.address===null?"—":hex(row.address,3)}</td><td dir="ltr">{row.word===null?"—":hex(row.word,4)}</td><td>{row.sourceLine??"—"}</td><td>{row.complete?(fa?"کامل":"Complete"):(fa?"ناقص":"Partial")}</td></tr>)}
+    {trace.instructions.map(row=><tr key={row.start} data-current={index>=row.start&&index<=row.end} data-testid="cpu-instruction-row"><td><button onClick={()=>onSeek(row.end)} dir="ltr">{row.start}–{row.end}</button></td><td dir="ltr">{row.address===null?"—":hex(row.address,3)}</td><td dir="ltr">{row.interrupt?"INT":row.word===null?"—":hex(row.word,4)}</td><td>{row.sourceLine??"—"}</td><td>{row.complete?(fa?"کامل":"Complete"):(fa?"ناقص":"Partial")}</td></tr>)}
    </tbody></table></div>
   </details>
   <details><summary>{fa?"رخدادهای حافظه":"Memory events"} ({trace.events.length})</summary>

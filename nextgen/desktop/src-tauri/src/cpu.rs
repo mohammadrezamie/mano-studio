@@ -8,19 +8,22 @@ const MAX_SESSION_CLOCKS:usize=4096;
 #[derive(Clone,serde::Serialize)]
 pub struct Frame{
     pub timing:u8,
+    #[serde(skip_serializing_if="is_false")]
+    pub interrupt:bool,
     pub registers:Snapshot,
     pub memory_write:Option<(u16,u16)>,
     pub memory_read:Option<(u16,u16)>,
     pub rtl:&'static str,
     pub source_line:Option<usize>,
 }
+fn is_false(value:&bool)->bool{!*value}
 #[derive(Clone,serde::Serialize)]
 pub struct Snapshot{
     ar:u16,dr:u16,ir:u16,ac:u16,pc:u16,sc:u8,i:bool,e:bool,
-    running:bool,fgi:bool,fgo:bool,ien:bool,input:u8,output:u8,
+    running:bool,fgi:bool,fgo:bool,ien:bool,input:u8,output:u8,r:bool,tr:u16,
 }
 impl From<Registers> for Snapshot{
-    fn from(r:Registers)->Self{Self{ar:r.ar,dr:r.dr,ir:r.ir,ac:r.ac,pc:r.pc,sc:r.sc,i:r.i,e:r.e,running:r.running,fgi:r.fgi,fgo:r.fgo,ien:r.ien,input:r.input,output:r.output}}
+    fn from(r:Registers)->Self{Self{ar:r.ar,dr:r.dr,ir:r.ir,ac:r.ac,pc:r.pc,sc:r.sc,i:r.i,e:r.e,running:r.running,fgi:r.fgi,fgo:r.fgo,ien:r.ien,input:r.input,output:r.output,r:r.r,tr:r.tr}}
 }
 #[derive(Clone,serde::Serialize)]
 pub struct Trace{
@@ -40,7 +43,7 @@ enum WatchMode{Read,Write,Both}
 pub struct Watch{address:u16,mode:WatchMode}
 impl Watch{
     fn matches(self,frame:&Frame)->bool{
-        (!matches!(self.mode,WatchMode::Write)&&frame.timing!=1&&frame.memory_read.is_some_and(|(a,_)|a==self.address))
+        (!matches!(self.mode,WatchMode::Write)&&(frame.timing!=1||frame.interrupt)&&frame.memory_read.is_some_and(|(a,_)|a==self.address))
         ||(!matches!(self.mode,WatchMode::Read)&&frame.memory_write.is_some_and(|(a,_)|a==self.address))
     }
 }
@@ -55,9 +58,11 @@ fn fault(code:&'static str,message:&'static str)->Fault{Fault{line:1,column:None
 #[derive(Clone,Copy,serde::Deserialize)]
 pub struct InitialState{
     ac:u16,e:bool,input:u8,fgi:bool,fgo:bool,
+    #[serde(default)]
+    interrupt_service:bool,
 }
 impl Default for InitialState{
-    fn default()->Self{Self{ac:0,e:false,input:0,fgi:false,fgo:true}}
+    fn default()->Self{Self{ac:0,e:false,input:0,fgi:false,fgo:true,interrupt_service:false}}
 }
 struct Execution{
     cpu:MicroComputer,
@@ -80,20 +85,20 @@ impl Execution{
         let image=program.words.iter().map(|w|(w.address,w.word)).collect();
         let mut source_lines=vec![None;4096];
         for w in &program.words{source_lines[usize::from(w.address)]=Some((w.word,w.line));}
-        let cpu=MicroComputer::new(machine);
+        let cpu=if config.interrupt_service{MicroComputer::with_interrupts(machine)}else{MicroComputer::new(machine)};
         let initial=cpu.registers().into();
         Ok(Self{cpu,trace:Trace{initial,image,frames:Vec::new(),stop:"READY",device_events:Vec::new()},source_lines,fetched:None})
     }
     fn tick(&mut self)->Result<bool,StepError>{
         let t=self.cpu.tick()?;
         if t.timing==0{self.fetched=None;}
-        if t.timing==1{
+        if t.timing==1&&!t.interrupt{
             if let Some((address,word))=t.memory_read{
                 self.fetched=self.source_lines[usize::from(address)].filter(|(original,_)|*original==word).map(|(_,line)|line);
             }
         }
         let halted=!t.after.running;
-        self.trace.frames.push(Frame{timing:t.timing,registers:t.after.into(),memory_write:t.memory_write,memory_read:t.memory_read,rtl:t.rtl(),source_line:self.fetched});
+        self.trace.frames.push(Frame{timing:t.timing,interrupt:t.interrupt,registers:t.after.into(),memory_write:t.memory_write,memory_read:t.memory_read,rtl:t.rtl(),source_line:self.fetched});
         Ok(halted)
     }
     fn advance(&mut self,budget:u16,breakpoint:Option<u16>,until_boundary:bool)->Result<(),Fault>{self.advance_watched(budget,breakpoint,until_boundary,None)}
@@ -101,7 +106,7 @@ impl Execution{
         if budget==0||budget>MAX_BATCH||breakpoint.is_some_and(|pc|pc>0xfff)||watch.is_some_and(|w|w.address>0xfff){
             return Err(fault("CPU_DEBUG_ARGUMENT","Invalid clock budget or breakpoint address"));
         }
-        if !matches!(self.trace.stop,"READY"|"PAUSED"|"INSTRUCTION"|"BREAKPOINT"|"WATCHPOINT"){
+        if !matches!(self.trace.stop,"READY"|"PAUSED"|"INSTRUCTION"|"BREAKPOINT"|"WATCHPOINT"|"INTERRUPT_COMPLETE"){
             return Err(fault("CPU_DEBUG_TERMINAL","This session cannot advance; start a new session"));
         }
         // A second Continue at the same stopped boundary bypasses the stop
@@ -112,7 +117,7 @@ impl Execution{
         for i in 0..budget{
             if self.trace.frames.len()>=MAX_SESSION_CLOCKS{self.trace.stop="CAPACITY";break;}
             let regs=self.cpu.registers();
-            if regs.sc==0&&breakpoint==Some(regs.pc)&&!(bypass&&i==0){
+            if regs.sc==0&&!self.cpu.interrupt_next()&&breakpoint==Some(regs.pc)&&!(bypass&&i==0){
                 self.trace.stop="BREAKPOINT";break;
             }
             match self.tick(){
@@ -120,7 +125,7 @@ impl Execution{
                 Ok(false)=>{
                     if self.trace.frames.len()>=MAX_SESSION_CLOCKS{self.trace.stop="CAPACITY";break;}
                     if watch.is_some_and(|w|self.trace.frames.last().is_some_and(|f|w.matches(f))){self.trace.stop="WATCHPOINT";break;}
-                    if until_boundary&&self.cpu.registers().sc==0{self.trace.stop="INSTRUCTION";break;}
+                    if until_boundary&&self.cpu.registers().sc==0{self.trace.stop=if self.trace.frames.last().is_some_and(|f|f.interrupt){"INTERRUPT_COMPLETE"}else{"INSTRUCTION"};break;}
                 }
                 Err(e)=>{self.trace.stop=terminal_error(e);break;}
             }
@@ -128,7 +133,7 @@ impl Execution{
         Ok(())
     }
     fn device(&mut self,action:DeviceAction)->Result<(),Fault>{
-        if !matches!(self.trace.stop,"READY"|"PAUSED"|"INSTRUCTION"|"BREAKPOINT"|"WATCHPOINT"){
+        if !matches!(self.trace.stop,"READY"|"PAUSED"|"INSTRUCTION"|"BREAKPOINT"|"WATCHPOINT"|"INTERRUPT_COMPLETE"){
             return Err(fault("CPU_DEBUG_TERMINAL","This session cannot accept device events"));
         }
         // At most two successful device actions between instruction boundaries;
@@ -281,7 +286,7 @@ mod tests {
 #[cfg(test)]
 mod live_tests{
     use super::*;
-    fn config()->InitialState{InitialState{ac:0xab00,e:true,input:0x42,fgi:true,fgo:true}}
+    fn config()->InitialState{InitialState{ac:0xab00,e:true,input:0x42,fgi:true,fgo:true,interrupt_service:false}}
     #[test]
     fn native_session_preserves_state_and_stops_before_execution(){
         let mut slot=DebugSlot::default();
@@ -439,5 +444,31 @@ mod device_watch_tests{
         let stopped=slot.advance_checked(id,2,4,32,None,false).unwrap();
         assert_eq!((stopped.trace.stop,stopped.trace.frames.len()),("INTERRUPT_PENDING",4));
         assert!(stopped.trace.device_events[0].registers.fgi);
+    }
+}
+
+#[cfg(test)]
+mod interrupt_session_tests{
+    use super::*;
+    #[test]
+    fn native_interrupt_trace_keeps_source_identity_and_real_watch_write(){
+        let mut slot=DebugSlot::default();
+        let config=InitialState{interrupt_service:true,fgo:false,fgi:true,input:0x42,..InitialState::default()};
+        let id=slot.start("ORG 100\nION\nCLA\nHLT\nORG 001\nINP\nION\nBUN I 000\nEND",config).unwrap().session;
+        let watched=slot.watch_checked(id,0,0,32,Some(0x102),Watch{address:0,mode:WatchMode::Write}).unwrap();
+        assert_eq!((watched.trace.stop,watched.trace.frames.len()),("WATCHPOINT",10));
+        assert!(watched.trace.frames[8].interrupt&&watched.trace.frames[9].interrupt);
+        assert_eq!(watched.trace.frames[9].memory_write,Some((0,0x102)));
+        assert_eq!(watched.trace.frames[9].source_line,None);
+        let boundary=slot.advance_checked(id,1,10,7,None,true).unwrap();
+        assert_eq!((boundary.trace.stop,boundary.trace.frames.len()),("INTERRUPT_COMPLETE",11));
+        assert_eq!((boundary.trace.frames[10].registers.pc,boundary.trace.frames[10].registers.tr),(1,0x102));
+        let next=slot.advance_checked(id,2,11,32,Some(0x102),false).unwrap();
+        assert_eq!(next.trace.stop,"BREAKPOINT");
+        assert_eq!(next.trace.frames.len(),24);
+        assert_eq!(next.trace.frames[12].source_line,Some(6));
+        assert_eq!(next.trace.frames[23].registers.ac,0x42);
+        let done=slot.advance_checked(id,3,24,32,Some(0x102),false).unwrap();
+        assert_eq!((done.trace.stop,done.trace.frames.len()),("HALT",28));
     }
 }

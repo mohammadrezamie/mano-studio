@@ -778,6 +778,35 @@ async function ready(){
    await wait(()=>!cpuNode("cpu-live-continue"));
    cpuNode("cpu-live-controls").querySelector("summary").click();
    console.info("Installed Computer verified live memory watch and asynchronous boundary device events without fabricated clocks.");
+   const interruptProgram="ORG 100\nION\nCLA\nHLT\nORG 001\nINP\nION\nBUN I 000\nEND";
+   cpuNode("cpu-interrupt-lesson").querySelector("summary").click();
+   cpuNode("cpu-load-interrupt-example").click();
+   await wait(()=>!!cpuNode("cpu-example-confirm"));
+   cpuNode("cpu-example-confirm").click();
+   await wait(()=>cpuNode("cpu-source").value===interruptProgram&&!cpuNode("cpu-start-interrupt-lesson").disabled);
+   cpuNode("cpu-start-interrupt-lesson").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 0")&&!!cpuNode("cpu-live-instruction")&&!cpuNode("cpu-live-instruction").disabled);
+   cpuNode("cpu-live-controls").querySelector("summary").click();
+   debugInput("cpu-live-break","102");debugInput("cpu-live-watch","000");
+   cpuNode("cpu-live-continue").click();
+   await wait(()=>cpuNode("cpu-stop")?.textContent==="Stopped after memory access"&&cpuNode("cpu-clock")?.textContent.startsWith("10 / 10")&&cpuNode("cpu-write")?.textContent.includes("0102")&&!cpuNode("cpu-live-instruction").disabled);
+   if(!cpuNode("cpu-interrupt-cycle")||cpuNode("cpu-jump-source")||cpuNode("cpu-unmapped-source")||!cpuNode("cpu-transfer")?.textContent.includes("TR"))throw Error("Interrupt write source or bus provenance mismatch");
+   cpuNode("cpu-live-instruction").click();
+   await wait(()=>cpuNode("cpu-stop")?.textContent==="Interrupt cycle complete"&&cpuNode("cpu-clock")?.textContent.startsWith("11 / 11")&&cpuNode("cpu-interrupt-registers")?.textContent.includes("R = 0")&&!cpuNode("cpu-live-continue").disabled);
+   debugInput("cpu-live-watch","");
+   cpuNode("cpu-live-continue").click();
+   await wait(()=>cpuNode("cpu-stop")?.textContent==="Stopped before fetch"&&cpuNode("cpu-clock")?.textContent.startsWith("24 / 24")&&!cpuNode("cpu-live-continue").disabled);
+   cpuNode("cpu-live-continue").click();
+   await wait(()=>cpuNode("cpu-stop")?.textContent==="Halted"&&cpuNode("cpu-clock")?.textContent.startsWith("28 / 28")&&cpuNode("cpu-interrupt-count")?.textContent.endsWith("1"));
+   if(document.querySelectorAll('[data-testid="cpu-interrupt-checkpoint"][data-result="pass"]').length!==8||!cpuNode("cpu-instruction-count").textContent.endsWith("6"))throw Error("Native interrupt lesson checkpoint mismatch");
+   seekModified(9);
+   await wait(()=>cpuNode("cpu-clock")?.textContent.includes("RT0")&&cpuNode("cpu-interrupt-registers")?.textContent.includes("TR = 0102"));
+   seekModified(10);
+   await wait(()=>cpuNode("cpu-transfer")?.textContent.includes("TR")&&!!cpuNode("cpu-interrupt-cycle"));
+   cpuNode("cpu-live-end").click();await wait(()=>!cpuNode("cpu-live-continue"));
+   cpuNode("cpu-live-controls").querySelector("summary").click();
+   cpuNode("cpu-interrupt-lesson").querySelector("summary").click();
+   console.info("Installed Computer verified textbook interrupt request, RT0–RT2, saved PC watchpoint, service return, source provenance and eight educational checkpoints.");
    setCpuSource(originalCpuSource);
 
 

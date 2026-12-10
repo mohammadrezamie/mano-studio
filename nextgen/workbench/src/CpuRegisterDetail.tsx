@@ -1,10 +1,10 @@
 import {useState} from "react";
 
-type State={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
+type State={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number;r?:boolean;tr?:number};
 const fields=[
  ["PC","pc",12],["AR","ar",12],["IR","ir",16],["DR","dr",16],["AC","ac",16],["SC","sc",4],
  ["E","e",1],["I","i",1],["S","running",1],["FGI","fgi",1],["FGO","fgo",1],["IEN","ien",1],
- ["INPR","input",8],["OUTR","output",8]
+ ["INPR","input",8],["OUTR","output",8],["R","r",1],["TR","tr",16]
 ] as const;
 type Field=typeof fields[number][1];
 const hex=(n:number,width:number)=>n.toString(16).toUpperCase().padStart(Math.ceil(width/4),"0");

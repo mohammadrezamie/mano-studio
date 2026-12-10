@@ -61,3 +61,14 @@ test("Trace debugger indexes completed and partial instructions without altering
  assert.equal(JSON.stringify(trace),before);
  for(const [input,want] of [["0",0],[" FFF ",4095],["0x12a",298],["",null],["1000",null],["-1",null],["1.2",null],["0x",null]])assert.equal(parseTraceAddress(input),want);
 });
+
+test("Hardware interrupt cycles are separate from instruction fetches and preserve real bus writes",()=>{
+ const frame=(timing,sc,interrupt=false,read=null,write=null)=>({timing,interrupt,registers:{sc},source_line:null,memory_read:read,memory_write:write});
+ const trace={frames:[frame(0,1,true),frame(1,2,true,null,[0,0x102]),frame(2,0,true),frame(0,1),frame(1,2,false,[1,0xf800]),frame(2,3),frame(3,0)]};
+ const result=indexCpuTrace(trace);
+ assert.deepEqual(result.boundaries,[0,3,7]);
+ assert.deepEqual(result.instructions,[{start:1,end:3,address:null,word:null,sourceLine:null,complete:true,interrupt:true},{start:4,end:7,address:1,word:0xf800,sourceLine:null,complete:true}]);
+ assert.deepEqual(result.events,[{clock:2,kind:"write",address:0,word:0x102},{clock:5,kind:"fetch",address:1,word:0xf800}]);
+ assert.equal(matchingClock(result.events,0,1,{fetch:0,watch:null,mode:"both"}),null);
+ assert.equal(matchingClock(result.events,0,1,{fetch:null,watch:0,mode:"write"}),2);
+});

@@ -10,12 +10,13 @@ export function indexCpuTrace(trace){
   const frame=trace.frames[i],clock=i+1;
   if(frame.timing===0||row===null){
    row={start:clock,end:clock,address:null,word:null,sourceLine:null,complete:false};
+   if(frame.interrupt)row.interrupt=true;
    instructions.push(row);
   }
   row.end=clock;
   if(frame.memory_read){
    const [address,word]=frame.memory_read;
-   const kind=frame.timing===1?"fetch":"read";
+   const kind=frame.timing===1&&!frame.interrupt?"fetch":"read";
    events.push({clock,kind,address,word});
    if(kind==="fetch"){row.address=address;row.word=word;row.sourceLine=frame.source_line??null;}
   }
