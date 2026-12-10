@@ -5,8 +5,8 @@ const MonacoRtl=lazy(()=>import("./MonacoRtl"));
 class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
 import {ArrowRightLeft,FileText,Download,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
-import {buildGuidedAssembly} from "./guided-export.js";
-import {readSourceFile,sourceContainerLimitError} from "./project";
+import {assemblyExportWithinLimit,buildGuidedAssembly} from "./guided-export.js";
+import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
@@ -36,6 +36,7 @@ function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel
   <button className="primary" data-testid={id&&id+"-confirm"} onClick={()=>onResolve(true)}>{confirmLabel??(lang==="fa"?"جایگزینی":"Replace")}</button>
  </div>;
 }
+const BASIC_COMPUTER_WORDS=1<<12;
 const RTL_SOURCE_DIAGNOSTIC_ID="mano-rtl-source-diagnostic";
 const rtlEnvironmentFaults=new Set(["RTL_INTERNAL","RTL_MODE","NATIVE_REQUIRED"]);
 export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void}){
@@ -60,6 +61,18 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   ? (locatedError?`${t.line} ${locatedError.line}, ${t.column} ${locatedError.column} · `:"")+editorError.code+" · "+editorError.message
   : "";
  const roundTrip=useMemo(()=>result?roundTripCaveats(source):null,[result,source]);
+ const assemblyFile=useMemo(()=>{
+  if(!result)return null;
+  const notes=result.guidance?[t.guidance,result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"?t.guidanceScratch:"",result.guidance==="MANO_SEQUENCE_WRAP16"?t.guidanceWrap:"",result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"?t.guidanceBitwise:"",result.guidance==="MANO_SEQUENCE_SHIFT_E"?t.guidanceShift:"",result.guidance.startsWith("MANO_SEQUENCE_STORE")?t.guidanceStore:"",result.guidance.endsWith("CLEARS_E")?t.guidanceClearsE:"",result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")?t.guidanceUnsigned:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"?t.guidancePreserveE:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"?t.guidanceUnsignedShift:""].filter(Boolean):[];
+  const assemblyContent=result.guidance?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
+  const roundTripNotes=roundTrip?roundTripExportNotes(roundTrip):[];
+  const content=roundTripNotes.length?assemblyContent+"\n"+roundTripNotes.join("\n")+"\n":assemblyContent;
+  return assemblyExportWithinLimit(content,SOURCE_LIMIT_BYTES);
+ },[result,roundTrip,lang,t]);
+ const exportTooLarge=!!result&&assemblyFile===null;
+ const computerTooLarge=!!result&&!result.guidance&&result.lines.length>BASIC_COMPUTER_WORDS;
+ const exportLimitId=exportTooLarge?"rtl-assembly-export-limit":undefined;
+ const computerLimitId=computerTooLarge?"rtl-computer-word-limit":undefined;
  const unresolvedOperands=useMemo(()=>{
   if(!result)return null;
   let count=0,first=0;
@@ -87,7 +100,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;
  // Only complete standard output can be handed to the simulator as a program draft.
  const assemblyForComputer=native&&result&&!busy&&!reading&&!exporting&&!replacementPending&&
-  !result.guidance&&!unresolvedOperands&&!roundTrip?.operands&&!roundTrip?.data&&!roundTrip?.layout&&!roundTrip?.guided
+  !result.guidance&&!computerTooLarge&&!unresolvedOperands&&!roundTrip?.operands&&!roundTrip?.data&&!roundTrip?.layout&&!roundTrip?.guided
   ?result.assembly:"";
  const focusEditorRef=useRef<(()=>void)|null>(null);
  const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
@@ -210,10 +223,8 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
    return;
   }
   if(!result)return;
-  const notes=result.guidance?[t.guidance,result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"?t.guidanceScratch:"",result.guidance==="MANO_SEQUENCE_WRAP16"?t.guidanceWrap:"",result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"?t.guidanceBitwise:"",result.guidance==="MANO_SEQUENCE_SHIFT_E"?t.guidanceShift:"",result.guidance.startsWith("MANO_SEQUENCE_STORE")?t.guidanceStore:"",result.guidance.endsWith("CLEARS_E")?t.guidanceClearsE:"",result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")?t.guidanceUnsigned:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"?t.guidancePreserveE:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"?t.guidanceUnsignedShift:""].filter(Boolean):[];
-  const assemblyContent=annotated?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
-  const roundTripNotes=roundTrip?roundTripExportNotes(roundTrip):[];
-  const content=roundTripNotes.length?assemblyContent+"\n"+roundTripNotes.join("\n")+"\n":assemblyContent;
+  if(assemblyFile===null)return;
+  const content=assemblyFile;
   const exportName=sourceExportName(fileName,annotated?"guided":"asm");
   if(native){
    // The native dialog owns this snapshot, not any later source revision.
@@ -281,11 +292,17 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
    {lang==="fa"?"انتخاب اولین آدرس نامشخص":"Select first missing address"}
   </button>
  </div>}
+ {exportTooLarge&&<p id={exportLimitId} data-testid={exportLimitId} className="rtlError" role="status">
+  {lang==="fa"?"خروجی اسمبلی از سقف یک مِبی‌بایت بیشتر است. نتیجه را می‌توان کپی کرد، اما برای ذخیره در فایل، ورودی RTL را به بخش‌های کامل کوچک‌تر تقسیم کنید.":"Assembly output exceeds the one MiB file limit. You can copy the result; split the RTL into smaller complete sections to export it."}
+ </p>}
+ {computerTooLarge&&<p id={computerLimitId} data-testid={computerLimitId} className="rtlError" role="status">
+  {lang==="fa"?"این فهرست در حافظهٔ ۴۰۹۶ کلمه‌ای کامپیوتر پایه جا نمی‌شود؛ برای اجرا آن را به برنامه‌های کوچک‌تر تقسیم کنید.":"This listing does not fit the Basic Computer's 4096-word memory. Use a smaller program to run it."}
+ </p>}
  <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem}/>
  <span id={RTL_SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
- <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={unresolvedId} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
+ <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={[unresolvedId,computerLimitId].filter(Boolean).join(" ")||undefined} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
   {lang==="fa"?"انتقال به آزمایش پردازنده":"Send to Basic Computer"}
- </button><button data-testid="rtl-export" aria-describedby={unresolvedId} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={unresolvedId} disabled={busy||reading||exporting||replacementPending} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
+ </button><button data-testid="rtl-export" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance||exportTooLarge} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} disabled={busy||reading||exporting||replacementPending||exportTooLarge} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout||roundTrip.guided)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">
   {lang==="fa"?"این RTL از تبدیل معکوس هشدار دارد. ":"This RTL carries a reverse-conversion notice. "}
   {roundTrip.operands&&(lang==="fa"?"آدرس عملوند اصلی حفظ نشده است؛ X را پیش از اسمبل تعیین کنید. ":"Original operand addresses were not preserved; resolve X before assembly. ")}

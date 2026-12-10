@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGuidedAssembly } from "../src/guided-export.js";
+import { assemblyExportWithinLimit, buildGuidedAssembly } from "../src/guided-export.js";
 
 const guidance =
   "MANO_SEQUENCE_STORE_CLOBBERS_AC";
@@ -80,4 +80,20 @@ test("guided export refuses to create an unlabelled sequence", () => {
       }),
     /non-empty guidance identifier/,
   );
+});
+
+
+test("Assembly export budgets complete UTF-8 bytes and only omits an optional final newline",()=>{
+ const content="# توضیح فارسی\nBUN 000\n";
+ const bytes=new TextEncoder().encode(content).length;
+ assert.equal(assemblyExportWithinLimit(content,bytes),content);
+ assert.equal(assemblyExportWithinLimit(content,bytes-1),content.slice(0,-1));
+ assert.equal(assemblyExportWithinLimit(content,bytes-2),null);
+ assert.equal(assemblyExportWithinLimit(content.slice(0,-1),bytes-2),null);
+
+ const annotated=buildGuidedAssembly({language:"fa",guidance:"MANO_SEQUENCE_DATA_STATE_ONLY",assembly:"CLA"});
+ const withNotice=annotated+"\n# Round-trip notice: the original memory layout is not reproduced.\n";
+ const budget=new TextEncoder().encode(withNotice).length;
+ assert.equal(assemblyExportWithinLimit(withNotice,budget-1),withNotice.slice(0,-1));
+ assert.equal(assemblyExportWithinLimit(withNotice,budget-2),null);
 });

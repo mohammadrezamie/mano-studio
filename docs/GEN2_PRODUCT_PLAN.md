@@ -143,3 +143,8 @@ Circuit, flip-flop, and register inputs stay editable when their tab recovery co
 The strict engine accepts one document-initial byte-order marker (BOM). A later marker in a transfer or timing prefix produces a dedicated diagnostic at the original character; guided mode preserves that error. The editor can select that invisible character for removal without modifying adjacent RTL or accepting partial Assembly. Comments and the accepted source encoding rules are unchanged.
 
 The shared Assembly scanner likewise reports the first misplaced marker in the original code (not comments). Assembly to RTL and Computer select that exact character without changing the source or producing a partial result. Ordinary Assembly errors without an exact character still select their source line.
+
+
+### Forward Assembly output limits
+
+An otherwise valid RTL conversion can produce a listing larger than either downstream limit. The complete result stays visible and copyable. The export control compares the final UTF-8 file bytes, including any required round-trip or guided notes, with the one MiB native file limit. Only the optional final newline may be omitted at the boundary; no instructions or notices are truncated. The Computer handoff separately checks the actual instruction count against its 4096-word memory. Saving the original RTL and exporting an otherwise representable listing are not blocked by the Computer limit.

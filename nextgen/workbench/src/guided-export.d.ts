@@ -6,3 +6,5 @@ export function buildGuidedAssembly(args: {
   notes?: readonly string[];
   assembly: string;
 }): string;
+
+export function assemblyExportWithinLimit(content: string, limit: number): string | null;
