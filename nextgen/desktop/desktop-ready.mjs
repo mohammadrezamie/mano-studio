@@ -195,6 +195,27 @@ async function ready(){
     stage=18;
    }
    // END installed marked-source budget gate
+   // Inspect the native translation without opening a native save dialog.
+   {
+    const node=id=>document.querySelector(`[data-testid="${id}"]`);
+    const source=node("rtl-source");
+    const previous=source.value;
+    const setSource=value=>{
+     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(source,value);
+     source.dispatchEvent(new Event("input",{bubbles:true}));
+    };
+    for(const count of [4096,4097]){
+     setSource("PC=0\n".repeat(count));
+     await clickWhenEnabled('[data-testid="rtl-convert"]',18);
+     await wait(()=>node("rtl-output").value.length===count*8-1);
+     if(node("rtl-send-computer").disabled!==(count===4097)||node("rtl-export").disabled||
+        !!node("rtl-computer-word-limit")!==(count===4097))
+      throw Error("Native forward listing confused memory and file limits");
+    }
+    setSource(previous);
+    await clickWhenEnabled('[data-testid="rtl-convert"]',18);
+    await wait(()=>node("rtl-output").value==="CLA\nHLT"&&!node("rtl-send-computer").disabled);
+   }
    document.querySelector('[data-testid="rtl-pad-toggle"]').click();
    await wait(()=>!!document.querySelector('[data-symbol="←"]'));
    const plainSource=document.querySelector('[data-testid="rtl-source"]');plainSource.focus();plainSource.setSelectionRange(3,4);

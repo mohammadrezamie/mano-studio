@@ -40,3 +40,12 @@ export function buildGuidedAssembly({ language, guidance, notes = [], assembly }
   const body = assembly.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
   return header.join("\n") + "\n" + body + "\n";
 }
+
+
+// Assembly files may omit the terminal LF. Never trim instructions or notices
+// to force them under the native export/reimport byte limit.
+export function assemblyExportWithinLimit(content, limit) {
+  const size = new TextEncoder().encode(content).length;
+  if (size <= limit) return content;
+  return size === limit + 1 && content.endsWith("\n") ? content.slice(0, -1) : null;
+}

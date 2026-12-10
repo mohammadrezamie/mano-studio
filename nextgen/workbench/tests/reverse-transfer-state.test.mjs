@@ -636,3 +636,73 @@ test("Assembly document and engine failures do not invent an offending source li
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Forward Assembly export and Computer handoff respect their separate limits", async()=>{
+ const url="http://127.0.0.1:4265";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4265","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.boundarySaves=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="save_export_file"){
+     window.boundarySaves.push({format:args.format,size:new TextEncoder().encode(args.content).length,source:args.format==="rtl"?args.content:null});
+     return "C:\\Classroom\\verified."+args.format;
+    }
+    if(command!=="translate_rtl")return {};
+    // These are the normalized Rust listing sizes for a repeated PC=0 shorthand transfer.
+    const count=Number(args.source.split("# ")[1]);
+    return {assembly:"BUN 000\n".repeat(count).slice(0,-1),lines:Array.from({length:count},(_,i)=>i+1),guidance:null};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-rtl").click();
+  await get("rtl-editor-toggle").click();
+  const source=get("rtl-source"),output=get("rtl-output"),handoff=get("rtl-send-computer"),save=get("rtl-export");
+  async function convert(count){
+   await source.fill("PC=0 # "+count);
+   await get("rtl-convert").click();
+   await page.waitForFunction(count=>document.querySelector('[data-testid="rtl-output"]')?.value?.length===count*8-1,count);
+  }
+  await convert(4096);
+  assert.equal(await handoff.isEnabled(),true);
+  assert.equal(await save.isEnabled(),true);
+  await convert(4097);
+  assert.equal(await handoff.isDisabled(),true,"A listing that does not fit memory must not be offered as a runnable draft");
+  assert.match(await get("rtl-computer-word-limit").innerText(),/4096/);
+  assert.equal(await save.isEnabled(),true,"The memory limit is not a file export limit");
+
+  await convert(131072);
+  assert.equal(await save.isEnabled(),true);
+  await save.click();
+  await page.waitForFunction(()=>window.boundarySaves.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.boundarySaves),[{format:"asm",size:1048576,source:null}]);
+
+  await source.fill("PC=0 # 131072\n# Incomplete program listing: 1 data word not reproduced. Keep the original assembly to rebuild the complete program.");
+  await get("rtl-convert").click();
+  await get("rtl-round-trip-notice").waitFor();
+  assert.equal(await save.isDisabled(),true,"Required notices must never be dropped to make an export fit");
+  assert.match(await get("rtl-assembly-export-limit").innerText(),/one MiB/);
+  assert.equal(await page.evaluate(()=>window.boundarySaves.length),1);
+
+  await convert(131073);
+  assert.equal(await save.isDisabled(),true);
+  assert.match(await get("rtl-assembly-export-limit").innerText(),/one MiB/);
+  assert.equal((await output.inputValue()).length,1048583,"The complete result remains available to inspect or copy");
+  assert.equal(await source.inputValue(),"PC=0 # 131073");
+  assert.equal(await source.getAttribute("aria-invalid"),null,"Output size is not a source syntax failure");
+  await get("rtl-save-source").click();
+  await page.waitForFunction(()=>window.boundarySaves.length===2);
+  assert.equal((await page.evaluate(()=>window.boundarySaves))[1].source,"PC=0 # 131073");
+
+  await convert(4096);
+  assert.equal(await get("rtl-computer-word-limit").count(),0);
+  assert.equal(await get("rtl-assembly-export-limit").count(),0);
+  assert.equal(await handoff.isEnabled(),true);
+  assert.equal(await save.isEnabled(),true);
+ }finally{await browser?.close();server.kill();}
+});
