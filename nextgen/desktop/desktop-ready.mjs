@@ -799,6 +799,16 @@ async function ready(){
    cpuNode("cpu-live-continue").click();
    await wait(()=>cpuNode("cpu-stop")?.textContent==="Halted"&&cpuNode("cpu-clock")?.textContent.startsWith("28 / 28")&&cpuNode("cpu-interrupt-count")?.textContent.endsWith("1"));
    if(document.querySelectorAll('[data-testid="cpu-interrupt-checkpoint"][data-result="pass"]').length!==8||!cpuNode("cpu-instruction-count").textContent.endsWith("6"))throw Error("Native interrupt lesson checkpoint mismatch");
+   cpuNode("cpu-trace-report").querySelector("summary").click();
+   await wait(()=>cpuNode("cpu-report-metric-0")?.textContent==="28"&&cpuNode("cpu-report-metric-1")?.textContent==="6"&&cpuNode("cpu-report-metric-2")?.textContent==="1");
+   if(cpuNode("cpu-report-memory-row")?.textContent!=="00000000102110")throw Error("Trace report memory diff mismatch");
+   cpuNode("cpu-report-json").click();
+   await wait(()=>cpuNode("cpu-report-status")?.textContent.includes("Report saved:")&&!cpuNode("cpu-report-csv").disabled);
+   cpuNode("cpu-report-csv").click();
+   await wait(()=>cpuNode("cpu-report-status")?.textContent.includes("trace.csv")&&!cpuNode("cpu-report-json").disabled);
+   const reportEvidence=await invoke("export_count",{});
+   if(reportEvidence.trace_count!==2||reportEvidence.failure!==0)throw Error("Trace reports did not pass native disk verification");
+   cpuNode("cpu-trace-report").querySelector("summary").click();
    seekModified(9);
    await wait(()=>cpuNode("cpu-clock")?.textContent.includes("RT0")&&cpuNode("cpu-interrupt-registers")?.textContent.includes("TR = 0102"));
    seekModified(10);
