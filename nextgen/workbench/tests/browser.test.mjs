@@ -945,7 +945,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),7);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),9);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -2254,6 +2254,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
  const url="http://127.0.0.1:4141";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4141","--strictPort"],{stdio:"ignore"});
  const probe=await readFile(new URL("../../desktop/desktop-ready.mjs",import.meta.url),"utf8");
+ assert.doesNotThrow(()=>new Function(probe),"Installed readiness script must parse before WebView startup");
  let browser;
  try{
   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
@@ -4310,5 +4311,170 @@ test("Arithmetic academy native transport, boundary controls and progress in bot
     await page.reload();await get("nav-learn").click();assert.equal(await get("arithmetic-progress").textContent(),"1/4");
    }finally{await page.close();}
   }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Cache academy validates input and replays bounded native results in both languages",async()=>{
+ const url="http://127.0.0.1:4283";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4283","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.cacheCalls=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command!=="trace_cache")return {};
+      window.cacheCalls.push(args);
+      const lines=Array.from({length:8},()=>({tag:null,data:[0,0,0,0],dirty:false,inserted:0,used:0}));
+      lines[0]={tag:0,data:[0,0,0,0],dirty:false,inserted:1,used:1};
+      return {ways:args.ways,replacement:args.replacement,policy:args.policy,ram:Array(1024).fill(0),frames:[{kind:"read",address:0,tag:0,set:0,offset:0,way:0,hit:false,value:0,evicted_block:null,written_back:false,ram_reads:4,ram_writes:0,lines,totals:{hits:0,misses:1,reads:4,writes:0}}]};
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
+    await get("cache-source").fill("R 400");assert.equal(await get("cache-run").isDisabled(),true);
+    await get("cache-source").fill("W 000 10000");assert.equal(await get("cache-run").isDisabled(),true);
+    await get("cache-source").fill("R 000");await get("cache-compare").click();await get("cache-comparison").waitFor();
+    assert.equal(await get("cache-position").textContent(),"0 / 1");await get("cache-last").click();
+    assert.equal(await get("cache-metric-1").textContent(),"1");assert.equal(await get("cache-metric-2").textContent(),"4");
+    await get("cache-view-8").click();assert.equal(await get("cache-ways").inputValue(),"8");
+    assert.equal(await get("cache-ram-value").textContent(),"0000");assert.equal(await get("cache-lines").locator("tbody tr").count(),8);
+    await get("cache-prev").click();assert.equal(await get("cache-ram-value").count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.cacheCalls.map(x=>x.ways)),[1,2,4,8]);
+    await get("cache-policy").selectOption("through");assert.equal(await get("cache-comparison").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("RAM and CAM academy preserves disabled cycles and masked priority in both locales",async()=>{
+ const url="http://127.0.0.1:4284";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4284","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.memoryCalls=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="trace_memory"){window.memoryCalls.push(args);return {depth:16,width:16,size:32,frames:[
+       {bank:1,local:1,cs_n:[1,0],pieces:[205,171],before:0,after:43981,value:null},
+       {bank:1,local:1,cs_n:[1,1],pieces:[0,0],before:43981,after:43981,value:null},
+       {bank:1,local:1,cs_n:[1,1],pieces:[205,171],before:43981,after:43981,value:null},
+       {bank:1,local:1,cs_n:[1,0],pieces:[205,171],before:43981,after:43981,value:43981}
+      ]};}
+      if(command==="search_cam"){window.memoryCalls.push(args);return {comparisons:[0,16,null,0,null,null,null,null],matches:[0,3],first:0};}
+      return {};
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
+    const source=await get("memory-source").inputValue();await get("memory-source").fill("W 020 FFFF");assert.equal(await get("memory-run").isDisabled(),true);
+    await get("memory-source").fill(source);await get("memory-run").click();await get("memory-position").waitFor();
+    assert.match(await get("memory-selection").textContent(),/Bank 1.*Local 01/);
+    await get("memory-next").click();assert.match(await get("memory-value").textContent(),/ABCD → ABCD/);
+    await get("memory-next").click();assert.match(await get("memory-value").textContent(),/^—/);
+    await get("memory-next").click();assert.match(await get("memory-value").textContent(),/^ABCD/);
+    await get("cam-search").click();await get("cam-result").waitFor();assert.equal(await get("cam-result").textContent(),"Matches: 0, 3 · First: 0");
+    await get("cam-mask").fill("00");assert.equal(await get("cam-result").count(),0);
+    const calls=await page.evaluate(()=>window.memoryCalls);assert.equal(calls[0].requests[1].enabled,false);assert.deepEqual(calls[1].words,[161,177,null,175,null,null,null,null]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Virtual memory laboratory validates addresses and replays native translation",async()=>{
+ const url="http://127.0.0.1:4285";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4285","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){
+ const page=await browser.newPage();
+ try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.vmCalls=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_virtual_memory")return {};
+ window.vmCalls.push(args);
+ const pages=Array.from({length:16},()=>({frame:null,dirty:false,loaded:0,used:0}));pages[0]={frame:0,dirty:false,loaded:1,used:1};
+ return {policy:args.policy,tlb_size:args.tlbSize,frames:[{address:0,vpn:0,offset:0,physical:0,frame:0,hit:false,fault:true,value:0,write:false,evicted:null,written_back:false,pages,owners:[0,null,null,null],tlb:[[0,0]],ram:Array.from({length:4},()=>Array(16).fill(0)),totals:{accesses:1,hits:0,faults:1,page_ins:1,page_outs:0}}]};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
+ await get("vm-source").fill("R 100");assert.equal(await get("vm-run").isDisabled(),true);
+ await get("vm-source").fill("R 00");await get("vm-compare").click();await get("vm-comparison").waitFor();
+ assert.equal(await get("vm-position").textContent(),"1 / 1");assert.match(await get("vm-event").textContent(),/PAGE FAULT/);
+ await get("vm-view-lru").click();assert.equal(await get("vm-policy").inputValue(),"lru");
+ assert.deepEqual(await page.evaluate(()=>window.vmCalls.map(x=>x.policy)),["fifo","lru"]);
+ await get("vm-size").selectOption("2");assert.equal(await get("vm-comparison").count(),0);
+ }finally{await page.close();}
+ }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("I/O laboratory validates DMA range and atomic FIFO edges in both locales",async()=>{
+ const url="http://127.0.0.1:4286";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4286","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){
+ const page=await browser.newPage();
+ try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.ioCalls=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="trace_fifo"){window.ioCalls.push(args);return {capacity:4,frames:[
+ {read_value:null,error:"underflow",read_pointer:0,write_pointer:0,contents:[],cells:[0,0,0,0]},
+ {read_value:null,error:null,read_pointer:0,write_pointer:1,contents:[8],cells:[8,0,0,0]},
+ {read_value:8,error:null,read_pointer:1,write_pointer:2,contents:[7],cells:[8,7,0,0]}
+ ]};}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("dma-start").fill("3F");assert.equal(await get("dma-run").isDisabled(),true);
+ await get("fifo-source").fill("RW 10000");assert.equal(await get("fifo-run").isDisabled(),true);
+ await get("fifo-source").fill("RW 0009\nW 0008\nRW 0007");await get("fifo-run").click();await get("fifo-position").waitFor();
+ assert.match(await get("fifo-event").textContent(),/underflow/);await get("fifo-last").click();assert.equal(await get("fifo-result").textContent(),"0007");
+ assert.deepEqual(await page.evaluate(()=>window.ioCalls),[{capacity:4,edges:[{read:true,write:9},{read:false,write:8},{read:true,write:7}]}]);
+ }finally{await page.close();}
+ }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("I/O control replays rejected handshakes and priority IRQ in both locales",async()=>{
+ const url="http://127.0.0.1:4287";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4287","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.controlCalls=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="trace_handshake"){window.controlCalls.push(args);return {mode:"source",frames:[{valid:true,ready:false,bus:171,captured:null,phase:1,rejected:false},{valid:true,ready:false,bus:171,captured:null,phase:1,rejected:true}]};}
+ if(command==="trace_interrupts"){window.controlCalls.push(args);return {frames:[{pending:4,mask:15,enabled:true,service:[],eligible:4,winner:2,vector:264,grants:[[true,false,true],[true,false,true],[true,true,false],[false,false,false]],ack:null,ended:null,rejected:false}]};}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("handshake-source").fill("offer 100");assert.equal(await get("handshake-run").isDisabled(),true);
+ await get("handshake-source").fill("offer AB\nrelease_ready");await get("handshake-run").click();await get("handshake-position").waitFor();await get("handshake-last").click();assert.match(await get("handshake-event").textContent(),/BUS AB.*REJECTED/);
+ await get("irq-source").fill("request 4");assert.equal(await get("irq-run").isDisabled(),true);
+ await get("irq-source").fill("request 2");await get("irq-run").click();await get("irq-position").waitFor();assert.equal(await get("irq-winner").textContent(),"Winner 2 · Vector 0108");
+ assert.deepEqual(await page.evaluate(()=>window.controlCalls),[{mode:"source",actions:[{kind:"offer",value:171},{kind:"release_ready"}]},{actions:[{kind:"request",device:2}]}]);
+ }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });

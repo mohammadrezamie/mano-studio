@@ -1294,6 +1294,82 @@ async function ready(){
    if(document.activeElement!==sourceNode("home-project-open"))throw Error("Closing installed Karnaugh preview did not return focus");
    await clickWhenEnabled('[data-testid="nav-lab"]',57);
    await wait(()=>document.querySelector('[data-testid="outputs"][data-engine="rust"] [data-probe="Y"]')?.textContent==="1");
+   {
+   stage=59;
+   const cache=await invoke("trace_cache",{ways:1,replacement:"lru",policy:"back",requests:[{kind:"write",address:0,value:4660},{kind:"read",address:32},{kind:"write",address:33,value:43981},{kind:"flush"}]});
+   if(cache.frames[1].evicted_block!==0||cache.frames[1].ram_writes!==4||cache.frames[3].ram_writes!==4||cache.ram[0]!==4660||cache.ram[33]!==43981)throw Error("Native cache writeback mismatch");
+   await clickWhenEnabled('[data-testid="nav-learn"]',59);
+   await clickWhenEnabled('[data-testid="jump-academy-cache"]',59);
+   await clickWhenEnabled('[data-testid="cache-case-0"]',59);
+   await clickWhenEnabled('[data-testid="cache-compare"]',59);
+   await wait(()=>!!sourceNode("cache-comparison"),"Cache compare");
+   await clickWhenEnabled('[data-testid="cache-last"]',59);
+   await wait(()=>sourceNode("cache-metric-1")?.textContent==="6","Direct mapped conflict misses");
+   await clickWhenEnabled('[data-testid="cache-view-2"]',59);
+   await wait(()=>sourceNode("cache-metric-0")?.textContent==="4"&&sourceNode("cache-metric-1")?.textContent==="2","Two-way hits");
+   }
+   {
+   stage=60;
+   const memory=await invoke("trace_memory",{addressBits:4,chipBits:8,banks:2,lanes:2,interleaved:true,requests:[{kind:"write",address:3,value:43981,enabled:true},{kind:"write",address:3,value:0,enabled:false},{kind:"read",address:3,enabled:false},{kind:"read",address:3,enabled:true}]});
+   if(memory.frames[0].bank!==1||memory.frames[0].local!==1||JSON.stringify(memory.frames[0].pieces)!=="[205,171]"||memory.frames[2].value!==null||memory.frames[3].value!==43981)throw Error("Native chip organization mismatch");
+   const cam=await invoke("search_cam",{words:[161,177,null,175,null,null,null,null],key:160,mask:240});
+   if(JSON.stringify(cam.matches)!=="[0,3]"||cam.first!==0)throw Error("Native CAM mask mismatch");
+   await clickWhenEnabled('[data-testid="memory-run"]',60);
+   await wait(()=>sourceNode("memory-position")?.textContent==="1 / 4","RAM trace");
+   await clickWhenEnabled('[data-testid="memory-next"]',60);
+   await clickWhenEnabled('[data-testid="memory-next"]',60);
+   await clickWhenEnabled('[data-testid="memory-next"]',60);
+   await wait(()=>sourceNode("memory-value")?.textContent.startsWith("ABCD"),"RAM read");
+   await clickWhenEnabled('[data-testid="cam-search"]',60);
+   await wait(()=>sourceNode("cam-result")?.textContent==="Matches: 0, 3 · First: 0","CAM priority");
+   }
+   {
+   stage=61;
+   const vm=await invoke("trace_virtual_memory",{policy:"fifo",tlbSize:4,requests:[{kind:"write",address:0,value:51966},{kind:"read",address:16},{kind:"read",address:32},{kind:"read",address:48},{kind:"read",address:0},{kind:"read",address:64},{kind:"read",address:0}]});
+   if(vm.frames[5].evicted!==0||!vm.frames[5].written_back||vm.frames[6].value!==51966||!vm.frames[6].fault)throw Error("Native paging dirty reload mismatch");
+   await clickWhenEnabled('[data-testid="vm-compare"]',61);
+   await wait(()=>!!sourceNode("vm-comparison"),"Paging comparison");
+   await clickWhenEnabled('[data-testid="vm-last"]',61);
+   await wait(()=>sourceNode("vm-value")?.textContent==="Value = CAFE"&&sourceNode("vm-event")?.textContent.includes("PAGE FAULT"),"FIFO reload");
+   await clickWhenEnabled('[data-testid="vm-view-lru"]',61);
+   await wait(()=>sourceNode("vm-value")?.textContent==="Value = CAFE"&&sourceNode("vm-event")?.textContent.includes("RESIDENT"),"LRU resident word");
+   }
+   {
+   stage=62;
+   const dma=await invoke("trace_dma",{mode:"cycle_steal",direction:"from_memory",start:15,words:[4660,0,65535]});
+   if(dma.frames.length!==14||JSON.stringify(dma.device)!=="[4660,0,65535]"||!dma.frames[13].irq)throw Error("Native DMA mismatch");
+   const fifo=await invoke("trace_fifo",{capacity:4,edges:[{read:true,write:9},{read:false,write:8},{read:true,write:7}]});
+   if(fifo.frames[0].error!=="underflow"||fifo.frames[2].read_value!==8||JSON.stringify(fifo.frames[2].contents)!=="[7]")throw Error("Native FIFO mismatch");
+   await clickWhenEnabled('[data-testid="jump-academy-io"]',62);
+   await clickWhenEnabled('[data-testid="dma-compare"]',62);
+   await wait(()=>!!sourceNode("dma-comparison"),"DMA compare");
+   await clickWhenEnabled('[data-testid="dma-last"]',62);
+   await wait(()=>sourceNode("dma-position")?.textContent==="6 / 6"&&sourceNode("dma-result")?.textContent==="RAM: 1234 0000 FFFF","Burst completion");
+   await clickWhenEnabled('[data-testid="dma-view-cycle_steal"]',62);
+   await clickWhenEnabled('[data-testid="dma-last"]',62);
+   await wait(()=>sourceNode("dma-position")?.textContent==="14 / 14"&&sourceNode("dma-event")?.textContent.includes("IRQ 1"),"Cycle stealing completion");
+   await clickWhenEnabled('[data-testid="fifo-run"]',62);
+   await wait(()=>sourceNode("fifo-event")?.textContent.startsWith("underflow"),"FIFO atomic rejection");
+   await clickWhenEnabled('[data-testid="fifo-last"]',62);
+   await wait(()=>sourceNode("fifo-result")?.textContent==="0003 0004 0006","FIFO exchange and drain");
+   }
+   {
+   stage=63;
+   const h=await invoke("trace_handshake",{mode:"destination",actions:[{kind:"request"},{kind:"provide",value:171},{kind:"receive"},{kind:"release_data"}]});
+   if(h.frames[2].captured!==171||h.frames[3].valid)throw Error("Native handshake mismatch");
+   const p=await invoke("trace_interrupts",{actions:[{kind:"request",device:3},{kind:"ack"},{kind:"request",device:1},{kind:"ack"},{kind:"eoi"}]});
+   if(JSON.stringify(p.frames[3].service)!=="[3,1]"||JSON.stringify(p.frames[4].service)!=="[3]")throw Error("Native nested priority mismatch");
+   await clickWhenEnabled('[data-testid="handshake-run"]',63);
+   await wait(()=>sourceNode("handshake-position")?.textContent==="1 / 5","Handshake start");
+   await clickWhenEnabled('[data-testid="handshake-next"]',63);
+   await wait(()=>sourceNode("handshake-event")?.textContent.includes("REJECTED"),"Handshake rejected edge");
+   await clickWhenEnabled('[data-testid="handshake-next"]',63);
+   await wait(()=>sourceNode("handshake-event")?.textContent.includes("CAPTURE AB"),"Handshake capture");
+   await clickWhenEnabled('[data-testid="irq-run"]',63);
+   await wait(()=>sourceNode("irq-position")?.textContent==="1 / 13","IRQ start");
+   await clickWhenEnabled('[data-testid="irq-last"]',63);
+   await wait(()=>sourceNode("irq-service")?.textContent.startsWith("Service: —"),"IRQ completed service");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

@@ -1,6 +1,11 @@
 import {CaptureLesson} from "./CaptureLesson";
 import {AdditionLesson} from "./AdditionLesson";
 import {ArithmeticLab} from "./ArithmeticLab";
+import {CacheLab} from "./CacheLab";
+import {MemoryLab} from "./MemoryLab";
+import {VirtualMemoryLab} from "./VirtualMemoryLab";
+import {IoTransferLab} from "./IoTransferLab";
+import {IoControlLab} from "./IoControlLab";
 import {RepresentationLesson} from "./RepresentationLesson";
 import {HalfAdderLesson} from "./HalfAdderLesson";
 import {curriculum} from "./curriculum";
@@ -19,8 +24,10 @@ export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"e
  ["academy-capture","03",fa?"ترکیب مدار و ثبات":"Circuit and register",fa?"نمونه‌برداری با لبه ساعت":"Capture on a clock edge"],
  ["academy-representation","04",fa?"نمایش داده‌ها":"Data representation",fa?"بیت، مبنا و مکمل دو":"Bits, radices and signed words"],
  ["academy-arithmetic","05",fa?"آزمایشگاه محاسبات":"Arithmetic lab",fa?"ضرب Booth و الگوریتم‌های تقسیم":"Booth and division algorithms"],
- ["academy-practice","06",fa?"آزمون و تمرین":"Practice and assessment",fa?"مرور و ارزیابی":"Review and assess"],
- ["academy-chapters","07",fa?"فهرست فصل‌های مانو":"Mano chapter index",fa?"۱۳ فصل؛ وضعیت هر درس":"13 chapters with coverage status"],
+ ["academy-io","06",fa?"آزمایشگاه ورودی و خروجی":"I/O laboratory",fa?"DMA، صف و کنترل وقفه":"DMA, FIFO and interrupt control"],
+ ["academy-cache","07",fa?"آزمایشگاه حافظه نهان":"Cache laboratory",fa?"کش، تراشه‌های RAM و حافظه انجمنی":"Cache, RAM chips and associative memory"],
+ ["academy-practice","08",fa?"آزمون و تمرین":"Practice and assessment",fa?"مرور و ارزیابی":"Review and assess"],
+ ["academy-chapters","09",fa?"فهرست فصل‌های مانو":"Mano chapter index",fa?"۱۳ فصل؛ وضعیت هر درس":"13 chapters with coverage status"],
  ] as const;
  return <section className="learnIndex" aria-label={fa?"مسیر یادگیری":"Learning path"}>
  <nav className="academyNav" aria-label={fa?"دسترسی سریع آموزش":"Academy quick navigation"} data-testid="academy-nav">{sections.map(([id,n,title,description])=><button key={id} data-testid={"jump-"+id} onClick={()=>jump(id)}><span className="academyNavNumber" dir="ltr">{n}</span><span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true" className="academyNavArrow">{fa?"←":"→"}</span></button>)}</nav>
@@ -30,9 +37,11 @@ export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"e
  <div id="academy-representation" className="academyAnchor" tabIndex={-1}><RepresentationLesson lang={lang}/></div>
  <div id="academy-addition" className="academyAnchor" tabIndex={-1}><AdditionLesson lang={lang} onCpu={onCpu}/></div>
  <div id="academy-arithmetic" className="academyAnchor" tabIndex={-1}><ArithmeticLab lang={lang}/></div>
+ <div id="academy-io" className="academyAnchor" tabIndex={-1}><IoTransferLab lang={lang}/><IoControlLab lang={lang}/></div>
+ <div id="academy-cache" className="academyAnchor" tabIndex={-1}><CacheLab lang={lang}/><MemoryLab lang={lang}/><VirtualMemoryLab lang={lang}/></div>
  <div id="academy-practice" className="academyAnchor" tabIndex={-1}><LearningPractice lang={lang}/></div>
  <h2 id="academy-chapters" className="academyAnchor" tabIndex={-1}>{fa?"مسیر یادگیری مانو":"Mano learning path"}</h2><p className="hint">{fa?"۱۳ درسنامه مقدماتی تألیفی مطابق موضوعات نسخه سوم؛ دوره کامل و تمام شبیه‌سازها هنوز تکمیل نشده‌اند.":"Thirteen original introductory lessons aligned with the third-edition chapter topics. Full courses and all simulations are not yet complete."}</p>
- <div className="learnChapters academyChapters">{curriculum.map(([en,faTitle,enBody,faBody,example,target],i)=><div key={i}><details data-testid={"chapter-"+(i+1)}><summary><span dir="ltr">{String(i+1).padStart(2,"0")}</span><strong>{fa?faTitle:en}</strong><small>{target==="planned"?(fa?"درس مقدماتی · شبیه‌ساز در برنامه":"Intro · simulator planned"):(fa?"درس مقدماتی":"Intro lesson")}</small></summary><p>{fa?faBody:enBody}</p><code dir="ltr">{example}</code>{target==="rtl"&&<button onClick={onRtl}>{fa?"آزمایش در مترجم":"Try translator"}</button>}{target==="cpu"&&<button onClick={i===9?()=>jump("academy-addition"):onCpu}>{i===9?(fa?"آزمایش جمع و سرریز":"Try addition and overflow"):(fa?"آزمایش در پردازنده":"Try Computer")}</button>}{target==="lab"&&(i===0?<button onClick={()=>jump("academy-logic")}>{fa?"آزمایش نیم‌جمع‌کننده":"Try half-adder"}</button>:<button onClick={()=>onExperiment("mux")}>{fa?"آزمایش مالتی‌پلکسر":"Try multiplexer"}</button>)}{i===9&&<button data-testid="learn-arithmetic" onClick={()=>jump("academy-arithmetic")}>{fa?"آزمایش ضرب و تقسیم":"Try multiplication and division"}</button>}{i===2&&<button onClick={()=>jump("academy-representation")}>{fa?"آزمایش نمایش داده":"Try data representation"}</button>}</details></div>)}</div>
+ <div className="learnChapters academyChapters">{curriculum.map(([en,faTitle,enBody,faBody,example,target],i)=><div key={i}><details data-testid={"chapter-"+(i+1)}><summary><span dir="ltr">{String(i+1).padStart(2,"0")}</span><strong>{fa?faTitle:en}</strong><small>{target==="planned"&&i===10?(fa?"درس مقدماتی · آزمایشگاه انتقال":"Intro · I/O transfer lab"):target==="planned"&&i===11?(fa?"درس مقدماتی · آزمایشگاه حافظه":"Intro · memory lab"):target==="planned"?(fa?"درس مقدماتی · شبیه‌ساز در برنامه":"Intro · simulator planned"):(fa?"درس مقدماتی":"Intro lesson")}</small></summary><p>{fa?faBody:enBody}</p><code dir="ltr">{example}</code>{target==="rtl"&&<button onClick={onRtl}>{fa?"آزمایش در مترجم":"Try translator"}</button>}{target==="cpu"&&<button onClick={i===9?()=>jump("academy-addition"):onCpu}>{i===9?(fa?"آزمایش جمع و سرریز":"Try addition and overflow"):(fa?"آزمایش در پردازنده":"Try Computer")}</button>}{target==="lab"&&(i===0?<button onClick={()=>jump("academy-logic")}>{fa?"آزمایش نیم‌جمع‌کننده":"Try half-adder"}</button>:<button onClick={()=>onExperiment("mux")}>{fa?"آزمایش مالتی‌پلکسر":"Try multiplexer"}</button>)}{i===9&&<button data-testid="learn-arithmetic" onClick={()=>jump("academy-arithmetic")}>{fa?"آزمایش ضرب و تقسیم":"Try multiplication and division"}</button>}{i===10&&<button data-testid="learn-io" onClick={()=>jump("academy-io")}>{fa?"آزمایش DMA و صف":"Try DMA and FIFO"}</button>}{i===11&&<button data-testid="learn-cache" onClick={()=>jump("academy-cache")}>{fa?"آزمایش حافظه نهان":"Try cache mapping and policies"}</button>}{i===2&&<button onClick={()=>jump("academy-representation")}>{fa?"آزمایش نمایش داده":"Try data representation"}</button>}</details></div>)}</div>
  <h2>{fa?"آزمایش‌های قطعات دیجیتال":"Digital component experiments"}</h2>
  {experiments.map(e=><article key={e.id}><h3>{e[lang]}</h3><p>{fa?e.exFa:e.exEn}</p><button data-testid={"learn-"+e.id} onClick={()=>onExperiment(e.id)}>{fa?"باز کردن مدار":"Open circuit"}</button></article>)}
  <article><h3>{fa?"آزمایش فلیپ‌فلاپ‌ها":"Flip-flop experiment"}</h3><p>{fa?"در مدار ترتیبی، خروجی به وضعیت قبلی هم وابسته است. ورودی D را هنگام ثابت بودن CLK تغییر دهید و سپس یک لبه بالارونده ایجاد کنید. تغییر خروجی Q را در نمودار زمانی مقایسه کنید.":"Sequential outputs depend on the previous state. Change D while CLK stays high, then create a rising edge. Compare the Q transitions in the calculated waveform."}</p><button data-testid="learn-sequential" onClick={onSequential}>{fa?"باز کردن آزمایشگاه ترتیبی":"Open sequential lab"}</button></article>
