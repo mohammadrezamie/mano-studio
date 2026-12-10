@@ -467,3 +467,59 @@ test("Live device events and watch stops preserve clock counts and original hist
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Guided interrupt lab protects drafts and displays actual hardware-cycle checkpoints in both languages",async()=>{
+ const url="http://127.0.0.1:4278";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4278","--strictPort"],{stdio:"ignore"});
+ const fixtures=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,fixture})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.interruptCalls=[];
+     const initial={...fixture.initial,pc:0x100,ien:false,r:false,tr:0,fgi:true,fgo:false,input:0x42};
+     // UI transport fixture, not an emulator. Actual timing is checked in native Rust and installed smoke.
+     const frames=Array.from({length:11},(_,i)=>({...fixture.frames[0],timing:i<8?i%4:i-8,interrupt:i>=8,source_line:i<8?i<4?2:3:null,memory_read:null,memory_write:null,registers:{...initial,pc:i<4?0x101:i<9?0x102:i===9?0:1,sc:i===3||i===7||i===10?0:i<8?(i%4)+1:i-7,ien:i>=3&&i<10,r:i>=7&&i<10,tr:i>=8?0x102:0}}));
+     frames[8].rtl="AR ← 0, TR ← PC";
+     frames[9].rtl="M[AR] ← TR, PC ← 0";frames[9].memory_write=[0,0x102];
+     frames[10].rtl="PC ← PC + 1, IEN ← 0, R ← 0";
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="cpu_debug_start"){window.interruptCalls.push({command,args});return {session:21,revision:0,trace:{initial,image:[],frames:[],stop:"READY"}};}
+      if(command==="cpu_debug_advance"){window.interruptCalls.push({command,args});return {session:21,revision:1,trace:{initial,image:[],frames,stop:"INTERRUPT_COMPLETE"}};}
+      return {};
+     }}};
+    },{lang,fixture:fixtures.halt});
+    const get=id=>page.getByTestId(id);
+    const clock=async n=>page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n),n);
+    await page.goto(url);await get("nav-cpu").click();await get("cpu-source").fill("HLT");await get("cpu-limit").selectOption("32");
+    await get("cpu-interrupt-lesson").locator("summary").click();
+    assert.equal(await get("cpu-start-interrupt-lesson").isDisabled(),true);
+    await get("cpu-load-interrupt-example").click();await get("cpu-example-cancel").click();
+    assert.equal(await get("cpu-source").inputValue(),"HLT");
+    await get("cpu-load-interrupt-example").click();await get("cpu-example-confirm").click();
+    const source=await get("cpu-source").inputValue();
+    assert.equal(source,"ORG 100\nION\nCLA\nHLT\nORG 001\nINP\nION\nBUN I 000\nEND");
+    await get("cpu-start-interrupt-lesson").click();await clock("0 / 0");
+    assert.equal(await get("cpu-interrupt-lesson").locator('[data-result="pending"]').count(),8);
+    await get("cpu-live-controls").locator("summary").click();await get("cpu-live-continue").click();await clock("11 / 11");
+    assert.equal(await get("cpu-interrupt-lesson").locator('[data-result="pass"]').count(),5);
+    assert.equal(await get("cpu-interrupt-lesson").locator('[data-result="pending"]').count(),3);
+    assert.match(await get("cpu-interrupt-count").textContent(),/1$/);
+    assert.match(await get("cpu-instruction-count").textContent(),/2$/);
+    await get("cpu-interrupt-lesson").locator("tr").filter({has:page.getByRole("button",{name:"10",exact:true})}).getByRole("button").click();
+    await clock("10 / 11");assert.match(await get("cpu-clock").textContent(),/RT1/);
+    await get("cpu-interrupt-cycle").waitFor();assert.equal(await get("cpu-jump-source").count(),0);
+    assert.match(await get("cpu-transfer").textContent(),/TR/);
+    assert.match(await get("cpu-interrupt-registers").textContent(),/TR = 0102/);
+    assert.deepEqual(await page.evaluate(()=>window.interruptCalls),[
+     {command:"cpu_debug_start",args:{source,config:{ac:0,e:false,input:0x42,fgi:true,fgo:false,interrupt_service:true}}},
+     {command:"cpu_debug_advance",args:{session:21,expectedRevision:0,expectedClocks:0,budget:32,breakpoint:null,untilBoundary:false}}
+    ]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

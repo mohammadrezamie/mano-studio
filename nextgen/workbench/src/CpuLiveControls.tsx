@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {parseTraceAddress} from "./trace-navigation.js";
-export type InitialConfig={ac:number;e:boolean;input:number;fgi:boolean;fgo:boolean};
+export type InitialConfig={ac:number;e:boolean;input:number;fgi:boolean;fgo:boolean;interrupt_service?:boolean};
 export type LiveCursor={session:number;revision:number};
 export type LiveWatch={address:number;mode:"read"|"write"|"both"};
 export type DeviceAction={kind:"input";byte:number}|{kind:"acknowledge_output"};
@@ -12,11 +12,12 @@ function hexValue(text:string,digits:number):number|null{
 export function CpuLiveControls({lang,blocked,cursor,stop,index,count,budget,registers,onStart,onAdvance,onDevice,onEnd,onLatest}:{lang:"en"|"fa";blocked:boolean;cursor:LiveCursor|null;stop:string|null;index:number;count:number;budget:number;registers:DeviceRegisters|null;onStart:(config:InitialConfig)=>void;onAdvance:(budget:number,breakpoint:number|null,boundary:boolean,watch:LiveWatch|null)=>void;onDevice:(action:DeviceAction)=>void;onEnd:()=>void;onLatest:()=>void}){
  const fa=lang==="fa";
  const [ac,setAc]=useState("0000"),[input,setInput]=useState("00"),[e,setE]=useState(false),[fgi,setFgi]=useState(false),[fgo,setFgo]=useState(true),[breakAt,setBreakAt]=useState("");
+ const [interruptService,setInterruptService]=useState(false);
  const [watchAt,setWatchAt]=useState(""),[watchMode,setWatchMode]=useState<LiveWatch["mode"]>("both"),[deviceByte,setDeviceByte]=useState("00");
  const watchAddress=parseTraceAddress(watchAt),invalidWatch=!!watchAt.trim()&&watchAddress===null,deviceValue=hexValue(deviceByte,2);
  const acValue=hexValue(ac,4),inputValue=hexValue(input,2),breakpoint=parseTraceAddress(breakAt);
  const invalidBreak=!!breakAt.trim()&&breakpoint===null;
- const atLatest=index===count,canAdvance=!!cursor&&["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT"].includes(stop??"")&&atLatest&&!blocked;
+ const atLatest=index===count,canAdvance=!!cursor&&["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT","INTERRUPT_COMPLETE"].includes(stop??"")&&atLatest&&!blocked;
  const canDevice=canAdvance&&registers?.sc===0&&registers.running;
  return <details className="cpuTraceDebugger" data-testid="cpu-live-controls">
   <summary>{fa?"اجرای زنده و توقف پیش از دستور":"Live execution & pre-fetch breakpoint"}</summary>
@@ -27,14 +28,16 @@ export function CpuLiveControls({lang,blocked,cursor,stop,index,count,budget,reg
    <label><input type="checkbox" checked={e} onChange={event=>setE(event.target.checked)} disabled={blocked} data-testid="cpu-live-e"/> E</label>
    <label><input type="checkbox" checked={fgi} onChange={event=>setFgi(event.target.checked)} disabled={blocked} data-testid="cpu-live-fgi"/> FGI</label>
    <label><input type="checkbox" checked={fgo} onChange={event=>setFgo(event.target.checked)} disabled={blocked} data-testid="cpu-live-fgo"/> FGO</label>
-   <button className="primary" data-testid="cpu-live-start" disabled={blocked||acValue===null||inputValue===null} onClick={()=>{if(acValue!==null&&inputValue!==null)onStart({ac:acValue,e,input:inputValue,fgi,fgo});}}>{fa?"شروع نشست جدید":"Start new session"}</button>
+   <label><input type="checkbox" checked={interruptService} onChange={event=>setInterruptService(event.target.checked)} disabled={blocked} data-testid="cpu-live-interrupt"/> {fa?"چرخه وقفه مانو":"Mano interrupt cycles"}</label>
+   <button className="primary" data-testid="cpu-live-start" disabled={blocked||acValue===null||inputValue===null} onClick={()=>{if(acValue!==null&&inputValue!==null)onStart({ac:acValue,e,input:inputValue,fgi,fgo,...(interruptService?{interrupt_service:true}:{})});}}>{fa?"شروع نشست جدید":"Start new session"}</button>
   </div>
+  <p className="hint">{fa?"در حالت وقفه، R با پرچم‌های پیش از لبه ساعت در T3 به بعد ثبت می‌شود. در RT0 تا RT2 آدرس بازگشت در M[000] ذخیره و PC به 001 منتقل می‌شود. برنامه باید روتین سرویس خودش را داشته باشد.":"Interrupt mode samples pre-edge flags at T3 and later. RT0–RT2 save the return address at M[000] and transfer PC to 001. Your program must provide its own service routine."}</p>
   {(acValue===null||inputValue===null)&&<p role="status">{fa?"AC حداکثر ۴ رقم هگز و INPR حداکثر ۲ رقم هگز است.":"AC accepts up to four hex digits; INPR up to two."}</p>}
   {cursor&&<>
    <div className="cpuDebugControls">
     <label>{fa?"آدرس توقف پیش از واکشی":"Stop before fetch (hex)"}<input data-testid="cpu-live-break" dir="ltr" value={breakAt} onChange={event=>setBreakAt(event.target.value)} aria-invalid={invalidBreak} disabled={blocked} placeholder="100"/></label>
     <button data-testid="cpu-live-clock" disabled={!canAdvance} onClick={()=>onAdvance(1,null,false,null)}>{fa?"اجرای یک سیکل":"Execute one clock"}</button>
-    <button data-testid="cpu-live-instruction" disabled={!canAdvance} onClick={()=>onAdvance(7,null,true,null)}>{fa?"اجرای یک دستور":"Execute one instruction"}</button>
+    <button data-testid="cpu-live-instruction" disabled={!canAdvance} onClick={()=>onAdvance(7,null,true,null)}>{fa?"اجرای یک دستور یا چرخه وقفه":"Execute one instruction / interrupt cycle"}</button>
     <button data-testid="cpu-live-continue" disabled={!canAdvance||invalidBreak||invalidWatch} onClick={()=>onAdvance(budget,breakpoint,false,watchAddress===null?null:{address:watchAddress,mode:watchMode})}>{fa?"ادامه اجرا":"Continue execution"} ({budget})</button>
     <button data-testid="cpu-live-end" disabled={blocked} onClick={onEnd}>{fa?"پایان نشست":"End session"}</button>
    </div>
