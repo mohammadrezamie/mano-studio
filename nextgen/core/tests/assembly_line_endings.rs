@@ -170,3 +170,28 @@ fn invalid_assembly_values_point_at_the_original_value_without_changing_the_gram
     let invalid=assemble_program("ORG FFF\nCLA\nHLT").unwrap_err();
     assert_eq!((invalid.code,invalid.line,invalid.column),("ASM_RANGE",3,None));
 }
+
+#[test]
+fn symbolic_label_diagnostics_locate_the_declaration_without_accepting_bad_source() {
+    let cases = [
+        ("\u{feff}2bad, HLT", "ASM_LABEL", 1, 1),
+        ("\u{2003}\tHLT: INC", "ASM_LABEL", 1, 3),
+        ("  bad 😀 name\t , INC", "ASM_LABEL", 1, 3),
+        ("\t: HLT", "ASM_LABEL", 1, 2),
+        ("# preface\r\n\tentry, ORG 100", "ASM_LABEL", 2, 2),
+        ("entry: INC\r\u{2003}ENTRY , HLT", "ASM_DUPLICATE_LABEL", 2, 2),
+        ("start, INC\r\nentry: HLT\r  EnTrY:", "ASM_DUPLICATE_LABEL", 3, 3),
+    ];
+    for (source, code, line, column) in cases {
+        let diagnostic = assemble_program(source).unwrap_err();
+        assert_eq!((diagnostic.code, diagnostic.line, diagnostic.column), (code, line, Some(column)), "{source:?}");
+        for mode in [ReverseMode::Compact, ReverseMode::Addressed] {
+            let diagnostic = assembly_to_rtl(source, mode).unwrap_err();
+            assert_eq!((diagnostic.code, diagnostic.line, diagnostic.column), (code, line, column), "{source:?}");
+        }
+    }
+    let valid = "entry: INC\r\n LDA ENTRY\r final, HLT";
+    let p = assemble_program(valid).unwrap();
+    assert_eq!(p.words.iter().map(|w| w.word).collect::<Vec<_>>(), [0x7020, 0x2000, 0x7001]);
+    assert_eq!(assembly_to_rtl(valid, ReverseMode::Addressed).unwrap().blocks.len(), 3);
+}
