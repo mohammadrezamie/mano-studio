@@ -1205,6 +1205,36 @@ async function ready(){
     if(previousAcademyProgress===null)localStorage.removeItem(academyProgressKey);
     else localStorage.setItem(academyProgressKey,previousAcademyProgress);
    }
+   // Chapter 10 real native register algorithms, no substitute browser engine.
+   stage=55;
+   const booth=await invoke("trace_arithmetic",{algorithm:"booth",width:16,left:32768,right:65535});
+   if(booth.product!==32768||booth.steps.length!==16||booth.steps[0].trial!==32768||booth.steps[0].a!==16384)throw Error("Native minimum Booth operand mismatch");
+   for(const algorithm of ["restoring","nonrestoring"]){
+    const division=await invoke("trace_arithmetic",{algorithm,width:8,left:101,right:7});
+    if(division.quotient!==14||division.remainder!==3||division.steps.length!==8||division.overflow)throw Error("Native division mismatch");
+   }
+   const overflow=await invoke("trace_arithmetic",{algorithm:"signed_division",width:8,left:128,right:255});
+   if(overflow.quotient!==128||overflow.remainder!==0||!overflow.overflow)throw Error("Native signed division overflow mismatch");
+   let divisionRefused=false;try{await invoke("trace_arithmetic",{algorithm:"restoring",width:8,left:1,right:0});}catch(e){divisionRefused=e==="ARITHMETIC_ZERO";}
+   if(!divisionRefused)throw Error("Native division by zero accepted");
+   await clickWhenEnabled('[data-testid="nav-learn"]',55);
+   await clickWhenEnabled('[data-testid="jump-academy-arithmetic"]',55);
+   await clickWhenEnabled('[data-testid="arithmetic-case-0"]',55);
+   const arithmeticInput=(id,value)=>{const el=sourceNode(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,value);el.dispatchEvent(new Event("input",{bubbles:true}));};
+   arithmeticInput("arithmetic-prediction","8");
+   await clickWhenEnabled('[data-testid="arithmetic-run"]',55);
+   await wait(()=>sourceNode("arithmetic-clock")?.textContent==="0 / 4","Arithmetic initial state");
+   await clickWhenEnabled('[data-testid="arithmetic-next"]',55);
+   await wait(()=>sourceNode("arithmetic-a-bits")?.textContent==="00100"&&sourceNode("arithmetic-q-bits")?.textContent==="0111","Booth register step");
+   await clickWhenEnabled('[data-testid="arithmetic-last"]',55);
+   await wait(()=>sourceNode("arithmetic-result")?.textContent.includes("P = 8")&&sourceNode("arithmetic-feedback")?.textContent.includes("Prediction correct"),"Booth final prediction");
+   await clickWhenEnabled('[data-testid="arithmetic-case-3"]',55);
+   arithmeticInput("arithmetic-prediction","128");arithmeticInput("arithmetic-remainder-prediction","0");
+   await clickWhenEnabled('[data-testid="arithmetic-run"]',55);
+   await wait(()=>sourceNode("arithmetic-clock")?.textContent==="0 / 8","Signed division initial state");
+   await clickWhenEnabled('[data-testid="arithmetic-last"]',55);
+   await wait(()=>sourceNode("arithmetic-result")?.textContent.includes("Q = 128")&&sourceNode("arithmetic-overflow")?.textContent.includes("Overflow:"),"Signed division overflow");
+   console.info("Installed Chapter 10 native arithmetic traces and bilingual teaching controls verified.");
    // Load a synthetic, Qt-shaped project through the installed Home picker.
    // Do not open or write any external document as part of this acceptance check.
    stage=56;

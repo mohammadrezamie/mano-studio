@@ -945,7 +945,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),6);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),7);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -4265,6 +4265,50 @@ test("Update readiness explains observed registration without opening native upd
      assert.deepEqual(await page.evaluate(()=>window.updateCalls),[]);
     }finally{await page.close();}
    }
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Arithmetic academy native transport, boundary controls and progress in both languages",async()=>{
+ const url="http://127.0.0.1:4282";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4282","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  // Literal known Booth trace for -8 * -1; IPC fixture only, not a second engine.
+  const fixture={algorithm:"booth",width:4,operand_a:-8,operand_b:-1,initial_q:15,product:8,quotient:null,remainder:null,correction:0,overflow:false,steps:[
+   {cycle:1,operation:"sub_m",pair:2,before_a:0,before_q:15,before_q_minus_1:0,shifted:null,trial:8,restored:false,a:4,q:7,q_minus_1:1},
+   {cycle:2,operation:"noop",pair:3,before_a:4,before_q:7,before_q_minus_1:1,shifted:null,trial:4,restored:false,a:2,q:3,q_minus_1:1},
+   {cycle:3,operation:"noop",pair:3,before_a:2,before_q:3,before_q_minus_1:1,shifted:null,trial:2,restored:false,a:1,q:1,q_minus_1:1},
+   {cycle:4,operation:"noop",pair:3,before_a:1,before_q:1,before_q_minus_1:1,shifted:null,trial:1,restored:false,a:0,q:8,q_minus_1:1}
+  ]};
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,fixture})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.arithmeticCalls=[];window.badArithmetic=false;
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="trace_arithmetic"){window.arithmeticCalls.push(args);return window.badArithmetic?{...fixture,product:9}:fixture;}
+      return {};
+     }}};
+    },{lang,fixture});
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-learn").click();await get("jump-academy-arithmetic").click();
+    await get("arithmetic-left").fill("10");assert.equal(await get("arithmetic-run").isDisabled(),true);
+    await get("arithmetic-case-1").click();await get("arithmetic-right").fill("0");assert.equal(await get("arithmetic-run").isDisabled(),true);
+    await get("arithmetic-case-0").click();await get("arithmetic-prediction").fill("8");
+    await get("arithmetic-run").click();await get("arithmetic-clock").waitFor();
+    assert.equal(await get("arithmetic-clock").textContent(),"0 / 4");assert.equal(await get("arithmetic-result").count(),0);
+    await get("arithmetic-next").click();assert.equal(await get("arithmetic-a-bits").textContent(),"00100");
+    assert.equal(await get("arithmetic-q-bits").textContent(),"0111");
+    await get("arithmetic-last").click();assert.match(await get("arithmetic-result").textContent(),/P = 8/);
+    assert.equal(await get("arithmetic-progress").textContent(),"1/4");
+    assert.deepEqual(await page.evaluate(()=>window.arithmeticCalls),[{algorithm:"booth",width:4,left:8,right:15}]);
+    await get("arithmetic-retry").click();await page.evaluate(()=>window.badArithmetic=true);
+    await get("arithmetic-run").click();await get("arithmetic-error").waitFor();assert.equal(await get("arithmetic-result").count(),0);
+    await page.reload();await get("nav-learn").click();assert.equal(await get("arithmetic-progress").textContent(),"1/4");
+   }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}
 });

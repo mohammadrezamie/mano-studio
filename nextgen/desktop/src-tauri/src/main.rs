@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Manager, State};
 mod cpu;
+mod arithmetic;
 mod export;
 mod export_probe;
 mod updater;
@@ -198,7 +199,7 @@ fn main() {
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
         .manage(updater::UpdateRuntimeState::default())
         .manage(cpu::DebugRuntime::default())
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device, arithmetic::trace_arithmetic])
         .setup(move |app| {
             if enabled {
                 if let Some(expected) = args.iter().find_map(|arg| arg.strip_prefix("--smoke-expect-package=")) {
