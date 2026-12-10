@@ -1167,13 +1167,14 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await edgeGate.getAttribute("transform"),"translate(820 384)");
   await page.getByRole("button",{name:"Undo",exact:true}).click();
   assert.notEqual(await edgeGate.getAttribute("transform"),"translate(820 384)","outward no-ops must not add undo entries");
-  const wide=structuredClone(legacy);
-  wide.payload.gates[0].inputs.push("Cin");
+  // The maximum Qt gate arity is four; three and four have their own positive fixture.
+  const tooWide=structuredClone(legacy);
+  tooWide.payload.gates[0].inputs.push("Cin","A","B");
   const outside=structuredClone(legacy);
   outside.payload.positions[0][1]=2000;
   for(const payload of [
    JSON.stringify({...legacy,kind:"cpu-run",payload:{steps:[]}}),
-   JSON.stringify(wide),
+   JSON.stringify(tooWide),
    JSON.stringify(outside),
    JSON.stringify({...layoutless,positions:null}),
    JSON.stringify({...layoutless,unexpected:true}),
