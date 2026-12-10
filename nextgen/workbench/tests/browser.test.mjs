@@ -945,7 +945,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),8);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),9);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -4416,6 +4416,38 @@ test("Virtual memory laboratory validates addresses and replays native translati
  await get("vm-view-lru").click();assert.equal(await get("vm-policy").inputValue(),"lru");
  assert.deepEqual(await page.evaluate(()=>window.vmCalls.map(x=>x.policy)),["fifo","lru"]);
  await get("vm-size").selectOption("2");assert.equal(await get("vm-comparison").count(),0);
+ }finally{await page.close();}
+ }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("I/O laboratory validates DMA range and atomic FIFO edges in both locales",async()=>{
+ const url="http://127.0.0.1:4286";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4286","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){
+ const page=await browser.newPage();
+ try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.ioCalls=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="trace_fifo"){window.ioCalls.push(args);return {capacity:4,frames:[
+ {read_value:null,error:"underflow",read_pointer:0,write_pointer:0,contents:[],cells:[0,0,0,0]},
+ {read_value:null,error:null,read_pointer:0,write_pointer:1,contents:[8],cells:[8,0,0,0]},
+ {read_value:8,error:null,read_pointer:1,write_pointer:2,contents:[7],cells:[8,7,0,0]}
+ ]};}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("dma-start").fill("3F");assert.equal(await get("dma-run").isDisabled(),true);
+ await get("fifo-source").fill("RW 10000");assert.equal(await get("fifo-run").isDisabled(),true);
+ await get("fifo-source").fill("RW 0009\nW 0008\nRW 0007");await get("fifo-run").click();await get("fifo-position").waitFor();
+ assert.match(await get("fifo-event").textContent(),/underflow/);await get("fifo-last").click();assert.equal(await get("fifo-result").textContent(),"0007");
+ assert.deepEqual(await page.evaluate(()=>window.ioCalls),[{capacity:4,edges:[{read:true,write:9},{read:false,write:8},{read:true,write:7}]}]);
  }finally{await page.close();}
  }
  }finally{await browser?.close();server.kill();}
