@@ -19,6 +19,8 @@ const id=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_-]{0
 function fail():never{throw Error("PROJECT_FORMAT");}
 function position(v:unknown,max:number):v is number{return typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max;}
 const legacyName=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(v);
+// The hyphen is outside Qt's signal namespace and keeps probe identity separate.
+const qtProbeId=(label:string)=>"QtProbe-"+label;
 const exactKeys=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 function legacyUnsupported():never{throw Error("PROJECT_LEGACY_UNSUPPORTED");}
 
@@ -122,7 +124,7 @@ function importQtCircuit(raw:unknown):Circuit{
  const nodes:Part[]=[],wires:Wire[]=[],signals=new Set<string>(),ids=new Set<string>(),layoutIds=new Map<string,string>();
  function add(name:unknown,type:Kind,layoutPrefix="",arity?:WideArity):string{
   if(!legacyName(name))fail();
-  if(ids.has(name)){if(type==="PROBE"&&signals.has(name))legacyUnsupported();fail();}
+  if(ids.has(name))fail();
   if(type!=="PROBE")signals.add(name);
   ids.add(name);layoutIds.set(layoutPrefix+name,name);
   nodes.push({id:name,type,x:0,y:0,...(type==="INPUT"?{value:0}:{}),...(arity?{arity}:{})});
@@ -142,9 +144,15 @@ function importQtCircuit(raw:unknown):Circuit{
    wires.push({from:source,to:target,pin});
   });
  }
+ const outputNames=new Set<string>();
  for(const out of raw.outputs){
-  if(!Array.isArray(out)||out.length!==2||!legacyName(out[1])||!signals.has(out[1]))fail();
-  wires.push({from:out[1],to:add(out[0],"PROBE","@"),pin:0});
+  if(!Array.isArray(out)||out.length!==2||!legacyName(out[0])||!legacyName(out[1])||!signals.has(out[1])||outputNames.has(out[0]))fail();
+  const [label,signal]=out,aliased=signals.has(label),target=aliased?qtProbeId(label):label;
+  outputNames.add(label);
+  if(ids.has(target))fail();
+  ids.add(target);layoutIds.set("@"+label,target);
+  nodes.push({id:target,type:"PROBE",x:0,y:0,...(aliased?{label}:{})});
+  wires.push({from:signal,to:target,pin:0});
  }
  if(wires.some(w=>!signals.has(w.from)))fail();
 
@@ -236,7 +244,7 @@ export function readProject(text:string):Circuit{
  }
  if(!record(raw)||!exactKeys(raw,["format","version","nodes","wires"])||raw.format!=="mano-circuit"||raw.version!==1||!Array.isArray(raw.nodes)||!Array.isArray(raw.wires))fail();
  if(raw.nodes.length>MAX_CIRCUIT_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
- const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>();
+ const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>(),probeNames=new Set<string>();
  for(const n of raw.nodes){
   if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,820)||!position(n.y,384))fail();
   const type=n.type as Kind;
@@ -254,8 +262,18 @@ export function readProject(text:string):Circuit{
    if(pins[type]!==2||(n.arity!==3&&n.arity!==4))fail();
    arity=n.arity;fields.push("arity");
   }
+  let label:string|undefined;
+  if(Object.hasOwn(n,"label")){
+   if(type!=="PROBE"||!legacyName(n.label)||n.id!==qtProbeId(n.label))fail();
+   label=n.label;fields.push("label");
+  }
+  if(type==="PROBE"){
+   const name=label??n.id;
+   if(probeNames.has(name))fail();
+   probeNames.add(name);
+  }
   if(!exactKeys(n,fields))fail();
-  const part:Part={id:n.id,type,x:n.x,y:n.y,...(type==="INPUT"?{value:n.value as number}:{}),...(arity?{arity}:{})};
+  const part:Part={id:n.id,type,x:n.x,y:n.y,...(type==="INPUT"?{value:n.value as number}:{}),...(arity?{arity}:{}),...(label?{label}:{})};
   ids.add(n.id);nodes.push(part);
  }
  for(const w of raw.wires){

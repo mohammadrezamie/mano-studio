@@ -213,3 +213,77 @@ test("Qt three/four-input circuits keep exact truth functions, pins and native f
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Qt output names may match separate signals without losing labels, wiring or values",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const valid=await fixture("qt-beta-probe-aliases.mano");
+  const source=JSON.parse(valid.buffer).payload;
+  for(const [lang,width] of [["en",1280],["fa",430]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   const page=await context.newPage();
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(language=>{localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",language);},lang);
+   await page.goto(origin);
+   await open(page,valid);
+   const probe=page.locator('[data-node="QtProbe-A"]');
+   await probe.waitFor({timeout:3000});
+   assert.equal(await probe.getAttribute("aria-label"),"A · PROBE");
+   assert.equal(await probe.locator("text").first().textContent(),"A");
+   assert.equal(await page.locator('[data-node="A"]').getAttribute("aria-label"),"A · INPUT");
+   await probe.focus();
+   assert.equal(await page.locator(".selectedCard strong").textContent(),"A");
+   await page.getByTestId("truth-toggle").click();
+   await page.getByTestId("truth-generate").click();
+   const truth=page.getByTestId("truth-table");
+   await truth.waitFor();
+   assert.deepEqual((await truth.getByRole("columnheader").allTextContents()).slice(0,5),["A","B","A","X","Y"]);
+   const rows=await truth.locator("[data-truth-row]").evaluateAll(items=>items.map(row=>Array.from(row.querySelectorAll("td")).slice(0,5).map(cell=>Number(cell.textContent))));
+   assert.deepEqual(rows,[[0,0,0,0,0],[0,1,1,1,0],[1,0,0,1,1],[1,1,1,0,1]]);
+   await page.getByTestId("truth-apply-1").click();
+   await page.locator('[data-probe="QtProbe-A"]').filter({hasText:/^1$/}).waitFor();
+   assert.equal(await page.locator('[data-probe="QtProbe-A"]').locator("..").locator("span").textContent(),"A");
+   const downloaded=page.waitForEvent("download");
+   await page.getByTestId("project-export").click();
+   const savedBytes=await readFile(await (await downloaded).path());
+   const saved=JSON.parse(savedBytes);
+   assert.deepEqual(saved.payload.nodes.filter(n=>n.type==="PROBE").map(n=>[n.id,n.label??null,n.x,n.y]),[
+    ["QtProbe-A","A",610,40],["QtProbe-X","X",610,140],["Y",null,610,240],
+   ]);
+   assert.deepEqual(saved.payload.wires.filter(w=>["QtProbe-A","QtProbe-X","Y"].includes(w.to)),
+    [{from:"B",to:"QtProbe-A",pin:0},{from:"X",to:"QtProbe-X",pin:0},{from:"A",to:"Y",pin:0}]);
+   await page.getByTestId("nav-home").click();
+   const duplicate=structuredClone(source);
+   duplicate.outputs.push(["A","A"]);
+   await open(page,payload("duplicate-output.mano",JSON.stringify({format:"mano-studio",version:1,kind:"circuit",payload:duplicate})));
+   await page.locator('[data-testid="home-project-status"][data-state="invalid"]').waitFor();
+   await page.getByTestId("nav-lab").click();
+   await page.locator('[data-probe="QtProbe-A"]').filter({hasText:/^1$/}).waitFor();
+   await page.getByTestId("nav-home").click();
+   const invalid=structuredClone(saved);
+   invalid.payload.nodes.find(n=>n.id==="QtProbe-A").label="X";
+   await open(page,payload("mismatched-label.mano",JSON.stringify(invalid)));
+   await page.locator('[data-testid="home-project-status"][data-state="invalid"]').waitFor();
+   await page.getByTestId("nav-lab").click();
+   await page.locator('[data-probe="QtProbe-A"]').filter({hasText:/^1$/}).waitFor();
+   await page.getByTestId("nav-home").click();
+   await open(page,payload("aliased-probes.mano",savedBytes));
+   assert.equal(await probe.getAttribute("aria-label"),"A · PROBE");
+   await page.locator('[data-probe="QtProbe-X"]').filter({hasText:/^1$/}).waitFor();
+   await page.getByTestId("nav-home").click();
+   const historical=structuredClone(saved);
+   delete historical.payload.nodes.find(n=>n.id==="QtProbe-A").label;
+   await open(page,payload("historical-native-id.mano",JSON.stringify(historical)));
+   await page.getByTestId("project-status").filter({hasText:lang==="fa"?/بارگذاری شد/:/Project loaded/}).waitFor();
+   assert.equal(await probe.getAttribute("aria-label"),"QtProbe-A · PROBE");
+   assert.deepEqual(errors,[]);
+   assert.deepEqual(egress,[]);
+   await context.close();
+  }
+ }finally{if(browser)await browser.close();server.kill();}
+});
