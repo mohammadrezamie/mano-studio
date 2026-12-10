@@ -1171,7 +1171,8 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const tooWide=structuredClone(legacy);
   tooWide.payload.gates[0].inputs.push("Cin","A","B");
   const outside=structuredClone(legacy);
-  outside.payload.positions[0][1]=2000;
+  // Larger valid Qt diagrams are supported, but the explicit world bound still applies.
+  outside.payload.positions[0][1]=6000;
   for(const payload of [
    JSON.stringify({...legacy,kind:"cpu-run",payload:{steps:[]}}),
    JSON.stringify(tooWide),
