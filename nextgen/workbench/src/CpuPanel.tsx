@@ -9,6 +9,10 @@ import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {CpuDataflow} from "./CpuDataflow";
 import type {DataflowFrame} from "./CpuDataflow";
+import {CpuRegisterDetail} from "./CpuRegisterDetail";
+import {CpuTraceDebugger} from "./CpuTraceDebugger";
+import {indexCpuTrace,replayMatches,parseTraceAddress} from "./trace-navigation.js";
+import type {ReplayMarkers} from "./trace-navigation.js";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
 type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
@@ -46,6 +50,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
  const [reviewedIncomplete,setReviewedIncomplete]=useState(false);
  const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(500);
+ const [markers,setMarkers]=useState<ReplayMarkers>({fetch:"",watch:"",mode:"both"});
+ const indexedTrace=useMemo(()=>trace?indexCpuTrace(trace):null,[trace]);
+ const activeMarkers=useMemo(()=>({fetch:parseTraceAddress(markers.fetch),watch:parseTraceAddress(markers.watch),mode:markers.mode}),[markers]);
  const [sourceName,setSourceName]=useState(""),[saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState("");
  const savingRef=useRef(false);
  const caveats=useMemo(()=>roundTripCaveats(source,false),[source]);
@@ -140,9 +147,12 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  useEffect(()=>{
   if(!playing)return;
   if(playbackBlocked||index>=frameCount){setPlaying(false);return;}
-  const timer=window.setTimeout(()=>setIndex(i=>Math.min(frameCount,i+1)),speed);
+  const timer=window.setTimeout(()=>{
+   const next=Math.min(frameCount,index+1);setIndex(next);
+   if(indexedTrace?.events.some(event=>event.clock===next&&replayMatches(event,activeMarkers)))setPlaying(false);
+  },speed);
   return ()=>window.clearTimeout(timer);
- },[playing,playbackBlocked,index,frameCount,speed,trace]);
+ },[playing,playbackBlocked,index,frameCount,speed,trace,indexedTrace,activeMarkers]);
  useEffect(()=>{
   const pauseWhenHidden=()=>{if(document.hidden)setPlaying(false);};
   document.addEventListener("visibilitychange",pauseWhenHidden);
@@ -207,6 +217,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  <div className="rtlActions"><button type="button" data-testid="cpu-playback" disabled={playbackBlocked} onClick={togglePlayback}>{playing?<Pause size={16}/>:<Play size={16}/>} {playing?(fa?"مکث":"Pause"):index>=frameCount?(fa?"پخش دوباره":"Replay"):(fa?"پخش چرخه‌ها":"Play clocks")}</button><button type="button" data-testid="cpu-first" onClick={()=>seekClock(0)} disabled={index===0}>{fa?"ابتدای رد":"First frame"}</button><label><span>{fa?"سرعت نمایش":"Playback speed"}</span><select data-testid="cpu-speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1000}>0.5×</option><option value={500}>1×</option><option value={250}>2×</option><option value={125}>4×</option></select></label></div>
  <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>seekClock(Number(e.target.value))}/>
  <div className="cpuRegisters" dir="ltr">{registers.map(([name,value,changed])=><div key={name} data-register={name} className={prev&&changed?"cpuChanged":""}><small>{name}</small><strong>{value}</strong>{prev&&changed&&<span aria-label={fa?"تغییر کرده":"Changed"}>•</span>}</div>)}</div>
+ <CpuRegisterDetail lang={lang} current={regs} previous={prev}/>
  <div className="cpuFlags" dir="ltr"><span data-testid="cpu-run-flag" title={fa?"پرچم اجرا در چرخهٔ انتخاب‌شده":"Run flag at the selected clock"}>S = {Number(regs.running)}</span>{(["fgi","fgo","ien"] as const).map(f=><span key={f}>{f.toUpperCase()} = {Number(regs[f])}</span>)}<span>INPR = {hex(regs.input,2)}</span><span>OUTR = {hex(regs.output,2)}</span></div>
  <p data-testid="cpu-write" dir="ltr" className="cpuWrite">{frame?.memory_write?"M["+hex(frame.memory_write[0],3)+"] ← "+hex(frame.memory_write[1]):"—"}</p>
  <p role="status" data-testid="cpu-trace-endpoint" dir={fa?"rtl":"ltr"}>{fa?"نتیجهٔ رد اجرا: ":"Trace outcome: "}<span data-testid="cpu-stop">{stopLabel}</span></p></>:<p className="hint">{fa?"ابتدا رد اجرا را بسازید، سپس چرخه‌ها را جلو و عقب ببرید.":"Generate a trace, then inspect each recorded clock forward or backward."}</p>}
@@ -215,6 +226,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine,error.column??undefined,error.code)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
  </div>}
  </div></div>
+ {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
  {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source} onSourceLine={jumpToSource}/>}
  <p className="hint">{fa?"رد اجرا محدود و از پیش محاسبه‌شده است؛ برگشت فقط نمایش را تغییر می‌دهد. وقفه‌ها و دستگاه‌های ورودی/خروجی تعاملی هنوز پشتیبانی نمی‌شوند.":"Bounded precomputed trace; stepping backward changes the displayed snapshot only. Interrupt service and interactive I/O devices are not implemented."}</p>
  </section>;
