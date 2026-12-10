@@ -166,3 +166,5 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .cpuReportMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.cpuReportMetrics>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.cpuReportMetrics strong{font-variant-numeric:tabular-nums;font-size:20px}
 
 .arithmeticRegisters{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.arithmeticRegisters>div{display:grid;gap:6px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.arithmeticRegisters strong{font-family:monospace;font-size:clamp(12px,2vw,16px);overflow-wrap:anywhere;letter-spacing:.04em}
+
+[data-testid=cache-lab] textarea{display:block;width:100%;margin-top:8px;resize:vertical;font-family:monospace;line-height:1.55}[data-testid=cache-ram-value]{margin-inline-start:12px;font-family:monospace;font-weight:700}
