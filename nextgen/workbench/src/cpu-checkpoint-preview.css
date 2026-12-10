@@ -1,0 +1,5 @@
+.cpuCheckpointAddress,.cpuCheckpointPages {display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-block:.6rem;min-width:0}
+.cpuCheckpointAddress input {max-inline-size:8rem;font-family:monospace}
+.cpuCheckpointPreview pre {margin:0;max-block-size:24rem;max-inline-size:100%;overflow:auto;text-align:left;white-space:pre}
+.cpuCheckpointPreview button[data-testid="cpu-checkpoint-source-toggle"] {margin-block-start:.7rem}
+.cpuCheckpointPreview tr[data-program-counter="true"] {background:color-mix(in srgb,currentColor 10%,transparent)}

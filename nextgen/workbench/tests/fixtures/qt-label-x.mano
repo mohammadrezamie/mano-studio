@@ -1,0 +1,42 @@
+{
+  "format": "mano-studio",
+  "version": 1,
+  "kind": "cpu-run",
+  "payload": {
+    "source": "ORG 100\nLDA X\nHLT\nX, DEC 7\nEND",
+    "registers": {
+      "PC": 256,
+      "AC": 0,
+      "E": 0,
+      "IR": 0,
+      "AR": 0,
+      "DR": 0,
+      "TR": 0,
+      "INPR": 0,
+      "OUTR": 0,
+      "FGI": 0,
+      "FGO": 1,
+      "IEN": 0,
+      "SC": 0,
+      "R": 0,
+      "I": 0,
+      "HALTED": false
+    },
+    "memory": [
+      [
+        256,
+        8450
+      ],
+      [
+        257,
+        28673
+      ],
+      [
+        258,
+        7
+      ]
+    ],
+    "steps": 0,
+    "breakpoints": []
+  }
+}
