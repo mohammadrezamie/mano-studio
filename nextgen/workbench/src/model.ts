@@ -1,4 +1,5 @@
 import {simulate,halfAdder,pinCount as calculatedPinCount} from "../../prototype/engine.mjs";
+import type {CircuitOrigin} from "./circuitCanvas";
 export {wirePath} from "../../prototype/vendor/logicflow/wire-path.mjs";
 export const pins = {INPUT:0,AND:2,OR:2,XOR:2,NAND:2,NOR:2,XNOR:2,NOT:1,PROBE:1} as const;
 export type Kind = keyof typeof pins;
@@ -8,7 +9,7 @@ export const partName=(part:Pick<Part,"id"|"label">):string=>part.label??part.id
 export const pinCount=(part:Pick<Part,"type"|"arity">):number=>calculatedPinCount(part);
 export const pinOffset=(count:number,index:number)=>56*(index+1)/(count+1);
 export type Wire = {from:string;to:string;pin:number};
-export type Circuit = {nodes:Part[];wires:Wire[]};
+export type Circuit = {nodes:Part[];wires:Wire[];canvasOrigin?:CircuitOrigin};
 export type Values = Record<string,number|null>;
 type Invoke = <T>(cmd:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;

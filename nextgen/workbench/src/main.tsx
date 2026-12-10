@@ -21,6 +21,7 @@ import type {UpdateNotice} from "./update-notifications.js";
 import {BrandMark} from "./BrandMark";
 import {GateGraphic} from "./GateGraphic";
 import {readCircuitProjectFile,readSavedProject,writeProject,circuitProjectFileLimit,MAX_CIRCUIT_PARTS} from "./project";
+import {CIRCUIT_CANVAS,DEFAULT_CIRCUIT_ORIGIN} from "./circuitCanvas";
 import type {SavedSourceProject} from "./project";
 import {readCircuitDraft,useRememberCircuitDraft} from "./circuitSessionDraft";
 import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
@@ -40,12 +41,12 @@ const words={
  fa:{brand:"مانو استودیو",lab:"آزمایشگاه مدار",learn:"آموزش",settings:"تنظیمات",guide:"راهنمای سریع",library:"کتابخانه قطعات",search:"جستجوی قطعات",add:"افزودن قطعه",half:"نیم‌جمع‌کننده",full:"جمع‌کننده کامل",blank:"مدار جدید",openProject:"باز کردن پروژه مدار",saveProject:"خروجی پروژه مدار",projectBusy:"در حال خواندن پروژه…",projectError:"پروژه مدار نامعتبر است؛ مدار فعلی حفظ شد.",projectLegacy:"این پروژهٔ Qt در این محیط پشتیبانی نمی‌شود. آن را در نسخهٔ Qt باز کنید. مدار فعلی تغییری نکرد.",projectRtl:"این فایل را در محیط RTL باز کنید. مدار فعلی تغییری نکرد.",projectAsm:"این فایل را در محیط اسمبلی باز کنید. مدار فعلی تغییری نکرد.",projectLimit:"اندازه یا تعداد قطعات پروژه بیش از حد مجاز است.",projectReady:"پروژه بارگذاری شد",run:"اجرا",undo:"بازگشت",reset:"بازنشانی",results:"نتایج زنده",ready:"آماده",pending:"در حال محاسبه",empty:"هنوز پروبی وجود ندارد",hint:"قطعات را بکشید یا برای افزودن کلیک کنید. ابتدا پایه خروجی و سپس ورودی را انتخاب کنید.",arity:"تعداد پایه‌های ورودی گیت",inspector:"مشخصات",selected:"قطعه‌ای انتخاب کنید",remove:"حذف قطعه",cancelWire:"لغو سیم‌کشی",inputPin:"پایه ورودی",outputPin:"پایه خروجی",disconnect:"قطع اتصال",connections:"اتصالات",signals:"سیگنال پایه‌ها",unconnected:"بدون اتصال",trace:"ردیابی شبکه",clearTrace:"پاک کردن ردیابی",net:"شبکه",replaceWire:"جایگزینی اتصال",keepWire:"حفظ اتصال فعلی",replacePrompt:"این پایه ورودی از قبل متصل است. اتصال را جایگزین می‌کنید؟",canvas:"محیط طراحی مدار",keyboard:"با Tab قطعه یا پایه را انتخاب کنید؛ با Enter یا Space فعال کنید، با کلیدهای جهت قطعه را جابه‌جا کنید و با Escape سیم‌کشی را لغو کنید.",choose:"زبان را انتخاب کنید",skip:"رد کردن راهنما",back:"قبلی",next:"بعدی",finish:"پایان",appearance:"ظاهر",dark:"تیره",light:"روشن",reduce:"کاهش شفافیت",lesson:"منطق دیجیتال · نیم‌جمع‌کننده",body:"نیم‌جمع‌کننده دو ورودی دودویی دارد. XOR مجموع و AND نقلی را می‌دهد. هر چهار حالت را با تغییر A و B بررسی کنید. جدول درستی مدار را بسازید و هر ردیف را روی مدار اعمال کنید تا نتیجه پروب‌ها را ببینید.",openLab:"باز کردن آزمایش",scope:"محیط آزمایشی · منطق دودویی ایده‌آل",tools:"محیط کار",file:"فایل",view:"نما",help:"راهنما",logic:"منطق دیجیتال",credit:"دکتر سیاوش اسحقی · استادیار و عضو هیئت علمی"}
 };
 const tourPages={en:[["Choose your language","You can always change it in Settings."],["Build a circuit","Drag a component from the library or click to place it. Connect an output pin to an input pin."],["Translate, simulate and learn","Use the RTL workspace to enter symbols, open a text file and export assembly. The Computer and Sequential workspaces expose actual state traces. Learn offers guided practice."],["Make it yours","Use Settings for appearance and replay this guide whenever you need."]],fa:[["انتخاب زبان","بعداً می‌توانید از تنظیمات تغییر دهید."],["ساخت مدار","قطعه را از کتابخانه بکشید یا کلیک کنید. پایه خروجی را به ورودی وصل کنید."],["تبدیل، شبیه‌سازی و یادگیری","در محیط RTL نماد وارد کنید، فایل متنی باز کنید و اسمبلی بگیرید. محیط پردازنده و ترتیبی رد اجرای واقعی را نشان می‌دهند. بخش آموزش تمرین مرحله‌ای دارد."],["شخصی‌سازی","ظاهر را از تنظیمات تغییر دهید و راهنما را دوباره اجرا کنید."]]};
-const W=920,H=440,NW=100,NH=56;
+const {width:W,height:H,partWidth:NW,partHeight:NH}=CIRCUIT_CANVAS;
 const out=(n:Part)=>({x:n.x+NW,y:n.y+NH/2});
 const input=(n:Part,i:number)=>({x:n.x,y:n.y+pinOffset(pinCount(n),i)});
 const fit=(v:number,max:number)=>Math.max(8,Math.min(max,Math.round(v/5)*5));
 // Moving an existing part uses the same full bounds as project import.
-const moveAxis=(origin:number,delta:number,max:number)=>Math.max(0,Math.min(max,origin+Math.round(delta/5)*5));
+const moveAxis=(position:number,delta:number,min:number,span:number)=>Math.max(min,Math.min(min+span,position+Math.round(delta/5)*5));
 function Workbench({mount}:{mount:HTMLElement}){
  const [lang,setLang]=useState<Lang>(()=>readPreference("mano.lang")==="fa"?"fa":"en");
  const [theme,setTheme]=useState(()=>readPreference("mano.theme")==="light"?"light":"dark");
@@ -141,6 +142,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  const circuitTitle=(kind:ExampleKind)=>kind==="half"?t.half:kind==="full"?t.full:kind==="blank"?t.blank:kind==="custom"?(lang==="fa"?"مدار واردشده":"Imported circuit"):experiments.find(e=>e.id===kind)![lang];
  const exampleTitle=circuitTitle(example),component=doc.nodes.find(n=>n.id===selected);
  const labelOf=(id:string)=>doc.nodes.find(n=>n.id===id)?.label??id;
+ const origin=doc.canvasOrigin??DEFAULT_CIRCUIT_ORIGIN;
  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";rememberPreference("mano.lang",lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.dataset.reduce=String(reduce);rememberPreference("mano.theme",theme);rememberPreference("mano.reduce",String(reduce));},[theme,reduce]);
  useEffect(()=>{document.documentElement.dataset.motion=String(motion);rememberPreference("mano.motion",String(motion));},[motion]);
@@ -153,10 +155,10 @@ function Workbench({mount}:{mount:HTMLElement}){
  function undo(){const previous=history.at(-1);if(previous){invalidateProjectSnapshot();editRevision.current++;wireRevision.current++;setReplacement(null);setDoc(previous.doc);setExample(previous.example);setBaseline(previous.baseline);setHistory(h=>h.slice(0,-1));setSelected(null);setSource(null);setHighlightedNet(null);}}
  const [gateInputs,setGateInputs]=useState<"2"|"3"|"4">("2");
  const selectedArity=(kind:Kind)=>pins[kind]===2&&gateInputs!=="2"?(gateInputs==="3"?3:4):undefined;
- function add(kind:Kind,x=180+(seq.current%5)*30,y=42+(seq.current%6)*48,arity?:Part["arity"]){
+ function add(kind:Kind,x=origin.x+180+(seq.current%5)*30,y=origin.y+42+(seq.current%6)*48,arity?:Part["arity"]){
   if(componentLimitReached)return;
   let id:string;do{id="N"+(++seq.current);}while(doc.nodes.some(n=>n.id===id||(kind==="PROBE"&&n.type==="PROBE"&&n.label===id)));
-  const part:Part={id,type:kind,x:fit(x,W-NW-8),y:fit(y,H-NH-8),...(kind==="INPUT"?{value:0}:{}),...(arity?{arity}:{})};
+  const part:Part={id,type:kind,x:origin.x+fit(x-origin.x,W-NW-8),y:origin.y+fit(y-origin.y,H-NH-8),...(kind==="INPUT"?{value:0}:{}),...(arity?{arity}:{})};
   commit({...doc,nodes:[...doc.nodes,part]});setSelected(id);
  }
  function toggle(id:string){commit({...doc,nodes:doc.nodes.map(n=>n.id===id&&n.type==="INPUT"?{...n,value:n.value===1?0:1}:n)});}
@@ -166,7 +168,7 @@ function Workbench({mount}:{mount:HTMLElement}){
   const byInput=new Map(inputs.map((id,i)=>[id,bits[i]]));
   commit({...doc,nodes:doc.nodes.map(n=>n.type==="INPUT"?{...n,value:byInput.get(n.id)!}:n)});
  }
- function remove(){if(!selected)return;commit({nodes:doc.nodes.filter(n=>n.id!==selected),wires:doc.wires.filter(w=>w.from!==selected&&w.to!==selected)});setSelected(null);setSource(null);}
+ function remove(){if(!selected)return;commit({...doc,nodes:doc.nodes.filter(n=>n.id!==selected),wires:doc.wires.filter(w=>w.from!==selected&&w.to!==selected)});setSelected(null);setSource(null);}
  async function connect(to:string,pin:number,confirm=false){
   if(!source)return;
   const existing=doc.wires.find(w=>w.to===to&&w.pin===pin);
@@ -189,7 +191,7 @@ function Workbench({mount}:{mount:HTMLElement}){
   const dx=e.key==="ArrowLeft"?-10:e.key==="ArrowRight"?10:0,dy=e.key==="ArrowUp"?-10:e.key==="ArrowDown"?10:0;
   if(!dx&&!dy)return;
   e.preventDefault();setSelected(n.id);
-  const x=moveAxis(n.x,dx,W-NW),y=moveAxis(n.y,dy,H-NH);
+  const x=moveAxis(n.x,dx,origin.x,W-NW),y=moveAxis(n.y,dy,origin.y,H-NH);
   if(x!==n.x||y!==n.y)commit({...doc,nodes:doc.nodes.map(part=>part.id===n.id?{...part,x,y}:part)});
  }
  function point(clientX:number,clientY:number){const el=canvas.current!;const p=el.createSVGPoint();p.x=clientX;p.y=clientY;return p.matrixTransform(el.getScreenCTM()!.inverse());}
@@ -203,7 +205,7 @@ function Workbench({mount}:{mount:HTMLElement}){
   const p=point(e.clientX,e.clientY),dx=p.x-d.startX,dy=p.y-d.startY;
   if(!d.dragged&&Math.hypot(dx,dy)<4)return;
   d.dragged=true;
-  const x=moveAxis(d.ox,dx,W-NW),y=moveAxis(d.oy,dy,H-NH);
+  const x=moveAxis(d.ox,dx,origin.x,W-NW),y=moveAxis(d.oy,dy,origin.y,H-NH);
   if(x===d.x&&y===d.y)return;
   d.x=x;d.y=y;
   // A file read or save can start between two frames of the same gesture.
@@ -343,8 +345,8 @@ function Workbench({mount}:{mount:HTMLElement}){
  </div>}{projectExportStatus&&<p data-testid="project-export-status" role="status">{projectExportStatus}</p>}{projectState&&<p data-testid="project-status" role={projectState==="reading"||projectState==="loaded"?"status":"alert"}>{projectMessage[projectState]}</p>}<button className="secondary" data-testid="project-new" onClick={event=>requestExample("blank",event.currentTarget)}><Plus size={16}/>{t.blank}</button></div></aside>
  <section className="center"><div className="glass tabs"><button className={example==="half"?"tab selected":"tab"} onClick={event=>requestExample("half",event.currentTarget)}>{t.half}</button><button className={example==="full"?"tab selected":"tab"} onClick={event=>requestExample("full",event.currentTarget)}>{t.full}</button><label className="experimentPicker"><span className="hint">{lang==="fa"?"آزمایش‌های بیشتر":"More experiments"}</span><select data-testid="circuit-experiment" value={example==="mux"||example==="decoder"?example:""} onChange={e=>{if(e.target.value==="mux"||e.target.value==="decoder")requestExample(e.target.value,e.currentTarget);}}><option value="" disabled>{lang==="fa"?"انتخاب آزمایش":"Choose experiment"}</option>{experiments.map(e=><option key={e.id} value={e.id}>{e[lang]}</option>)}</select></label><div className="grow"/><span className="chip">{native?"RUST":"BROWSER"}</span></div><div className="glass toolbar"><div><span className="eyebrow">{t.logic}</span><h1>{exampleTitle}</h1></div><div className="grow"/><button className="icon" aria-label={t.undo} disabled={!history.length} onClick={undo}><Undo2 size={19}/></button><button className="icon" aria-label={t.reset} onClick={resetCircuit}><RotateCcw size={19}/></button><button className="primary" onClick={()=>rerun(i=>i+1)}><Play size={17} fill="currentColor"/>{t.run}</button>{activeNet&&<button data-testid="clear-net-trace" onClick={()=>setHighlightedNet(null)}>{t.clearTrace} · <span dir="ltr">{activeNet}</span></button>}</div>
  <LabDraftRecoveryNotice lab="circuit" lang={lang} unavailable={circuitRecoveryUnavailable}/>
- <div className="canvasWrap"><svg ref={canvas} aria-label={t.canvas} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancelWire();}}} viewBox={"0 0 "+W+" "+H} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerDown={()=>{if(!drag.current)setSelected(null);}}>
- <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--grid)"/></pattern></defs><rect width={W} height={H} fill="url(#grid)"/>
+ <div className="canvasWrap"><svg ref={canvas} aria-label={t.canvas} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancelWire();}}} viewBox={[origin.x,origin.y,W,H].join(" ")} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerDown={()=>{if(!drag.current)setSelected(null);}}>
+ <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--grid)"/></pattern></defs><rect x={origin.x} y={origin.y} width={W} height={H} fill="url(#grid)"/>
  {doc.wires.map((w,i)=>{const a=byId.get(w.from),b=byId.get(w.to);return a&&b?<path className={"wire"+(activeNet?(activeNet===w.from?" tracedWire":" dimmedWire"):"")} key={i} data-wire-source={w.from} data-wire-target={w.to} data-wire-pin={w.pin} data-signal={signal(w.from)??"?"} d={wirePath(out(a),input(b,w.pin))} stroke={color(a.id)} strokeDasharray={signal(w.from)===null?"5 4":undefined}/>:null;})}
  {doc.nodes.map(n=><g key={n.id} data-node={n.id} className="part" tabIndex={0} role="group" aria-label={partName(n)+" · "+n.type} onFocus={e=>{if(e.target===e.currentTarget)setSelected(n.id);}} onKeyDown={e=>keyPart(e,n)} transform={"translate("+n.x+" "+n.y+")"} onPointerDown={e=>start(e,n)}><GateGraphic kind={n.type} arity={n.arity} selected={selected===n.id}/><text x="50" y={n.type==="INPUT"||n.type==="PROBE"?21:-2} textAnchor="middle">{n.type==="INPUT"||n.type==="PROBE"?partName(n):n.type+" · "+partName(n)}</text><text className="nodeValue" x={n.type==="NOT"?38:50} y={n.type==="INPUT"||n.type==="PROBE"?43:34} textAnchor="middle" style={{fill:color(n.id)}}>{values[n.id]??"?"}</text>{Array.from({length:pinCount(n)},(_,i)=><circle key={i} data-in={n.id} data-pin={i} className="pin" tabIndex={0} role="button" aria-label={partName(n)+" · "+t.inputPin+" "+(i+1)} onKeyDown={e=>activatePin(e,()=>{void connect(n.id,i)})} cx={0} cy={pinOffset(pinCount(n),i)} r={n.arity?5.3:7} onPointerDown={e=>{e.stopPropagation();void connect(n.id,i)}}/>)}{n.type!=="PROBE"&&<circle data-out={n.id} className={"pin "+(source===n.id?"source":"")} tabIndex={0} role="button" aria-label={partName(n)+" · "+t.outputPin} aria-pressed={source===n.id} onKeyDown={e=>activatePin(e,()=>chooseOutput(n.id))} cx={NW} cy={NH/2} r="7" style={{fill:color(n.id)}} onPointerDown={e=>{e.stopPropagation();chooseOutput(n.id)}}/>}</g>)}</svg><div className="canvasHud" aria-hidden="true"><span>{doc.nodes.length} {lang==="fa"?"قطعه":"parts"}</span><span>{doc.wires.length} {lang==="fa"?"سیم":"wires"}</span></div><div className="canvasLegend" aria-hidden="true"><span><i/>0</span><span><i className="high"/>1</span><span><i className="unknown"/>?</span></div>{replacement?<div className="wireReplacement" role="group" aria-label={t.replacePrompt} onKeyDown={e=>{if(e.key==="Escape")cancelWire();}}><p>{t.replacePrompt}</p><small dir="ltr">{replacement.oldFrom} → {labelOf(replacement.to)}:{replacement.pin+1} ⟶ {replacement.from} → {labelOf(replacement.to)}:{replacement.pin+1}</small><div><button data-testid="keep-wire" onClick={cancelWire}>{t.keepWire}</button><button className="primary" data-testid="replace-wire" onClick={()=>void connect(replacement.to,replacement.pin,true)}>{t.replaceWire}</button></div></div>:source&&<button className="cancelWire" onClick={cancelWire}>{t.cancelWire} · {source}</button>}</div>
  <div className="glass results"><div className="resultsHead"><h2>{t.results}</h2><span role="status" className={status?"error":"state"}>{status|| (pending?t.pending:t.ready)}</span></div><div className="outputs" data-testid="outputs" data-engine={pending?"pending":status?"error":native?"rust":"browser"}>{doc.nodes.filter(n=>n.type==="PROBE").length?doc.nodes.filter(n=>n.type==="PROBE").map(n=><div key={n.id} className="output"><span>{partName(n)}</span><strong data-probe={n.id} style={{color:color(n.id)}}>{values[n.id]??"?"}</strong></div>):<span>{t.empty}</span>}</div><TruthPanel lang={lang} doc={doc} onApply={applyTruth}/></div></section>

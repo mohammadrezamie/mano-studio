@@ -1,6 +1,8 @@
 import {simulate} from "../../prototype/engine.mjs";
 import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind,WideArity} from "./model";
+import {CIRCUIT_POSITION_LIMIT,CIRCUIT_X_SPAN,CIRCUIT_Y_SPAN,DEFAULT_CIRCUIT_ORIGIN,offsetForCircuitAxis} from "./circuitCanvas";
+import type {CircuitOrigin} from "./circuitCanvas";
 
 export const PROJECT_LIMIT=1024*1024;
 export const SOURCE_LIMIT_BYTES=1024*1024;
@@ -17,7 +19,8 @@ const MAX_WIRES=1000;
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const id=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v);
 function fail():never{throw Error("PROJECT_FORMAT");}
-function position(v:unknown,max:number):v is number{return typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=max;}
+function position(v:unknown,min:number,max:number):v is number{return typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;}
+const hasOffset=(origin:CircuitOrigin)=>origin.x!==0||origin.y!==0;
 const legacyName=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(v);
 // The hyphen is outside Qt's signal namespace and keeps probe identity separate.
 const qtProbeId=(label:string)=>"QtProbe-"+label;
@@ -161,16 +164,21 @@ function importQtCircuit(raw:unknown):Circuit{
   if(!Array.isArray(entry)||entry.length!==3||typeof entry[0]!=="string")fail();
   const [name,x,y]=entry,key=layoutIds.get(name);
   if(key===undefined||positions.has(key))fail();
-  if(!position(x,820)||!position(y,384))legacyUnsupported();
+  if(!position(x,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT)||!position(y,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT))legacyUnsupported();
   positions.set(key,{x,y});
  }
+ const explicit=[...positions.values()];
+ const originX=offsetForCircuitAxis(explicit.map(p=>p.x),CIRCUIT_X_SPAN);
+ const originY=offsetForCircuitAxis(explicit.map(p=>p.y),CIRCUIT_Y_SPAN);
+ if(originX===null||originY===null)legacyUnsupported();
+ const canvasOrigin={x:originX,y:originY};
  // Qt stores no input values and may omit positions. Start inputs at zero
  // and fill only absent positions; never clamp or drop an explicit position.
  for(const node of nodes){
   let placed=positions.get(node.id);
   if(!placed){
-   for(let y=10;y<=370&&!placed;y+=60){
-    for(let x=10;x<=780&&!placed;x+=110){
+   for(let y=originY+10;y<=originY+370&&!placed;y+=60){
+    for(let x=originX+10;x<=originX+780&&!placed;x+=110){
      if(![...positions.values()].some(p=>Math.abs(p.x-x)<100&&Math.abs(p.y-y)<56))placed={x,y};
     }
    }
@@ -179,7 +187,7 @@ function importQtCircuit(raw:unknown):Circuit{
   }
   Object.assign(node,placed);
  }
- return {nodes,wires};
+ return {nodes,wires,...(hasOffset(canvasOrigin)?{canvasOrigin}:{})};
 }
 export function circuitProjectFileLimit(name:string):number{
  return isQtSourceProject(name)?QT_SOURCE_PROJECT_LIMIT_BYTES:PROJECT_LIMIT;
@@ -238,15 +246,26 @@ export function readProject(text:string):Circuit{
  }
  // .mano is the native extension. Accept the transitional datmano envelope too.
  let raw:unknown=parsed;
+ let canvasOrigin:CircuitOrigin=DEFAULT_CIRCUIT_ORIGIN;
  if(record(parsed)&&(parsed.format==="mano-project"||parsed.format==="datmano")){
-  if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload)||!exactKeys(parsed.payload,["nodes","wires"]))fail();
+  if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1||parsed.kind!=="circuit"||!record(parsed.payload))fail();
+  const keys=["nodes","wires"];
+  if(parsed.format==="mano-project"&&Object.hasOwn(parsed.payload,"canvasOrigin")){
+   const origin=parsed.payload.canvasOrigin;
+   if(!record(origin)||!exactKeys(origin,["x","y"])||
+      !position(origin.x,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT-CIRCUIT_X_SPAN)||
+      !position(origin.y,-CIRCUIT_POSITION_LIMIT,CIRCUIT_POSITION_LIMIT-CIRCUIT_Y_SPAN))fail();
+   canvasOrigin={x:origin.x,y:origin.y};
+   keys.push("canvasOrigin");
+  }
+  if(!exactKeys(parsed.payload,keys))fail();
   raw={format:"mano-circuit",version:1,nodes:parsed.payload.nodes,wires:parsed.payload.wires};
  }
  if(!record(raw)||!exactKeys(raw,["format","version","nodes","wires"])||raw.format!=="mano-circuit"||raw.version!==1||!Array.isArray(raw.nodes)||!Array.isArray(raw.wires))fail();
  if(raw.nodes.length>MAX_CIRCUIT_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
  const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>(),probeNames=new Set<string>();
  for(const n of raw.nodes){
-  if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,820)||!position(n.y,384))fail();
+  if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,canvasOrigin.x,canvasOrigin.x+CIRCUIT_X_SPAN)||!position(n.y,canvasOrigin.y,canvasOrigin.y+CIRCUIT_Y_SPAN))fail();
   const type=n.type as Kind;
   // Older Gen 2 editors also wrote value:0 on newly placed non-input gates.
   const fields=["id","type","x","y"];
@@ -281,10 +300,10 @@ export function readProject(text:string):Circuit{
   // The actual simulation validates the receiving gate; preserve its graph diagnostic.
   wires.push({from:w.from,to:w.to,pin:w.pin});
  }
- return {nodes,wires};
+ return {nodes,wires,...(hasOffset(canvasOrigin)?{canvasOrigin}:{})};
 }
 export function writeProject(doc:Circuit):string{
- const text=JSON.stringify({format:"mano-project",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires}},null,2)+"\n";
+ const text=JSON.stringify({format:"mano-project",version:1,kind:"circuit",payload:{nodes:doc.nodes,wires:doc.wires,...(doc.canvasOrigin?{canvasOrigin:doc.canvasOrigin}:{})}},null,2)+"\n";
  readProject(text);
  return text;
 }
