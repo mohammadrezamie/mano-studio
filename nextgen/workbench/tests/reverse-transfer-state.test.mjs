@@ -706,3 +706,68 @@ test("Forward Assembly export and Computer handoff respect their separate limits
   assert.equal(await save.isEnabled(),true);
  }finally{await browser?.close();server.kill();}
 });
+
+test("Desktop source saves respect the UTF-8 limit without losing oversized drafts",async()=>{
+ const url="http://127.0.0.1:4334";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4334","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage();
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   window.draftRequests=[];
+   window.__TAURI__={core:{invoke:async(command,args)=>{
+    if(command==="save_export_file"){window.draftRequests.push(args);return args.fileName;}
+    return {};
+   }}};
+  });
+  const get=id=>page.getByTestId(id);
+  await page.goto(url);await get("nav-rtl").click();await get("rtl-editor-toggle").click();
+  const exact=("# "+"ش".repeat(126)+"\n\n").repeat(4096);
+  assert.equal(Buffer.byteLength(exact),1024*1024);
+  const larger=exact+"a";
+  const fill=async(input,text)=>input.evaluate((element,text)=>{
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(element,text);
+   element.dispatchEvent(new Event("input",{bubbles:true}));
+  },text);
+  for(const [kind,id,format,index] of [["rtl","rtl","rtl",0],["asm","reverse","asm",1],["cpu","cpu","asm",2]]){
+   if(kind==="asm")await get("direction-reverse").click();
+   if(kind==="cpu")await get("nav-cpu").click();
+   const input=get(id+"-source"), save=get(id+"-save-source");
+   await fill(input,larger);
+   assert.equal(await save.isDisabled(),true,kind+" cannot offer a native source save that must fail");
+   const warning=get("source-recovery-"+kind);
+   assert.equal(await warning.getAttribute("role"),"status");
+   assert.match(await warning.innerText(),/1 MiB.*Copy the text/);
+   assert.equal(await save.getAttribute("aria-describedby"),await warning.getAttribute("id"));
+   assert.ok(await input.evaluate((element,larger)=>element.value===larger,larger));
+   assert.equal(await page.evaluate(()=>window.draftRequests.length),index);
+   await fill(input,exact);
+   assert.equal(await save.isEnabled(),true);
+   await save.click();
+   await page.waitForFunction(count=>window.draftRequests.length===count,index+1);
+   const request=await page.evaluate(index=>window.draftRequests[index],index);
+   assert.equal(request.format,format);
+   assert.ok(request.content===exact,"an exact-size source is saved with no byte added");
+  }
+
+  const web=await browser.newPage();
+  await web.addInitScript(()=>{
+   localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
+   const make=URL.createObjectURL;
+   URL.createObjectURL=function(blob){window.sourceBackup=blob.text();return make.call(this,blob);};
+  });
+  const w=id=>web.getByTestId(id);
+  await web.goto(url);await w("nav-rtl").click();await w("direction-reverse").click();
+  await fill(w("reverse-source"),larger);
+  await w("source-recovery-asm").waitFor();
+  assert.match(await w("source-recovery-asm").innerText(),/Draft recovery is limited/);
+  assert.equal(await w("reverse-save-source").isEnabled(),true);
+  const downloaded=web.waitForEvent("download");
+  await w("reverse-save-source").click();
+  assert.equal((await downloaded).suggestedFilename(),"program.asm");
+  assert.ok(await web.evaluate(async expected=>await window.sourceBackup===expected,larger),"the browser backup preserves oversized source");
+ }finally{await browser?.close();server.kill();}
+});

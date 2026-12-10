@@ -148,3 +148,7 @@ The shared Assembly scanner likewise reports the first misplaced marker in the o
 ### Forward Assembly output limits
 
 An otherwise valid RTL conversion can produce a listing larger than either downstream limit. The complete result stays visible and copyable. The export control compares the final UTF-8 file bytes, including any required round-trip or guided notes, with the one MiB native file limit. Only the optional final newline may be omitted at the boundary; no instructions or notices are truncated. The Computer handoff separately checks the actual instruction count against its 4096-word memory. Saving the original RTL and exporting an otherwise representable listing are not blocked by the Computer limit.
+
+### Source draft save limits
+
+The Gen 2 RTL, Assembly and Basic Computer source editors keep oversized text editable and copyable. The desktop save buttons indicate the one-MiB UTF-8 limit without opening an unusable dialog; exact-limit sources can still be saved unchanged. In a browser-only workbench, a raw backup download remains available. Same-tab recovery limits and the native file writer's validation are unchanged.

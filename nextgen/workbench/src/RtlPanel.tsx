@@ -40,7 +40,8 @@ const BASIC_COMPUTER_WORDS=1<<12;
 const RTL_SOURCE_DIAGNOSTIC_ID="mano-rtl-source-diagnostic";
 const rtlEnvironmentFaults=new Set(["RTL_INTERNAL","RTL_MODE","NATIVE_REQUIRED"]);
 export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void}){
- const {mode,setMode,source,setSource,recoveryProblem}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
+ const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
+ const sourceSaveBlocked=native&&sourceOverLimit;
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
  const forwardVisible=active&&direction==="forward";
@@ -206,7 +207,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
   finally{if(id===revision.current)setBusy(false);}
  }
  async function exportFile(annotated=false,sourceOnly=false){
-  if(busy||reading||exporting||replacementPending|| (sourceOnly?!source.length:!result||(!annotated&&result.guidance)))return;
+  if(busy||reading||exporting||replacementPending|| (sourceOnly?(!source.length||sourceSaveBlocked):!result||(!annotated&&result.guidance)))return;
   if(sourceOnly){
    const savedRevision=revision.current;
    const snapshot=source;
@@ -267,7 +268,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
  {pendingReverse!==null&&<RtlReplacePrompt id="reverse-transfer" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با خروجی مبدل معکوس":"Replace with reverse translation"} onResolve={resolveReplacement}>
   {lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}
  </RtlReplacePrompt>}
- <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><button type="button" data-testid="rtl-save-source" disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>void exportFile(false,true)}><Download size={16}/>{lang==="fa"?"ذخیره ورودی RTL":"Save RTL source"}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
+ <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><button type="button" data-testid="rtl-save-source" aria-describedby={sourceSaveBlocked?"source-recovery-rtl":undefined} disabled={sourceSaveBlocked||!source.length||reading||busy||exporting||replacementPending} onClick={()=>void exportFile(false,true)}><Download size={16}/>{lang==="fa"?"ذخیره ورودی RTL":"Save RTL source"}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" disabled={!native||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
  <RtlExamples lang={lang} onLoad={loadExample}/>
  <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||replacementPending}/>
@@ -298,7 +299,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly}:{lang:"en"|"fa";acti
  {computerTooLarge&&<p id={computerLimitId} data-testid={computerLimitId} className="rtlError" role="status">
   {lang==="fa"?"این فهرست در حافظهٔ ۴۰۹۶ کلمه‌ای کامپیوتر پایه جا نمی‌شود؛ برای اجرا آن را به برنامه‌های کوچک‌تر تقسیم کنید.":"This listing does not fit the Basic Computer's 4096-word memory. Use a smaller program to run it."}
  </p>}
- <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem}/>
+ <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem} fileBlocked={sourceSaveBlocked}/>
  <span id={RTL_SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
  <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={[unresolvedId,computerLimitId].filter(Boolean).join(" ")||undefined} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
   {lang==="fa"?"انتقال به آزمایش پردازنده":"Send to Basic Computer"}

@@ -1,13 +1,15 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {SOURCE_LIMIT_BYTES} from "./project";
 
 type Draft<M extends string|number>={source:string;mode:M};
 export type DraftRecoveryProblem="limit"|"unavailable"|null;
-const MAX_DRAFT_BYTES=1024*1024;
+const MAX_DRAFT_BYTES=SOURCE_LIMIT_BYTES;
 // A JSON escape can use six code units per source byte (e.g. a control character).
 // Bound the record before parsing, separately from the UTF-8 source limit.
 const MAX_RECORD_CODE_UNITS=MAX_DRAFT_BYTES*6+128;
 const sourceFits=(source:string)=>
- source.length<=MAX_DRAFT_BYTES&&new TextEncoder().encode(source).length<=MAX_DRAFT_BYTES;
+ source.length<=MAX_DRAFT_BYTES&&
+ (source.length*3<=MAX_DRAFT_BYTES||new TextEncoder().encode(source).length<=MAX_DRAFT_BYTES);
 const modeIsAllowed=<M extends string|number>(input:unknown,modes:readonly M[]):input is M=>
  modes.some(mode=>mode===input);
 
@@ -64,5 +66,6 @@ export function useSessionDraft<M extends string|number>(kind:"rtl"|"asm"|"cpu",
    cancelPending();
   };
  },[key]);
- return {source:draft.source,mode:draft.mode,recoveryProblem,setSource:(source:string)=>update({source}),setMode:(mode:M)=>update({mode})};
+ const sourceOverLimit=useMemo(()=>!sourceFits(draft.source),[draft.source]);
+ return {source:draft.source,mode:draft.mode,recoveryProblem,sourceOverLimit,setSource:(source:string)=>update({source}),setMode:(mode:M)=>update({mode})};
 }
