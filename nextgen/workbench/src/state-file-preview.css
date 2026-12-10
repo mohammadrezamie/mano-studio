@@ -1,0 +1,9 @@
+.stateFilePreview {margin-block:1.4rem;padding:clamp(.65rem,3vw,1.3rem);border:1px solid currentColor;border-radius:1rem;min-width:0;overflow-wrap:anywhere}
+.stateFilePreview header,.stateFilePreview dl {display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}
+.stateFilePreview h2 {margin:0;font-size:clamp(1.1rem,3vw,1.45rem)}
+.stateFilePreview .stateFileScroll {max-inline-size:100%;max-block-size:24rem;overflow:auto}
+.stateFilePreview table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.stateFilePreview caption {text-align:start;font-weight:650;padding:.4rem}
+.stateFilePreview th,.stateFilePreview td {border:1px solid currentColor;text-align:center;padding:.3rem}
+.stateFilePreview dl div {border:1px solid currentColor;border-radius:.4rem;padding:.4rem .55rem}
+.stateFilePreview dd {margin:0;font-weight:650}

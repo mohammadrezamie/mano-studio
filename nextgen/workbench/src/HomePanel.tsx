@@ -1,7 +1,8 @@
 import {useRef,useState} from "react";
 import {ArrowRightLeft,BookOpen,CircuitBoard,Cpu,Activity,Search,ArrowUpRight,GraduationCap,FolderOpen} from "lucide-react";
 import {KarnaughPreview} from "./KarnaughPreview";
-import type {SavedKarnaughProject} from "./project";
+import {StateFilePreview} from "./StateFilePreview";
+import type {SavedLogicPreview} from "./project";
 export type Workspace="home"|"rtl"|"cpu"|"lab"|"sequential"|"learn";
 const items=[
  {id:"rtl",icon:ArrowRightLeft,kind:"translate",en:"RTL ↔ Assembly",fa:"تبدیل RTL و اسمبلی",enBody:"Translate in either direction, use the symbol keyboard, import and export text.",faBody:"تبدیل دوطرفه، صفحه‌کلید نمادها، ورود و خروج فایل متنی.",tags:"ADD LDA STA T4 RTL ASM assembly ریزعملیات"},
@@ -15,9 +16,10 @@ const fileStatus={
  en:{reading:"Reading project…",limit:"The project exceeds the supported size or component limit. No draft was changed.",invalid:"This file is not a valid supported Mano project. No draft was changed.",unsupported:"This Qt workspace is not supported here. Open it in the Qt edition; no draft was changed."},
  fa:{reading:"در حال خواندن پروژه…",limit:"اندازه یا تعداد قطعات پروژه بیش از حد مجاز است. هیچ پیش‌نویسی تغییر نکرد.",invalid:"این فایل یک پروژهٔ معتبر و پشتیبانی‌شدهٔ مانو نیست. هیچ پیش‌نویسی تغییر نکرد.",unsupported:"این محیط Qt اینجا پشتیبانی نمی‌شود. پروژه را در نسخهٔ Qt باز کنید. هیچ پیش‌نویسی تغییر نکرد."},
 };
-export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,karnaugh,onCloseKarnaugh}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;projectStatus:HomeProjectStatus|null;karnaugh:SavedKarnaughProject|null;onCloseKarnaugh:()=>void}){
+export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,logicPreview,onCloseLogicPreview}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;projectStatus:HomeProjectStatus|null;logicPreview:SavedLogicPreview|null;onCloseLogicPreview:()=>void}){
  const fa=lang==="fa",[query,setQuery]=useState("");
  const fileInput=useRef<HTMLInputElement>(null),fileOpener=useRef<HTMLButtonElement>(null);
+ const closePreview=()=>{onCloseLogicPreview();fileOpener.current?.focus();};
  const q=query.trim().toLocaleLowerCase();
  const found=items.filter(x=>[x.en,x.fa,x.enBody,x.faBody,x.tags].join(" ").toLocaleLowerCase().includes(q));
  return <section className="glass homePanel" data-testid="home-panel" aria-label={fa?"خانه":"Home"}>
@@ -25,7 +27,9 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,ka
  <button type="button" data-testid="home-project-open" ref={fileOpener} aria-describedby={projectStatus?"home-project-status":undefined} onClick={()=>fileInput.current?.click()}><FolderOpen size={18}/>{fa?"باز کردن پروژهٔ ذخیره‌شده":"Open saved project"}</button>
  <input type="file" ref={fileInput} hidden data-testid="home-project-input" accept=".mano,.datmano,.json,application/json" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)onOpenProject(file);}}/>
  </div>{projectStatus&&<p id="home-project-status" data-testid="home-project-status" data-state={projectStatus} role={projectStatus==="reading"?"status":"alert"}>{fileStatus[lang][projectStatus]}</p>}</div><div className="homeDiagram" aria-hidden="true"><div>MEMORY</div><span>↕</span><div>12-bit address · 16-bit data</div><span>↕</span><div className="homeRegisters"><b>AC</b><b>DR</b><b>IR</b></div></div></div>
- {karnaugh&&<KarnaughPreview project={karnaugh} lang={lang} native={native} onClose={()=>{onCloseKarnaugh();fileOpener.current?.focus();}}/>}
+ {logicPreview&&(logicPreview.kind==="karnaugh"?
+  <KarnaughPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
+  <StateFilePreview project={logicPreview} lang={lang} onClose={closePreview}/>)}
  <div className="homeSectionHead"><div><h2>{fa?"محیط‌های کار":"Workspaces"}</h2><p className="hint">{fa?"پنج محیط در یک برنامه":"Five workspaces, one application"}</p></div><label className="homeSearch"><Search size={17}/><input data-testid="home-search" aria-label={fa?"جستجوی ابزار":"Find a workspace"} placeholder={fa?"جستجوی ابزار یا مفهوم":"Search tools or concepts"} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
  <div className="homeCards">{found.map(x=><button key={x.id} data-testid={"home-"+x.id} className={"homeTile "+x.kind} onClick={()=>onNavigate(x.id)}><span className="homeTileIcon"><x.icon size={23}/></span><strong>{x[lang]}</strong><span>{fa?x.faBody:x.enBody}</span><span className="homeTileLink">{fa?"باز کردن محیط":"Open workspace"}<ArrowUpRight size={15}/></span></button>)}</div>
  {!found.length&&<p role="status">{fa?"ابزاری پیدا نشد. عبارت دیگری بنویسید.":"No workspace found. Try another term."}</p>}
