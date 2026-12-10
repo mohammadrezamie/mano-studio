@@ -25,6 +25,9 @@ pub struct Diagnostic {
 fn diag(line:usize,column:usize,code:&'static str,message:&'static str)->Diagnostic{
     Diagnostic{line,column,code,message}
 }
+fn misplaced_bom(line:usize,column:usize)->Diagnostic{
+    diag(line,column,"RTL_BOM","Remove this byte-order marker (BOM). Only one is allowed at the start of the document.")
+}
 #[derive(Clone,Debug)]
 struct Token { text:String, column:usize }
 
@@ -200,6 +203,7 @@ fn lex(line:&str,number:usize,template:bool)->Result<Vec<Token>,Diagnostic>{
                 '،'|','=>",".into(),
                 '='|'+'|'-'|'('|')'|'['|']'|':'=>c.to_string(),
                 '@' if template=>"@".into(),
+                '\u{feff}'=>return Err(misplaced_bom(number,col)),
                 digit if localized_decimal_digit(digit)!=digit=>return Err(diag(
                     number,col,"RTL_LOCALIZED_DIGIT",
                     "Use ASCII digits here. In an explicit address radix, such as HEX(۱۰۰), localized digits are allowed.",

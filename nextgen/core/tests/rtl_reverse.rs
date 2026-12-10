@@ -235,7 +235,7 @@ fn addressed_rtl_does_not_treat_each_instruction_as_a_new_file() {
   for (body, line) in [("T3: AC", 2), ("T3: S", 4)] {
    let malformed = document.replace(body, &format!("\u{feff}{body}"));
    let error = translate_auto(&malformed).expect_err("an embedded BOM cannot start a second file");
-   assert_eq!((error.code, error.line), ("RTL_CONTROL", line));
+   assert_eq!((error.code, error.line, error.column), ("RTL_BOM", line, 1));
    assert_eq!(translate_timed(&malformed).unwrap_err(), error);
    assert_eq!(translate_guided(&malformed).unwrap_err(), error);
   }

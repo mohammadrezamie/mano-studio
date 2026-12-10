@@ -364,6 +364,7 @@ async function ready(){
     ["D۲T۴   Ｘ: DR ← M[AR]; D۲T۵: AC ← DR, SC ← 0","Ｘ","","RTL_TIMING","CLE\nLDA X"],
     ["D۷I′T₃rB ۱؟: AC ← 0, SC ← 0","؟","۱","RTL_CONTROL","CLE\nCLA"],
     ["D۷ I′ T۳T: AC ← 0, SC ← 0","T","","RTL_TIMING","CLE\nCLA"],
+    ["D۷\uFEFF I′ T۳: AC ← 0, SC ← 0","\uFEFF","","RTL_BOM","CLE\nCLA"],
    ]){
     const source="# Classroom trace\nT₃: E ← 0, SC ← 0; "+malformed;
     setSource(source);

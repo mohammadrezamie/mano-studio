@@ -44,3 +44,30 @@ fn guided_mode_does_not_drop_a_second_statement_behind_a_comment() {
     assert!(only.lines.iter().all(|row| row.line == 2));
     assert!(translate_guided("AC ← (2 + 3) # explanation\rS ← 0").is_err());
 }
+
+#[test]
+fn misplaced_document_markers_identify_the_invisible_character_in_classroom_input() {
+    // The single document-initial marker is transport; physical line and
+    // scalar columns still identify a later marker inside a transfer.
+    let prefix = "\u{feff}# lecture note\r\n";
+    let shorthand = format!("{prefix}AC ← \u{feff}0");
+    for error in [
+        translate_shorthand(&shorthand).unwrap_err(),
+        translate_untimed(&shorthand).unwrap_err(),
+        translate_auto(&shorthand).unwrap_err(),
+        translate_guided(&shorthand).unwrap_err(),
+    ] {
+        assert_eq!((error.line, error.column, error.code), (2, 6, "RTL_BOM"));
+    }
+
+    let row = "T3: E ← 0, SC ← 0؛ D7\u{feff} I′ T3: AC ← 0, SC ← 0";
+    let column = row.chars().position(|c| c == '\u{feff}').unwrap() + 1;
+    let timed = format!("{prefix}{row}");
+    for error in [translate_auto(&timed).unwrap_err(), translate_timed(&timed).unwrap_err()] {
+        assert_eq!((error.line, error.column, error.code), (2, column, "RTL_BOM"));
+    }
+
+    let duplicate = translate_auto("\u{feff}\u{feff}AC ← 0").unwrap_err();
+    assert_eq!((duplicate.line, duplicate.column, duplicate.code), (1, 1, "RTL_BOM"));
+    assert_eq!(translate_auto("\u{feff}AC ← 0 # copied \u{feff} in a comment").unwrap()[0].assembly, "CLA");
+}

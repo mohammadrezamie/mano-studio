@@ -137,3 +137,7 @@ Source import now points valid Qt RTL/Assembly projects and compatible circuits 
 ### Lab draft recovery feedback
 
 Circuit, flip-flop, and register inputs stay editable when their tab recovery copy cannot be written. The lab warns without moving focus or clearing inputs, and clears the warning after a successful checkpoint. A circuit can still be exported. Tab recovery is not a permanent save or a restore of calculated traces.
+
+### Pasted RTL marker diagnostics
+
+The strict engine accepts one document-initial byte-order marker (BOM). A later marker in a transfer or timing prefix produces a dedicated diagnostic at the original character; guided mode preserves that error. The editor can select that invisible character for removal without modifying adjacent RTL or accepting partial Assembly. Comments and the accepted source encoding rules are unchanged.

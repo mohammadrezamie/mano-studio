@@ -62,6 +62,9 @@ fn split_timing_number(raw:&str)->Option<usize>{
     None
 }
 fn prefix(raw:&str,line:usize)->Result<(Control,u8),Diagnostic>{
+    if let Some(index)=raw.chars().position(|c|c=='\u{feff}'){
+        return Err(super::misplaced_bom(line,index+1));
+    }
     // Spacing around prefix terms is flexible, but the digits of one
     // clock or instruction-bit selector may not be joined across a gap.
     if let Some(column)=split_timing_number(raw){
