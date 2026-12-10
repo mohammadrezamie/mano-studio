@@ -222,7 +222,16 @@ export type SavedStateDesign={
 export type SavedStateProject={name:string;design:SavedStateDesign}&(
  {kind:"state-design"}|{kind:"state-run";base:number;inputs:StateBit[];selected:StateBit}
 );
-export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject;
+const busSources=["AR","R0","R1","RAM","EXT","ALU"] as const;
+const busDestinations=["AR","R0","R1","RAM"] as const;
+const busOperations=["ADD","ADC","SUB","INC","DEC","AND","OR","XOR","NOT","SHL","SHR","ASR","ROL","ROR","CIL","CIR"] as const;
+export type SavedBusControls={
+ sources:typeof busSources[number][];destinations:typeof busDestinations[number][];
+ external:number;operation:typeof busOperations[number];carry:0|1;
+};
+export type SavedBusCheckpoint={registers:number[];ram:number[];events:SavedBusControls[];controls:SavedBusControls;};
+export type SavedBusProject={kind:"databus";name:string;checkpoint:SavedBusCheckpoint;};
+export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject|SavedBusProject;
 export type SavedProject=SavedSourceProject|SavedLogicPreview|{kind:"circuit";doc:Circuit};
 
 type StatePreviewPayload=Omit<Extract<SavedStateProject,{kind:"state-design"}>,"name">|Omit<Extract<SavedStateProject,{kind:"state-run"}>,"name">;
@@ -251,6 +260,37 @@ function routeQtState(kind:"state-design"|"state-run",payload:unknown):never{
  const design=readStateDesign(payload.design);
  if(!position(payload.base,0,2**design.bits-1)||!Number.isInteger(payload.base))fail();
  throw new QtStatePreview({kind,design,base:payload.base,inputs:payload.inputs,selected:payload.selected});
+}
+
+class QtBusPreview extends Error{
+ constructor(readonly project:Omit<SavedBusProject,"name">){super("PROJECT_LEGACY_UNSUPPORTED");}
+}
+function busWord(value:unknown):value is number{return typeof value==="number"&&Number.isInteger(value)&&value>=0&&value<=15;}
+function oneOf<T extends string>(value:unknown,allowed:readonly T[]):value is T{
+ return typeof value==="string"&&allowed.some(item=>item===value);
+}
+function busPins<T extends string>(value:unknown,allowed:readonly T[]):T[]{
+ if(!Array.isArray(value)||value.length>allowed.length||!value.every(pin=>oneOf(pin,allowed))||
+    new Set(value).size!==value.length)fail();
+ return value;
+}
+function busControls(value:unknown):SavedBusControls{
+ if(!record(value))fail();
+ const basic=["sources","destinations","external"];
+ const withAlu=exactKeys(value,[...basic,"operation","carry"]);
+ if(!withAlu&&!exactKeys(value,basic))fail();
+ const {external}=value,operation=withAlu?value.operation:"ADD",carry=withAlu?value.carry:0;
+ if(!busWord(external)||!oneOf(operation,busOperations)||!stateBit(carry))fail();
+ return {sources:busPins(value.sources,busSources),destinations:busPins(value.destinations,busDestinations),external,operation,carry};
+}
+function routeQtBus(value:unknown):never{
+ if(!record(value)||!exactKeys(value,["registers","ram","events","controls"]))fail();
+ const {registers,ram,events}=value;
+ if(!Array.isArray(registers)||registers.length!==3||!registers.every(busWord)||
+    !Array.isArray(ram)||ram.length!==16||!ram.every(busWord)||!Array.isArray(events)||events.length>64)fail();
+ const history=events.map(busControls);
+ if(history.some(event=>event.destinations.length&&event.sources.length!==1))fail();
+ throw new QtBusPreview({kind:"databus",checkpoint:{registers,ram,events:history,controls:busControls(value.controls)}});
 }
 
 class QtKarnaughPreview extends Error{
@@ -288,7 +328,7 @@ export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
   return {kind:"circuit",doc};
  }catch(error){
   if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
-  if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview)&&isQtSourceProject(name))return {...error.project,name};
+  if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview||error instanceof QtBusPreview)&&isQtSourceProject(name))return {...error.project,name};
   throw error;
  }
 }
@@ -304,6 +344,7 @@ export function readProject(text:string):Circuit{
   if(parsed.version!==1)legacyUnsupported();
   if(parsed.kind==="rtl"||parsed.kind==="asm")routeQtSource(text,parsed.kind);
   if(parsed.kind==="karnaugh")routeQtKarnaugh(parsed.payload);
+  if(parsed.kind==="databus")routeQtBus(parsed.payload);
   if(parsed.kind==="state-design"||parsed.kind==="state-run")routeQtState(parsed.kind,parsed.payload);
   if(parsed.kind!=="circuit")legacyUnsupported();
   return importQtCircuit(parsed.payload);

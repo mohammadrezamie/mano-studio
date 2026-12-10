@@ -1,0 +1,124 @@
+{
+  "cycles": [
+    {
+      "before": [
+        3,
+        7,
+        0
+      ],
+      "after": [
+        6,
+        7,
+        0
+      ],
+      "address": 3,
+      "bus": {
+        "bits": "0110",
+        "drivers": 1,
+        "word": 6,
+        "arithmetic": null
+      },
+      "write": {
+        "address": 3,
+        "before": 9,
+        "after": 6
+      }
+    },
+    {
+      "before": [
+        6,
+        7,
+        0
+      ],
+      "after": [
+        6,
+        8,
+        8
+      ],
+      "address": 6,
+      "bus": {
+        "bits": "1000",
+        "drivers": 1,
+        "word": 8,
+        "arithmetic": {
+          "word": 8,
+          "carry": 0,
+          "overflow": true,
+          "zero": false,
+          "negative": true
+        }
+      },
+      "write": null
+    },
+    {
+      "before": [
+        6,
+        8,
+        8
+      ],
+      "after": [
+        6,
+        8,
+        8
+      ],
+      "address": 6,
+      "bus": {
+        "bits": "10XX",
+        "drivers": 2,
+        "word": null,
+        "arithmetic": null
+      },
+      "write": null
+    },
+    {
+      "before": [
+        6,
+        8,
+        8
+      ],
+      "after": [
+        6,
+        8,
+        8
+      ],
+      "address": 6,
+      "bus": {
+        "bits": "ZZZZ",
+        "drivers": 0,
+        "word": null,
+        "arithmetic": null
+      },
+      "write": null
+    }
+  ],
+  "registers": [
+    6,
+    8,
+    8
+  ],
+  "ram": [
+    0,
+    0,
+    0,
+    6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "staged": {
+    "bits": "X000",
+    "drivers": 2,
+    "word": null,
+    "arithmetic": null
+  },
+  "stagedCanClock": false
+}

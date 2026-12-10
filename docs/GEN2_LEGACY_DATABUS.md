@@ -1,0 +1,7 @@
+# Gen 2 review of saved data bus checkpoints
+
+Open a Gen 1 Qt `.mano` checkpoint from **Home → Open saved project**. Review the saved four-bit AR, R0, R1, RAM contents, source enables, destinations, external word and ALU controls. The installed app independently replays the saved clock events in Rust and shows pre/post registers, the **old** AR used by RAM, bus bits, writes, ALU summary flags, and final memory. The staged controls are shown separately and are never clocked. The browser only reads the saved project; it does not calculate the bus.
+
+This is an ideal teaching model, not Basic Computer microcode, physical bus timing, or a full substitute for the legacy editor. Multiple drivers may agree electrically in this ideal model but are still not allowed to clock a transfer, and a saved observation may show X (disagreement) or Z (undriven). Multiple destinations load simultaneously from the one valid pre-edge driver. Incomplete ALU metadata, duplicate or invalid pins, unsupported fields, invalid words, and incompatible transfers are rejected atomically. No change to the original file, current CPU/circuit draft, downloads or releases. No write-back or continuing live session is implemented.
+
+Testing covers actual Qt-writer bytes and its replay oracle, fixed-width arithmetic and flags, pre-edge and simultaneous transfer behavior, invalid inputs, native response validation, stale results and keyboard/locale behavior. Publication and clean physical Windows qualification remain separate.
