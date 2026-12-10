@@ -771,3 +771,49 @@ test("Desktop source saves respect the UTF-8 limit without losing oversized draf
   assert.ok(await web.evaluate(async expected=>await window.sourceBackup===expected,larger),"the browser backup preserves oversized source");
  }finally{await browser?.close();server.kill();}
 });
+
+test("Full program reverse mode transfers preserved layout and data to CPU with consent in both languages",async()=>{
+ const url="http://127.0.0.1:4280";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4280","--strictPort"],{stdio:"ignore"});
+ const source="ORG 100\nHLT\nORG 300\nHEX 7000\nEND";
+ const rtl="MANO-PROGRAM 1\nENTRY 100\nWORD 100 7001\nD7 I' T3: S ← 0, SC ← 0\nDATA 300 7000\nEND-PROGRAM";
+ const program={entry:256,words:2,data_words:1};
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,source,rtl,program})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.programCalls=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="translate_assembly"){window.programCalls.push({command,args});return {rtl,lines:[2],data_words:0,symbolic:true,layout_omitted:false,program};}
+      if(command==="translate_rtl"){window.programCalls.push({command,args});return {assembly:source,lines:[3],guidance:null,program};}
+      if(command==="trace_cpu"){window.programCalls.push({command,args});return {};}
+      return {};
+     }}};
+    },{lang,source,rtl,program});
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-rtl").click();await get("rtl-editor-toggle").click();
+    await get("rtl-source").fill("AC ← 0");
+    await get("direction-reverse").click();await get("reverse-source").fill(source);
+    await get("reverse-mode").selectOption("program");await get("reverse-convert").click();
+    await get("reverse-program-info").waitFor();
+    assert.match(await get("reverse-program-info").textContent(),/ENTRY 100/);
+    assert.equal(await get("reverse-output").inputValue(),rtl);
+    assert.equal(await get("reverse-data-note").count(),0);
+    await get("reverse-transfer").click();await get("reverse-transfer-cancel").click();
+    assert.equal(await get("rtl-source").inputValue(),"AC ← 0");
+    await get("direction-reverse").click();await get("reverse-transfer").click();await get("reverse-transfer-confirm").click();
+    assert.equal(await get("rtl-mode").inputValue(),"auto");
+    await get("rtl-convert").click();await get("rtl-program-info").waitFor();
+    assert.equal(await get("rtl-output").inputValue(),source);
+    assert.equal(await get("rtl-round-trip-notice").count(),0);
+    await get("rtl-send-computer").click();await get("cpu-rtl-confirm").waitFor();await get("cpu-rtl-confirm").click();
+    assert.equal(await get("cpu-source").inputValue(),source);assert.equal(await get("cpu-clock").count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.programCalls),[{command:"translate_assembly",args:{source,mode:"program"}},{command:"translate_rtl",args:{source:rtl,mode:"auto"}}]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

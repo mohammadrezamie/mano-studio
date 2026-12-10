@@ -66,7 +66,14 @@ jobs:
               Stop-Process -Id $process.Id -Force
               throw 'Portable WebView smoke timed out'
             }
-            if ($process.ExitCode -ne 0) { throw "Portable WebView smoke failed: $($process.ExitCode)" }
+            $diagnosticPath = Join-Path ([System.IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($process.Id).txt"
+            $diagnostic = $null
+            if (Test-Path -LiteralPath $diagnosticPath -PathType Leaf) {
+              $diagnostic = Get-Content -LiteralPath $diagnosticPath -Raw
+              Remove-Item -LiteralPath $diagnosticPath -Force
+            }
+            if ($process.ExitCode -ne 0) { throw ("Portable WebView smoke failed: " + $process.ExitCode + [Environment]::NewLine + $diagnostic) }
+            if ($diagnostic) { throw ("Unexpected portable smoke diagnostic on success:" + [Environment]::NewLine + $diagnostic) }
           } finally {
             if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force }
           }
