@@ -2,16 +2,26 @@ import {readPreference,writePreference} from "./preferences";
 import {useEffect,useMemo,useState} from "react";
 import {CheckCircle2,Download,RefreshCw,ShieldCheck,X} from "lucide-react";
 
-type UpdateStatus={app_version:string;installed_channel:string;target:string;supported:boolean;updater_configured:boolean;package_qualified:boolean;automatic_checks_enabled:boolean};
+type UpdateStatus={app_version:string;installed_channel:string;target:string;supported:boolean;updater_configured:boolean;package_qualified:boolean;automatic_checks_enabled:boolean;package_evidence?:string};
 type UpdateCandidate={version:string;notes:string;published_at:string|null;size_bytes:number;sha256:string};
 type CheckResult={ok:boolean;code:string;message:string;current_version:string;channel:string;available:boolean;update:UpdateCandidate|null};
 type ActionResult={ok:boolean;code:string;message:string};
 type Progress={phase:string;downloaded:number;total:number};
 type TauriWindow=Window&{__TAURI__?:{core?:{invoke?:<T>(command:string,args?:Record<string,unknown>)=>Promise<T>};event?:{listen?:<T>(event:string,handler:(event:{payload:T})=>void)=>Promise<()=>void>}}};
 const copy={
- en:{title:"Update Center",close:"Close Update Center",installed:"Installed version",channel:"Release channel",target:"Package target",lastChecked:"Last checked",never:"Not checked yet",check:"Check for updates",checking:"Checking…",install:"Install and restart",installing:"Preparing installer…",cancel:"Cancel download",stable:"Stable",beta:"Beta",preview:"Preview",browserOnly:"Update checks are available only in the installed desktop application.",unsupported:"This package is not a supported Windows x64 NSIS installation. Updates are disabled for this target.",keyMissing:"Secure updates are disabled in this build because the owner-controlled Minisign public key has not been provisioned. No network request was made.",packageUnqualified:"Updates remain disabled until installed package identity and channel isolation are verified.",channelSwitch:"Changing channels requires a verified backup and rollback path. This build only checks its installed channel.",noUpdate:"You are already using the latest qualified version for this channel.",available:"A new version is available.",notes:"Release notes",size:"Download size",sha:"SHA-256",safety:"The installer is re-checked against the selected channel, signed version, exact asset URL, digest and package size before it can run.",confirm:"Install version {version} now? Save your work first. Mano Studio will close while the verified installer runs.",cancelled:"Cancellation requested.",download:"Downloading",verify:"Verifying signature and digest",launch:"Launching installer",failed:"Update could not be completed.",desktop:"Desktop application",notReady:"The update service is not configured for this preview build.",codes:{SIGNING_KEY_NOT_CONFIGURED:"The owner-controlled update verification key is not configured.",UNSUPPORTED_TARGET:"Only installed Windows x64 NSIS builds are supported.",CHANNEL_SWITCH_REQUIRES_BACKUP:"Channel switching is not enabled until backup and rollback are ready.",UPDATE_AVAILABLE:"A new version is available.",UP_TO_DATE:"No update is available.",NETWORK_OR_SIGNATURE:"The feed could not be checked or was rejected.",UPDATE_CHANGED:"The candidate changed. Check again before installing.",UPDATE_SIGNATURE_INVALID:"The installer signature or signed version did not verify.",UPDATE_DIGEST_MISMATCH:"The installer digest did not match.",DOWNLOAD_CANCELLED:"The download was cancelled.",UPDATE_NOT_DOWNLOADING:"The update is no longer in its download phase.",CANCEL_NOT_AVAILABLE:"Verification or installation has started, so the download can no longer be cancelled.",CANCEL_ALREADY_REQUESTED:"Cancellation has already been requested.",NO_UPDATE_RUNNING:"There is no active download to cancel.",UPDATE_NO_LONGER_AVAILABLE:"The offered update is no longer available. Check again before installing.",UPDATE_BUSY:"An update operation is already in progress.",INVALID_CHANNEL:"Only the installed Stable or Beta channel can be checked.",INVALID_RELEASE:"The release feed or installer details did not pass validation.",FEED_FAILED:"The update feed could not be checked. Try again later.",DOWNLOAD_FAILED:"The installer could not be downloaded or verified. No update was installed.",INSTALL_FAILED:"The verified installer could not be started. The current version was not changed.",GENERIC_ERROR:"The update operation could not be completed. Try checking again."}},
- fa:{title:"مرکز به‌روزرسانی",close:"بستن مرکز به‌روزرسانی",installed:"نسخه نصب‌شده",channel:"کانال انتشار",target:"نوع بسته",lastChecked:"آخرین بررسی",never:"هنوز بررسی نشده",check:"بررسی به‌روزرسانی",checking:"در حال بررسی…",install:"نصب و راه‌اندازی مجدد",installing:"آماده‌سازی نصب‌کننده…",cancel:"لغو دانلود",stable:"پایدار",beta:"بتا",preview:"پیش‌نمایش",browserOnly:"بررسی به‌روزرسانی فقط در نسخه دسکتاپ نصب‌شده در دسترس است.",unsupported:"این بسته، نصب ویندوز ۶۴ بیتی NSIS پشتیبانی‌شده نیست؛ به‌روزرسانی غیرفعال است.",keyMissing:"به‌روزرسانی امن در این ساخت غیرفعال است؛ کلید عمومی امضای Minisign که باید توسط مالک پروژه تأمین شود هنوز تنظیم نشده است. هیچ درخواست شبکه‌ای ارسال نشد.",packageUnqualified:"تا تأیید هویت بستهٔ نصب‌شده و جداسازی کانال‌ها، به‌روزرسانی غیرفعال است.",channelSwitch:"تغییر کانال به نسخه پشتیبان و مسیر بازگشت تأییدشده نیاز دارد. این ساخت فقط کانال نصب‌شده را بررسی می‌کند.",noUpdate:"در حال حاضر آخرین نسخه تأییدشده این کانال را دارید.",available:"نسخه جدیدی در دسترس است.",notes:"یادداشت‌های انتشار",size:"حجم دانلود",sha:"اثر انگشت SHA-256",safety:"پیش از اجرا، کانال، نسخه امضاشده، نشانی دقیق فایل، هش و اندازه بسته دوباره اعتبارسنجی می‌شوند.",confirm:"نسخه {version} نصب شود؟ ابتدا کارتان را ذخیره کنید. هنگام اجرای نصب‌کننده تأییدشده، مانو استودیو بسته می‌شود.",cancelled:"درخواست لغو ثبت شد.",download:"در حال دانلود",verify:"بررسی امضا و هش",launch:"اجرای نصب‌کننده",failed:"به‌روزرسانی انجام نشد.",desktop:"برنامه دسکتاپ",notReady:"سرویس به‌روزرسانی برای این نسخه پیش‌نمایش پیکربندی نشده است.",codes:{SIGNING_KEY_NOT_CONFIGURED:"کلید تأیید به‌روزرسانی که باید توسط مالک پروژه تأمین شود تنظیم نشده است.",UNSUPPORTED_TARGET:"فقط نسخه نصب‌شده ویندوز ۶۴ بیتی NSIS پشتیبانی می‌شود.",CHANNEL_SWITCH_REQUIRES_BACKUP:"تغییر کانال تا آماده‌شدن پشتیبان و بازیابی فعال نیست.",UPDATE_AVAILABLE:"نسخه جدیدی در دسترس است.",UP_TO_DATE:"نسخه جدیدی موجود نیست.",NETWORK_OR_SIGNATURE:"بررسی فید ناموفق بود یا پاسخ آن رد شد.",UPDATE_CHANGED:"نسخه پیشنهادی تغییر کرده است؛ پیش از نصب دوباره بررسی کنید.",UPDATE_SIGNATURE_INVALID:"امضای نصب‌کننده یا نسخه امضاشده تأیید نشد.",UPDATE_DIGEST_MISMATCH:"هش نصب‌کننده مطابقت ندارد.",DOWNLOAD_CANCELLED:"دانلود لغو شد.",UPDATE_NOT_DOWNLOADING:"به‌روزرسانی دیگر در مرحله دانلود نیست.",CANCEL_NOT_AVAILABLE:"بررسی امضا یا نصب آغاز شده است و دیگر نمی‌توان دانلود را لغو کرد.",CANCEL_ALREADY_REQUESTED:"درخواست لغو قبلاً ثبت شده است.",NO_UPDATE_RUNNING:"دانلود فعالی برای لغو وجود ندارد.",UPDATE_NO_LONGER_AVAILABLE:"به‌روزرسانی پیشنهادی دیگر در دسترس نیست؛ دوباره بررسی کنید.",UPDATE_BUSY:"عملیات به‌روزرسانی دیگری در حال اجراست.",INVALID_CHANNEL:"فقط کانال نصب‌شده پایدار یا بتا قابل بررسی است.",INVALID_RELEASE:"اطلاعات انتشار یا فایل نصب با سیاست اعتبارسنجی مطابقت ندارد.",FEED_FAILED:"دریافت یا بررسی فید به‌روزرسانی ناموفق بود. بعداً دوباره تلاش کنید.",DOWNLOAD_FAILED:"دانلود یا بررسی فایل نصب‌کننده ناموفق بود؛ نسخه فعلی تغییری نکرد.",INSTALL_FAILED:"اجرای نصب‌کننده تأییدشده ناموفق بود؛ نسخه فعلی حفظ شد.",GENERIC_ERROR:"عملیات به‌روزرسانی انجام نشد. دوباره بررسی کنید."}}
+ en:{title:"Update Center",close:"Close Update Center",installed:"Installed version",channel:"Release channel",target:"Package target",lastChecked:"Last successful check",never:"Not checked yet",check:"Check for updates",checking:"Checking…",install:"Install and restart",installing:"Preparing installer…",cancel:"Cancel download",stable:"Stable",beta:"Beta",preview:"Preview",browserOnly:"Update checks are available only in the installed desktop application.",unsupported:"This package is not a supported Windows x64 NSIS installation. Updates are disabled for this target.",keyMissing:"Secure updates are disabled in this build because the owner-controlled Minisign public key has not been provisioned. No network request was made.",packageUnqualified:"Updates remain disabled until installed package identity and channel isolation are verified.",channelSwitch:"Changing channels requires a verified backup and rollback path. This build only checks its installed channel.",noUpdate:"You are already using the latest qualified version for this channel.",available:"A new version is available.",notes:"Release notes",size:"Download size",sha:"SHA-256",safety:"The installer is re-checked against the selected channel, signed version, exact asset URL, digest and package size before it can run.",confirm:"Install version {version} now? Save your work first. Mano Studio will close while the verified installer runs.",cancelled:"Cancellation requested.",download:"Downloading",verify:"Verifying signature and digest",launch:"Launching installer",failed:"Update could not be completed.",desktop:"Desktop application",notReady:"The update service is not configured for this preview build.",codes:{SIGNING_KEY_NOT_CONFIGURED:"The owner-controlled update verification key is not configured.",UNSUPPORTED_TARGET:"Only installed Windows x64 NSIS builds are supported.",CHANNEL_SWITCH_REQUIRES_BACKUP:"Channel switching is not enabled until backup and rollback are ready.",UPDATE_AVAILABLE:"A new version is available.",UP_TO_DATE:"No update is available.",NETWORK_OR_SIGNATURE:"The feed could not be checked or was rejected.",UPDATE_CHANGED:"The candidate changed. Check again before installing.",UPDATE_SIGNATURE_INVALID:"The installer signature or signed version did not verify.",UPDATE_DIGEST_MISMATCH:"The installer digest did not match.",DOWNLOAD_CANCELLED:"The download was cancelled.",UPDATE_NOT_DOWNLOADING:"The update is no longer in its download phase.",CANCEL_NOT_AVAILABLE:"Verification or installation has started, so the download can no longer be cancelled.",CANCEL_ALREADY_REQUESTED:"Cancellation has already been requested.",NO_UPDATE_RUNNING:"There is no active download to cancel.",UPDATE_NO_LONGER_AVAILABLE:"The offered update is no longer available. Check again before installing.",UPDATE_BUSY:"An update operation is already in progress.",INVALID_CHANNEL:"Only the installed Stable or Beta channel can be checked.",INVALID_RELEASE:"The release feed or installer details did not pass validation.",FEED_FAILED:"The update feed could not be checked. Try again later.",DOWNLOAD_FAILED:"The installer could not be downloaded or verified. No update was installed.",INSTALL_FAILED:"The verified installer could not be started. The current version was not changed.",GENERIC_ERROR:"The update operation could not be completed. Try checking again."}},
+ fa:{title:"مرکز به‌روزرسانی",close:"بستن مرکز به‌روزرسانی",installed:"نسخه نصب‌شده",channel:"کانال انتشار",target:"نوع بسته",lastChecked:"آخرین بررسی موفق",never:"هنوز بررسی نشده",check:"بررسی به‌روزرسانی",checking:"در حال بررسی…",install:"نصب و راه‌اندازی مجدد",installing:"آماده‌سازی نصب‌کننده…",cancel:"لغو دانلود",stable:"پایدار",beta:"بتا",preview:"پیش‌نمایش",browserOnly:"بررسی به‌روزرسانی فقط در نسخه دسکتاپ نصب‌شده در دسترس است.",unsupported:"این بسته، نصب ویندوز ۶۴ بیتی NSIS پشتیبانی‌شده نیست؛ به‌روزرسانی غیرفعال است.",keyMissing:"به‌روزرسانی امن در این ساخت غیرفعال است؛ کلید عمومی امضای Minisign که باید توسط مالک پروژه تأمین شود هنوز تنظیم نشده است. هیچ درخواست شبکه‌ای ارسال نشد.",packageUnqualified:"تا تأیید هویت بستهٔ نصب‌شده و جداسازی کانال‌ها، به‌روزرسانی غیرفعال است.",channelSwitch:"تغییر کانال به نسخه پشتیبان و مسیر بازگشت تأییدشده نیاز دارد. این ساخت فقط کانال نصب‌شده را بررسی می‌کند.",noUpdate:"در حال حاضر آخرین نسخه تأییدشده این کانال را دارید.",available:"نسخه جدیدی در دسترس است.",notes:"یادداشت‌های انتشار",size:"حجم دانلود",sha:"اثر انگشت SHA-256",safety:"پیش از اجرا، کانال، نسخه امضاشده، نشانی دقیق فایل، هش و اندازه بسته دوباره اعتبارسنجی می‌شوند.",confirm:"نسخه {version} نصب شود؟ ابتدا کارتان را ذخیره کنید. هنگام اجرای نصب‌کننده تأییدشده، مانو استودیو بسته می‌شود.",cancelled:"درخواست لغو ثبت شد.",download:"در حال دانلود",verify:"بررسی امضا و هش",launch:"اجرای نصب‌کننده",failed:"به‌روزرسانی انجام نشد.",desktop:"برنامه دسکتاپ",notReady:"سرویس به‌روزرسانی برای این نسخه پیش‌نمایش پیکربندی نشده است.",codes:{SIGNING_KEY_NOT_CONFIGURED:"کلید تأیید به‌روزرسانی که باید توسط مالک پروژه تأمین شود تنظیم نشده است.",UNSUPPORTED_TARGET:"فقط نسخه نصب‌شده ویندوز ۶۴ بیتی NSIS پشتیبانی می‌شود.",CHANNEL_SWITCH_REQUIRES_BACKUP:"تغییر کانال تا آماده‌شدن پشتیبان و بازیابی فعال نیست.",UPDATE_AVAILABLE:"نسخه جدیدی در دسترس است.",UP_TO_DATE:"نسخه جدیدی موجود نیست.",NETWORK_OR_SIGNATURE:"بررسی فید ناموفق بود یا پاسخ آن رد شد.",UPDATE_CHANGED:"نسخه پیشنهادی تغییر کرده است؛ پیش از نصب دوباره بررسی کنید.",UPDATE_SIGNATURE_INVALID:"امضای نصب‌کننده یا نسخه امضاشده تأیید نشد.",UPDATE_DIGEST_MISMATCH:"هش نصب‌کننده مطابقت ندارد.",DOWNLOAD_CANCELLED:"دانلود لغو شد.",UPDATE_NOT_DOWNLOADING:"به‌روزرسانی دیگر در مرحله دانلود نیست.",CANCEL_NOT_AVAILABLE:"بررسی امضا یا نصب آغاز شده است و دیگر نمی‌توان دانلود را لغو کرد.",CANCEL_ALREADY_REQUESTED:"درخواست لغو قبلاً ثبت شده است.",NO_UPDATE_RUNNING:"دانلود فعالی برای لغو وجود ندارد.",UPDATE_NO_LONGER_AVAILABLE:"به‌روزرسانی پیشنهادی دیگر در دسترس نیست؛ دوباره بررسی کنید.",UPDATE_BUSY:"عملیات به‌روزرسانی دیگری در حال اجراست.",INVALID_CHANNEL:"فقط کانال نصب‌شده پایدار یا بتا قابل بررسی است.",INVALID_RELEASE:"اطلاعات انتشار یا فایل نصب با سیاست اعتبارسنجی مطابقت ندارد.",FEED_FAILED:"دریافت یا بررسی فید به‌روزرسانی ناموفق بود. بعداً دوباره تلاش کنید.",DOWNLOAD_FAILED:"دانلود یا بررسی فایل نصب‌کننده ناموفق بود؛ نسخه فعلی تغییری نکرد.",INSTALL_FAILED:"اجرای نصب‌کننده تأییدشده ناموفق بود؛ نسخه فعلی حفظ شد.",GENERIC_ERROR:"عملیات به‌روزرسانی انجام نشد. دوباره بررسی کنید."}}
 };
+function validOffer(value:unknown,channel:"stable"|"beta",installed:string):value is UpdateCandidate{
+ if(typeof value!=="object"||value===null)return false;
+ const v=value as Partial<UpdateCandidate>;
+ if(typeof v.version!=="string"||v.version.length>64||v.version===installed||
+    !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.[1-9][0-9]*)?$/.test(v.version)||
+    v.version.includes("-beta.")!==(channel==="beta"))return false;
+ return typeof v.sha256==="string"&&/^[a-f0-9]{64}$/.test(v.sha256)&&
+    typeof v.size_bytes==="number"&&Number.isSafeInteger(v.size_bytes)&&v.size_bytes>0&&v.size_bytes<=512*1024*1024&&
+    typeof v.notes==="string"&&(v.published_at===null||typeof v.published_at==="string");
+}
 function formatBytes(n:number,lang:"en"|"fa"){return new Intl.NumberFormat(lang==="fa"?"fa-IR":"en-US",{maximumFractionDigits:1}).format(n/1024/1024)+(lang==="fa"?" مگابایت":" MB");}
 function errorText(code:string,fallback:string,lang:"en"|"fa"){
  const codes=copy[lang].codes as Record<string,string>;
@@ -33,7 +43,14 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [progress,setProgress]=useState<Progress|null>(null);
- const [lastChecked,setLastChecked]=useState(()=>readPreference("mano.update.lastChecked")??"");
+ const [lastChecked,setLastChecked]=useState("");
+ const canCheck=status?.supported===true&&status.updater_configured===true&&status.package_qualified===true&&status.target==="windows-x86_64-nsis"&&status.installed_channel===channel;
+ // Old lastChecked recorded attempts, including failures. Do not migrate it as success.
+ const successKey=status&&(status.installed_channel==="stable"||status.installed_channel==="beta")?"mano.update.lastSuccess.v1."+status.installed_channel+"."+status.app_version:null;
+ useEffect(()=>{
+  const saved=successKey?readPreference(successKey):null;
+  setLastChecked(saved&&Number.isFinite(Date.parse(saved))?saved:"");
+ },[successKey]);
  const channelLabel=useMemo(()=>channel==="stable"?t.stable:t.beta,[channel,t]);
  useEffect(()=>{
   let alive=true,unlisten:(()=>void)|undefined;
@@ -48,18 +65,26 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
   return()=>{alive=false;unlisten?.();};
  },[lang]);
  async function check(){
-  if(!invoke||!status?.package_qualified||!status.updater_configured)return;
+  if(!invoke||!status||!canCheck||busy||!successKey)return;
   setBusy(true);setError("");setNotice("");setResult(null);setProgress(null);
-  const stamp=new Date().toISOString();setLastChecked(stamp);writePreference("mano.update.lastChecked",stamp);
   try{
    const response=await invoke<CheckResult>("check_for_update",{channel});
+   if(response?.ok!==true){
+    setError(errorText(typeof response?.code==="string"?response.code:"GENERIC_ERROR","",lang));
+    return;
+   }
+   if(response.channel!==status.installed_channel||response.current_version!==status.app_version||
+      (response.available===false?(response.code!=="UP_TO_DATE"||response.update!=null):
+       (response.available!==true||response.code!=="UPDATE_AVAILABLE"||!validOffer(response.update,channel,status.app_version)))){
+    setError(t.codes.INVALID_RELEASE);return;
+   }
+   const stamp=new Date().toISOString();setLastChecked(stamp);writePreference(successKey,stamp);
    setResult(response);
-   if(!response.ok)setError(errorText(response.code,response.message,lang));
   }catch{setError(t.codes.GENERIC_ERROR);}
   finally{setBusy(false);}
  }
  async function install(){
-  if(!invoke||!status?.package_qualified||!status.updater_configured||!result?.update)return;
+  if(!invoke||!status||!canCheck||busy||!result?.update||result.ok!==true||result.available!==true||!validOffer(result.update,channel,status.app_version))return;
   if(!window.confirm(t.confirm.replace("{version}",result.update.version)))return;
   setBusy(true);setError("");setNotice("");setProgress({phase:"download",downloaded:0,total:result.update.size_bytes});
   try{
@@ -78,6 +103,15 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  }
  const progressText=progress?.phase==="download"?t.download:progress?.phase==="verifying"?t.verify:progress?.phase==="installing"?t.launch:"";
  const desktopAvailable=Boolean(invoke);
+ // Registration is descriptive evidence only. It must not activate any
+ // network or installer gate, even when the executable is registered.
+ const fa=lang==="fa";
+ const observed=status?.package_evidence;
+ const registration=observed==="nsis-registered"?(fa?"نصب NSIS ثبت شده":"NSIS registration observed"):
+   observed==="unregistered"?(fa?"نسخه بدون ثبت نصب":"Unregistered executable"):
+   observed==="unsupported"?(fa?"بررسی ثبت نصب پشتیبانی نمی‌شود":"Registration observation unsupported"):
+   observed==="unverified"?(fa?"ثبت نصب تأیید نشده":"Registration unverified"):(fa?"اطلاعات ثبت نصب در دسترس نیست":"Registration evidence unavailable");
+ const condition=(value:boolean)=>value?(fa?"تأیید شده":"Confirmed"):(fa?"تأیید نشده":"Not confirmed");
  return <div className="overlay updateOverlay" onKeyDown={e=>{if(e.key==="Escape")onClose();}}>
   <section className="glass dialog updateDialog" role="dialog" aria-modal="true" aria-label={t.title}>
    <header className="updateHeader"><div><span className="eyebrow">MANO STUDIO · GEN 2</span><h2>{t.title}</h2></div><button className="icon" aria-label={t.close} onClick={onClose}><X size={18}/></button></header>
@@ -86,19 +120,29 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
     <div><span>{t.channel}</span><strong>{status.installed_channel==="stable"?t.stable:status.installed_channel==="beta"?t.beta:t.preview}</strong></div>
     <div><span>{t.target}</span><strong dir="ltr">{status.target}</strong></div>
    </div>:<p className="updateNotice">{t.browserOnly}</p>}
+   {desktopAvailable&&status&&<details className="updateDigest" data-testid="update-readiness">
+    <summary>{fa?"جزئیات آمادگی و امنیت به‌روزرسانی":"Update readiness and security details"}</summary>
+    <div className="updateMeta">
+     <div><span>{fa?"شواهد ثبت نصب":"Installation registration evidence"}</span><strong data-testid="update-registration">{registration}</strong></div>
+     <div><span>{fa?"پیکربندی کلید بررسی":"Verification key configuration"}</span><strong data-testid="update-key-ready">{condition(status.updater_configured===true)}</strong></div>
+     <div><span>{fa?"تأیید مستقل بسته انتشار":"Independent package qualification"}</span><strong data-testid="update-package-ready">{condition(status.package_qualified===true)}</strong></div>
+     <div><span>{fa?"اجازه بررسی خودکار":"Automatic check permission"}</span><strong data-testid="update-auto-ready">{condition(status.automatic_checks_enabled===true)}</strong></div>
+    </div>
+    <p className="updateNotice">{fa?"ثبت نصب و پیکربندی کلید به‌تنهایی اصالت ناشر یا مجوز نصب را ثابت نمی‌کنند. بررسی شبکه و نصب فقط با گیت‌های بومی مجاز است.":"Registration and key configuration alone do not prove publisher authenticity or authorize installation. Native readiness gates remain authoritative."}</p>
+   </details>}
    {desktopAvailable&&status&&!status.supported&&<p className="updateNotice" role="status">{t.unsupported}</p>}
    {desktopAvailable&&status&&status.supported&&!status.updater_configured&&<p className="updateNotice" role="status"><ShieldCheck size={17}/>{t.keyMissing}</p>}
    {desktopAvailable&&status&&status.supported&&status.updater_configured&&status.installed_channel==="preview"&&<p className="updateNotice">{t.notReady}</p>}
    {desktopAvailable&&status&&status.supported&&status.updater_configured&&!status.package_qualified&&<p className="updateNotice" role="status">{t.packageUnqualified}</p>}
    <label className="updateChannel">{t.channel}<select value={channel} disabled={!status||status.installed_channel==="preview"||busy} onChange={e=>{const value=e.target.value as "stable"|"beta";setChannel(value);writePreference("mano.update.channel",value);setResult(null);setError("");setNotice("");}}><option value="stable">{t.stable}</option><option value="beta">{t.beta}</option></select></label>
    {status&&status.installed_channel!=="preview"&&channel!==status.installed_channel&&<p className="updateNotice">{t.channelSwitch}</p>}
-   <div className="updateCheckRow"><span>{t.lastChecked}: {lastChecked?new Date(lastChecked).toLocaleString(lang==="fa"?"fa-IR":"en-US"):t.never}</span><button className="primary" onClick={()=>void check()} disabled={!status?.supported||!status.updater_configured||!status.package_qualified||status.installed_channel==="preview"||channel!==status.installed_channel||busy}><RefreshCw size={15}/>{busy?t.checking:t.check}</button></div>
+   <div className="updateCheckRow"><span>{t.lastChecked}: {lastChecked?new Date(lastChecked).toLocaleString(lang==="fa"?"fa-IR":"en-US"):t.never}</span><button className="primary" onClick={()=>void check()} disabled={!canCheck||busy}><RefreshCw size={15}/>{busy?t.checking:t.check}</button></div>
    {result&&result.ok&&!result.available&&<p className="updateNotice" role="status"><CheckCircle2 size={17}/>{t.noUpdate}</p>}
    {result?.update&&<div className="updateCandidate">
     <div className="updateCandidateHead"><div><span className="eyebrow">{t.available}</span><strong dir="ltr">{result.update.version}</strong></div><span>{formatBytes(result.update.size_bytes,lang)}</span></div>
     {result.update.notes&&<div className="updateNotes"><b>{t.notes}</b><pre>{result.update.notes}</pre></div>}
     <details className="updateDigest"><summary>{t.sha}</summary><code>{result.update.sha256}</code></details>
-    <button className="primary" onClick={()=>void install()} disabled={busy}><Download size={15}/>{busy?t.installing:t.install}</button>
+    <button className="primary" onClick={()=>void install()} disabled={!canCheck||busy}><Download size={15}/>{busy?t.installing:t.install}</button>
    </div>}
    {progress&&<div className="updateProgress"><div><span>{progressText}</span><span dir="ltr">{formatBytes(progress.downloaded,lang)} / {formatBytes(progress.total,lang)}</span></div><progress max={progress.total||1} value={progress.downloaded}/><button className="secondary" onClick={()=>void cancel()} disabled={!busy||progress?.phase!=="download"}>{t.cancel}</button></div>}
    {error&&<p className="updateNotice" role="alert">{error}</p>}

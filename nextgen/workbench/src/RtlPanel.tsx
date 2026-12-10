@@ -67,7 +67,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   if(!result)return null;
   const notes=result.guidance?[t.guidance,result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"?t.guidanceScratch:"",result.guidance==="MANO_SEQUENCE_WRAP16"?t.guidanceWrap:"",result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"?t.guidanceBitwise:"",result.guidance==="MANO_SEQUENCE_SHIFT_E"?t.guidanceShift:"",result.guidance.startsWith("MANO_SEQUENCE_STORE")?t.guidanceStore:"",result.guidance.endsWith("CLEARS_E")?t.guidanceClearsE:"",result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")?t.guidanceUnsigned:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"?t.guidancePreserveE:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"?t.guidanceUnsignedShift:""].filter(Boolean):[];
   const assemblyContent=result.guidance?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
-  const roundTripNotes=roundTrip?roundTripExportNotes(roundTrip):[];
+  const roundTripNotes=roundTrip?roundTripExportNotes(roundTrip).filter(note=>!result.assembly.split("\n").includes(note)):[];
   const content=roundTripNotes.length?assemblyContent+"\n"+roundTripNotes.join("\n")+"\n":assemblyContent;
   return assemblyExportWithinLimit(content,SOURCE_LIMIT_BYTES);
  },[result,roundTrip,lang,t]);
@@ -328,6 +328,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   {roundTrip.guided&&(lang==="fa"?"این دستورها از یک توالی راهنما آمده‌اند؛ معادل یک ریزعملیات مانو نیستند. ":"These instructions came from a guided sequence, not a single Mano microoperation. ")}
   {(roundTrip.data||roundTrip.layout)&&(lang==="fa"?"فایل اسمبلی اصلی را نگه دارید.":"Keep the original assembly file.")}
  </p>}
+ {result?.program&&<p className="hint" data-testid="rtl-program-info" dir="auto">{lang==="fa"?"تصویر حافظه بازسازی‌شده: ":"Reconstructed memory image: "}<bdi>ENTRY {result.program.entry.toString(16).toUpperCase().padStart(3,"0")} · {result.program.words} {lang==="fa"?"کلمه حافظه":"memory words"} · {result.program.data_words} {lang==="fa"?"داده":"data words"}</bdi></p>}
  {result&&!result.guidance&&!roundTrip?.guided&&<p className="hint" data-testid="rtl-classification">{lang==="fa"?"دستورهای استاندارد کامپیوتر پایه مانو.":"Standard Mano Basic Computer instructions."}</p>}
  {displayedError?.origin==="file"
   ? <p className="rtlError" data-testid="rtl-error" role="alert" title={error?.message}>{displayedError.code} · {displayedError.message}</p>

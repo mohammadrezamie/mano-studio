@@ -71,7 +71,7 @@ async function ready(){
      if(v.G!==expected[i])throw Error("Native "+type+" truth table failed");
     }
    }
-   const wait=async(predicate)=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error("RTL UI smoke timed out");};
+   const wait=async(predicate,description="RTL UI")=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error(description+" smoke timed out");};
    const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native export control did not become enabled");};
    const initialExport=await invoke("export_count");
    if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
@@ -816,6 +816,16 @@ async function ready(){
    cpuNode("cpu-live-continue").click();
    await wait(()=>cpuNode("cpu-stop")?.textContent==="Halted"&&cpuNode("cpu-clock")?.textContent.startsWith("28 / 28")&&cpuNode("cpu-interrupt-count")?.textContent.endsWith("1"));
    if(document.querySelectorAll('[data-testid="cpu-interrupt-checkpoint"][data-result="pass"]').length!==8||!cpuNode("cpu-instruction-count").textContent.endsWith("6"))throw Error("Native interrupt lesson checkpoint mismatch");
+   cpuNode("cpu-trace-report").querySelector("summary").click();
+   await wait(()=>cpuNode("cpu-report-metric-0")?.textContent==="28"&&cpuNode("cpu-report-metric-1")?.textContent==="6"&&cpuNode("cpu-report-metric-2")?.textContent==="1");
+   if(cpuNode("cpu-report-memory-row")?.textContent!=="00000000102110")throw Error("Trace report memory diff mismatch");
+   cpuNode("cpu-report-json").click();
+   await wait(()=>cpuNode("cpu-report-status")?.textContent.includes("Report saved:")&&!cpuNode("cpu-report-csv").disabled);
+   cpuNode("cpu-report-csv").click();
+   await wait(()=>cpuNode("cpu-report-status")?.textContent.includes("trace.csv")&&!cpuNode("cpu-report-json").disabled);
+   const reportEvidence=await invoke("export_count",{});
+   if(reportEvidence.trace_count!==2||reportEvidence.failure!==0)throw Error("Trace reports did not pass native disk verification");
+   cpuNode("cpu-trace-report").querySelector("summary").click();
    seekModified(9);
    await wait(()=>cpuNode("cpu-clock")?.textContent.includes("RT0")&&cpuNode("cpu-interrupt-registers")?.textContent.includes("TR = 0102"));
    seekModified(10);
@@ -1020,6 +1030,51 @@ async function ready(){
    await waitExport(initialExport.rtl_first?2:4);
    await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
    if(!((document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("Saved:")||(document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("ذخیره شد:")))throw Error("Second reverse RTL export did not report a successful save");
+   // Full program conversion retains actual allocated data, entry and layout.
+   stage=21;
+   const fullSource="ORG 300\nA, HEX FFFF\nORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 301\nB, DEC 2\nSUM, DEC 0\nEND";
+   const expectedFull="ORG 300\nHEX FFFF\nORG 100\nLDA 300\nADD 301\nSTA 302\nHLT\nORG 301\nHEX 0002\nHEX 0000\nEND";
+   const full=await invoke("translate_assembly",{source:fullSource,mode:"program"});
+   if(full.program?.entry!==256||full.program?.words!==7||full.program?.data_words!==3||full.layout_omitted||full.data_words!==0||!full.rtl.includes("DATA 300 FFFF")||!full.rtl.includes("WORD 100 2300"))throw Error("Full program metadata mismatch");
+   const rebuilt=await invoke("translate_rtl",{source:full.rtl,mode:"auto"});
+   if(rebuilt.assembly!==expectedFull||rebuilt.program?.entry!==256||rebuilt.program?.words!==7)throw Error("Full program rebuild mismatch");
+   let refused=false;try{await invoke("translate_rtl",{source:full.rtl.replace("WORD 100 2300","WORD 100 9300"),mode:"auto"});}catch(e){refused=e?.code==="RTL_WORD_MISMATCH";}
+   if(!refused)throw Error("Full program contradicting machine word accepted");
+   refused=false;try{await invoke("translate_rtl",{source:full.rtl,mode:"timed"});}catch(e){refused=e?.code==="RTL_PROGRAM_MODE";}
+   if(!refused)throw Error("Instruction-only mode accepted program metadata");
+   const originalRun=await invoke("trace_cpu",{source:fullSource,limit:32}),rebuiltRun=await invoke("trace_cpu",{source:rebuilt.assembly,limit:32});
+   const architecture=trace=>({...trace,frames:trace.frames.map(({source_line,...f})=>f)});
+   if(JSON.stringify(architecture(originalRun))!==JSON.stringify(architecture(rebuiltRun))||rebuiltRun.stop!=="HALT"||rebuiltRun.frames.at(-1).registers.ac!==1||!rebuiltRun.frames.some(f=>f.memory_write?.[0]===0x302&&f.memory_write?.[1]===1))throw Error("Rebuilt full program differs from original native execution");
+   stage=22;
+   setReverseSource(fullSource);
+   const fullMode=document.querySelector('[data-testid="reverse-mode"]');
+   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(fullMode,"program");fullMode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>fullMode.value==="program"&&document.querySelector('[data-testid="reverse-source"]')?.value===fullSource&&!document.querySelector('[data-testid="reverse-output"]')?.value&&!document.querySelector('[data-testid="reverse-convert"]').disabled,"Full program source and mode");
+   document.querySelector('[data-testid="reverse-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="reverse-program-info"]')?.textContent.includes("ENTRY 100")&&document.querySelector('[data-testid="reverse-output"]')?.value===full.rtl,"Full program reverse result");
+   if(document.querySelector('[data-testid="reverse-data-note"]'))throw Error("Full program incorrectly reported omitted data");
+   stage=23;
+   document.querySelector('[data-testid="reverse-transfer"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="reverse-transfer-confirm"]'),"Full program forward confirmation");
+   document.querySelector('[data-testid="reverse-transfer-confirm"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-mode"]')?.value==="auto"&&!document.querySelector('[data-testid="reverse-transfer-confirm"]')&&!document.querySelector('[data-testid="rtl-convert"]').disabled,"Full program forward ready");
+   document.querySelector('[data-testid="rtl-convert"]').click();
+   await wait(()=>document.querySelector('[data-testid="rtl-program-info"]')?.textContent.includes("ENTRY 100")&&document.querySelector('[data-testid="rtl-output"]')?.value===expectedFull&&!document.querySelector('[data-testid="rtl-send-computer"]').disabled,"Full program forward result");
+   if(document.querySelector('[data-testid="rtl-round-trip-notice"]'))throw Error("Complete program has false loss warning");
+   stage=24;
+   document.querySelector('[data-testid="rtl-send-computer"]').click();
+   await wait(()=>!!document.querySelector('[data-testid="cpu-rtl-confirm"]'),"Full program CPU confirmation");
+   document.querySelector('[data-testid="cpu-rtl-confirm"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-source"]')?.value===expectedFull&&!document.querySelector('[data-testid="cpu-run"]').disabled);
+   if(document.querySelector('[data-testid="cpu-clock"]'))throw Error("Handoff executed without consent");
+   const fullLimit=document.querySelector('[data-testid="cpu-limit"]');
+   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(fullLimit,"32");fullLimit.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>fullLimit.value==="32"&&!document.querySelector('[data-testid="cpu-run"]').disabled,"Full program CPU budget");
+   document.querySelector('[data-testid="cpu-run"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-stop"]')?.textContent==="Halted"&&document.querySelector('[data-testid="cpu-clock"]')?.textContent.startsWith("0 / 21"),"Full program CPU 21-clock halt");
+   document.querySelector('[data-testid="cpu-last"]').click();
+   await wait(()=>document.querySelector('[data-testid="cpu-panel"] [data-register="AC"] strong')?.textContent==="0001","Full program CPU final accumulator");
+   console.info("Installed workbench rebuilt an entire sparse RTL program, preserved data and entry, rejected contradictory declarations, and executed the same native trace.");
    stage=30;
    document.querySelector('[data-testid="nav-lab"]').click();
    await wait(()=>!!document.querySelector('[data-testid="project-export"]')&&!document.querySelector('[data-testid="project-export"]').disabled);
@@ -1150,6 +1205,36 @@ async function ready(){
     if(previousAcademyProgress===null)localStorage.removeItem(academyProgressKey);
     else localStorage.setItem(academyProgressKey,previousAcademyProgress);
    }
+   // Chapter 10 real native register algorithms, no substitute browser engine.
+   stage=55;
+   const booth=await invoke("trace_arithmetic",{algorithm:"booth",width:16,left:32768,right:65535});
+   if(booth.product!==32768||booth.steps.length!==16||booth.steps[0].trial!==32768||booth.steps[0].a!==16384)throw Error("Native minimum Booth operand mismatch");
+   for(const algorithm of ["restoring","nonrestoring"]){
+    const division=await invoke("trace_arithmetic",{algorithm,width:8,left:101,right:7});
+    if(division.quotient!==14||division.remainder!==3||division.steps.length!==8||division.overflow)throw Error("Native division mismatch");
+   }
+   const overflow=await invoke("trace_arithmetic",{algorithm:"signed_division",width:8,left:128,right:255});
+   if(overflow.quotient!==128||overflow.remainder!==0||!overflow.overflow)throw Error("Native signed division overflow mismatch");
+   let divisionRefused=false;try{await invoke("trace_arithmetic",{algorithm:"restoring",width:8,left:1,right:0});}catch(e){divisionRefused=e==="ARITHMETIC_ZERO";}
+   if(!divisionRefused)throw Error("Native division by zero accepted");
+   await clickWhenEnabled('[data-testid="nav-learn"]',55);
+   await clickWhenEnabled('[data-testid="jump-academy-arithmetic"]',55);
+   await clickWhenEnabled('[data-testid="arithmetic-case-0"]',55);
+   const arithmeticInput=(id,value)=>{const el=sourceNode(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,value);el.dispatchEvent(new Event("input",{bubbles:true}));};
+   arithmeticInput("arithmetic-prediction","8");
+   await clickWhenEnabled('[data-testid="arithmetic-run"]',55);
+   await wait(()=>sourceNode("arithmetic-clock")?.textContent==="0 / 4","Arithmetic initial state");
+   await clickWhenEnabled('[data-testid="arithmetic-next"]',55);
+   await wait(()=>sourceNode("arithmetic-a-bits")?.textContent==="00100"&&sourceNode("arithmetic-q-bits")?.textContent==="0111","Booth register step");
+   await clickWhenEnabled('[data-testid="arithmetic-last"]',55);
+   await wait(()=>sourceNode("arithmetic-result")?.textContent.includes("P = 8")&&sourceNode("arithmetic-feedback")?.textContent.includes("Prediction correct"),"Booth final prediction");
+   await clickWhenEnabled('[data-testid="arithmetic-case-3"]',55);
+   arithmeticInput("arithmetic-prediction","128");arithmeticInput("arithmetic-remainder-prediction","0");
+   await clickWhenEnabled('[data-testid="arithmetic-run"]',55);
+   await wait(()=>sourceNode("arithmetic-clock")?.textContent==="0 / 8","Signed division initial state");
+   await clickWhenEnabled('[data-testid="arithmetic-last"]',55);
+   await wait(()=>sourceNode("arithmetic-result")?.textContent.includes("Q = 128")&&sourceNode("arithmetic-overflow")?.textContent.includes("Overflow:"),"Signed division overflow");
+   console.info("Installed Chapter 10 native arithmetic traces and bilingual teaching controls verified.");
    // Load a synthetic, Qt-shaped project through the installed Home picker.
    // Do not open or write any external document as part of this acceptance check.
    stage=56;

@@ -1,0 +1,33 @@
+# Full-program RTL interchange and executable round trip
+
+10 December 2026. Refs #246. Substantial engine/workbench milestone, independent of the existing instruction-only addressed mode and report formats.
+
+The existing compact and addressed reverse modes preserve instruction operands but intentionally omit data and program layout. Full program mode preserves the complete allocated machine image and entry, including data that resembles an instruction word. It resolves symbolic operands using the existing two-pass assembler, preserves source allocation order and normalizes label spelling, comments and data directives to numeric Assembly. It does not claim textual identity or recover omissions already present in an input.
+
+## Version 1 format
+
+```text
+MANO-PROGRAM 1
+ENTRY 100
+WORD 100 7001
+# HLT | program address 100
+T0: AR ← PC
+T1: IR ← M[AR], PC ← PC + 1
+T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+D7 I' T3: S ← 0, SC ← 0
+DATA 300 FFFF
+END-PROGRAM
+```
+
+- ENTRY is the first executable WORD in allocation order. Addresses use exactly three ASCII hexadecimal digits; words use four. WORD requires exactly one complete canonical/accepted timed instruction body. DATA declares a raw memory value and does not execute.
+- Word operands are explicitly declared, not inferred from generic fetch/execution RTL. Existing addressed translator independently matches the actual opcode and indirect mode. Contradictions, nested metadata, malformed/duplicate directives, overlapping addresses and absent entry/end fail closed with physical source diagnostics.
+- The forward compiler emits ORG as required, preserves source allocation order, emits HEX for data and reassembles the result with the actual symbolic assembler to confirm image and entry equality. Labels and original textual spelling are not preserved. One MiB source/RTL bound and the 4096-address domain remain.
+- The versioned non-comment header cannot be silently handled by instruction-only core modes; desktop automatic mode uses the dedicated full-program compiler. Other modes reject it. Existing reverse and forward output contracts remain unchanged when not using program mode.
+- Exact inherited omission/guidance warnings remain visible and block automatic CPU handoff as before; no fabricated data recovery.
+- Bilingual reverse mode selector, program image summary, forward transfer/confirmation, normal export and explicit CPU handoff. No execution before user consent.
+
+## Qualification
+
+Five core tests: sparse reordered allocation/data including unsupported control words as raw data; all 4096 entry addresses; all named instructions and indirect variants; invalid directives/contradictions/legacy mode refusal; inherited warning and physical diagnostic location. The literal original/rebuilt full-program execution is compared in both native CPU smoke and core. Bilingual browser transport test covers mode selection, replacement consent, image summary and CPU handoff without execution. Installed acceptance compares exact real native traces ignoring source-line identity, checks actual memory write and accumulator, rejects a contradictory word, and uses the real UI conversion chain. Fresh exact integrated CI required; no local pass claim.
+
+Graphify main 1e1d36aee3ff11c2ffa6b6d68ee2f94c7a120a77; rank, assembly_to_rtl impact/tests-for inspected, direct exact reverse/timed/guided/assembler/native/Workbench code reviewed. This candidate incorporates #581 report scope if that parent remains unmerged, retaining its exact code except additive installed smoke. No new dependencies, workflows, signing, public release, or Stable changes.

@@ -1,0 +1,74 @@
+//! Full-image interchange checks independent of textual label spelling.
+use mano_core::{assembly::assemble_program,basic::Computer,rtl::{assembly_to_program_rtl,rtl_program_to_assembly,translate_auto}};
+fn image(s:&str)->(u16,Vec<(u16,u16)>){
+ let p=assemble_program(s).unwrap();
+ (p.entry,p.words.iter().map(|w|(w.address,w.word)).collect())
+}
+#[test]
+fn full_image_preserves_sparse_layout_data_order_and_entry(){
+ let source="ORG 300\nDATA, HEX FFFF\nORG 100\nLDA DATA\nADD B\nSTA SUM\nHLT\nORG 301\nB, DEC 2\nSUM, DEC 0\nORG FFF\nHEX 7000\nEND";
+ let rtl=assembly_to_program_rtl(source).unwrap();
+ assert_eq!((rtl.entry,rtl.words,rtl.data_words),(0x100,8,4));
+ assert!(rtl.rtl.starts_with("MANO-PROGRAM 1\nENTRY 100"));
+ assert!(rtl.rtl.contains("DATA 300 FFFF"));assert!(rtl.rtl.contains("DATA FFF 7000"));
+ assert!(!rtl.rtl.contains("Incomplete program listing"));
+ let reconstructed=rtl_program_to_assembly(&rtl.rtl).unwrap();
+ assert_eq!(image(source),image(&reconstructed.assembly));
+ assert_eq!((reconstructed.entry,reconstructed.words,reconstructed.data_words),(0x100,8,4));
+ let mut before=Computer::default();before.load_program(&assemble_program(source).unwrap()).unwrap();
+ let mut after=Computer::default();after.load_program(&assemble_program(&reconstructed.assembly).unwrap()).unwrap();
+ assert!(before==after);
+ for _ in 0..4{before.step().unwrap();after.step().unwrap();assert!(before==after);}
+ assert_eq!(after.memory[0x302],1);
+}
+#[test]
+fn all_4096_entry_addresses_preserve_explicit_data_and_machine_image(){
+ for entry in 0..4096u16{
+  let data=(entry+1)&0xfff;
+  let source=format!("ORG {data:03X}\nHEX 7000\nORG {entry:03X}\nLDA {data:03X}\nEND");
+  let rtl=assembly_to_program_rtl(&source).unwrap();
+  let rebuilt=rtl_program_to_assembly(&rtl.rtl).unwrap();
+  assert_eq!(image(&source),image(&rebuilt.assembly));
+  assert_eq!((rebuilt.entry,rebuilt.words,rebuilt.data_words),(entry,2,1));
+ }
+}
+#[test]
+fn all_named_instructions_and_indirect_variants_rebuild_exact_words(){
+ let mut rows=Vec::new();
+ for name in ["AND","ADD","LDA","STA","BUN","BSA","ISZ"]{rows.push(format!("{name} FFF"));rows.push(format!("{name} I ABC"));}
+ for name in ["CLA","CLE","CMA","CME","CIR","CIL","INC","SPA","SNA","SZA","SZE","HLT","INP","OUT","SKI","SKO","ION","IOF"]{rows.push(name.into());}
+ let source=rows.join("\n");
+ let rtl=assembly_to_program_rtl(&source).unwrap();
+ assert_eq!(rtl.words,32);
+ assert_eq!(image(&source),image(&rtl_program_to_assembly(&rtl.rtl).unwrap().assembly));
+}
+#[test]
+fn malformed_metadata_and_contradictory_body_fail_closed(){
+ let rtl=assembly_to_program_rtl("ORG 100\nLDA 300\nHLT\nORG 300\nHEX 1234\nEND").unwrap().rtl;
+ for bad in [
+  rtl.replace("MANO-PROGRAM 1","MANO-PROGRAM 2"),
+  rtl.replace("ENTRY 100","ENTRY 101"),
+  rtl.replace("WORD 100 2300","WORD 100 9300"),
+  rtl.replace("DATA 300 1234","DATA 100 1234"),
+  rtl.replace("DATA 300 1234","DATA 300 12345"),
+  rtl.replace("END-PROGRAM",""),
+  rtl.replace("WORD 100 2300","WORD 100 2300\n#@mano-word 2300"),
+  format!("{rtl}\nHLT"),
+ ]{assert!(rtl_program_to_assembly(&bad).is_err(),"{bad}");}
+ assert_eq!(translate_auto(&rtl).unwrap_err().code,"RTL_PROGRAM_MODE");
+ for code in [mano_core::rtl::translate_timed(&rtl).unwrap_err().code,mano_core::rtl::translate_untimed(&rtl).unwrap_err().code,mano_core::rtl::translate_shorthand(&rtl).unwrap_err().code,mano_core::rtl::translate_guided(&rtl).unwrap_err().code]{assert_eq!(code,"RTL_PROGRAM_MODE");}
+ assert_eq!(rtl_program_to_assembly(&format!("\u{feff}\u{feff}{rtl}")).unwrap_err().code,"RTL_BOM");
+ assert_eq!(image(&rtl_program_to_assembly(&rtl.replace("\n","\r\n")).unwrap().assembly),image(&rtl_program_to_assembly(&rtl).unwrap().assembly));
+}
+#[test]
+fn inherited_warning_is_preserved_and_physical_error_line_is_retained(){
+ let source="HLT\n# Round-trip notice: original data words are not reproduced. Keep the original assembly.";
+ let rtl=assembly_to_program_rtl(source).unwrap().rtl;
+ assert!(rtl.contains("original data words are not reproduced"));
+ assert!(rtl_program_to_assembly(&rtl).unwrap().assembly.contains("original data words are not reproduced"));
+ let mut rows=rtl.lines().map(str::to_owned).collect::<Vec<_>>();
+ let i=rows.iter().position(|l|l.contains("S ← 0")).unwrap();
+ rows[i]="\n\nT3: AC ← ?".into();
+ let bad=rows.join("\n");let err=rtl_program_to_assembly(&bad).unwrap_err();
+ assert!(err.line>=i+3,"physical line {}",err.line);
+}

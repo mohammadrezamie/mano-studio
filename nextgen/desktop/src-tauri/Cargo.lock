@@ -1959,9 +1959,11 @@ version = "0.1.0"
 name = "mano-studio-gen2"
 version = "0.2.0"
 dependencies = [
+ "base64 0.23.1",
  "futures-util",
  "hex",
  "mano-core",
+ "minisign-verify",
  "reqwest",
  "serde",
  "serde_json",
@@ -1969,6 +1971,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-updater",
+ "winreg",
 ]
 
 [[package]]

@@ -1,0 +1,7 @@
+# Offline update release-file consistency audit
+
+Run from nextgen/audit: python verify_update_release_files.py --manifest <local-manifest> --installer <exact-final-setup.exe> --signature <setup.exe.sig> --channel stable --version 2.0.0
+
+This read-only audit checks canonical channel/version/tag/filename/URL, strict JSON identity, exact signature-file equality and signed-version comment shape, streamed SHA-256 and length against the final installer. It returns CONSISTENT_NOT_AUTHENTICATED even for structurally valid synthetic signature bytes. It does NOT verify Ed25519, Authenticode, PE product identity, public release state, provenance, or authorize publication; all independent gates remain mandatory. No files are written, no network, no keys, no dependency additions. Tests: python -m unittest -v test_verify_update_release_files from nextgen/audit. This new audit is not wired to publishing. Local test execution pending at creation.
+
+Graphify: graph_stats / impact(eligible) / tests_for(eligible) scoped to Mano Studio indexed main 5a831bb918fbde04536b8bef31bdb709912f4f20. Core updates.rs identifies validate_candidate, Channel, Version; linked tests absent and tests/updates.rs is a weak match only. Actual candidate a882e7092f5769faca8e1bd48f0d758385094454 schema, updates.rs, and existing audit tools inspected. No production updater changes; stacked on #544 without restarting its CI. No public release changes.

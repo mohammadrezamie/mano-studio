@@ -1,0 +1,13 @@
+# Integrated full-program qualification follow-up
+
+10 December 2026. Refs #246, #577, #581, #582.
+
+Prior #581 exact tree da1440c12e6f9ee66dbba3e09c9c650dd46f674a passed all four applicable workflows, including NSIS job 149201075890 and its native export size test. #582 exact synthetic checkout 5614257dfd7d86a52795bff62bed6ef2f511e9c6 passed core on Ubuntu/Windows (jobs 149210904378/149210905412), explicitly all five program-image tests including 4096 entries, parity, general tests and workbench. Portable job 149210904920 built the executable but failed WebView smoke at stage 20; that job did not print the PID-scoped diagnostic. No confirmed root cause yet; NSIS was still building when observed.
+
+Beta advanced independently via #577 to f163c83346f9d8f6f7871ac3a0bfb3012a00f525. Reconcile all #581/#582 content on that exact base. Preserve the Home saved-project route, replacement consent, source project handlers, project parser, existing workbench test registration and docs. Only shared RtlPanel and AssemblyRtlPanel are manually reconciled. Preserve original core and report code blobs. The installed full-program acceptance now identifies native conversion, reverse UI, forward transfer and CPU handoff separately, waits for committed source/mode/replacement and selects a sufficient 32-clock budget. No assertions removed. Portable packaging prints and removes the bounded native smoke diagnostic, and fails on unexpected diagnostics even after exit zero.
+
+Require fresh exact combined CI, no public release, no unrelated updater changes. Do not separately merge #581 against its obsolete base or claim a passing portable build. Graphify scoped main 1e1d36a, rank/assembly_to_rtl impact/tests-for inspected; exact landed Home and candidate files directly compared.
+
+## Reconciliation after successful six-gate qualification
+
+The exact tested merge feccfcdbf60b7849d631bba686229dede2bf8b63 (tree 4c38617e28cc2863ea89b77f4c051ffcc5c885b9) passed all six workflows, including NSIS 48565716924 and Portable 48565717071, browser 124/124. Installed both smoke export orders passed in job 149219785136. Beta independently advanced to f1266f6dc5e420d015b203b87a986783cee5ed69 (wide gates, canvas, probe alias and Qt migration). Applied exact upstream hunks to the three overlapping files (main.rs, model.ts, desktop-ready.mjs); retained all disjoint candidate blobs and all unrelated current Beta files. Extended the bounded smoke-only failure stage guard through 56, matching the newly landed smoke stage. Fresh exact integrated qualification required; no release or signing changes. Graphify scoped main 1e1d36a, actual three source trees compared.
