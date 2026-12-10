@@ -5,7 +5,7 @@ import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./pro
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
-import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats} from "./rtl";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,sourceScalarSpan} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
 const assemblyLineFaults=new Set([
@@ -31,7 +31,8 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   : null;
  const diagnosticAction=destinationLine===null?"":outputLimit
   ? (fa?`تقسیم پیش از خط ${destinationLine}`:`Split before line ${destinationLine}`)
-  : `${fa?"خط":"Line"} ${destinationLine}`;
+  : `${fa?"خط":"Line"} ${destinationLine}`+(faultCode==="ASM_BOM"&&conversionError
+      ? `, ${fa?"ستون":"column"} ${conversionError.column}` : "");
  const sourceDiagnostic=conversionError
   ? [diagnosticAction,conversionError.code,localizeDiagnostic(conversionError,lang).message].filter(Boolean).join(" · ")
   : "";
@@ -96,7 +97,10 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl}:{lang:"en"|"fa
   const rows=element.value.split("\n"),index=destinationLine-1;
   if(rows[index]===undefined)return;
   const offset=rows.slice(0,index).reduce((n,s)=>n+s.length+1,0);
-  element.focus();element.setSelectionRange(offset,outputLimit?offset:offset+rows[index].length);
+  const selected=faultCode==="ASM_BOM"&&conversionError
+   ? sourceScalarSpan(rows[index],destinationLine,conversionError.column)
+   : {start:0,end:outputLimit?0:rows[index].length};
+  element.focus();element.setSelectionRange(offset+selected.start,offset+selected.end);
  }
  return <section className="glass rtlPanel" hidden={!active} data-testid="reverse-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{fa?"تبدیل اسمبلی به RTL":"Assembly to RTL"}</h1><p className="hint">{fa?"نمایش ریزعملیات استاندارد کامپیوتر پایه مانو":"Canonical Mano Basic Computer microoperations"}</p></div></div>

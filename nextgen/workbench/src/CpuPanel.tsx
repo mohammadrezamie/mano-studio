@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Cpu,Play,Pause,ChevronLeft,ChevronRight,RotateCcw,FileText,Download} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {sourceExportName} from "./sourceExportName";
-import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats} from "./rtl";
+import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,sourceScalarSpan} from "./rtl";
 import type {Diagnostic} from "./rtl";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
@@ -12,7 +12,7 @@ import type {DataflowFrame} from "./CpuDataflow";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number};
 type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
-type CpuFault={line:number|null;code:string;message:string};
+type CpuFault={line:number|null;column:number|null;code:string;message:string};
 const assemblyLineFaults=new Set([
  "ASM_ADDRESS","ASM_AFTER_END","ASM_BOM","ASM_DATA","ASM_DIRECTIVE","ASM_DUPLICATE_LABEL","ASM_LABEL",
  "ASM_OPCODE","ASM_OPERAND","ASM_OVERLAP","ASM_RANGE","ASM_UNDEFINED_LABEL","ASM_UNRESOLVED"
@@ -27,9 +27,11 @@ function readCpuFault(value:unknown):CpuFault{
  if(typeof value==="object"&&value!==null&&"code" in value&&typeof value.code==="string"
   &&"message" in value&&typeof value.message==="string"){
   const line="line" in value&&typeof value.line==="number"&&Number.isSafeInteger(value.line)&&value.line>=1?value.line:null;
-  return {line:assemblyLineFaults.has(value.code)?line:null,code:value.code,message:value.message};
+  const column=value.code==="ASM_BOM"&&"column" in value&&typeof value.column==="number"
+   &&Number.isSafeInteger(value.column)&&value.column>=1?value.column:null;
+  return {line:assemblyLineFaults.has(value.code)?line:null,column,code:value.code,message:value.message};
  }
- return {line:null,code:"CPU_INTERNAL",message:"Program execution failed."};
+ return {line:null,column:null,code:"CPU_INTERNAL",message:"Program execution failed."};
 }
 
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
@@ -64,14 +66,15 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   onConsumeAssembly(null);
  },[active,assemblyHandoff,onConsumeAssembly]);
  useLayoutEffect(()=>{if(active&&pending)keepButton.current?.focus();},[active,pending]);
- function jumpToSource(line:number){
+ function jumpToSource(line:number,column?:number){
   const element=editor.current;
   if(!element||!Number.isSafeInteger(line)||line<1)return;
   const lines=element.value.split("\n"),text=lines[line-1];
   if(text===undefined)return;
   const start=lines.slice(0,line-1).reduce((offset,row)=>offset+row.length+1,0);
   element.focus();
-  element.setSelectionRange(start,start+text.length);
+  const span=column===undefined?{start:0,end:text.length}:sourceScalarSpan(text,line,column);
+  element.setSelectionRange(start+span.start,start+span.end);
  }
 
  function invalidate(){
@@ -165,6 +168,8 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const stopLabels:Record<string,string>={HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ پشتیبانی نشده":"Pending interrupt; not implemented",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
  const stopLabel=trace?(stopLabels[trace.stop]??trace.stop):"";
  const errorLine=error?.line&&error.line<=source.split("\n").length?error.line:null;
+ const errorPosition=errorLine?(fa?"خط ":"Line ")+errorLine+(error?.column
+  ?`, ${fa?"ستون":"column"} ${error.column}`:""):"";
  const errorMessage=error?(fa&&Object.prototype.hasOwnProperty.call(cpuMessagesFa,error.code)
   ?cpuMessagesFa[error.code]:localizeDiagnostic({...error,line:error.line??1,column:1},lang).message):"";
 
@@ -206,8 +211,8 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  <p data-testid="cpu-write" dir="ltr" className="cpuWrite">{frame?.memory_write?"M["+hex(frame.memory_write[0],3)+"] ← "+hex(frame.memory_write[1]):"—"}</p>
  <p role="status" data-testid="cpu-trace-endpoint" dir={fa?"rtl":"ltr"}>{fa?"نتیجهٔ رد اجرا: ":"Trace outcome: "}<span data-testid="cpu-stop">{stopLabel}</span></p></>:<p className="hint">{fa?"ابتدا رد اجرا را بسازید، سپس چرخه‌ها را جلو و عقب ببرید.":"Generate a trace, then inspect each recorded clock forward or backward."}</p>}
  {error&&<div className="rtlError">
-  <p role="alert" data-testid="cpu-error" title={error.message}>{errorLine?(fa?"خط ":"Line ")+errorLine+" · ":""}<bdi dir="ltr">{error.code}</bdi> · {errorMessage}</p>
-  {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
+  <p role="alert" data-testid="cpu-error" title={error.message}>{errorPosition?errorPosition+" · ":""}<bdi dir="ltr">{error.code}</bdi> · {errorMessage}</p>
+  {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine,error.column??undefined)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
  </div>}
  </div></div>
  {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source} onSourceLine={jumpToSource}/>}

@@ -49,7 +49,7 @@ fn has_guided_export_header(body: &str) -> bool {
    | Some("# MANO_SEQUENCE_WRAP16"))
 }
 
-fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,1,e.code,e.message)}
+fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,e.column.unwrap_or(1),e.code,e.message)}
 fn append_export_note(rtl:&mut String,note:&str,line:usize)->Result<(),Diagnostic>{
  if rtl.len()+2+note.len()>1_048_576{return Err(diag(line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
  rtl.push_str("\n\n");

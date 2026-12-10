@@ -25,16 +25,16 @@ pub struct Trace{
     stop:&'static str,
 }
 #[derive(serde::Serialize)]
-pub struct Fault{line:usize,code:&'static str,message:&'static str}
+pub struct Fault{line:usize,column:Option<usize>,code:&'static str,message:&'static str}
 #[tauri::command]
 pub fn trace_cpu(source:String,limit:u16)->Result<Trace,Fault>{
-    if limit==0||limit>512{return Err(Fault{line:1,code:"CPU_LIMIT",message:"Trace limit must be 1–512 clocks"});}
-    let program=assemble_program(&source).map_err(|d|Fault{line:d.line,code:d.code,message:d.message})?;
+    if limit==0||limit>512{return Err(Fault{line:1,column:None,code:"CPU_LIMIT",message:"Trace limit must be 1–512 clocks"});}
+    let program=assemble_program(&source).map_err(|d|Fault{line:d.line,column:d.column,code:d.code,message:d.message})?;
     let image=program.words.iter().map(|w|(w.address,w.word)).collect();
     let source_lines=program.words.iter().map(|w|(w.address,w.line,w.word)).collect::<Vec<_>>();
     let mut fetched=None;
     let mut machine=Computer::default();
-    machine.load_program(&program).map_err(|_|Fault{line:1,code:"CPU_LOAD",message:"Cannot load program image"})?;
+    machine.load_program(&program).map_err(|_|Fault{line:1,column:None,code:"CPU_LOAD",message:"Cannot load program image"})?;
     let mut cpu=MicroComputer::new(machine);
     let initial=cpu.registers().into();
     let mut frames=Vec::with_capacity(usize::from(limit));

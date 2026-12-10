@@ -3,13 +3,14 @@
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct EncodeError {
     pub line:usize,
+    pub column:Option<usize>,
     pub code:&'static str,
     pub message:&'static str,
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct EncodedWord {pub line:usize,pub word:u16}
 fn fault(line:usize,code:&'static str,message:&'static str)->EncodeError{
-    EncodeError{line,code,message}
+    EncodeError{line,column:None,code,message}
 }
 pub(crate) const MEMORY:[&str;7]=["AND","ADD","LDA","STA","BUN","BSA","ISZ"];
 pub(crate) const FIXED:[(&str,u16);18]=[
@@ -20,8 +21,11 @@ pub(crate) const FIXED:[(&str,u16);18]=[
     ("ION",0xf080),("IOF",0xf040),
 ];
 /// Shared comment grammar for numeric assembly, symbolic assembly and reverse RTL.
+fn assembly_code(raw:&str)->&str{
+    raw.split(['#','/',';']).next().unwrap_or("")
+}
 pub(crate) fn assembly_body(raw:&str)->&str{
-    raw.split(['#','/',';']).next().unwrap_or("").trim()
+    assembly_code(raw).trim()
 }
 /// Split physical source lines before interpreting comments or directives.
 pub(crate) fn assembly_lines(body: &str) -> impl Iterator<Item = &str> {
@@ -34,8 +38,9 @@ pub(crate) fn assembly_lines(body: &str) -> impl Iterator<Item = &str> {
 pub(super) fn assembly_source(source:&str)->Result<&str,EncodeError>{
     let body=source.strip_prefix('\u{feff}').unwrap_or(source);
     for (i,raw) in assembly_lines(body).enumerate(){
-        if assembly_body(raw).contains('\u{feff}'){
-            return Err(fault(i+1,"ASM_BOM","Only one BOM at the beginning of the assembly file is supported"));
+        if let Some(byte)=assembly_code(raw).find('\u{feff}'){
+            let error=fault(i+1,"ASM_BOM","Remove this byte-order marker (BOM). Only one is allowed at the start of the document.");
+            return Err(EncodeError{column:Some(raw[..byte].chars().count()+1),..error});
         }
     }
     Ok(body)

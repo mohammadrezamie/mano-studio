@@ -79,15 +79,19 @@ export function diagnostic(e:unknown):Diagnostic{
 }
 
 /** Map native scalar columns to editor offsets, preserving a pasted document marker. */
-export function rtlDiagnosticSpan(row:string,line:number,column:number,code?:string):{start:number;end:number}{
+export function sourceScalarSpan(row:string,line:number,column:number):{start:number;end:number}{
  // The Rust parser consumes one document-initial BOM before numbering columns.
  // An editor can still display that marker internally (e.g. after paste).
  const marker=line===1&&row.startsWith("\uFEFF")?1:0;
  const scalars=Array.from(row.slice(marker));
  const index=column-1;
  const start=marker+scalars.slice(0,index).join("").length;
+ return {start,end:start+(scalars[index]?.length??0)};
+}
+export function rtlDiagnosticSpan(row:string,line:number,column:number,code?:string):{start:number;end:number}{
+ const span=sourceScalarSpan(row,line,column);
  // Missing clock numbers are inserted before the indicated token, not over it.
- return {start,end:start+(code==="RTL_TIMING_MISSING_CLOCK"?0:(scalars[index]?.length??0))};
+ return code==="RTL_TIMING_MISSING_CLOCK"?{start:span.start,end:span.start}:span;
 }
 
 export function sourceFileDiagnostic(error:unknown,name:string,kind:"rtl"|"asm"):Diagnostic{
@@ -111,7 +115,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_WORD_MODE:"برای RTL دارای اعلان کلمه ماشین، حالت خودکار یا زمان‌دار را انتخاب کنید؛ اعلان نباید نادیده گرفته شود.",
  RTL_WORD_METADATA:"اعلام کلمه ماشین معتبر نیست؛ هر بلوک باید یک دستور کامل و چهار رقم هگزادسیمال داشته باشد.",
  RTL_WORD_MISMATCH:"کلمه ماشین اعلام‌شده با عملکرد ریزعملیات یا نوع آدرس‌دهی آن سازگار نیست.",
- ASM_BOM:"نشانگر آغاز متن UTF-8 (BOM) فقط یک بار در ابتدای متن مجاز است؛ نشانگرهای اضافی را از کد حذف کنید.",
+ ASM_BOM:"این نشانگر آغاز متن (BOM) را حذف کنید. فقط یک نشانگر در ابتدای متن مجاز است.",
  ASM_LIMIT:"اندازه ورودی اسمبلی بیش از یک مِبی‌بایت است.",
  ASM_RTL_LIMIT:"خروجی RTL از سقف یک مِبی‌بایت بیشتر است؛ برنامه را تقسیم کنید.",
  ASM_EMPTY:"هیچ دستور اجرایی برای تبدیل پیدا نشد.",
