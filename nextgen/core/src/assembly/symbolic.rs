@@ -112,8 +112,16 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                     }
                 }
                 let encoded=encode_listing(&listing).map_err(|mut d|{
-                    if let Some(index)=memory_operand.filter(|_|matches!(d.code,"ASM_ADDRESS"|"ASM_RANGE")&&d.column.is_some()){
-                        return operand_fault(p.raw,index,p.line,d.code,d.message);
+                    if d.column.is_some(){
+                        let token_index=match d.code{
+                            "ASM_OPCODE"=>Some(0),
+                            "ASM_OPERAND"=>Some(1),
+                            "ASM_ADDRESS"|"ASM_RANGE"=>memory_operand,
+                            _=>None,
+                        };
+                        if let Some(index)=token_index{
+                            return operand_fault(p.raw,index,p.line,d.code,d.message);
+                        }
                     }
                     d.line=p.line;
                     d
