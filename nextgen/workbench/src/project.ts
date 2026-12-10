@@ -184,10 +184,33 @@ export function readCircuitProjectFile(bytes:ArrayBuffer,name:string):Circuit{
     (candidate.kind!=="rtl"&&candidate.kind!=="asm"))throw Error("PROJECT_LIMIT");
  return routeQtSource(text,candidate.kind);
 }
+export type SavedSourceProject={kind:"rtl"|"asm";name:string;text:string};
+export type SavedProject=SavedSourceProject|{kind:"circuit";doc:Circuit};
+
+class QtSourceRoute extends Error{
+ constructor(readonly kind:"rtl"|"asm",readonly text:string){
+  super(kind==="rtl"?"PROJECT_LEGACY_RTL":"PROJECT_LEGACY_ASM");
+ }
+}
+
 function routeQtSource(text:string,kind:"rtl"|"asm"):never{
- // Only a valid legacy source envelope should point to another workspace.
- readSourceText(text,"source.mano",kind);
- throw Error(kind==="rtl"?"PROJECT_LEGACY_RTL":"PROJECT_LEGACY_ASM");
+ // Carry the already validated, normalized source. The direct Circuit Lab
+ // picker still explains which editor to use, without changing its draft.
+ throw new QtSourceRoute(kind,readSourceText(text,"source.mano",kind));
+}
+
+/** Home opens only explicitly identified project envelopes, never guesses a
+ * language for plain text and never hands off an invalid circuit graph. */
+export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
+ if(!/\.(?:mano|datmano|json)$/i.test(name))fail();
+ try{
+  const doc=readCircuitProjectFile(bytes,name);
+  simulate(doc.nodes,doc.wires);
+  return {kind:"circuit",doc};
+ }catch(error){
+  if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
+  throw error;
+ }
 }
 export function readProject(text:string):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
