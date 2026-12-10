@@ -12,6 +12,24 @@ pub struct EncodedWord {pub line:usize,pub word:u16}
 fn fault(line:usize,code:&'static str,message:&'static str)->EncodeError{
     EncodeError{line,column:None,code,message}
 }
+const UNRESOLVED_ADDRESS:&str="RTL did not identify a concrete address; supply the effective address before execution";
+
+/// Locate a diagnosed operand in the actual input, not an uppercased or
+/// label-stripped copy. Inspect only the few tokens of the valid instruction shape.
+fn operand_fault(
+    raw: &str, index: usize, line: usize, code: &'static str, message: &'static str,
+) -> EncodeError {
+    let source=assembly_code(raw);
+    let prefix=source.find([',',':']).map_or(0,|at|at+1);
+    let mut in_word=false;
+    let column=source[prefix..].char_indices().filter_map(|(offset,c)|{
+        let next=!c.is_whitespace();
+        let start=(!in_word&&next).then_some(prefix+offset);
+        in_word=next;
+        start
+    }).nth(index).map(|offset|source[..offset].chars().count()+1);
+    EncodeError{column,..fault(line,code,message)}
+}
 pub(crate) const MEMORY:[&str;7]=["AND","ADD","LDA","STA","BUN","BSA","ISZ"];
 pub(crate) const FIXED:[(&str,u16);18]=[
     ("CLA",0x7800),("CLE",0x7400),("CMA",0x7200),("CME",0x7100),
@@ -58,13 +76,13 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
         let tokens=text.split_whitespace().collect::<Vec<_>>();
         let Some(mnemonic)=tokens.first().copied() else{continue;};
         let word=if let Some(op)=MEMORY.iter().position(|&n|n==mnemonic){
-            let (literal,indirect)=match tokens.as_slice(){
-                [_,a] if *a!="I"=>(*a,false),
-                [_,"I",a] if *a!="I"=>(*a,true),
-                [_,a,"I"] if *a!="I"=>(*a,true),
+            let (literal,indirect,operand_index)=match tokens.as_slice(){
+                [_,a] if *a!="I"=>(*a,false,1),
+                [_,"I",a] if *a!="I"=>(*a,true,2),
+                [_,a,"I"] if *a!="I"=>(*a,true,1),
                 _=>return Err(fault(line,"ASM_OPERAND","Expected one memory address and optional I")),
             };
-            if literal=="X"{return Err(fault(line,"ASM_UNRESOLVED","RTL did not identify a concrete address; supply the effective address before execution"));}
+            if literal=="X"{return Err(operand_fault(raw,operand_index,line,"ASM_UNRESOLVED",UNRESOLVED_ADDRESS));}
             let digits=literal.strip_prefix("0X").unwrap_or(literal);
             if digits.is_empty()||!digits.bytes().all(|c|c.is_ascii_hexdigit()){
                 return Err(fault(line,"ASM_ADDRESS","Expected a hexadecimal address; labels and directives are not supported in this numeric listing"));

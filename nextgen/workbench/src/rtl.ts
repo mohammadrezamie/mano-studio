@@ -88,6 +88,21 @@ export function sourceScalarSpan(row:string,line:number,column:number):{start:nu
  const start=marker+scalars.slice(0,index).join("").length;
  return {start,end:start+(scalars[index]?.length??0)};
 }
+function isAssemblyOperandDiagnostic(code:string){
+ return code==="ASM_UNRESOLVED"||code==="ASM_UNDEFINED_LABEL";
+}
+export function assemblyDiagnosticColumn(code:string,column:unknown):number|undefined{
+ if(typeof column!=="number"||!Number.isSafeInteger(column))return;
+ // Reverse conversion uses 1 when the assembler could only locate a row.
+ if((code==="ASM_BOM"&&column>=1)||(isAssemblyOperandDiagnostic(code)&&column>1))return column;
+}
+export function assemblyDiagnosticSpan(row:string,line:number,column:number,code:string){
+ const span=sourceScalarSpan(row,line,column);
+ if(!isAssemblyOperandDiagnostic(code))return span;
+ const token=/^[^\s#;/]+/u.exec(row.slice(span.start))?.[0];
+ return token?{start:span.start,end:span.start+token.length}:span;
+}
+
 export function rtlDiagnosticSpan(row:string,line:number,column:number,code?:string):{start:number;end:number}{
  const span=sourceScalarSpan(row,line,column);
  // Missing clock numbers are inserted before the indicated token, not over it.

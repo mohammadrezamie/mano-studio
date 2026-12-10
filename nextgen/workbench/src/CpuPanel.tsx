@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Cpu,Play,Pause,ChevronLeft,ChevronRight,RotateCcw,FileText,Download} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {sourceExportName} from "./sourceExportName";
-import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,sourceScalarSpan} from "./rtl";
+import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan} from "./rtl";
 import type {Diagnostic} from "./rtl";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
@@ -27,8 +27,7 @@ function readCpuFault(value:unknown):CpuFault{
  if(typeof value==="object"&&value!==null&&"code" in value&&typeof value.code==="string"
   &&"message" in value&&typeof value.message==="string"){
   const line="line" in value&&typeof value.line==="number"&&Number.isSafeInteger(value.line)&&value.line>=1?value.line:null;
-  const column=value.code==="ASM_BOM"&&"column" in value&&typeof value.column==="number"
-   &&Number.isSafeInteger(value.column)&&value.column>=1?value.column:null;
+  const column=assemblyDiagnosticColumn(value.code,"column" in value?value.column:undefined)??null;
   return {line:assemblyLineFaults.has(value.code)?line:null,column,code:value.code,message:value.message};
  }
  return {line:null,column:null,code:"CPU_INTERNAL",message:"Program execution failed."};
@@ -67,14 +66,14 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   onConsumeAssembly(null);
  },[active,assemblyHandoff,onConsumeAssembly]);
  useLayoutEffect(()=>{if(active&&pending)keepButton.current?.focus();},[active,pending]);
- function jumpToSource(line:number,column?:number){
+ function jumpToSource(line:number,column?:number,code?:string){
   const element=editor.current;
   if(!element||!Number.isSafeInteger(line)||line<1)return;
   const lines=element.value.split("\n"),text=lines[line-1];
   if(text===undefined)return;
   const start=lines.slice(0,line-1).reduce((offset,row)=>offset+row.length+1,0);
   element.focus();
-  const span=column===undefined?{start:0,end:text.length}:sourceScalarSpan(text,line,column);
+  const span=column===undefined||code===undefined?{start:0,end:text.length}:assemblyDiagnosticSpan(text,line,column,code);
   element.setSelectionRange(start+span.start,start+span.end);
  }
 
@@ -213,7 +212,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  <p role="status" data-testid="cpu-trace-endpoint" dir={fa?"rtl":"ltr"}>{fa?"نتیجهٔ رد اجرا: ":"Trace outcome: "}<span data-testid="cpu-stop">{stopLabel}</span></p></>:<p className="hint">{fa?"ابتدا رد اجرا را بسازید، سپس چرخه‌ها را جلو و عقب ببرید.":"Generate a trace, then inspect each recorded clock forward or backward."}</p>}
  {error&&<div className="rtlError">
   <p role="alert" data-testid="cpu-error" title={error.message}>{errorPosition?errorPosition+" · ":""}<bdi dir="ltr">{error.code}</bdi> · {errorMessage}</p>
-  {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine,error.column??undefined)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
+  {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine,error.column??undefined,error.code)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
  </div>}
  </div></div>
  {trace&&<CpuDataflow lang={lang} trace={trace} index={index} source={source} onSourceLine={jumpToSource}/>}

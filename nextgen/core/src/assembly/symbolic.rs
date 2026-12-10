@@ -1,6 +1,6 @@
 //! Two-pass symbolic assembler for the Basic Computer's named instructions.
 //! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
-use super::{assembly_body,assembly_lines,assembly_source,encode_listing,fault,EncodeError,MEMORY,FIXED};
+use super::{assembly_body,assembly_lines,assembly_source,encode_listing,fault,operand_fault,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
 use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -11,7 +11,7 @@ pub struct Program{
     pub words:Vec<LocatedWord>,
     pub symbols:BTreeMap<String,u16>,
 }
-struct Pending{line:usize,address:u16,text:String}
+struct Pending<'a>{line:usize,address:u16,text:String,raw:&'a str}
 fn hex(s:&str,max:u16,line:usize)->Result<u16,EncodeError>{
     let s=s.strip_prefix("0X").unwrap_or(s);
     if s.is_empty()||!s.bytes().all(|c|c.is_ascii_hexdigit()){
@@ -68,7 +68,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         }
         if body.is_empty(){continue;}
         if !used.insert(location){return Err(fault(line,"ASM_OVERLAP","Memory address already allocated by this program"));}
-        pending.push(Pending{line,address:location as u16,text:body.to_owned()});
+        pending.push(Pending{line,address:location as u16,text:body.to_owned(),raw});
         location+=1;
     }
     if pending.is_empty(){return Err(fault(1,"ASM_EMPTY","No words provided"));}
@@ -87,16 +87,18 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
             _=>{
                 let mut listing=p.text.clone();
                 if MEMORY.contains(&t[0]){
-                    let (operand,indirect)=match t.as_slice(){
-                        [_,a] if *a!="I"=>(*a,false),
-                        [_,"I",a] if *a!="I"=>(*a,true),
-                        [_,a,"I"] if *a!="I"=>(*a,true),
+                    let (operand,indirect,operand_index)=match t.as_slice(){
+                        [_,a] if *a!="I"=>(*a,false,1),
+                        [_,"I",a] if *a!="I"=>(*a,true,2),
+                        [_,a,"I"] if *a!="I"=>(*a,true,1),
                         _=>return Err(fault(p.line,"ASM_OPERAND","Expected one address and optional I")),
                     };
                     if let Some(a)=symbols.get(operand){
                         listing=format!("{} {}{:03X}",t[0],if indirect{"I "}else{""},a);
-                    }else if operand!="X"&&!operand.starts_with("0X")&&!operand.bytes().all(|c|c.is_ascii_hexdigit()){
-                        return Err(fault(p.line,"ASM_UNDEFINED_LABEL","Undefined label"));
+                    }else if operand=="X"{
+                        return Err(operand_fault(p.raw,operand_index,p.line,"ASM_UNRESOLVED",UNRESOLVED_ADDRESS));
+                    }else if !operand.starts_with("0X")&&!operand.bytes().all(|c|c.is_ascii_hexdigit()){
+                        return Err(operand_fault(p.raw,operand_index,p.line,"ASM_UNDEFINED_LABEL","Undefined label"));
                     }
                 }
                 let encoded=encode_listing(&listing).map_err(|mut d|{d.line=p.line;d})?;
