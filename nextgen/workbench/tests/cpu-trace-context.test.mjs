@@ -39,10 +39,30 @@ test("CPU run flag describes the selected clock, not the trace endpoint",async()
     assert.equal(await flag.count(),1,"the current run flag must be present");
     assert.equal(await flag.textContent(),"S = 1");
     assert.equal(await endpoint.textContent(),lang==="fa"?"نتیجهٔ رد اجرا: توقف HLT":"Trace outcome: Halted");
+    const inspector=get("cpu-register-detail"),bits=get("cpu-register-bits");
+    await inspector.locator("summary").click();
+    await get("cpu-register-select").selectOption("ir");
+    assert.equal(await get("cpu-register-hex").innerText(),"IR = 0000");
+    assert.equal(await bits.locator("[data-bit]").count(),16);
+    assert.equal(await bits.locator('[data-changed="true"]').count(),0);
+    await get("cpu-next").click();
+    await get("cpu-next").click();
+    assert.equal(await get("cpu-register-hex").innerText(),"IR = 7001");
+    assert.deepEqual(await bits.locator('[data-changed="true"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.bit)),["14","13","12","0"]);
+    await get("cpu-register-select").selectOption("pc");
+    assert.equal(await bits.locator("[data-bit]").count(),12);
+    assert.equal(await get("cpu-register-hex").innerText(),"PC = 001");
+    assert.equal(await bits.locator('[data-changed="true"]').count(),1);
+    await get("cpu-register-select").selectOption("running");
     await get("cpu-last").click();
     assert.equal(await flag.textContent(),"S = 0");
+    assert.equal(await bits.locator("[data-bit]").count(),1);
+    assert.equal(await bits.locator('[data-changed="true"]').count(),1);
     await get("cpu-prev").click();
     assert.equal(await flag.textContent(),"S = 1");
+    assert.equal(await bits.locator('[data-changed="true"]').count(),0);
+    await get("cpu-first").click();
+    assert.equal(await bits.locator('[data-changed="true"]').count(),0);
     assert.equal(await get("cpu-stop").textContent(),lang==="fa"?"توقف HLT":"Halted");
     await run("BUN 000",32);
     await get("cpu-last").click();
@@ -242,6 +262,100 @@ test("Only a supported circuit receives a Circuit Lab hint in the three source e
     await get("cpu-run").click();await get("cpu-clock").waitFor();
     await checkFiles({picker:"cpu-file",alert:"cpu-file-error",source:"cpu-source",draft:"HLT",confirmation:"cpu-file-confirm",
      assertResult:async()=>assert.match(await get("cpu-clock").textContent(),/^0 \/ 4/)});
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("CPU source provenance is specific to the selected fetched instruction in both languages",async()=>{
+ const url="http://127.0.0.1:4274";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4274","--strictPort"],{stdio:"ignore"});
+ const fixtures=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ // UI contract fixture only: emulate a missing source mapping on the second
+ // instruction. The actual self-modifying machine program is tested by
+ // desktop-ready.mjs through native IPC, not this simulated transport.
+ const trace=structuredClone(fixtures.limit);
+ for(const frame of trace.frames.slice(5,10))frame.source_line=null;
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,trace})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.__TAURI__={core:{invoke:async(command)=>command==="trace_cpu"?trace:{}}};
+    },{lang,trace});
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-cpu").click();
+    await get("cpu-source").fill("BUN 000");
+    await get("cpu-limit").selectOption("32");
+    await get("cpu-run").click();await get("cpu-clock").waitFor();
+    const notice=get("cpu-unmapped-source"),jump=get("cpu-jump-source");
+    const seek=async n=>{
+     await get("cpu-panel").locator('input[type="range"]').evaluate((el,n)=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,String(n));
+      el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));
+     },n);
+     await page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n+" / "),n);
+    };
+    for(const n of [0,1,6,11]){
+     await seek(n);assert.equal(await notice.count(),0);assert.equal(await jump.count(),0);
+    }
+    await seek(2);await jump.waitFor();assert.equal(await notice.count(),0);
+    await seek(7);await notice.waitFor();assert.equal(await jump.count(),0);
+    assert.equal(await notice.textContent(),lang==="fa"
+      ?"این دستورِ خوانده‌شده با هیچ خطی از تصویر اولیه حافظه مطابقت ندارد؛ ممکن است حافظه هنگام اجرا تغییر کرده باشد."
+      :"The fetched instruction has no matching line in the original memory image; memory may have changed during execution.");
+    await seek(10);assert.equal(await notice.count(),1);assert.equal(await jump.count(),0);
+    await seek(12);await jump.waitFor();assert.equal(await notice.count(),0);
+    await jump.click();
+    assert.deepEqual(await get("cpu-source").evaluate(el=>[document.activeElement===el,el.value.slice(el.selectionStart,el.selectionEnd)]),[true,"BUN 000"]);
+    assert.match(await get("cpu-clock").textContent(),/^12 \/ 32/);
+    await seek(7);await notice.waitFor();assert.equal(await jump.count(),0);
+    await get("cpu-source").fill("HLT");
+    assert.equal(await notice.count(),0);assert.equal(await jump.count(),0);
+    assert.equal(await get("cpu-clock").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("CPU debugger moves by recorded instruction boundaries and pauses replay at fetch stops",async()=>{
+ const url="http://127.0.0.1:4275";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4275","--strictPort"],{stdio:"ignore"});
+ const fixtures=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(({lang,trace})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.__TAURI__={core:{invoke:async(command)=>command==="trace_cpu"?trace:{}}};
+    },{lang,trace:fixtures.limit});
+    const get=id=>page.getByTestId(id);
+    const clock=async n=>page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n+" / "),n);
+    await page.goto(url);await get("nav-cpu").click();await get("cpu-source").fill("BUN 000");await get("cpu-limit").selectOption("32");await get("cpu-run").click();await clock(0);
+    assert.equal(await get("cpu-instruction-row").count(),7);
+    assert.match(await get("cpu-instruction-count").textContent(),/6$/);
+    await get("cpu-next-instruction").click();await clock(5);
+    await get("cpu-next-instruction").click();await clock(10);
+    await get("cpu-prev-instruction").click();await clock(5);
+    await get("cpu-last").click();await clock(32);assert.equal(await get("cpu-next-instruction").isDisabled(),true);
+    await get("cpu-prev-instruction").click();await clock(30);
+    await get("cpu-break-address").fill("1000");assert.equal(await get("cpu-break-address").getAttribute("aria-invalid"),"true");
+    await get("cpu-break-address").fill("0");await get("cpu-first").click();await clock(0);
+    await get("cpu-next-match").click();await clock(2);await get("cpu-match-status").waitFor();
+    await get("cpu-next-match").click();await clock(7);
+    await get("cpu-prev-match").click();await clock(2);
+    await get("cpu-speed").selectOption("125");await get("cpu-playback").click();await clock(7);
+    assert.match(await get("cpu-playback").innerText(),lang==="fa"?/پخش چرخه‌ها/:/Play clocks/);
+    await get("cpu-clear-markers").click();assert.equal(await get("cpu-next-match").isDisabled(),true);
+    await get("cpu-source").fill("HLT");assert.equal(await get("cpu-debugger").count(),0);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}

@@ -666,6 +666,54 @@ async function ready(){
    document.querySelector('[data-testid="cpu-run"]').click();
    await wait(()=>document.querySelector('[data-testid="cpu-error"]')?.textContent.includes("ASM_EMPTY"));
    if(document.querySelector('[data-testid="cpu-jump-error"]'))throw Error("Document-level CPU diagnostic points to a source line");
+   // A store replaces the next source instruction. The native trace must
+   // report the actual fetched word, not attribute it to the old source.
+   const modifiedProgram="ORG 100\nLDA PATCH\nSTA TARGET\nTARGET, CLA\nHLT\nPATCH, HEX 7020\nEND";
+   const modifiedTrace=await invoke("trace_cpu",{source:modifiedProgram,limit:32});
+   if(modifiedTrace.stop!=="HALT"||modifiedTrace.frames.length!==19)throw Error("Self-modifying trace length/outcome mismatch");
+   const storeFrame=modifiedTrace.frames[10],newFetch=modifiedTrace.frames[12];
+   if(storeFrame.memory_write?.[0]!==0x102||storeFrame.memory_write?.[1]!==0x7020||storeFrame.source_line!==3)throw Error("Self-modifying store provenance mismatch");
+   if(newFetch.memory_read?.[0]!==0x102||newFetch.memory_read?.[1]!==0x7020||newFetch.registers.ir!==0x7020||modifiedTrace.frames.slice(11,15).some(f=>f.source_line!==null))throw Error("Modified instruction attributed to stale source");
+   if(modifiedTrace.frames[14].registers.ac!==0x7021||modifiedTrace.frames[16].source_line!==5)throw Error("Modified instruction execution or following source attribution mismatch");
+   setCpuSource(modifiedProgram);
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 19"));
+   const seekModified=n=>{const current=cpuNode("cpu-panel").querySelector('input[type="range"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(current,String(n));current.dispatchEvent(new Event("input",{bubbles:true}));current.dispatchEvent(new Event("change",{bubbles:true}));};
+   seekModified(11);
+   await wait(()=>cpuNode("cpu-jump-source")?.textContent.includes("3")&&!cpuNode("cpu-unmapped-source"));
+   seekModified(12);
+   await wait(()=>!cpuNode("cpu-jump-source")&&!cpuNode("cpu-unmapped-source"));
+   seekModified(13);
+   await wait(()=>!!cpuNode("cpu-unmapped-source")&&!cpuNode("cpu-jump-source"));
+   seekModified(17);
+   await wait(()=>cpuNode("cpu-jump-source")?.textContent.includes("5")&&!cpuNode("cpu-unmapped-source"));
+   seekModified(13);
+   await wait(()=>!!cpuNode("cpu-unmapped-source")&&!cpuNode("cpu-jump-source"));
+   // Exercise the new debugger against the same immutable real native trace.
+   const debugInput=(id,value)=>{const el=cpuNode(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,value);el.dispatchEvent(new Event("input",{bubbles:true}));};
+   if(document.querySelectorAll('[data-testid="cpu-instruction-row"]').length!==4||!cpuNode("cpu-instruction-count").textContent.endsWith("4"))throw Error("Debugger instruction history mismatch");
+   cpuNode("cpu-first").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 19"));
+   cpuNode("cpu-next-instruction").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("6 / 19"));
+   cpuNode("cpu-next-instruction").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("11 / 19"));
+   cpuNode("cpu-prev-instruction").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("6 / 19"));
+   debugInput("cpu-watch-address","102");
+   await wait(()=>!cpuNode("cpu-next-match").disabled);
+   cpuNode("cpu-next-match").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("11 / 19")&&!!cpuNode("cpu-match-status"));
+   debugInput("cpu-break-address","102");
+   await wait(()=>!cpuNode("cpu-next-match").disabled);
+   cpuNode("cpu-next-match").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("13 / 19")&&!!cpuNode("cpu-match-status")&&!!cpuNode("cpu-unmapped-source"));
+   cpuNode("cpu-prev-match").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("11 / 19"));
+   cpuNode("cpu-clear-markers").click();
+   await wait(()=>cpuNode("cpu-next-match").disabled&&cpuNode("cpu-prev-match").disabled);
+   console.info("Installed Computer verified instruction navigation, data watch, fetch stop and modified source provenance on real native trace.");
    setCpuSource(originalCpuSource);
 
 
