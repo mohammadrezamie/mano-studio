@@ -1,0 +1,70 @@
+name: Beta 2 frozen artifact verification
+on:
+  pull_request:
+    branches: ['milestone/beta2-release-readiness-20261211']
+    paths: ['.github/workflows/gen2-beta2-frozen-verification.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'milestone/beta2-release-handoff-20261211'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REVIEW_HEAD: 7b92fcf0e783d7f4cce1552331991be463fdec54
+      REVIEW_BASE: d8e4c34fecd148bfcb5132f2df066f713ff2de34
+      REVIEW_CHECKOUT: 153671c7f69983eab2f162fb77bc0c1760108a30
+      WRAPPER_SHA256: e1b8cd7935c41afce93e39b1d69396901e1aa7cd8ad695b305157195c085640f
+      REVIEW_RUN: '48867764657'
+      REVIEW_JOB: '150275626435'
+      REVIEW_ARTIFACT: '16565863601'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 153671c7f69983eab2f162fb77bc0c1760108a30
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch exact original Actions evidence without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/beta2-evidence"
+          cd "$RUNNER_TEMP/beta2-evidence"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN" > run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$REVIEW_ARTIFACT" > artifact.json
+          # Raw responses go directly to files, never to the terminal. curl
+          # removes Authorization on cross-host redirects by default; do not
+          # use --location-trusted, and only allow HTTPS.
+          download() {
+            curl --fail --silent --show-error --location --max-redirs 5 \
+              --proto '=https' --proto-redir '=https' --retry 2 --max-time 300 \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header 'Accept: application/vnd.github+json' \
+              --output "$2" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$1"
+          }
+          download "actions/jobs/$REVIEW_JOB/logs" review.log
+          download "actions/artifacts/$REVIEW_ARTIFACT/zip" review.zip
+          test "$(wc -c < review.zip)" -eq 312605405
+          echo "$WRAPPER_SHA256  review.zip" | sha256sum --check
+          python -c 'import json; from pathlib import Path; print(json.dumps({k:json.loads(Path(k+".json").read_text()) for k in ("run","artifact")}))' > metadata.json
+      - name: Verify frozen source, archive and installed evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVIEW_CHECKOUT"
+          tree="$(git rev-parse HEAD^{tree})"
+          test "$(git rev-parse "$REVIEW_HEAD^{tree}")" = "$tree"
+          dir="$RUNNER_TEMP/beta2-evidence"
+          python nextgen/audit/gen2_beta2_review.py --source-repo . --artifact "$dir/review.zip" --metadata "$dir/metadata.json" --job-log "$dir/review.log" --head "$REVIEW_HEAD" --base "$REVIEW_BASE" --checkout "$REVIEW_CHECKOUT" --tree "$tree" | tee "$dir/verified-review.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta2-frozen-independent-verification
+          path: ${{ runner.temp }}/beta2-evidence/verified-review.json
+          if-no-files-found: error
+          retention-days: 30
