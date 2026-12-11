@@ -199,3 +199,21 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .architectureLinks{display:grid;gap:5px;max-height:220px;overflow:auto;min-width:0}
 .architectureLinks>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
 .architectureLinks code{overflow-wrap:anywhere;white-space:normal}
+
+/* Spatial typed datapath: layout is separate from simulated graph. */
+.archSpatial{display:grid;gap:10px;min-width:0;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--surface2)}
+.archCanvasScroll{max-height:520px;overflow:auto;min-width:0;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.archCanvasScroll svg{display:block;max-width:none;color:var(--muted)}
+.archCanvasPart>rect{fill:var(--surface2);stroke:var(--line);stroke-width:2}
+.archCanvasPart text{fill:var(--text);font:12px monospace;pointer-events:none}
+.archCanvasPart .archKind{text-anchor:middle;fill:var(--muted);font:10px monospace}
+.archDrag{cursor:grab;touch-action:none}.archDrag:active{cursor:grabbing}
+.archDrag rect{fill:var(--surface2);stroke:var(--line)}
+.archDrag:focus-visible rect{stroke:var(--accent);stroke-width:3}
+.archCanvasPort{cursor:pointer}.archCanvasPort[aria-disabled=true]{cursor:default}
+.archCanvasPort circle{fill:var(--canvas);stroke:var(--muted);stroke-width:2}
+.archCanvasPort[data-available=true] circle,.archCanvasPort[data-selected=true] circle,.archCanvasPort:focus-visible circle{stroke:var(--accent);stroke-width:3}
+.archCanvasPort[data-connected=true] circle{fill:var(--muted)}
+.archCanvasWire path{fill:none;stroke:var(--muted);stroke-width:2;opacity:.8}
+.archCanvasWire[data-width="1"] path{stroke-dasharray:4 3}
+.archCanvasWire:not([data-value=""]) path{stroke:var(--accent);opacity:1}

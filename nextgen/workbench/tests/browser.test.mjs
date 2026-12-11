@@ -4631,3 +4631,44 @@ test("Typed word datapath editor connects matching ports, replays edges and reje
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
+
+test("Spatial architecture project preserves layout and validated topology in both languages",async()=>{
+ const url="http://127.0.0.1:4293";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4293","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage({viewport:{width:1440,height:1000}});try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.archSaves=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="save_export_file"){window.archSaves.push(args);return "C:/test/architecture.mano";}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ const node=get("arch-node-Q"),move=get("arch-move-Q");
+ assert.equal(await node.getAttribute("data-x"),"40");
+ await move.focus();await move.press("ArrowRight");assert.equal(await node.getAttribute("data-x"),"60");
+ await move.press("Shift+ArrowDown");assert.equal(await node.getAttribute("data-y"),"41");
+ await get("arch-zoom").selectOption("75");
+ const box=await move.boundingBox();assert.ok(box);await page.mouse.move(box.x+30,box.y+10);await page.mouse.down();await page.mouse.move(box.x+60,box.y+40,{steps:5});await page.mouse.up();
+ const x=Number(await node.getAttribute("data-x")),y=Number(await node.getAttribute("data-y"));assert.ok(x>60&&y>41);
+ await get("arch-unlink-0").click();assert.equal(await get("arch-run").isDisabled(),true);
+ await get("arch-canvas-out-En-0").focus();await get("arch-canvas-out-En-0").press("Enter");assert.equal(await get("arch-canvas-in-Sum-0").getAttribute("aria-disabled"),"true");
+ await get("arch-canvas-out-Q-0").focus();await get("arch-canvas-out-Q-0").press("Enter");await get("arch-canvas-in-Sum-0").focus();await get("arch-canvas-in-Sum-0").press("Enter");assert.equal(await get("arch-run").isEnabled(),true);
+ assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),5);
+ await get("arch-save").click();await get("arch-file-status").waitFor();
+ const saved=await page.evaluate(()=>window.archSaves[0]);const doc=JSON.parse(saved.content);assert.equal(doc.kind,"architecture");assert.deepEqual(doc.payload.layout.Q,{x,y});assert.equal(doc.payload.links.length,5);
+ await get("arch-arrange").click();assert.equal(await node.getAttribute("data-x"),"40");
+ const select=content=>get("arch-file").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(content)});
+ await select(saved.content);await get("arch-replace").waitFor();await get("arch-keep").press("Escape");assert.equal(await node.getAttribute("data-x"),"40");
+ await select(saved.content);await get("arch-replace").waitFor();await get("arch-apply").click();assert.equal(await node.getAttribute("data-x"),String(x));
+ for(const bad of [JSON.stringify({...doc,version:2}),JSON.stringify({...doc,payload:{...doc.payload,layout:{...doc.payload.layout,Q:{x:-1,y:0}}}}),JSON.stringify({...doc,payload:{...doc.payload,links:[...doc.payload.links,doc.payload.links[0]]}}),JSON.stringify({...doc,payload:{...doc.payload,frames:[]}}),saved.content.replace('"steps": 4','"steps": 4, "steps": 4')]){
+ await select(bad);await get("arch-file-status").waitFor();assert.equal(await get("arch-replace").count(),0);assert.equal(await node.getAttribute("data-x"),String(x));
+ }
+ await get("nav-home").click();await get("home-project-input").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(saved.content)});await get("arch-node-Q").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),String(x));assert.equal(await get("arch-position").count(),0);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});

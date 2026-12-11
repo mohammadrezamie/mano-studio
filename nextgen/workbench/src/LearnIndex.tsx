@@ -1,5 +1,6 @@
 import {useEffect} from "react";
 import type {CpuDmaRecipe} from "./cpuDmaProject";
+import type {ArchitectureProject} from "./architectureProject";
 import {CaptureLesson} from "./CaptureLesson";
 import {ArchitectureLab} from "./ArchitectureLab";
 import {AdditionLesson} from "./AdditionLesson";
@@ -20,10 +21,11 @@ const foundations={
  en:[["Data representation","A memory address is 12 bits; an AC value is 16 bits. In RTL shorthand 100 is a hexadecimal address; in guided constant arithmetic 100 is decimal. Negative 16-bit values use two's complement."],["RTL and instruction semantics","RTL describes register transfers. One named instruction may need several clock cycles. For ADD the carry is copied into E; a trace without a concrete address produces X, not zero."],["Basic Computer programming","LDA loads a memory word, ADD updates AC and E, STA stores AC, HLT stops execution. Guided sequences can change extra state and are not single Mano instructions."]],
  fa:[["نمایش داده","آدرس حافظه ۱۲ بیتی و مقدار AC شانزده‌بیتی است. در RTL فشرده ۱۰۰ آدرس هگزادسیمال است؛ در عبارت عددی راهنما ۱۰۰ ده‌دهی است. اعداد منفی ۱۶ بیتی با مکمل دو نمایش داده می‌شوند."],["RTL و معنای دستور","RTL انتقال بین ثبات‌ها را توصیف می‌کند. یک دستور می‌تواند چند چرخه ساعت نیاز داشته باشد. در ADD نقلی به E منتقل می‌شود؛ اگر آدرس مشخص نباشد خروجی X است، نه صفر."],["برنامه‌نویسی کامپیوتر پایه","LDA کلمه حافظه را می‌خواند، ADD مقدار AC و E را تغییر می‌دهد، STA مقدار AC را ذخیره می‌کند و HLT اجرا را متوقف می‌کند. توالی راهنما ممکن است اثر جانبی داشته باشد و یک دستور مستقل مانو نیست."]]
 };
-export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential,cpuDmaProject}:{lang:"en"|"fa";cpuDmaProject?:CpuDmaRecipe;onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
+export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential,cpuDmaProject,architectureProject}:{lang:"en"|"fa";cpuDmaProject?:CpuDmaRecipe;architectureProject?:ArchitectureProject;onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
  const fa=lang==="fa";
  const jump=(id:string)=>{const target=document.getElementById(id);if(!target)return;target.focus({preventScroll:true});target.scrollIntoView({block:"start",behavior:"auto"});};
  useEffect(()=>{if(cpuDmaProject){const target=document.getElementById("academy-io");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start",behavior:"auto"});}},[cpuDmaProject]);
+ useEffect(()=>{if(architectureProject){const target=document.getElementById("academy-capture");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start",behavior:"auto"});}},[architectureProject]);
  const sections=[
  ["academy-guide","01",fa?"راهنمای برنامه":"App guide",fa?"تبدیل، شبیه‌سازی و ذخیره":"Translate, simulate and export"],
  ["academy-logic","02",fa?"منطق دیجیتال":"Digital logic",fa?"نیم‌جمع‌کننده و جدول درستی":"Half adder and truth table"],
@@ -40,7 +42,7 @@ export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential,cpuDmaPro
  <nav className="academyNav" aria-label={fa?"دسترسی سریع آموزش":"Academy quick navigation"} data-testid="academy-nav">{sections.map(([id,n,title,description])=><button key={id} data-testid={"jump-"+id} onClick={()=>jump(id)}><span className="academyNavNumber" dir="ltr">{n}</span><span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true" className="academyNavArrow">{fa?"←":"→"}</span></button>)}</nav>
  <section id="academy-guide" tabIndex={-1} className="appGuide academyAnchor" data-testid="app-guide"><h2>{fa?"راهنمای استفاده از برنامه":"Using the application"}</h2><div className="guideSteps">{(fa?[["۱. تبدیل","متن RTL یا اسمبلی را وارد کنید؛ جهت تبدیل، حالت خودکار و سپس تبدیل را انتخاب کنید."],["۲. بررسی","در خروجی X آدرس نامشخص است. توالی راهنما معادل زمانی دستور مستقل نیست."],["۳. آزمایش","در کامپیوتر پایه رد اجرا را بسازید؛ در مدار و ترتیبی جدول درستی یا نمودار زمانی را بررسی کنید."],["۴. ذخیره","فایل متنی را وارد کنید؛ پس از تبدیل خروجی بگیرید. هشدارهای خروجی راهنما را حفظ کنید."]]:[["1. Translate","Enter RTL or assembly; choose the direction, automatic mode and Translate."],["2. Inspect","X means an unresolved address. Guided sequences do not promise instruction timing equivalence."],["3. Experiment","Generate a CPU trace; explore truth tables and sequential waveforms."],["4. Export","Import text and export the converted file. Keep the guided output annotations."]]).map(([title,body])=><article key={title}><strong>{title}</strong><p>{body}</p></article>)}</div><button onClick={onRtl}>{fa?"رفتن به مترجم":"Open translator"}</button></section>
  <div id="academy-logic" className="academyAnchor" tabIndex={-1}><HalfAdderLesson lang={lang}/></div>
- <div id="academy-capture" className="academyAnchor" tabIndex={-1}><CaptureLesson lang={lang}/><ArchitectureLab lang={lang}/></div>
+ <div id="academy-capture" className="academyAnchor" tabIndex={-1}><CaptureLesson lang={lang}/><ArchitectureLab lang={lang} initialProject={architectureProject}/></div>
  <div id="academy-representation" className="academyAnchor" tabIndex={-1}><RepresentationLesson lang={lang}/></div>
  <div id="academy-addition" className="academyAnchor" tabIndex={-1}><AdditionLesson lang={lang} onCpu={onCpu}/></div>
  <div id="academy-arithmetic" className="academyAnchor" tabIndex={-1}><ArithmeticLab lang={lang}/></div>

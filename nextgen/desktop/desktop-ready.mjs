@@ -1515,6 +1515,18 @@ async function ready(){
    await clickWhenEnabled('[data-testid="arch-next"]',90);
    await wait(()=>sourceNode("arch-value-A")?.textContent==="OUT 34"&&sourceNode("arch-value-B")?.textContent==="OUT 12","Simultaneous register update");
    }
+   {
+   stage=91;
+   const file=new File([JSON.stringify({format:"mano-project",version:1,kind:"architecture",payload:{parts:[{id:"A",kind:"constant",width:4,initial:15},{id:"B",kind:"constant",width:4,initial:1},{id:"S",kind:"add",width:4,initial:null}],links:[{from:"A",output:0,to:"S",input:0},{from:"B",output:0,to:"S",input:1}],layout:{A:{x:55,y:80},B:{x:55,y:260},S:{x:350,y:180}},steps:0}})],"architecture.mano",{type:"application/json"});
+   await clickWhenEnabled('[data-testid="nav-home"]',91);
+   const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>sourceNode("arch-node-A")?.dataset.x==="55","Architecture project spatial placement");
+   const move=sourceNode("arch-move-A");move.focus();move.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+   await wait(()=>sourceNode("arch-node-A")?.dataset.x==="75","Keyboard layout edit");
+   await clickWhenEnabled('[data-testid="arch-run"]',91);
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 0"&&sourceNode("arch-value-S")?.textContent==="SUM 0 · C 1","Replayed saved native graph");
+   if(sourceNode("arch-wire-0")?.dataset.value!=="15")throw Error("Wire value must come from native replay");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
