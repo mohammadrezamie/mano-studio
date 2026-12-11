@@ -305,46 +305,61 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
  if source.len()>PROGRAM_LIMIT{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
  let body=source.strip_prefix('\u{feff}').unwrap_or(source);
  let mut header=false;let mut ended=false;let mut entry=None;
- let mut pending:Option<(usize,u16,u16,String)>=None;
+ struct DraftWord { line:usize, column:usize, address:u16, word:u16, body:String }
+ let mut pending:Option<DraftWord>=None;
  let mut words:Vec<(usize,u16,u16,bool,String)>=Vec::new();
  let mut used=BTreeSet::new();let mut notices=BTreeSet::new();
- fn finish(pending:&mut Option<(usize,u16,u16,String)>,words:&mut Vec<(usize,u16,u16,bool,String)>)->Result<(),Diagnostic>{
-  if let Some((line,address,word,body))=pending.take(){
-   let item=translate_addressed(&format!("#@mano-word {word:04X}\n{body}")).map_err(|mut d|{d.line+=line-1;if d.line==line{d.column=1;}d})?;
-   if item.len()!=1{return Err(program_error(line,"Each WORD must describe one complete instruction"));}
+ fn finish(pending:&mut Option<DraftWord>,words:&mut Vec<(usize,u16,u16,bool,String)>)->Result<(),Diagnostic>{
+  if let Some(DraftWord{line,column,address,word,body})=pending.take(){
+   let item=translate_addressed(&format!("#@mano-word {word:04X}\n{body}")).map_err(|mut d|{
+    d.line+=line-1;
+    // The synthetic metadata row is not visible to the user. Source
+    // diagnostics in the actual timed body retain their original columns.
+    if d.line==line{d.column=column;}
+    d
+   })?;
+   if item.len()!=1{return Err(diag(line,column,"RTL_PROGRAM_METADATA","Each WORD must describe one complete instruction"));}
    words.push((line,address,word,true,item[0].assembly()));
   }
   Ok(())
  }
  for (i,raw) in super::physical_rows(body).enumerate(){
   let line=i+1;let trimmed=raw.trim();
-  if trimmed.starts_with("#@mano-word"){return Err(program_error(line,"Nested word declarations are not allowed in program RTL"));}
+  if trimmed.starts_with("#@mano-word"){return Err(diag(line,program_field_column(raw,0),"RTL_PROGRAM_METADATA","Nested word declarations are not allowed in program RTL"));}
   if trimmed.starts_with('#')||trimmed.starts_with("//"){
    if SAVED_ROUND_TRIP_NOTICES.contains(&trimmed){notices.insert(trimmed);}
-   if let Some((_,_,_,text))=pending.as_mut(){writeln!(text,"{raw}").unwrap();}
+   if let Some(draft)=pending.as_mut(){writeln!(draft.body,"{raw}").unwrap();}
    continue;
   }
   // Match the timed RTL comment boundary without changing the saved raw row.
   let code=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
   if let Some(at)=code.find('\u{feff}'){return Err(super::misplaced_bom(line,code[..at].chars().count()+1));}
   let clean=code.trim();
-  if clean.is_empty(){if let Some((_,_,_,text))=pending.as_mut(){text.push('\n');}continue;}
-  if ended{return Err(program_error(line,"Unexpected source after END-PROGRAM"));}
+  if clean.is_empty(){if let Some(draft)=pending.as_mut(){draft.body.push('\n');}continue;}
+  let tokens=clean.split_whitespace().collect::<Vec<_>>();
+  let at=|field|program_field_column(code,field);
+  if ended{return Err(diag(line,at(0),"RTL_PROGRAM_METADATA","Unexpected source after END-PROGRAM"));}
   if !header{
-   if clean!=PROGRAM_HEADER{return Err(program_error(line,"Expected MANO-PROGRAM 1 header"));}
+   if clean!=PROGRAM_HEADER{
+    let problem=match tokens.as_slice(){
+     ["MANO-PROGRAM","1",_,..]=>2,
+     ["MANO-PROGRAM",..]=>1,
+     _=>0,
+    };
+    return Err(diag(line,at(problem),"RTL_PROGRAM_METADATA","Expected MANO-PROGRAM 1 header"));
+   }
    header=true;continue;
   }
-  let tokens=clean.split_whitespace().collect::<Vec<_>>();
   match tokens.as_slice(){
    ["ENTRY",address] if entry.is_none()&&words.is_empty()&&pending.is_none()=>{
-    entry=Some(program_hex(address,3,line,program_field_column(code,1))?);
+    entry=Some((program_hex(address,3,line,at(1))?,line,at(1)));
    }
    [kind @ ("WORD"|"DATA"),address,word]=>{
     if entry.is_none(){return Err(program_error(line,"Declare ENTRY before allocating words"));}
     finish(&mut pending,&mut words)?;
-    let address=program_hex(address,3,line,program_field_column(code,1))?;let word=program_hex(word,4,line,program_field_column(code,2))?;
-    if !used.insert(address){return Err(diag(line,1,"RTL_PROGRAM_OVERLAP","Program memory address is allocated more than once"));}
-    if *kind=="WORD"{pending=Some((line,address,word,String::new()));}
+    let address=program_hex(address,3,line,at(1))?;let word=program_hex(word,4,line,at(2))?;
+    if !used.insert(address){return Err(diag(line,at(1),"RTL_PROGRAM_OVERLAP","Program memory address is allocated more than once"));}
+    if *kind=="WORD"{pending=Some(DraftWord{line,column:at(2),address,word,body:String::new()});}
     else{words.push((line,address,word,false,format!("HEX {word:04X}")));}
    }
    ["END-PROGRAM"]=>{finish(&mut pending,&mut words)?;ended=true;}
@@ -355,19 +370,19 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
      _ => 1,
     };
     let column = if tokens.len() != fields {
-     program_field_column(code, tokens.len().min(fields))
-    } else { 1 };
+     at(tokens.len().min(fields))
+    } else { at(0) };
     return Err(diag(line,column,"RTL_PROGRAM_METADATA","Invalid, duplicate or misplaced program directive"));
    }
-   _=>if let Some((_,_,_,text))=pending.as_mut(){
-    writeln!(text,"{raw}").unwrap();
+   _=>if let Some(draft)=pending.as_mut(){
+    writeln!(draft.body,"{raw}").unwrap();
    }else{return Err(program_error(line,"Microoperations require a preceding WORD declaration"));}
   }
  }
  if !ended{return Err(program_error(super::physical_rows(body).count().max(1),"Missing END-PROGRAM"));}
- let entry=entry.ok_or_else(||program_error(1,"Missing ENTRY"))?;
+ let (entry,entry_line,entry_column)=entry.ok_or_else(||program_error(1,"Missing ENTRY"))?;
  let first=words.iter().find(|w|w.3).ok_or_else(||program_error(1,"Program needs an executable instruction"))?;
- if first.1!=entry{return Err(diag(first.0,1,"RTL_PROGRAM_ENTRY","ENTRY must match the first executable WORD in source order"));}
+ if first.1!=entry{return Err(diag(entry_line,entry_column,"RTL_PROGRAM_ENTRY","ENTRY must match the first executable WORD in source order"));}
  let mut assembly=String::new();let mut next=None;let mut lines=Vec::new();let mut data_words=0;
  for (line,address,_,instruction,text) in &words{
   if next!=Some(usize::from(*address)){writeln!(assembly,"ORG {address:03X}").unwrap();}
