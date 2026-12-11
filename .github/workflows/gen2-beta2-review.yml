@@ -48,10 +48,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Beta identity build failed' }
           git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json src-tauri/beta2-review.conf.json
           if ($LASTEXITCODE -ne 0) { throw 'Committed locks or configuration changed' }
-      - name: Verify installed resources, both native smoke orders and exact Setup payload
-        run: |
-          New-Item -ItemType Directory -Force evidence | Out-Null
-          ./smoke.ps1
+      # First installer execution in this fresh job: no prior Beta custom-path smoke.
       - name: Exercise public Beta 1 to candidate upgrade and manual rollback
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,6 +56,19 @@ jobs:
           $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
           if ($setups.Count -ne 1) { throw 'Expected exactly one Beta Setup' }
           ./beta2-upgrade-review.ps1 -SetupPath $setups[0].FullName
+      # Default-directory upgrade must precede the /D= custom-location smoke:
+      # NSIS may retain the prior selected install directory after uninstall.
+      - name: Verify installed resources, both native smoke orders and exact Setup payload
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          ./smoke.ps1
+      - name: Bind independent installed result to the upgrade report
+        run: |
+          $review = Get-Content -LiteralPath beta2-review-output/beta2-review-evidence.json -Raw | ConvertFrom-Json
+          $installed = Get-Content -LiteralPath evidence/installed-app.json -Raw | ConvertFrom-Json
+          if ($review.candidate_setup_sha256 -cne $installed.setup_sha256 -or $review.candidate_exe_sha256 -cne $installed.sha256 -or $installed.name -cne 'mano-studio-gen2.exe') {
+            throw 'Upgrade and independent installed smoke did not exercise the same candidate'
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: gen2-beta2-unsigned-engineering-review

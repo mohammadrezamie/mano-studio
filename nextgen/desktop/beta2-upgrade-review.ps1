@@ -42,7 +42,10 @@ function Find-Install([string]$name,[string]$version,[string]$expectedHash) {
     if ($raw -notmatch '^[A-Za-z]:\\' -or $raw -match '(^|\\)\.\.?($|\\)' -or $raw.Substring(2).Contains(':')) { throw 'Expected an explicit local installation path' }
     $path = (Resolve-Path -LiteralPath $raw).Path.TrimEnd('\')
     $local = [IO.Path]::GetFullPath($env:LOCALAPPDATA).TrimEnd('\') + '\'
-    if (!$path.StartsWith($local,[StringComparison]::OrdinalIgnoreCase)) { throw 'Install must remain in the disposable current-user profile' }
+    # Keep the original current-user path gate. Diagnose actual observed
+    # paths rather than weakening the assertion or deleting remembered keys.
+    Write-Host ("Registered {0} {1}: {2}; expected under {3}" -f $name,$version,$path,$local)
+    if (!$path.StartsWith($local,[StringComparison]::OrdinalIgnoreCase)) { throw "Install must remain in the disposable current-user profile: $path" }
     $exe = Join-Path $path $appName
     Assert-Hash $exe $expectedHash
     $uninstaller = Join-Path $path 'uninstall.exe'
@@ -67,6 +70,10 @@ function Remove-Exact($item) {
     throw 'Uninstall left the application or registration'
 }
 if (@(Entries).Count) { throw 'Review requires a fresh runner without Mano Studio installations' }
+# The separate custom-directory smoke must not have run in this job yet.
+if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'evidence/installed-app.json')) {
+    throw 'Run default-location upgrade before custom-directory smoke'
+}
 $oldStable = Join-Path $work 'stable.exe'
 $oldBeta = Join-Path $work 'beta1.exe'
 & gh release download v1.0.0 --repo mohammadrezamie/mano-studio --pattern ManoStudio-Setup-v1.0.0-x64.exe --output $oldStable
@@ -124,6 +131,8 @@ try {
     Run-Checked $b.exe @('--smoke-test','--smoke-expect-package=nsis-registered') 90000
     Run-Checked $b.exe @('--smoke-test','--smoke-rtl-first','--smoke-expect-package=nsis-registered') 90000
     Run-Checked (Join-Path $portableRoot $appName) @('--smoke-test','--smoke-expect-package=unregistered') 90000
+    $report.stable_default_install_path=$s.path
+    $report.beta_default_install_path=$b.path
     $report.upgrade_beta1_to_beta2_passed=$true
     $report.portable_exact_installer_exe_smoke_passed=$true
     $report.stable_coexistence_passed=$true
