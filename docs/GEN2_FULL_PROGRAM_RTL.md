@@ -53,3 +53,17 @@ Persian comments, and LF/CRLF/CR transport. Reject 768 altered programs
 with a different declared entry or an unexpected token after the end
 directive. This is a deterministic interchange check; it does not simulate
 the execution of these generated programs or change product behavior.
+
+## Clock-by-clock executable round-trip corpus
+
+Run both the original and the rebuilt Assembly through the actual clocked
+Basic Computer. Compare each clock's registers, memory read and write events,
+and complete RAM. Separately check literal execution expectations so matching
+traces alone cannot hide a shared error. The corpus covers 108 combinations
+of 16-bit arithmetic, an indirect subroutine with a saved return address, and
+the taken and untaken increment-and-skip paths. It also checks all 256 input
+bytes through a real three-clock interrupt and indirect return, plus a sparse
+program that crosses the 12-bit program-counter boundary. Code-shaped data
+stays data. Changing only a declared data pointer in a legal RTL document
+changes the measured effect, rather than reusing the original output. These
+are core simulation tests, not Windows installer or real hardware acceptance.
