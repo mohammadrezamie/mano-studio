@@ -12,6 +12,7 @@ mod package_evidence;
 mod karnaugh;
 mod databus;
 mod multiprocessor;
+mod cpu_dma;
 mod memory;
 mod virtual_memory;
 mod io_transfer;
@@ -186,7 +187,7 @@ fn frontend_ready(app: tauri::AppHandle, probe: State<'_, StartupProbe>) {
 // Smoke-only bounded exit status: production calls cannot terminate the app.
 #[tauri::command]
 fn frontend_failed(app: tauri::AppHandle, probe: State<'_, StartupProbe>, stage:u8, message:String) {
-    if probe.enabled && (10..=86).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
+    if probe.enabled && (10..=87).contains(&stage) && !probe.completed.swap(true, Ordering::SeqCst) {
         // Preserve the actual WebView/Tauri exception for CI diagnosis. This
         // bounded, PID-scoped file exists only in explicit smoke-test mode.
         let detail = message.chars().take(4_000).collect::<String>();
@@ -207,7 +208,7 @@ fn main() {
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
         .manage(updater::UpdateRuntimeState::default())
         .manage(cpu::DebugRuntime::default())
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device, arithmetic::trace_arithmetic, cache::trace_cache, karnaugh::minimize_karnaugh, memory::trace_memory, memory::search_cam, virtual_memory::trace_virtual_memory, io_transfer::trace_dma, io_transfer::trace_fifo, io_control::trace_handshake, io_control::trace_interrupts, databus::replay_databus, multiprocessor::trace_fabric, multiprocessor::trace_synchronization, multiprocessor::trace_coherence])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device, arithmetic::trace_arithmetic, cache::trace_cache, karnaugh::minimize_karnaugh, memory::trace_memory, memory::search_cam, virtual_memory::trace_virtual_memory, io_transfer::trace_dma, io_transfer::trace_fifo, io_control::trace_handshake, io_control::trace_interrupts, databus::replay_databus, multiprocessor::trace_fabric, multiprocessor::trace_synchronization, multiprocessor::trace_coherence, cpu_dma::trace_cpu_dma])
         .setup(move |app| {
             if enabled {
                 if let Some(expected) = args.iter().find_map(|arg| arg.strip_prefix("--smoke-expect-package=")) {

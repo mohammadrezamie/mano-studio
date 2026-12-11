@@ -4504,3 +4504,32 @@ test("Multiprocessor lab replays native fabric and MSI evidence and rejects inva
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
+
+test("CPU DMA shared memory lab validates descriptor and native traces in both locales",async()=>{
+ const url="http://127.0.0.1:4289";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4289","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.dmaSharedCalls=[];window.dmaBad=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_cpu_dma")return {};
+ window.dmaSharedCalls.push(args);
+ const reg={ac:0,pc:256,sc:0,running:true,e:false};
+ return {frames:[{action:"D",before:reg,after:{...reg,ac:window.dmaBad?1:0},ticks:[],transfers:[{address:512,before:2,value:7,after:7,write:true},{address:513,before:3,value:9,after:9,write:true}],remaining:0,completion:true,idle:false,watched:[7,9,0]}],output:[],remaining:0,complete:true,registers:reg,watched:[7,9,0]};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("cpu-dma-start").fill("FFF");assert.equal(await get("cpu-dma-run").isDisabled(),true);
+ await get("cpu-dma-start").fill("200");await get("cpu-dma-schedule").fill("X");assert.equal(await get("cpu-dma-run").isDisabled(),true);
+ await get("cpu-dma-schedule").fill("D");await get("cpu-dma-run").click();await get("cpu-dma-position").waitFor();
+ assert.equal(await get("cpu-dma-watch").textContent(),"0007 0009 0000");
+ assert.match(await get("cpu-dma-final").textContent(),/DMA COMPLETE/);
+ const calls=await page.evaluate(()=>window.dmaSharedCalls);assert.equal(calls[0].start,512);assert.deepEqual(calls[0].direction,{kind:"to_memory",words:[7,9]});
+ await page.evaluate(()=>window.dmaBad=true);await get("cpu-dma-run").click();await get("cpu-dma-error").waitFor();assert.equal(await get("cpu-dma-position").count(),0);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});

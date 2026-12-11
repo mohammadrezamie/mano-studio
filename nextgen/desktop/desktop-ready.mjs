@@ -1447,6 +1447,22 @@ async function ready(){
    await clickWhenEnabled('[data-testid="mp-last"]',86);
    await wait(()=>sourceNode("mp-event")?.textContent.startsWith("Writeback"),"MSI dirty eviction");
    }
+   {
+   stage=87;
+   await clickWhenEnabled('[data-testid="jump-academy-io"]',87);
+   await clickWhenEnabled('[data-testid="cpu-dma-run"]',87);
+   await wait(()=>sourceNode("cpu-dma-position")?.textContent==="1 / 6","CPU DMA trace");
+   await clickWhenEnabled('[data-testid="cpu-dma-last"]',87);
+   await wait(()=>sourceNode("cpu-dma-watch")?.textContent==="0007 0009 0010","Burst shared memory");
+   const dmaMode=sourceNode("cpu-dma-mode");
+   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(dmaMode,"interleaved");
+   dmaMode.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>sourceNode("cpu-dma-position")===null||!sourceNode("cpu-dma-position"),"Previous trace cleared");
+   await clickWhenEnabled('[data-testid="cpu-dma-run"]',87);
+   await wait(()=>sourceNode("cpu-dma-position")?.textContent==="1 / 6","Interleaved trace");
+   await clickWhenEnabled('[data-testid="cpu-dma-last"]',87);
+   await wait(()=>sourceNode("cpu-dma-watch")?.textContent==="0007 0009 000A","Interleaved shared memory");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

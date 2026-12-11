@@ -7,6 +7,7 @@ import {VirtualMemoryLab} from "./VirtualMemoryLab";
 import {IoTransferLab} from "./IoTransferLab";
 import {IoControlLab} from "./IoControlLab";
 import {MultiprocessorLab} from "./MultiprocessorLab";
+import {CpuDmaLab} from "./CpuDmaLab";
 import {RepresentationLesson} from "./RepresentationLesson";
 import {HalfAdderLesson} from "./HalfAdderLesson";
 import {curriculum} from "./curriculum";
@@ -39,7 +40,7 @@ export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"e
  <div id="academy-representation" className="academyAnchor" tabIndex={-1}><RepresentationLesson lang={lang}/></div>
  <div id="academy-addition" className="academyAnchor" tabIndex={-1}><AdditionLesson lang={lang} onCpu={onCpu}/></div>
  <div id="academy-arithmetic" className="academyAnchor" tabIndex={-1}><ArithmeticLab lang={lang}/></div>
- <div id="academy-io" className="academyAnchor" tabIndex={-1}><IoTransferLab lang={lang}/><IoControlLab lang={lang}/></div>
+ <div id="academy-io" className="academyAnchor" tabIndex={-1}><IoTransferLab lang={lang}/><IoControlLab lang={lang}/><CpuDmaLab lang={lang}/></div>
  <div id="academy-cache" className="academyAnchor" tabIndex={-1}><CacheLab lang={lang}/><MemoryLab lang={lang}/><VirtualMemoryLab lang={lang}/></div>
  <div id="academy-multiprocessor" className="academyAnchor" tabIndex={-1}><MultiprocessorLab lang={lang}/></div>
  <div id="academy-practice" className="academyAnchor" tabIndex={-1}><LearningPractice lang={lang}/></div>
