@@ -11,7 +11,7 @@ An offline-first engineering laboratory and structured learning environment for 
 Design circuits, translate register-transfer notation, inspect processor execution, and learn architecture from first principles.
 
 [![Windows x64](https://img.shields.io/badge/Windows-x64-2563EB?style=flat-square)](#download)
-[![Python](https://img.shields.io/badge/Python-Current%20engine-3776AB?style=flat-square)](#rtl-to-assembly)
+[![Rust](https://img.shields.io/badge/Rust-Gen%202%20engine-CE412B?style=flat-square)](#generation-strategy)
 [![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#current-capabilities)
 [![License](https://img.shields.io/badge/Source-MIT-287D65?style=flat-square)](LICENSE)
 
@@ -21,20 +21,20 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 ## Download
 
-**Latest verified review builds — 30 November 2026**
+This branch is the **Gen 2 development branch**. Its commits and CI artifacts are not public releases.
 
-| Version | Platform | Setup ZIP | Portable ZIP | Verification |
-|---|---|---|---|---|
-| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15382734093) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15385152744) | [2,177 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874) |
-| **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15384233469) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15382454504) | [2,769 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536) |
+| Public channel | Windows x64 downloads | Status |
+|---|---|---|
+| **Stable 1.0.0** | [Setup EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) · [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) | Public, no GitHub sign-in |
+| **Beta 1.1.0-beta.1** | [Setup EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | Public prerelease, no GitHub sign-in |
 
-These are **temporary GitHub Actions review artifacts, not public releases**. Sign in to GitHub to download from this public repository. Artifacts are scheduled to expire on 30 December 2026. Extract the downloaded ZIP: Setup contains the installer EXE; Portable contains an application ZIP to extract completely. No separate Python or Qt installation is needed. The packages are unsigned; runtime security, third-party redistribution and independent Windows acceptance remain under review. Use a suitable trusted test system and do not bypass Windows security protections.
+The unsigned Setup bundles the offline WebView2 Evergreen installer; Portable requires WebView2 already installed. No separate Python or Qt installation is needed for either public desktop release. Verify the SHA-256 checksum and keep original files and installations; clean disconnected installation, upgrade and rollback are separate from hosted smoke tests.
 
-[Installation and checksums](docs/DOWNLOADS.md) · [Official releases (when approved)](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
+[Installation and checksums](docs/DOWNLOADS.md) · [Official releases](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
 
 ## RTL to Assembly
 
-The register-transfer translator converts **RTL text into assembly text**. In the current generation, the conversion and validation logic lives in one independent, readable standard-library Python file. The original functional requirement is preserved independently of the implementation language of future generations.
+The Gen 2 desktop converter uses Rust. The independent, standard-library Python converter remains available for academic review and reproducible examples.
 
 - [**Open rtl_translator.py**](rtl_translator.py) — Persian technical comments.
 - [Download Python source](https://raw.githubusercontent.com/mohammadrezamie/mano-studio/main/rtl_translator.py).
@@ -44,7 +44,7 @@ The register-transfer translator converts **RTL text into assembly text**. In th
 python rtl_translator.py examples/textbook_decoder_qualified.rtl -o result.asm
 ```
 
-Compare with [expected assembly](examples/textbook_decoder_qualified.asm). The desktop app invokes the same converter. It recognizes the 25 named Basic Computer instructions in the documented dialect, including direct/indirect memory-reference forms. Unsupported or incomplete RTL is diagnosed; this is not a general HDL compiler.
+Compare with [expected assembly](examples/textbook_decoder_qualified.asm). This independent example covers the named Basic Computer instructions in the documented dialect, including direct and indirect memory-reference forms. It is not a test of the desktop interface or a general HDL compiler.
 
 ## Current capabilities
 
@@ -67,7 +67,7 @@ Actual earlier Stable 1.0.0 capture, not a screenshot of today's build or the fu
 
 ## Product direction
 
-Mano Studio's target is a professional engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The existing Python/Qt generation stays maintained; a parallel second-generation architecture is being evaluated. These are planned changes, not completed features.
+Mano Studio's target is a professional engineering IDE with a VS Code-inspired workbench, direct-manipulation digital laboratories and a separate complete bilingual course. The Gen 2 workbench is the primary development line. Remaining curriculum and release gates are tracked separately; this branch is not a release.
 
 | Area | Target |
 |---|---|
@@ -82,14 +82,15 @@ Mano Studio's target is a professional engineering IDE with a VS Code-inspired w
 
 | Line | Implementation and status |
 |---|---|
-| Current Stable / Beta | Python + Qt; verified review packages and ongoing maintenance |
-| Generation 2 | Preferred evaluation candidate: Rust + Tauri 2 + React/TypeScript + Monaco; stack choice requires measured interactive, offline and Windows acceptance |
+| Public Stable / Beta | Verified Gen 2 Windows x64 releases listed above |
+| Gen 2 development | Rust + Tauri 2 + React/TypeScript + Monaco; branch CI qualifies engineering candidates, not a public release |
+| Historical Gen 1 | Python/Qt source and review evidence are retained; keep original projects until migration is qualified |
 
 The Python-only restriction is lifted for new development. Existing behavior, plain text interoperability, diagnostic semantics and independently verified fixtures are migration contracts. [Architecture decision and evaluation](docs/NEXTGEN_ARCHITECTURE.md) · [Technology spike #179](https://github.com/mohammadrezamie/mano-studio/issues/179).
 
 ## Run from source
 
-Use a compatible Python 3.12 environment for source development. Windows candidate builds have separate pinned dependencies.
+For Gen 2, see the [desktop build](nextgen/desktop/README.md), [web workbench](nextgen/workbench/README.md) and [product plan](docs/GEN2_PRODUCT_PLAN.md). The commands below apply to the historical Python/Qt source and independent converter, not to building the Rust/Tauri desktop app.
 
 ```sh
 git clone https://github.com/mohammadrezamie/mano-studio.git

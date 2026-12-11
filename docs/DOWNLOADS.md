@@ -1,10 +1,23 @@
 # Verified downloads
 
-Updated 30 November 2026. Authoritative current evidence ledger.
+This copy is on the Gen 2 development branch. [The default-branch download ledger](https://github.com/mohammadrezamie/mano-studio/blob/main/docs/DOWNLOADS.md) and [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) are the durable public distribution record. Temporary engineering candidates are not public releases.
+
+| Public channel | Setup | Portable |
+|---|---|---|
+| [Stable v1.0.0](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) | [Windows x64 EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) | [Windows x64 ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) |
+| [Beta v1.1.0-beta.1](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) | [Windows x64 EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) | [Windows x64 ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) |
+
+Sign-in is not required for these public assets. Check the linked release checksums before opening a file. Setup bundles the offline WebView2 Evergreen installer and reuses an existing runtime; Portable requires WebView2 already installed. Both are unsigned manual downloads, not proof of clean disconnected-machine installation, automatic migration or rollback. Retain originals and do not bypass Windows protections.
+
+[Quick review without a desktop installation](INSTRUCTOR_REVIEW.md) is a separate Python 3 example, not certification of the Windows app.
+
+## Historical Python/Qt review packages
+
+The November 30, 2026 table below records old sign-in-only review builds. Its version labels were used for engineering tracks; they are not published public-release claims.
 
 | Version | Platform | Setup ZIP | Portable ZIP | Verification |
 |---|---|---|---|---|
-| **Stable 1.0.1** (recommended review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15382734093) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15385152744) | [2,177 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874) |
+| **Stable 1.0.1** (historical review build) | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15382734093) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874/artifacts/15385152744) | [2,177 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429659874) |
 | **Beta 1.1.0-beta.2** | Windows x64 | [Download Setup](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15384233469) | [Download Portable](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536/artifacts/15382454504) | [2,769 tests per OS](https://github.com/mohammadrezamie/mano-studio/actions/runs/46429683536) |
 
 1. Sign in to GitHub, click the Setup link (or open the corresponding successful Actions run and choose its Setup artifact). [Official GitHub download instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
@@ -12,7 +25,7 @@ Updated 30 November 2026. Authoritative current evidence ledger.
 3. Use a suitable Windows x64 test system. No separate Python/Qt installation required. Windows 10/11 x64 targets; no verified 32-bit/ARM64/Linux/macOS/mobile packages.
 4. [Run the reproducible examples](INSTRUCTOR_REVIEW.md); report reproducible issues with version, OS, DPI, language and steps.
 
-**Unsigned review artifacts**, not official releases. Security, redistribution and physical/native acceptance are unresolved. Do not bypass Windows security protections. GitHub reports expiry on 30 December 2026; anonymous downloading is not guaranteed.
+**Unsigned review artifacts**, not official releases. Security, redistribution and physical/native acceptance are unresolved. Do not bypass Windows security protections. Their artifact links require GitHub sign-in and were set to expire on 30 December 2026. Do not use them in place of public release assets.
 
 | Channel | Exact tested candidate source | Merged revision | Full tests per OS | Targeted RTL per OS |
 |---|---|---|---:|---:|
@@ -28,4 +41,4 @@ Updated 30 November 2026. Authoritative current evidence ledger.
 
 Outer digests are from GitHub artifact metadata; inner executable and archive hashes are provided inside the candidate. Both packages passed hosted Windows packaging, installation, execution and uninstall, and include the Persian-commented root converter blob `4385d91461f80ba2d283545a45d45291d6b2f5b3`. Stable #170 and Beta #168 merged after successful PR-head CI; these newer artifacts come from the successful exact merged-source runs. Previous PR-head evidence remains available in runs 46408926554 and 46408983401. [Release blocker #149](https://github.com/mohammadrezamie/mano-studio/issues/149).
 
-Maintain this ledger and README together after verifying exact source, successful jobs, artifact existence/expiry and hashes. Do not substitute pending builds. Earlier handoff records are historical.
+These records are historical. They do not qualify a current public release or engineering branch.
