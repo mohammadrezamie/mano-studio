@@ -37,6 +37,10 @@ fn all_named_instructions_and_indirect_variants_rebuild_exact_words(){
  let mut rows=Vec::new();
  for name in ["AND","ADD","LDA","STA","BUN","BSA","ISZ"]{rows.push(format!("{name} FFF"));rows.push(format!("{name} I ABC"));}
  for name in ["CLA","CLE","CMA","CME","CIR","CIL","INC","SPA","SNA","SZA","SZE","HLT","INP","OUT","SKI","SKO","ION","IOF"]{rows.push(name.into());}
+ // The maximum-capacity regression fills memory with this longest rendered
+ // full-program word; keep that assumption tied to the complete named set.
+ let worst=assembly_to_program_rtl("ISZ I FFF").unwrap().rtl.len();
+ for named in &rows{assert!(assembly_to_program_rtl(named).unwrap().rtl.len()<=worst,"{named}");}
  let source=rows.join("\n");
  let rtl=assembly_to_program_rtl(&source).unwrap();
  assert_eq!(rtl.words,32);
@@ -71,4 +75,26 @@ fn inherited_warning_is_preserved_and_physical_error_line_is_retained(){
  rows[i]="\n\nT3: AC ← ?".into();
  let bad=rows.join("\n");let err=rtl_program_to_assembly(&bad).unwrap_err();
  assert!(err.line>=i+3,"physical line {}",err.line);
+}
+
+#[test]
+fn full_memory_image_fits_without_an_intermediate_listing_limit(){
+ // A worst-case instruction for text length occupies all 4,096 addresses.
+ // Its repeated indirect setup and full ISZ execution must survive unchanged.
+ let source="ISZ I FFF\n".repeat(4096)+"END";
+ let full=assembly_to_program_rtl(&source).expect("a legal full memory image fits in the interchange format");
+ assert_eq!((full.entry,full.words,full.data_words),(0,4096,0));
+ assert!(full.rtl.len()<=1_048_576);
+ eprintln!("Verified full image: {} UTF-8 bytes for {} exact words",full.rtl.len(),full.words);
+ assert_eq!(full.rtl.matches("\nWORD ").count(),4096);
+ let rebuilt=rtl_program_to_assembly(&full.rtl).unwrap();
+ let p=assemble_program(&rebuilt.assembly).unwrap();
+ assert_eq!(p.entry,0);
+ assert_eq!(p.words.len(),4096);
+ for (address,w) in p.words.iter().enumerate(){
+  assert_eq!((w.address,w.word),(address as u16,0xEFFF));
+ }
+ // Instruction-only modes retain their own bound and output contract.
+ let separate=mano_core::rtl::assembly_to_rtl(&source,mano_core::rtl::ReverseMode::Addressed).unwrap_err();
+ assert_eq!(separate.code,"ASM_RTL_LIMIT");
 }
