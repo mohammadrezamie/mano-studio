@@ -1542,6 +1542,19 @@ async function ready(){
    await clickWhenEnabled('[data-testid="arch-last"]',92);
    await wait(()=>sourceNode("arch-value-Mem")?.textContent==="OUT A5"&&sourceNode("arch-value-Decode")?.textContent==="Y 0001","RAM wrap and decoder");
    }
+   {
+   stage=93;
+   await wait(()=>!!sourceNode("arch-analyzer"),"Installed logic analyzer");
+   const memorySignal=sourceNode("arch-signal-Mem:0");if(!memorySignal.checked)memorySignal.click();
+   const signal=sourceNode("arch-change-signal");Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(signal,"Mem:0");signal.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>signal.value==="Mem:0","Memory signal selection");
+   const slider=sourceNode("arch-edge-cursor");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(slider,"0");slider.dispatchEvent(new Event("input",{bubbles:true}));
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 16","Logic analyzer shared cursor");
+   await clickWhenEnabled('[data-testid="arch-next-change"]',93);
+   await wait(()=>sourceNode("arch-position")?.textContent==="16 / 16"&&sourceNode("arch-value-Mem")?.textContent==="OUT A5","Actual RAM signal transition");
+   const stats=sourceNode("arch-stat-Mem:0");
+   if(!stats||stats.cells[1].textContent!=="A5"||stats.cells[2].textContent!=="1"||stats.cells[3].textContent!=="4")throw Error("Native transition analysis mismatch");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
