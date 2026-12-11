@@ -168,3 +168,23 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .arithmeticRegisters{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.arithmeticRegisters>div{display:grid;gap:6px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.arithmeticRegisters strong{font-family:monospace;font-size:clamp(12px,2vw,16px);overflow-wrap:anywhere;letter-spacing:.04em}
 
 [data-testid=cache-lab] textarea{display:block;width:100%;margin-top:8px;resize:vertical;font-family:monospace;line-height:1.55}[data-testid=cache-ram-value]{margin-inline-start:12px;font-family:monospace;font-weight:700}
+
+/* Combined-system workspace. No required motion; keyboard-operable block order. */
+.architectureSchedule,.architectureTrace{min-width:0;display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface2)}
+.architectureHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.architectureHeading h3{margin:0}.architectureHeading span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.architectureTimeline{display:flex;gap:6px;flex-wrap:wrap;max-height:210px;overflow:auto;padding:3px;min-width:0}
+.architectureTimeline button{display:grid;gap:3px;justify-items:center;min-width:58px;min-height:44px;background:var(--canvas);border:1px solid var(--line);border-radius:9px}
+.architectureTimeline button small{font-size:10px;color:var(--muted)}
+.architectureTimeline button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.architectureTimeline button[data-owner=D] strong{color:var(--accent)}
+.architectureDiagram{min-width:0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.architectureDiagram svg{display:block;width:100%;min-width:300px;max-height:280px}
+.archNode rect{fill:var(--surface2);stroke:var(--line);stroke-width:2}
+.archNode[data-active=true] rect{stroke:var(--accent);stroke-width:3}
+.archNode text{fill:var(--text);font:600 16px system-ui,sans-serif;text-anchor:middle}
+.archNode .archMinor{font:13px monospace;fill:var(--muted)}
+.archLink path{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:5 5;opacity:.65}
+.archLink[data-active=true] path{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;opacity:1}
+.architectureCompare{display:grid;gap:8px;min-width:0}
+.architectureCompare [data-different=true]{font-weight:700;color:var(--accent)}

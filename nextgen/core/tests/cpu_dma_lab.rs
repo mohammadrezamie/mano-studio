@@ -51,3 +51,28 @@ fn bounds_and_unsupported_word_fail_closed(){
  let mut m=machine();m.memory[0x100]=0x7000;assert_eq!(trace(m,&d,&[C],&[]),Err("DMA_CPU_REJECTED"));
  let t=trace(machine(),&d,&[],&[]).unwrap();assert!(!t.complete);assert_eq!(t.remaining,1);
 }
+
+#[test]
+fn dma_instruction_image_and_indirect_pointer_are_live(){
+ // DMA patches the instruction before fetch, not a detached copy.
+ let mut m=machine();
+ let d=Descriptor{start:0x100,direction:Direction::ToMemory(vec![0x7200]),mode:Mode::Burst};
+ let t=trace(m.clone(),&d,&[D,C],&[0x100]).unwrap();
+ assert_eq!(t.frames[1].ticks[1].memory_read,Some((0x100,0x7200)));
+ assert_eq!(t.registers.ac,0xffff);
+ m.memory[0x100]=0xa200;m.memory[0x200]=0x201;m.memory[0x201]=3;m.memory[0x203]=12;
+ let d=Descriptor{start:0x200,direction:Direction::ToMemory(vec![0x203]),mode:Mode::Burst};
+ let t=trace(m,&d,&[D,C],&[0x200]).unwrap();
+ assert_eq!(t.frames[1].ticks[3].memory_read,Some((0x200,0x203)));
+ assert_eq!(t.frames[1].ticks[4].memory_read,Some((0x203,12)));
+ assert_eq!(t.registers.ac,12);
+}
+#[test]
+fn dma_after_cpu_halt_and_exact_last_address(){
+ let mut m=machine();m.memory[0x100]=0x7001;
+ let d=Descriptor{start:4095,direction:Direction::ToMemory(vec![0x55aa]),mode:Mode::Interleaved};
+ let t=trace(m,&d,&[C,D,C,D],&[4095]).unwrap();
+ assert!(!t.registers.running);assert_eq!(t.watched,[0x55aa]);
+ assert!(t.frames[1].completion);assert!(t.frames[2].idle);assert!(t.frames[3].idle);
+ assert_eq!(t.frames[1].before,t.frames[1].after);
+}

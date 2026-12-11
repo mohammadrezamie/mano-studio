@@ -1465,14 +1465,38 @@ async function ready(){
    }
    {
    stage=88;
-   const file=new File([JSON.stringify({format:"mano-project",version:1,kind:"cpu-dma",payload:{source:"ORG 100\\nLDA 200\\nHLT\\nORG 200\\nDEC 2\\nEND",start:512,mode:"burst",direction:{kind:"to_memory",words:[9]},schedule:["D","C","C"],watch:[512]}})],"cpu-dma.mano",{type:"application/json"});
+   const file=new File([JSON.stringify({format:"mano-project",version:1,kind:"cpu-dma",payload:{source:["ORG 100","LDA 200","HLT","ORG 200","DEC 2","END"].join(String.fromCharCode(10)),start:512,mode:"burst",direction:{kind:"to_memory",words:[9]},schedule:["D","C","C"],watch:[512]}})],"cpu-dma.mano",{type:"application/json"});
    await clickWhenEnabled('[data-testid="nav-home"]',88);
    const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
    await wait(()=>sourceNode("cpu-dma-schedule")?.value==="D C C","Combined project opened");
+   if(sourceNode("cpu-dma-source")?.value.split(String.fromCharCode(10)).length!==6)throw Error("Combined project assembly newline transport mismatch");
    await clickWhenEnabled('[data-testid="cpu-dma-run"]',88);
    await wait(()=>sourceNode("cpu-dma-position")?.textContent==="1 / 3","Combined project replay");
    await clickWhenEnabled('[data-testid="cpu-dma-last"]',88);
    await wait(()=>sourceNode("cpu-dma-watch")?.textContent==="0009"&&sourceNode("cpu-dma-event")?.textContent.includes("AC 0009"),"Replayed shared memory");
+   }
+   {
+   stage=89;
+   await clickWhenEnabled('[data-testid="nav-home"]',89);
+   await clickWhenEnabled('[data-testid="nav-learn"]',89);
+   await clickWhenEnabled('[data-testid="jump-academy-io"]',89);
+   await wait(()=>sourceNode("cpu-dma-schedule")?.value==="D C C D C C","Visual lab default schedule");
+   await clickWhenEnabled('[data-testid="dma-add-cpu"]',89);
+   await wait(()=>sourceNode("cpu-dma-schedule")?.value==="D C C D C C C","Visual CPU block appended");
+   await clickWhenEnabled('[data-testid="dma-remove-step"]',89);
+   await wait(()=>sourceNode("cpu-dma-schedule")?.value==="D C C D C C","Visual block removed");
+   await clickWhenEnabled('[data-testid="cpu-dma-compare"]',89);
+   await wait(()=>!!sourceNode("cpu-dma-comparison"),"Native dual-mode comparison");
+   const row=[...sourceNode("cpu-dma-comparison").querySelectorAll("tbody tr")].find(r=>r.cells[0].textContent==="M[202]");
+   if(!row||row.cells[1].textContent!=="0010"||row.cells[2].textContent!=="000A")throw Error("Native comparison must show burst 16 and interleaved 10");
+   await clickWhenEnabled('[data-testid="cpu-dma-view-burst"]',89);
+   await wait(()=>sourceNode("dma-bus-event")?.textContent==="WRITE · M[200] = 0007","Recorded first DMA write");
+   await clickWhenEnabled('[data-testid="dma-detail-1"]',89);
+   await wait(()=>sourceNode("dma-bus-event")?.textContent==="WRITE · M[201] = 0009","Recorded second DMA write");
+   await clickWhenEnabled('[data-testid="cpu-dma-next"]',89);
+   await wait(()=>sourceNode("dma-bus-event")?.textContent==="NO MEMORY ACCESS","T0 register-only cycle");
+   await clickWhenEnabled('[data-testid="dma-detail-1"]',89);
+   await wait(()=>sourceNode("dma-bus-event")?.textContent==="READ · M[100] = 2200","T1 actual instruction fetch");
    }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}

@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {CPU_DMA_PROJECT_LIMIT,cpuDmaRecipeToDraft,draftToCpuDmaRecipe,writeCpuDmaProject,type CpuDmaRecipe} from "./cpuDmaProject";
 import {readSavedProject} from "./project";
 import {saveExportFile} from "./model";
+import {DmaScheduleDesigner,DmaArchitectureTrace} from "./DmaArchitecture";
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 type Reg={ac:number;pc:number;sc:number;running:boolean;e:boolean};
@@ -45,19 +46,25 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  const [initial]=useState(()=>initialProject?cpuDmaRecipeToDraft(initialProject):{source:initialSource,start:"200",mode:"burst",direction:"to_memory",payload:"0007 0009",schedule:"D C C D C C",watch:"200 201 202"});
  const [source,setSource]=useState(initial.source),[start,setStart]=useState(initial.start),[mode,setMode]=useState(initial.mode),[direction,setDirection]=useState(initial.direction),[payload,setPayload]=useState(initial.payload),[schedule,setSchedule]=useState(initial.schedule),[watch,setWatch]=useState(initial.watch);
  const [result,setResult]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [comparison,setComparison]=useState<{burst:Trace;interleaved:Trace}|null>(null);
  const rev=useRef(0),lock=useRef(false);useEffect(()=>()=>{rev.current++;},[]);
  const [pending,setPending]=useState<{name:string;recipe:CpuDmaRecipe}|null>(null),[fileStatus,setFileStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
  const fileInput=useRef<HTMLInputElement>(null),keep=useRef<HTMLButtonElement>(null),open=useRef<HTMLButtonElement>(null),restoreFocus=useRef(false);
  useEffect(()=>{if(pending)keep.current?.focus();else if(restoreFocus.current){restoreFocus.current=false;open.current?.focus();}},[pending]);
  const recipe=draftToCpuDmaRecipe({source,start,mode,direction,payload,schedule,watch});
  const watchList=recipe?.watch,valid=recipe!==null,blocked=busy||pending!==null;
- function reset(){rev.current++;setResult(null);setIndex(0);setError(false);setFileStatus(null);}
- async function run(){if(!invoke||!recipe||lock.current||pending)return;
-  lock.current=true;const id=++rev.current;setBusy(true);setError(false);setResult(null);setIndex(0);
+ function reset(){rev.current++;setComparison(null);setResult(null);setIndex(0);setError(false);setFileStatus(null);}
+ async function run(compare=false){if(!invoke||!recipe||lock.current||pending)return;
+  lock.current=true;const id=++rev.current;setBusy(true);setError(false);setComparison(null);setResult(null);setIndex(0);
   const input=recipe.direction.kind==="to_memory"?recipe.direction.words:null;
   const count=recipe.direction.kind==="to_memory"?recipe.direction.words.length:recipe.direction.count;
-  try{const t=await invoke<unknown>("trace_cpu_dma",recipe);
-   if(id!==rev.current)return;if(!checked(t,recipe.schedule,count,recipe.start,recipe.mode,input,recipe.watch))throw Error("Invalid trace");setResult(t);
+  try{
+   const execute=async(mode:CpuDmaRecipe["mode"])=>{const t=await invoke<unknown>("trace_cpu_dma",{...recipe,mode});if(!checked(t,recipe.schedule,count,recipe.start,mode,input,recipe.watch))throw Error("Invalid trace");return t;};
+   if(compare){
+    const burst=await execute("burst");if(id!==rev.current)return;
+    const interleaved=await execute("interleaved");if(id!==rev.current)return;
+    setComparison({burst,interleaved});setResult(recipe.mode==="burst"?burst:interleaved);
+   }else{const t=await execute(recipe.mode);if(id!==rev.current)return;setResult(t);}
   }catch{if(id===rev.current)setError(true);}finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
  async function load(file:File|undefined){
@@ -89,6 +96,7 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  <label>{fa?"جهت انتقال":"Direction"}<select data-testid="cpu-dma-direction" disabled={blocked} value={direction} onChange={e=>{reset();setDirection(e.target.value);setPayload(e.target.value==="to_memory"?"0007 0009":"2");}}><option value="to_memory">{fa?"به حافظه":"To memory"}</option><option value="from_memory">{fa?"از حافظه":"From memory"}</option></select></label>
  <label>{direction==="to_memory"?(fa?"کلمات ورودی (هگز)":"Input words (hex)"):(fa?"تعداد کلمات (ده‌دهی)":"Word count (decimal)")}<input data-testid="cpu-dma-payload" dir="ltr" maxLength={512} disabled={blocked} value={payload} onChange={e=>{reset();setPayload(e.target.value);}}/></label>
  <label>{fa?"ترتیب اجرا":"Schedule"}<input data-testid="cpu-dma-schedule" dir="ltr" maxLength={512} disabled={blocked} value={schedule} onChange={e=>{reset();setSchedule(e.target.value);}}/></label>
+ <DmaScheduleDesigner lang={lang} schedule={schedule} disabled={blocked} onChange={v=>{reset();setSchedule(v);}}/>
  <label>{fa?"آدرس‌های دیده‌بانی (هگز)":"Watch addresses (hex)"}<input dir="ltr" maxLength={128} disabled={blocked} value={watch} onChange={e=>{reset();setWatch(e.target.value);}}/></label>
  <p className="hint">{fa?"DMA می‌تواند حتی کلمات برنامه را تغییر دهد. پایان انتقال یک رویداد آموزشی است و وقفه پردازنده ایجاد نمی‌کند.":"DMA may overwrite program words. Completion is an educational event, not a CPU interrupt."}</p>
  <div className="seqControls">
@@ -100,9 +108,18 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  {pending&&<div role="group" data-testid="cpu-dma-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{fa?"جایگزینی تنظیمات فعلی با فایل":"Replace current inputs with"} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="cpu-dma-keep" onClick={cancel}>{fa?"حفظ تنظیمات":"Keep current"}</button><button data-testid="cpu-dma-apply" onClick={apply}>{fa?"باز کردن":"Replace"}</button></div>}
  {fileStatus&&<p role="status" data-testid="cpu-dma-file-status">{(fa?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",limit:"فایل بیش از حد بزرگ است؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",limit:"File too large; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus]}</p>}
  <button className="primary" data-testid="cpu-dma-run" disabled={!invoke||blocked||!valid} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>
+ <button data-testid="cpu-dma-compare" disabled={!invoke||blocked||!valid} onClick={()=>void run(true)}>{fa?"مقایسه دو روش انتقال":"Compare transfer modes"}</button>
+ {comparison&&watchList&&<section className="architectureCompare" data-testid="cpu-dma-comparison">
+ <h3>{fa?"مقایسه دو اجرای مستقل":"Compare independent executions"}</h3>
+ <p className="hint">{fa?"هر دو اجرا از همان برنامه، حافظه اولیه و ترتیب رویداد شروع می‌شوند. تعداد ریزعملیات پردازنده و کلمات DMA زمان فیزیکی نیستند.":"Both runs start with the same program, initial memory and schedule. CPU microcycle and DMA word counts are not physical timing."}</p>
+ <div className="cpuTraceTable"><table dir="ltr"><thead><tr><th>Metric</th><th>Burst</th><th>Interleaved</th></tr></thead><tbody>
+ {([["AC",hex(comparison.burst.registers.ac),hex(comparison.interleaved.registers.ac)],["CPU clocks",String(comparison.burst.frames.reduce((n,f)=>n+f.ticks.length,0)),String(comparison.interleaved.frames.reduce((n,f)=>n+f.ticks.length,0))],["DMA words",String(comparison.burst.frames.reduce((n,f)=>n+f.transfers.length,0)),String(comparison.interleaved.frames.reduce((n,f)=>n+f.transfers.length,0))],["Remaining",String(comparison.burst.remaining),String(comparison.interleaved.remaining)],...watchList.map((a,i)=>["M["+hex(a,3)+"]",hex(comparison.burst.watched[i]),hex(comparison.interleaved.watched[i])])]).map(([label,b,c],i)=><tr key={i} data-different={b!==c}><th scope="row">{label}</th><td>{b}</td><td>{c}</td></tr>)}
+ </tbody></table></div><div className="seqControls"><button data-testid="cpu-dma-view-burst" disabled={blocked} onClick={()=>{setResult(comparison.burst);setIndex(0);}}>{fa?"بازپخش دسته‌ای":"Replay burst"}</button><button data-testid="cpu-dma-view-interleaved" disabled={blocked} onClick={()=>{setResult(comparison.interleaved);setIndex(0);}}>{fa?"بازپخش درهم‌تنیده":"Replay interleaved"}</button></div>
+ </section>}
  {!valid&&<p role="alert">{fa?"ورودی نامعتبر است.":"Invalid input."}</p>}{error&&<p role="alert" data-testid="cpu-dma-error">{fa?"برنامه یا رد اجرا معتبر نیست.":"Program or trace is invalid."}</p>}{!invoke&&<p>{fa?"نسخه دسکتاپ لازم است.":"Native execution requires the desktop application."}</p>}
  {f&&result&&watchList&&<div className="cpuTraceDebugger">
  <div className="seqControls"><button disabled={index===0} onClick={()=>setIndex(index-1)}>{fa?"قبل":"Previous"}</button><span data-testid="cpu-dma-position" dir="ltr">{index+1} / {result.frames.length}</span><button data-testid="cpu-dma-next" disabled={index===result.frames.length-1} onClick={()=>setIndex(index+1)}>{fa?"بعد":"Next"}</button><button data-testid="cpu-dma-last" disabled={index===result.frames.length-1} onClick={()=>setIndex(result.frames.length-1)}>{fa?"پایان":"Last"}</button></div>
+ <DmaArchitectureTrace key={index+":"+f.action+":"+f.ticks.length+":"+f.transfers.length} lang={lang} frame={f} index={index} total={result.frames.length}/>
  <p data-testid="cpu-dma-event" dir="ltr">{f.action==="C"?"CPU":"DMA"} · AC {hex(f.before.ac)} → {hex(f.after.ac)} · PC {hex(f.after.pc,3)} · {f.idle?"IDLE":f.completion?"DMA COMPLETE":f.after.running?"ACTIVE":"HALTED"} · {f.remaining} remaining</p>
  <div className="cpuTraceTable"><table dir="ltr"><thead><tr><th>Address</th><th>Word</th></tr></thead><tbody>{watchList.map((a,i)=><tr key={i}><td>{hex(a,3)}</td><td>{hex(f.watched[i])}</td></tr>)}</tbody></table></div>
  <p data-testid="cpu-dma-watch" dir="ltr">{f.watched.map(v=>hex(v)).join(" ")}</p>
