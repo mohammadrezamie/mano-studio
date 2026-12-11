@@ -14,3 +14,8 @@ python -m unittest discover -s nextgen/audit -p 'test_gen2_beta2_review.py'
 ```
 
 Metadata is a JSON object with `run` and `artifact` values containing the actual GitHub API objects, not reconstructed success claims. Save the original Actions ZIP (not a re-zipped directory), fetch the exact tested Git merge object and head into the trusted clone, and use the exact hosted job log. A different checkout/merge base, expired artifact, mismatched digest, missing notice, false hosted gate or inflated approval claim fails closed. No files are extracted, executed, published or modified by the verifier. Synthetic tests exercise valid records and adversarial mutations; they are not actual release evidence. Graphify was queried; its main index is stale relative to Beta, so exact branch source was inspected. No additional dependencies or public release changes.
+
+
+## Independent source-notice binding and direct regression workflow
+
+The verifier now checks the Rust notice index against the exact normalized Cargo.lock hash, matches npm production package paths and versions against the reviewed package-lock.json, and compares the bundled project and Microsoft SDK license/notice/provenance text with the exact source blobs (CRLF normalization only). This establishes text/inventory provenance, not Evergreen redistribution clearance. Recomputed archive hashes cannot hide stale lock records or substituted source notices. The dedicated read-only audit workflow explicitly runs the whole standard-library audit suite on Ubuntu and Windows; unlike general repository pytest, its named step supplies direct evidence that the new verifier was exercised. #620 remains untouched while its Windows qualification runs.

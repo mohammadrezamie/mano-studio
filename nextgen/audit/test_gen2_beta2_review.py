@@ -43,8 +43,19 @@ class Beta2ReviewTests(unittest.TestCase):
         git("init", "--quiet")
         tree = git("write-tree")
         base = git("commit-tree", tree, "-m", "base")
-        (repo/"candidate").write_text("candidate", encoding="utf-8")
-        git("add", "candidate")
+        text = b"example license"
+        self.cargo = b"version = 4\n"
+        lock = {"packages":{"":{"version":"1.0.0"},"node_modules/example":{"version":"1.0.0"},
+                            "node_modules/dev-only":{"version":"2.0.0","dev":True}}}
+        for path, data in {
+            "LICENSE":text, "nextgen/desktop/src-tauri/Cargo.lock":self.cargo,
+            "nextgen/workbench/package-lock.json":record(lock),
+            **{"nextgen/desktop/third-party/webview2-sdk/"+name:text for name in ("LICENSE.txt","NOTICE.txt","SOURCES.md")},
+        }.items():
+            f=repo/path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(data)
+        git("add", ".")
         tree = git("write-tree")
         head = git("commit-tree", tree, "-p", base, "-m", "head")
         checkout = git("commit-tree", tree, "-p", base, "-p", head, "-m", "merge")
@@ -68,10 +79,11 @@ class Beta2ReviewTests(unittest.TestCase):
             "notices/rust/packages/example-1/LICENSE":text,
             "notices/npm/node_modules/example/LICENSE":text,
             "notices/webview2-sdk/LICENSE.txt":text, "notices/webview2-sdk/NOTICE.txt":text,
+            "notices/webview2-sdk/SOURCES.md":text,
             "notices/rust/index.json":record({"target":"x86_64-pc-windows-msvc", "package_count":1,
-                "license_file_count":1,"packages":[{"files":[{"path":"packages/example-1/LICENSE",
+                "cargo_lock_sha256_lf":sha(self.cargo),"license_file_count":1,"packages":[{"files":[{"path":"packages/example-1/LICENSE",
                     "size_bytes":len(text),"sha256":sha(text)}]}]}),
-            "notices/npm-production-inventory.json":record([{"path":"node_modules/example","files":["LICENSE"]}]),
+            "notices/npm-production-inventory.json":record([{"path":"node_modules/example","version":"1.0.0","files":["LICENSE"]}]),
         }
         self.manifest = {"schema":1,"version":beta.VERSION,"channel":"beta","platform":"windows-x64",
             "distribution":"engineering_review_only","source_commit":checkout,"source_tree":tree,
@@ -109,6 +121,7 @@ class Beta2ReviewTests(unittest.TestCase):
         self.assertFalse(result["public_release_approved"])
         self.assertFalse(result["publisher_authenticity_verified"])
         self.assertEqual(result["app_sha256"],sha(self.app))
+        self.assertTrue(result["source_notice_binding_verified"])
         self.assertEqual(result["unqualified"],list(beta.FALSE_FLAGS))
 
     def test_reject_all_gate_mutations(self):
@@ -144,6 +157,32 @@ class Beta2ReviewTests(unittest.TestCase):
         self.files["notices/rust/packages/example-1/LICENSE"]=b"changed"
         self.rebuild()
         with self.assertRaisesRegex(ValueError,"Rust notice digest"):
+            beta.verify(self.args,self.meta)
+
+    def test_reject_source_notice_mutation_with_recomputed_hashes(self):
+        for path in ("notices/Mano-Studio-LICENSE.txt","notices/webview2-sdk/LICENSE.txt",
+                     "notices/webview2-sdk/NOTICE.txt","notices/webview2-sdk/SOURCES.md"):
+            original=self.files[path]
+            with self.subTest(path=path):
+                self.files[path]=b"substituted notice"
+                self.rebuild()
+                with self.assertRaisesRegex(ValueError,"Source notice text mismatch"):
+                    beta.verify(self.args,self.meta)
+                self.files[path]=original
+
+    def test_reject_stale_lock_and_npm_inventory(self):
+        path="notices/rust/index.json"
+        original=self.files[path]
+        index=json.loads(original)
+        index["cargo_lock_sha256_lf"]="0"*64
+        self.files[path]=record(index)
+        self.rebuild()
+        with self.assertRaisesRegex(ValueError,"different lock"):
+            beta.verify(self.args,self.meta)
+        self.files[path]=original
+        self.files["notices/npm-production-inventory.json"]=record([{"path":"node_modules/example","version":"2.0.0","files":["LICENSE"]}])
+        self.rebuild()
+        with self.assertRaisesRegex(ValueError,"differs from source lock"):
             beta.verify(self.args,self.meta)
 
     def test_reject_manifest_promotion_and_extra_exe(self):

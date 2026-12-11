@@ -71,7 +71,34 @@ def review_names(z, *, maximum, entries):
     return names
 
 
-def verify_portable(payload, checkout, tree):
+def verify_source_notices(z, git, checkout, rust, npm):
+    """Tie staged text and production dependency inventory to reviewed source.
+    This is not a full binary SBOM or a determination of license compliance.
+    """
+    def source(path):
+        return git("cat-file", "blob", f"{checkout}:{path}")
+
+    def lf(data):
+        return data.replace(b"\r\n", b"\n")
+
+    cargo = source("nextgen/desktop/src-tauri/Cargo.lock")
+    require(rust["cargo_lock_sha256_lf"] == hashlib.sha256(lf(cargo)).hexdigest(),
+            "Rust notice index belongs to a different lock")
+    lock = json_record(source("nextgen/workbench/package-lock.json"))
+    expected = {p: m["version"] for p, m in lock["packages"].items() if p and not m.get("dev", False)}
+    actual = {p["path"]: p["version"] for p in npm}
+    require(len(actual) == len(npm) and actual == expected, "npm notice inventory differs from source lock")
+    for archive_name, source_path in (
+        ("notices/Mano-Studio-LICENSE.txt", "LICENSE"),
+        ("notices/webview2-sdk/LICENSE.txt", "nextgen/desktop/third-party/webview2-sdk/LICENSE.txt"),
+        ("notices/webview2-sdk/NOTICE.txt", "nextgen/desktop/third-party/webview2-sdk/NOTICE.txt"),
+        ("notices/webview2-sdk/SOURCES.md", "nextgen/desktop/third-party/webview2-sdk/SOURCES.md"),
+    ):
+        require(lf(bounded_read(z, archive_name, 2*MIB)) == lf(source(source_path)),
+                "Source notice text mismatch: " + archive_name)
+
+
+def verify_portable(payload, checkout, tree, git):
     with zipfile.ZipFile(io.BytesIO(payload)) as z:
         names = review_names(z, maximum=128*MIB, entries=4096)
         manifest = json_record(bounded_read(z, MANIFEST, 2*MIB))
@@ -123,6 +150,7 @@ def verify_portable(payload, checkout, tree):
         for path, (size, sha) in expected_rust.items():
             require(size > 0 and entries[path]["bytes"] == size and entries[path]["sha256"] == sha, "Rust notice digest mismatch")
         require(all(entries[p]["bytes"] > 0 for p in expected_npm), "Empty npm notice")
+        verify_source_notices(z, git, checkout, rust, npm)
         return pe_asset(z, APP, {"x64"})
 
 
@@ -158,7 +186,7 @@ def verify(args, meta):
         setup = pe_asset(z, PREFIX+SETUP, {"x86", "x64"})
         payload = bounded_read(z, PREFIX+PORTABLE, 128*MIB)
         portable_hash = hashlib.sha256(payload).hexdigest()
-        app = verify_portable(payload, args.checkout, args.tree)
+        app = verify_portable(payload, args.checkout, args.tree, git)
         for name, sha in ((SETUP, setup["sha256"]), (PORTABLE, portable_hash)):
             require(bounded_read(z, PREFIX+name+".sha256", 1024).decode("ascii").split() == [sha, name],
                     "Checksum sidecar mismatch")
@@ -174,6 +202,7 @@ def verify(args, meta):
             "head": args.head, "checkout": args.checkout, "tree": args.tree,
             "run": run["id"], "artifact": meta["artifact"]["id"], "setup_sha256": setup["sha256"],
             "portable_sha256": portable_hash, "app_sha256": app["sha256"],
+            "source_notice_binding_verified": True,
             "reported_hosted_gates": list(TRUE_FLAGS), "unqualified": list(FALSE_FLAGS)}
 
 
