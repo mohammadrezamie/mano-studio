@@ -53,14 +53,14 @@ test("Qt CPU checkpoint inspection preserves actual saved memory, source and the
    assert.equal(await preview.count(),0);assert.equal(await get("home-project-open").evaluate(e=>document.activeElement===e),true);
    await open(halt);await preview.waitFor();assert.equal(await get("cpu-checkpoint-status").getAttribute("data-halted"),"true");
    for(const name of ["qt-label-i.mano","qt-label-x.mano","qt-data-only.mano","qt-long-label.mano"]){
-    await open(await fixture(name));await preview.waitFor();assert.equal(await preview.locator("bdi").textContent(),name);
+    await open(await fixture(name));await preview.getByText(name,{exact:true}).waitFor();
     await get("cpu-checkpoint-source-toggle").click();assert.match(await get("cpu-checkpoint-source").textContent(),/ORG 100/);
    }
    const escaped=structuredClone(original);
    escaped.payload.source="HLT\n;"+String.fromCharCode(1).repeat(180_000);
    const large=file("escaped-source.mano",JSON.stringify(escaped));
    assert(large.buffer.length>1024*1024&&large.buffer.length<2_000_000);
-   await open(large);await preview.waitFor();
+   await open(large);await preview.getByText("escaped-source.mano",{exact:true}).waitFor();
    assert.equal(await preview.locator("bdi").textContent(),"escaped-source.mano");
    assert.equal(await get("cpu-checkpoint-pc").textContent(),"101");
    const invalids=[
@@ -77,7 +77,10 @@ test("Qt CPU checkpoint inspection preserves actual saved memory, source and the
     [file("duplicate-key.mano",live.buffer.toString().replace('"PC": 257','"PC": 256, "PC": 257')),"invalid"],
    ];
    for(const [bad,state] of invalids){
-    await open(bad);await page.locator('[data-testid="home-project-status"][data-state="'+state+'"]').waitFor();assert.equal(await preview.count(),0);
+    await open(bad);
+    await page.locator('[data-testid="home-project-status"][data-state="'+state+'"]').waitFor();
+    assert.equal(await preview.locator("bdi").textContent(),"escaped-source.mano","rejected content must not replace the prior valid preview");
+    assert.equal(await get("cpu-checkpoint-pc").textContent(),"101");
    }
    await get("nav-cpu").click();assert.equal(await get("cpu-source").inputValue(),"INC\nHLT");
    assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);await context.close();
