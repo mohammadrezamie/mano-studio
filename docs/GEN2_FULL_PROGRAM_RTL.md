@@ -10,7 +10,7 @@ The existing compact and addressed reverse modes preserve instruction operands b
 MANO-PROGRAM 1
 ENTRY 100
 WORD 100 7001
-# HLT | program address 100
+# HLT
 T0: AR ← PC
 T1: IR ← M[AR], PC ← PC + 1
 T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
@@ -20,6 +20,7 @@ END-PROGRAM
 ```
 
 - ENTRY is the first executable WORD in allocation order. Addresses use exactly three ASCII hexadecimal digits; words use four. WORD requires exactly one complete canonical/accepted timed instruction body. DATA declares a raw memory value and does not execute.
+- Export renders each allocated word directly from the assembled image. Optional instruction comments show the mnemonic and indirect flag without repeating addresses or operands already in the WORD declaration. An instruction-only listing is not generated as an intermediate step, so its independent size limit does not reject a valid full program.
 - Word operands are explicitly declared, not inferred from generic fetch/execution RTL. Existing addressed translator independently matches the actual opcode and indirect mode. Contradictions, nested metadata, malformed/duplicate directives, overlapping addresses and absent entry/end fail closed with physical source diagnostics.
 - The forward compiler emits ORG as required, preserves source allocation order, emits HEX for data and reassembles the result with the actual symbolic assembler to confirm image and entry equality. Labels and original textual spelling are not preserved. One MiB source/RTL bound and the 4096-address domain remain.
 - The versioned non-comment header cannot be silently handled by instruction-only core modes; desktop automatic mode uses the dedicated full-program compiler. Other modes reject it. Existing reverse and forward output contracts remain unchanged when not using program mode.
@@ -31,3 +32,7 @@ END-PROGRAM
 Five core tests: sparse reordered allocation/data including unsupported control words as raw data; all 4096 entry addresses; all named instructions and indirect variants; invalid directives/contradictions/legacy mode refusal; inherited warning and physical diagnostic location. The literal original/rebuilt full-program execution is compared in both native CPU smoke and core. Bilingual browser transport test covers mode selection, replacement consent, image summary and CPU handoff without execution. Installed acceptance compares exact real native traces ignoring source-line identity, checks actual memory write and accumulator, rejects a contradictory word, and uses the real UI conversion chain. Fresh exact integrated CI required; no local pass claim.
 
 Graphify main 1e1d36aee3ff11c2ffa6b6d68ee2f94c7a120a77; rank, assembly_to_rtl impact/tests-for inspected, direct exact reverse/timed/guided/assembler/native/Workbench code reviewed. This candidate incorporates #581 report scope if that parent remains unmerged, retaining its exact code except additive installed smoke. No new dependencies, workflows, signing, public release, or Stable changes.
+
+## Full-size memory regression
+
+The full-program test fills all 4,096 addresses with the longest named indirect microoperation sequence in the current canonical table. The image previously failed in the intermediate addressed renderer at instruction 3,732. The full-program exporter now keeps the existing one MiB bound, and the forward compiler independently reconstructs all 4,096 address/word pairs and the entry point. The separate addressed listing still enforces its own existing bound. This changes rendering and avoids reassembling the same input; it does not change the file format, accepted instruction semantics, or any release.

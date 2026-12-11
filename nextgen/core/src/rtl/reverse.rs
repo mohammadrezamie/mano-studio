@@ -49,6 +49,32 @@ fn has_guided_export_header(body: &str) -> bool {
    | Some("# MANO_SEQUENCE_WRAP16"))
 }
 
+// Keep notice propagation independent of any particular rendering mode or
+// intermediate output budget. These comments document lineage, not trust.
+fn inherited_notices(body:&str)->impl Iterator<Item=&'static str>{
+ let mut inherited=[false;SAVED_ROUND_TRIP_NOTICES.len()];
+ let guided=has_guided_export_header(body);
+ for line in assembly_lines(body){
+  if let Some(index)=SAVED_ROUND_TRIP_NOTICES.iter().position(|&note|line.trim()==note){
+   inherited[index]=true;
+  }
+ }
+ SAVED_ROUND_TRIP_NOTICES.into_iter().zip(inherited)
+  .filter_map(move |(note,keep)|(keep||(guided&&note==GUIDED_ROUND_TRIP_NOTICE)).then_some(note))
+}
+
+fn decode_named(word:u16,line:usize)->Result<(&'static str,Option<u16>,bool),Diagnostic>{
+ let op=(word>>12)&7;
+ if op<7{return Ok((MEMORY[op as usize],Some(word&0xfff),word&0x8000!=0));}
+ let name=FIXED.iter().find(|(_,code)|*code==word).map(|(name,_)|*name)
+  .ok_or_else(||diag(line,1,"ASM_OPCODE","Unnamed instruction word"))?;
+ Ok((name,None,false))
+}
+
+fn named_assembly(name:&str,operand:Option<u16>,indirect:bool)->String{
+ operand.map_or_else(||name.to_owned(),|a|format!("{name} {}{a:03X}",if indirect{"I "}else{""}))
+}
+
 fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,e.column.unwrap_or(1),e.code,e.message)}
 fn append_export_note(rtl:&mut String,note:&str,line:usize)->Result<(),Diagnostic>{
  if rtl.len()+2+note.len()>1_048_576{return Err(diag(line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
@@ -92,10 +118,8 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   && input.iter().any(|(_,_,word)|(word>>12)&7<7);
  let mut blocks=Vec::new();let mut rtl=String::new();
  for (line,address,word) in input{
-  let op=(word>>12)&7;
-  let (name,operand,indirect)=if op<7{(MEMORY[op as usize],Some(word&0xfff),word&0x8000!=0)}
-   else{(FIXED.iter().find(|(_,code)|*code==word).map(|(name,_)|*name).ok_or_else(||diag(line,1,"ASM_OPCODE","Unnamed instruction word"))?,None,false)};
-  let assembly=operand.map_or_else(||name.to_owned(),|a|format!("{name} {}{a:03X}",if indirect{"I "}else{""}));
+  let (name,operand,indirect)=decode_named(word,line)?;
+  let assembly=named_assembly(name,operand,indirect);
   let text=if mode==ReverseMode::Compact{
    canonical_compact(name,operand,indirect).ok_or_else(||diag(line,1,"ASM_OPCODE","No canonical RTL definition"))?
   }else{
@@ -123,16 +147,7 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  }
  // Preserve exact standalone notices from earlier conversions. They describe
  // the history of the input, not omissions measured in this conversion.
- let mut inherited=[false;SAVED_ROUND_TRIP_NOTICES.len()];
- let guided = has_guided_export_header(body);
- for line in assembly_lines(body){
-  if let Some(index)=SAVED_ROUND_TRIP_NOTICES.iter().position(|&note|line.trim()==note){
-   inherited[index]=true;
-  }
- }
- for (note,keep) in SAVED_ROUND_TRIP_NOTICES.into_iter().zip(inherited){
-  if keep || (guided && note == GUIDED_ROUND_TRIP_NOTICE) {append_export_note(&mut rtl,note,last.line)?;}
- }
+ for note in inherited_notices(body){append_export_note(&mut rtl,note,last.line)?;}
  Ok(ReverseTranslation{rtl,blocks,data_words,symbolic,layout_omitted:layout_differs})
 }
 
@@ -248,26 +263,23 @@ fn program_hex(s:&str,digits:usize,line:usize)->Result<u16,Diagnostic>{
 pub fn assembly_to_program_rtl(source:&str)->Result<ProgramRtl,Diagnostic>{
  use std::fmt::Write;
  let program=assemble_program(source).map_err(asm_error)?;
- let reverse=assembly_to_rtl(source,ReverseMode::Addressed)?;
- let mut blocks=reverse.blocks.iter().peekable();
+ let body=source.strip_prefix('\u{feff}').unwrap_or(source);
+ let source_lines=assembly_lines(body).collect::<Vec<_>>();
  let mut text=format!("{PROGRAM_HEADER}\nENTRY {:03X}\n",program.entry);
- // Retain inherited warnings, never imply that already lost source data
- // or layout was recovered by wrapping a previously incomplete listing.
- for notice in SAVED_ROUND_TRIP_NOTICES{
-  if reverse.rtl.lines().any(|line|line==notice){writeln!(text,"{notice}").unwrap();}
- }
+ for notice in inherited_notices(body){writeln!(text,"{notice}").unwrap();}
  let mut lines=Vec::new();let mut data_words=0;
  for w in &program.words{
-  if blocks.peek().is_some_and(|b|b.line==w.line){
-   let block=blocks.next().unwrap();
-   // Only the declared machine word supplies the exact numeric operand.
-   // The microoperation body is independently checked on import.
-   writeln!(text,"\nWORD {:03X} {:04X}",w.address,w.word).unwrap();
-   let (_,body)=block.rtl.split_once('\n').ok_or_else(||program_error(w.line,"Missing canonical RTL body"))?;
-   writeln!(text,"{body}").unwrap();
-   lines.push(w.line);
-  }else{
+  if matches!(opcode(source_lines[w.line-1]).as_str(),"DEC"|"HEX"){
    writeln!(text,"\nDATA {:03X} {:04X}",w.address,w.word).unwrap();data_words+=1;
+  }else{
+   let (name,_,indirect)=decode_named(w.word,w.line)?;
+   let steps=canonical_microsteps(name,indirect,true,true)
+    .ok_or_else(||diag(w.line,1,"ASM_OPCODE","No canonical microoperation definition"))?;
+   // Render the actual image once. WORD already specifies both address and
+   // machine word; a second addressed listing or address comment is redundant.
+   writeln!(text,"\nWORD {:03X} {:04X}\n# {name}{}",w.address,w.word,if indirect{" I"}else{""}).unwrap();
+   for step in steps{writeln!(text,"{step}").unwrap();}
+   lines.push(w.line);
   }
   if text.len()+12>PROGRAM_LIMIT{return Err(diag(w.line,1,"ASM_RTL_LIMIT","Generated program RTL exceeds one MiB; split the listing"));}
  }
