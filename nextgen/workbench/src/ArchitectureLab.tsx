@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {ArchitectureCanvas} from "./ArchitectureCanvas";
+import {ArchitectureAnalyzer} from "./ArchitectureAnalyzer";
+import {diagnoseGraph} from "./architectureDiagnostics";
 import {ARCH_PROJECT_LIMIT,kinds,inputs,outputs,initial,syncLayout,writeArchitectureProject,type Kind,type Part,type Link,type Graph,type Point,type Layout,type ArchitectureProject} from "./architectureProject";
 import {readSavedProject} from "./project";
 import {saveExportFile} from "./model";
@@ -34,7 +36,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  const lock=useRef(false),rev=useRef(0);useEffect(()=>()=>{rev.current++;},[]);
  const {parts,links}=graph,byId=new Map(parts.map(p=>[p.id,p]));
  const current=frames[index],validSteps=/^\d{1,3}$/.test(steps)&&Number(steps)<=128;
- const complete=parts.length>0&&parts.every(p=>inputs(p).every((_,i)=>links.some(l=>l.to===p.id&&l.input===i)));
+ const issues=diagnoseGraph(graph),complete=issues.length===0;
  function edit(next:Graph,arrange=false){rev.current++;setGraph(next);setLayout(old=>syncLayout(next.parts,arrange?{}:old));setFrames([]);setIndex(0);setError("");setSource(null);setStatus(null);}
  function move(id:string,point:Point){if(blocked)return;setLayout(old=>({...old,[id]:point}));setStatus(null);}
  function arrange(){if(blocked)return;setLayout(syncLayout(parts));setStatus(null);}
@@ -108,8 +110,13 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  <div className="architectureLinks" dir="ltr" data-testid="arch-links">{links.map((l,i)=><div key={i}><code>{l.from}.{outputs(byId.get(l.from)!)[l.output][0]} → {l.to}.{inputs(byId.get(l.to)!)[l.input][0]}</code><button data-testid={"arch-unlink-"+i} disabled={blocked} onClick={()=>edit({...graph,links:links.filter((_,j)=>i!==j)})} aria-label={"Remove link "+(i+1)}>×</button></div>)}</div>
  <label>{fa?"تعداد لبه ساعت":"Clock edges"}<input data-testid="arch-steps" dir="ltr" value={steps} maxLength={3} disabled={blocked} onChange={e=>{setSteps(e.target.value);setStatus(null);setFrames([]);setIndex(0);setError("");}}/></label>
  <button className="primary" data-testid="arch-run" disabled={!invoke||blocked||!complete||!validSteps} onClick={()=>void run()}>{fa?"اجرای مسیر داده":"Run datapath"}</button>
- {!complete&&<p className="hint">{fa?"تمام ورودی‌ها باید متصل باشند.":"All inputs must be connected."}</p>}{error&&<p role="alert" data-testid="arch-error" dir="ltr">{error}</p>}
+ {!!issues.length&&<section className="archDiagnostics" data-testid="arch-diagnostics" aria-label={fa?"عیب‌یابی مسیر داده":"Datapath diagnostics"}>
+ <h3>{fa?"خطاهای مدار":"Graph diagnostics"} · {issues.length}</h3>
+ {issues.map((issue,i)=><div key={i} data-testid={"arch-issue-"+i} data-code={issue.code}><div><strong>{issue.code}</strong><p>{issue.code==="ARCH_EMPTY"?(fa?"حداقل یک قطعه اضافه کنید.":"Add at least one component."):issue.code==="ARCH_UNCONNECTED"?(fa?"ورودی بدون اتصال":"Unconnected input"):(fa?"حلقه ترکیبی؛ مسیر باید با ثبات قطع شود.":"Combinational cycle; break the path with a register.")} <bdi>{issue.parts.join(", ")}{issue.port?"."+issue.port:""}</bdi></p></div>
+ {issue.parts.length>0&&<button disabled={blocked} onClick={()=>{const node=document.querySelector<SVGGElement>('[data-testid="arch-move-'+issue.parts[0]+'"]');node?.focus();node?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});}}>{fa?"یافتن قطعه":"Locate"}</button>}</div>)}
+ </section>}{error&&<p role="alert" data-testid="arch-error" dir="ltr">{error}</p>}
  {current&&<div className="cpuTraceDebugger"><div className="seqControls"><button disabled={index===0} onClick={()=>setIndex(index-1)}>{fa?"قبل":"Previous"}</button><span data-testid="arch-position" dir="ltr">{index} / {frames.length-1}</span><button data-testid="arch-next" disabled={index===frames.length-1} onClick={()=>setIndex(index+1)}>{fa?"بعد":"Next"}</button><button data-testid="arch-last" disabled={index===frames.length-1} onClick={()=>setIndex(frames.length-1)}>{fa?"پایان":"Last"}</button></div>
  <p className="hint">{fa?"لبه صفر وضعیت اولیه است. مقادیر پس از تثبیت ترکیبی نمایش داده می‌شوند.":"Edge zero is the initial state. Values are displayed after combinational settling."}</p></div>}
+ {current&&<ArchitectureAnalyzer lang={lang} parts={parts} frames={frames} cursor={index} onCursor={setIndex} disabled={blocked}/>}
  </section>;
 }

@@ -217,3 +217,22 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .archCanvasWire path{fill:none;stroke:var(--muted);stroke-width:2;opacity:.8}
 .archCanvasWire[data-width="1"] path{stroke-dasharray:4 3}
 .archCanvasWire:not([data-value=""]) path{stroke:var(--accent);opacity:1}
+
+/* Recorded logic analyzer and explicit graph diagnostics. */
+.archAnalyzer,.archDiagnostics{display:grid;gap:12px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface2)}
+.archSignalPicker{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:7px;max-height:160px;overflow:auto;padding:6px 1px}
+.archSignalPicker label{display:flex;align-items:center;gap:6px;font:12px monospace;overflow-wrap:anywhere}
+.archSignalPicker input{width:16px;height:16px;flex-shrink:0;accent-color:var(--accent)}
+.archCursor{display:flex;align-items:center;gap:12px;font:12px monospace}
+.archCursor input{flex:1;min-width:0;accent-color:var(--accent)}
+.archWaveScroll{overflow:auto;max-height:520px;min-width:0;background:var(--canvas);border:1px solid var(--line);border-radius:10px}
+.archWaveScroll svg{display:block;max-width:none}.archWaveScroll text{fill:var(--text);font:12px monospace}
+.archWaveScroll .archWaveMinor{fill:var(--muted);font-size:10px}
+.archWaveGrid{stroke:var(--line);stroke-dasharray:3 4}
+.archWaveCursor{fill:var(--accent);opacity:.11}
+.archBitWave{stroke:var(--accent);stroke-width:2;fill:none}
+.archBusWord{fill:var(--surface2);stroke:var(--line)}
+.archBusWord[data-change=true]{stroke:var(--accent);stroke-width:2}
+.archDiagnostics>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}
+.archDiagnostics h3,.archDiagnostics p{margin:0}.archDiagnostics strong{font:12px monospace;color:var(--unknown)}
+.archDiagnostics button{flex-shrink:0}
