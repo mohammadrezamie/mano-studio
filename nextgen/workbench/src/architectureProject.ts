@@ -12,6 +12,14 @@ export const kinds:Kind[]=["constant","register","add","and","xor","not","mux","
 export const inputs=(p:Part):[string,number][]=>p.kind==="constant"?[]:p.kind==="register"?[["D",p.width],["EN",1]]:p.kind==="mux"?[["A",p.width],["B",p.width],["SEL",1]]:p.kind==="alu"?[["A",p.width],["B",p.width],["OP",4]]:p.kind==="counter"?[["EN",1],["RST",1]]:p.kind==="shift_register"?[["SI",1],["EN",1],["DIR",1]]:p.kind==="decoder"?[["A",4]]:p.kind==="ram"?[["ADDR",4],["D",p.width],["WE",1]]:["add","and","xor"].includes(p.kind)?[["A",p.width],["B",p.width]]:[["IN",p.width]];
 export const outputs=(p:Part):[string,number][]=>p.kind==="probe"?[]:p.kind==="add"?[["SUM",p.width],["C",1]]:p.kind==="alu"?[["Y",p.width],["C",1],["Z",1]]:p.kind==="decoder"?[["Y",16]]:p.kind==="zero"?[["Z",1]]:[["OUT",p.width]];
 export const initial=(kind:Kind)=>kind==="constant"||kind==="register"||kind==="counter"||kind==="shift_register";
+export function nextPartId(parts:Part[],prefix="P"):string{
+ const ids=new Set(parts.map(p=>p.id));let i=1;while(ids.has(prefix+i))i++;return prefix+i;
+}
+export function renamePart(graph:Graph,layout:Layout,oldId:string,newId:string):{graph:Graph;layout:Layout}|null{
+ if(!/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(newId)||newId===oldId||graph.parts.some(p=>p.id===newId)||!graph.parts.some(p=>p.id===oldId))return null;
+ const nextLayout:Layout=Object.create(null);for(const p of graph.parts)nextLayout[p.id===oldId?newId:p.id]=layout[p.id];
+ return {graph:{parts:graph.parts.map(p=>p.id===oldId?{...p,id:newId}:p),links:graph.links.map(l=>({...l,from:l.from===oldId?newId:l.from,to:l.to===oldId?newId:l.to}))},layout:nextLayout};
+}
 export const gridPoint=(i:number):Point=>({x:40+i%5*250,y:40+Math.floor(i/5)*185});
 export const clampPoint=(p:Point):Point=>({x:Math.max(20,Math.min(CANVAS_WIDTH-NODE_W-20,Math.round(p.x))),y:Math.max(20,Math.min(CANVAS_HEIGHT-NODE_H-20,Math.round(p.y)))});
 export function syncLayout(parts:Part[],old:Layout={}):Layout{

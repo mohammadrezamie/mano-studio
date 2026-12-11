@@ -240,3 +240,15 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .archHistoryBar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
 .archHistoryBar span{font-size:12px;color:var(--muted)}
 .archHistoryBar [data-dirty=true]{color:var(--accent);font-weight:600}
+
+/* Architecture workbench: calm hierarchy, compact inspector and task navigation. */
+.archOverview{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;min-width:0}
+.archOverview>div{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#ffffff0b,transparent),var(--surface2)}
+.archOverview span{font-size:11px;color:var(--muted)}.archOverview strong{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}
+.archOverview [data-state=ready]{color:var(--high)}.archOverview [data-state=incomplete]{color:var(--unknown)}
+.archSectionNav{display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:var(--canvas);border:1px solid var(--line);border-radius:12px}
+.archSectionNav button{flex:1;min-width:100px;font-size:12px;min-height:36px}
+.archAnchor{scroll-margin-block-start:18px;min-width:0}.archAnchor:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.archInspectorHead{display:grid;gap:8px}.archInspectorHead label{display:grid;gap:4px;max-width:360px;font-size:12px;color:var(--muted)}
+.archPartActions,.archRename{display:flex;flex-wrap:wrap;gap:5px}.archPartActions button,.archRename button{font-size:11px;padding:5px 8px;min-height:32px}
+.archRename input{flex:1;min-width:90px;padding:6px;font:12px monospace}

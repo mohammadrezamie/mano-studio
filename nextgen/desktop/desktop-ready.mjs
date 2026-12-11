@@ -1570,6 +1570,21 @@ async function ready(){
    await wait(()=>!!sourceNode("arch-recovered")&&Number(sourceNode("arch-node-Count")?.dataset.x)===before+20,"Session draft recovery");
    if(sourceNode("arch-position")||!sourceNode("arch-undo")?.disabled)throw Error("Recovered draft must not revive trace/history");
    }
+   {
+   stage=95;
+   await clickWhenEnabled('[data-testid="nav-home"]',95);
+   await clickWhenEnabled('[data-testid="home-architecture"]',95);
+   await wait(()=>!!sourceNode("arch-overview")&&!!sourceNode("arch-node-Count"),"Direct architecture entry with recovered draft");
+   await clickWhenEnabled('[data-testid="arch-rename-Count"]',95);
+   const name=sourceNode("arch-rename-input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(name,"Address");
+   name.dispatchEvent(new Event("input",{bubbles:true}));
+   await clickWhenEnabled('[data-testid="arch-rename-apply"]',95);
+   await wait(()=>!!sourceNode("arch-node-Address")&&!sourceNode("arch-node-Count"),"Atomic component rename");
+   await clickWhenEnabled('[data-testid="arch-run"]',95);
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 16","Renamed native graph replay");
+   await clickWhenEnabled('[data-testid="arch-last"]',95);
+   await wait(()=>sourceNode("arch-value-Mem")?.textContent==="OUT A5","Preserved RAM connection after rename");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

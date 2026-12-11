@@ -4763,7 +4763,7 @@ test("Architecture transactions restore removed wires, layout, save baseline and
  await get("arch-move-Q").press("Control+z");assert.equal(await get("arch-node-Q").getAttribute("data-x"),"40");assert.equal(await get("arch-position").count(),1);
  await get("arch-redo").click();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");
  await get("arch-parts").locator("article").filter({has:get("arch-value-Q")}).getByRole("button",{name:lang==="fa"?"حذف Q":"Remove Q",exact:true}).click();
- assert.equal(await get("arch-node-Q").count(),0);assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),2);assert.equal(await get("arch-position").count(),0);
+ assert.equal(await get("arch-node-Q").count(),0);assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),1);assert.equal(await get("arch-links").locator("code").textContent(),"One.OUT → Sum.B");assert.equal(await get("arch-position").count(),0);
  await get("arch-undo").click();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),5);
  await get("arch-save").click();await get("arch-file-status").waitFor();assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"false");
  await get("arch-move-Q").focus();await get("arch-move-Q").press("ArrowRight");assert.equal(await get("arch-redo").isDisabled(),true);
@@ -4773,6 +4773,32 @@ test("Architecture transactions restore removed wires, layout, save baseline and
  await get("arch-undo").click();assert.equal(await get("arch-steps").inputValue(),"4");
  await get("nav-home").click();await page.evaluate(()=>sessionStorage.setItem("mano.classroom.session-draft.v1.architecture",'{"format":"mano-project","version":1,"kind":"architecture","payload":{}}'));
  await get("nav-learn").click();await get("arch-recovery-problem").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"40");
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Architecture quick access and inspector preserve topology on rename, duplicate and search",async()=>{
+ const url="http://127.0.0.1:4297";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4297","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.__TAURI__={core:{invoke:async()=>({})}};},lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("home-architecture").click();await get("architecture-lab").waitFor();
+ await get("arch-jump-inspector-section").click();assert.equal(await get("arch-inspector-section").evaluate(e=>e===document.activeElement),true);
+ await get("arch-component-filter").fill("Q");assert.equal(await get("arch-parts").locator("article").count(),1);assert.equal(await get("arch-canvas").locator(".archCanvasPart").count(),5);
+ await get("arch-rename-Q").click();await get("arch-rename-input").fill("Sum");assert.equal(await get("arch-rename-apply").isDisabled(),true);
+ await get("arch-rename-input").fill("bad id");assert.equal(await get("arch-rename-apply").isDisabled(),true);
+ await get("arch-rename-input").fill("Accumulator");await get("arch-rename-apply").click();
+ assert.equal(await get("arch-node-Accumulator").getAttribute("data-x"),"40");assert.equal(await get("arch-node-Q").count(),0);
+ assert.equal(await get("arch-links").locator("code").count(),5);assert.match(await get("arch-links").textContent(),/Accumulator.OUT → Sum.A/);
+ assert.equal(await get("arch-diagnostics").count(),0);
+ await get("arch-duplicate-Accumulator").click();assert.equal(await get("arch-node-P1").count(),1);assert.equal(await get("arch-links").locator("code").count(),5);assert.equal(await get("arch-diagnostics").locator('[data-code="ARCH_UNCONNECTED"]').count(),2);
+ await get("arch-undo").click();assert.equal(await get("arch-node-P1").count(),0);
+ await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);assert.equal(await get("arch-node-Accumulator").count(),0);
+ await get("arch-locate-Q").click();assert.equal(await get("arch-move-Q").evaluate(e=>e===document.activeElement),true);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
