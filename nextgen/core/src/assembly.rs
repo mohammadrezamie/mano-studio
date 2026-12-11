@@ -20,15 +20,17 @@ fn operand_fault(
     raw: &str, index: usize, line: usize, code: &'static str, message: &'static str,
 ) -> EncodeError {
     let source=assembly_code(raw);
-    let prefix=source.find([',',':']).map_or(0,|at|at+1);
-    token_fault(source,prefix,index,line,code,message)
+    token_fault(source,symbolic_operand_prefix(source),index,line,code,message)
+}
+fn symbolic_operand_prefix(code:&str)->usize{
+    code.find([',',':']).map_or(0,|at|at+1)
 }
 /// Parse the same memory operand shape in numeric and symbolic Assembly.
 fn memory_operand<'a>(
-    tokens:&[&'a str],raw:&str,line:usize,
+    tokens:&[&'a str],code:&str,prefix:usize,line:usize,
 )->Result<(&'a str,bool,usize),EncodeError>{
     const MESSAGE:&str="Expected one memory address and optional I";
-    let at=|index|operand_fault(raw,index,line,"ASM_OPERAND",MESSAGE);
+    let at=|index|token_fault(code,prefix,index,line,"ASM_OPERAND",MESSAGE);
     let Some(first)=tokens.get(1).copied() else{return Err(fault(line,"ASM_OPERAND",MESSAGE));};
     if first=="I"{
         let Some(address)=tokens.get(2).copied()else{return Err(fault(line,"ASM_OPERAND",MESSAGE));};
@@ -101,14 +103,17 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
         let tokens=text.split_whitespace().collect::<Vec<_>>();
         let Some(mnemonic)=tokens.first().copied() else{continue;};
         let word=if let Some(op)=MEMORY.iter().position(|&n|n==mnemonic){
-            let (literal,indirect,operand_index)=memory_operand(&tokens,raw,line)?;
-            if literal=="X"{return Err(operand_fault(raw,operand_index,line,"ASM_UNRESOLVED",UNRESOLVED_ADDRESS));}
+            // Numeric listings do not have a label prefix, including on malformed rows.
+            let code=assembly_code(raw);
+            let (literal,indirect,operand_index)=memory_operand(&tokens,code,0,line)?;
+            let diagnose=|error,message|token_fault(code,0,operand_index,line,error,message);
+            if literal=="X"{return Err(diagnose("ASM_UNRESOLVED",UNRESOLVED_ADDRESS));}
             let digits=literal.strip_prefix("0X").unwrap_or(literal);
             if digits.is_empty()||!digits.bytes().all(|c|c.is_ascii_hexdigit()){
-                return Err(operand_fault(raw,operand_index,line,"ASM_ADDRESS","Expected a hexadecimal address; labels and directives are not supported in this numeric listing"));
+                return Err(diagnose("ASM_ADDRESS","Expected a hexadecimal address; labels and directives are not supported in this numeric listing"));
             }
             let a=u16::from_str_radix(digits,16).ok().filter(|v|*v<=0xfff)
-                .ok_or_else(||operand_fault(raw,operand_index,line,"ASM_RANGE","Address exceeds 12 bits"))?;
+                .ok_or_else(||diagnose("ASM_RANGE","Address exceeds 12 bits"))?;
             ((op as u16)<<12)|a|if indirect{0x8000}else{0}
         }else if let Some((_,word))=FIXED.iter().find(|(n,_)|*n==mnemonic){
             if tokens.len()!=1{return Err(token_fault(assembly_code(raw),0,1,line,"ASM_OPERAND","Register and I/O instructions take no operand"));}

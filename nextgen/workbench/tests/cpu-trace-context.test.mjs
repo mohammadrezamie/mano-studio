@@ -145,6 +145,8 @@ for(const [row,label,replacement,code,prefix="# transport note\nORG 100\n",suffi
  ["\tNEXT, WATT ; comment","WATT","INC","ASM_OPCODE"],
  ["\tNEXT: CLA 42\u0085 ; comment","42","","ASM_OPERAND"],
  ["ORG ; missing","ORG","ORG 100","ASM_DIRECTIVE",""],
+ ["HLT ; address already allocated","HLT","ORG 101\nHLT","ASM_OVERLAP","ORG 100\nCLA\nORG 100\n","\nEND"],
+ ["\tNEXT, CLA ; address already allocated","CLA","","ASM_OVERLAP","ORG 100\nCLA\nORG 100\n","\nEND"],
  ["\tDATA,\u2003DEC -1  EXTRA ; comment","EXTRA","","ASM_DIRECTIVE"],
  ["\tAFTER, CLA ; follows end","AFTER","# AFTER","ASM_AFTER_END","HLT\nEND\n",""],
 
