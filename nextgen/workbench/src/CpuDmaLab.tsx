@@ -47,8 +47,8 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  const [result,setResult]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const rev=useRef(0),lock=useRef(false);useEffect(()=>()=>{rev.current++;},[]);
  const [pending,setPending]=useState<{name:string;recipe:CpuDmaRecipe}|null>(null),[fileStatus,setFileStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
- const fileInput=useRef<HTMLInputElement>(null),keep=useRef<HTMLButtonElement>(null),open=useRef<HTMLButtonElement>(null);
- useEffect(()=>{if(pending)keep.current?.focus();},[pending]);
+ const fileInput=useRef<HTMLInputElement>(null),keep=useRef<HTMLButtonElement>(null),open=useRef<HTMLButtonElement>(null),restoreFocus=useRef(false);
+ useEffect(()=>{if(pending)keep.current?.focus();else if(restoreFocus.current){restoreFocus.current=false;open.current?.focus();}},[pending]);
  const recipe=draftToCpuDmaRecipe({source,start,mode,direction,payload,schedule,watch});
  const watchList=recipe?.watch,valid=recipe!==null,blocked=busy||pending!==null;
  function reset(){rev.current++;setResult(null);setIndex(0);setError(false);setFileStatus(null);}
@@ -62,15 +62,15 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  }
  async function load(file:File|undefined){
   if(!file||lock.current||pending)return;
-  setFileStatus(null);if(!/\\.mano$/i.test(file.name)){setFileStatus("invalid");return;}
+  setFileStatus(null);if(!/\.mano$/i.test(file.name)){setFileStatus("invalid");return;}
   if(file.size>CPU_DMA_PROJECT_LIMIT){setFileStatus("limit");return;}
   lock.current=true;const id=++rev.current;setBusy(true);
   try{const next=readSavedProject(await file.arrayBuffer(),file.name);if(id!==rev.current)return;
    if(next.kind!=="cpu-dma")throw Error("PROJECT_FORMAT");setPending({name:next.name,recipe:next.recipe});
   }catch{if(id===rev.current)setFileStatus("invalid");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
- function cancel(){setPending(null);open.current?.focus();}
- function apply(){if(!pending)return;const d=cpuDmaRecipeToDraft(pending.recipe);reset();setSource(d.source);setStart(d.start);setMode(d.mode);setDirection(d.direction);setPayload(d.payload);setSchedule(d.schedule);setWatch(d.watch);setPending(null);setFileStatus("loaded");open.current?.focus();}
+ function cancel(){restoreFocus.current=true;setPending(null);}
+ function apply(){if(!pending)return;const d=cpuDmaRecipeToDraft(pending.recipe);reset();setSource(d.source);setStart(d.start);setMode(d.mode);setDirection(d.direction);setPayload(d.payload);setSchedule(d.schedule);setWatch(d.watch);restoreFocus.current=true;setPending(null);setFileStatus("loaded");}
  async function save(){
   if(!recipe||lock.current||pending)return;
   lock.current=true;const id=++rev.current;setBusy(true);setFileStatus(null);
