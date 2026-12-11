@@ -84,3 +84,24 @@ this output alone. See [the release policy](../../docs/RELEASE_POLICY.md).
 ```sh
 python -m unittest discover -s nextgen/audit -p 'test_gen2_candidate_pair.py'
 ```
+
+## Explain a difference without waiving byte identity
+
+For an already verified engineering pair, the optional `gen2_payload_delta.py` report binds a locally extracted Setup executable to the hosted installed-app digest and binds the Portable executable to its manifest digest. It compares all bytes of the x64 PE files without running them. The only recognized changes are the COFF timestamp, matching debug-entry timestamps, the 16-byte CodeView identifier (not its age or path), and the unique Tauri bundle marker when it changes from `NSS` to `UNK`. A changed layout, malformed input, digest mismatch, or unclassified difference fails the audit. Identical code sections do not make the executable files identical.
+
+After using the existing candidate-pair verifier, obtain the two application files from the exact artifacts. A trusted archive reader that supports NSIS (for example, [7-Zip](https://www.7-zip.org/)) can list the Setup and stream its single `mano-studio-gen2.exe` entry to an empty review directory without executing the installer. Read the Portable app from its checked inner ZIP. Do not execute or substitute either binary in this procedure.
+
+```sh
+python nextgen/audit/gen2_payload_delta.py \
+  --setup-app extracted-setup-app.exe \
+  --portable-app extracted-portable-app.exe \
+  --verified-pair verified-pair.json
+```
+
+This diagnostic does not replace the strict `--require-installed-app` identity gate, prove publisher identity, authorize public release, validate the embedded WebView2 install on an offline machine, or satisfy native interactive Save As or rollback. The optional helper requires no dependency in Mano Studio and is not part of the production runtime.
+
+### Exact engineering observations: December 11, 2026
+
+- [#600](https://github.com/mohammadrezamie/mano-studio/pull/600), checkout `0856b115709b4145d9ba9fd61efb4df75088219e`: the extracted Setup app matched the hosted installed-app digest. The code section was byte-identical to Portable and 27 bytes differed overall: two COFF timestamp bytes, six debug timestamp bytes, 16 CodeView identifier bytes, and three bundle-marker bytes. No unclassified difference. The files are still not byte-identical.
+- [#599](https://github.com/mohammadrezamie/mano-studio/pull/599), checkout `6416527c6921a1941329d2b4a86db505fc6a4154`: the extracted Setup app also matched the hosted installed-app digest. Its code section matched Portable, but there were 73 differing bytes including 46 not classified by this audit. Manual byte inspection found differences in encoded Windows short build-path aliases; they are intentionally not allowlisted. The tool exits nonzero and preserves the need for review.
+- Static archive inspection confirms a WebView2 installer is embedded in the #600 Setup. This proves it is present, not that it installs, selects the expected runtime, or allows normal use on a clean, disconnected Windows 11 computer. No offline native, publisher, or rollback gate is closed by this report.
