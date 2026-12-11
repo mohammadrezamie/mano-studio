@@ -945,7 +945,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),7);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),10);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -2254,6 +2254,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
  const url="http://127.0.0.1:4141";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4141","--strictPort"],{stdio:"ignore"});
  const probe=await readFile(new URL("../../desktop/desktop-ready.mjs",import.meta.url),"utf8");
+ assert.doesNotThrow(()=>new Function(probe),"Installed readiness script must parse before WebView startup");
  let browser;
  try{
   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
@@ -4310,5 +4311,394 @@ test("Arithmetic academy native transport, boundary controls and progress in bot
     await page.reload();await get("nav-learn").click();assert.equal(await get("arithmetic-progress").textContent(),"1/4");
    }finally{await page.close();}
   }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Cache academy validates input and replays bounded native results in both languages",async()=>{
+ const url="http://127.0.0.1:4283";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4283","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.cacheCalls=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command!=="trace_cache")return {};
+      window.cacheCalls.push(args);
+      const lines=Array.from({length:8},()=>({tag:null,data:[0,0,0,0],dirty:false,inserted:0,used:0}));
+      lines[0]={tag:0,data:[0,0,0,0],dirty:false,inserted:1,used:1};
+      return {ways:args.ways,replacement:args.replacement,policy:args.policy,ram:Array(1024).fill(0),frames:[{kind:"read",address:0,tag:0,set:0,offset:0,way:0,hit:false,value:0,evicted_block:null,written_back:false,ram_reads:4,ram_writes:0,lines,totals:{hits:0,misses:1,reads:4,writes:0}}]};
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
+    await get("cache-source").fill("R 400");assert.equal(await get("cache-run").isDisabled(),true);
+    await get("cache-source").fill("W 000 10000");assert.equal(await get("cache-run").isDisabled(),true);
+    await get("cache-source").fill("R 000");await get("cache-compare").click();await get("cache-comparison").waitFor();
+    assert.equal(await get("cache-position").textContent(),"0 / 1");await get("cache-last").click();
+    assert.equal(await get("cache-metric-1").textContent(),"1");assert.equal(await get("cache-metric-2").textContent(),"4");
+    await get("cache-view-8").click();assert.equal(await get("cache-ways").inputValue(),"8");
+    assert.equal(await get("cache-ram-value").textContent(),"0000");assert.equal(await get("cache-lines").locator("tbody tr").count(),8);
+    await get("cache-prev").click();assert.equal(await get("cache-ram-value").count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.cacheCalls.map(x=>x.ways)),[1,2,4,8]);
+    await get("cache-policy").selectOption("through");assert.equal(await get("cache-comparison").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("RAM and CAM academy preserves disabled cycles and masked priority in both locales",async()=>{
+ const url="http://127.0.0.1:4284";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4284","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.memoryCalls=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="trace_memory"){window.memoryCalls.push(args);return {depth:16,width:16,size:32,frames:[
+       {bank:1,local:1,cs_n:[1,0],pieces:[205,171],before:0,after:43981,value:null},
+       {bank:1,local:1,cs_n:[1,1],pieces:[0,0],before:43981,after:43981,value:null},
+       {bank:1,local:1,cs_n:[1,1],pieces:[205,171],before:43981,after:43981,value:null},
+       {bank:1,local:1,cs_n:[1,0],pieces:[205,171],before:43981,after:43981,value:43981}
+      ]};}
+      if(command==="search_cam"){window.memoryCalls.push(args);return {comparisons:[0,16,null,0,null,null,null,null],matches:[0,3],first:0};}
+      return {};
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
+    const source=await get("memory-source").inputValue();await get("memory-source").fill("W 020 FFFF");assert.equal(await get("memory-run").isDisabled(),true);
+    await get("memory-source").fill(source);await get("memory-run").click();await get("memory-position").waitFor();
+    assert.match(await get("memory-selection").textContent(),/Bank 1.*Local 01/);
+    await get("memory-next").click();assert.match(await get("memory-value").textContent(),/ABCD → ABCD/);
+    await get("memory-next").click();assert.match(await get("memory-value").textContent(),/^—/);
+    await get("memory-next").click();assert.match(await get("memory-value").textContent(),/^ABCD/);
+    await get("cam-search").click();await get("cam-result").waitFor();assert.equal(await get("cam-result").textContent(),"Matches: 0, 3 · First: 0");
+    await get("cam-mask").fill("00");assert.equal(await get("cam-result").count(),0);
+    const calls=await page.evaluate(()=>window.memoryCalls);assert.equal(calls[0].requests[1].enabled,false);assert.deepEqual(calls[1].words,[161,177,null,175,null,null,null,null]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Virtual memory laboratory validates addresses and replays native translation",async()=>{
+ const url="http://127.0.0.1:4285";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4285","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){
+ const page=await browser.newPage();
+ try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.vmCalls=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_virtual_memory")return {};
+ window.vmCalls.push(args);
+ const pages=Array.from({length:16},()=>({frame:null,dirty:false,loaded:0,used:0}));pages[0]={frame:0,dirty:false,loaded:1,used:1};
+ return {policy:args.policy,tlb_size:args.tlbSize,frames:[{address:0,vpn:0,offset:0,physical:0,frame:0,hit:false,fault:true,value:0,write:false,evicted:null,written_back:false,pages,owners:[0,null,null,null],tlb:[[0,0]],ram:Array.from({length:4},()=>Array(16).fill(0)),totals:{accesses:1,hits:0,faults:1,page_ins:1,page_outs:0}}]};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
+ await get("vm-source").fill("R 100");assert.equal(await get("vm-run").isDisabled(),true);
+ await get("vm-source").fill("R 00");await get("vm-compare").click();await get("vm-comparison").waitFor();
+ assert.equal(await get("vm-position").textContent(),"1 / 1");assert.match(await get("vm-event").textContent(),/PAGE FAULT/);
+ await get("vm-view-lru").click();assert.equal(await get("vm-policy").inputValue(),"lru");
+ assert.deepEqual(await page.evaluate(()=>window.vmCalls.map(x=>x.policy)),["fifo","lru"]);
+ await get("vm-size").selectOption("2");assert.equal(await get("vm-comparison").count(),0);
+ }finally{await page.close();}
+ }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("I/O laboratory validates DMA range and atomic FIFO edges in both locales",async()=>{
+ const url="http://127.0.0.1:4286";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4286","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){
+ const page=await browser.newPage();
+ try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.ioCalls=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="trace_fifo"){window.ioCalls.push(args);return {capacity:4,frames:[
+ {read_value:null,error:"underflow",read_pointer:0,write_pointer:0,contents:[],cells:[0,0,0,0]},
+ {read_value:null,error:null,read_pointer:0,write_pointer:1,contents:[8],cells:[8,0,0,0]},
+ {read_value:8,error:null,read_pointer:1,write_pointer:2,contents:[7],cells:[8,7,0,0]}
+ ]};}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("dma-start").fill("3F");assert.equal(await get("dma-run").isDisabled(),true);
+ await get("fifo-source").fill("RW 10000");assert.equal(await get("fifo-run").isDisabled(),true);
+ await get("fifo-source").fill("RW 0009\nW 0008\nRW 0007");await get("fifo-run").click();await get("fifo-position").waitFor();
+ assert.match(await get("fifo-event").textContent(),/underflow/);await get("fifo-last").click();assert.equal(await get("fifo-result").textContent(),"0007");
+ assert.deepEqual(await page.evaluate(()=>window.ioCalls),[{capacity:4,edges:[{read:true,write:9},{read:false,write:8},{read:true,write:7}]}]);
+ }finally{await page.close();}
+ }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("I/O control replays rejected handshakes and priority IRQ in both locales",async()=>{
+ const url="http://127.0.0.1:4287";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4287","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.controlCalls=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="trace_handshake"){window.controlCalls.push(args);return {mode:"source",frames:[{valid:true,ready:false,bus:171,captured:null,phase:1,rejected:false},{valid:true,ready:false,bus:171,captured:null,phase:1,rejected:true}]};}
+ if(command==="trace_interrupts"){window.controlCalls.push(args);return {frames:[{pending:4,mask:15,enabled:true,service:[],eligible:4,winner:2,vector:264,grants:[[true,false,true],[true,false,true],[true,true,false],[false,false,false]],ack:null,ended:null,rejected:false}]};}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("handshake-source").fill("offer 100");assert.equal(await get("handshake-run").isDisabled(),true);
+ await get("handshake-source").fill("offer AB\nrelease_ready");await get("handshake-run").click();await get("handshake-position").waitFor();await get("handshake-last").click();assert.match(await get("handshake-event").textContent(),/BUS AB.*REJECTED/);
+ await get("irq-source").fill("request 4");assert.equal(await get("irq-run").isDisabled(),true);
+ await get("irq-source").fill("request 2");await get("irq-run").click();await get("irq-position").waitFor();assert.equal(await get("irq-winner").textContent(),"Winner 2 · Vector 0108");
+ assert.deepEqual(await page.evaluate(()=>window.controlCalls),[{mode:"source",actions:[{kind:"offer",value:171},{kind:"release_ready"}]},{actions:[{kind:"request",device:2}]}]);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Multiprocessor lab replays native fabric and MSI evidence and rejects invalid input in both locales",async()=>{
+ const url="http://127.0.0.1:4288";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4288","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.mpCalls=[];window.badMp=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="trace_fabric"){window.mpCalls.push(args);const ram=Array(64).fill(0);ram[0]=7;ram[16]=9;return {frames:[{pending:[1,1,0,0],waiting:[],priority:[1,2,0,0],transfers:[{master:0,bank:0,address:0,write:7,old:0,value:7},{master:1,bank:1,address:16,write:9,old:0,value:9}]}],ram,served:[1,1,0,0],waited:[0,0,0,0]};}
+ if(command==="trace_coherence"){window.mpCalls.push(args);return {frames:[{bus:"ReadExclusive",value:7,lines:[{state:"Modified",address:0,value:7},{state:"Invalid",address:null,value:0}],ram:Array(16).fill(0),writebacks:[],invalidated:false},{bus:"Read",value:7,lines:[{state:window.badMp?"Modified":"Shared",address:0,value:7},{state:"Shared",address:0,value:7}],ram:[7,...Array(15).fill(0)],writebacks:[0],invalidated:false}]};}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-multiprocessor").click();
+ await get("mp-source").fill("4 R 00");assert.equal(await get("mp-run").isDisabled(),true);
+ await get("mp-source").fill("0 W 00 0007\n1 W 10 0009");await get("mp-fabric").selectOption("crossbar");await get("mp-run").click();await get("mp-position").waitFor();assert.match(await get("mp-event").textContent(),/P0, P1/);
+ await get("mp-mode-msi").click();await get("mp-source").fill("0 R 10");assert.equal(await get("mp-run").isDisabled(),true);
+ await get("mp-source").fill("0 W 0 0007\n1 R 0");await get("mp-run").click();await get("mp-position").waitFor();await get("mp-next").click();assert.match(await get("mp-event").textContent(),/Value 0007.*Writeback 0/);
+ await page.evaluate(()=>window.badMp=true);await get("mp-run").click();await get("mp-error").waitFor();assert.equal(await get("mp-position").count(),0);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("CPU DMA shared memory lab validates descriptor and native traces in both locales",async()=>{
+ const url="http://127.0.0.1:4289";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4289","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.dmaSharedCalls=[];window.dmaBad=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_cpu_dma")return {};
+ window.dmaSharedCalls.push(args);
+ const reg={ac:0,pc:256,sc:0,running:true,e:false};
+ return {frames:[{action:"D",before:reg,after:{...reg,ac:window.dmaBad?1:0},ticks:[],transfers:[{address:512,before:2,value:7,after:7,write:true},{address:513,before:3,value:9,after:9,write:true}],remaining:0,completion:true,idle:false,watched:[7,9,0]}],output:[],remaining:0,complete:true,registers:reg,watched:[7,9,0]};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("cpu-dma-start").fill("FFF");assert.equal(await get("cpu-dma-run").isDisabled(),true);
+ await get("cpu-dma-start").fill("200");await get("cpu-dma-schedule").fill("X");assert.equal(await get("cpu-dma-run").isDisabled(),true);
+ await get("cpu-dma-schedule").fill("D");await get("cpu-dma-run").click();await get("cpu-dma-position").waitFor();
+ assert.equal(await get("cpu-dma-watch").textContent(),"0007 0009 0000");
+ assert.match(await get("cpu-dma-final").textContent(),/DMA COMPLETE/);
+ const calls=await page.evaluate(()=>window.dmaSharedCalls);assert.equal(calls[0].start,512);assert.deepEqual(calls[0].direction,{kind:"to_memory",words:[7,9]});
+ await page.evaluate(()=>window.dmaBad=true);await get("cpu-dma-run").click();await get("cpu-dma-error").waitFor();assert.equal(await get("cpu-dma-position").count(),0);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("CPU DMA project round-trip, explicit replacement, malformed rejection and Home routing",async()=>{
+ const url="http://127.0.0.1:4290";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4290","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.savedDma=[];window.cancelDmaSave=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="save_export_file"){window.savedDma.push(args);return window.cancelDmaSave?null:"C:/test/cpu-dma.mano";}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("cpu-dma-mode").selectOption("interleaved");await get("cpu-dma-save").click();await get("cpu-dma-file-status").waitFor();
+ const saved=await page.evaluate(()=>window.savedDma[0]);assert.equal(saved.format,"mano");assert.equal(saved.fileName,"cpu-dma.mano");
+ const doc=JSON.parse(saved.content);assert.equal(doc.kind,"cpu-dma");assert.equal(doc.payload.mode,"interleaved");assert.equal(doc.payload.start,512);assert.deepEqual(doc.payload.direction.words,[7,9]);
+ await page.evaluate(()=>window.cancelDmaSave=true);await get("cpu-dma-save").click();await page.waitForFunction(()=>window.savedDma.length===2);await page.waitForFunction(()=>!document.querySelector('[data-testid="cpu-dma-save"]').disabled);
+ await get("cpu-dma-mode").selectOption("burst");
+ const select=content=>get("cpu-dma-file").setInputFiles({name:"experiment.mano",mimeType:"application/json",buffer:Buffer.from(content)});
+ await select(saved.content);await get("cpu-dma-replace").waitFor();await get("cpu-dma-keep").press("Escape");assert.equal(await get("cpu-dma-mode").inputValue(),"burst");
+ await select(saved.content);await get("cpu-dma-replace").waitFor();await get("cpu-dma-apply").click();assert.equal(await get("cpu-dma-mode").inputValue(),"interleaved");
+ for(const bad of [saved.content.replace('"version": 1','"version": 2'),saved.content.replace('"start": 512','"start": 4095'),saved.content.replace('"start": 512','"start": 512, "start": 512'),JSON.stringify({...doc,payload:{...doc.payload,result:99}})]){
+  await select(bad);await get("cpu-dma-file-status").waitFor();assert.equal(await get("cpu-dma-replace").count(),0);assert.equal(await get("cpu-dma-mode").inputValue(),"interleaved");
+ }
+ await get("nav-home").click();await get("home-project-input").setInputFiles({name:"experiment.mano",mimeType:"application/json",buffer:Buffer.from(saved.content)});await get("cpu-dma-lab").waitFor();assert.equal(await get("cpu-dma-mode").inputValue(),"interleaved");assert.equal(await get("cpu-dma-position").count(),0);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Visual system schedule and recorded DMA path with independently validated comparison",async()=>{
+ const url="http://127.0.0.1:4291";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4291","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.archCalls=[];window.archBad=false;
+ const reg={ac:0,pc:256,sc:0,running:true,e:false};
+ const frame=(transfers,remaining,completion,idle,watched)=>({action:"D",before:reg,after:reg,ticks:[],transfers,remaining,completion,idle,watched});
+ const a={address:512,before:2,value:7,after:7,write:true},b={address:513,before:3,value:9,after:9,write:true};
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_cpu_dma")return {};
+ window.archCalls.push(args);
+ if(args.mode==="burst")return {frames:[frame([a,b],0,true,false,[7,9,0]),frame([],0,false,true,[7,9,0])],output:[],remaining:0,complete:true,registers:reg,watched:[7,9,0]};
+ return {frames:[frame([a],1,false,false,[7,3,0]),frame([{...b,after:window.archBad?8:9}],0,true,false,[7,9,0])],output:[],remaining:0,complete:true,registers:reg,watched:[7,9,0]};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("cpu-dma-schedule").fill("D C");
+ await get("dma-block-1").click();await get("dma-move-earlier").click();assert.equal(await get("cpu-dma-schedule").inputValue(),"C D");
+ await get("dma-remove-step").click();assert.equal(await get("cpu-dma-schedule").inputValue(),"D");
+ await get("dma-add-dma").click();assert.equal(await get("cpu-dma-schedule").inputValue(),"D D");
+ await get("cpu-dma-compare").click();await get("cpu-dma-comparison").waitFor();await get("dma-bus-event").waitFor();
+ assert.equal(await get("dma-bus-event").textContent(),"WRITE · M[200] = 0007");
+ await get("dma-detail-1").click();assert.equal(await get("dma-bus-event").textContent(),"WRITE · M[201] = 0009");
+ await get("cpu-dma-next").click();assert.equal(await get("dma-bus-event").textContent(),"IDLE");
+ await get("cpu-dma-view-interleaved").click();assert.equal(await get("cpu-dma-watch").textContent(),"0007 0003 0000");
+ assert.deepEqual(await page.evaluate(()=>window.archCalls.map(x=>x.mode)),["burst","interleaved"]);
+ await page.evaluate(()=>window.archBad=true);await get("cpu-dma-compare").click();await get("cpu-dma-error").waitFor();assert.equal(await get("cpu-dma-comparison").count(),0);assert.equal(await get("dma-architecture").count(),0);
+ await get("cpu-dma-schedule").fill("X");assert.equal(await get("dma-add-cpu").isDisabled(),true);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Typed word datapath editor connects matching ports, replays edges and rejects malformed native frames",async()=>{
+ const url="http://127.0.0.1:4292";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4292","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.architectureCalls=[];window.badArch=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_architecture")return {};
+ window.architectureCalls.push(args);
+ return {frames:[{edge:0,outputs:{Q:[14],One:[1],En:[1],Sum:[15,0],Display:[14]}},{edge:1,outputs:{Q:[15],One:[1],En:[1],Sum:[0,1],Display:[15]}},{edge:2,outputs:{Q:[window.badArch?16:0],One:[1],En:[1],Sum:[1,0],Display:[0]}}]};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ await get("arch-steps").fill("2");await get("arch-unlink-0").click();assert.equal(await get("arch-run").isDisabled(),true);
+ await get("arch-out-En-0").click();assert.equal(await get("arch-in-Sum-0").isDisabled(),true);
+ await get("arch-out-Q-0").click();await get("arch-in-Sum-0").click();assert.equal(await get("arch-run").isEnabled(),true);
+ await get("arch-run").click();await get("arch-position").waitFor();assert.equal(await get("arch-value-Q").textContent(),"OUT E");
+ await get("arch-next").click();assert.equal(await get("arch-value-Sum").textContent(),"SUM 0 · C 1");await get("arch-last").click();assert.equal(await get("arch-value-Q").textContent(),"OUT 0");
+ const calls=await page.evaluate(()=>window.architectureCalls);assert.equal(calls[0].steps,2);assert.equal(calls[0].links.length,5);
+ await page.evaluate(()=>window.badArch=true);await get("arch-run").click();await get("arch-error").waitFor();assert.equal(await get("arch-position").count(),0);
+ await get("arch-empty").click();assert.equal(await get("arch-run").isDisabled(),true);await get("arch-kind").selectOption("constant");await get("arch-width").selectOption("16");await get("arch-add").click();assert.equal(await get("arch-parts").locator("article").count(),1);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Spatial architecture project preserves layout and validated topology in both languages",async()=>{
+ const url="http://127.0.0.1:4293";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4293","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage({viewport:{width:1440,height:1000}});try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.archSaves=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="save_export_file"){window.archSaves.push(args);return "C:/test/architecture.mano";}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ const node=get("arch-node-Q"),move=get("arch-move-Q");
+ assert.equal(await node.getAttribute("data-x"),"40");
+ await move.focus();await move.press("ArrowRight");assert.equal(await node.getAttribute("data-x"),"60");
+ await move.press("Shift+ArrowDown");assert.equal(await node.getAttribute("data-y"),"41");
+ await get("arch-zoom").selectOption("75");
+ const box=await move.boundingBox();assert.ok(box);await page.mouse.move(box.x+30,box.y+10);await page.mouse.down();await page.mouse.move(box.x+60,box.y+40,{steps:5});await page.mouse.up();
+ const x=Number(await node.getAttribute("data-x")),y=Number(await node.getAttribute("data-y"));assert.ok(x>60&&y>41);
+ await get("arch-unlink-0").click();assert.equal(await get("arch-run").isDisabled(),true);
+ await get("arch-canvas-out-En-0").focus();await get("arch-canvas-out-En-0").press("Enter");assert.equal(await get("arch-canvas-in-Sum-0").getAttribute("aria-disabled"),"true");
+ await get("arch-canvas-out-Q-0").focus();await get("arch-canvas-out-Q-0").press("Enter");await get("arch-canvas-in-Sum-0").focus();await get("arch-canvas-in-Sum-0").press("Enter");assert.equal(await get("arch-run").isEnabled(),true);
+ assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),5);
+ await get("arch-save").click();await get("arch-file-status").waitFor();
+ const saved=await page.evaluate(()=>window.archSaves[0]);const doc=JSON.parse(saved.content);assert.equal(doc.kind,"architecture");assert.deepEqual(doc.payload.layout.Q,{x,y});assert.equal(doc.payload.links.length,5);
+ await get("arch-arrange").click();assert.equal(await node.getAttribute("data-x"),"40");
+ const select=content=>get("arch-file").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(content)});
+ await select(saved.content);await get("arch-replace").waitFor();await get("arch-keep").press("Escape");assert.equal(await node.getAttribute("data-x"),"40");
+ await select(saved.content);await get("arch-replace").waitFor();await get("arch-apply").click();assert.equal(await node.getAttribute("data-x"),String(x));
+ for(const bad of [JSON.stringify({...doc,version:2}),JSON.stringify({...doc,payload:{...doc.payload,layout:{...doc.payload.layout,Q:{x:-1,y:0}}}}),JSON.stringify({...doc,payload:{...doc.payload,links:[...doc.payload.links,doc.payload.links[0]]}}),JSON.stringify({...doc,payload:{...doc.payload,frames:[]}}),saved.content.replace('"steps": 4','"steps": 4, "steps": 4')]){
+ await select(bad);await get("arch-file-status").waitFor();assert.equal(await get("arch-replace").count(),0);assert.equal(await node.getAttribute("data-x"),String(x));
+ }
+ await get("nav-home").click();await get("home-project-input").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(saved.content)});await get("arch-node-Q").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),String(x));assert.equal(await get("arch-position").count(),0);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Expanded word-component catalog, three-output ALU and RAM native replay",async()=>{
+ const url="http://127.0.0.1:4294";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4294","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.expandedCalls=[];window.expandedBad=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_architecture")return {};
+ window.expandedCalls.push(args);
+ if(args.parts.some(p=>p.kind==="alu"))return {frames:[{edge:0,outputs:{A:[255],B:[1],Op:[0],ALU:[0,1,window.expandedBad?2:1],Flag:[1]}}]};
+ return {frames:Array.from({length:17},(_,edge)=>({edge,outputs:{Count:[edge%16],En:[1],Reset:[0],Data:[165],Mem:[edge===16?165:0],Decode:[1<<(edge%16)],Display:[edge===16?165:0]}}))};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ await get("arch-alu").click();await get("arch-steps").fill("0");await get("arch-run").click();await get("arch-position").waitFor();
+ assert.equal(await get("arch-value-ALU").textContent(),"Y 00 · C 1 · Z 1");
+ assert.equal(await get("arch-wire-3").getAttribute("data-value"),"1");
+ assert.equal(await get("arch-canvas-out-ALU-2").count(),1);
+ await page.evaluate(()=>window.expandedBad=true);await get("arch-run").click();await get("arch-error").waitFor();assert.equal(await get("arch-position").count(),0);
+ await get("arch-memory").click();await get("arch-steps").fill("16");await get("arch-run").click();await get("arch-position").waitFor();assert.equal(await get("arch-value-Mem").textContent(),"OUT 00");
+ await get("arch-last").click();assert.equal(await get("arch-value-Mem").textContent(),"OUT A5");assert.equal(await get("arch-value-Decode").textContent(),"Y 0001");
+ await get("arch-empty").click();await get("arch-kind").selectOption("decoder");assert.equal(await get("arch-width").inputValue(),"4");assert.equal(await get("arch-width").isDisabled(),true);await get("arch-add").click();assert.match(await get("arch-canvas-out-P1-0").getAttribute("aria-label"),/16 bit output/);
+ }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
