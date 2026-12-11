@@ -4702,3 +4702,103 @@ test("Expanded word-component catalog, three-output ALU and RAM native replay",a
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
+
+test("Architecture analyzer follows native cursor, exports selected traces and detects exact graph cycles",async()=>{
+ const url="http://127.0.0.1:4295";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4295","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.analyzerExports=[];
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="save_export_file"){window.analyzerExports.push(args);return "C:/test/architecture-trace.csv";}
+ if(command!=="trace_architecture")return {};
+ return {frames:Array.from({length:3},(_,edge)=>{const q=(14+edge)%16;return {edge,outputs:{Q:[q],One:[1],En:[1],Sum:[(q+1)%16,Number(q===15)],Display:[q]}};})};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ await get("arch-steps").fill("2");await get("arch-run").click();await get("arch-analyzer").waitFor();
+ await get("arch-signal-Sum:1").check();
+ await get("arch-change-signal").selectOption("Sum:1");await get("arch-next-change").click();assert.equal(await get("arch-position").textContent(),"1 / 2");
+ assert.equal(await get("arch-value-Q").textContent(),"OUT F");assert.equal(await get("arch-stat-Sum:1").locator("td").first().textContent(),"1");
+ await get("arch-next-change").click();assert.equal(await get("arch-position").textContent(),"2 / 2");assert.equal(await get("arch-next-change").isDisabled(),true);
+ await get("arch-prev-change").click();assert.equal(await get("arch-position").textContent(),"1 / 2");
+ await get("arch-trace-radix").selectOption("bin");assert.equal(await get("arch-stat-Q:0").locator("td").first().textContent(),"1111");
+ await get("arch-trace-export").click();await get("arch-export-status").waitFor();
+ const saved=await page.evaluate(()=>window.analyzerExports[0]);assert.equal(saved.format,"trace_csv");assert.equal(saved.fileName,"architecture-trace.csv");assert.equal(saved.content.split("\r\n").length,5);assert.match(saved.content,/1,0b1111,0b0001,0b1,0b0000,0b1/);
+ await get("arch-empty").click();assert.equal(await get("arch-analyzer").count(),0);
+ await get("arch-kind").selectOption("not");await get("arch-add").click();await get("arch-add").click();await get("arch-kind").selectOption("probe");await get("arch-add").click();
+ await get("arch-out-P1-0").click();await get("arch-in-P2-0").click();
+ await get("arch-out-P2-0").click();await get("arch-in-P1-0").click();
+ await get("arch-out-P2-0").click();await get("arch-in-P3-0").click();
+ assert.equal(await get("arch-run").isDisabled(),true);const issue=get("arch-diagnostics").locator('[data-code="ARCH_CYCLE"]');assert.equal(await issue.count(),1);assert.match(await issue.textContent(),/P1, P2/);assert.doesNotMatch(await issue.textContent(),/P3/);
+ await get("arch-unlink-1").click();assert.equal(await get("arch-diagnostics").locator('[data-code="ARCH_CYCLE"]').count(),0);assert.equal(await get("arch-diagnostics").locator('[data-code="ARCH_UNCONNECTED"]').count(),1);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Architecture transactions restore removed wires, layout, save baseline and session draft",async()=>{
+ const url="http://127.0.0.1:4296";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4296","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.archHistoryCancel=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="save_export_file")return window.archHistoryCancel?null:"C:/test/architecture.mano";
+ if(command!=="trace_architecture")return {};
+ return {frames:Array.from({length:args.steps+1},(_,edge)=>{const q=(14+edge)%16;return {edge,outputs:{Q:[q],One:[1],En:[1],Sum:[(q+1)%16,Number(q===15)],Display:[q]}};})};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"false");
+ await get("arch-run").click();await get("arch-position").waitFor();
+ await get("arch-move-Q").focus();await get("arch-move-Q").press("ArrowRight");assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");assert.equal(await get("arch-position").count(),1);
+ await get("arch-move-Q").press("Control+z");assert.equal(await get("arch-node-Q").getAttribute("data-x"),"40");assert.equal(await get("arch-position").count(),1);
+ await get("arch-redo").click();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");
+ await get("arch-parts").locator("article").filter({has:get("arch-value-Q")}).getByRole("button",{name:lang==="fa"?"حذف Q":"Remove Q",exact:true}).click();
+ assert.equal(await get("arch-node-Q").count(),0);assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),1);assert.equal(await get("arch-links").locator("code").textContent(),"One.OUT → Sum.B");assert.equal(await get("arch-position").count(),0);
+ await get("arch-undo").click();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),5);
+ await get("arch-save").click();await get("arch-file-status").waitFor();assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"false");
+ await get("arch-move-Q").focus();await get("arch-move-Q").press("ArrowRight");assert.equal(await get("arch-redo").isDisabled(),true);
+ await page.evaluate(()=>window.archHistoryCancel=true);await get("arch-save").click();await get("arch-file-status").waitFor();assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"true");
+ await get("nav-home").click();await get("nav-learn").click();await get("arch-recovered").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"80");assert.equal(await get("arch-position").count(),0);assert.equal(await get("arch-undo").isDisabled(),true);
+ await get("arch-steps").fill("");assert.equal(await get("arch-recovery-problem").count(),1);assert.equal(await page.evaluate(()=>sessionStorage.getItem("mano.classroom.session-draft.v1.architecture")),null);
+ await get("arch-undo").click();assert.equal(await get("arch-steps").inputValue(),"4");
+ await get("nav-home").click();await page.evaluate(()=>sessionStorage.setItem("mano.classroom.session-draft.v1.architecture",'{"format":"mano-project","version":1,"kind":"architecture","payload":{}}'));
+ await get("nav-learn").click();await get("arch-recovery-problem").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"40");
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Architecture quick access and inspector preserve topology on rename, duplicate and search",async()=>{
+ const url="http://127.0.0.1:4297";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4297","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.__TAURI__={core:{invoke:async()=>({})}};},lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("home-architecture").click();await get("architecture-lab").waitFor();
+ await get("arch-jump-inspector-section").click();assert.equal(await get("arch-inspector-section").evaluate(e=>e===document.activeElement),true);
+ await get("arch-component-filter").fill("Q");assert.equal(await get("arch-parts").locator("article").count(),1);assert.equal(await get("arch-canvas").locator(".archCanvasPart").count(),5);
+ await get("arch-rename-Q").click();await get("arch-rename-input").fill("Sum");assert.equal(await get("arch-rename-apply").isDisabled(),true);
+ await get("arch-rename-input").fill("bad id");assert.equal(await get("arch-rename-apply").isDisabled(),true);
+ await get("arch-rename-input").fill("Accumulator");await get("arch-rename-apply").click();
+ assert.equal(await get("arch-node-Accumulator").getAttribute("data-x"),"40");assert.equal(await get("arch-node-Q").count(),0);
+ assert.equal(await get("arch-links").locator("code").count(),5);assert.match(await get("arch-links").textContent(),/Accumulator.OUT → Sum.A/);
+ assert.equal(await get("arch-diagnostics").count(),0);
+ await get("arch-duplicate-Accumulator").click();assert.equal(await get("arch-node-P1").count(),1);assert.equal(await get("arch-links").locator("code").count(),5);assert.equal(await get("arch-diagnostics").locator('[data-code="ARCH_UNCONNECTED"]').count(),2);
+ await get("arch-undo").click();assert.equal(await get("arch-node-P1").count(),0);
+ await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);assert.equal(await get("arch-node-Accumulator").count(),0);
+ await get("arch-locate-Q").click();assert.equal(await get("arch-move-Q").evaluate(e=>e===document.activeElement),true);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});

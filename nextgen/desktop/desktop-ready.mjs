@@ -1542,6 +1542,49 @@ async function ready(){
    await clickWhenEnabled('[data-testid="arch-last"]',92);
    await wait(()=>sourceNode("arch-value-Mem")?.textContent==="OUT A5"&&sourceNode("arch-value-Decode")?.textContent==="Y 0001","RAM wrap and decoder");
    }
+   {
+   stage=93;
+   await wait(()=>!!sourceNode("arch-analyzer"),"Installed logic analyzer");
+   const memorySignal=sourceNode("arch-signal-Mem:0");if(!memorySignal.checked)memorySignal.click();
+   const signal=sourceNode("arch-change-signal");Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(signal,"Mem:0");signal.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>signal.value==="Mem:0","Memory signal selection");
+   const slider=sourceNode("arch-edge-cursor");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(slider,"0");slider.dispatchEvent(new Event("input",{bubbles:true}));
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 16","Logic analyzer shared cursor");
+   await clickWhenEnabled('[data-testid="arch-next-change"]',93);
+   await wait(()=>sourceNode("arch-position")?.textContent==="16 / 16"&&sourceNode("arch-value-Mem")?.textContent==="OUT A5","Actual RAM signal transition");
+   const stats=sourceNode("arch-stat-Mem:0");
+   if(!stats||stats.cells[1].textContent!=="A5"||stats.cells[2].textContent!=="1"||stats.cells[3].textContent!=="4")throw Error("Native transition analysis mismatch");
+   }
+   {
+   stage=94;
+   // At stage 93 the actual RAM result is visible. Layout undo must retain it.
+   const node=sourceNode("arch-node-Count"),before=Number(node.dataset.x);
+   const move=sourceNode("arch-move-Count");move.focus();move.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+   await wait(()=>Number(sourceNode("arch-node-Count")?.dataset.x)===before+20,"Architecture edit transaction");
+   await clickWhenEnabled('[data-testid="arch-undo"]',94);
+   await wait(()=>Number(sourceNode("arch-node-Count")?.dataset.x)===before&&sourceNode("arch-position")?.textContent==="16 / 16","Undo layout preserves native trace");
+   await clickWhenEnabled('[data-testid="arch-redo"]',94);
+   await wait(()=>Number(sourceNode("arch-node-Count")?.dataset.x)===before+20,"Redo layout");
+   await clickWhenEnabled('[data-testid="nav-home"]',94);
+   await clickWhenEnabled('[data-testid="nav-learn"]',94);
+   await wait(()=>!!sourceNode("arch-recovered")&&Number(sourceNode("arch-node-Count")?.dataset.x)===before+20,"Session draft recovery");
+   if(sourceNode("arch-position")||!sourceNode("arch-undo")?.disabled)throw Error("Recovered draft must not revive trace/history");
+   }
+   {
+   stage=95;
+   await clickWhenEnabled('[data-testid="nav-home"]',95);
+   await clickWhenEnabled('[data-testid="home-architecture"]',95);
+   await wait(()=>!!sourceNode("arch-overview")&&!!sourceNode("arch-node-Count"),"Direct architecture entry with recovered draft");
+   await clickWhenEnabled('[data-testid="arch-rename-Count"]',95);
+   const name=sourceNode("arch-rename-input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(name,"Address");
+   name.dispatchEvent(new Event("input",{bubbles:true}));
+   await clickWhenEnabled('[data-testid="arch-rename-apply"]',95);
+   await wait(()=>!!sourceNode("arch-node-Address")&&!sourceNode("arch-node-Count"),"Atomic component rename");
+   await clickWhenEnabled('[data-testid="arch-run"]',95);
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 16","Renamed native graph replay");
+   await clickWhenEnabled('[data-testid="arch-last"]',95);
+   await wait(()=>sourceNode("arch-value-Mem")?.textContent==="OUT A5","Preserved RAM connection after rename");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
