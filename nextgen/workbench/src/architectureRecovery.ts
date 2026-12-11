@@ -1,0 +1,34 @@
+import {ARCH_PROJECT_LIMIT,writeArchitectureProject,type ArchitectureProject,type Graph,type Layout} from "./architectureProject";
+import {readSavedProject} from "./project";
+export const ARCH_DRAFT_KEY="mano.classroom.session-draft.v1.architecture";
+export type Snapshot={graph:Graph;layout:Layout;steps:string};
+export type Recovered={snapshot:Snapshot;restored:boolean;problem:boolean};
+export const validSteps=(steps:string)=>/^\d{1,3}$/.test(steps)&&Number(steps)<=128;
+export const fromProject=(p:ArchitectureProject):Snapshot=>({graph:{parts:p.parts,links:p.links},layout:p.layout,steps:String(p.steps)});
+export const toProject=(s:Snapshot):ArchitectureProject=>({...s.graph,layout:s.layout,steps:Number(s.steps)});
+export const fingerprint=(s:Snapshot)=>JSON.stringify({parts:s.graph.parts,links:s.graph.links,layout:s.graph.parts.map(p=>[p.id,s.layout[p.id]?.x,s.layout[p.id]?.y]),steps:s.steps});
+export const equalSnapshots=(a:Snapshot,b:Snapshot)=>fingerprint(a)===fingerprint(b);
+export function restoreArchitectureDraft(fallback:Snapshot,explicit?:ArchitectureProject):Recovered{
+ if(explicit)return {snapshot:fromProject(explicit),restored:false,problem:false};
+ try{
+  const raw=window.sessionStorage.getItem(ARCH_DRAFT_KEY);if(raw===null)return {snapshot:fallback,restored:false,problem:false};
+  if(raw.length>ARCH_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
+  const bytes=new TextEncoder().encode(raw);const next=readSavedProject(bytes.buffer,"architecture.mano");
+  if(next.kind!=="architecture")throw Error("PROJECT_FORMAT");
+  return {snapshot:fromProject(next.project),restored:true,problem:false};
+ }catch{
+  try{window.sessionStorage.removeItem(ARCH_DRAFT_KEY);}catch{/* Optional recovery storage. */}
+  return {snapshot:fallback,restored:false,problem:true};
+ }
+}
+/** Session recovery is best effort; never store trace data or stale valid input
+ * when the current edge text is invalid. File save remains explicit. */
+export function rememberArchitectureDraft(s:Snapshot):boolean{
+ try{
+  if(!validSteps(s.steps)){window.sessionStorage.removeItem(ARCH_DRAFT_KEY);return false;}
+  window.sessionStorage.setItem(ARCH_DRAFT_KEY,writeArchitectureProject(toProject(s)));return true;
+ }catch{
+  try{window.sessionStorage.removeItem(ARCH_DRAFT_KEY);}catch{/* Optional recovery storage. */}
+  return false;
+ }
+}

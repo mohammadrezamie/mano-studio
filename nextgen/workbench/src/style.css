@@ -236,3 +236,7 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .archDiagnostics>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}
 .archDiagnostics h3,.archDiagnostics p{margin:0}.archDiagnostics strong{font:12px monospace;color:var(--unknown)}
 .archDiagnostics button{flex-shrink:0}
+
+.archHistoryBar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.archHistoryBar span{font-size:12px;color:var(--muted)}
+.archHistoryBar [data-dirty=true]{color:var(--accent);font-weight:600}

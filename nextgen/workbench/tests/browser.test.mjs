@@ -4739,3 +4739,40 @@ test("Architecture analyzer follows native cursor, exports selected traces and d
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
+
+test("Architecture transactions restore removed wires, layout, save baseline and session draft",async()=>{
+ const url="http://127.0.0.1:4296";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4296","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.archHistoryCancel=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="save_export_file")return window.archHistoryCancel?null:"C:/test/architecture.mano";
+ if(command!=="trace_architecture")return {};
+ return {frames:Array.from({length:args.steps+1},(_,edge)=>{const q=(14+edge)%16;return {edge,outputs:{Q:[q],One:[1],En:[1],Sum:[(q+1)%16,Number(q===15)],Display:[q]}};})};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"false");
+ await get("arch-run").click();await get("arch-position").waitFor();
+ await get("arch-move-Q").focus();await get("arch-move-Q").press("ArrowRight");assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");assert.equal(await get("arch-position").count(),1);
+ await get("arch-move-Q").press("Control+z");assert.equal(await get("arch-node-Q").getAttribute("data-x"),"40");assert.equal(await get("arch-position").count(),1);
+ await get("arch-redo").click();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");
+ await get("arch-parts").locator("article").filter({has:get("arch-value-Q")}).getByRole("button",{name:lang==="fa"?"حذف Q":"Remove Q",exact:true}).click();
+ assert.equal(await get("arch-node-Q").count(),0);assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),2);assert.equal(await get("arch-position").count(),0);
+ await get("arch-undo").click();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"60");assert.equal(await get("arch-canvas").locator(".archCanvasWire").count(),5);
+ await get("arch-save").click();await get("arch-file-status").waitFor();assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"false");
+ await get("arch-move-Q").focus();await get("arch-move-Q").press("ArrowRight");assert.equal(await get("arch-redo").isDisabled(),true);
+ await page.evaluate(()=>window.archHistoryCancel=true);await get("arch-save").click();await get("arch-file-status").waitFor();assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"true");
+ await get("nav-home").click();await get("nav-learn").click();await get("arch-recovered").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"80");assert.equal(await get("arch-position").count(),0);assert.equal(await get("arch-undo").isDisabled(),true);
+ await get("arch-steps").fill("");assert.equal(await get("arch-recovery-problem").count(),1);assert.equal(await page.evaluate(()=>sessionStorage.getItem("mano.classroom.session-draft.v1.architecture")),null);
+ await get("arch-undo").click();assert.equal(await get("arch-steps").inputValue(),"4");
+ await get("nav-home").click();await page.evaluate(()=>sessionStorage.setItem("mano.classroom.session-draft.v1.architecture",'{"format":"mano-project","version":1,"kind":"architecture","payload":{}}'));
+ await get("nav-learn").click();await get("arch-recovery-problem").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),"40");
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});

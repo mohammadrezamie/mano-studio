@@ -1,4 +1,6 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type KeyboardEvent} from "react";
+import {beginHistory,commitHistory,undoHistory,redoHistory,type History} from "./architecture-history.js";
+import {restoreArchitectureDraft,rememberArchitectureDraft,fromProject,toProject,fingerprint,equalSnapshots,validSteps as stepsValid,type Snapshot} from "./architectureRecovery";
 import {ArchitectureCanvas} from "./ArchitectureCanvas";
 import {ArchitectureAnalyzer} from "./ArchitectureAnalyzer";
 import {diagnoseGraph} from "./architectureDiagnostics";
@@ -27,19 +29,43 @@ const validFrames=(raw:unknown,parts:Part[],steps:number):raw is {frames:Frame[]
  }));
 };
 export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:ArchitectureProject}){
- const fa=lang==="fa",[graph,setGraph]=useState<Graph>(()=>initialProject?{parts:initialProject.parts,links:initialProject.links}:counter()),[steps,setSteps]=useState(String(initialProject?.steps??4)),[kind,setKind]=useState<Kind>("register"),[width,setWidth]=useState(4),[source,setSource]=useState<Endpoint|null>(null),[frames,setFrames]=useState<Frame[]>([]),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const [layout,setLayout]=useState<Layout>(()=>initialProject?.layout??syncLayout(graph.parts));
+ const fa=lang==="fa",[kind,setKind]=useState<Kind>("register"),[width,setWidth]=useState(4),[source,setSource]=useState<Endpoint|null>(null),[frames,setFrames]=useState<Frame[]>([]),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [recovery]=useState(()=>{const graph=counter();return restoreArchitectureDraft({graph,layout:syncLayout(graph.parts),steps:"4"},initialProject);});
+ const [history,setHistory]=useState(()=>beginHistory(recovery.snapshot)),historyRef=useRef(history);
+ const {graph,layout,steps}=history.present;
+ const [savedFingerprint,setSavedFingerprint]=useState(()=>recovery.restored?null:fingerprint(recovery.snapshot));
+ const [recoveryProblem,setRecoveryProblem]=useState(recovery.problem);
+ const dirty=savedFingerprint!==fingerprint(history.present);
+ useEffect(()=>{if(initialProject)setRecoveryProblem(!rememberArchitectureDraft(recovery.snapshot));},[initialProject,recovery]);
  const [pending,setPending]=useState<{name:string;project:ArchitectureProject}|null>(null),[status,setStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
  const file=useRef<HTMLInputElement>(null),open=useRef<HTMLButtonElement>(null),keep=useRef<HTMLButtonElement>(null),restore=useRef(false);
  useEffect(()=>{if(pending)keep.current?.focus();else if(restore.current){restore.current=false;open.current?.focus();}},[pending]);
  const blocked=busy||!!pending;
  const lock=useRef(false),rev=useRef(0);useEffect(()=>()=>{rev.current++;},[]);
  const {parts,links}=graph,byId=new Map(parts.map(p=>[p.id,p]));
- const current=frames[index],validSteps=/^\d{1,3}$/.test(steps)&&Number(steps)<=128;
+ const current=frames[index],validSteps=stepsValid(steps);
  const issues=diagnoseGraph(graph),complete=issues.length===0;
- function edit(next:Graph,arrange=false){rev.current++;setGraph(next);setLayout(old=>syncLayout(next.parts,arrange?{}:old));setFrames([]);setIndex(0);setError("");setSource(null);setStatus(null);}
- function move(id:string,point:Point){if(blocked)return;setLayout(old=>({...old,[id]:point}));setStatus(null);}
- function arrange(){if(blocked)return;setLayout(syncLayout(parts));setStatus(null);}
+ function changeHistory(next:History<Snapshot>){
+  const before=historyRef.current;if(next===before)return;
+  historyRef.current=next;setHistory(next);
+  // A move changes presentation only. Topology or edge edits invalidate trace.
+  if(before.present.graph!==next.present.graph||before.present.steps!==next.present.steps){
+   rev.current++;setFrames([]);setIndex(0);setError("");setSource(null);
+  }
+  setStatus(null);setRecoveryProblem(!rememberArchitectureDraft(next.present));
+ }
+ function commit(snapshot:Snapshot){changeHistory(commitHistory(historyRef.current,snapshot,equalSnapshots));}
+ function edit(next:Graph,arrange=false){const prev=historyRef.current.present;commit({graph:next,layout:syncLayout(next.parts,arrange?{}:prev.layout),steps:prev.steps});}
+ function move(id:string,point:Point){if(blocked||lock.current)return;const prev=historyRef.current.present;commit({...prev,layout:{...prev.layout,[id]:point}});}
+ function arrange(){if(blocked||lock.current)return;const prev=historyRef.current.present;commit({...prev,layout:syncLayout(prev.graph.parts)});}
+ function undo(){if(!blocked&&!lock.current)changeHistory(undoHistory(historyRef.current));}
+ function redo(){if(!blocked&&!lock.current)changeHistory(redoHistory(historyRef.current));}
+ function shortcuts(e:KeyboardEvent<HTMLElement>){
+  if(blocked||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  const target=e.target as HTMLElement;
+  if(target.closest("input,textarea,select,[contenteditable=true]"))return;
+  const key=e.key.toLowerCase();if(key==="z"||key==="y"){e.preventDefault();if(key==="y"||e.shiftKey)redo();else undo();}
+ }
  async function load(f:File|undefined){
   if(!f||lock.current||pending)return;setStatus(null);
   if(!/\.mano$/i.test(f.name)){setStatus("invalid");return;}
@@ -49,12 +75,12 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   catch{if(id===rev.current)setStatus("invalid");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
  function cancel(){restore.current=true;setPending(null);}
- function apply(){if(!pending)return;const p=pending.project;edit({parts:p.parts,links:p.links});setLayout(p.layout);setSteps(String(p.steps));restore.current=true;setPending(null);setStatus("loaded");}
+ function apply(){if(!pending)return;const next=fromProject(pending.project);commit(next);setSavedFingerprint(fingerprint(next));restore.current=true;setPending(null);setStatus("loaded");}
  async function save(){
   if(!validSteps||lock.current||pending)return;
   lock.current=true;const id=++rev.current;setBusy(true);setStatus(null);
-  try{const content=writeArchitectureProject({...graph,layout,steps:Number(steps)});
-   if(invoke){const saved=await saveExportFile(content,"architecture.mano","mano");if(id===rev.current)setStatus(saved?"saved":"cancelled");}
+  try{const snapshot=historyRef.current.present;const content=writeArchitectureProject(toProject(snapshot));
+   if(invoke){const saved=await saveExportFile(content,"architecture.mano","mano");if(id===rev.current){setStatus(saved?"saved":"cancelled");if(saved)setSavedFingerprint(fingerprint(snapshot));}}
    else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="architecture.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setStatus("downloaded");}
   }catch{if(id===rev.current)setStatus("error");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
@@ -71,9 +97,15 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   catch(e){if(id===rev.current)setError(e&&typeof e==="object"&&"code" in e&&typeof e.code==="string"&&/^ARCH_[A-Z_]+$/.test(e.code)?e.code:e instanceof Error&&e.message==="ARCH_RESPONSE"?"ARCH_RESPONSE":"ARCH_EXECUTION");}
   finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
- return <section className="interactiveLesson architectureWorkspace" data-testid="architecture-lab">
+ return <section className="interactiveLesson architectureWorkspace" data-testid="architecture-lab" onKeyDown={shortcuts}>
  <h2>{fa?"طراح آزاد مسیر داده":"Word datapath designer"}</h2>
  <p>{fa?"قطعات ۱، ۴، ۸ و ۱۶ بیتی را به هم وصل کنید. ثبات‌ها در هر لبه به‌طور همزمان به‌روزرسانی می‌شوند. این مدل آموزشی ایده‌آل است، نه مدار الکتریکی یا اتصال آزاد CPU و DMA.":"Connect 1-, 4-, 8- and 16-bit components. Registers update simultaneously on each edge. This ideal teaching model is not electrical simulation or arbitrary CPU/DMA wiring."}</p>
+ <div className="archHistoryBar">
+ <div className="seqControls"><button data-testid="arch-undo" disabled={blocked||!history.past.length} onClick={undo} title="Ctrl+Z">{fa?"واگرد":"Undo"}</button><button data-testid="arch-redo" disabled={blocked||!history.future.length} onClick={redo} title="Ctrl+Shift+Z / Ctrl+Y">{fa?"انجام دوباره":"Redo"}</button><span data-testid="arch-history-count" dir="ltr">{history.past.length} / {history.future.length}</span></div>
+ <span data-testid="arch-dirty" data-dirty={dirty} role="status">{dirty?(fa?"ذخیره‌نشده":"Unsaved changes"):(fa?"بدون تغییر":"No unsaved changes")}</span>
+ </div>
+ {recovery.restored&&<p className="hint" data-testid="arch-recovered">{fa?"پیش‌نویس این نشست بازیابی شد؛ تاریخچه و نتایج اجرا ذخیره نشده‌اند.":"Session draft recovered; undo history and execution results are not restored."}</p>}
+ {recoveryProblem&&<p role="status" data-testid="arch-recovery-problem">{fa?"بازیابی نشست در دسترس نیست یا تعداد لبه نامعتبر است؛ برای نگهداری دائمی فایل ذخیره کنید.":"Session recovery unavailable or edge count invalid; save a file for permanent storage."}</p>}
  <div className="seqControls">
  <button data-testid="arch-counter" disabled={blocked} onClick={()=>edit(counter(),true)}>{fa?"شمارنده نمونه":"Counter example"}</button>
  <button data-testid="arch-swap" disabled={blocked} onClick={()=>edit(swap(),true)}>{fa?"تبادل ثبات‌ها":"Register swap"}</button>
@@ -108,7 +140,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  {current&&<p data-testid={"arch-value-"+p.id} dir="ltr">{observed(p).map(([name,w],i)=>name+" "+hex(current.outputs[p.id][i],w)).join(" · ")}</p>}
  </article>)}</div>
  <div className="architectureLinks" dir="ltr" data-testid="arch-links">{links.map((l,i)=><div key={i}><code>{l.from}.{outputs(byId.get(l.from)!)[l.output][0]} → {l.to}.{inputs(byId.get(l.to)!)[l.input][0]}</code><button data-testid={"arch-unlink-"+i} disabled={blocked} onClick={()=>edit({...graph,links:links.filter((_,j)=>i!==j)})} aria-label={"Remove link "+(i+1)}>×</button></div>)}</div>
- <label>{fa?"تعداد لبه ساعت":"Clock edges"}<input data-testid="arch-steps" dir="ltr" value={steps} maxLength={3} disabled={blocked} onChange={e=>{setSteps(e.target.value);setStatus(null);setFrames([]);setIndex(0);setError("");}}/></label>
+ <label>{fa?"تعداد لبه ساعت":"Clock edges"}<input data-testid="arch-steps" dir="ltr" value={steps} maxLength={3} disabled={blocked} onChange={e=>commit({...historyRef.current.present,steps:e.target.value})}/></label>
  <button className="primary" data-testid="arch-run" disabled={!invoke||blocked||!complete||!validSteps} onClick={()=>void run()}>{fa?"اجرای مسیر داده":"Run datapath"}</button>
  {!!issues.length&&<section className="archDiagnostics" data-testid="arch-diagnostics" aria-label={fa?"عیب‌یابی مسیر داده":"Datapath diagnostics"}>
  <h3>{fa?"خطاهای مدار":"Graph diagnostics"} · {issues.length}</h3>
