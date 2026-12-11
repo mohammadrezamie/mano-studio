@@ -1,6 +1,6 @@
 //! Two-pass symbolic assembler for the Basic Computer's named instructions.
 //! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
-use super::{assembly_body,assembly_lines,assembly_source,encode_listing,fault,operand_fault,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
+use super::{assembly_body,assembly_lines,assembly_source,encode_listing,fault,operand_fault,memory_operand,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
 use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -94,15 +94,10 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
             ["DEC"|"HEX",..]=>return Err(fault(p.line,"ASM_DIRECTIVE","Data directive requires exactly one value")),
             _=>{
                 let mut listing=p.text.clone();
-                let mut memory_operand=None;
+                let mut memory_operand_index=None;
                 if MEMORY.contains(&t[0]){
-                    let (operand,indirect,operand_index)=match t.as_slice(){
-                        [_,a] if *a!="I"=>(*a,false,1),
-                        [_,"I",a] if *a!="I"=>(*a,true,2),
-                        [_,a,"I"] if *a!="I"=>(*a,true,1),
-                        _=>return Err(fault(p.line,"ASM_OPERAND","Expected one address and optional I")),
-                    };
-                    memory_operand=Some(operand_index);
+                    let (operand,indirect,operand_index)=memory_operand(&t,p.raw,p.line)?;
+                    memory_operand_index=Some(operand_index);
                     if let Some(a)=symbols.get(operand){
                         listing=format!("{} {}{:03X}",t[0],if indirect{"I "}else{""},a);
                     }else if operand=="X"{
@@ -116,7 +111,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                         let token_index=match d.code{
                             "ASM_OPCODE"=>Some(0),
                             "ASM_OPERAND"=>Some(1),
-                            "ASM_ADDRESS"|"ASM_RANGE"=>memory_operand,
+                            "ASM_ADDRESS"|"ASM_RANGE"=>memory_operand_index,
                             _=>None,
                         };
                         if let Some(index)=token_index{

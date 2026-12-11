@@ -204,6 +204,8 @@ fn assembly_instruction_faults_point_at_the_original_mnemonic_or_extra_operand()
         ("CLA\r\tHLT\u{0085}0 ; note", "ASM_OPERAND", 2, 6, true),
         ("ORG 100\r NEXT: \u{2003}MÖV 19", "ASM_OPCODE", 2, 9, false),
         ("\u{feff}ORG 100\n\tENTRY, HLT  12 / note", "ASM_OPERAND", 2, 14, false),
+        ("LDA I I", "ASM_OPERAND", 1, 7, true),
+        ("LDA 300 I I", "ASM_OPERAND", 1, 11, true),
     ];
     for (source, code, line, column, numeric) in cases {
         let diagnostic = assemble_program(source).unwrap_err();
@@ -215,7 +217,7 @@ fn assembly_instruction_faults_point_at_the_original_mnemonic_or_extra_operand()
         let diagnostic = assembly_to_rtl(source, ReverseMode::Compact).unwrap_err();
         assert_eq!((diagnostic.code, diagnostic.line, diagnostic.column), (code, line, column), "{source:?}");
     }
-    for source in ["LDA", "LDA I I", "LDA 300 I I"] {
+    for source in ["LDA", "LDA I"] {
         let numeric = encode_listing(source).unwrap_err();
         let symbol = assemble_program(source).unwrap_err();
         assert_eq!((numeric.code,numeric.column),("ASM_OPERAND",None));

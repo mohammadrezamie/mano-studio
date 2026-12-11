@@ -130,3 +130,41 @@ fn numeric_and_symbolic_assemblers_share_bom_boundary(){
     let e=assemble_program("ORG 100\nA, \u{feff}HLT\nEND").unwrap_err();
     assert_eq!((e.code,e.line),("ASM_BOM",2));
 }
+
+#[test]
+fn memory_operand_diagnostics_point_at_the_first_unexpected_existing_token() {
+    use mano_core::assembly::assemble_program;
+    use mano_core::rtl::{assembly_to_program_rtl,assembly_to_rtl,ReverseMode};
+    for (tokens, unexpected) in [
+        ("LDA I I", "I"),
+        ("ADD 100 200", "200"),
+        ("BUN 123 I I", "I"),
+        ("ISZ I 123 EXTRA", "EXTRA"),
+        ("AND 010 I 😀", "😀"),
+    ] {
+        let listing = format!("\u{feff}\t  {tokens} ; keep this comment\r\nHLT");
+        let body = listing.strip_prefix('\u{feff}').unwrap();
+        let byte = body.split(';').next().unwrap().trim_end().rfind(unexpected).unwrap();
+        let column = body[..byte].chars().count() + 1;
+        for error in [encode_listing(&listing).unwrap_err(),assemble_program(&listing).unwrap_err()] {
+            assert_eq!((error.code,error.line,error.column),("ASM_OPERAND",1,Some(column)), "{listing:?}");
+        }
+        let error=assembly_to_rtl(&listing,ReverseMode::Compact).unwrap_err();
+        assert_eq!((error.code,error.line,error.column),("ASM_OPERAND",1,column));
+
+        for separator in [',', ':'] {
+            let row = format!("\t  Loop{separator} {tokens} / no operand here");
+            let byte = row.split('/').next().unwrap().trim_end().rfind(unexpected).unwrap();
+            let column = row[..byte].chars().count() + 1;
+            let source = format!("ORG 100\r\n\r{row}\rHLT\rEND");
+            let error = assemble_program(&source).unwrap_err();
+            assert_eq!((error.code,error.line,error.column),("ASM_OPERAND",3,Some(column)), "{source:?}");
+            let error=assembly_to_program_rtl(&source).unwrap_err();
+            assert_eq!((error.code,error.line,error.column),("ASM_OPERAND",3,column));
+        }
+    }
+    for source in ["LDA","LDA I"] {
+        let error=encode_listing(source).unwrap_err();
+        assert_eq!((error.code,error.line,error.column),("ASM_OPERAND",1,None));
+    }
+}
