@@ -193,3 +193,34 @@ fn full_image_missing_body_selects_word_and_bad_body_selects_the_body() {
         assert!(invalid.column > 1, "{invalid:?}");
     }
 }
+
+#[test]
+fn full_image_header_accepts_copy_paste_spacing_without_changing_the_image() {
+    let source = "ORG 310\nHEX 1234\nORG 100\nLDA 310\nHLT\nEND";
+    let canonical = assembly_to_program_rtl(source).unwrap().rtl;
+    for spacing in [" ", "   ", "\t", "\u{00a0}", "\u{2003}", " \t\u{202f} "] {
+        let header = format!("\tMANO-PROGRAM{spacing}1 # copied header");
+        for eol in ["\n", "\r\n", "\r"] {
+            let from_file = format!("\u{feff}# notes\n{}", canonical.replacen("MANO-PROGRAM 1", &header, 1))
+              .replace('\n', eol);
+            assert!(mano_core::rtl::is_program_rtl(&from_file));
+            let translated = rtl_program_to_assembly(&from_file).unwrap();
+            assert_eq!(image(&translated.assembly), image(source));
+        }
+    }
+}
+
+#[test]
+fn full_image_header_does_not_infer_or_ignore_the_version() {
+    let canonical = assembly_to_program_rtl("HLT\nEND").unwrap().rtl;
+    for (header, expected_column) in [
+        ("MANO-PROGRAM\t", 13),
+        ("MANO-PROGRAM\t１", 14),
+        ("MANO-PROGRAM\u{202f}01", 14),
+        ("MANO-PROGRAM\u{2003}1\tEXTRA", 16),
+    ] {
+        let source = canonical.replacen("MANO-PROGRAM 1", header, 1);
+        let error = rtl_program_to_assembly(&source).unwrap_err();
+        assert_eq!((error.code, error.line, error.column), ("RTL_PROGRAM_METADATA",1,expected_column), "{header:?}");
+    }
+}

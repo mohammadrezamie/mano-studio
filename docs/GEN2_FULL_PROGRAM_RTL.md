@@ -19,6 +19,7 @@ DATA 300 FFFF
 END-PROGRAM
 ```
 
+- The header requires exactly the tokens `MANO-PROGRAM` and ASCII version `1`. As with the other declarations, whitespace within the physical line separates tokens. The exporter still emits the canonical single-space header.
 - ENTRY is the first executable WORD in allocation order. Addresses use exactly three ASCII hexadecimal digits; words use four. WORD requires exactly one complete canonical/accepted timed instruction body. DATA declares a raw memory value and does not execute.
 - Export renders each allocated word directly from the assembled image. Optional instruction comments show the mnemonic and indirect flag without repeating addresses or operands already in the WORD declaration. An instruction-only listing is not generated as an intermediate step, so its independent size limit does not reject a valid full program.
 - A full-line or inline note starts at the first `#` or `//`, as in timed RTL. Notes do not affect the program image, even if they contain pasted invisible text markers. A misplaced byte-order marker in code still reports its original row and column; nested `#@mano-word` declarations remain invalid.
