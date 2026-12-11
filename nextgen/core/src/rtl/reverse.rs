@@ -305,15 +305,18 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
   Ok(())
  }
  for (i,raw) in super::physical_rows(body).enumerate(){
-  let line=i+1;let clean=raw.trim();
-  if let Some(at)=raw.find('\u{feff}'){return Err(diag(line,raw[..at].chars().count()+1,"RTL_BOM","Remove this byte-order marker (BOM). Only one is allowed at the start of the document."));}
-  if clean.is_empty(){if let Some((_,_,_,text))=pending.as_mut(){text.push('\n');}continue;}
-  if clean.starts_with("#@mano-word"){return Err(program_error(line,"Nested word declarations are not allowed in program RTL"));}
-  if clean.starts_with('#')||clean.starts_with("//"){
-   if SAVED_ROUND_TRIP_NOTICES.contains(&clean){notices.insert(clean);}
+  let line=i+1;let trimmed=raw.trim();
+  if trimmed.starts_with("#@mano-word"){return Err(program_error(line,"Nested word declarations are not allowed in program RTL"));}
+  if trimmed.starts_with('#')||trimmed.starts_with("//"){
+   if SAVED_ROUND_TRIP_NOTICES.contains(&trimmed){notices.insert(trimmed);}
    if let Some((_,_,_,text))=pending.as_mut(){writeln!(text,"{raw}").unwrap();}
    continue;
   }
+  // Match the timed RTL comment boundary without changing the saved raw row.
+  let code=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+  if let Some(at)=code.find('\u{feff}'){return Err(super::misplaced_bom(line,code[..at].chars().count()+1));}
+  let clean=code.trim();
+  if clean.is_empty(){if let Some((_,_,_,text))=pending.as_mut(){text.push('\n');}continue;}
   if ended{return Err(program_error(line,"Unexpected source after END-PROGRAM"));}
   if !header{
    if clean!=PROGRAM_HEADER{return Err(program_error(line,"Expected MANO-PROGRAM 1 header"));}

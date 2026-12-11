@@ -98,3 +98,39 @@ fn full_memory_image_fits_without_an_intermediate_listing_limit(){
  let separate=mano_core::rtl::assembly_to_rtl(&source,mano_core::rtl::ReverseMode::Addressed).unwrap_err();
  assert_eq!(separate.code,"ASM_RTL_LIMIT");
 }
+
+#[test]
+fn full_image_comments_do_not_change_words_or_validate_invisible_note_characters() {
+ let rtl=assembly_to_program_rtl("ORG 100\nLDA 300\nHLT\nORG 300\nHEX 1234\nEND").unwrap().rtl;
+ let annotated=rtl.lines().map(|row|{
+  if row.starts_with('#'){format!("{row} \u{feff}annotation")}
+  else if row.starts_with("T0:"){format!("{row} // \u{feff}timing annotation")}
+  else if row.starts_with("ENTRY"){format!("{row} # entry annotation \u{feff}")}
+  else{row.to_owned()}
+ }).collect::<Vec<_>>().join("\n");
+ let annotation=format!("\u{feff}# saved \u{feff}note\n// copied \u{feff}note\n{annotated}\n# final \u{feff}note");
+ for sep in ["\n","\r\n","\r"]{
+  let rebuilt=rtl_program_to_assembly(&annotation.replace("\n",sep)).unwrap();
+  assert_eq!(image(&rebuilt.assembly),image("ORG 100\nLDA 300\nHLT\nORG 300\nHEX 1234\nEND"));
+  assert_eq!((rebuilt.words,rebuilt.data_words),(3,1));
+ }
+}
+
+#[test]
+fn full_image_rejects_an_invisible_marker_in_code_at_its_physical_position() {
+ let rtl=assembly_to_program_rtl("HLT").unwrap().rtl;
+ for (expected,replacement) in [
+  ("ENTRY 000","ENTRY \u{feff}000 # \u{feff}ignored"),
+  ("T0: AR","T0: \u{2003}AR \u{feff}"),
+ ]{
+  let bad=rtl.replacen(expected,replacement,1);
+  assert_ne!(bad,rtl);
+  for sep in ["\n","\r\n","\r"]{
+   let (i,row)=bad.lines().enumerate().find(|(_,l)|l.contains('\u{feff}')).unwrap();
+   let scalar=row.chars().position(|c|c=='\u{feff}').unwrap()+1;
+   let source=format!("\u{feff}{}",bad.replace("\n",sep));
+   let diagnostic=rtl_program_to_assembly(&source).unwrap_err();
+   assert_eq!((diagnostic.code,diagnostic.line,diagnostic.column),("RTL_BOM",i+1,scalar));
+  }
+ }
+}
