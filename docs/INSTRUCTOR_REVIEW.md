@@ -3,7 +3,7 @@
 Use this guide to understand the software, inspect its conversion engine, and reproduce a result without installing the full desktop application.
 
 1. [Inspect rtl_translator.py](../rtl_translator.py). All RTL-to-Assembly rules, validation, diagnostics and file I/O are inside this readable, standard-library-only file with Persian technical comments.
-2. [Download the current Windows review candidate](DOWNLOADS.md). Stable is the conservative review choice. GitHub login is required; review limits are explained there.
+2. For the separate desktop experience, choose [the public Stable Windows download](DOWNLOADS.md). The public release does not require GitHub sign-in. This Python exercise neither installs nor verifies the Rust/Tauri desktop app.
 3. Reproduce the example below or run the complete textbook-style fixture.
 
 ```text
