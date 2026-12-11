@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {SOURCE_LIMIT_BYTES} from "./project";
+import {watchDraftLifecycle} from "./draftLifecycle";
 
 type Draft<M extends string|number>={source:string;mode:M};
 export type DraftRecoveryProblem="limit"|"unavailable"|null;
@@ -59,10 +60,9 @@ export function useSessionDraft<M extends string|number>(kind:"rtl"|"asm"|"cpu",
   timer.current=window.setTimeout(remember,350);
  }
  useEffect(()=>{
-  const flush=()=>remember(false);
-  window.addEventListener("pagehide",flush);
+  const stop=watchDraftLifecycle(remember);
   return ()=>{
-   window.removeEventListener("pagehide",flush);
+   stop();
    cancelPending();
   };
  },[key]);

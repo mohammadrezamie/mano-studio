@@ -1,4 +1,5 @@
 import {useCallback,useLayoutEffect,useRef,useState} from "react";
+import {watchDraftLifecycle} from "./draftLifecycle";
 
 /** Checkpoint changed lab inputs in this tab, retaining the normal exit flush. */
 export function useLabDraftCheckpoint<T>(key:string,snapshot:T,serialize:(snapshot:T)=>string){
@@ -30,10 +31,9 @@ export function useLabDraftCheckpoint<T>(key:string,snapshot:T,serialize:(snapsh
   timer.current=window.setTimeout(checkpoint,350);
  },[cancel,checkpoint,snapshot]);
  useLayoutEffect(()=>{
-  const flush=()=>checkpoint(false);
-  window.addEventListener("pagehide",flush);
+  const stop=watchDraftLifecycle(checkpoint);
   return ()=>{
-   window.removeEventListener("pagehide",flush);
+   stop();
    cancel();
   };
  },[cancel,checkpoint]);
