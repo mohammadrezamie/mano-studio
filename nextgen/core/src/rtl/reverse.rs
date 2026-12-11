@@ -340,7 +340,7 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
   let at=|field|program_field_column(code,field);
   if ended{return Err(diag(line,at(0),"RTL_PROGRAM_METADATA","Unexpected source after END-PROGRAM"));}
   if !header{
-   if clean!=PROGRAM_HEADER{
+   if tokens.as_slice()!=["MANO-PROGRAM","1"]{
     let problem=match tokens.as_slice(){
      ["MANO-PROGRAM","1",_,..]=>2,
      ["MANO-PROGRAM",..]=>1,
