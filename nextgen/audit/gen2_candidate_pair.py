@@ -184,6 +184,27 @@ def check_checkout_log(contents, expected, label):
 
 
 
+def read_setup(setup_wrapper, evidence_wrapper, git, checkout):
+    """Read the Setup and its evidence after the wrapper digests are verified."""
+    with zipfile.ZipFile(setup_wrapper) as z, zipfile.ZipFile(evidence_wrapper) as e:
+        names = exact_names(z)
+        evidence_names = exact_names(e)
+        setup_build_locks = check_setup_build_locks(e, evidence_names, git, checkout)
+        require(len(names) == 1, "Expected exactly one Setup payload")
+        setup_name, = names
+        require(re.fullmatch(r"Mano Studio Gen2 Preview_[0-9.]+_x64-setup\.exe", setup_name), "Not a Gen 2 Setup filename")
+        # NSIS uses an x86 installer stub even when the application is x64.
+        setup = pe_asset(z, setup_name, {"x86", "x64"})
+        require(0 < e.getinfo("setup-sha256.json").file_size <= 4096, "Invalid Setup digest record")
+        ci_hash = json.loads(e.read("setup-sha256.json").decode("utf-8-sig"))
+        require(ci_hash["Algorithm"] == "SHA256" and ci_hash["Hash"].lower() == setup["sha256"]
+                and ci_hash["Path"].replace("\\", "/").split("/")[-1] == setup_name,
+                "Setup binary disagrees with CI digest record")
+        installed = check_installed_app(e, evidence_names, setup["sha256"])
+
+    return setup, setup_build_locks, installed
+
+
 def verify(args, meta):
     require(all(re.fullmatch(r"[a-f0-9]{40}", value) for value in (args.head, args.checkout, args.tree)),
             "Supply full head, checkout and tree SHA-1 IDs")
@@ -205,20 +226,7 @@ def verify(args, meta):
     check_checkout_log(setup_log, args.checkout, "Setup")
     check_checkout_log(portable_log, args.checkout, "Portable")
 
-    with zipfile.ZipFile(args.setup) as z, zipfile.ZipFile(args.evidence) as e:
-        names = exact_names(z)
-        evidence_names = exact_names(e)
-        setup_build_locks = check_setup_build_locks(e, evidence_names, git, args.checkout)
-        require(len(names) == 1, "Expected exactly one Setup payload")
-        setup_name, = names
-        require(re.fullmatch(r"Mano Studio Gen2 Preview_[0-9.]+_x64-setup\.exe", setup_name), "Not a Gen 2 Setup filename")
-        # NSIS uses an x86 installer stub even when the application is x64.
-        setup = pe_asset(z, setup_name, {"x86", "x64"})
-        ci_hash = json.loads(e.read("setup-sha256.json").decode("utf-8-sig"))
-        require(ci_hash["Algorithm"] == "SHA256" and ci_hash["Hash"].lower() == setup["sha256"]
-                and ci_hash["Path"].replace("\\", "/").split("/")[-1] == setup_name,
-                "Setup binary disagrees with CI digest record")
-        installed = check_installed_app(e, evidence_names, setup["sha256"])
+    setup, setup_build_locks, installed = read_setup(args.setup, args.evidence, git, args.checkout)
 
     with zipfile.ZipFile(args.portable) as z:
         require(exact_names(z) == {PORTABLE, PORTABLE + ".sha256"}, "Unexpected Portable wrapper contents")
