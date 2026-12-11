@@ -95,10 +95,13 @@ function isAssemblyOperandDiagnostic(code:string){
 function isAssemblyLabelDiagnostic(code:string){
  return code==="ASM_LABEL"||code==="ASM_DUPLICATE_LABEL";
 }
+function isAssemblyDirectiveDiagnostic(code:string){
+ return code==="ASM_DIRECTIVE"||code==="ASM_AFTER_END";
+}
 export function assemblyDiagnosticColumn(code:string,column:unknown):number|undefined{
  if(typeof column!=="number"||!Number.isSafeInteger(column))return;
  // Reverse conversion uses 1 when the assembler could only locate a row.
- if(((code==="ASM_BOM"||code==="ASM_OPCODE"||isAssemblyLabelDiagnostic(code))&&column>=1)||(isAssemblyOperandDiagnostic(code)&&column>1))return column;
+ if(((code==="ASM_BOM"||code==="ASM_OPCODE"||isAssemblyLabelDiagnostic(code)||isAssemblyDirectiveDiagnostic(code))&&column>=1)||(isAssemblyOperandDiagnostic(code)&&column>1))return column;
 }
 export function assemblyDiagnosticSpan(row:string,line:number,column:number,code:string){
  const span=sourceScalarSpan(row,line,column);
@@ -110,8 +113,9 @@ export function assemblyDiagnosticSpan(row:string,line:number,column:number,code
   // An empty declaration needs an insertion point, not removal of its separator.
   return {start:span.start,end:span.start+length};
  }
- if(code!=="ASM_OPCODE"&&!isAssemblyOperandDiagnostic(code))return span;
- const token=/^[^\p{White_Space}#;/]+/u.exec(row.slice(span.start))?.[0];
+ if(code!=="ASM_OPCODE"&&!isAssemblyOperandDiagnostic(code)&&!isAssemblyDirectiveDiagnostic(code))return span;
+ const tokenPattern=code==="ASM_AFTER_END"?/^[^\p{White_Space},:#;/]+/u:/^[^\p{White_Space}#;/]+/u;
+ const token=tokenPattern.exec(row.slice(span.start))?.[0];
  return token?{start:span.start,end:span.start+token.length}:span;
 }
 

@@ -1463,6 +1463,17 @@ async function ready(){
    await clickWhenEnabled('[data-testid="cpu-dma-last"]',87);
    await wait(()=>sourceNode("cpu-dma-watch")?.textContent==="0007 0009 000A","Interleaved shared memory");
    }
+   {
+   stage=88;
+   const file=new File([JSON.stringify({format:"mano-project",version:1,kind:"cpu-dma",payload:{source:"ORG 100\\nLDA 200\\nHLT\\nORG 200\\nDEC 2\\nEND",start:512,mode:"burst",direction:{kind:"to_memory",words:[9]},schedule:["D","C","C"],watch:[512]}})],"cpu-dma.mano",{type:"application/json"});
+   await clickWhenEnabled('[data-testid="nav-home"]',88);
+   const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>sourceNode("cpu-dma-schedule")?.value==="D C C","Combined project opened");
+   await clickWhenEnabled('[data-testid="cpu-dma-run"]',88);
+   await wait(()=>sourceNode("cpu-dma-position")?.textContent==="1 / 3","Combined project replay");
+   await clickWhenEnabled('[data-testid="cpu-dma-last"]',88);
+   await wait(()=>sourceNode("cpu-dma-watch")?.textContent==="0009"&&sourceNode("cpu-dma-event")?.textContent.includes("AC 0009"),"Replayed shared memory");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

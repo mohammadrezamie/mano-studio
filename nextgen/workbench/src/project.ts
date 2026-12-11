@@ -1,4 +1,5 @@
 import {simulate} from "../../prototype/engine.mjs";
+import {CPU_DMA_PROJECT_LIMIT,readCpuDmaPayload,type CpuDmaRecipe} from "./cpuDmaProject";
 import {readCpuCheckpoint,type SavedCpuCheckpoint} from "./savedCpuCheckpoint";
 import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind,WideArity} from "./model";
@@ -247,7 +248,9 @@ export type SavedBusCheckpoint={registers:number[];ram:number[];events:SavedBusC
 export type SavedBusProject={kind:"databus";name:string;checkpoint:SavedBusCheckpoint;};
 export type SavedCpuProject={kind:"cpu-run";name:string;checkpoint:SavedCpuCheckpoint};
 export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject|SavedBusProject|SavedCpuProject;
-export type SavedProject=SavedSourceProject|SavedLogicPreview|{kind:"circuit";doc:Circuit};
+export type SavedCpuDmaProject={kind:"cpu-dma";name:string;recipe:CpuDmaRecipe};
+export type SavedProject=SavedSourceProject|SavedLogicPreview|SavedCpuDmaProject|{kind:"circuit";doc:Circuit};
+class CpuDmaRoute extends Error{constructor(readonly recipe:CpuDmaRecipe){super("PROJECT_CPU_DMA");}}
 
 type StatePreviewPayload=Omit<Extract<SavedStateProject,{kind:"state-design"}>,"name">|Omit<Extract<SavedStateProject,{kind:"state-run"}>,"name">;
 class QtStatePreview extends Error{
@@ -349,6 +352,7 @@ export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
   simulate(doc.nodes,doc.wires);
   return {kind:"circuit",doc};
  }catch(error){
+  if(error instanceof CpuDmaRoute&&isQtSourceProject(name))return {kind:"cpu-dma",name,recipe:error.recipe};
   if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
   if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview||error instanceof QtBusPreview||error instanceof QtCpuPreview)&&isQtSourceProject(name))return {...error.project,name};
   throw error;
@@ -363,6 +367,11 @@ function parseProject(text:string,inspectCpu:boolean):Circuit{
  // Reject ambiguity before choosing a format; JSON.parse already selected
  // the last value of any duplicate key, including the format discriminator.
  rejectDuplicateKeys(text);
+ if(record(parsed)&&parsed.format==="mano-project"&&parsed.kind==="cpu-dma"){
+  if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1)fail();
+  if(new TextEncoder().encode(text).length>CPU_DMA_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
+  throw new CpuDmaRoute(readCpuDmaPayload(parsed.payload));
+ }
  if(record(parsed)&&(parsed.format==="mano-studio"||parsed.format==="mano-logic")){
   if(parsed.format==="mano-logic")return importQtCircuit(parsed);
   if(!exactKeys(parsed,["format","version","kind","payload"]))fail();

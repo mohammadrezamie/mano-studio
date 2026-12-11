@@ -1,3 +1,5 @@
+import {useEffect} from "react";
+import type {CpuDmaRecipe} from "./cpuDmaProject";
 import {CaptureLesson} from "./CaptureLesson";
 import {AdditionLesson} from "./AdditionLesson";
 import {ArithmeticLab} from "./ArithmeticLab";
@@ -17,9 +19,10 @@ const foundations={
  en:[["Data representation","A memory address is 12 bits; an AC value is 16 bits. In RTL shorthand 100 is a hexadecimal address; in guided constant arithmetic 100 is decimal. Negative 16-bit values use two's complement."],["RTL and instruction semantics","RTL describes register transfers. One named instruction may need several clock cycles. For ADD the carry is copied into E; a trace without a concrete address produces X, not zero."],["Basic Computer programming","LDA loads a memory word, ADD updates AC and E, STA stores AC, HLT stops execution. Guided sequences can change extra state and are not single Mano instructions."]],
  fa:[["نمایش داده","آدرس حافظه ۱۲ بیتی و مقدار AC شانزده‌بیتی است. در RTL فشرده ۱۰۰ آدرس هگزادسیمال است؛ در عبارت عددی راهنما ۱۰۰ ده‌دهی است. اعداد منفی ۱۶ بیتی با مکمل دو نمایش داده می‌شوند."],["RTL و معنای دستور","RTL انتقال بین ثبات‌ها را توصیف می‌کند. یک دستور می‌تواند چند چرخه ساعت نیاز داشته باشد. در ADD نقلی به E منتقل می‌شود؛ اگر آدرس مشخص نباشد خروجی X است، نه صفر."],["برنامه‌نویسی کامپیوتر پایه","LDA کلمه حافظه را می‌خواند، ADD مقدار AC و E را تغییر می‌دهد، STA مقدار AC را ذخیره می‌کند و HLT اجرا را متوقف می‌کند. توالی راهنما ممکن است اثر جانبی داشته باشد و یک دستور مستقل مانو نیست."]]
 };
-export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"en"|"fa";onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
+export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential,cpuDmaProject}:{lang:"en"|"fa";cpuDmaProject?:CpuDmaRecipe;onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
  const fa=lang==="fa";
  const jump=(id:string)=>{const target=document.getElementById(id);if(!target)return;target.focus({preventScroll:true});target.scrollIntoView({block:"start",behavior:"auto"});};
+ useEffect(()=>{if(cpuDmaProject){const target=document.getElementById("academy-io");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start",behavior:"auto"});}},[cpuDmaProject]);
  const sections=[
  ["academy-guide","01",fa?"راهنمای برنامه":"App guide",fa?"تبدیل، شبیه‌سازی و ذخیره":"Translate, simulate and export"],
  ["academy-logic","02",fa?"منطق دیجیتال":"Digital logic",fa?"نیم‌جمع‌کننده و جدول درستی":"Half adder and truth table"],
@@ -40,7 +43,7 @@ export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential}:{lang:"e
  <div id="academy-representation" className="academyAnchor" tabIndex={-1}><RepresentationLesson lang={lang}/></div>
  <div id="academy-addition" className="academyAnchor" tabIndex={-1}><AdditionLesson lang={lang} onCpu={onCpu}/></div>
  <div id="academy-arithmetic" className="academyAnchor" tabIndex={-1}><ArithmeticLab lang={lang}/></div>
- <div id="academy-io" className="academyAnchor" tabIndex={-1}><IoTransferLab lang={lang}/><IoControlLab lang={lang}/><CpuDmaLab lang={lang}/></div>
+ <div id="academy-io" className="academyAnchor" tabIndex={-1}><IoTransferLab lang={lang}/><IoControlLab lang={lang}/><CpuDmaLab lang={lang} initialProject={cpuDmaProject}/></div>
  <div id="academy-cache" className="academyAnchor" tabIndex={-1}><CacheLab lang={lang}/><MemoryLab lang={lang}/><VirtualMemoryLab lang={lang}/></div>
  <div id="academy-multiprocessor" className="academyAnchor" tabIndex={-1}><MultiprocessorLab lang={lang}/></div>
  <div id="academy-practice" className="academyAnchor" tabIndex={-1}><LearningPractice lang={lang}/></div>

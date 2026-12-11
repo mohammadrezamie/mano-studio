@@ -1,4 +1,7 @@
 import {useEffect,useRef,useState} from "react";
+import {CPU_DMA_PROJECT_LIMIT,cpuDmaRecipeToDraft,draftToCpuDmaRecipe,writeCpuDmaProject,type CpuDmaRecipe} from "./cpuDmaProject";
+import {readSavedProject} from "./project";
+import {saveExportFile} from "./model";
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 type Reg={ac:number;pc:number;sc:number;running:boolean;e:boolean};
@@ -11,7 +14,6 @@ const hex=(n:number,d=4)=>n.toString(16).toUpperCase().padStart(d,"0");
 const word=(n:unknown,max=65535):n is number=>typeof n==="number"&&Number.isInteger(n)&&n>=0&&n<=max;
 const isReg=(r:any):r is Reg=>!!r&&word(r.ac)&&word(r.pc,4095)&&r.sc===0&&typeof r.running==="boolean"&&typeof r.e==="boolean";
 const same=(a:Reg,b:Reg)=>a.ac===b.ac&&a.pc===b.pc&&a.sc===b.sc&&a.running===b.running&&a.e===b.e;
-const words=(s:string,max:number,count:number)=>{const a=s.trim().split(/\s+/);return a.length<=count&&a.every(v=>/^[0-9a-f]{1,4}$/i.test(v)&&parseInt(v,16)<=max)?a.map(v=>parseInt(v,16)):null;};
 const pair=(a:any)=>a===null||Array.isArray(a)&&a.length===2&&word(a[0],4095)&&word(a[1]);
 const values=(a:any,n:number)=>Array.isArray(a)&&a.length===n&&a.every((v:unknown)=>word(v));
 function checked(t:any,schedule:string[],count:number,start:number,mode:string,input:number[]|null,watch:number[]):t is Trace{
@@ -38,35 +40,66 @@ function checked(t:any,schedule:string[],count:number,start:number,mode:string,i
  }
  return !!prior&&same(prior.after,t.registers)&&JSON.stringify(prior.watched)===JSON.stringify(t.watched)&&t.remaining===count-cursor&&JSON.stringify(t.output)===JSON.stringify(out);
 }
-export function CpuDmaLab({lang}:{lang:"en"|"fa"}){
+export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:CpuDmaRecipe}){
  const fa=lang==="fa",invoke=tauri?.core?.invoke;
- const [source,setSource]=useState(initialSource),[start,setStart]=useState("200"),[mode,setMode]=useState("burst"),[direction,setDirection]=useState("to_memory"),[payload,setPayload]=useState("0007 0009"),[schedule,setSchedule]=useState("D C C D C C"),[watch,setWatch]=useState("200 201 202");
+ const [initial]=useState(()=>initialProject?cpuDmaRecipeToDraft(initialProject):{source:initialSource,start:"200",mode:"burst",direction:"to_memory",payload:"0007 0009",schedule:"D C C D C C",watch:"200 201 202"});
+ const [source,setSource]=useState(initial.source),[start,setStart]=useState(initial.start),[mode,setMode]=useState(initial.mode),[direction,setDirection]=useState(initial.direction),[payload,setPayload]=useState(initial.payload),[schedule,setSchedule]=useState(initial.schedule),[watch,setWatch]=useState(initial.watch);
  const [result,setResult]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const rev=useRef(0),lock=useRef(false);useEffect(()=>()=>{rev.current++;},[]);
- const address=words(start,4095,1),watchList=words(watch,4095,16),input=direction==="to_memory"?words(payload,65535,64):null;
- const count=direction==="to_memory"?input?.length??0:/^\d{1,2}$/.test(payload.trim())?Number(payload):0;
- const plan=schedule.trim().toUpperCase().split(/\s+/);
- const valid=!!address&&!!watchList&&count>=1&&count<=64&&address[0]+count<=4096&&plan.length<=128&&plan.every(a=>a==="C"||a==="D")&&!!source.trim()&&new TextEncoder().encode(source).length<=16384;
- function reset(){rev.current++;setResult(null);setIndex(0);setError(false);}
- async function run(){if(!invoke||!valid||!address||!watchList||lock.current)return;
+ const [pending,setPending]=useState<{name:string;recipe:CpuDmaRecipe}|null>(null),[fileStatus,setFileStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
+ const fileInput=useRef<HTMLInputElement>(null),keep=useRef<HTMLButtonElement>(null),open=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{if(pending)keep.current?.focus();},[pending]);
+ const recipe=draftToCpuDmaRecipe({source,start,mode,direction,payload,schedule,watch});
+ const watchList=recipe?.watch,valid=recipe!==null,blocked=busy||pending!==null;
+ function reset(){rev.current++;setResult(null);setIndex(0);setError(false);setFileStatus(null);}
+ async function run(){if(!invoke||!recipe||lock.current||pending)return;
   lock.current=true;const id=++rev.current;setBusy(true);setError(false);setResult(null);setIndex(0);
-  try{const t=await invoke<unknown>("trace_cpu_dma",{source,start:address[0],mode,direction:direction==="to_memory"?{kind:direction,words:input}:{kind:direction,count},schedule:plan,watch:watchList});
-   if(id!==rev.current)return;if(!checked(t,plan,count,address[0],mode,input,watchList))throw Error("Invalid trace");setResult(t);
+  const input=recipe.direction.kind==="to_memory"?recipe.direction.words:null;
+  const count=recipe.direction.kind==="to_memory"?recipe.direction.words.length:recipe.direction.count;
+  try{const t=await invoke<unknown>("trace_cpu_dma",recipe);
+   if(id!==rev.current)return;if(!checked(t,recipe.schedule,count,recipe.start,recipe.mode,input,recipe.watch))throw Error("Invalid trace");setResult(t);
   }catch{if(id===rev.current)setError(true);}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+ }
+ async function load(file:File|undefined){
+  if(!file||lock.current||pending)return;
+  setFileStatus(null);if(!/\\.mano$/i.test(file.name)){setFileStatus("invalid");return;}
+  if(file.size>CPU_DMA_PROJECT_LIMIT){setFileStatus("limit");return;}
+  lock.current=true;const id=++rev.current;setBusy(true);
+  try{const next=readSavedProject(await file.arrayBuffer(),file.name);if(id!==rev.current)return;
+   if(next.kind!=="cpu-dma")throw Error("PROJECT_FORMAT");setPending({name:next.name,recipe:next.recipe});
+  }catch{if(id===rev.current)setFileStatus("invalid");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+ }
+ function cancel(){setPending(null);open.current?.focus();}
+ function apply(){if(!pending)return;const d=cpuDmaRecipeToDraft(pending.recipe);reset();setSource(d.source);setStart(d.start);setMode(d.mode);setDirection(d.direction);setPayload(d.payload);setSchedule(d.schedule);setWatch(d.watch);setPending(null);setFileStatus("loaded");open.current?.focus();}
+ async function save(){
+  if(!recipe||lock.current||pending)return;
+  lock.current=true;const id=++rev.current;setBusy(true);setFileStatus(null);
+  try{const content=writeCpuDmaProject(recipe);
+   if(invoke){const saved=await saveExportFile(content,"cpu-dma.mano","mano");if(id===rev.current)setFileStatus(saved?"saved":"cancelled");}
+   else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="cpu-dma.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setFileStatus("downloaded");}
+  }catch{if(id===rev.current)setFileStatus("error");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
  const f=result?.frames[index];
  return <section className="interactiveLesson" data-testid="cpu-dma-lab">
  <h2>{fa?"پردازنده و DMA با حافظه مشترک":"CPU and DMA shared memory"}</h2>
  <p>{fa?"برنامه اسمبلی واقعی اجرا می‌شود؛ C یک دستور کامل پردازنده و D اجازه انتقال به DMA می‌دهد. در حالت درهم‌تنیده هر D یک کلمه و در حالت دسته‌ای همه کلمات باقی‌مانده منتقل می‌شوند. این مدل زمان‌بندی در مرز دستور است، نه سیکل‌دزدی سخت‌افزاری.":"Real assembly executes. C runs a complete CPU instruction; D grants DMA. Interleaved mode transfers one word per D, burst transfers all remaining words. This is instruction-boundary scheduling, not hardware cycle stealing."}</p>
- <label>{fa?"برنامه اسمبلی":"Assembly program"}<textarea data-testid="cpu-dma-source" dir="ltr" rows={10} maxLength={16384} disabled={busy} value={source} onChange={e=>{reset();setSource(e.target.value);}}/></label>
- <label>{fa?"آدرس آغاز (هگز)":"Start address (hex)"}<input data-testid="cpu-dma-start" dir="ltr" maxLength={4} disabled={busy} value={start} onChange={e=>{reset();setStart(e.target.value);}}/></label>
- <label>{fa?"حالت انتقال":"Transfer mode"}<select data-testid="cpu-dma-mode" disabled={busy} value={mode} onChange={e=>{reset();setMode(e.target.value);}}><option value="burst">{fa?"دسته‌ای":"Burst"}</option><option value="interleaved">{fa?"درهم‌تنیده":"Interleaved"}</option></select></label>
- <label>{fa?"جهت انتقال":"Direction"}<select data-testid="cpu-dma-direction" disabled={busy} value={direction} onChange={e=>{reset();setDirection(e.target.value);setPayload(e.target.value==="to_memory"?"0007 0009":"2");}}><option value="to_memory">{fa?"به حافظه":"To memory"}</option><option value="from_memory">{fa?"از حافظه":"From memory"}</option></select></label>
- <label>{direction==="to_memory"?(fa?"کلمات ورودی (هگز)":"Input words (hex)"):(fa?"تعداد کلمات (ده‌دهی)":"Word count (decimal)")}<input data-testid="cpu-dma-payload" dir="ltr" maxLength={512} disabled={busy} value={payload} onChange={e=>{reset();setPayload(e.target.value);}}/></label>
- <label>{fa?"ترتیب اجرا":"Schedule"}<input data-testid="cpu-dma-schedule" dir="ltr" maxLength={512} disabled={busy} value={schedule} onChange={e=>{reset();setSchedule(e.target.value);}}/></label>
- <label>{fa?"آدرس‌های دیده‌بانی (هگز)":"Watch addresses (hex)"}<input dir="ltr" maxLength={128} disabled={busy} value={watch} onChange={e=>{reset();setWatch(e.target.value);}}/></label>
+ <label>{fa?"برنامه اسمبلی":"Assembly program"}<textarea data-testid="cpu-dma-source" dir="ltr" rows={10} maxLength={16384} disabled={blocked} value={source} onChange={e=>{reset();setSource(e.target.value);}}/></label>
+ <label>{fa?"آدرس آغاز (هگز)":"Start address (hex)"}<input data-testid="cpu-dma-start" dir="ltr" maxLength={4} disabled={blocked} value={start} onChange={e=>{reset();setStart(e.target.value);}}/></label>
+ <label>{fa?"حالت انتقال":"Transfer mode"}<select data-testid="cpu-dma-mode" disabled={blocked} value={mode} onChange={e=>{reset();setMode(e.target.value);}}><option value="burst">{fa?"دسته‌ای":"Burst"}</option><option value="interleaved">{fa?"درهم‌تنیده":"Interleaved"}</option></select></label>
+ <label>{fa?"جهت انتقال":"Direction"}<select data-testid="cpu-dma-direction" disabled={blocked} value={direction} onChange={e=>{reset();setDirection(e.target.value);setPayload(e.target.value==="to_memory"?"0007 0009":"2");}}><option value="to_memory">{fa?"به حافظه":"To memory"}</option><option value="from_memory">{fa?"از حافظه":"From memory"}</option></select></label>
+ <label>{direction==="to_memory"?(fa?"کلمات ورودی (هگز)":"Input words (hex)"):(fa?"تعداد کلمات (ده‌دهی)":"Word count (decimal)")}<input data-testid="cpu-dma-payload" dir="ltr" maxLength={512} disabled={blocked} value={payload} onChange={e=>{reset();setPayload(e.target.value);}}/></label>
+ <label>{fa?"ترتیب اجرا":"Schedule"}<input data-testid="cpu-dma-schedule" dir="ltr" maxLength={512} disabled={blocked} value={schedule} onChange={e=>{reset();setSchedule(e.target.value);}}/></label>
+ <label>{fa?"آدرس‌های دیده‌بانی (هگز)":"Watch addresses (hex)"}<input dir="ltr" maxLength={128} disabled={blocked} value={watch} onChange={e=>{reset();setWatch(e.target.value);}}/></label>
  <p className="hint">{fa?"DMA می‌تواند حتی کلمات برنامه را تغییر دهد. پایان انتقال یک رویداد آموزشی است و وقفه پردازنده ایجاد نمی‌کند.":"DMA may overwrite program words. Completion is an educational event, not a CPU interrupt."}</p>
- <button className="primary" data-testid="cpu-dma-run" disabled={!invoke||busy||!valid} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>
+ <div className="seqControls">
+ <button ref={open} data-testid="cpu-dma-open" disabled={blocked} onClick={()=>fileInput.current?.click()}>{fa?"باز کردن پروژه":"Open project"}</button>
+ <input ref={fileInput} data-testid="cpu-dma-file" type="file" accept=".mano" hidden onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/>
+ <button data-testid="cpu-dma-save" disabled={blocked||!valid} onClick={()=>void save()}>{fa?"ذخیره پروژه":"Save project"}</button>
+ </div>
+ <p className="hint">{fa?"فایل .mano ورودی‌ها و برنامه را برای اجرای دوباره ذخیره می‌کند؛ نتیجه یا وضعیت زنده ذخیره نمی‌شود.":"The .mano file stores replay inputs, not results or live state."}</p>
+ {pending&&<div role="group" data-testid="cpu-dma-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{fa?"جایگزینی تنظیمات فعلی با فایل":"Replace current inputs with"} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="cpu-dma-keep" onClick={cancel}>{fa?"حفظ تنظیمات":"Keep current"}</button><button data-testid="cpu-dma-apply" onClick={apply}>{fa?"باز کردن":"Replace"}</button></div>}
+ {fileStatus&&<p role="status" data-testid="cpu-dma-file-status">{(fa?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",limit:"فایل بیش از حد بزرگ است؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",limit:"File too large; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus]}</p>}
+ <button className="primary" data-testid="cpu-dma-run" disabled={!invoke||blocked||!valid} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>
  {!valid&&<p role="alert">{fa?"ورودی نامعتبر است.":"Invalid input."}</p>}{error&&<p role="alert" data-testid="cpu-dma-error">{fa?"برنامه یا رد اجرا معتبر نیست.":"Program or trace is invalid."}</p>}{!invoke&&<p>{fa?"نسخه دسکتاپ لازم است.":"Native execution requires the desktop application."}</p>}
  {f&&result&&watchList&&<div className="cpuTraceDebugger">
  <div className="seqControls"><button disabled={index===0} onClick={()=>setIndex(index-1)}>{fa?"قبل":"Previous"}</button><span data-testid="cpu-dma-position" dir="ltr">{index+1} / {result.frames.length}</span><button data-testid="cpu-dma-next" disabled={index===result.frames.length-1} onClick={()=>setIndex(index+1)}>{fa?"بعد":"Next"}</button><button data-testid="cpu-dma-last" disabled={index===result.frames.length-1} onClick={()=>setIndex(result.frames.length-1)}>{fa?"پایان":"Last"}</button></div>

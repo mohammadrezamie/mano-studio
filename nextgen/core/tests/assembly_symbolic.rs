@@ -66,3 +66,33 @@ fn full_memory_image_and_256_label_programs(){
   assert_eq!(c.memory[usize::from(origin+5)],n+1);assert!(!c.running);
  }
 }
+
+#[test]
+fn directive_shape_errors_locate_the_opcode_or_first_extra_token() {
+ use mano_core::rtl::{assembly_to_program_rtl,assembly_to_rtl,ReverseMode};
+ let malformed=[
+  ("  |ORG  / add an address","ASM_DIRECTIVE"),
+  ("\tORG 010  |020 # extra","ASM_DIRECTIVE"),
+  ("\tEND  |010 ; extra","ASM_DIRECTIVE"),
+  ("\u{2003}VALUE, \t|DEC ; missing","ASM_DIRECTIVE"),
+  ("VALUE:\tHEX FF  |AB / extra","ASM_DIRECTIVE"),
+  ("VALUE:\t|HEX # missing","ASM_DIRECTIVE"),
+  ("\tVALUE, DEC -1\u{2003}|2 # extra","ASM_DIRECTIVE"),
+  ("  |AFTER, HLT / follows END","ASM_AFTER_END"),
+ ];
+ for separator in ["\n","\r\n","\r"]{
+  for (marked,code) in malformed{
+   let (left,right)=marked.split_once('|').unwrap();
+   let column=left.chars().count()+1;
+   let prefix=if code=="ASM_AFTER_END" {"HLT\nEND"} else {"HLT\n/ Persian comments do not change positions: مانو"};
+   let source=format!("{}{}{}{}",prefix.replace('\n',separator),separator,left,right);
+   let want=(code,3,Some(column));
+   let assembled=assemble_program(&source).unwrap_err();
+   assert_eq!((assembled.code,assembled.line,assembled.column),want,"{marked:?}");
+   let reverse=assembly_to_rtl(&source,ReverseMode::Compact).unwrap_err();
+   let program=assembly_to_program_rtl(&source).unwrap_err();
+   assert_eq!((reverse.code,reverse.line,reverse.column),(code,3,column),"{marked:?}");
+   assert_eq!((program.code,program.line,program.column),(code,3,column),"{marked:?}");
+  }
+ }
+}

@@ -4533,3 +4533,35 @@ test("CPU DMA shared memory lab validates descriptor and native traces in both l
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
+
+test("CPU DMA project round-trip, explicit replacement, malformed rejection and Home routing",async()=>{
+ const url="http://127.0.0.1:4290";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4290","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.savedDma=[];window.cancelDmaSave=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="save_export_file"){window.savedDma.push(args);return window.cancelDmaSave?null:"C:/test/cpu-dma.mano";}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
+ await get("cpu-dma-mode").selectOption("interleaved");await get("cpu-dma-save").click();await get("cpu-dma-file-status").waitFor();
+ const saved=await page.evaluate(()=>window.savedDma[0]);assert.equal(saved.format,"mano");assert.equal(saved.fileName,"cpu-dma.mano");
+ const doc=JSON.parse(saved.content);assert.equal(doc.kind,"cpu-dma");assert.equal(doc.payload.mode,"interleaved");assert.equal(doc.payload.start,512);assert.deepEqual(doc.payload.direction.words,[7,9]);
+ await page.evaluate(()=>window.cancelDmaSave=true);await get("cpu-dma-save").click();await page.waitForFunction(()=>window.savedDma.length===2);await page.waitForFunction(()=>!document.querySelector('[data-testid="cpu-dma-save"]').disabled);
+ await get("cpu-dma-mode").selectOption("burst");
+ const select=content=>get("cpu-dma-file").setInputFiles({name:"experiment.mano",mimeType:"application/json",buffer:Buffer.from(content)});
+ await select(saved.content);await get("cpu-dma-replace").waitFor();await get("cpu-dma-keep").press("Escape");assert.equal(await get("cpu-dma-mode").inputValue(),"burst");
+ await select(saved.content);await get("cpu-dma-replace").waitFor();await get("cpu-dma-apply").click();assert.equal(await get("cpu-dma-mode").inputValue(),"interleaved");
+ for(const bad of [saved.content.replace('"version": 1','"version": 2'),saved.content.replace('"start": 512','"start": 4095'),saved.content.replace('"start": 512','"start": 512, "start": 512'),JSON.stringify({...doc,payload:{...doc.payload,result:99}})]){
+  await select(bad);await get("cpu-dma-file-status").waitFor();assert.equal(await get("cpu-dma-replace").count(),0);assert.equal(await get("cpu-dma-mode").inputValue(),"interleaved");
+ }
+ await get("nav-home").click();await get("home-project-input").setInputFiles({name:"experiment.mano",mimeType:"application/json",buffer:Buffer.from(saved.content)});await get("cpu-dma-lab").waitFor();assert.equal(await get("cpu-dma-mode").inputValue(),"interleaved");assert.equal(await get("cpu-dma-position").count(),0);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
