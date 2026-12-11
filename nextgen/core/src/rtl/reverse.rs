@@ -252,11 +252,23 @@ pub(super) fn reject_program_metadata(source:&str)->Result<(),Diagnostic>{
  Ok(())
 }
 fn program_error(line:usize,message:&'static str)->Diagnostic{diag(line,1,"RTL_PROGRAM_METADATA",message)}
-fn program_hex(s:&str,digits:usize,line:usize)->Result<u16,Diagnostic>{
- if s.len()!=digits||!s.bytes().all(|c|c.is_ascii_hexdigit()){
-  return Err(program_error(line,"Program address or word must have exactly the declared hexadecimal width"));
+// Columns are Unicode scalar positions on the physical row, before trimming.
+fn program_field_column(code: &str, field: usize) -> usize {
+ let mut token = false;
+ code.chars().enumerate().filter_map(|(offset, ch)| {
+  let starts = !token && !ch.is_whitespace();
+  token = !ch.is_whitespace();
+  starts.then_some(offset + 1)
+ }).nth(field).unwrap_or_else(|| code.trim_end().chars().count() + 1)
+}
+fn program_hex(s: &str, digits: usize, line: usize, column: usize) -> Result<u16, Diagnostic> {
+ let width_error = |offset| diag(line, column + offset, "RTL_PROGRAM_METADATA",
+  "Program address or word must have exactly the declared hexadecimal width");
+ for (offset, ch) in s.chars().enumerate() {
+  if offset >= digits || !ch.is_ascii_hexdigit() { return Err(width_error(offset)); }
  }
- u16::from_str_radix(s,16).map_err(|_|program_error(line,"Invalid program address or word"))
+ if s.len() != digits { return Err(width_error(s.len())); }
+ u16::from_str_radix(s, 16).map_err(|_| diag(line, column, "RTL_PROGRAM_METADATA", "Invalid program address or word"))
 }
 /// Preserve every allocated word, its kind, and the first instruction entry.
 /// Comments and label spellings are not part of the executable image.
@@ -325,19 +337,27 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
   let tokens=clean.split_whitespace().collect::<Vec<_>>();
   match tokens.as_slice(){
    ["ENTRY",address] if entry.is_none()&&words.is_empty()&&pending.is_none()=>{
-    entry=Some(program_hex(address,3,line)?);
+    entry=Some(program_hex(address,3,line,program_field_column(code,1))?);
    }
    [kind @ ("WORD"|"DATA"),address,word]=>{
     if entry.is_none(){return Err(program_error(line,"Declare ENTRY before allocating words"));}
     finish(&mut pending,&mut words)?;
-    let address=program_hex(address,3,line)?;let word=program_hex(word,4,line)?;
+    let address=program_hex(address,3,line,program_field_column(code,1))?;let word=program_hex(word,4,line,program_field_column(code,2))?;
     if !used.insert(address){return Err(diag(line,1,"RTL_PROGRAM_OVERLAP","Program memory address is allocated more than once"));}
     if *kind=="WORD"{pending=Some((line,address,word,String::new()));}
     else{words.push((line,address,word,false,format!("HEX {word:04X}")));}
    }
    ["END-PROGRAM"]=>{finish(&mut pending,&mut words)?;ended=true;}
    _ if matches!(tokens.first().copied(),Some("ENTRY"|"WORD"|"DATA"|"END-PROGRAM"|"MANO-PROGRAM"))=>{
-    return Err(program_error(line,"Invalid, duplicate or misplaced program directive"));
+    let fields = match tokens[0] {
+     "ENTRY" | "MANO-PROGRAM" => 2,
+     "WORD" | "DATA" => 3,
+     _ => 1,
+    };
+    let column = if tokens.len() != fields {
+     program_field_column(code, tokens.len().min(fields))
+    } else { 1 };
+    return Err(diag(line,column,"RTL_PROGRAM_METADATA","Invalid, duplicate or misplaced program directive"));
    }
    _=>if let Some((_,_,_,text))=pending.as_mut(){
     writeln!(text,"{raw}").unwrap();

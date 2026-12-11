@@ -134,3 +134,26 @@ fn full_image_rejects_an_invisible_marker_in_code_at_its_physical_position() {
   }
  }
 }
+
+#[test]
+fn full_image_reports_the_physical_column_of_invalid_metadata() {
+ let rtl=assembly_to_program_rtl("ORG 100\nLDA 300\nHLT\nORG 300\nHEX 1234\nEND").unwrap().rtl;
+ for (original,replacement,mark) in [
+  ("ENTRY 100","\u{2003}ENTRY\t1Ｇ0 # pasted fullwidth character","Ｇ"),
+  ("WORD 100 2300","\tWORD 100 23G0 // pasted bad word","G"),
+  ("DATA 300 1234","DATA 300 12345","5"),
+  ("DATA 300 1234","DATA 300 123 # short word"," #"),
+  ("WORD 100 2300","WORD 100 2300 EXTRA // annotation","EXTRA"),
+  ("DATA 300 1234","DATA 300 # missing word"," #"),
+  ("END-PROGRAM","\u{2003}END-PROGRAM EXTRA","EXTRA"),
+ ]{
+  let row=rtl.lines().position(|line|line==original).unwrap()+1;
+  let byte=replacement.find(mark).unwrap();
+  let column=replacement[..byte].chars().count()+1;
+  let bad=rtl.replacen(original,replacement,1);
+  for separator in ["\n","\r\n","\r"] {
+   let d=rtl_program_to_assembly(&bad.replace('\n',separator)).unwrap_err();
+   assert_eq!((d.code,d.line,d.column),("RTL_PROGRAM_METADATA",row,column),"{replacement}");
+  }
+ }
+}
