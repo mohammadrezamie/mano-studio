@@ -7,3 +7,7 @@ Original artifact 16565863601 (312605405 bytes), GitHub wrapper SHA-256 e1b8cd79
 Beta development advanced to 77a46ef99daa8aa64336aa18a45ccf471035184b (two files: sparse-image oracle and documentation; no overlap with #620). Preserve those tests when integrating #620; do not move or replace the frozen release candidate merely to add tests. Separate reconciliation and qualification required. Graphify scoped rank used; stale index is not evidence of current bytes.
 
 Remaining: actual independent artifact verdict, exact redistribution and corresponding-source review, applicable native acceptance, unsigned manual-release decision and verified publication. No owner signing secrets, automatic updater activation, new tag or public release.
+
+## Independent audit transport correction
+
+Run 48873295788 / job 150295253034 checked out the exact frozen source successfully but GitHub CLI refused a response containing terminal escape sequences during evidence retrieval. No verifier result was produced. Download the original log and ZIP directly to files with bounded HTTPS redirects/timeouts and no cross-host credential forwarding. Keep the original API metadata, exact 312605405-byte wrapper size, pinned SHA-256, frozen checkout and independent verifier unchanged. Never print raw logs or binary data to the terminal. This is a transport-only correction; it does not invalidate the eight successful candidate workflows and does not qualify the original artifact until the new independent run passes.

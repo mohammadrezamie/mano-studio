@@ -38,8 +38,19 @@ jobs:
           cd "$RUNNER_TEMP/beta2-evidence"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN" > run.json
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$REVIEW_ARTIFACT" > artifact.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$REVIEW_JOB/logs" > review.log
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$REVIEW_ARTIFACT/zip" > review.zip
+          # Raw responses go directly to files, never to the terminal. curl
+          # removes Authorization on cross-host redirects by default; do not
+          # use --location-trusted, and only allow HTTPS.
+          download() {
+            curl --fail --silent --show-error --location --max-redirs 5 \
+              --proto '=https' --proto-redir '=https' --retry 2 --max-time 300 \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header 'Accept: application/vnd.github+json' \
+              --output "$2" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$1"
+          }
+          download "actions/jobs/$REVIEW_JOB/logs" review.log
+          download "actions/artifacts/$REVIEW_ARTIFACT/zip" review.zip
+          test "$(wc -c < review.zip)" -eq 312605405
           echo "$WRAPPER_SHA256  review.zip" | sha256sum --check
           python -c 'import json; from pathlib import Path; print(json.dumps({k:json.loads(Path(k+".json").read_text()) for k in ("run","artifact")}))' > metadata.json
       - name: Verify frozen source, archive and installed evidence
