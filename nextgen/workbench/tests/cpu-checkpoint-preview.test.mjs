@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {readFile} from "node:fs/promises";
+import {chromium} from "playwright";
+
+const port=4358,origin="http://127.0.0.1:"+port;
+const file=(name,text)=>({name,mimeType:"application/json",buffer:Buffer.from(text)});
+const fixture=async name=>file(name,await readFile(new URL("./fixtures/"+name,import.meta.url)));
+
+test("Qt CPU checkpoint inspection preserves actual saved memory, source and the current draft",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port",String(port),"--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const live=await fixture("qt-cpu-edited-memory.mano"), halt=await fixture("qt-cpu-halted.mano");
+  const original=JSON.parse(live.buffer);
+  for(const [language,width] of [["en",1280],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:900}}),errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin&&route.request().method()==="GET")return route.continue();egress.push(route.request().url());return route.abort();});
+   const page=await context.newPage();page.setDefaultTimeout(4000);page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(lang=>{localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",lang);},language);
+   const get=id=>page.getByTestId(id);
+   await page.goto(origin);await get("nav-cpu").click();await get("cpu-source").fill("INC\nHLT");await get("nav-home").click();
+   const open=input=>get("home-project-input").setInputFiles(input), preview=get("cpu-checkpoint-preview");
+   const stored=(addr)=>preview.locator('tr[data-address="'+addr+'"]');
+   await open(live);await preview.waitFor();
+   const heading=preview.getByRole("heading",{level:2});
+   assert.equal(await heading.evaluate(el=>document.activeElement===el),true);
+   assert.equal(await get("cpu-checkpoint-pc").textContent(),"101");
+   assert.equal(await get("cpu-checkpoint-ac").textContent(),"0005");
+   assert.equal(await get("cpu-checkpoint-inpr").textContent(),"9E");
+   assert.equal(await get("cpu-checkpoint-steps").textContent(),"1");
+   assert.equal(await stored("103").getAttribute("data-breakpoint"),"true");
+   assert.equal(await preview.locator("tbody tr").count(),16);
+   await get("cpu-checkpoint-memory-address").fill(language==="fa"?"۲۰۱":"201");
+   await get("cpu-checkpoint-memory-address").press("Enter");
+   assert.equal(await stored("201").locator("td").first().textContent(),"0007");
+   assert.equal(await stored("202").locator("td").first().textContent(),"0000");
+   await get("cpu-checkpoint-memory-address").fill("FFF");await get("cpu-checkpoint-memory-address").press("Enter");
+   assert.equal(await stored("FFF").locator("td").first().textContent(),"7001");
+   assert.equal(await stored("FFF").getAttribute("data-breakpoint"),"true");
+   assert.equal(await get("cpu-checkpoint-memory-next").isDisabled(),true);
+   await get("cpu-checkpoint-memory-address").fill("1000");await get("cpu-checkpoint-memory-address").press("Enter");
+   await get("cpu-checkpoint-memory-error").waitFor();assert.equal(await stored("FFF").count(),1);
+   await get("cpu-checkpoint-source-toggle").click();
+   assert.equal(await get("cpu-checkpoint-source").textContent(),original.payload.source);
+   assert.equal(await get("cpu-checkpoint-source").getAttribute("dir"),"ltr");
+   assert.equal(await preview.getByRole("button",{name:/^Run$|^Resume$|^اجرا$/}).count(),0);
+   assert.equal(await preview.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+   await get("cpu-checkpoint-source").press("Escape");
+   assert.equal(await preview.count(),0);assert.equal(await get("home-project-open").evaluate(e=>document.activeElement===e),true);
+   await open(halt);await preview.waitFor();assert.equal(await get("cpu-checkpoint-status").getAttribute("data-halted"),"true");
+   for(const name of ["qt-label-i.mano","qt-label-x.mano","qt-data-only.mano","qt-long-label.mano"]){
+    await open(await fixture(name));await preview.waitFor();assert.equal(await preview.locator("bdi").textContent(),name);
+    await get("cpu-checkpoint-source-toggle").click();assert.match(await get("cpu-checkpoint-source").textContent(),/ORG 100/);
+   }
+   const escaped=structuredClone(original);
+   escaped.payload.source="HLT\n;"+String.fromCharCode(1).repeat(180_000);
+   const large=file("escaped-source.mano",JSON.stringify(escaped));
+   assert(large.buffer.length>1024*1024&&large.buffer.length<2_000_000);
+   await open(large);await preview.waitFor();
+   assert.equal(await preview.locator("bdi").textContent(),"escaped-source.mano");
+   assert.equal(await get("cpu-checkpoint-pc").textContent(),"101");
+   const invalids=[
+    [file("wrong.json",live.buffer),"unsupported"],
+    ...[
+     o=>o.payload.memory.push(o.payload.memory[0]), o=>o.payload.memory.push([0,0]),
+     o=>o.payload.memory.push([4096,1]),o=>o.payload.memory.push([0,65536]),
+     o=>o.payload.registers.SC=1,o=>o.payload.registers.AC=true,o=>o.payload.registers.HALTED=0,
+     o=>o.payload.registers.PC=0x1000,o=>o.payload.registers.INPR=0x100,
+     o=>o.payload.breakpoints.push(o.payload.breakpoints[0]),o=>o.payload.steps=10001,
+     o=>o.payload.source="\ud800",o=>o.payload.source="A".repeat(500001),
+    ].map((mutate,i)=>{const u=structuredClone(original);mutate(u);return [file("bad-"+i+".mano",JSON.stringify(u)),"invalid"];}),
+    [file("numeric-class.mano",live.buffer.toString().replace('"steps": 1','"steps": 1.0')),"invalid"],
+    [file("duplicate-key.mano",live.buffer.toString().replace('"PC": 257','"PC": 256, "PC": 257')),"invalid"],
+   ];
+   for(const [bad,state] of invalids){
+    await open(bad);await page.locator('[data-testid="home-project-status"][data-state="'+state+'"]').waitFor();assert.equal(await preview.count(),0);
+   }
+   await get("nav-cpu").click();assert.equal(await get("cpu-source").inputValue(),"INC\nHLT");
+   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

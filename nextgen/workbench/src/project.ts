@@ -1,4 +1,5 @@
 import {simulate} from "../../prototype/engine.mjs";
+import {readCpuCheckpoint,type SavedCpuCheckpoint} from "./savedCpuCheckpoint";
 import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind,WideArity} from "./model";
 import {CIRCUIT_CANVAS,CIRCUIT_POSITION_LIMIT,DEFAULT_CIRCUIT_EXTENT,DEFAULT_CIRCUIT_ORIGIN,MAX_CIRCUIT_EXTENT,expandedLayoutExtent,offsetForCircuitAxis} from "./circuitCanvas";
@@ -203,11 +204,21 @@ export function circuitProjectFileLimit(name:string):number{
  return isQtSourceProject(name)?QT_SOURCE_PROJECT_LIMIT_BYTES:PROJECT_LIMIT;
 }
 export function readCircuitProjectFile(bytes:ArrayBuffer,name:string):Circuit{
+ return readProjectFile(bytes,name,false);
+}
+function readProjectFile(bytes:ArrayBuffer,name:string,home:boolean):Circuit{
  if(bytes.byteLength>circuitProjectFileLimit(name))throw Error("PROJECT_LIMIT");
  const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
- if(bytes.byteLength<=PROJECT_LIMIT)return readProject(text);
+ const inspectCpu=home&&isQtSourceProject(name);
+ if(bytes.byteLength<=PROJECT_LIMIT)return parseProject(text,inspectCpu);
  // A larger .mano file can only produce a workspace hint, never a circuit.
  const candidate:unknown=JSON.parse(text);
+ if(inspectCpu&&record(candidate)&&candidate.format==="mano-studio"&&candidate.kind==="cpu-run"){
+  if(!exactKeys(candidate,["format","version","kind","payload"]))fail();
+  if(candidate.version!==1)legacyUnsupported();
+  rejectDuplicateKeys(text);
+  return routeQtCpu(candidate.payload,text);
+ }
  if(!record(candidate)||candidate.format!=="mano-studio"||
     (candidate.kind!=="rtl"&&candidate.kind!=="asm"))throw Error("PROJECT_LIMIT");
  return routeQtSource(text,candidate.kind);
@@ -231,7 +242,8 @@ export type SavedBusControls={
 };
 export type SavedBusCheckpoint={registers:number[];ram:number[];events:SavedBusControls[];controls:SavedBusControls;};
 export type SavedBusProject={kind:"databus";name:string;checkpoint:SavedBusCheckpoint;};
-export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject|SavedBusProject;
+export type SavedCpuProject={kind:"cpu-run";name:string;checkpoint:SavedCpuCheckpoint};
+export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject|SavedBusProject|SavedCpuProject;
 export type SavedProject=SavedSourceProject|SavedLogicPreview|{kind:"circuit";doc:Circuit};
 
 type StatePreviewPayload=Omit<Extract<SavedStateProject,{kind:"state-design"}>,"name">|Omit<Extract<SavedStateProject,{kind:"state-run"}>,"name">;
@@ -260,6 +272,13 @@ function routeQtState(kind:"state-design"|"state-run",payload:unknown):never{
  const design=readStateDesign(payload.design);
  if(!position(payload.base,0,2**design.bits-1)||!Number.isInteger(payload.base))fail();
  throw new QtStatePreview({kind,design,base:payload.base,inputs:payload.inputs,selected:payload.selected});
+}
+
+class QtCpuPreview extends Error{
+ constructor(readonly project:Omit<SavedCpuProject,"name">){super("PROJECT_LEGACY_UNSUPPORTED");}
+}
+function routeQtCpu(value:unknown,text:string):never{
+ throw new QtCpuPreview({kind:"cpu-run",checkpoint:readCpuCheckpoint(value,text)});
 }
 
 class QtBusPreview extends Error{
@@ -323,16 +342,19 @@ function routeQtSource(text:string,kind:"rtl"|"asm"):never{
 export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
  if(!/\.(?:mano|datmano|json)$/i.test(name))fail();
  try{
-  const doc=readCircuitProjectFile(bytes,name);
+  const doc=readProjectFile(bytes,name,true);
   simulate(doc.nodes,doc.wires);
   return {kind:"circuit",doc};
  }catch(error){
   if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
-  if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview||error instanceof QtBusPreview)&&isQtSourceProject(name))return {...error.project,name};
+  if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview||error instanceof QtBusPreview||error instanceof QtCpuPreview)&&isQtSourceProject(name))return {...error.project,name};
   throw error;
  }
 }
 export function readProject(text:string):Circuit{
+ return parseProject(text,false);
+}
+function parseProject(text:string,inspectCpu:boolean):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
  // Reject ambiguity before choosing a format; JSON.parse already selected
@@ -345,6 +367,7 @@ export function readProject(text:string):Circuit{
   if(parsed.kind==="rtl"||parsed.kind==="asm")routeQtSource(text,parsed.kind);
   if(parsed.kind==="karnaugh")routeQtKarnaugh(parsed.payload);
   if(parsed.kind==="databus")routeQtBus(parsed.payload);
+  if(inspectCpu&&parsed.kind==="cpu-run")routeQtCpu(parsed.payload,text);
   if(parsed.kind==="state-design"||parsed.kind==="state-run")routeQtState(parsed.kind,parsed.payload);
   if(parsed.kind!=="circuit")legacyUnsupported();
   return importQtCircuit(parsed.payload);

@@ -1316,6 +1316,35 @@ async function ready(){
    sourceNode("databus-run").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
    await wait(()=>!sourceNode("databus-preview"));
    if(document.activeElement!==sourceNode("home-project-open"))throw Error("Closing installed bus preview did not return focus");
+   // Original synthetic fixture bytes from the Qt writer, confined to this smoke profile.
+   stage=70;
+   await clickWhenEnabled('[data-testid="nav-home"]',70);
+   const savedCpuBytes="{\n  \"format\": \"mano-studio\",\n  \"version\": 1,\n  \"kind\": \"cpu-run\",\n  \"payload\": {\n    \"source\": \"ORG 100\\nLDA 200\\nADD 201\\nSTA 202\\nHLT\\nORG 200\\nDEC 5\\nDEC 3\\nDEC 0\\nEND\",\n    \"registers\": {\n      \"PC\": 257,\n      \"AC\": 5,\n      \"E\": 0,\n      \"IR\": 8704,\n      \"AR\": 512,\n      \"DR\": 5,\n      \"TR\": 0,\n      \"INPR\": 158,\n      \"OUTR\": 0,\n      \"FGI\": 1,\n      \"FGO\": 1,\n      \"IEN\": 0,\n      \"SC\": 0,\n      \"R\": 0,\n      \"I\": 0,\n      \"HALTED\": false\n    },\n    \"memory\": [\n      [\n        256,\n        8704\n      ],\n      [\n        257,\n        4609\n      ],\n      [\n        258,\n        12802\n      ],\n      [\n        259,\n        28673\n      ],\n      [\n        512,\n        5\n      ],\n      [\n        513,\n        7\n      ],\n      [\n        4095,\n        28673\n      ]\n    ],\n    \"steps\": 1,\n    \"breakpoints\": [\n      259,\n      4095\n    ]\n  }\n}\n";
+   const savedCpuSource="ORG 100\nLDA 200\nADD 201\nSTA 202\nHLT\nORG 200\nDEC 5\nDEC 3\nDEC 0\nEND";
+   const savedCpuFiles=new DataTransfer();
+   savedCpuFiles.items.add(new File([savedCpuBytes],"native-cpu-checkpoint.mano",{type:"application/json"}));
+   const nativeCpuInput=sourceNode("home-project-input");
+   nativeCpuInput.files=savedCpuFiles.files;
+   nativeCpuInput.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>!!sourceNode("cpu-checkpoint-preview"),"Installed CPU snapshot");
+   if(sourceNode("cpu-checkpoint-pc").textContent!=="101"||sourceNode("cpu-checkpoint-ac").textContent!=="0005"||
+      sourceNode("cpu-checkpoint-inpr").textContent!=="9E"||
+      sourceNode("cpu-checkpoint-preview").querySelector('[data-address="103"]')?.dataset.breakpoint!=="true")
+     throw Error("Installed CPU snapshot did not preserve registers or breakpoint");
+   const cpuAddress=sourceNode("cpu-checkpoint-memory-address");
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(cpuAddress,"201");
+   cpuAddress.dispatchEvent(new Event("input",{bubbles:true}));
+   await wait(()=>cpuAddress.value==="201","Installed memory address entry");
+   cpuAddress.form.requestSubmit();
+   await wait(()=>sourceNode("cpu-checkpoint-preview").querySelector('[data-address="201"] td')?.textContent==="0007",
+              "Installed CPU snapshot preserves manually edited memory");
+   if(sourceNode("cpu-checkpoint-preview").querySelector('[data-address="202"] td')?.textContent!=="0000")
+      throw Error("Installed CPU snapshot did not preserve sparse zero");
+   await clickWhenEnabled('[data-testid="cpu-checkpoint-source-toggle"]',70);
+   await wait(()=>sourceNode("cpu-checkpoint-source")?.textContent===savedCpuSource,"Stored Assembly preserved");
+   sourceNode("cpu-checkpoint-source").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+   await wait(()=>!sourceNode("cpu-checkpoint-preview"));
+   if(document.activeElement!==sourceNode("home-project-open"))throw Error("Closing installed CPU snapshot did not return focus");
    await clickWhenEnabled('[data-testid="nav-lab"]',57);
    await wait(()=>document.querySelector('[data-testid="outputs"][data-engine="rust"] [data-probe="Y"]')?.textContent==="1");
    await invoke("frontend_ready");
