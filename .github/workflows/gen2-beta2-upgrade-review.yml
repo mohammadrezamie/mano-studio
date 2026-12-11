@@ -28,6 +28,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Guard reviewed parent and closed updater configuration
+        shell: pwsh
+        env:
+          REVIEWED_PARENT: be32b47a787243a5b94888ed4cd5b3a6fc62f66e
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ($env:PR_BASE -cne $env:REVIEWED_PARENT) { throw 'Review base moved; reconcile before qualification' }
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.identifier -cne 'io.manostudio.gen2.beta' -or $config.version -cne '1.1.0-beta.2' -or $config.productName -cne 'Mano Studio Gen2 Beta') { throw 'Wrong candidate identity' }
+          if ($config.plugins.updater.pubkey -cne '' -or @($config.plugins.updater.endpoints).Count -ne 0 -or $config.plugins.updater.requireSignedVersion -ne $true -or $config.plugins.updater.allowDowngrades -ne $false) { throw 'Updater must remain closed' }
       - name: Verify canonical logo and deterministic installer artwork
         run: node --test test-brand-geometry.mjs
       - name: Build React workbench

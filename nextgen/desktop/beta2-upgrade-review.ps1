@@ -62,7 +62,7 @@ $newSetup = $setups[0].FullName
 $newExeHash = Hash (Join-Path $PSScriptRoot 'src-tauri\target\release\mano-studio-gen2.exe')
 $evidence = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'evidence\installed-app.json') -Raw | ConvertFrom-Json
 # Prior smoke must have completed; independently compare actual installed bytes below.
-if (!$evidence) { throw 'Missing earlier installed-app evidence' }
+if (!$evidence -or $evidence.sha256 -cne $newExeHash -or $evidence.setup_sha256 -cne (Hash $newSetup)) { throw 'Earlier installed-app evidence does not bind these exact bytes' }
 $doc = Join-Path $root 'original.mano'
 [IO.File]::WriteAllText($doc,'{"format":"mano-project","version":1,"kind":"architecture","payload":{"parts":[],"links":[],"layout":{},"steps":4}}',[Text.UTF8Encoding]::new($false))
 $docHash = Hash $doc
