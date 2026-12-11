@@ -2,7 +2,7 @@ import {useRef,useState,type PointerEvent,type KeyboardEvent} from "react";
 import {CANVAS_WIDTH,CANVAS_HEIGHT,NODE_W,NODE_H,clampPoint,inputs,outputs,type Graph,type Layout,type Point,type Part} from "./architectureProject";
 type Endpoint={id:string;port:number};
 type Props={lang:"en"|"fa";graph:Graph;layout:Layout;source:Endpoint|null;disabled:boolean;frame?:{outputs:Record<string,number[]>};onSelect:(e:Endpoint|null)=>void;onConnect:(p:Part,i:number)=>void;onMove:(id:string,p:Point)=>void;onArrange:()=>void};
-const pinY=(i:number)=>46+i*27;
+const pinY=(i:number)=>45+i*24;
 export function ArchitectureCanvas({lang,graph,layout,source,disabled,frame,onSelect,onConnect,onMove,onArrange}:Props){
  const fa=lang==="fa",svg=useRef<SVGSVGElement>(null),drag=useRef<{id:string;pointer:number;start:Point;origin:Point}|null>(null);
  const [preview,setPreview]=useState<{id:string;point:Point}|null>(null),[zoom,setZoom]=useState(100);
@@ -32,7 +32,7 @@ export function ArchitectureCanvas({lang,graph,layout,source,disabled,frame,onSe
  <rect width={NODE_W} height={NODE_H} rx="12"/>
  <g role="button" tabIndex={disabled?-1:0} aria-label={(fa?"حرکت ":"Move ")+p.id} data-testid={"arch-move-"+p.id} className="archDrag" onPointerDown={e=>down(e,p.id)} onPointerMove={move} onPointerUp={e=>end(e,true)} onPointerCancel={e=>end(e,false)} onLostPointerCapture={e=>end(e,false)} onKeyDown={e=>keyMove(e,p.id)}>
  <rect x="1" y="1" width={NODE_W-2} height="31" rx="10"/><text x="12" y="21">{p.id} · {p.width}b</text>
- </g><text x={NODE_W/2} y="108" className="archKind">{p.kind.toUpperCase()}</text>
+ </g><text x={NODE_W/2} y="115" className="archKind">{p.kind.replaceAll("_"," ").toUpperCase()}</text>
  {inputs(p).map(([name,w],i)=>{const occupied=graph.links.some(l=>l.to===p.id&&l.input===i),allowed=!disabled&&!occupied&&!!sourcePart&&outputs(sourcePart)[source!.port]?.[1]===w;const activate=()=>{if(allowed)onConnect(p,i);};return <g key={i} className="archCanvasPort" data-available={allowed} data-connected={occupied} role="button" tabIndex={allowed?0:-1} aria-disabled={!allowed} aria-label={p.id+" "+name+" "+w+" bit input"} data-testid={"arch-canvas-in-"+p.id+"-"+i} onClick={activate} onKeyDown={e=>keyActivate(e,activate)}><circle cx="0" cy={pinY(i)} r="9"/><text x="14" y={pinY(i)+4}>{name} {w}b</text></g>;})}
  {outputs(p).map(([name,w],i)=>{const active=source?.id===p.id&&source.port===i,activate=()=>{if(!disabled)onSelect(active?null:{id:p.id,port:i});};return <g key={"o"+i} className="archCanvasPort" data-selected={active} role="button" tabIndex={disabled?-1:0} aria-disabled={disabled} aria-pressed={active} aria-label={p.id+" "+name+" "+w+" bit output"} data-testid={"arch-canvas-out-"+p.id+"-"+i} onClick={activate} onKeyDown={e=>keyActivate(e,activate)}><circle cx={NODE_W} cy={pinY(i)} r="9"/><text x={NODE_W-14} y={pinY(i)+4} textAnchor="end">{name} {w}b</text></g>;})}
  </g>;})}

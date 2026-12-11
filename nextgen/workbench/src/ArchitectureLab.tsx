@@ -7,14 +7,16 @@ type Frame={edge:number;outputs:Record<string,number[]>};
 type Endpoint={id:string;port:number};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const invoke=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__?.core?.invoke;
-const names:Record<Kind,string>={constant:"Constant",register:"Register",add:"Adder",and:"AND",xor:"XOR",not:"NOT",mux:"MUX",zero:"Zero detector",probe:"Probe"};
-const persian:Record<Kind,string>={constant:"ثابت",register:"ثبات",add:"جمع‌کننده",and:"AND",xor:"XOR",not:"NOT",mux:"مالتی‌پلکسر",zero:"تشخیص صفر",probe:"نمایشگر"};
+const names:Record<Kind,string>={constant:"Constant",register:"Register",add:"Adder",and:"AND",xor:"XOR",not:"NOT",mux:"MUX",zero:"Zero detector",probe:"Probe",alu:"ALU",counter:"Counter",shift_register:"Shift register",decoder:"4-to-16 decoder",ram:"16-word RAM"};
+const persian:Record<Kind,string>={constant:"ثابت",register:"ثبات",add:"جمع‌کننده",and:"AND",xor:"XOR",not:"NOT",mux:"مالتی‌پلکسر",zero:"تشخیص صفر",probe:"نمایشگر",alu:"واحد حساب و منطق",counter:"شمارنده",shift_register:"شیفت رجیستر",decoder:"دیکدر ۴ به ۱۶",ram:"حافظه ۱۶ کلمه‌ای"};
 const observed=(p:Part)=>p.kind==="probe"?[["IN",p.width] as [string,number]]:outputs(p);
 const hex=(v:number,w:number)=>v.toString(16).toUpperCase().padStart(Math.ceil(w/4),"0");
 const part=(id:string,kind:Kind,width:number,value:number|null=null):Part=>({id,kind,width,initial:value});
 const wire=(from:string,output:number,to:string,input:number):Link=>({from,output,to,input});
 const counter=()=>({parts:[part("Q","register",4,14),part("One","constant",4,1),part("En","constant",1,1),part("Sum","add",4),part("Display","probe",4)],links:[wire("Q",0,"Sum",0),wire("One",0,"Sum",1),wire("Sum",0,"Q",0),wire("En",0,"Q",1),wire("Q",0,"Display",0)]});
 const swap=()=>({parts:[part("A","register",8,0x12),part("B","register",8,0x34),part("En","constant",1,1)],links:[wire("A",0,"B",0),wire("B",0,"A",0),wire("En",0,"A",1),wire("En",0,"B",1)]});
+const memoryExample=()=>({parts:[part("Count","counter",4,0),part("En","constant",1,1),part("Reset","constant",1,0),part("Data","constant",8,0xA5),part("Mem","ram",8),part("Decode","decoder",4),part("Display","probe",8)],links:[wire("En",0,"Count",0),wire("Reset",0,"Count",1),wire("Count",0,"Mem",0),wire("Data",0,"Mem",1),wire("En",0,"Mem",2),wire("Count",0,"Decode",0),wire("Mem",0,"Display",0)]});
+const aluExample=()=>({parts:[part("A","constant",8,255),part("B","constant",8,1),part("Op","constant",4,0),part("ALU","alu",8),part("Flag","probe",1)],links:[wire("A",0,"ALU",0),wire("B",0,"ALU",1),wire("Op",0,"ALU",2),wire("ALU",2,"Flag",0)]});
 const validFrames=(raw:unknown,parts:Part[],steps:number):raw is {frames:Frame[]}=>{
  if(!raw||typeof raw!=="object"||!("frames" in raw)||!Array.isArray(raw.frames)||raw.frames.length!==steps+1)return false;
  return raw.frames.every((f,i)=>f&&f.edge===i&&f.outputs&&typeof f.outputs==="object"&&!Array.isArray(f.outputs)&&Object.keys(f.outputs).length===parts.length&&parts.every(p=>{
@@ -54,7 +56,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
    else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="architecture.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setStatus("downloaded");}
   }catch{if(id===rev.current)setStatus("error");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
- function add(){if(parts.length>=64)return;let i=1;while(byId.has("P"+i))i++;edit({...graph,parts:[...parts,part("P"+i,kind,width,initial(kind)?0:null)]});}
+ function add(){if(parts.length>=64)return;let i=1;while(byId.has("P"+i))i++;edit({...graph,parts:[...parts,part("P"+i,kind,kind==="decoder"?4:width,initial(kind)?0:null)]});}
  function remove(id:string){edit({parts:parts.filter(p=>p.id!==id),links:links.filter(l=>l.from!==id&&l.to!==id)});}
  function connect(to:Part,input:number){
   if(!source||blocked)return;const from=byId.get(source.id);if(!from||outputs(from)[source.port]?.[1]!==inputs(to)[input]?.[1])return;
@@ -73,11 +75,18 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  <div className="seqControls">
  <button data-testid="arch-counter" disabled={blocked} onClick={()=>edit(counter(),true)}>{fa?"شمارنده نمونه":"Counter example"}</button>
  <button data-testid="arch-swap" disabled={blocked} onClick={()=>edit(swap(),true)}>{fa?"تبادل ثبات‌ها":"Register swap"}</button>
+ <button data-testid="arch-memory" disabled={blocked} onClick={()=>edit(memoryExample(),true)}>{fa?"شمارنده و حافظه":"Counter and RAM"}</button>
+ <button data-testid="arch-alu" disabled={blocked} onClick={()=>edit(aluExample(),true)}>{fa?"نمونه ALU":"ALU example"}</button>
  <button data-testid="arch-empty" disabled={blocked} onClick={()=>edit({parts:[],links:[]},true)}>{fa?"مدار خالی":"Empty graph"}</button>
  </div>
  <div className="seqControls"><label>{fa?"قطعه":"Component"}<select data-testid="arch-kind" value={kind} disabled={blocked} onChange={e=>setKind(e.target.value as Kind)}>{kinds.map(k=><option key={k} value={k}>{fa?persian[k]:names[k]}</option>)}</select></label>
- <label>{fa?"پهنای بیت":"Bit width"}<select data-testid="arch-width" value={width} disabled={blocked} onChange={e=>setWidth(Number(e.target.value))}>{[1,4,8,16].map(w=><option key={w}>{w}</option>)}</select></label>
+ <label>{fa?"پهنای بیت":"Bit width"}<select data-testid="arch-width" value={kind==="decoder"?4:width} disabled={blocked||kind==="decoder"} onChange={e=>setWidth(Number(e.target.value))}>{[1,4,8,16].map(w=><option key={w}>{w}</option>)}</select></label>
  <button data-testid="arch-add" disabled={blocked||parts.length>=64} onClick={add}>{fa?"افزودن":"Add component"}</button></div>
+ <details className="architectureHelp"><summary>{fa?"راهنمای قطعات پیشرفته":"Advanced component reference"}</summary>
+ <p>{fa?"ALU با ورودی OP چهار بیتی انتخاب می‌شود. خروجی C در تفریق به معنی نبود قرض است؛ Z برای نتیجه صفر فعال می‌شود.":"ALU uses a 4-bit OP selector. C means no borrow for subtraction; Z indicates a zero result."}</p>
+ <div className="cpuTraceTable"><table dir="ltr"><thead><tr><th>OP (hex)</th><th>Operation</th></tr></thead><tbody>{["ADD","SUB","AND","OR","XOR","NOT A","SHL A","SHR A","ASR A","ROL A","ROR A","PASS A","PASS B","INC A","DEC A","NAND"].map((n,i)=><tr key={i}><td>{i.toString(16).toUpperCase()}</td><td>{n}</td></tr>)}</tbody></table></div>
+ <p>{fa?"RST شمارنده بر EN اولویت دارد. در شیفت رجیستر DIR=0 شیفت چپ و DIR=1 شیفت راست است. حافظه ۱۶ کلمه از صفر شروع می‌شود؛ خواندن ترکیبی، نوشتن با WE در لبه و با آدرس پیش از لبه است.":"Counter RST overrides EN. Shift register DIR=0 shifts left and DIR=1 shifts right. RAM starts with 16 zero words; read is combinational and WE writes at the edge using the pre-edge address."}</p>
+ </details>
  <p className="hint">{fa?"یک خروجی و سپس ورودی هم‌پهنای آزاد را انتخاب کنید. اتصال قبلی باید ابتدا حذف شود.":"Select an output, then an unused input with the same width. Remove an existing link before replacing it."}</p>
  <p data-testid="arch-selection" role="status" dir="ltr">{source?source.id+"."+outputs(byId.get(source.id)!)[source.port][0]:"—"}</p>
  <ArchitectureCanvas lang={lang} graph={graph} layout={layout} source={source} disabled={blocked} frame={current} onSelect={setSource} onConnect={connect} onMove={move} onArrange={arrange}/>

@@ -1527,6 +1527,21 @@ async function ready(){
    await wait(()=>sourceNode("arch-position")?.textContent==="0 / 0"&&sourceNode("arch-value-S")?.textContent==="SUM 0 · C 1","Replayed saved native graph");
    if(sourceNode("arch-wire-0")?.dataset.value!=="15")throw Error("Wire value must come from native replay");
    }
+   {
+   stage=92;
+   await clickWhenEnabled('[data-testid="arch-alu"]',92);
+   await clickWhenEnabled('[data-testid="arch-run"]',92);
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 0"&&sourceNode("arch-value-ALU")?.textContent==="Y 00 · C 1 · Z 1","Native ALU overflow");
+   await clickWhenEnabled('[data-testid="arch-memory"]',92);
+   const steps=sourceNode("arch-steps");
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(steps,"16");
+   steps.dispatchEvent(new Event("input",{bubbles:true}));
+   await wait(()=>sourceNode("arch-steps")?.value==="16","RAM edge count");
+   await clickWhenEnabled('[data-testid="arch-run"]',92);
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 16"&&sourceNode("arch-value-Mem")?.textContent==="OUT 00","RAM initial zero");
+   await clickWhenEnabled('[data-testid="arch-last"]',92);
+   await wait(()=>sourceNode("arch-value-Mem")?.textContent==="OUT A5"&&sourceNode("arch-value-Decode")?.textContent==="Y 0001","RAM wrap and decoder");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

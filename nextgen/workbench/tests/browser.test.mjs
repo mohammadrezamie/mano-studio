@@ -4672,3 +4672,33 @@ test("Spatial architecture project preserves layout and validated topology in bo
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
+
+test("Expanded word-component catalog, three-output ALU and RAM native replay",async()=>{
+ const url="http://127.0.0.1:4294";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4294","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.expandedCalls=[];window.expandedBad=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_architecture")return {};
+ window.expandedCalls.push(args);
+ if(args.parts.some(p=>p.kind==="alu"))return {frames:[{edge:0,outputs:{A:[255],B:[1],Op:[0],ALU:[0,1,window.expandedBad?2:1],Flag:[1]}}]};
+ return {frames:Array.from({length:17},(_,edge)=>({edge,outputs:{Count:[edge%16],En:[1],Reset:[0],Data:[165],Mem:[edge===16?165:0],Decode:[1<<(edge%16)],Display:[edge===16?165:0]}}))};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ await get("arch-alu").click();await get("arch-steps").fill("0");await get("arch-run").click();await get("arch-position").waitFor();
+ assert.equal(await get("arch-value-ALU").textContent(),"Y 00 · C 1 · Z 1");
+ assert.equal(await get("arch-wire-3").getAttribute("data-value"),"1");
+ assert.equal(await get("arch-canvas-out-ALU-2").count(),1);
+ await page.evaluate(()=>window.expandedBad=true);await get("arch-run").click();await get("arch-error").waitFor();assert.equal(await get("arch-position").count(),0);
+ await get("arch-memory").click();await get("arch-steps").fill("16");await get("arch-run").click();await get("arch-position").waitFor();assert.equal(await get("arch-value-Mem").textContent(),"OUT 00");
+ await get("arch-last").click();assert.equal(await get("arch-value-Mem").textContent(),"OUT A5");assert.equal(await get("arch-value-Decode").textContent(),"Y 0001");
+ await get("arch-empty").click();await get("arch-kind").selectOption("decoder");assert.equal(await get("arch-width").inputValue(),"4");assert.equal(await get("arch-width").isDisabled(),true);await get("arch-add").click();assert.match(await get("arch-canvas-out-P1-0").getAttribute("aria-label"),/16 bit output/);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});

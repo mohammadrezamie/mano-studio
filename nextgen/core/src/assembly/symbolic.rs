@@ -1,6 +1,6 @@
 //! Two-pass symbolic assembler for the Basic Computer's named instructions.
 //! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
-use super::{assembly_body,assembly_lines,assembly_source,encode_listing,fault,operand_fault,memory_operand,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
+use super::{assembly_body,assembly_code,symbolic_operand_prefix,assembly_lines,assembly_source,encode_listing,fault,operand_fault,memory_operand,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
 use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -77,7 +77,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
             }
         }
         if body.is_empty(){continue;}
-        if !used.insert(location){return Err(fault(line,"ASM_OVERLAP","Memory address already allocated by this program"));}
+        if !used.insert(location){return Err(operand_fault(raw,0,line,"ASM_OVERLAP","Memory address already allocated by this program"));}
         pending.push(Pending{line,address:location as u16,text:body.to_owned(),raw});
         location+=1;
     }
@@ -102,7 +102,8 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                 let mut listing=p.text.clone();
                 let mut memory_operand_index=None;
                 if MEMORY.contains(&t[0]){
-                    let (operand,indirect,operand_index)=memory_operand(&t,p.raw,p.line)?;
+                    let code=assembly_code(p.raw);
+                    let (operand,indirect,operand_index)=memory_operand(&t,code,symbolic_operand_prefix(code),p.line)?;
                     memory_operand_index=Some(operand_index);
                     if let Some(a)=symbols.get(operand){
                         listing=format!("{} {}{:03X}",t[0],if indirect{"I "}else{""},a);

@@ -96,7 +96,7 @@ function isAssemblyLabelDiagnostic(code:string){
  return code==="ASM_LABEL"||code==="ASM_DUPLICATE_LABEL";
 }
 function isAssemblyDirectiveDiagnostic(code:string){
- return code==="ASM_DIRECTIVE"||code==="ASM_AFTER_END";
+ return code==="ASM_DIRECTIVE"||code==="ASM_AFTER_END"||code==="ASM_OVERLAP";
 }
 export function assemblyDiagnosticColumn(code:string,column:unknown):number|undefined{
  if(typeof column!=="number"||!Number.isSafeInteger(column))return;
