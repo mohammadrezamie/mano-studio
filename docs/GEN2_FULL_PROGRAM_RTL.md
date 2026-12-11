@@ -39,3 +39,16 @@ Graphify main 1e1d36aee3ff11c2ffa6b6d68ee2f94c7a120a77; rank, assembly_to_rtl im
 ## Full-size memory regression
 
 The full-program test fills all 4,096 addresses with the longest named indirect microoperation sequence in the current canonical table. The image previously failed in the intermediate addressed renderer at instruction 3,732. The full-program exporter now keeps the existing one MiB bound, and the forward compiler independently reconstructs all 4,096 address/word pairs and the entry point. The separate addressed listing still enforces its own existing bound. This changes rendering and avoids reassembling the same input; it does not change the file format, accepted instruction semantics, or any release.
+
+## Independent sparse-image corpus
+
+Build each expected 16-bit word from literal Basic Computer opcodes or data
+values, independently of the assembler and reverse conversion. Across 384
+sparse programs and 18,306 allocated words, check the literal ordered
+address/word pairs and first executable address both before and after the
+Assembly to program RTL to Assembly round trip. Vary data-first allocation,
+source-order jumps, direct and indirect operands, negative data, BOM,
+Persian comments, and LF/CRLF/CR transport. Reject 768 altered programs
+with a different declared entry or an unexpected token after the end
+directive. This is a deterministic interchange check; it does not simulate
+the execution of these generated programs or change product behavior.
