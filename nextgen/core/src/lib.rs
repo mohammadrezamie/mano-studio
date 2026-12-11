@@ -14,6 +14,7 @@ pub mod memory;
 pub mod virtual_memory;
 pub mod io_transfer;
 pub mod io_control;
+pub mod multiprocessor;
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MAX_NODES: usize = 10_000;

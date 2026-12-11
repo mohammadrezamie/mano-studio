@@ -1425,6 +1425,28 @@ async function ready(){
    await clickWhenEnabled('[data-testid="irq-last"]',83);
    await wait(()=>sourceNode("irq-service")?.textContent.startsWith("Service: —"),"IRQ completed service");
    }
+   {
+   stage=84;
+   const f=await invoke("trace_fabric",{fabric:"crossbar",policy:"rotating",requests:[{master:0,address:0,write:7},{master:1,address:16,write:9}]});
+   if(f.frames.length!==1||f.frames[0].transfers.length!==2||f.ram[0]!==7||f.ram[16]!==9)throw Error("Native crossbar mismatch");
+   await clickWhenEnabled('[data-testid="jump-academy-multiprocessor"]',84);
+   await clickWhenEnabled('[data-testid="mp-run"]',84);
+   await wait(()=>sourceNode("mp-position")?.textContent==="1 / 5","Shared bus trace");
+   stage=85;
+   await clickWhenEnabled('[data-testid="mp-mode-sync"]',85);
+   await clickWhenEnabled('[data-testid="mp-run"]',85);
+   await wait(()=>!!sourceNode("mp-position"),"Synchronization trace");
+   await clickWhenEnabled('[data-testid="mp-last"]',85);
+   await wait(()=>sourceNode("mp-final")?.textContent==="0001 / 0002 · COMPLETE","Lost update");
+   stage=86;
+   const c=await invoke("trace_coherence",{accesses:[{kind:"write",cpu:0,address:0,value:7},{kind:"read",cpu:1,address:0}]});
+   if(c.frames[1].value!==7||c.frames[1].ram[0]!==7||c.frames[1].lines[0].state!=="Shared")throw Error("Native MSI read intervention mismatch");
+   await clickWhenEnabled('[data-testid="mp-mode-msi"]',86);
+   await clickWhenEnabled('[data-testid="mp-run"]',86);
+   await wait(()=>!!sourceNode("mp-position"),"MSI trace");
+   await clickWhenEnabled('[data-testid="mp-last"]',86);
+   await wait(()=>sourceNode("mp-event")?.textContent.startsWith("Writeback"),"MSI dirty eviction");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

@@ -945,7 +945,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),9);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),10);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -4475,6 +4475,32 @@ test("I/O control replays rejected handshakes and priority IRQ in both locales",
  await get("irq-source").fill("request 4");assert.equal(await get("irq-run").isDisabled(),true);
  await get("irq-source").fill("request 2");await get("irq-run").click();await get("irq-position").waitFor();assert.equal(await get("irq-winner").textContent(),"Winner 2 · Vector 0108");
  assert.deepEqual(await page.evaluate(()=>window.controlCalls),[{mode:"source",actions:[{kind:"offer",value:171},{kind:"release_ready"}]},{actions:[{kind:"request",device:2}]}]);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Multiprocessor lab replays native fabric and MSI evidence and rejects invalid input in both locales",async()=>{
+ const url="http://127.0.0.1:4288";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4288","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.mpCalls=[];window.badMp=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command==="trace_fabric"){window.mpCalls.push(args);const ram=Array(64).fill(0);ram[0]=7;ram[16]=9;return {frames:[{pending:[1,1,0,0],waiting:[],priority:[1,2,0,0],transfers:[{master:0,bank:0,address:0,write:7,old:0,value:7},{master:1,bank:1,address:16,write:9,old:0,value:9}]}],ram,served:[1,1,0,0],waited:[0,0,0,0]};}
+ if(command==="trace_coherence"){window.mpCalls.push(args);return {frames:[{bus:"ReadExclusive",value:7,lines:[{state:"Modified",address:0,value:7},{state:"Invalid",address:null,value:0}],ram:Array(16).fill(0),writebacks:[],invalidated:false},{bus:"Read",value:7,lines:[{state:window.badMp?"Modified":"Shared",address:0,value:7},{state:"Shared",address:0,value:7}],ram:[7,...Array(15).fill(0)],writebacks:[0],invalidated:false}]};}
+ return {};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-multiprocessor").click();
+ await get("mp-source").fill("4 R 00");assert.equal(await get("mp-run").isDisabled(),true);
+ await get("mp-source").fill("0 W 00 0007\n1 W 10 0009");await get("mp-fabric").selectOption("crossbar");await get("mp-run").click();await get("mp-position").waitFor();assert.match(await get("mp-event").textContent(),/P0, P1/);
+ await get("mp-mode-msi").click();await get("mp-source").fill("0 R 10");assert.equal(await get("mp-run").isDisabled(),true);
+ await get("mp-source").fill("0 W 0 0007\n1 R 0");await get("mp-run").click();await get("mp-position").waitFor();await get("mp-next").click();assert.match(await get("mp-event").textContent(),/Value 0007.*Writeback 0/);
+ await page.evaluate(()=>window.badMp=true);await get("mp-run").click();await get("mp-error").waitFor();assert.equal(await get("mp-position").count(),0);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
