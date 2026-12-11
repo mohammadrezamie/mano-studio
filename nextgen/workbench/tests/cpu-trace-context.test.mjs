@@ -132,7 +132,7 @@ test("Assembly translator and Computer point to the exact pasted marker",async()
  }finally{await browser?.close();server.kill();}
 });
 
-for(const [row,label,replacement,code,prefix="# transport note\nORG 100\n"] of [
+for(const [row,label,replacement,code,prefix="# transport note\nORG 100\n",suffix="\nHLT\nVALUE, DEC 5\nEND"] of [
  ["\tNEXT,\u2003LDA I  MISSING ; comment","MISSING","VALUE","ASM_UNDEFINED_LABEL"],
  ["\tNEXT,\u2003LDA I  0x1000 ; comment","0x1000","0x300","ASM_RANGE"],
  ["\tNEXT:\u2003LDA  0xG ; comment","0xG","0x300","ASM_ADDRESS"],
@@ -144,13 +144,17 @@ for(const [row,label,replacement,code,prefix="# transport note\nORG 100\n"] of [
  ["HŁT ; comment","HŁT","CLA","ASM_OPCODE",""],
  ["\tNEXT, WATT ; comment","WATT","INC","ASM_OPCODE"],
  ["\tNEXT: CLA 42\u0085 ; comment","42","","ASM_OPERAND"],
+ ["ORG ; missing","ORG","ORG 100","ASM_DIRECTIVE",""],
+ ["\tDATA,\u2003DEC -1  EXTRA ; comment","EXTRA","","ASM_DIRECTIVE"],
+ ["\tAFTER, CLA ; follows end","AFTER","# AFTER","ASM_AFTER_END","HLT\nEND\n",""],
+
 ]){
 test(`Assembly translator and Computer select only the diagnosed token (${code})`,async()=>{
  const url="http://127.0.0.1:4269";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4269","--strictPort"],{stdio:"ignore"});
  const traces=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
  const line=prefix.split("\n").length,column=Array.from(row.slice(0,row.indexOf(label))).length+1;
- const invalid=prefix+row+"\nHLT\nVALUE, DEC 5\nEND";
+ const invalid=prefix+row+suffix;
  const at=prefix.length+row.indexOf(label);
  const fixed=invalid.slice(0,at)+replacement+invalid.slice(at+label.length);
  let browser;

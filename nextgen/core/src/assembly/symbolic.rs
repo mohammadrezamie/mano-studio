@@ -26,9 +26,9 @@ fn valid_label(s:&str)->bool{
         &&!matches!(s,"I"|"X"|"ORG"|"DEC"|"HEX"|"END")
         &&!MEMORY.contains(&s)&&!FIXED.iter().any(|(n,_)|*n==s)
 }
-// Only called for rows with an explicit label separator. For an empty label,
-// the first non-whitespace scalar is the separator itself.
-fn label_fault(raw:&str,line:usize,code:&'static str,message:&'static str)->EncodeError{
+// Anchor a whole-row rejection or an invalid label at its first source scalar.
+// For an empty label the first non-whitespace scalar is the separator itself.
+fn row_start_fault(raw:&str,line:usize,code:&'static str,message:&'static str)->EncodeError{
     let leading=raw.len()-raw.trim_start().len();
     EncodeError{column:Some(raw[..leading].chars().count()+1),..fault(line,code,message)}
 }
@@ -47,22 +47,25 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         // Slash comments are traditional Mano assembly syntax.
         let text=assembly_body(raw).to_ascii_uppercase();
         if text.is_empty(){continue;}
-        if ended{return Err(fault(line,"ASM_AFTER_END","Unexpected source after END"));}
+        if ended{return Err(row_start_fault(raw,line,"ASM_AFTER_END","Unexpected source after END"));}
         let (label,body)=if let Some((a,b))=text.split_once([',',':']){
             let name=a.trim();
-            if !valid_label(name){return Err(label_fault(raw,line,"ASM_LABEL","Invalid or reserved label"));}
+            if !valid_label(name){return Err(row_start_fault(raw,line,"ASM_LABEL","Invalid or reserved label"));}
             (Some(name),b.trim())
         }else{(None,text.as_str())};
         let tokens=body.split_whitespace().collect::<Vec<_>>();
         let opcode=tokens.first().copied().unwrap_or("");
         if opcode=="ORG"||opcode=="END"{
-            if label.is_some(){return Err(label_fault(raw,line,"ASM_LABEL","ORG and END cannot have labels"));}
+            if label.is_some(){return Err(row_start_fault(raw,line,"ASM_LABEL","ORG and END cannot have labels"));}
             if opcode=="ORG"{
-                if tokens.len()!=2{return Err(fault(line,"ASM_DIRECTIVE","ORG requires one hexadecimal address"));}
+                if tokens.len()!=2{
+                    let token=if tokens.len()==1{0}else{2};
+                    return Err(operand_fault(raw,token,line,"ASM_DIRECTIVE","ORG requires one hexadecimal address"));
+                }
                 location=usize::from(hex(tokens[1],0xfff,line)
                     .map_err(|d|operand_fault(raw,1,line,d.code,d.message))?);
             }else{
-                if tokens.len()!=1{return Err(fault(line,"ASM_DIRECTIVE","END takes no operand"));}
+                if tokens.len()!=1{return Err(operand_fault(raw,1,line,"ASM_DIRECTIVE","END takes no operand"));}
                 ended=true;
             }
             continue;
@@ -70,7 +73,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         if location>=4096{return Err(fault(line,"ASM_RANGE","Program exceeds 4096 memory words"));}
         if let Some(name)=label{
             if symbols.insert(name.to_owned(),location as u16).is_some(){
-                return Err(label_fault(raw,line,"ASM_DUPLICATE_LABEL","Duplicate label"));
+                return Err(row_start_fault(raw,line,"ASM_DUPLICATE_LABEL","Duplicate label"));
             }
         }
         if body.is_empty(){continue;}
@@ -91,7 +94,10 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
             }
             ["HEX",v]=>hex(v,0xffff,p.line)
                 .map_err(|d|operand_fault(p.raw,1,p.line,d.code,d.message))?,
-            ["DEC"|"HEX",..]=>return Err(fault(p.line,"ASM_DIRECTIVE","Data directive requires exactly one value")),
+            ["DEC"|"HEX",..]=>{
+                let token=if t.len()==1{0}else{2};
+                return Err(operand_fault(p.raw,token,p.line,"ASM_DIRECTIVE","Data directive requires exactly one value"));
+            }
             _=>{
                 let mut listing=p.text.clone();
                 let mut memory_operand_index=None;
