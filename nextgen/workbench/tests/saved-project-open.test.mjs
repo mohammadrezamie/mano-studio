@@ -487,3 +487,69 @@ test("Large Qt diagrams stay editable with exact coordinates across overview, de
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Windows CRLF transport does not spend the normalized source's UTF-8 byte budget",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const max=1024*1024;
+  // Match the near-boundary canonical image emitted by the full-program RTL engine.
+  const body=["# ISZ I","T0: AR ← PC","T1: IR ← M[AR], PC ← PC + 1",
+   "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)","D7' I T3: AR ← M[AR]",
+   "D6T4: DR ← M[AR]","D6T5: DR ← DR + 1",
+   "D6T6: M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1, SC ← 0"].join("\n");
+  const program="MANO-PROGRAM 1\nENTRY 000\n"+Array.from({length:4096},(_,i)=>
+   "\nWORD "+i.toString(16).toUpperCase().padStart(3,"0")+" EFFF\n"+body+"\n").join("")+"END-PROGRAM";
+  assert.equal(Buffer.byteLength(program),1_032_228);
+  const win=s=>s.replaceAll("\n","\r\n");
+  const row=("# "+ "a".repeat(1021)+"\n");
+  const remainder=max-4;
+  const assembly=row.repeat(Math.floor(remainder/row.length))+"#".padEnd(remainder%row.length,"a")+"\nHLT";
+  assert.equal(Buffer.byteLength(assembly),max);
+  const utf16=(source,big=false)=>{const bytes=Buffer.from("\uFEFF"+source,"utf16le");return big?bytes.swap16():bytes;};
+  for(const [lang,width] of [["en",1280],["fa",430]]){
+   const page=await browser.newPage({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await page.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+   const get=id=>page.getByTestId(id);
+   await page.goto(origin);
+   await get("nav-rtl").click();
+   await get("rtl-editor-toggle").click();
+   const cases=[
+    {file:"rtl-file-input",source:"rtl-source",prompt:"rtl-file",error:"rtl-error",code:"RTL_LIMIT",ext:"rtl",draft:"AC ← 0",canonical:program,wire:Buffer.from(win(program))},
+    {nav:"direction-reverse",file:"reverse-file",source:"reverse-source",prompt:"reverse-file",error:"reverse-error",code:"ASM_LIMIT",ext:"asm",draft:"CLA",canonical:assembly,big:true},
+    {nav:"nav-cpu",file:"cpu-file",source:"cpu-source",prompt:"cpu-file",error:"cpu-file-error",code:"ASM_LIMIT",ext:"asm",draft:"CLA",canonical:assembly,big:false},
+   ];
+   for(const c of cases){
+    if(c.nav)await get(c.nav).click();
+    const source=get(c.source),picker=get(c.file),error=get(c.error),confirm=get(c.prompt+"-confirm"),keep=get(c.prompt+"-cancel");
+    const pick=(buffer,name="classroom."+c.ext)=>picker.setInputFiles({name,buffer,mimeType:"application/octet-stream"});
+    await source.fill(c.draft);
+    const wire=c.wire??utf16(win(c.canonical),c.big);
+    assert.ok(wire.length>(c.wire?max:2*max+2)&&Buffer.byteLength(c.canonical)<=max);
+    await pick(wire);
+    await confirm.or(error).waitFor({timeout:8000});
+    assert.equal(await confirm.count(),1,"a transport-only CR must not exhaust the source allowance");
+    await keep.click();
+    assert.equal(await source.inputValue(),c.draft);
+    await pick(wire);
+    await confirm.click();
+    assert.ok(await source.inputValue()===c.canonical,"the entire normalized draft is recovered");
+    const oversized="#".repeat(max+1);
+    for(const bad of [Buffer.from(oversized),utf16(oversized,true),Buffer.alloc(4*max+3,0x20)]){
+     await pick(bad);
+     await error.filter({hasText:c.code}).waitFor();
+     assert.equal(await confirm.count(),0);
+     assert.ok(await source.inputValue()===c.canonical,"a rejected file must not replace the recovered draft");
+    }
+   }
+   assert.deepEqual(errors,[]);
+   assert.deepEqual(egress,[]);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

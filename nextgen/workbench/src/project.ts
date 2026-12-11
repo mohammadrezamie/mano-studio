@@ -8,8 +8,11 @@ import type {CircuitExtent,CircuitOrigin} from "./circuitCanvas";
 export const PROJECT_LIMIT=1024*1024;
 export const SOURCE_LIMIT_BYTES=1024*1024;
 const QT_SOURCE_PROJECT_LIMIT_BYTES=2_000_000;
-// Allow two transport bytes per single-byte editor character, plus the BOM.
-const UTF16_SOURCE_CONTAINER_LIMIT_BYTES=2*SOURCE_LIMIT_BYTES+2;
+// A CRLF can use twice the transport of its normalized LF. A marked UTF-16
+// file can additionally use two bytes per ASCII code unit. Bound the raw read
+// before decoding; readSourceText still enforces the normalized UTF-8 limit.
+const UTF8_SOURCE_TRANSPORT_BYTES=2*SOURCE_LIMIT_BYTES;
+const UTF16_SOURCE_CONTAINER_LIMIT_BYTES=4*SOURCE_LIMIT_BYTES+2;
 const isQtSourceProject=(name:string)=>/\.mano$/i.test(name);
 export function sourceContainerLimitError(bytes:number,name:string):"SOURCE_PROJECT_LIMIT"|"SOURCE_FILE_LIMIT"|null{
  if(isQtSourceProject(name))return bytes>QT_SOURCE_PROJECT_LIMIT_BYTES?"SOURCE_PROJECT_LIMIT":null;
@@ -66,10 +69,10 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
      (marker[0]===0&&marker[1]===0&&marker[2]===0xfe&&marker[3]===0xff))throw Error("SOURCE_FILE_UTF32");
   if(little||big)encoding=little?"utf-16le":"utf-16be";
  }
- // A single UTF-8 marker is transport, not editor text. Only marked
- // UTF-16 may use the wider transport allowance above.
+ // Unmarked text is still UTF-8 only. Allow its possible CRLF overhead,
+ // but do not grant it the larger cap reserved for marked UTF-16.
  const utf8MarkerBytes=marker[0]===0xef&&marker[1]===0xbb&&marker[2]===0xbf?3:0;
- if(encoding==="utf-8"&&!qtSource&&bytes.byteLength>SOURCE_LIMIT_BYTES+utf8MarkerBytes)throw Error("SOURCE_FILE_LIMIT");
+ if(encoding==="utf-8"&&!qtSource&&bytes.byteLength>UTF8_SOURCE_TRANSPORT_BYTES+utf8MarkerBytes)throw Error("SOURCE_FILE_LIMIT");
  // Retain every marker so that a second marker cannot vanish during decoding.
  let text:string;
  try{text=new TextDecoder(encoding,{fatal:true,ignoreBOM:true}).decode(bytes);}
