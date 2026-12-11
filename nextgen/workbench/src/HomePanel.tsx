@@ -1,6 +1,8 @@
-import {useRef,useState} from "react";
+import {Fragment,useRef,useState} from "react";
 import {ArrowRightLeft,BookOpen,CircuitBoard,Cpu,Activity,Search,ArrowUpRight,GraduationCap,FolderOpen} from "lucide-react";
 import {KarnaughPreview} from "./KarnaughPreview";
+import {DatabusPreview} from "./DatabusPreview";
+import {CpuCheckpointPreview} from "./CpuCheckpointPreview";
 import {StateFilePreview} from "./StateFilePreview";
 import type {SavedLogicPreview} from "./project";
 export type Workspace="home"|"rtl"|"cpu"|"lab"|"sequential"|"learn";
@@ -16,7 +18,7 @@ const fileStatus={
  en:{reading:"Reading project…",limit:"The project exceeds the supported size or component limit. No draft was changed.",invalid:"This file is not a valid supported Mano project. No draft was changed.",unsupported:"This Qt workspace is not supported here. Open it in the Qt edition; no draft was changed."},
  fa:{reading:"در حال خواندن پروژه…",limit:"اندازه یا تعداد قطعات پروژه بیش از حد مجاز است. هیچ پیش‌نویسی تغییر نکرد.",invalid:"این فایل یک پروژهٔ معتبر و پشتیبانی‌شدهٔ مانو نیست. هیچ پیش‌نویسی تغییر نکرد.",unsupported:"این محیط Qt اینجا پشتیبانی نمی‌شود. پروژه را در نسخهٔ Qt باز کنید. هیچ پیش‌نویسی تغییر نکرد."},
 };
-export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,logicPreview,onCloseLogicPreview}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;projectStatus:HomeProjectStatus|null;logicPreview:SavedLogicPreview|null;onCloseLogicPreview:()=>void}){
+export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,logicPreview,previewRevision,onCloseLogicPreview}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;projectStatus:HomeProjectStatus|null;logicPreview:SavedLogicPreview|null;previewRevision:number;onCloseLogicPreview:()=>void}){
  const fa=lang==="fa",[query,setQuery]=useState("");
  const fileInput=useRef<HTMLInputElement>(null),fileOpener=useRef<HTMLButtonElement>(null);
  const closePreview=()=>{onCloseLogicPreview();fileOpener.current?.focus();};
@@ -27,9 +29,11 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,lo
  <button type="button" data-testid="home-project-open" ref={fileOpener} aria-describedby={projectStatus?"home-project-status":undefined} onClick={()=>fileInput.current?.click()}><FolderOpen size={18}/>{fa?"باز کردن پروژهٔ ذخیره‌شده":"Open saved project"}</button>
  <input type="file" ref={fileInput} hidden data-testid="home-project-input" accept=".mano,.datmano,.json,application/json" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)onOpenProject(file);}}/>
  </div>{projectStatus&&<p id="home-project-status" data-testid="home-project-status" data-state={projectStatus} role={projectStatus==="reading"?"status":"alert"}>{fileStatus[lang][projectStatus]}</p>}</div><div className="homeDiagram" aria-hidden="true"><div>MEMORY</div><span>↕</span><div>12-bit address · 16-bit data</div><span>↕</span><div className="homeRegisters"><b>AC</b><b>DR</b><b>IR</b></div></div></div>
- {logicPreview&&(logicPreview.kind==="karnaugh"?
+ {logicPreview&&<Fragment key={previewRevision}>{logicPreview.kind==="karnaugh"?
   <KarnaughPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
-  <StateFilePreview project={logicPreview} lang={lang} onClose={closePreview}/>)}
+  logicPreview.kind==="databus"?<DatabusPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
+  logicPreview.kind==="cpu-run"?<CpuCheckpointPreview project={logicPreview} lang={lang} onClose={closePreview}/>:
+  <StateFilePreview project={logicPreview} lang={lang} onClose={closePreview}/>}</Fragment>}
  <div className="homeSectionHead"><div><h2>{fa?"محیط‌های کار":"Workspaces"}</h2><p className="hint">{fa?"پنج محیط در یک برنامه":"Five workspaces, one application"}</p></div><label className="homeSearch"><Search size={17}/><input data-testid="home-search" aria-label={fa?"جستجوی ابزار":"Find a workspace"} placeholder={fa?"جستجوی ابزار یا مفهوم":"Search tools or concepts"} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
  <div className="homeCards">{found.map(x=><button key={x.id} data-testid={"home-"+x.id} className={"homeTile "+x.kind} onClick={()=>onNavigate(x.id)}><span className="homeTileIcon"><x.icon size={23}/></span><strong>{x[lang]}</strong><span>{fa?x.faBody:x.enBody}</span><span className="homeTileLink">{fa?"باز کردن محیط":"Open workspace"}<ArrowUpRight size={15}/></span></button>)}</div>
  {!found.length&&<p role="status">{fa?"ابزاری پیدا نشد. عبارت دیگری بنویسید.":"No workspace found. Try another term."}</p>}

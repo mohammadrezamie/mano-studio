@@ -23,6 +23,26 @@ fn operand_fault(
     let prefix=source.find([',',':']).map_or(0,|at|at+1);
     token_fault(source,prefix,index,line,code,message)
 }
+/// Parse the same memory operand shape in numeric and symbolic Assembly.
+fn memory_operand<'a>(
+    tokens:&[&'a str],raw:&str,line:usize,
+)->Result<(&'a str,bool,usize),EncodeError>{
+    const MESSAGE:&str="Expected one memory address and optional I";
+    let at=|index|operand_fault(raw,index,line,"ASM_OPERAND",MESSAGE);
+    let Some(first)=tokens.get(1).copied() else{return Err(fault(line,"ASM_OPERAND",MESSAGE));};
+    if first=="I"{
+        let Some(address)=tokens.get(2).copied()else{return Err(fault(line,"ASM_OPERAND",MESSAGE));};
+        if address=="I"{return Err(at(2));}
+        if tokens.len()>3{return Err(at(3));}
+        return Ok((address,true,2));
+    }
+    match tokens.get(2).copied(){
+        None=>Ok((first,false,1)),
+        Some("I") if tokens.len()==3=>Ok((first,true,1)),
+        Some("I")=>Err(at(3)),
+        Some(_)=>Err(at(2)),
+    }
+}
 fn token_fault(
     source:&str,prefix:usize,index:usize,line:usize,code:&'static str,message:&'static str,
 )->EncodeError{
@@ -81,12 +101,7 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
         let tokens=text.split_whitespace().collect::<Vec<_>>();
         let Some(mnemonic)=tokens.first().copied() else{continue;};
         let word=if let Some(op)=MEMORY.iter().position(|&n|n==mnemonic){
-            let (literal,indirect,operand_index)=match tokens.as_slice(){
-                [_,a] if *a!="I"=>(*a,false,1),
-                [_,"I",a] if *a!="I"=>(*a,true,2),
-                [_,a,"I"] if *a!="I"=>(*a,true,1),
-                _=>return Err(fault(line,"ASM_OPERAND","Expected one memory address and optional I")),
-            };
+            let (literal,indirect,operand_index)=memory_operand(&tokens,raw,line)?;
             if literal=="X"{return Err(operand_fault(raw,operand_index,line,"ASM_UNRESOLVED",UNRESOLVED_ADDRESS));}
             let digits=literal.strip_prefix("0X").unwrap_or(literal);
             if digits.is_empty()||!digits.bytes().all(|c|c.is_ascii_hexdigit()){

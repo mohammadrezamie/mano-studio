@@ -487,3 +487,126 @@ test("Large Qt diagrams stay editable with exact coordinates across overview, de
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Windows CRLF transport does not spend the normalized source's UTF-8 byte budget",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const max=1024*1024;
+  // Match the near-boundary canonical image emitted by the full-program RTL engine.
+  const body=["# ISZ I","T0: AR ← PC","T1: IR ← M[AR], PC ← PC + 1",
+   "T2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)","D7' I T3: AR ← M[AR]",
+   "D6T4: DR ← M[AR]","D6T5: DR ← DR + 1",
+   "D6T6: M[AR] ← DR, IF DR = 0 THEN PC ← PC + 1, SC ← 0"].join("\n");
+  const program="MANO-PROGRAM 1\nENTRY 000\n"+Array.from({length:4096},(_,i)=>
+   "\nWORD "+i.toString(16).toUpperCase().padStart(3,"0")+" EFFF\n"+body+"\n").join("")+"END-PROGRAM";
+  assert.equal(Buffer.byteLength(program),1_032_228);
+  const win=s=>s.replaceAll("\n","\r\n");
+  const row=("# "+ "a".repeat(1021)+"\n");
+  const remainder=max-4;
+  const assembly=row.repeat(Math.floor(remainder/row.length))+"#".padEnd(remainder%row.length,"a")+"\nHLT";
+  assert.equal(Buffer.byteLength(assembly),max);
+  const utf16=(source,big=false)=>{const bytes=Buffer.from("\uFEFF"+source,"utf16le");return big?bytes.swap16():bytes;};
+  for(const [lang,width] of [["en",1280],["fa",430]]){
+   const page=await browser.newPage({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await page.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+   const get=id=>page.getByTestId(id);
+   await page.goto(origin);
+   await get("nav-rtl").click();
+   await get("rtl-editor-toggle").click();
+   const cases=[
+    {file:"rtl-file-input",source:"rtl-source",prompt:"rtl-file",error:"rtl-error",code:"RTL_LIMIT",ext:"rtl",draft:"AC ← 0",canonical:program,wire:Buffer.from(win(program))},
+    {nav:"direction-reverse",file:"reverse-file",source:"reverse-source",prompt:"reverse-file",error:"reverse-error",code:"ASM_LIMIT",ext:"asm",draft:"CLA",canonical:assembly,big:true},
+    {nav:"nav-cpu",file:"cpu-file",source:"cpu-source",prompt:"cpu-file",error:"cpu-file-error",code:"ASM_LIMIT",ext:"asm",draft:"CLA",canonical:assembly,big:false},
+   ];
+   for(const c of cases){
+    if(c.nav)await get(c.nav).click();
+    const source=get(c.source),picker=get(c.file),error=get(c.error),confirm=get(c.prompt+"-confirm"),keep=get(c.prompt+"-cancel");
+    const pick=(buffer,name="classroom."+c.ext)=>picker.setInputFiles({name,buffer,mimeType:"application/octet-stream"});
+    await source.fill(c.draft);
+    const wire=c.wire??utf16(win(c.canonical),c.big);
+    assert.ok(wire.length>(c.wire?max:2*max+2)&&Buffer.byteLength(c.canonical)<=max);
+    await pick(wire);
+    await confirm.or(error).waitFor({timeout:8000});
+    assert.equal(await confirm.count(),1,"a transport-only CR must not exhaust the source allowance");
+    await keep.click();
+    assert.equal(await source.inputValue(),c.draft);
+    await pick(wire);
+    await confirm.click();
+    assert.ok(await source.inputValue()===c.canonical,"the entire normalized draft is recovered");
+    const oversized="#".repeat(max+1);
+    for(const bad of [Buffer.from(oversized),utf16(oversized,true),Buffer.alloc(4*max+3,0x20)]){
+     await pick(bad);
+     await error.filter({hasText:c.code}).waitFor();
+     assert.equal(await confirm.count(),0);
+     assert.ok(await source.inputValue()===c.canonical,"a rejected file must not replace the recovered draft");
+    }
+   }
+   assert.deepEqual(errors,[]);
+   assert.deepEqual(egress,[]);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Home keeps the last verified preview while another local file is read or rejected",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const cpu=await fixture("qt-cpu-edited-memory.mano"),halted=await fixture("qt-cpu-halted.mano");
+  const map=await fixture("qt-karnaugh-two-sop.mano");
+  for(const [lang,width] of [["en",1280],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   try{
+    const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const read=File.prototype.arrayBuffer;
+     File.prototype.arrayBuffer=function(){
+      if(!this.name.startsWith("waiting-"))return read.call(this);
+      return new Promise(resolve=>{window.finishPreviewRead=async()=>resolve(await read.call(this));});
+     };
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const status=state=>page.locator(`[data-testid="home-project-status"][data-state="${state}"]`).waitFor();
+    await page.goto(origin);await open(page,cpu);
+    const preview=get("cpu-checkpoint-preview"),source=get("cpu-checkpoint-source"),address=get("cpu-checkpoint-memory-address");
+    await preview.waitFor();
+    await get("cpu-checkpoint-source-toggle").click();
+    await address.fill("3A5");await address.press("Enter");
+    const oldSource=await source.textContent();
+    await open(page,payload("broken.mano","{broken"));await status("invalid");
+    assert.equal(await preview.isVisible(),true,"an invalid replacement must not dismiss a verified preview");
+    assert.equal(await address.inputValue(),"3A5");
+    assert.equal(await source.textContent(),oldSource);
+
+    await open(page,{...halted,name:cpu.name});
+    await page.locator('[data-testid="cpu-checkpoint-status"][data-halted="true"]').waitFor();
+    assert.equal(await source.count(),0,"new content with the same filename starts fresh");
+    assert.notEqual(await address.inputValue(),"3A5");
+
+    await open(page,{...map,name:"waiting-map.mano"});await status("reading");
+    assert.equal(await preview.isVisible(),true,"keep the old project until a new file is verified");
+    await preview.getByRole("heading",{level:2}).press("Escape");
+    await preview.waitFor({state:"detached"});
+    await page.evaluate(async()=>{
+     await window.finishPreviewRead();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.equal(await get("karnaugh-preview").count(),0,"closing the preview cancels a stale open");
+    assert.equal(await get("home-project-status").count(),0);
+    assert.equal(await get("home-project-open").evaluate(e=>e===document.activeElement),true);
+    await open(page,map);await get("karnaugh-preview").waitFor();
+    assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

@@ -1,0 +1,65 @@
+{
+  "format": "mano-studio",
+  "version": 1,
+  "kind": "cpu-run",
+  "payload": {
+    "source": "ORG 100\nLDA 200\nADD 201\nSTA 202\nHLT\nORG 200\nDEC 5\nDEC 3\nDEC 0\nEND",
+    "registers": {
+      "PC": 260,
+      "AC": 12,
+      "E": 0,
+      "IR": 28673,
+      "AR": 1,
+      "DR": 7,
+      "TR": 0,
+      "INPR": 158,
+      "OUTR": 0,
+      "FGI": 1,
+      "FGO": 1,
+      "IEN": 0,
+      "SC": 0,
+      "R": 0,
+      "I": 0,
+      "HALTED": true
+    },
+    "memory": [
+      [
+        256,
+        8704
+      ],
+      [
+        257,
+        4609
+      ],
+      [
+        258,
+        12802
+      ],
+      [
+        259,
+        28673
+      ],
+      [
+        512,
+        5
+      ],
+      [
+        513,
+        7
+      ],
+      [
+        514,
+        12
+      ],
+      [
+        4095,
+        28673
+      ]
+    ],
+    "steps": 4,
+    "breakpoints": [
+      259,
+      4095
+    ]
+  }
+}

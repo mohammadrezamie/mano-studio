@@ -1,0 +1,7 @@
+# Gen 2 inspection of saved Basic Computer state
+
+Open a Gen 1 Qt `.mano` checkpoint from **Home → Open saved project**. The read-only snapshot shows the saved instruction count, halted flag, complete register set, memory words, breakpoints, and original Assembly. Browse the full 000–FFF memory space in 16-word windows or jump to an address. Sparse missing words are zero; an edited or self-modified word is displayed as saved, never regenerated from Assembly. The saved program counter and breakpoints are marked in their actual memory rows.
+
+This is inspection only. It does not reassemble, run, certify the provenance of the saved state, recover execution history, restore a live simulator, export, or modify any file or open workspace. A structurally valid legacy snapshot remains inspectable even when its stored source uses syntax not accepted by the current assembler. Invalid structure, text encoding, duplicate fields or addresses, wrong numeric types or widths, or a mid-instruction state are rejected without changing the open draft. An unrestricted or verified runnable migration is a separate milestone.
+
+Actual Qt writer fixtures exercise edited memory at 201, the sparse zero at 202, the FFF boundary, I/O values, saved breakpoints, a halted state, and four Qt-supported source forms not accepted by the stricter Gen 2 assembler. The product browser check covers keyboard navigation, English and Persian, offline operation, an escaped large checkpoint, and adjacent workspace preservation. Native Windows packaging still requires an exact-head check.

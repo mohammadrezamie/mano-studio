@@ -84,3 +84,90 @@ test("Lab recovery failures are visible without clearing live circuit, flip-flop
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Hiding the classroom window immediately checkpoints the latest unsaved drafts",async()=>{
+ const url="http://127.0.0.1:4264";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4264","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:1360,height:840}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     // Hold the normal debounce so a slow machine cannot mask a missing lifecycle flush.
+     const delay=window.setTimeout;
+     window.setTimeout=function(callback,ms,...args){return delay.call(this,callback,ms===350?60_000:ms,...args);};
+     window.recoveryLifecycleWrites={};
+     const set=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(key,value){
+      if(this===sessionStorage&&key.startsWith("mano.classroom.session-draft.v1.")){
+       const draft=key.slice(key.lastIndexOf(".")+1);
+       window.recoveryLifecycleWrites[draft]=(window.recoveryLifecycleWrites[draft]??0)+1;
+       if(draft===window.blockedRecoveryLifecycle) throw new DOMException("Synthetic write failure","QuotaExceededError");
+      }
+      return set.call(this,key,value);
+     };
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const saved=kind=>page.evaluate(kind=>JSON.parse(sessionStorage.getItem("mano.classroom.session-draft.v1."+kind)??"null"),kind);
+    const announce=state=>page.evaluate(state=>{
+     Object.defineProperty(document,"visibilityState",{configurable:true,value:state});
+     document.dispatchEvent(new Event("visibilitychange"));
+    },state);
+    await page.goto(url);await get("nav-rtl").click();
+    await get("rtl-editor-toggle").click();
+    const rtl="AC ← 0\n# classroom "+lang;
+    await get("rtl-source").fill(rtl);
+    await get("rtl-mode").selectOption("shorthand");
+    await get("direction-reverse").click();
+    const asm="ORG 100\nCLA\nHLT\nEND";
+    await get("reverse-source").fill(asm);
+    await get("reverse-mode").selectOption("program");
+    await get("nav-cpu").click();
+    const cpu="ORG 210\nINC\nHLT\nEND";
+    await get("cpu-source").fill(cpu);
+    await get("nav-lab").click();
+    const part=page.locator('[data-node="A"]');
+    const before=await part.getAttribute("transform");
+    await part.focus();await part.press("ArrowRight");
+    const moved=await part.getAttribute("transform");
+    assert.notEqual(moved,before);
+    await get("nav-sequential").click();
+    await get("seq-kind").selectOption("JK");
+    await get("seq-register-tab").click();
+    await get("reg-kind").selectOption("LEFT");await get("reg-initial").fill("3");
+
+    await announce("visible");
+    assert.equal(await saved("rtl"),null,"a visible event must not checkpoint");
+    await announce("hidden");
+    const expected={rtl:{source:rtl,mode:"shorthand"},asm:{source:asm,mode:"program"},
+      cpu:{source:cpu},circuit:{example:"half"},flip:{kind:"JK"},register:{kind:"LEFT",initial:3}};
+    for(const [kind,fields] of Object.entries(expected)){
+     const record=await saved(kind);
+     assert.ok(record,`the hidden event must recover ${kind} immediately`);
+     for(const [k,v] of Object.entries(fields))assert.equal(record[k],v);
+    }
+    await announce("hidden");
+    assert.deepEqual(await page.evaluate(()=>window.recoveryLifecycleWrites),
+      Object.fromEntries(Object.keys(expected).map(kind=>[kind,1])),"another hidden event must not rewrite a clean draft");
+
+    await announce("visible");
+    await page.evaluate(()=>{window.blockedRecoveryLifecycle="register";});
+    await get("reg-initial").fill("5");await announce("hidden");
+    assert.equal(await saved("register"),null,"failure must invalidate the old checkpoint");
+    assert.equal(await get("reg-initial").inputValue(),"5","the live inputs stay intact");
+    await get("lab-recovery-register").waitFor();
+    await page.evaluate(()=>{window.blockedRecoveryLifecycle=null;});
+    await page.evaluate(()=>window.dispatchEvent(new Event("pagehide")));
+    assert.equal((await saved("register")).initial,5,"pagehide still retries a dirty checkpoint");
+    await page.reload();await get("nav-lab").click();
+    assert.equal(await part.getAttribute("transform"),moved,"circuit coordinates survive reload");
+    await get("nav-sequential").click();await get("seq-register-tab").click();
+    assert.equal(await get("reg-initial").inputValue(),"5");
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

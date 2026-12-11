@@ -49,6 +49,32 @@ fn has_guided_export_header(body: &str) -> bool {
    | Some("# MANO_SEQUENCE_WRAP16"))
 }
 
+// Keep notice propagation independent of any particular rendering mode or
+// intermediate output budget. These comments document lineage, not trust.
+fn inherited_notices(body:&str)->impl Iterator<Item=&'static str>{
+ let mut inherited=[false;SAVED_ROUND_TRIP_NOTICES.len()];
+ let guided=has_guided_export_header(body);
+ for line in assembly_lines(body){
+  if let Some(index)=SAVED_ROUND_TRIP_NOTICES.iter().position(|&note|line.trim()==note){
+   inherited[index]=true;
+  }
+ }
+ SAVED_ROUND_TRIP_NOTICES.into_iter().zip(inherited)
+  .filter_map(move |(note,keep)|(keep||(guided&&note==GUIDED_ROUND_TRIP_NOTICE)).then_some(note))
+}
+
+fn decode_named(word:u16,line:usize)->Result<(&'static str,Option<u16>,bool),Diagnostic>{
+ let op=(word>>12)&7;
+ if op<7{return Ok((MEMORY[op as usize],Some(word&0xfff),word&0x8000!=0));}
+ let name=FIXED.iter().find(|(_,code)|*code==word).map(|(name,_)|*name)
+  .ok_or_else(||diag(line,1,"ASM_OPCODE","Unnamed instruction word"))?;
+ Ok((name,None,false))
+}
+
+fn named_assembly(name:&str,operand:Option<u16>,indirect:bool)->String{
+ operand.map_or_else(||name.to_owned(),|a|format!("{name} {}{a:03X}",if indirect{"I "}else{""}))
+}
+
 fn asm_error(e:EncodeError)->Diagnostic{diag(e.line,e.column.unwrap_or(1),e.code,e.message)}
 fn append_export_note(rtl:&mut String,note:&str,line:usize)->Result<(),Diagnostic>{
  if rtl.len()+2+note.len()>1_048_576{return Err(diag(line,1,"ASM_RTL_LIMIT","Generated RTL exceeds one MiB; split the listing"));}
@@ -92,10 +118,8 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
   && input.iter().any(|(_,_,word)|(word>>12)&7<7);
  let mut blocks=Vec::new();let mut rtl=String::new();
  for (line,address,word) in input{
-  let op=(word>>12)&7;
-  let (name,operand,indirect)=if op<7{(MEMORY[op as usize],Some(word&0xfff),word&0x8000!=0)}
-   else{(FIXED.iter().find(|(_,code)|*code==word).map(|(name,_)|*name).ok_or_else(||diag(line,1,"ASM_OPCODE","Unnamed instruction word"))?,None,false)};
-  let assembly=operand.map_or_else(||name.to_owned(),|a|format!("{name} {}{a:03X}",if indirect{"I "}else{""}));
+  let (name,operand,indirect)=decode_named(word,line)?;
+  let assembly=named_assembly(name,operand,indirect);
   let text=if mode==ReverseMode::Compact{
    canonical_compact(name,operand,indirect).ok_or_else(||diag(line,1,"ASM_OPCODE","No canonical RTL definition"))?
   }else{
@@ -123,16 +147,7 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  }
  // Preserve exact standalone notices from earlier conversions. They describe
  // the history of the input, not omissions measured in this conversion.
- let mut inherited=[false;SAVED_ROUND_TRIP_NOTICES.len()];
- let guided = has_guided_export_header(body);
- for line in assembly_lines(body){
-  if let Some(index)=SAVED_ROUND_TRIP_NOTICES.iter().position(|&note|line.trim()==note){
-   inherited[index]=true;
-  }
- }
- for (note,keep) in SAVED_ROUND_TRIP_NOTICES.into_iter().zip(inherited){
-  if keep || (guided && note == GUIDED_ROUND_TRIP_NOTICE) {append_export_note(&mut rtl,note,last.line)?;}
- }
+ for note in inherited_notices(body){append_export_note(&mut rtl,note,last.line)?;}
  Ok(ReverseTranslation{rtl,blocks,data_words,symbolic,layout_omitted:layout_differs})
 }
 
@@ -237,37 +252,46 @@ pub(super) fn reject_program_metadata(source:&str)->Result<(),Diagnostic>{
  Ok(())
 }
 fn program_error(line:usize,message:&'static str)->Diagnostic{diag(line,1,"RTL_PROGRAM_METADATA",message)}
-fn program_hex(s:&str,digits:usize,line:usize)->Result<u16,Diagnostic>{
- if s.len()!=digits||!s.bytes().all(|c|c.is_ascii_hexdigit()){
-  return Err(program_error(line,"Program address or word must have exactly the declared hexadecimal width"));
+// Columns are Unicode scalar positions on the physical row, before trimming.
+fn program_field_column(code: &str, field: usize) -> usize {
+ let mut token = false;
+ code.chars().enumerate().filter_map(|(offset, ch)| {
+  let starts = !token && !ch.is_whitespace();
+  token = !ch.is_whitespace();
+  starts.then_some(offset + 1)
+ }).nth(field).unwrap_or_else(|| code.trim_end().chars().count() + 1)
+}
+fn program_hex(s: &str, digits: usize, line: usize, column: usize) -> Result<u16, Diagnostic> {
+ let width_error = |offset| diag(line, column + offset, "RTL_PROGRAM_METADATA",
+  "Program address or word must have exactly the declared hexadecimal width");
+ for (offset, ch) in s.chars().enumerate() {
+  if offset >= digits || !ch.is_ascii_hexdigit() { return Err(width_error(offset)); }
  }
- u16::from_str_radix(s,16).map_err(|_|program_error(line,"Invalid program address or word"))
+ if s.len() != digits { return Err(width_error(s.len())); }
+ u16::from_str_radix(s, 16).map_err(|_| diag(line, column, "RTL_PROGRAM_METADATA", "Invalid program address or word"))
 }
 /// Preserve every allocated word, its kind, and the first instruction entry.
 /// Comments and label spellings are not part of the executable image.
 pub fn assembly_to_program_rtl(source:&str)->Result<ProgramRtl,Diagnostic>{
  use std::fmt::Write;
  let program=assemble_program(source).map_err(asm_error)?;
- let reverse=assembly_to_rtl(source,ReverseMode::Addressed)?;
- let mut blocks=reverse.blocks.iter().peekable();
+ let body=source.strip_prefix('\u{feff}').unwrap_or(source);
+ let source_lines=assembly_lines(body).collect::<Vec<_>>();
  let mut text=format!("{PROGRAM_HEADER}\nENTRY {:03X}\n",program.entry);
- // Retain inherited warnings, never imply that already lost source data
- // or layout was recovered by wrapping a previously incomplete listing.
- for notice in SAVED_ROUND_TRIP_NOTICES{
-  if reverse.rtl.lines().any(|line|line==notice){writeln!(text,"{notice}").unwrap();}
- }
+ for notice in inherited_notices(body){writeln!(text,"{notice}").unwrap();}
  let mut lines=Vec::new();let mut data_words=0;
  for w in &program.words{
-  if blocks.peek().is_some_and(|b|b.line==w.line){
-   let block=blocks.next().unwrap();
-   // Only the declared machine word supplies the exact numeric operand.
-   // The microoperation body is independently checked on import.
-   writeln!(text,"\nWORD {:03X} {:04X}",w.address,w.word).unwrap();
-   let (_,body)=block.rtl.split_once('\n').ok_or_else(||program_error(w.line,"Missing canonical RTL body"))?;
-   writeln!(text,"{body}").unwrap();
-   lines.push(w.line);
-  }else{
+  if matches!(opcode(source_lines[w.line-1]).as_str(),"DEC"|"HEX"){
    writeln!(text,"\nDATA {:03X} {:04X}",w.address,w.word).unwrap();data_words+=1;
+  }else{
+   let (name,_,indirect)=decode_named(w.word,w.line)?;
+   let steps=canonical_microsteps(name,indirect,true,true)
+    .ok_or_else(||diag(w.line,1,"ASM_OPCODE","No canonical microoperation definition"))?;
+   // Render the actual image once. WORD already specifies both address and
+   // machine word; a second addressed listing or address comment is redundant.
+   writeln!(text,"\nWORD {:03X} {:04X}\n# {name}{}",w.address,w.word,if indirect{" I"}else{""}).unwrap();
+   for step in steps{writeln!(text,"{step}").unwrap();}
+   lines.push(w.line);
   }
   if text.len()+12>PROGRAM_LIMIT{return Err(diag(w.line,1,"ASM_RTL_LIMIT","Generated program RTL exceeds one MiB; split the listing"));}
  }
@@ -281,58 +305,84 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
  if source.len()>PROGRAM_LIMIT{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
  let body=source.strip_prefix('\u{feff}').unwrap_or(source);
  let mut header=false;let mut ended=false;let mut entry=None;
- let mut pending:Option<(usize,u16,u16,String)>=None;
+ struct DraftWord { line:usize, column:usize, address:u16, word:u16, body:String }
+ let mut pending:Option<DraftWord>=None;
  let mut words:Vec<(usize,u16,u16,bool,String)>=Vec::new();
  let mut used=BTreeSet::new();let mut notices=BTreeSet::new();
- fn finish(pending:&mut Option<(usize,u16,u16,String)>,words:&mut Vec<(usize,u16,u16,bool,String)>)->Result<(),Diagnostic>{
-  if let Some((line,address,word,body))=pending.take(){
-   let item=translate_addressed(&format!("#@mano-word {word:04X}\n{body}")).map_err(|mut d|{d.line+=line-1;if d.line==line{d.column=1;}d})?;
-   if item.len()!=1{return Err(program_error(line,"Each WORD must describe one complete instruction"));}
+ fn finish(pending:&mut Option<DraftWord>,words:&mut Vec<(usize,u16,u16,bool,String)>)->Result<(),Diagnostic>{
+  if let Some(DraftWord{line,column,address,word,body})=pending.take(){
+   let item=translate_addressed(&format!("#@mano-word {word:04X}\n{body}")).map_err(|mut d|{
+    d.line+=line-1;
+    // The synthetic metadata row is not visible to the user. Source
+    // diagnostics in the actual timed body retain their original columns.
+    if d.line==line{d.column=column;}
+    d
+   })?;
+   if item.len()!=1{return Err(diag(line,column,"RTL_PROGRAM_METADATA","Each WORD must describe one complete instruction"));}
    words.push((line,address,word,true,item[0].assembly()));
   }
   Ok(())
  }
  for (i,raw) in super::physical_rows(body).enumerate(){
-  let line=i+1;let clean=raw.trim();
-  if let Some(at)=raw.find('\u{feff}'){return Err(diag(line,raw[..at].chars().count()+1,"RTL_BOM","Remove this byte-order marker (BOM). Only one is allowed at the start of the document."));}
-  if clean.is_empty(){if let Some((_,_,_,text))=pending.as_mut(){text.push('\n');}continue;}
-  if clean.starts_with("#@mano-word"){return Err(program_error(line,"Nested word declarations are not allowed in program RTL"));}
-  if clean.starts_with('#')||clean.starts_with("//"){
-   if SAVED_ROUND_TRIP_NOTICES.contains(&clean){notices.insert(clean);}
-   if let Some((_,_,_,text))=pending.as_mut(){writeln!(text,"{raw}").unwrap();}
+  let line=i+1;let trimmed=raw.trim();
+  if trimmed.starts_with("#@mano-word"){return Err(diag(line,program_field_column(raw,0),"RTL_PROGRAM_METADATA","Nested word declarations are not allowed in program RTL"));}
+  if trimmed.starts_with('#')||trimmed.starts_with("//"){
+   if SAVED_ROUND_TRIP_NOTICES.contains(&trimmed){notices.insert(trimmed);}
+   if let Some(draft)=pending.as_mut(){writeln!(draft.body,"{raw}").unwrap();}
    continue;
   }
-  if ended{return Err(program_error(line,"Unexpected source after END-PROGRAM"));}
+  // Match the timed RTL comment boundary without changing the saved raw row.
+  let code=raw.split('#').next().unwrap_or("").split("//").next().unwrap_or("");
+  if let Some(at)=code.find('\u{feff}'){return Err(super::misplaced_bom(line,code[..at].chars().count()+1));}
+  let clean=code.trim();
+  if clean.is_empty(){if let Some(draft)=pending.as_mut(){draft.body.push('\n');}continue;}
+  let tokens=clean.split_whitespace().collect::<Vec<_>>();
+  let at=|field|program_field_column(code,field);
+  if ended{return Err(diag(line,at(0),"RTL_PROGRAM_METADATA","Unexpected source after END-PROGRAM"));}
   if !header{
-   if clean!=PROGRAM_HEADER{return Err(program_error(line,"Expected MANO-PROGRAM 1 header"));}
+   if clean!=PROGRAM_HEADER{
+    let problem=match tokens.as_slice(){
+     ["MANO-PROGRAM","1",_,..]=>2,
+     ["MANO-PROGRAM",..]=>1,
+     _=>0,
+    };
+    return Err(diag(line,at(problem),"RTL_PROGRAM_METADATA","Expected MANO-PROGRAM 1 header"));
+   }
    header=true;continue;
   }
-  let tokens=clean.split_whitespace().collect::<Vec<_>>();
   match tokens.as_slice(){
    ["ENTRY",address] if entry.is_none()&&words.is_empty()&&pending.is_none()=>{
-    entry=Some(program_hex(address,3,line)?);
+    entry=Some((program_hex(address,3,line,at(1))?,line,at(1)));
    }
    [kind @ ("WORD"|"DATA"),address,word]=>{
     if entry.is_none(){return Err(program_error(line,"Declare ENTRY before allocating words"));}
     finish(&mut pending,&mut words)?;
-    let address=program_hex(address,3,line)?;let word=program_hex(word,4,line)?;
-    if !used.insert(address){return Err(diag(line,1,"RTL_PROGRAM_OVERLAP","Program memory address is allocated more than once"));}
-    if *kind=="WORD"{pending=Some((line,address,word,String::new()));}
+    let address=program_hex(address,3,line,at(1))?;let word=program_hex(word,4,line,at(2))?;
+    if !used.insert(address){return Err(diag(line,at(1),"RTL_PROGRAM_OVERLAP","Program memory address is allocated more than once"));}
+    if *kind=="WORD"{pending=Some(DraftWord{line,column:at(2),address,word,body:String::new()});}
     else{words.push((line,address,word,false,format!("HEX {word:04X}")));}
    }
    ["END-PROGRAM"]=>{finish(&mut pending,&mut words)?;ended=true;}
    _ if matches!(tokens.first().copied(),Some("ENTRY"|"WORD"|"DATA"|"END-PROGRAM"|"MANO-PROGRAM"))=>{
-    return Err(program_error(line,"Invalid, duplicate or misplaced program directive"));
+    let fields = match tokens[0] {
+     "ENTRY" | "MANO-PROGRAM" => 2,
+     "WORD" | "DATA" => 3,
+     _ => 1,
+    };
+    let column = if tokens.len() != fields {
+     at(tokens.len().min(fields))
+    } else { at(0) };
+    return Err(diag(line,column,"RTL_PROGRAM_METADATA","Invalid, duplicate or misplaced program directive"));
    }
-   _=>if let Some((_,_,_,text))=pending.as_mut(){
-    writeln!(text,"{raw}").unwrap();
+   _=>if let Some(draft)=pending.as_mut(){
+    writeln!(draft.body,"{raw}").unwrap();
    }else{return Err(program_error(line,"Microoperations require a preceding WORD declaration"));}
   }
  }
  if !ended{return Err(program_error(super::physical_rows(body).count().max(1),"Missing END-PROGRAM"));}
- let entry=entry.ok_or_else(||program_error(1,"Missing ENTRY"))?;
+ let (entry,entry_line,entry_column)=entry.ok_or_else(||program_error(1,"Missing ENTRY"))?;
  let first=words.iter().find(|w|w.3).ok_or_else(||program_error(1,"Program needs an executable instruction"))?;
- if first.1!=entry{return Err(diag(first.0,1,"RTL_PROGRAM_ENTRY","ENTRY must match the first executable WORD in source order"));}
+ if first.1!=entry{return Err(diag(entry_line,entry_column,"RTL_PROGRAM_ENTRY","ENTRY must match the first executable WORD in source order"));}
  let mut assembly=String::new();let mut next=None;let mut lines=Vec::new();let mut data_words=0;
  for (line,address,_,instruction,text) in &words{
   if next!=Some(usize::from(*address)){writeln!(assembly,"ORG {address:03X}").unwrap();}

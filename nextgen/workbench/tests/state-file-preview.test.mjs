@@ -54,7 +54,7 @@ test("Home reads Qt-written state designs and replays bounded checkpoints withou
    await trace.waitFor();
    assert.deepEqual(await observedTrace(trace),evidence("moore",1));
    assert.deepEqual(await get("state-checkpoint-summary").locator("code").allTextContents(),expectedSummary("moore",1));
-   await open(mealyRun);await trace.waitFor();
+   await open(mealyRun);await preview.getByText(mealyRun.name,{exact:true}).waitFor();await trace.waitFor();
    assert.equal(await trace.locator("tbody tr").count(),64);
    assert.deepEqual(await observedTrace(trace),evidence("mealy",3));
    assert.deepEqual(await get("state-checkpoint-summary").locator("code").allTextContents(),expectedSummary("mealy",3));
@@ -75,7 +75,10 @@ test("Home reads Qt-written state designs and replays bounded checkpoints withou
     })
    ];
    for(const [bad,state] of invalids){
-    await open(bad);await page.locator('[data-testid="home-project-status"][data-state="'+state+'"]').waitFor();assert.equal(await preview.count(),0);
+    await open(bad);
+    await page.locator('[data-testid="home-project-status"][data-state="'+state+'"]').waitFor();
+    assert.equal(await preview.getByText(empty.name,{exact:true}).isVisible(),true);
+    assert.deepEqual(await get("state-checkpoint-summary").locator("code").allTextContents(),expectedSummary("empty",3));
    }
    await page.evaluate(()=>{
     const read=File.prototype.arrayBuffer;File.prototype.arrayBuffer=function(){

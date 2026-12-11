@@ -1,0 +1,7 @@
+# Integrated memory and I/O qualification reconciliation
+
+The six workflows for PR #595 head `195e3737ccd76ff681272dcba22c169ff378bbe6` completed successfully (Tests 48661744302; Rust core 48661744105; RTL parity 48661744123; workbench 48661744340; Portable 48661744085; NSIS 48661744005). These results apply to the previous candidate only.
+
+Reconcile against Beta `18eea3d9a2bd2c4e851097a789b7b87c7dd562f3`, twelve commits ahead of common ancestor `4b0022a7db7f87625ee7b623f4a0938bd333bda6`. Preserve the 28 non-overlapping candidate blobs, and combine the three overlapping paths: Rust core module exports, desktop Tauri command registration, and installed readiness probe. Retain all databus/CPU snapshot checks and all memory/I/O checks, scope the added preview checks, assign separate stages 79–83 to the memory/I/O probes, and extend native failure reporting through stage 83 (including the existing stage 70). Preserve RTL/Assembly, saved-project lifecycle, draft recovery and audit tooling from Beta. Do not remove any assertions.
+
+Graphify scoped findings and rank checked at indexed main `1e1d36aee3ff11c2ffa6b6d68ee2f94c7a120a77`; zero listed findings is not a test result. Index does not cover this Beta candidate; exact three-way GitHub source comparison used. Fresh integrated core, parity, browser, general, Portable and NSIS results required before merging. No release, signing or automatic updater activation. No new dependencies.

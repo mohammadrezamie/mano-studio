@@ -1,4 +1,5 @@
 import {simulate} from "../../prototype/engine.mjs";
+import {readCpuCheckpoint,type SavedCpuCheckpoint} from "./savedCpuCheckpoint";
 import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind,WideArity} from "./model";
 import {CIRCUIT_CANVAS,CIRCUIT_POSITION_LIMIT,DEFAULT_CIRCUIT_EXTENT,DEFAULT_CIRCUIT_ORIGIN,MAX_CIRCUIT_EXTENT,expandedLayoutExtent,offsetForCircuitAxis} from "./circuitCanvas";
@@ -7,8 +8,11 @@ import type {CircuitExtent,CircuitOrigin} from "./circuitCanvas";
 export const PROJECT_LIMIT=1024*1024;
 export const SOURCE_LIMIT_BYTES=1024*1024;
 const QT_SOURCE_PROJECT_LIMIT_BYTES=2_000_000;
-// Allow two transport bytes per single-byte editor character, plus the BOM.
-const UTF16_SOURCE_CONTAINER_LIMIT_BYTES=2*SOURCE_LIMIT_BYTES+2;
+// A CRLF can use twice the transport of its normalized LF. A marked UTF-16
+// file can additionally use two bytes per ASCII code unit. Bound the raw read
+// before decoding; readSourceText still enforces the normalized UTF-8 limit.
+const UTF8_SOURCE_TRANSPORT_BYTES=2*SOURCE_LIMIT_BYTES;
+const UTF16_SOURCE_CONTAINER_LIMIT_BYTES=4*SOURCE_LIMIT_BYTES+2;
 const isQtSourceProject=(name:string)=>/\.mano$/i.test(name);
 export function sourceContainerLimitError(bytes:number,name:string):"SOURCE_PROJECT_LIMIT"|"SOURCE_FILE_LIMIT"|null{
  if(isQtSourceProject(name))return bytes>QT_SOURCE_PROJECT_LIMIT_BYTES?"SOURCE_PROJECT_LIMIT":null;
@@ -65,10 +69,10 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
      (marker[0]===0&&marker[1]===0&&marker[2]===0xfe&&marker[3]===0xff))throw Error("SOURCE_FILE_UTF32");
   if(little||big)encoding=little?"utf-16le":"utf-16be";
  }
- // A single UTF-8 marker is transport, not editor text. Only marked
- // UTF-16 may use the wider transport allowance above.
+ // Unmarked text is still UTF-8 only. Allow its possible CRLF overhead,
+ // but do not grant it the larger cap reserved for marked UTF-16.
  const utf8MarkerBytes=marker[0]===0xef&&marker[1]===0xbb&&marker[2]===0xbf?3:0;
- if(encoding==="utf-8"&&!qtSource&&bytes.byteLength>SOURCE_LIMIT_BYTES+utf8MarkerBytes)throw Error("SOURCE_FILE_LIMIT");
+ if(encoding==="utf-8"&&!qtSource&&bytes.byteLength>UTF8_SOURCE_TRANSPORT_BYTES+utf8MarkerBytes)throw Error("SOURCE_FILE_LIMIT");
  // Retain every marker so that a second marker cannot vanish during decoding.
  let text:string;
  try{text=new TextDecoder(encoding,{fatal:true,ignoreBOM:true}).decode(bytes);}
@@ -203,11 +207,21 @@ export function circuitProjectFileLimit(name:string):number{
  return isQtSourceProject(name)?QT_SOURCE_PROJECT_LIMIT_BYTES:PROJECT_LIMIT;
 }
 export function readCircuitProjectFile(bytes:ArrayBuffer,name:string):Circuit{
+ return readProjectFile(bytes,name,false);
+}
+function readProjectFile(bytes:ArrayBuffer,name:string,home:boolean):Circuit{
  if(bytes.byteLength>circuitProjectFileLimit(name))throw Error("PROJECT_LIMIT");
  const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
- if(bytes.byteLength<=PROJECT_LIMIT)return readProject(text);
+ const inspectCpu=home&&isQtSourceProject(name);
+ if(bytes.byteLength<=PROJECT_LIMIT)return parseProject(text,inspectCpu);
  // A larger .mano file can only produce a workspace hint, never a circuit.
  const candidate:unknown=JSON.parse(text);
+ if(inspectCpu&&record(candidate)&&candidate.format==="mano-studio"&&candidate.kind==="cpu-run"){
+  if(!exactKeys(candidate,["format","version","kind","payload"]))fail();
+  if(candidate.version!==1)legacyUnsupported();
+  rejectDuplicateKeys(text);
+  return routeQtCpu(candidate.payload,text);
+ }
  if(!record(candidate)||candidate.format!=="mano-studio"||
     (candidate.kind!=="rtl"&&candidate.kind!=="asm"))throw Error("PROJECT_LIMIT");
  return routeQtSource(text,candidate.kind);
@@ -222,7 +236,17 @@ export type SavedStateDesign={
 export type SavedStateProject={name:string;design:SavedStateDesign}&(
  {kind:"state-design"}|{kind:"state-run";base:number;inputs:StateBit[];selected:StateBit}
 );
-export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject;
+const busSources=["AR","R0","R1","RAM","EXT","ALU"] as const;
+const busDestinations=["AR","R0","R1","RAM"] as const;
+const busOperations=["ADD","ADC","SUB","INC","DEC","AND","OR","XOR","NOT","SHL","SHR","ASR","ROL","ROR","CIL","CIR"] as const;
+export type SavedBusControls={
+ sources:typeof busSources[number][];destinations:typeof busDestinations[number][];
+ external:number;operation:typeof busOperations[number];carry:0|1;
+};
+export type SavedBusCheckpoint={registers:number[];ram:number[];events:SavedBusControls[];controls:SavedBusControls;};
+export type SavedBusProject={kind:"databus";name:string;checkpoint:SavedBusCheckpoint;};
+export type SavedCpuProject={kind:"cpu-run";name:string;checkpoint:SavedCpuCheckpoint};
+export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject|SavedBusProject|SavedCpuProject;
 export type SavedProject=SavedSourceProject|SavedLogicPreview|{kind:"circuit";doc:Circuit};
 
 type StatePreviewPayload=Omit<Extract<SavedStateProject,{kind:"state-design"}>,"name">|Omit<Extract<SavedStateProject,{kind:"state-run"}>,"name">;
@@ -251,6 +275,44 @@ function routeQtState(kind:"state-design"|"state-run",payload:unknown):never{
  const design=readStateDesign(payload.design);
  if(!position(payload.base,0,2**design.bits-1)||!Number.isInteger(payload.base))fail();
  throw new QtStatePreview({kind,design,base:payload.base,inputs:payload.inputs,selected:payload.selected});
+}
+
+class QtCpuPreview extends Error{
+ constructor(readonly project:Omit<SavedCpuProject,"name">){super("PROJECT_LEGACY_UNSUPPORTED");}
+}
+function routeQtCpu(value:unknown,text:string):never{
+ throw new QtCpuPreview({kind:"cpu-run",checkpoint:readCpuCheckpoint(value,text)});
+}
+
+class QtBusPreview extends Error{
+ constructor(readonly project:Omit<SavedBusProject,"name">){super("PROJECT_LEGACY_UNSUPPORTED");}
+}
+function busWord(value:unknown):value is number{return typeof value==="number"&&Number.isInteger(value)&&value>=0&&value<=15;}
+function oneOf<T extends string>(value:unknown,allowed:readonly T[]):value is T{
+ return typeof value==="string"&&allowed.some(item=>item===value);
+}
+function busPins<T extends string>(value:unknown,allowed:readonly T[]):T[]{
+ if(!Array.isArray(value)||value.length>allowed.length||!value.every(pin=>oneOf(pin,allowed))||
+    new Set(value).size!==value.length)fail();
+ return value;
+}
+function busControls(value:unknown):SavedBusControls{
+ if(!record(value))fail();
+ const basic=["sources","destinations","external"];
+ const withAlu=exactKeys(value,[...basic,"operation","carry"]);
+ if(!withAlu&&!exactKeys(value,basic))fail();
+ const {external}=value,operation=withAlu?value.operation:"ADD",carry=withAlu?value.carry:0;
+ if(!busWord(external)||!oneOf(operation,busOperations)||!stateBit(carry))fail();
+ return {sources:busPins(value.sources,busSources),destinations:busPins(value.destinations,busDestinations),external,operation,carry};
+}
+function routeQtBus(value:unknown):never{
+ if(!record(value)||!exactKeys(value,["registers","ram","events","controls"]))fail();
+ const {registers,ram,events}=value;
+ if(!Array.isArray(registers)||registers.length!==3||!registers.every(busWord)||
+    !Array.isArray(ram)||ram.length!==16||!ram.every(busWord)||!Array.isArray(events)||events.length>64)fail();
+ const history=events.map(busControls);
+ if(history.some(event=>event.destinations.length&&event.sources.length!==1))fail();
+ throw new QtBusPreview({kind:"databus",checkpoint:{registers,ram,events:history,controls:busControls(value.controls)}});
 }
 
 class QtKarnaughPreview extends Error{
@@ -283,16 +345,19 @@ function routeQtSource(text:string,kind:"rtl"|"asm"):never{
 export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
  if(!/\.(?:mano|datmano|json)$/i.test(name))fail();
  try{
-  const doc=readCircuitProjectFile(bytes,name);
+  const doc=readProjectFile(bytes,name,true);
   simulate(doc.nodes,doc.wires);
   return {kind:"circuit",doc};
  }catch(error){
   if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
-  if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview)&&isQtSourceProject(name))return {...error.project,name};
+  if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview||error instanceof QtBusPreview||error instanceof QtCpuPreview)&&isQtSourceProject(name))return {...error.project,name};
   throw error;
  }
 }
 export function readProject(text:string):Circuit{
+ return parseProject(text,false);
+}
+function parseProject(text:string,inspectCpu:boolean):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
  // Reject ambiguity before choosing a format; JSON.parse already selected
@@ -304,6 +369,8 @@ export function readProject(text:string):Circuit{
   if(parsed.version!==1)legacyUnsupported();
   if(parsed.kind==="rtl"||parsed.kind==="asm")routeQtSource(text,parsed.kind);
   if(parsed.kind==="karnaugh")routeQtKarnaugh(parsed.payload);
+  if(parsed.kind==="databus")routeQtBus(parsed.payload);
+  if(inspectCpu&&parsed.kind==="cpu-run")routeQtCpu(parsed.payload,text);
   if(parsed.kind==="state-design"||parsed.kind==="state-run")routeQtState(parsed.kind,parsed.payload);
   if(parsed.kind!=="circuit")legacyUnsupported();
   return importQtCircuit(parsed.payload);
