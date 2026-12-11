@@ -1498,6 +1498,23 @@ async function ready(){
    await clickWhenEnabled('[data-testid="dma-detail-1"]',89);
    await wait(()=>sourceNode("dma-bus-event")?.textContent==="READ · M[100] = 2200","T1 actual instruction fetch");
    }
+   {
+   stage=90;
+   await clickWhenEnabled('[data-testid="jump-academy-capture"]',90);
+   await clickWhenEnabled('[data-testid="arch-counter"]',90);
+   await clickWhenEnabled('[data-testid="arch-run"]',90);
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 4","Native word graph");
+   if(sourceNode("arch-value-Q")?.textContent!=="OUT E")throw Error("Initial register mismatch");
+   await clickWhenEnabled('[data-testid="arch-next"]',90);
+   await wait(()=>sourceNode("arch-value-Sum")?.textContent==="SUM 0 · C 1","Word carry");
+   await clickWhenEnabled('[data-testid="arch-next"]',90);
+   await wait(()=>sourceNode("arch-value-Q")?.textContent==="OUT 0","Counter feedback");
+   await clickWhenEnabled('[data-testid="arch-swap"]',90);
+   await clickWhenEnabled('[data-testid="arch-run"]',90);
+   await wait(()=>sourceNode("arch-position")?.textContent==="0 / 4","Swap initial");
+   await clickWhenEnabled('[data-testid="arch-next"]',90);
+   await wait(()=>sourceNode("arch-value-A")?.textContent==="OUT 34"&&sourceNode("arch-value-B")?.textContent==="OUT 12","Simultaneous register update");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

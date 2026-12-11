@@ -188,3 +188,14 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .archLink[data-active=true] path{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;opacity:1}
 .architectureCompare{display:grid;gap:8px;min-width:0}
 .architectureCompare [data-different=true]{font-weight:700;color:var(--accent)}
+
+.architectureWorkspace .architectureParts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;min-width:0}
+.architecturePart{display:grid;gap:8px;align-content:start;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);min-width:0}
+.architecturePart .architectureHeading button,.architectureLinks button{min-width:32px;min-height:32px;padding:4px}
+.architecturePart label input{max-width:100%;width:7em}
+.architecturePorts{display:flex;gap:5px;flex-wrap:wrap}
+.architecturePorts button{font:12px monospace;min-height:36px}
+.architecturePorts button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.architectureLinks{display:grid;gap:5px;max-height:220px;overflow:auto;min-width:0}
+.architectureLinks>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
+.architectureLinks code{overflow-wrap:anywhere;white-space:normal}

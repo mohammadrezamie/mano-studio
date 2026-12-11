@@ -4602,3 +4602,32 @@ test("Visual system schedule and recorded DMA path with independently validated 
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
+
+test("Typed word datapath editor connects matching ports, replays edges and rejects malformed native frames",async()=>{
+ const url="http://127.0.0.1:4292";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4292","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.architectureCalls=[];window.badArch=false;
+ window.__TAURI__={core:{invoke:async(command,args)=>{
+ if(command!=="trace_architecture")return {};
+ window.architectureCalls.push(args);
+ return {frames:[{edge:0,outputs:{Q:[14],One:[1],En:[1],Sum:[15,0],Display:[14]}},{edge:1,outputs:{Q:[15],One:[1],En:[1],Sum:[0,1],Display:[15]}},{edge:2,outputs:{Q:[window.badArch?16:0],One:[1],En:[1],Sum:[1,0],Display:[0]}}]};
+ }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+ await get("arch-steps").fill("2");await get("arch-unlink-0").click();assert.equal(await get("arch-run").isDisabled(),true);
+ await get("arch-out-En-0").click();assert.equal(await get("arch-in-Sum-0").isDisabled(),true);
+ await get("arch-out-Q-0").click();await get("arch-in-Sum-0").click();assert.equal(await get("arch-run").isEnabled(),true);
+ await get("arch-run").click();await get("arch-position").waitFor();assert.equal(await get("arch-value-Q").textContent(),"OUT E");
+ await get("arch-next").click();assert.equal(await get("arch-value-Sum").textContent(),"SUM 0 · C 1");await get("arch-last").click();assert.equal(await get("arch-value-Q").textContent(),"OUT 0");
+ const calls=await page.evaluate(()=>window.architectureCalls);assert.equal(calls[0].steps,2);assert.equal(calls[0].links.length,5);
+ await page.evaluate(()=>window.badArch=true);await get("arch-run").click();await get("arch-error").waitFor();assert.equal(await get("arch-position").count(),0);
+ await get("arch-empty").click();assert.equal(await get("arch-run").isDisabled(),true);await get("arch-kind").selectOption("constant");await get("arch-width").selectOption("16");await get("arch-add").click();assert.equal(await get("arch-parts").locator("article").count(),1);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
