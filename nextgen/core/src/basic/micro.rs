@@ -27,6 +27,13 @@ impl MicroComputer{
     pub fn with_interrupts(machine:Computer)->Self{Self{interrupt_service:true,..Self::new(machine)}}
     pub fn interrupt_next(&self)->bool{self.interrupt_service&&self.r}
     pub fn machine(&self)->&Computer{&self.machine}
+    /// Explicit instruction-boundary memory adapter; never exposes mutable RAM
+    /// to a device while a microinstruction is in flight.
+    pub(crate) fn dma_word(&mut self,address:u16,write:Option<u16>)->Result<(u16,u16),&'static str>{
+        if self.sc!=0{return Err("DMA_BOUNDARY");}
+        let slot=self.machine.memory.get_mut(usize::from(address)).ok_or("DMA_RANGE")?;
+        let old=*slot;if let Some(value)=write{*slot=value;}Ok((old,*slot))
+    }
     /// Device input is accepted only at an instruction boundary with an empty
     /// input latch. Never overwrite an unread byte or mutate a partial clock.
     pub fn offer_input(&mut self,byte:u8)->bool{

@@ -166,3 +166,54 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .cpuReportMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.cpuReportMetrics>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.cpuReportMetrics strong{font-variant-numeric:tabular-nums;font-size:20px}
 
 .arithmeticRegisters{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.arithmeticRegisters>div{display:grid;gap:6px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--canvas)}.arithmeticRegisters strong{font-family:monospace;font-size:clamp(12px,2vw,16px);overflow-wrap:anywhere;letter-spacing:.04em}
+
+[data-testid=cache-lab] textarea{display:block;width:100%;margin-top:8px;resize:vertical;font-family:monospace;line-height:1.55}[data-testid=cache-ram-value]{margin-inline-start:12px;font-family:monospace;font-weight:700}
+
+/* Combined-system workspace. No required motion; keyboard-operable block order. */
+.architectureSchedule,.architectureTrace{min-width:0;display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface2)}
+.architectureHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.architectureHeading h3{margin:0}.architectureHeading span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.architectureTimeline{display:flex;gap:6px;flex-wrap:wrap;max-height:210px;overflow:auto;padding:3px;min-width:0}
+.architectureTimeline button{display:grid;gap:3px;justify-items:center;min-width:58px;min-height:44px;background:var(--canvas);border:1px solid var(--line);border-radius:9px}
+.architectureTimeline button small{font-size:10px;color:var(--muted)}
+.architectureTimeline button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.architectureTimeline button[data-owner=D] strong{color:var(--accent)}
+.architectureDiagram{min-width:0;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.architectureDiagram svg{display:block;width:100%;min-width:300px;max-height:280px}
+.archNode rect{fill:var(--surface2);stroke:var(--line);stroke-width:2}
+.archNode[data-active=true] rect{stroke:var(--accent);stroke-width:3}
+.archNode text{fill:var(--text);font:600 16px system-ui,sans-serif;text-anchor:middle}
+.archNode .archMinor{font:13px monospace;fill:var(--muted)}
+.archLink path{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:5 5;opacity:.65}
+.archLink[data-active=true] path{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;opacity:1}
+.architectureCompare{display:grid;gap:8px;min-width:0}
+.architectureCompare [data-different=true]{font-weight:700;color:var(--accent)}
+
+.architectureWorkspace .architectureParts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;min-width:0}
+.architecturePart{display:grid;gap:8px;align-content:start;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);min-width:0}
+.architecturePart .architectureHeading button,.architectureLinks button{min-width:32px;min-height:32px;padding:4px}
+.architecturePart label input{max-width:100%;width:7em}
+.architecturePorts{display:flex;gap:5px;flex-wrap:wrap}
+.architecturePorts button{font:12px monospace;min-height:36px}
+.architecturePorts button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.architectureLinks{display:grid;gap:5px;max-height:220px;overflow:auto;min-width:0}
+.architectureLinks>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
+.architectureLinks code{overflow-wrap:anywhere;white-space:normal}
+
+/* Spatial typed datapath: layout is separate from simulated graph. */
+.archSpatial{display:grid;gap:10px;min-width:0;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--surface2)}
+.archCanvasScroll{max-height:520px;overflow:auto;min-width:0;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.archCanvasScroll svg{display:block;max-width:none;color:var(--muted)}
+.archCanvasPart>rect{fill:var(--surface2);stroke:var(--line);stroke-width:2}
+.archCanvasPart text{fill:var(--text);font:12px monospace;pointer-events:none}
+.archCanvasPart .archKind{text-anchor:middle;fill:var(--muted);font:10px monospace}
+.archDrag{cursor:grab;touch-action:none}.archDrag:active{cursor:grabbing}
+.archDrag rect{fill:var(--surface2);stroke:var(--line)}
+.archDrag:focus-visible rect{stroke:var(--accent);stroke-width:3}
+.archCanvasPort{cursor:pointer}.archCanvasPort[aria-disabled=true]{cursor:default}
+.archCanvasPort circle{fill:var(--canvas);stroke:var(--muted);stroke-width:2}
+.archCanvasPort[data-available=true] circle,.archCanvasPort[data-selected=true] circle,.archCanvasPort:focus-visible circle{stroke:var(--accent);stroke-width:3}
+.archCanvasPort[data-connected=true] circle{fill:var(--muted)}
+.archCanvasWire path{fill:none;stroke:var(--muted);stroke-width:2;opacity:.8}
+.archCanvasWire[data-width="1"] path{stroke-dasharray:4 3}
+.archCanvasWire:not([data-value=""]) path{stroke:var(--accent);opacity:1}

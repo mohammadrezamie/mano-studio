@@ -1,0 +1,115 @@
+import {useEffect,useRef,useState} from "react";
+import {ArchitectureCanvas} from "./ArchitectureCanvas";
+import {ARCH_PROJECT_LIMIT,kinds,inputs,outputs,initial,syncLayout,writeArchitectureProject,type Kind,type Part,type Link,type Graph,type Point,type Layout,type ArchitectureProject} from "./architectureProject";
+import {readSavedProject} from "./project";
+import {saveExportFile} from "./model";
+type Frame={edge:number;outputs:Record<string,number[]>};
+type Endpoint={id:string;port:number};
+type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
+const invoke=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__?.core?.invoke;
+const names:Record<Kind,string>={constant:"Constant",register:"Register",add:"Adder",and:"AND",xor:"XOR",not:"NOT",mux:"MUX",zero:"Zero detector",probe:"Probe",alu:"ALU",counter:"Counter",shift_register:"Shift register",decoder:"4-to-16 decoder",ram:"16-word RAM"};
+const persian:Record<Kind,string>={constant:"ثابت",register:"ثبات",add:"جمع‌کننده",and:"AND",xor:"XOR",not:"NOT",mux:"مالتی‌پلکسر",zero:"تشخیص صفر",probe:"نمایشگر",alu:"واحد حساب و منطق",counter:"شمارنده",shift_register:"شیفت رجیستر",decoder:"دیکدر ۴ به ۱۶",ram:"حافظه ۱۶ کلمه‌ای"};
+const observed=(p:Part)=>p.kind==="probe"?[["IN",p.width] as [string,number]]:outputs(p);
+const hex=(v:number,w:number)=>v.toString(16).toUpperCase().padStart(Math.ceil(w/4),"0");
+const part=(id:string,kind:Kind,width:number,value:number|null=null):Part=>({id,kind,width,initial:value});
+const wire=(from:string,output:number,to:string,input:number):Link=>({from,output,to,input});
+const counter=()=>({parts:[part("Q","register",4,14),part("One","constant",4,1),part("En","constant",1,1),part("Sum","add",4),part("Display","probe",4)],links:[wire("Q",0,"Sum",0),wire("One",0,"Sum",1),wire("Sum",0,"Q",0),wire("En",0,"Q",1),wire("Q",0,"Display",0)]});
+const swap=()=>({parts:[part("A","register",8,0x12),part("B","register",8,0x34),part("En","constant",1,1)],links:[wire("A",0,"B",0),wire("B",0,"A",0),wire("En",0,"A",1),wire("En",0,"B",1)]});
+const memoryExample=()=>({parts:[part("Count","counter",4,0),part("En","constant",1,1),part("Reset","constant",1,0),part("Data","constant",8,0xA5),part("Mem","ram",8),part("Decode","decoder",4),part("Display","probe",8)],links:[wire("En",0,"Count",0),wire("Reset",0,"Count",1),wire("Count",0,"Mem",0),wire("Data",0,"Mem",1),wire("En",0,"Mem",2),wire("Count",0,"Decode",0),wire("Mem",0,"Display",0)]});
+const aluExample=()=>({parts:[part("A","constant",8,255),part("B","constant",8,1),part("Op","constant",4,0),part("ALU","alu",8),part("Flag","probe",1)],links:[wire("A",0,"ALU",0),wire("B",0,"ALU",1),wire("Op",0,"ALU",2),wire("ALU",2,"Flag",0)]});
+const validFrames=(raw:unknown,parts:Part[],steps:number):raw is {frames:Frame[]}=>{
+ if(!raw||typeof raw!=="object"||!("frames" in raw)||!Array.isArray(raw.frames)||raw.frames.length!==steps+1)return false;
+ return raw.frames.every((f,i)=>f&&f.edge===i&&f.outputs&&typeof f.outputs==="object"&&!Array.isArray(f.outputs)&&Object.keys(f.outputs).length===parts.length&&parts.every(p=>{
+  const v=f.outputs[p.id],ports=observed(p);
+  return Object.hasOwn(f.outputs,p.id)&&Array.isArray(v)&&v.length===ports.length&&ports.every(([,w],j)=>Number.isInteger(v[j])&&v[j]>=0&&v[j]<2**w);
+ }));
+};
+export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:ArchitectureProject}){
+ const fa=lang==="fa",[graph,setGraph]=useState<Graph>(()=>initialProject?{parts:initialProject.parts,links:initialProject.links}:counter()),[steps,setSteps]=useState(String(initialProject?.steps??4)),[kind,setKind]=useState<Kind>("register"),[width,setWidth]=useState(4),[source,setSource]=useState<Endpoint|null>(null),[frames,setFrames]=useState<Frame[]>([]),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [layout,setLayout]=useState<Layout>(()=>initialProject?.layout??syncLayout(graph.parts));
+ const [pending,setPending]=useState<{name:string;project:ArchitectureProject}|null>(null),[status,setStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
+ const file=useRef<HTMLInputElement>(null),open=useRef<HTMLButtonElement>(null),keep=useRef<HTMLButtonElement>(null),restore=useRef(false);
+ useEffect(()=>{if(pending)keep.current?.focus();else if(restore.current){restore.current=false;open.current?.focus();}},[pending]);
+ const blocked=busy||!!pending;
+ const lock=useRef(false),rev=useRef(0);useEffect(()=>()=>{rev.current++;},[]);
+ const {parts,links}=graph,byId=new Map(parts.map(p=>[p.id,p]));
+ const current=frames[index],validSteps=/^\d{1,3}$/.test(steps)&&Number(steps)<=128;
+ const complete=parts.length>0&&parts.every(p=>inputs(p).every((_,i)=>links.some(l=>l.to===p.id&&l.input===i)));
+ function edit(next:Graph,arrange=false){rev.current++;setGraph(next);setLayout(old=>syncLayout(next.parts,arrange?{}:old));setFrames([]);setIndex(0);setError("");setSource(null);setStatus(null);}
+ function move(id:string,point:Point){if(blocked)return;setLayout(old=>({...old,[id]:point}));setStatus(null);}
+ function arrange(){if(blocked)return;setLayout(syncLayout(parts));setStatus(null);}
+ async function load(f:File|undefined){
+  if(!f||lock.current||pending)return;setStatus(null);
+  if(!/\.mano$/i.test(f.name)){setStatus("invalid");return;}
+  if(f.size>ARCH_PROJECT_LIMIT){setStatus("limit");return;}
+  lock.current=true;const id=++rev.current;setBusy(true);
+  try{const next=readSavedProject(await f.arrayBuffer(),f.name);if(id!==rev.current)return;if(next.kind!=="architecture")throw Error("PROJECT_FORMAT");setPending({name:next.name,project:next.project});}
+  catch{if(id===rev.current)setStatus("invalid");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+ }
+ function cancel(){restore.current=true;setPending(null);}
+ function apply(){if(!pending)return;const p=pending.project;edit({parts:p.parts,links:p.links});setLayout(p.layout);setSteps(String(p.steps));restore.current=true;setPending(null);setStatus("loaded");}
+ async function save(){
+  if(!validSteps||lock.current||pending)return;
+  lock.current=true;const id=++rev.current;setBusy(true);setStatus(null);
+  try{const content=writeArchitectureProject({...graph,layout,steps:Number(steps)});
+   if(invoke){const saved=await saveExportFile(content,"architecture.mano","mano");if(id===rev.current)setStatus(saved?"saved":"cancelled");}
+   else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="architecture.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setStatus("downloaded");}
+  }catch{if(id===rev.current)setStatus("error");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+ }
+ function add(){if(parts.length>=64)return;let i=1;while(byId.has("P"+i))i++;edit({...graph,parts:[...parts,part("P"+i,kind,kind==="decoder"?4:width,initial(kind)?0:null)]});}
+ function remove(id:string){edit({parts:parts.filter(p=>p.id!==id),links:links.filter(l=>l.from!==id&&l.to!==id)});}
+ function connect(to:Part,input:number){
+  if(!source||blocked)return;const from=byId.get(source.id);if(!from||outputs(from)[source.port]?.[1]!==inputs(to)[input]?.[1])return;
+  const existing=links.find(l=>l.to===to.id&&l.input===input);if(existing||links.length>=192)return;
+  edit({...graph,links:[...links,wire(from.id,source.port,to.id,input)]});
+ }
+ async function run(){if(!invoke||!complete||!validSteps||lock.current||pending)return;
+  lock.current=true;const id=++rev.current;setBusy(true);setError("");setFrames([]);setIndex(0);
+  try{const t=await invoke<unknown>("trace_architecture",{parts,links,steps:Number(steps)});if(id!==rev.current)return;if(!validFrames(t,parts,Number(steps)))throw Error("ARCH_RESPONSE");setFrames(t.frames);}
+  catch(e){if(id===rev.current)setError(e&&typeof e==="object"&&"code" in e&&typeof e.code==="string"&&/^ARCH_[A-Z_]+$/.test(e.code)?e.code:e instanceof Error&&e.message==="ARCH_RESPONSE"?"ARCH_RESPONSE":"ARCH_EXECUTION");}
+  finally{lock.current=false;if(id===rev.current)setBusy(false);}
+ }
+ return <section className="interactiveLesson architectureWorkspace" data-testid="architecture-lab">
+ <h2>{fa?"طراح آزاد مسیر داده":"Word datapath designer"}</h2>
+ <p>{fa?"قطعات ۱، ۴، ۸ و ۱۶ بیتی را به هم وصل کنید. ثبات‌ها در هر لبه به‌طور همزمان به‌روزرسانی می‌شوند. این مدل آموزشی ایده‌آل است، نه مدار الکتریکی یا اتصال آزاد CPU و DMA.":"Connect 1-, 4-, 8- and 16-bit components. Registers update simultaneously on each edge. This ideal teaching model is not electrical simulation or arbitrary CPU/DMA wiring."}</p>
+ <div className="seqControls">
+ <button data-testid="arch-counter" disabled={blocked} onClick={()=>edit(counter(),true)}>{fa?"شمارنده نمونه":"Counter example"}</button>
+ <button data-testid="arch-swap" disabled={blocked} onClick={()=>edit(swap(),true)}>{fa?"تبادل ثبات‌ها":"Register swap"}</button>
+ <button data-testid="arch-memory" disabled={blocked} onClick={()=>edit(memoryExample(),true)}>{fa?"شمارنده و حافظه":"Counter and RAM"}</button>
+ <button data-testid="arch-alu" disabled={blocked} onClick={()=>edit(aluExample(),true)}>{fa?"نمونه ALU":"ALU example"}</button>
+ <button data-testid="arch-empty" disabled={blocked} onClick={()=>edit({parts:[],links:[]},true)}>{fa?"مدار خالی":"Empty graph"}</button>
+ </div>
+ <div className="seqControls"><label>{fa?"قطعه":"Component"}<select data-testid="arch-kind" value={kind} disabled={blocked} onChange={e=>setKind(e.target.value as Kind)}>{kinds.map(k=><option key={k} value={k}>{fa?persian[k]:names[k]}</option>)}</select></label>
+ <label>{fa?"پهنای بیت":"Bit width"}<select data-testid="arch-width" value={kind==="decoder"?4:width} disabled={blocked||kind==="decoder"} onChange={e=>setWidth(Number(e.target.value))}>{[1,4,8,16].map(w=><option key={w}>{w}</option>)}</select></label>
+ <button data-testid="arch-add" disabled={blocked||parts.length>=64} onClick={add}>{fa?"افزودن":"Add component"}</button></div>
+ <details className="architectureHelp"><summary>{fa?"راهنمای قطعات پیشرفته":"Advanced component reference"}</summary>
+ <p>{fa?"ALU با ورودی OP چهار بیتی انتخاب می‌شود. خروجی C در تفریق به معنی نبود قرض است؛ Z برای نتیجه صفر فعال می‌شود.":"ALU uses a 4-bit OP selector. C means no borrow for subtraction; Z indicates a zero result."}</p>
+ <div className="cpuTraceTable"><table dir="ltr"><thead><tr><th>OP (hex)</th><th>Operation</th></tr></thead><tbody>{["ADD","SUB","AND","OR","XOR","NOT A","SHL A","SHR A","ASR A","ROL A","ROR A","PASS A","PASS B","INC A","DEC A","NAND"].map((n,i)=><tr key={i}><td>{i.toString(16).toUpperCase()}</td><td>{n}</td></tr>)}</tbody></table></div>
+ <p>{fa?"RST شمارنده بر EN اولویت دارد. در شیفت رجیستر DIR=0 شیفت چپ و DIR=1 شیفت راست است. حافظه ۱۶ کلمه از صفر شروع می‌شود؛ خواندن ترکیبی، نوشتن با WE در لبه و با آدرس پیش از لبه است.":"Counter RST overrides EN. Shift register DIR=0 shifts left and DIR=1 shifts right. RAM starts with 16 zero words; read is combinational and WE writes at the edge using the pre-edge address."}</p>
+ </details>
+ <p className="hint">{fa?"یک خروجی و سپس ورودی هم‌پهنای آزاد را انتخاب کنید. اتصال قبلی باید ابتدا حذف شود.":"Select an output, then an unused input with the same width. Remove an existing link before replacing it."}</p>
+ <p data-testid="arch-selection" role="status" dir="ltr">{source?source.id+"."+outputs(byId.get(source.id)!)[source.port][0]:"—"}</p>
+ <ArchitectureCanvas lang={lang} graph={graph} layout={layout} source={source} disabled={blocked} frame={current} onSelect={setSource} onConnect={connect} onMove={move} onArrange={arrange}/>
+ <div className="seqControls">
+ <button ref={open} data-testid="arch-open" disabled={blocked} onClick={()=>file.current?.click()}>{fa?"باز کردن مدار":"Open project"}</button>
+ <input ref={file} data-testid="arch-file" type="file" accept=".mano" hidden onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/>
+ <button data-testid="arch-save" disabled={blocked||!validSteps} onClick={()=>void save()}>{fa?"ذخیره مدار":"Save project"}</button></div>
+ <p className="hint">{fa?"ساختار، چیدمان و تعداد لبه‌ها ذخیره می‌شوند؛ نتایج باید دوباره محاسبه شوند. مدار ناقص نیز قابل ذخیره است.":"Topology, layout and edge count are saved; results must be recomputed. Incomplete drafts can be saved."}</p>
+ {pending&&<div role="group" data-testid="arch-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{fa?"جایگزینی مدار با فایل":"Replace graph with"} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="arch-keep" onClick={cancel}>{fa?"حفظ مدار فعلی":"Keep current"}</button><button data-testid="arch-apply" onClick={apply}>{fa?"جایگزینی":"Replace"}</button></div>}
+ {status&&<p role="status" data-testid="arch-file-status">{(fa?{saved:"ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ مدار حفظ شد.",limit:"فایل بزرگ است؛ مدار حفظ شد.",error:"ذخیره ناموفق بود.",loaded:"مدار باز شد."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; graph preserved.",limit:"File too large; graph preserved.",error:"Save failed.",loaded:"Project opened."})[status]}</p>}
+ <div className="architectureParts" data-testid="arch-parts">{parts.map(p=><article key={p.id} className="architecturePart">
+ <div className="architectureHeading"><strong dir="ltr">{p.id} · {p.width}b</strong><button disabled={blocked} aria-label={(fa?"حذف ":"Remove ")+p.id} onClick={()=>remove(p.id)}>×</button></div>
+ <small>{fa?persian[p.kind]:names[p.kind]}</small>
+ {initial(p.kind)&&<label>{fa?"مقدار اولیه":"Initial value"}<input aria-label={p.id+" initial"} type="number" min={0} max={2**p.width-1} value={p.initial??0} disabled={blocked} onChange={e=>{const v=Number(e.target.value);if(Number.isInteger(v)&&v>=0&&v<2**p.width)edit({...graph,parts:parts.map(x=>x.id===p.id?{...x,initial:v}:x)});}}/></label>}
+ <div className="architecturePorts" dir="ltr">{inputs(p).map(([name,w],i)=>{const driver=links.find(l=>l.to===p.id&&l.input===i);return <button key={i} data-testid={"arch-in-"+p.id+"-"+i} disabled={blocked||!!driver||!source||outputs(byId.get(source.id)!)[source.port][1]!==w} onClick={()=>connect(p,i)}>{name} · {w}b {driver?"✓":""}</button>;})}
+ {outputs(p).map(([name,w],i)=><button key={"o"+i} data-testid={"arch-out-"+p.id+"-"+i} aria-pressed={source?.id===p.id&&source.port===i} disabled={blocked} onClick={()=>setSource({id:p.id,port:i})}>{name} · {w}b</button>)}</div>
+ {current&&<p data-testid={"arch-value-"+p.id} dir="ltr">{observed(p).map(([name,w],i)=>name+" "+hex(current.outputs[p.id][i],w)).join(" · ")}</p>}
+ </article>)}</div>
+ <div className="architectureLinks" dir="ltr" data-testid="arch-links">{links.map((l,i)=><div key={i}><code>{l.from}.{outputs(byId.get(l.from)!)[l.output][0]} → {l.to}.{inputs(byId.get(l.to)!)[l.input][0]}</code><button data-testid={"arch-unlink-"+i} disabled={blocked} onClick={()=>edit({...graph,links:links.filter((_,j)=>i!==j)})} aria-label={"Remove link "+(i+1)}>×</button></div>)}</div>
+ <label>{fa?"تعداد لبه ساعت":"Clock edges"}<input data-testid="arch-steps" dir="ltr" value={steps} maxLength={3} disabled={blocked} onChange={e=>{setSteps(e.target.value);setStatus(null);setFrames([]);setIndex(0);setError("");}}/></label>
+ <button className="primary" data-testid="arch-run" disabled={!invoke||blocked||!complete||!validSteps} onClick={()=>void run()}>{fa?"اجرای مسیر داده":"Run datapath"}</button>
+ {!complete&&<p className="hint">{fa?"تمام ورودی‌ها باید متصل باشند.":"All inputs must be connected."}</p>}{error&&<p role="alert" data-testid="arch-error" dir="ltr">{error}</p>}
+ {current&&<div className="cpuTraceDebugger"><div className="seqControls"><button disabled={index===0} onClick={()=>setIndex(index-1)}>{fa?"قبل":"Previous"}</button><span data-testid="arch-position" dir="ltr">{index} / {frames.length-1}</span><button data-testid="arch-next" disabled={index===frames.length-1} onClick={()=>setIndex(index+1)}>{fa?"بعد":"Next"}</button><button data-testid="arch-last" disabled={index===frames.length-1} onClick={()=>setIndex(frames.length-1)}>{fa?"پایان":"Last"}</button></div>
+ <p className="hint">{fa?"لبه صفر وضعیت اولیه است. مقادیر پس از تثبیت ترکیبی نمایش داده می‌شوند.":"Edge zero is the initial state. Values are displayed after combinational settling."}</p></div>}
+ </section>;
+}

@@ -17,7 +17,7 @@ fn format_spec(value: &str) -> Result<ExportFormat, String> {
         "asm" => Ok(ExportFormat { extension: "asm", title: "Save Mano assembly", filter: "Mano Assembly" }),
         "guided" => Ok(ExportFormat { extension: "asm", title: "Save guided Mano assembly", filter: "Guided Mano Assembly" }),
         "rtl" => Ok(ExportFormat { extension: "rtl", title: "Save Mano RTL source", filter: "Mano RTL source" }),
-        "mano" => Ok(ExportFormat { extension: "mano", title: "Save Mano circuit project", filter: "Mano circuit project" }),
+        "mano" => Ok(ExportFormat { extension: "mano", title: "Save Mano project", filter: "Mano project" }),
         "trace_json" => Ok(ExportFormat { extension: "json", title: "Save Mano CPU trace report", filter: "Mano trace report" }),
         "trace_csv" => Ok(ExportFormat { extension: "csv", title: "Save Mano CPU trace table", filter: "Mano trace table" }),
         _ => Err("Unsupported export format".into()),
