@@ -157,3 +157,39 @@ fn full_image_reports_the_physical_column_of_invalid_metadata() {
   }
  }
 }
+
+#[test]
+fn full_image_structural_diagnostics_select_the_conflicting_declaration() {
+    let source = assembly_to_program_rtl("ORG 100\nLDA 300\nHLT\nORG 300\nHEX 1234\nEND").unwrap().rtl;
+    for (old, new, marker, code) in [
+        ("MANO-PROGRAM 1", "\u{2003}MANO-PROGRAM\t2 # wrong version", "2", "RTL_PROGRAM_METADATA"),
+        ("MANO-PROGRAM 1", "  MANO-PROGRAM 1 EXTRA", "EXTRA", "RTL_PROGRAM_METADATA"),
+        ("ENTRY 100", "\tENTRY 101 # declared entry", "101", "RTL_PROGRAM_ENTRY"),
+        ("WORD 100 2300", "  WORD\t100 9300 # declared machine word", "9300", "RTL_WORD_MISMATCH"),
+        ("DATA 300 1234", "\u{2003}DATA\t100 1234 # duplicate address", "100", "RTL_PROGRAM_OVERLAP"),
+        ("END-PROGRAM", "END-PROGRAM\n\tWORD 400 1234", "WORD", "RTL_PROGRAM_METADATA"),
+    ] {
+        let changed = source.replacen(old, new, 1);
+        let (row, line) = changed.lines().enumerate().find(|(_, line)| {
+            if new.contains('\n') { line.contains("WORD 400") } else { *line == new }
+        }).unwrap();
+        let column = line[..line.find(marker).unwrap()].chars().count() + 1;
+        for sep in ["\n", "\r\n", "\r"] {
+            let error = rtl_program_to_assembly(&changed.replace('\n', sep)).unwrap_err();
+            assert_eq!((error.code, error.line, error.column), (code, row + 1, column), "{new}");
+        }
+    }
+}
+
+#[test]
+fn full_image_missing_body_selects_word_and_bad_body_selects_the_body() {
+    let source = "MANO-PROGRAM 1\nENTRY 100\n\u{2003}WORD\t100 7001\n# no microoperations\nEND-PROGRAM";
+    for sep in ["\n", "\r\n", "\r"] {
+        let absent = rtl_program_to_assembly(&source.replace('\n', sep)).unwrap_err();
+        assert_eq!((absent.code, absent.line, absent.column), ("RTL_NO_INSTRUCTION", 3, 11));
+        let malformed = source.replace("# no microoperations", "# preceding note\n\n\tT0: AR ← ?");
+        let invalid = rtl_program_to_assembly(&malformed.replace('\n', sep)).unwrap_err();
+        assert_eq!(invalid.line, 6);
+        assert!(invalid.column > 1, "{invalid:?}");
+    }
+}
