@@ -1,5 +1,6 @@
 // The installed smoke must see the React shell, rendered circuit and native result.
 const invoke=window.__TAURI__?.core?.invoke;
+const expectedIdentity={channel:"preview",version:"0.2.0"};
 let checked=false;
 let smoke=false;
 async function ready(){
@@ -30,7 +31,7 @@ async function ready(){
    // The installed preview must expose native updater status but fail closed
    // before any network request while the owner-controlled public key is absent.
    const updaterStatus=await invoke("update_center_status");
-   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!=="preview"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned preview with automatic checks disabled");
+   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!==expectedIdentity.channel||updaterStatus.app_version!==expectedIdentity.version||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center identity mismatch or unsigned update gate opened");
    const updateTrigger=document.querySelector('button[aria-label="Updates"],button[aria-label="به‌روزرسانی‌ها"]');
    if(!updateTrigger)throw Error("Update Center entry point is missing");
    updateTrigger.click();

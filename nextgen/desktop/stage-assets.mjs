@@ -13,7 +13,12 @@ const index=resolve(dist,"index.html");
 const html=await readFile(index,"utf8");
 if(!html.includes("</body>"))throw Error("Workbench entry is missing body");
 await writeFile(index,html.replace("</body>",'<script type="module" src="./desktop-ready.mjs"></script></body>'));
-await copyFile(resolve(root,"desktop-ready.mjs"),resolve(dist,"desktop-ready.mjs"));
+const smokeSource=await readFile(resolve(root,"desktop-ready.mjs"),"utf8");
+const review=process.env.MANO_BETA2_REVIEW==="1";
+if(review!==(process.env.MANO_RELEASE_CHANNEL==="beta"))throw Error("Beta 2 review flag and compile-time channel must agree");
+const smokeIdentity='const expectedIdentity={channel:"preview",version:"0.2.0"};';
+if(smokeSource.split(smokeIdentity).length!==2)throw Error("Missing unique smoke package identity");
+await writeFile(resolve(dist,"desktop-ready.mjs"),review?smokeSource.replace(smokeIdentity,'const expectedIdentity={channel:"beta",version:"1.1.0-beta.2"};'):smokeSource);
 
 // Preserve notices from every resolved production npm package, plus adopted source.
 const notices=resolve(root,"src-tauri/notices");

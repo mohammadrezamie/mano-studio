@@ -1,0 +1,79 @@
+name: Gen 2 Beta 2 identity and upgrade review
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths:
+      - 'nextgen/desktop/**'
+      - '.github/workflows/gen2-beta2-review.yml'
+permissions:
+  contents: read
+jobs:
+  beta2-review:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'milestone/beta2-release-readiness-20261211'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      MANO_BETA2_REVIEW: '1'
+      MANO_RELEASE_CHANNEL: beta
+      TAURI_UPDATER_PUBLIC_KEY: ''
+      MANO_REVIEW_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: nextgen/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Review archive contract
+        run: python -m unittest -v test_portable_candidate
+      - name: Build locked React workbench
+        working-directory: nextgen/workbench
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
+      - name: Stage notices and build exact Beta identity
+        run: |
+          python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
+          if ($LASTEXITCODE -ne 0) { throw 'Rust notice staging failed' }
+          npx --yes @tauri-apps/cli@2.12.6 build --config src-tauri/beta2-review.conf.json --bundles nsis -- --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Beta identity build failed' }
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json src-tauri/beta2-review.conf.json
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks or configuration changed' }
+      # First installer execution in this fresh job: no prior Beta custom-path smoke.
+      - name: Exercise public Beta 1 to candidate upgrade and manual rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected exactly one Beta Setup' }
+          ./beta2-upgrade-review.ps1 -SetupPath $setups[0].FullName
+      # Default-directory upgrade must precede the /D= custom-location smoke:
+      # NSIS may retain the prior selected install directory after uninstall.
+      - name: Verify installed resources, both native smoke orders and exact Setup payload
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          ./smoke.ps1
+      - name: Bind independent installed result to the upgrade report
+        run: |
+          $review = Get-Content -LiteralPath beta2-review-output/beta2-review-evidence.json -Raw | ConvertFrom-Json
+          $installed = Get-Content -LiteralPath evidence/installed-app.json -Raw | ConvertFrom-Json
+          if ($review.candidate_setup_sha256 -cne $installed.setup_sha256 -or $review.candidate_exe_sha256 -cne $installed.sha256 -or $installed.name -cne 'mano-studio-gen2.exe') {
+            throw 'Upgrade and independent installed smoke did not exercise the same candidate'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-beta2-unsigned-engineering-review
+          path: |
+            nextgen/desktop/beta2-review-output/
+            nextgen/desktop/evidence/installed-app.json
+          if-no-files-found: error
+          retention-days: 14

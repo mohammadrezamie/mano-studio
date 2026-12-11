@@ -36,12 +36,13 @@ def read_amd64_exe(path):
     return data
 
 
-def package(exe, notices, commit, tree, output):
+def package(exe, notices, commit, tree, output, *, beta2_review=False):
     if exe.name != EXE or not all(re.fullmatch(r"[a-f0-9]{40}", x) for x in (commit, tree)):
         raise ValueError("Expected application filename, commit and tree")
     if notices.is_symlink() or not notices.is_dir():
         raise ValueError("Expected a staged notice directory")
-    payload = {EXE: read_amd64_exe(exe), "OPEN-FIRST.txt": INFO.encode()}
+    info = INFO if not beta2_review else INFO.replace("no-install preview", "Beta 2 no-install engineering candidate").replace("This is a preview, not a Stable release.", "This unsigned Beta 2 candidate is not approved for public release or automatic updates.")
+    payload = {EXE: read_amd64_exe(exe), "OPEN-FIRST.txt": info.encode()}
     seen = set()
     for p in sorted(notices.rglob("*")):
         if p.is_symlink():
@@ -96,7 +97,7 @@ def package(exe, notices, commit, tree, output):
         counts[kind] = len(expected)
     manifest = {
         "schema": 1,
-        "channel": "preview",
+        "channel": "beta" if beta2_review else "preview",
         "platform": "windows-x64",
         "source_commit": commit,
         "source_tree": tree,
@@ -105,7 +106,11 @@ def package(exe, notices, commit, tree, output):
         "notice_files": counts,
         "files": [{"path": name, "bytes": len(data), "sha256": sha(data)} for name, data in sorted(payload.items())],
     }
-    payload["preview-manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
+    if beta2_review:
+        manifest["version"] = "1.1.0-beta.2"
+        manifest["distribution"] = "engineering_review_only"
+    manifest_name = "beta-review-manifest.json" if beta2_review else "preview-manifest.json"
+    payload[manifest_name] = (json.dumps(manifest, indent=2) + "\n").encode()
     created = False
     try:
         with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED) as z:
@@ -129,8 +134,9 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--tree", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--beta2-review", action="store_true")
     a = parser.parse_args()
-    package(a.exe, a.notices, a.commit, a.tree, a.output)
+    package(a.exe, a.notices, a.commit, a.tree, a.output, beta2_review=a.beta2_review)
 
 
 if __name__ == "__main__":
