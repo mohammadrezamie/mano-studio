@@ -38,8 +38,9 @@ function legacyUnsupported():never{throw Error("PROJECT_LEGACY_UNSUPPORTED");}
 
 // JSON.parse validates syntax but drops duplicate object keys. Qt rejects
 // these; do not silently choose one definition during migration.
-function validateJsonTokens(text:string,requireIntegerSpelling=false){
+function validateJsonTokens(text:string,requireIntegerSpelling=false,qtEnvelope=false){
  const scopes:(Set<string>|null)[]=[];
+ const integerProperty=/[ \t\r\n]*-?\d+(?=[ \t\r\n]*[,}])/y;
  const structuralTokens=/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]/gs;
  const tokens=requireIntegerSpelling?new RegExp(structuralTokens.source+String.raw`|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`,"gs"):structuralTokens;
  for(const token of text.matchAll(tokens)){
@@ -51,6 +52,12 @@ function validateJsonTokens(text:string,requireIntegerSpelling=false){
    const keys=scopes.at(-1),key=JSON.parse(value.slice(0,-1).trimEnd()) as string;
    if(keys?.has(key))fail();
    keys?.add(key);
+   if(qtEnvelope&&scopes.length===1&&key==="version"){
+    // The Qt envelope requires a JSON integer, not a decimal or exponent
+    // that happens to round to the same JavaScript number.
+    integerProperty.lastIndex=token.index+value.length;
+    if(!integerProperty.test(text))fail();
+   }
   }else if(requireIntegerSpelling&&/^[-0-9]/.test(value)&&/[.eE]/.test(value)){
    // JSON.parse represents 1, 1.0 and 1e0 identically; the Qt codec does not.
    fail();
@@ -99,7 +106,7 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
  let fileKind=kind;
  if(isQtSourceProject(name)){
   const parsed:unknown=JSON.parse(text);
-  validateJsonTokens(text);
+  validateJsonTokens(text,false,record(parsed)&&parsed.format==="mano-studio");
   if(!record(parsed))fail();
   // Only steer a user elsewhere for a project that the other workspace can
   // actually open. An invalid circuit still gets the generic file diagnostic.
@@ -228,7 +235,7 @@ function readProjectFile(bytes:ArrayBuffer,name:string,home:boolean):Circuit{
  if(inspectCpu&&record(candidate)&&candidate.format==="mano-studio"&&candidate.kind==="cpu-run"){
   if(!exactKeys(candidate,["format","version","kind","payload"]))fail();
   if(candidate.version!==1)legacyUnsupported();
-  validateJsonTokens(text);
+  validateJsonTokens(text,false,true);
   return routeQtCpu(candidate.payload,text);
  }
  if(!record(candidate)||candidate.format!=="mano-studio"||
@@ -395,7 +402,7 @@ function parseProject(text:string,inspectCpu:boolean,homeBytes?:number):Circuit{
  // the last value of any duplicate key, including the format discriminator.
  const portable=homeBytes!==undefined&&record(parsed)&&parsed.format==="mano-exercise";
  if(portable&&homeBytes>PORTABLE_EXERCISE_LIMIT)throw Error("PROJECT_LIMIT");
- validateJsonTokens(text,portable);
+ validateJsonTokens(text,portable,record(parsed)&&parsed.format==="mano-studio");
  if(portable)routePortableExercise(parsed);
  if(record(parsed)&&parsed.format==="mano-project"&&parsed.kind==="microprogram"){
   if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1)fail();

@@ -7,6 +7,9 @@ import {chromium} from "playwright";
 const origin="http://127.0.0.1:4299";
 const payload=(name,body)=>({name,mimeType:"application/json",buffer:Buffer.from(body)});
 const fixture=async name=>payload(name,await readFile(new URL("./fixtures/"+name,import.meta.url)));
+const legacyVersion=(file,version,key='"version"')=>payload(
+ file.name,file.buffer.toString("utf8").replace(/"version"\s*:\s*1(?=\s*,)/,key+":"+version),
+);
 const open=(page,selected)=>page.getByTestId("home-project-input").setInputFiles(selected);
 const waitForText=(page,id,pattern)=>page.getByTestId(id).filter({hasText:pattern}).waitFor();
 
@@ -100,6 +103,9 @@ test("Home opens supported saved projects without replacing other classroom work
 
    await home();
    for(const [file,code] of [
+    [legacyVersion(rtl,"1.0"),"invalid"],
+    [legacyVersion(asm,"1e0",String.raw`"ve\u0072sion"`),"invalid"],
+    [legacyVersion(qt,"0.9999999999999999999"),"invalid"],
     [payload("not.mano",'{"format":"mano-studio","version":1,"kind":"fsm","payload":{}}'),"unsupported"],
     [payload("duplicate.mano",'{"format":"mano-studio","version":1,"kind":"rtl","kind":"asm","payload":"HLT"}'),"invalid"],
     [payload("oversize.mano","x".repeat(2_000_001)),"limit"],
@@ -112,6 +118,16 @@ test("Home opens supported saved projects without replacing other classroom work
    await page.getByTestId("nav-rtl").click();
    await page.getByTestId("direction-forward").click();
    assert.equal(await rtlDraft.inputValue(),JSON.parse(rtl.buffer).payload.replace(/\r\n?/g,"\n"));
+
+   await page.getByTestId("rtl-file-input").setInputFiles(legacyVersion(rtl,"1e0"));
+   await page.getByTestId("rtl-error").filter({hasText:"SOURCE_PROJECT_FORMAT"}).waitFor();
+   assert.equal(await rtlDraft.inputValue(),JSON.parse(rtl.buffer).payload.replace(/\r\n?/g,"\n"));
+   assert.equal(await page.getByTestId("rtl-file-confirm").count(),0);
+   await page.getByTestId("direction-reverse").click();
+   await page.getByTestId("reverse-file").setInputFiles(legacyVersion(asm,"1.0"));
+   await page.getByTestId("reverse-error").filter({hasText:"SOURCE_PROJECT_FORMAT"}).waitFor();
+   assert.equal(await reverse.inputValue(),JSON.parse(asm.buffer).payload.replace(/\r\n?/g,"\n"));
+   assert.equal(await page.getByTestId("reverse-file-confirm").count(),0);
 
    // Deterministically finish a stale local read after the user goes elsewhere.
    await page.evaluate(()=>{
