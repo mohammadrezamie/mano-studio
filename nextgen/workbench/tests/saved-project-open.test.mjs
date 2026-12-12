@@ -662,3 +662,68 @@ test("Microprogram project opens lossless drafts and rejects invalid envelopes i
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Home asks before replacing a different recoverable architecture draft",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ const key="mano.classroom.session-draft.v1.architecture";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const [lang,width] of [["en",1280],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   try{
+    await context.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const page=await context.newPage(),errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await page.addInitScript(language=>{localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",language);},lang);
+    await page.goto(origin);
+    const get=id=>page.getByTestId(id);
+    const current=()=>page.evaluate(k=>sessionStorage.getItem(k),key);
+    const file=content=>payload("classroom-architecture.mano",content);
+    await get("home-architecture").click();
+    await get("arch-steps").fill("3");
+    const replacement=await current();
+    await get("arch-steps").fill("7");
+    const draft=await current();
+    assert.equal(JSON.parse(draft).payload.steps,7);
+    await get("nav-home").click();
+    await open(page,file(replacement));
+    const keep=get("home-architecture-keep");
+    await keep.waitFor({timeout:3000});
+    assert.equal(await get("home-panel").isVisible(),true);
+    assert.equal(await current(),draft);
+    assert.equal(await keep.evaluate(e=>document.activeElement===e),true);
+    await keep.press("Escape");
+    assert.equal(await get("home-architecture-replacement").count(),0);
+    assert.equal(await get("home-project-open").evaluate(e=>e===document.activeElement),true);
+    assert.equal(await current(),draft);
+
+    await open(page,file(replacement));
+    await keep.waitFor();
+    await open(page,file('{"invalid":true}'));
+    await page.locator('[data-testid="home-project-status"][data-state="invalid"]').waitFor();
+    assert.equal(await get("home-architecture-replacement").count(),0);
+    assert.equal(await current(),draft);
+
+    await open(page,file(replacement));
+    await keep.waitFor();
+    await get("nav-cpu").click();
+    await get("nav-home").click();
+    assert.equal(await get("home-architecture-replacement").count(),0);
+    assert.equal(await current(),draft);
+
+    await open(page,file(replacement));
+    await get("home-architecture-confirm").click();
+    assert.equal(await get("arch-steps").inputValue(),"3");
+    assert.equal(JSON.parse(await current()).payload.steps,3);
+
+    await get("nav-home").click();
+    await open(page,file(replacement));
+    await get("arch-steps").waitFor();
+    assert.equal(await get("home-architecture-replacement").count(),0,"same snapshot opens directly");
+    assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
