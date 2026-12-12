@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/mano-studio.svg" width="100" alt="Mano Studio logo">
+<img src="nextgen/workbench/src/brand.svg" width="144" alt="Mano Studio logo">
 
 # Mano Studio
 
@@ -31,6 +31,12 @@ This branch is the **Gen 2 development branch**. Its commits and CI artifacts ar
 The unsigned Setup bundles the offline WebView2 Evergreen installer; Portable requires WebView2 already installed. No separate Python or Qt installation is needed for either public desktop release. Verify the SHA-256 checksum and keep original files and installations; clean disconnected installation, upgrade and rollback are separate from hosted smoke tests.
 
 [Installation and checksums](docs/DOWNLOADS.md) · [Official releases](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
+
+## Forward design checkpoint
+
+The faceted IC/M orbit is a development identity for a later version, not a change to any public release or the frozen Beta 2 candidate. The same canonical vector drives the workbench, Windows icon and installer artwork; no network assets are used. [Brand design and qualification](docs/GEN2_FORWARD_BRAND.md).
+
+[Track the frozen Beta 2 candidate (#650)](https://github.com/mohammadrezamie/mano-studio/pull/650) · [Academy composition milestone (#648)](https://github.com/mohammadrezamie/mano-studio/pull/648).
 
 ## RTL to Assembly
 
@@ -125,18 +131,18 @@ python -m pytest -q
 
 ## Release status
 
-Stable and forward Beta are maintained independently. The exact latest candidates passed 359 targeted RTL tests plus their respective full suites on each OS, and hosted Windows build/install/launch/uninstall checks. Public release drafts remain unpromoted. Runtime security and Qt redistribution ([#149](https://github.com/mohammadrezamie/mano-studio/issues/149)), signing and independent native Windows acceptance remain open. [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
+Stable and forward Beta are maintained independently. Consult the exact candidate pull request and Actions runs for current test evidence; branch builds are not public releases. The public releases are listed above; subsequent candidates remain private until qualified. Runtime security and Qt redistribution ([#149](https://github.com/mohammadrezamie/mano-studio/issues/149)), signing and independent native Windows acceptance remain open. [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
 
 ## Team and acknowledgments
 
 **Project team**
 
-- سید محمدرضا میرعمادی
-- رادین ضمیری
-- عارف علی‌پور
-- حمیدرضا صداقی
+- Seyed Mohammadreza Miremadi
+- Radin Zamiri
+- Aref Alipour
+- Hamidreza Sedaghi
 
-**Academic guidance:** Dr. Siavash Eshaghi (دکتر سیاوش اسحقی). The project originated in the Computer Architecture and Microcontroller course at Islamic Azad University — Science & Research Branch and is developed as an independent engineering and education project. No institutional endorsement is implied. [Team credits](CONTRIBUTORS.md).
+**Academic guidance:** Dr. Siavash Eshaghi. The project originated in the Computer Architecture and Microcontroller course at Islamic Azad University — Science & Research Branch and is developed as an independent engineering and education project. No institutional endorsement is implied. [Team credits](CONTRIBUTORS.md).
 
 Reference: M. Morris Mano, *Computer System Architecture*, third edition (1993), the provisional curriculum baseline. [References](docs/REFERENCES.md).
 

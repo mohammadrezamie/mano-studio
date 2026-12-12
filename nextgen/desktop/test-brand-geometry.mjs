@@ -9,10 +9,9 @@ import {writeInstallerArt} from "./installer-art.mjs";
 const source=fileURLToPath(new URL("../workbench/src/brand.svg",import.meta.url));
 test("app SVG and installer share exact geometry",async()=>{
  assert.equal((await readFile(source,"utf8")).replace(/\r\n/g,"\n"),brandSvg());
- assert.equal(brandPixel(0,0),null);
- assert.deepEqual(brandPixel(67,30),[157,180,201]);
- assert.deepEqual(brandPixel(72,90),[230,239,247]);
- assert.deepEqual(brandPixel(100,85),[14,32,53]);
+ const fixtures=[[0,0,null],[68,34,[189,208,221]],[72,90,[228,240,248]],[100,82,[17,37,60]],[141,35,[131,213,237]],[153,110,[37,69,97]],[60,64,[17,37,60]]];
+ for(const [x,y,expected] of fixtures)assert.deepEqual(brandPixel(x,y),expected);
+ for(let y=0;y<200;y++)for(let x=0;x<200;x++){const p=brandPixel(x+.5,y+.5);assert.ok(p===null||p.length===3&&p.every(v=>Number.isInteger(v)&&v>=0&&v<=255));}
 });
 test("deterministic installer header/sidebar, reject stale source",async()=>{
  const root=await mkdtemp(join(tmpdir(),"mano-brand-"));
