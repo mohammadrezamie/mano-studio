@@ -3871,6 +3871,7 @@ test("Converted files get usable Windows suggestions without changing the source
   for(const item of [
    {id:"rtl",picker:"rtl-file-input",name:"NUL.lesson.rtl",input:"S ← 0",output:"HLT",suggestion:"_NUL.lesson.asm"},
    {id:"rtl",picker:"rtl-file-input",name:veryLong+".rtl",input:"AC ← 1",output:"CLA\nINC",mode:"guided",suggestion:"a".repeat(243)+".guided.asm"},
+   {id:"rtl",picker:"rtl-file-input",name:"界".repeat(82)+".rtl",input:"AC ← 1 ",output:"CLA\nINC",mode:"guided",suggestion:"界".repeat(81)+".guided.asm"},
    {id:"reverse",picker:"reverse-file",name:"COM¹.notes.asm",input:"HLT",output:"# HLT\nS ← 0",suggestion:"_COM¹.notes.rtl"},
    {id:"reverse",picker:"reverse-file",name:"مدار‌یک-آزمون_Class-日本.asm",input:"HLT\n# classroom copy",output:"# HLT\nS ← 0",suggestion:"مدار‌یک-آزمون_Class-日本.rtl"},
   ]){
@@ -3885,12 +3886,13 @@ test("Converted files get usable Windows suggestions without changing the source
    const sent=await page.evaluate(()=>window.requests.at(-1));
    assert.equal(sent.fileName,item.suggestion);
    assert.ok(sent.fileName.length<=255);
+   assert.ok(Buffer.byteLength(sent.fileName,"utf8")<=255);
    assert.equal(await get(item.id+"-source").inputValue(),item.input);
    assert.equal(await get(item.id+"-output").inputValue(),item.output);
    if(item.mode)assert.ok(sent.content.endsWith(item.output+"\n"));
    else assert.equal(sent.content,item.output+"\n");
   }
-  assert.equal(await page.evaluate(()=>window.requests.length),4);
+  assert.equal(await page.evaluate(()=>window.requests.length),5);
  }finally{await browser?.close();server.kill();}
 });
 
@@ -4800,5 +4802,45 @@ test("Architecture quick access and inspector preserve topology on rename, dupli
  await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);assert.equal(await get("arch-node-Accumulator").count(),0);
  await get("arch-locate-Q").click();assert.equal(await get("arch-move-Q").evaluate(e=>e===document.activeElement),true);
  }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Browser source backups keep the full extension on long multilingual names",async()=>{
+ const url="http://127.0.0.1:4337";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4337","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({acceptDownloads:true});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");
+   const click=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){
+    if(this.href.startsWith("blob:"))window.lastBackupSuggestion=this.download;
+    return click.call(this);
+   };
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  const stem="ش".repeat(124)+"𐐀"+"مدار";
+  // The next scalar would exceed the 251-byte stem budget by one byte.
+  const expectedStem="ش".repeat(124);
+  for(const item of [
+   {id:"rtl",ext:"rtl",picker:"rtl-file-input",input:"AC ← 0"},
+   {id:"reverse",ext:"asm",picker:"reverse-file",input:"CLA\nHLT"},
+  ]){
+   if(item.id==="reverse")await get("direction-reverse").click();
+   await get(item.picker).setInputFiles({name:stem+"."+item.ext,mimeType:"text/plain",buffer:Buffer.from(item.input)});
+   await get(item.id+"-file-confirm").click();
+   const event=page.waitForEvent("download");
+   await get(item.id+"-save-source").click();
+   const download=await event;
+   const suggested=expectedStem+"."+item.ext;
+   assert.equal(await page.evaluate(()=>window.lastBackupSuggestion),suggested);
+   assert.equal(download.suggestedFilename(),suggested);
+   assert.equal(await readFile(await download.path(),"utf8"),item.input);
+  }
  }finally{await browser?.close();server.kill();}
 });
