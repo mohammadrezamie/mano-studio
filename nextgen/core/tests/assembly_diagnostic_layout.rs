@@ -122,3 +122,42 @@ fn malformed_addresses_are_not_reported_as_undeclared_labels() {
         }
     }
 }
+
+#[test]
+fn reserved_nonhexadecimal_words_are_invalid_addresses_not_undefined_labels() {
+    // Mnemonics plus directives that cannot also spell a hexadecimal address.
+    // I and X are grammar markers and are checked separately below.
+    let reserved = [
+        "AND", "LDA", "STA", "BUN", "BSA", "ISZ", "CLA", "CLE", "CMA", "CME", "CIR",
+        "CIL", "INC", "SPA", "SNA", "SZA", "SZE", "HLT", "INP", "OUT", "SKI", "SKO",
+        "ION", "IOF", "ORG", "HEX", "END",
+    ];
+    for sep in ["\n", "\r\n", "\r"] {
+        for (prefix, postfix) in [
+            ("\tNEXT:\u{2003}LDA ", ""),
+            ("\u{2003}NEXT,\tLDA I ", ""),
+            ("\tNEXT: LDA ", " I"),
+        ] {
+            for word in reserved.iter().map(|word| (word.to_ascii_lowercase(), "ASM_ADDRESS"))
+                .chain([("MISSING_LABEL".to_owned(), "ASM_UNDEFINED_LABEL"), ("X".to_owned(), "ASM_UNRESOLVED")]) {
+                let (operand, code) = word;
+                let input = format!("ORG 100{sep}{prefix}{operand}{postfix}{sep}HLT{sep}END");
+                let col = prefix.chars().count() + 1;
+                let assembly = assemble_program(&input).unwrap_err();
+                assert_eq!((assembly.code, assembly.line, assembly.column), (code, 2, Some(col)), "{input:?}");
+                let program = assembly_to_program_rtl(&input).unwrap_err();
+                assert_eq!((program.code, program.line, program.column), (code, 2, col), "{input:?}");
+                for mode in [ReverseMode::Compact, ReverseMode::Timed, ReverseMode::Addressed] {
+                    let reverse = assembly_to_rtl(&input, mode).unwrap_err();
+                    assert_eq!((reverse.code, reverse.line, reverse.column), (code, 2, col), "{input:?}");
+                }
+            }
+        }
+    }
+
+    // ADD and DEC are reserved declaration names, but still legal hex literals.
+    // A genuine declared label keeps priority over an unprefixed hex literal.
+    let input = "ORG 100\nLDA ADD\nLDA I DEC\nLDA CAFE\nHLT\nCAFE: HEX 0\nEND";
+    let p = assemble_program(input).unwrap();
+    assert_eq!(p.words.iter().map(|word| word.word).collect::<Vec<_>>(), [0x2ADD, 0xADEC, 0x2104, 0x7001, 0]);
+}
