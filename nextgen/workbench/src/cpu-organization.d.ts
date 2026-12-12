@@ -1,0 +1,12 @@
+export type Transfer={word:number;a:number;b:number;output:number;before:number[];after:number[]};
+export type StackState={mode:string;depth:number;words:number[]};
+export type StackEvent={state:StackState;address:number;value:number;before:number;after:number};
+export type AddressResult={ea:number|null;operand:number|null;after:number;reads:[number,number][]};
+export const operations:Record<number,string>;
+export const modes:string[];
+export function parseHex(s:string):number;
+export function parseMemory(s:string):Map<number,number>;
+export function transfer(words:number[],external:number,a:number,b:number,d:number,op:number):Transfer;
+export function newStack(mode:string):StackState;
+export function stackStep(state:StackState,operation:"push"|"pop",value?:number):StackEvent;
+export function resolveAddress(mode:string,field:number,register:number,pc:number,memory:Map<number,number>):AddressResult;
