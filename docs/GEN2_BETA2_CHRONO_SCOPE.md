@@ -1,0 +1,5 @@
+# Chrono maintenance advisory: exact target scope
+
+The remediated Beta 2 candidate `ed8e2752e3795ece254f13d7ff075404ea9ec755` passed the independently downloaded RustSec lock review with no known vulnerabilities or yanked packages; one unmaintained advisory remains for chrono 0.4.45. The exact Windows inventory artifact 16643905968 includes no chrono entry in its 190 normal-library dependencies. It excludes build/dev and proc-macro edges. The whole lock contains a chrono dependency through serde_with and tauri-utils.
+
+This read-only Windows job records exact locked normal, normal plus proc-macro, build and dev trees, plus inverse and feature trees. The target and feature profile are the same as the existing release inventory. The report does not pretend a Cargo graph is a binary linker attestation. Inverse lookup nonzero exits are retained for review; a missing package in the active graph must be distinguished from tool errors. No release bytes, trust gates or approval files change. No advisory is ignored. A maintenance/reachability decision is still required; monitor upstream rather than patching unrelated crates blindly. Graphify consulted (index d410869).
