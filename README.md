@@ -34,7 +34,7 @@ Beta installs separately from Stable. Hosted coexistence and independent uninsta
 
 ## Next release — Beta 2
 
-The **v1.1.0-beta.2** candidate is frozen and has a successful dedicated Windows Setup/Portable build. It is not yet a public download. Exact artifact review, upgrade/coexistence acceptance and remaining release gates must pass before publication.
+The **v1.1.0-beta.2** candidate passed eight build/regression workflows and exact hosted upgrade/coexistence. A subsequent RustSec audit identified three advisories in its locked `serde_json` dependency and four yanked entries. Publication of those bytes is blocked; targeted dependency remediation and full requalification are in progress. It is not a public download. [Security remediation #656](https://github.com/mohammadrezamie/mano-studio/pull/656).
 
 | Development lane | Checkpoint |
 |---|---|
