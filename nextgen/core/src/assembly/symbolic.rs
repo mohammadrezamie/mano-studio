@@ -20,10 +20,12 @@ fn hex(s:&str,max:u16,line:usize)->Result<u16,EncodeError>{
     u16::from_str_radix(s,16).ok().filter(|v|*v<=max)
         .ok_or_else(||fault(line,"ASM_RANGE","Hexadecimal value out of range"))
 }
-fn valid_label(s:&str)->bool{
+fn label_shape(s:&str)->bool{
     let mut chars=s.bytes();
     matches!(chars.next(),Some(b'A'..=b'Z'))&&s.len()<=32&&chars.all(|c|c.is_ascii_alphanumeric()||c==b'_')
-        &&!matches!(s,"I"|"X"|"ORG"|"DEC"|"HEX"|"END")
+}
+fn valid_label(s:&str)->bool{
+    label_shape(s)&&!matches!(s,"I"|"X"|"ORG"|"DEC"|"HEX"|"END")
         &&!MEMORY.contains(&s)&&!FIXED.iter().any(|(n,_)|*n==s)
 }
 // Anchor a whole-row rejection or an invalid label at its first source scalar.
@@ -112,7 +114,12 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                     }else if operand.contains([',',':']){
                         return Err(operand_fault(p.raw,operand_index,p.line,"ASM_ADDRESS","An address cannot contain a comma or colon"));
                     }else if !operand.starts_with("0X")&&!operand.bytes().all(|c|c.is_ascii_hexdigit()){
-                        return Err(operand_fault(p.raw,operand_index,p.line,"ASM_UNDEFINED_LABEL","Undefined label"));
+                        let (code,message)=if label_shape(operand){
+                            ("ASM_UNDEFINED_LABEL","Undefined label")
+                        }else{
+                            ("ASM_ADDRESS","Expected a hexadecimal address or valid label name")
+                        };
+                        return Err(operand_fault(p.raw,operand_index,p.line,code,message));
                     }
                 }
                 let encoded=encode_listing(&listing).map_err(|mut d|{
