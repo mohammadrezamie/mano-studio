@@ -306,3 +306,39 @@ fn addressed_rtl_reports_missing_instruction_on_its_physical_declaration() {
         );
     }
 }
+
+#[test]
+fn single_word_metadata_selects_the_start_of_the_extra_instruction() {
+    use mano_core::rtl::{rtl_program_to_assembly, translate_guided, translate_timed};
+    let first = "T3: AC ← 0, SC ← 0";
+    let second = "T3: S ← 0, SC ← 0";
+    for newline in ["\n", "\r\n", "\r"] {
+        for inline in [false, true] {
+            let (body, row_offset, column) = if inline {
+                let lead = format!("{first} ؛ \u{2003}");
+                (format!("{lead}{second}"), 0, lead.chars().count() + 1)
+            } else {
+                (format!("{first}{newline}// classroom notes{newline}\t \u{2003}{second}"), 2, 4)
+            };
+            let addressed = format!("\u{feff}# notes{newline}#@mano-word 7800{newline}{body}");
+            for error in [
+                translate_auto(&addressed).unwrap_err(),
+                translate_timed(&addressed).unwrap_err(),
+                translate_guided(&addressed).unwrap_err(),
+            ] {
+                assert_eq!(
+                    (error.code, error.line, error.column),
+                    ("RTL_WORD_METADATA", 3 + row_offset, column),
+                    "{addressed:?}",
+                );
+            }
+            let program = format!("\u{feff}MANO-PROGRAM 1{newline}ENTRY 100{newline}WORD 100 7800{newline}{body}{newline}END-PROGRAM");
+            let error = rtl_program_to_assembly(&program).unwrap_err();
+            assert_eq!(
+                (error.code, error.line, error.column),
+                ("RTL_WORD_METADATA", 4 + row_offset, column),
+                "{program:?}",
+            );
+        }
+    }
+}
