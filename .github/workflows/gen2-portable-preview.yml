@@ -8,6 +8,7 @@ on:
       - nextgen/core/**
       - nextgen/prototype/**
       - nextgen/audit/**
+      - examples/**
       - .github/workflows/gen2-portable-preview.yml
 permissions:
   contents: read
