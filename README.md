@@ -15,7 +15,7 @@ Design circuits, translate register-transfer notation, inspect processor executi
 [![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#workspaces)
 [![License](https://img.shields.io/badge/Source-MIT-287D65?style=flat-square)](LICENSE)
 
-[Download](#download) · [Workspaces](#workspaces) · [Gallery](docs/GEN2_GALLERY.md) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/FOUNDATION_RESET.md)
+[Download](#download) · [Workspaces](#workspaces) · [Gallery](docs/GEN2_GALLERY.md) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md)
 
 </div>
 
@@ -30,7 +30,27 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 Setup includes the offline WebView2 Evergreen installer and reuses an existing runtime. Portable requires an installed WebView2 runtime. Both are unsigned manual downloads; verify the SHA-256 checksums. No separate Python, Qt or Node.js runtime is needed. Keep original files and Gen 1 installations; automatic migration is not qualified. Hosted Windows installation and export checks passed; a separate clean disconnected-machine test was not performed.
 
-Beta installs separately from Stable. Hosted coexistence and independent uninstall passed; full settings isolation is not yet verified. Both channels require manual updates. The Beta contains the refined IC/M orbit branding; Stable retains its published logo.
+Beta installs separately from Stable. Hosted coexistence and independent uninstall passed for the published Beta 1; full settings isolation is not yet verified. Both public channels require manual updates. Existing release artwork and binaries are immutable.
+
+## Next release — Beta 2
+
+The **v1.1.0-beta.2** candidate is frozen and has a successful dedicated Windows Setup/Portable build. It is not yet a public download. Exact artifact review, upgrade/coexistence acceptance and remaining release gates must pass before publication.
+
+| Development lane | Checkpoint |
+|---|---|
+| Beta 2 release | [Frozen candidate #650](https://github.com/mohammadrezamie/mano-studio/pull/650) · [Candidate build](https://github.com/mohammadrezamie/mano-studio/actions/runs/49034573073) |
+| Release evidence | [Independent verifier and upgrade protocol #651](https://github.com/mohammadrezamie/mano-studio/pull/651) |
+| Academy and simulation | [Guided learning and cross-chapter composition #648](https://github.com/mohammadrezamie/mano-studio/pull/648) |
+| Future visual identity | [Faceted IC/M orbit design #652](https://github.com/mohammadrezamie/mano-studio/pull/652), proposed for future releases only |
+
+### Highlights of the frozen Beta 2 candidate
+
+- Bidirectional RTL/Assembly conversion, improved diagnostics, classroom examples and protection against accidental project replacement.
+- Microprogram control, CPU organization, instruction/vector and binary16 pipeline laboratories.
+- Thirteen introductory bilingual guided units, 26 prediction exercises and 39 independent assessment questions; full textbook coverage remains in progress.
+- Typed reusable ALU/register, counter and RAM composition with shared-clock execution. Saved projects contain the expanded graph, not editable module hierarchy.
+
+These features describe the internal candidate, not all capabilities of the current public downloads. [Current product roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md) · [Release policy](docs/RELEASE_POLICY.md).
 
 ## Workspaces
 
@@ -43,7 +63,17 @@ Beta installs separately from Stable. Hosted coexistence and independent uninsta
 
 The independent RTL corpus reported 73,953 correct Rust outcomes, 16,396 gains over each pinned Python baseline, zero regressions and zero unsafe outcomes in that corpus. Unsupported RTL is diagnosed rather than guessed. This is not a universal HDL compiler.
 
-[View 12 actual Gen 2 workbench captures](docs/GEN2_GALLERY.md).
+[View 12 actual Stable v1.0.0 workbench captures](docs/GEN2_GALLERY.md). The gallery is a historical released-source capture, not a screenshot of Beta 2 or the future design.
+
+## Academic converter
+
+The independent Python converter remains available for academic review and reproducible textbook examples. The Gen 2 desktop application uses the Rust engine, not the Python script.
+
+[Open standalone converter](rtl_translator.py) · [Instructor review](docs/INSTRUCTOR_REVIEW.md) · [Supported RTL notation](docs/RTL.md)
+
+```sh
+python rtl_translator.py examples/textbook_decoder_qualified.rtl -o result.asm
+```
 
 ## Source and development
 
