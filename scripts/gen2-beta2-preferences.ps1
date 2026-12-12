@@ -41,24 +41,15 @@ function Run-Checked([string]$File,[string]$Arguments,[int]$Timeout=180000) {
 }
 function Test-Preferences($Item,[string]$Phase) {
   if($env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -or $env:WEBVIEW2_USER_DATA_FOLDER){throw 'Unexpected WebView2 override'}
-  $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
-  $listener.Start()
-  $port=$listener.LocalEndpoint.Port
-  $listener.Stop()
   $p=$null
   try {
-    # Only for a disposable hosted runner. Keep real app profile and loopback CDP.
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=$port --remote-debugging-address=127.0.0.1"
     $p=Start-Process -FilePath $Item.exe -PassThru
-    Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
-    node "$PSScriptRoot/../nextgen/workbench/tests/installed-preferences-review.mjs" "$port" $Phase
-    if($LASTEXITCODE -ne 0){throw "Installed preferences phase failed: $Phase"}
-    $listeners=@(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop)
-    if(!$listeners.Count -or @($listeners | Where-Object {$_.LocalAddress -notin @('127.0.0.1','::1')}).Count){throw 'CDP not confined to loopback'}
+    # Windows PowerShell loads the platform UIAutomation assemblies.
+    & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File "$PSScriptRoot/gen2-beta2-preferences-uia.ps1" -AppProcessId $p.Id -Phase $Phase
+    if($LASTEXITCODE -ne 0){throw "Installed accessibility preference phase failed: $Phase"}
     $p.Refresh()
     if($p.HasExited -or !$p.CloseMainWindow() -or !$p.WaitForExit(30000) -or $p.ExitCode -ne 0){throw 'Normal application close failed'}
   } finally {
-    Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
     if($p -and !$p.HasExited){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue}
   }
 }
