@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test --test-concurrency=1 tests/browser.test.mjs tests/rtl-editor-view.test.mjs tests/practice-keyboard.test.mjs tests/reverse-transfer-state.test.mjs tests/guided-export.test.mjs tests/update-notifications.test.mjs tests/memory-trace.test.mjs tests/cpu-trace-context.test.mjs tests/rtl-digit-notice.test.mjs tests/lab-draft-recovery.test.mjs tests/saved-project-open.test.mjs tests/karnaugh-preview.test.mjs tests/state-file-preview.test.mjs tests/databus-preview.test.mjs tests/cpu-checkpoint-preview.test.mjs tests/architecture-trace.test.mjs tests/architecture-history.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/browser.test.mjs tests/rtl-editor-view.test.mjs tests/practice-keyboard.test.mjs tests/reverse-transfer-state.test.mjs tests/guided-export.test.mjs tests/update-notifications.test.mjs tests/memory-trace.test.mjs tests/cpu-trace-context.test.mjs tests/rtl-digit-notice.test.mjs tests/lab-draft-recovery.test.mjs tests/saved-project-open.test.mjs tests/karnaugh-preview.test.mjs tests/state-file-preview.test.mjs tests/databus-preview.test.mjs tests/cpu-checkpoint-preview.test.mjs tests/architecture-trace.test.mjs tests/architecture-history.test.mjs tests/microprogram-image.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",

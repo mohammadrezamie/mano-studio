@@ -1590,6 +1590,7 @@ async function ready(){
    await clickWhenEnabled('[data-testid="arch-last"]',95);
    await wait(()=>sourceNode("arch-value-Mem")?.textContent==="OUT A5","Preserved RAM connection after rename");
    }
+   { stage=96; await clickWhenEnabled('[data-testid="micro-run"]',96); await wait(()=>sourceNode("micro-final-ac")?.textContent==="AC 000C"&&sourceNode("micro-stop")?.textContent==="STEP_LIMIT · 14","Native Chapter 7 direct and indirect ADD"); await clickWhenEnabled('[data-testid="micro-last"]',96); }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
