@@ -1,0 +1,24 @@
+{
+  "productName": "Mano Studio Gen2 Beta",
+  "version": "1.1.0-beta.2",
+  "identifier": "io.manostudio.gen2.beta",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Mano Studio — Gen 2 Beta",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 760,
+        "minHeight": 560
+      }
+    ]
+  },
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "startMenuFolder": "Mano Studio Gen2 Beta"
+      }
+    }
+  }
+}

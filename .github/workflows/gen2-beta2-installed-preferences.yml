@@ -1,0 +1,42 @@
+name: Frozen Beta 2 installed preference acceptance
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths:
+      - '.github/workflows/gen2-beta2-installed-preferences.yml'
+      - 'nextgen/desktop/beta2-preference-review.ps1'
+      - 'nextgen/desktop/installed-preferences-uia.ps1'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'milestone/beta2-qualified-tooling-integration-20261212'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      MANO_BETA2_REVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve exact frozen Setup and exercise real installed preferences
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'beta2-preference-input'
+          New-Item -ItemType Directory $root | Out-Null
+          $zip=Join-Path $root 'distribution.zip'
+          curl.exe --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --retry 2 --max-time 300 --header "Authorization: Bearer $env:GH_TOKEN" --output $zip "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/16570686449/zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Artifact download failed' }
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'a51d3bfa427ad7563711cbdbc337cde282ca445e197593044e5aeb8a1df794b4') { throw 'Wrong distribution wrapper' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $root
+          ./nextgen/desktop/beta2-preference-review.ps1 -SetupPath (Join-Path $root 'ManoStudio-Setup-v1.1.0-beta.2-x64.exe')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta2-installed-preference-evidence
+          path: ${{ runner.temp }}/beta2-preference-evidence/
+          if-no-files-found: warn
+          retention-days: 30
