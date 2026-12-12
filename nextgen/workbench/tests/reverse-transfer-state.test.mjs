@@ -707,7 +707,7 @@ test("Forward Assembly export and Computer handoff respect their separate limits
  }finally{await browser?.close();server.kill();}
 });
 
-test("Desktop source saves respect the UTF-8 limit without losing oversized drafts",async()=>{
+test("Desktop actions respect the UTF-8 limit without losing oversized drafts",async()=>{
  const url="http://127.0.0.1:4334";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4334","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -718,8 +718,13 @@ test("Desktop source saves respect the UTF-8 limit without losing oversized draf
   await page.addInitScript(()=>{
    localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
    window.draftRequests=[];
+   window.processingRequests=[];
    window.__TAURI__={core:{invoke:async(command,args)=>{
     if(command==="save_export_file"){window.draftRequests.push(args);return args.fileName;}
+    if(["translate_rtl","translate_assembly","trace_cpu"].includes(command)){
+     window.processingRequests.push({command,bytes:new TextEncoder().encode(args.source).length});
+     throw {line:1,column:1,code:"TEST_BOUNDARY",message:"Transport fixture"};
+    }
     return {};
    }}};
   });
@@ -732,19 +737,37 @@ test("Desktop source saves respect the UTF-8 limit without losing oversized draf
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(element,text);
    element.dispatchEvent(new Event("input",{bubbles:true}));
   },text);
-  for(const [kind,id,format,index] of [["rtl","rtl","rtl",0],["asm","reverse","asm",1],["cpu","cpu","asm",2]]){
+  for(const [kind,id,format,action,command,index] of [["rtl","rtl","rtl","convert","translate_rtl",0],["asm","reverse","asm","convert","translate_assembly",1],["cpu","cpu","asm","run","trace_cpu",2]]){
    if(kind==="asm")await get("direction-reverse").click();
    if(kind==="cpu")await get("nav-cpu").click();
-   const input=get(id+"-source"), save=get(id+"-save-source");
+   const input=get(id+"-source"), save=get(id+"-save-source"), process=get(id+"-"+action);
    await fill(input,larger);
    assert.equal(await save.isDisabled(),true,kind+" cannot offer a native source save that must fail");
+   assert.equal(await process.isDisabled(),true,kind+" cannot offer a processing request beyond the native byte limit");
    const warning=get("source-recovery-"+kind);
    assert.equal(await warning.getAttribute("role"),"status");
    assert.match(await warning.innerText(),/1 MiB.*Copy the text/);
-   assert.equal(await save.getAttribute("aria-describedby"),await warning.getAttribute("id"));
+   const warningId=await warning.getAttribute("id");
+   assert.equal(await save.getAttribute("aria-describedby"),warningId);
+   assert.ok((await process.getAttribute("aria-describedby"))?.split(/\s+/).includes(warningId));
+   if(kind!=="cpu")await input.press("Control+Enter");
+   if(kind==="rtl"){
+    await get("rtl-editor-toggle").click();
+    const monaco=page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
+    await monaco.waitFor();
+    await monaco.press("Control+Enter");
+    await get("rtl-editor-toggle").click();
+   }
+   assert.equal(await page.evaluate(()=>window.processingRequests.length),index,"shortcuts must not send oversized source");
+   assert.equal(await input.getAttribute("aria-invalid"),null,"document size is not a syntax error");
    assert.ok(await input.evaluate((element,larger)=>element.value===larger,larger));
    assert.equal(await page.evaluate(()=>window.draftRequests.length),index);
    await fill(input,exact);
+   assert.equal(await process.isEnabled(),true);
+   await process.click();
+   await page.waitForFunction(count=>window.processingRequests.length===count,index+1);
+   assert.deepEqual(await page.evaluate(i=>window.processingRequests[i],index),{command,bytes:1024*1024});
+   await page.waitForFunction(id=>!document.querySelector('[data-testid="'+id+'-save-source"]').disabled,id);
    assert.equal(await save.isEnabled(),true);
    await save.click();
    await page.waitForFunction(count=>window.draftRequests.length===count,index+1);
@@ -752,6 +775,14 @@ test("Desktop source saves respect the UTF-8 limit without losing oversized draf
    assert.equal(request.format,format);
    assert.ok(request.content===exact,"an exact-size source is saved with no byte added");
   }
+
+  await page.getByRole("button",{name:"Settings",exact:true}).first().click();
+  await page.getByRole("button",{name:"فارسی",exact:true}).click();
+  await page.getByRole("button",{name:"پایان",exact:true}).click();
+  await fill(get("cpu-source"),larger);
+  assert.match(await get("source-recovery-cpu").innerText(),/سقف تبدیل یا اجرا.*۱ مِبی‌بایت/);
+  assert.equal(await get("cpu-run").isDisabled(),true);
+  assert.equal(await page.evaluate(()=>window.processingRequests.length),3);
 
   const web=await browser.newPage();
   await web.addInitScript(()=>{

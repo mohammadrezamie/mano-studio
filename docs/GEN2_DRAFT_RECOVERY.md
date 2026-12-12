@@ -25,3 +25,11 @@ live. No recovery is promised after a crash or when storage itself is blocked.
 The browser regression holds the normal debounce and sends synthetic lifecycle
 events to the real English and Persian Workbench. It tests all six draft
 categories, repeated events, quota failures, exit fallback and reload.
+
+When a pasted draft exceeds 1 MiB in UTF-8, the desktop workbench explains
+the limit before sending the source to the translator or CPU. Toolbar actions
+and keyboard conversion shortcuts use the same guard. Exactly 1 MiB remains
+eligible; native validation remains authoritative. The editor keeps the
+entire draft available to copy, and a browser-only backup can still download
+the complete text. Reducing the input below or to the limit restores the
+desktop actions without reopening the document.
