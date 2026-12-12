@@ -100,3 +100,91 @@ mod tests{
   assert!(trace(&[(0,0)],&[],Registers::default(),257,&[]).is_err());
  }
 }
+
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct Diagnostic{pub line:usize,pub code:&'static str}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct Assembly{pub words:Vec<(u8,u32)>,pub source_lines:Vec<(u8,usize)>}
+fn address(token:&str)->Option<u8>{
+ let n=if let Some(h)=token.strip_prefix("0X"){if h.is_empty()||!h.bytes().all(|b|b.is_ascii_hexdigit()){return None;}u16::from_str_radix(h,16).ok()?}
+ else{if token.is_empty()||!token.bytes().all(|b|b.is_ascii_digit()){return None;}token.parse::<u16>().ok()?};
+ (n<128).then_some(n as u8)
+}
+fn label_valid(s:&str)->bool{
+ let mut b=s.bytes();s.len()<=64&&b.next().is_some_and(|c|c.is_ascii_uppercase()||c==b'_')&&b.all(|c|c.is_ascii_uppercase()||c.is_ascii_digit()||c==b'_')&&!matches!(s,"ORG"|"NEXT")
+}
+/// Two-pass, bounded assembler for the distinct Chapter 7 control store.
+/// ORG and numeric targets are decimal, or explicitly 0x-prefixed hex.
+/// Returns no image on any error; never modifies a caller's store.
+pub fn assemble(source:&str)->Result<Assembly,Diagnostic>{
+ use std::collections::BTreeMap;
+ if source.len()>65536{return Err(Diagnostic{line:0,code:"MICRO_SOURCE_LIMIT"});}
+ let mut labels=BTreeMap::<String,u8>::new();let mut rows=BTreeMap::<u8,(usize,String)>::new();let mut location=0u16;
+ for (i,raw) in source.lines().enumerate(){
+  let line=i+1;let err=|code|Diagnostic{line,code};
+  if line>4096{return Err(err("MICRO_SOURCE_LIMIT"));}
+  let text=raw.split(['#',';']).next().unwrap_or("").trim().to_ascii_uppercase();
+  if text.is_empty(){continue;}
+  let mut body=text.as_str();
+  if let Some((name,rest))=body.split_once(':'){
+   let name=name.trim();body=rest.trim();
+   if !label_valid(name)||location>=128||body.split_whitespace().next()==Some("ORG")||labels.contains_key(name){return Err(err("MICRO_LABEL"));}
+   labels.insert(name.to_owned(),location as u8);
+  }
+  if body.is_empty(){continue;}
+  if let Some(rest)=body.strip_prefix("ORG").filter(|s|s.starts_with(char::is_whitespace)){
+   location=u16::from(address(rest.trim()).ok_or_else(||err("MICRO_ADDRESS"))?);continue;
+  }
+  if location>=128||rows.contains_key(&(location as u8)){return Err(err("MICRO_OVERLAP"));}
+  rows.insert(location as u8,(line,body.to_owned()));location+=1;
+ }
+ if rows.is_empty(){return Err(Diagnostic{line:0,code:"MICRO_EMPTY"});}
+ let mut words=Vec::new();let mut source_lines=Vec::new();
+ for (loc,(line,body)) in rows{
+  let err=|code|Diagnostic{line,code};
+  let tokens:Vec<_>=body.split_whitespace().collect();
+  let cd_index=tokens.iter().position(|t|CONDITIONS.contains(t)).ok_or_else(||err("MICRO_SYNTAX"))?;
+  if cd_index==0||tokens.len()<cd_index+2||tokens.len()>cd_index+3{return Err(err("MICRO_SYNTAX"));}
+  let cd=CONDITIONS.iter().position(|&s|s==tokens[cd_index]).unwrap()as u8;
+  let br=BRANCHES.iter().position(|&s|s==tokens[cd_index+1]).ok_or_else(||err("MICRO_BRANCH"))?as u8;
+  let target=tokens.get(cd_index+2).copied();
+  let ad=if br>=2{
+   if target.is_some_and(|t|address(t)!=Some(0)){return Err(err("MICRO_TARGET"));}
+   0
+  }else{match target{
+   Some("NEXT")=>(loc+1)&127,
+   Some(t)=>labels.get(t).copied().or_else(||address(t)).ok_or_else(||err("MICRO_TARGET"))?,
+   None=>return Err(err("MICRO_TARGET")),
+  }};
+  let ops=tokens[..cd_index].join(" ");let mut f=[0u8;3];
+  if ops!="NOP"{for name in ops.split(',').map(str::trim){
+   let (group,code)=FIELDS.iter().enumerate().find_map(|(g,field)|field.iter().position(|&n|n==name).filter(|&c|c!=0&&name!="RESERVED").map(|c|(g,c))).ok_or_else(||err("MICRO_OPERATION"))?;
+   if f[group]!=0{return Err(err("MICRO_CONFLICT"));}f[group]=code as u8;
+  }}
+  let w=Word{f1:f[0],f2:f[1],f3:f[2],cd,br,ad};
+  w.validate().map_err(err)?;words.push((loc,w.encode().map_err(err)?));source_lines.push((loc,line));
+ }
+ Ok(Assembly{words,source_lines})
+}
+#[cfg(test)]
+mod assembly_tests{
+ use super::*;
+ #[test]fn exact_forward_labels_and_parallel_fields(){
+  let a=assemble("ORG 0x40\nFETCH: PCTAR U JMP NEXT\nREAD, INCPC U JMP DECODE\nDECODE: DRTAR U MAP\nORG 0\nADD U JMP FETCH").unwrap();
+  assert_eq!(a.words,[(0,0x20040),(64,0xc0041),(65,0x12842),(66,0xa0180)]);
+  assert_eq!(a.source_lines,[(0,6),(64,2),(65,3),(66,4)]);
+ }
+ #[test]fn assembler_rejects_bad_sources_atomically(){
+  for (s,code) in [("", "MICRO_EMPTY"),("ORG 128\nNOP U JMP 0","MICRO_ADDRESS"),("A: NOP U JMP A\nA: NOP U JMP A","MICRO_LABEL"),("NOP U JMP MISSING","MICRO_TARGET"),("ORG 127\nNOP U JMP 0\nNOP U JMP 0","MICRO_OVERLAP"),("ADD, SUB U JMP 0","MICRO_CONFLICT"),("WRITE, READ U JMP 0","MICRO_MEMORY_CONFLICT"),("NOP, ADD U JMP 0","MICRO_OPERATION"),("RESERVED U JMP 0","MICRO_OPERATION"),("NOP U RET 1","MICRO_TARGET"),("NOP U XXX 0","MICRO_BRANCH"),("NOP JMP 0","MICRO_SYNTAX"),("ORG 0\nNOP U JMP 0\nORG 0\nNOP U JMP 0","MICRO_OVERLAP")]{
+   assert_eq!(assemble(s).unwrap_err().code,code,"{s}");
+  }
+  assert_eq!(assemble("ORG 127\nNOP U JMP NEXT").unwrap().words,[(127,0)]);
+  assert_eq!(assemble("NOP U JMP 0\nNOP U JMP BAD").unwrap_err().line,2);
+ }
+ #[test]fn all_single_fields_and_targets(){
+  for (g,field) in FIELDS.iter().enumerate(){for (code,&name) in field.iter().enumerate().skip(1){if name=="RESERVED"{continue;}
+   for ad in 0..128{let mut f=[0;3];f[g]=code as u8;let actual=assemble(&format!("{name} U JMP {ad}")).unwrap().words[0].1;
+   assert_eq!(actual,Word{f1:f[0],f2:f[1],f3:f[2],cd:0,br:0,ad}.encode().unwrap());}
+  }}
+ }
+}

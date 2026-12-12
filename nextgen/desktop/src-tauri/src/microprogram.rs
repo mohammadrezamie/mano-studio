@@ -11,3 +11,10 @@ pub fn trace_microprogram(control:Vec<(u8,u32)>,memory:Vec<(u16,u16)>,initial:In
 }
 #[cfg(test)]
 mod tests{use super::*;#[test]fn native_microprogram(){let t=trace_microprogram(vec![(0,0x94001)],vec![],Initial{car:0,sbr:0,ac:7,dr:5,ar:0,pc:0},1,vec![]).unwrap();assert_eq!(t["frames"][0]["after"]["ac"],5);assert_eq!(t["frames"][0]["after"]["dr"],7);assert_eq!(t["frames"][0]["after"]["car"],1);}}
+
+#[tauri::command]
+pub fn assemble_microprogram(source:String)->Result<Value,Value>{
+ m::assemble(&source).map(|a|json!({"words":a.words,"source_lines":a.source_lines})).map_err(|e|json!({"line":e.line,"code":e.code}))
+}
+#[cfg(test)]
+mod assembler_tests{use super::*;#[test]fn ipc_assembly(){assert_eq!(assemble_microprogram("ORG 64\nPCTAR U JMP NEXT".into()).unwrap()["words"][0][1],0xc0041);let e=assemble_microprogram("NOP U JMP UNKNOWN".into()).unwrap_err();assert_eq!(e["line"],1);assert_eq!(e["code"],"MICRO_TARGET");}}

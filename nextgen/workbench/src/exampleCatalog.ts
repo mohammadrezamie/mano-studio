@@ -1,4 +1,8 @@
 import type {Mode} from "./rtl";
+import timedAddStore from "../../../examples/add_store_timed.rtl?raw";
+import untimedAddStore from "../../../examples/add_store_untimed.rtl?raw";
+import genericAddStore from "../../../examples/add_store.asm?raw";
+const exampleText=(source:string)=>source.replace(/\r\n?/g,"\n").trimEnd();
 type Bilingual={en:string;fa:string};
 export type RtlExample={id:string;chapter:number;mode:Mode;title:Bilingual;explanation:Bilingual;source:string;expected:string;guided?:true};
 const sample=(id:string,chapter:number,mode:Mode,en:string,fa:string,exEn:string,exFa:string,source:string,expected:string,guided?:true):RtlExample=>({id,chapter,mode,title:{en,fa},explanation:{en:exEn,fa:exFa},source,expected,guided});
@@ -19,6 +23,8 @@ export const rtlExamples:RtlExample[]=[
  sample("skip",6,"auto","Skip on zero","پرش شرطی در صورت صفر","SZA skips one instruction when AC is zero.","اگر AC صفر باشد، SZA یک دستور را رد می‌کند.","IF AC = 0 THEN PC ← PC + 1","SZA"),
  sample("input",5,"auto","Input transfer","انتقال ورودی","INP replaces only the low eight AC bits and clears FGI.","INP فقط هشت بیت کم‌ارزش AC را تغییر می‌دهد و FGI را صفر می‌کند.","AC(0-7) ← INPR, FGI ← 0","INP"),
  sample("output",5,"auto","Output transfer","انتقال خروجی","OUT copies the low byte and clears the output-ready flag.","OUT بایت کم‌ارزش را منتقل می‌کند و FGO را صفر می‌کند.","OUTR ← AC(0-7), FGO ← 0","OUT"),
+ sample("add-store-timed",5,"timed","Add and store: full timed trace","جمع و ذخیره: رد زمان‌دار کامل","Compare ADD and STA with full fetch/decode and timing labels. X is an unknown operand address, not zero; fill in both addresses before execution.","واکشی، رمزگشایی و برچسب‌های زمانی ADD و STA را مقایسه کنید. X آدرس نامشخص است، نه صفر؛ پیش از اجرا هر دو آدرس را وارد کنید.",exampleText(timedAddStore),exampleText(genericAddStore)),
+ sample("add-store-untimed",5,"untimed","Add and store: untimed trace","جمع و ذخیره: رد بدون برچسب زمانی","Compare the same two instructions without timing labels. The counter reset ends each instruction; the two operand addresses are still unknown.","همان دو دستور را بدون برچسب زمانی مقایسه کنید. صفر شدن شمارنده پایان هر دستور را نشان می‌دهد؛ آدرس هر دو عملوند هنوز نامشخص است.",exampleText(untimedAddStore),exampleText(genericAddStore)),
  sample("program",6,"auto","Add and store program","برنامه جمع و ذخیره","The program loads two memory operands, stores the sum, then halts.","برنامه دو عملوند حافظه را جمع و نتیجه را ذخیره می‌کند و متوقف می‌شود.","AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0","LDA 100\nADD 101\nSTA 102\nHLT"),
  sample("radix",3,"guided","Mixed-base expression","عبارت با مبناهای ترکیبی","The expression equals five; synthesis clears E.","نتیجه عبارت پنج است؛ توالی تولیدی E را صفر می‌کند.","AC ← 0o2 + (0x1 × 3)","CLA\nCLE\nINC\nCIL\nCIL\nINC",true),
  sample("negative",3,"guided","Negative constant","عدد ثابت منفی","The 16-bit two’s-complement representation is FFFF.","نمایش مکمل دوی ۱۶ بیتی FFFF است.","AC ← -1","CLA\nCMA",true),
