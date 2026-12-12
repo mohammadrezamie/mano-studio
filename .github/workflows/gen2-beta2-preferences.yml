@@ -1,0 +1,45 @@
+name: Beta 2 installed preference persistence review
+on:
+  pull_request:
+    branches: [main]
+    paths: ['release-approvals/gen2-beta2-preferences-input.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preferences:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'test/gen2-beta2-preferences'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and stage frozen exact packages
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r=Get-Content release-approvals/gen2-beta2-preferences-input.json -Raw | ConvertFrom-Json
+          if ($r.publication_approved -ne $false -or $r.head -cne 'ec431af0781a88e1d36db0409d47e514bbb7b313') { throw 'Wrong review input' }
+          python scripts/verify_gen2_beta2_candidate.py --head $r.head --run $r.run --artifact $r.artifact --stage beta2-preferences-input
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
+      - name: Install existing locked test driver only
+        run: npm ci --prefix nextgen/workbench
+      - name: Exercise real installed settings and cross-channel isolation across restart and upgrade
+        shell: pwsh
+        run: ./scripts/gen2-beta2-preferences.ps1 -InputDirectory beta2-preferences-input
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-beta2-installed-preferences-evidence
+          path: |
+            beta2-preferences-input/evidence.json
+            beta2-preferences-input/preferences-result.json
+          if-no-files-found: error
+          retention-days: 30
