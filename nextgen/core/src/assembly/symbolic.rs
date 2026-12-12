@@ -1,6 +1,6 @@
 //! Two-pass symbolic assembler for the Basic Computer's named instructions.
 //! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
-use super::{assembly_body,assembly_code,symbolic_operand_prefix,assembly_lines,assembly_source,encode_listing,fault,operand_fault,memory_operand,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
+use super::{assembly_body,assembly_label_separator,assembly_code,symbolic_operand_prefix,assembly_lines,assembly_source,encode_listing,fault,operand_fault,memory_operand,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
 use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -48,10 +48,10 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         let text=assembly_body(raw).to_ascii_uppercase();
         if text.is_empty(){continue;}
         if ended{return Err(row_start_fault(raw,line,"ASM_AFTER_END","Unexpected source after END"));}
-        let (label,body)=if let Some((a,b))=text.split_once([',',':']){
-            let name=a.trim();
+        let (label,body)=if let Some(at)=assembly_label_separator(&text){
+            let name=text[..at].trim();
             if !valid_label(name){return Err(row_start_fault(raw,line,"ASM_LABEL","Invalid or reserved label"));}
-            (Some(name),b.trim())
+            (Some(name),text[at+1..].trim())
         }else{(None,text.as_str())};
         let tokens=body.split_whitespace().collect::<Vec<_>>();
         let opcode=tokens.first().copied().unwrap_or("");
@@ -109,6 +109,8 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                         listing=format!("{} {}{:03X}",t[0],if indirect{"I "}else{""},a);
                     }else if operand=="X"{
                         return Err(operand_fault(p.raw,operand_index,p.line,"ASM_UNRESOLVED",UNRESOLVED_ADDRESS));
+                    }else if operand.contains([',',':']){
+                        return Err(operand_fault(p.raw,operand_index,p.line,"ASM_ADDRESS","An address cannot contain a comma or colon"));
                     }else if !operand.starts_with("0X")&&!operand.bytes().all(|c|c.is_ascii_hexdigit()){
                         return Err(operand_fault(p.raw,operand_index,p.line,"ASM_UNDEFINED_LABEL","Undefined label"));
                     }

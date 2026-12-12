@@ -1,6 +1,6 @@
 //! Canonical assembly-to-RTL rendering. Source order is not execution order;
 //! ORG/DEC/HEX/END are program metadata, never executable microoperations.
-use crate::assembly::{assembly_body,assembly_lines,assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
+use crate::assembly::{assembly_body,assembly_label_separator,assembly_lines,assemble_program,encode_listing,EncodeError,FIXED,MEMORY};
 use super::{canonical_compact,diag,timed::canonical_microsteps,Diagnostic};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum ReverseMode{Compact,Timed,Execution,Untimed,Addressed}
@@ -86,7 +86,7 @@ fn append_export_note(rtl:&mut String,note:&str,line:usize)->Result<(),Diagnosti
 }
 fn opcode(raw:&str)->String{
  let clean=assembly_body(raw);
- let text=clean.split_once([',',':']).map_or(clean,|(_,v)|v.trim());
+ let text=assembly_label_separator(clean).map_or(clean,|at|clean[at+1..].trim());
  text.split_whitespace().next().unwrap_or("").to_ascii_uppercase()
 }
 /// Numeric listings retain exact addresses in compact mode. Full symbolic
@@ -99,7 +99,7 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  // Each assembler already removes one initial BOM; stripping twice accepts malformed input.
  let body=source.strip_prefix('\u{feff}').unwrap_or(source);
  let symbolic=assembly_lines(body).any(|raw|{
-  let c=assembly_body(raw);c.contains([',',':'])||matches!(opcode(raw).as_str(),"ORG"|"DEC"|"HEX"|"END")
+  let c=assembly_body(raw);assembly_label_separator(c).is_some()||matches!(opcode(raw).as_str(),"ORG"|"DEC"|"HEX"|"END")
  });
  let mut data_words=0;
  let input=if symbolic{

@@ -23,7 +23,21 @@ fn operand_fault(
     token_fault(source,symbolic_operand_prefix(source),index,line,code,message)
 }
 fn symbolic_operand_prefix(code:&str)->usize{
-    code.find([',',':']).map_or(0,|at|at+1)
+    assembly_label_separator(code).map_or(0,|at|at+1)
+}
+/// Once a known mnemonic or directive has an operand, punctuation in that
+/// operand is not a label separator. A bare reserved name followed by a
+/// separator still goes through label validation.
+pub(crate) fn assembly_label_separator(code:&str)->Option<usize>{
+    let at=code.find([',',':'])?;
+    let mut parts=code[..at].split_whitespace();
+    if let (Some(first),Some(_))=(parts.next(),parts.next()){
+        let known=MEMORY.iter().copied().chain(FIXED.iter().map(|(name,_)|*name))
+            .chain(["ORG","DEC","HEX","END"])
+            .any(|name|name.eq_ignore_ascii_case(first));
+        if known{return None;}
+    }
+    Some(at)
 }
 /// Parse the same memory operand shape in numeric and symbolic Assembly.
 fn memory_operand<'a>(
