@@ -27,10 +27,12 @@ const SAVED_ROUND_TRIP_NOTICES: [&str; 4] = [
  GUIDED_ROUND_TRIP_NOTICE,
 ];
 
-// Recognize the original bilingual workbench wrapper, not an arbitrary identifier
-// mentioned in the middle of an assembly listing. A wrapper is not authentication.
+// Recognize the intact bilingual wrapper at the start of the listing, tolerating
+// blank rows and horizontal formatting around each header row. An identifier
+// elsewhere is not a wrapper, and a wrapper is not authentication.
 fn has_guided_export_header(body: &str) -> bool {
- let mut lines = assembly_lines(body);
+ let mut lines = assembly_lines(body).map(|row| row.trim_matches([' ', '\t']))
+  .skip_while(|row| row.is_empty());
  if lines.next() != Some("# Mano Studio") ||
     !matches!(lines.next(), Some("# Guided sequence; not a single Mano instruction" | "# توالی راهنما؛ خارج از دستور مستقل مانو")) {
   return false;

@@ -37,9 +37,19 @@ const guidedExportTypes = new Set([
  "# MANO_SEQUENCE_WRAP16",
 ]);
 function hasGuidedAssemblyHeader(rows: string[]) {
- return rows[0] === "# Mano Studio" &&
-  (rows[1] === "# Guided sequence; not a single Mano instruction" || rows[1] === "# توالی راهنما؛ خارج از دستور مستقل مانو") &&
-  guidedExportTypes.has(rows[2]);
+ // Match Rust: ignore only horizontal ASCII formatting on the initial rows.
+ const trim = (row: string) => {
+  let start = 0, end = row.length;
+  while (start < end && (row[start] === " " || row[start] === "\t")) start++;
+  while (end > start && (row[end - 1] === " " || row[end - 1] === "\t")) end--;
+  return row.slice(start, end);
+ };
+ const first = rows.findIndex(row => trim(row) !== "");
+ if (first < 0 || first + 2 >= rows.length) return false;
+ const subtitle = trim(rows[first + 1]);
+ return trim(rows[first]) === "# Mano Studio" &&
+  (subtitle === "# Guided sequence; not a single Mano instruction" || subtitle === "# توالی راهنما؛ خارج از دستور مستقل مانو") &&
+  guidedExportTypes.has(trim(rows[first + 2]));
 }
 export function roundTripCaveats(source:string,includeReverseNotes=true):RoundTripCaveats{
  const rows=source.replace(/^\uFEFF/,"").split(/\r\n?|\n/);
