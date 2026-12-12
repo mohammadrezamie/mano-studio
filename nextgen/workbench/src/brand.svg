@@ -1,19 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
- <rect x="6" y="6" width="188" height="188" rx="40" fill="#101D30"/>
- <rect x="9" y="9" width="182" height="182" rx="37" fill="#14243A"/>
- <rect x="61" y="25" width="12" height="23" rx="3" fill="#9DB4C9"/>
- <rect x="94" y="25" width="12" height="23" rx="3" fill="#9DB4C9"/>
- <rect x="127" y="25" width="12" height="23" rx="3" fill="#9DB4C9"/>
- <rect x="61" y="152" width="12" height="23" rx="3" fill="#9DB4C9"/>
- <rect x="94" y="152" width="12" height="23" rx="3" fill="#9DB4C9"/>
- <rect x="127" y="152" width="12" height="23" rx="3" fill="#9DB4C9"/>
- <rect x="25" y="61" width="23" height="12" rx="3" fill="#9DB4C9"/>
- <rect x="25" y="94" width="23" height="12" rx="3" fill="#9DB4C9"/>
- <rect x="25" y="127" width="23" height="12" rx="3" fill="#9DB4C9"/>
- <rect x="152" y="61" width="23" height="12" rx="3" fill="#9DB4C9"/>
- <rect x="152" y="94" width="23" height="12" rx="3" fill="#9DB4C9"/>
- <rect x="152" y="127" width="23" height="12" rx="3" fill="#9DB4C9"/>
- <rect x="43" y="43" width="114" height="114" rx="22" fill="#598DB5"/>
- <rect x="48" y="48" width="104" height="104" rx="18" fill="#0E2035"/>
- <polygon points="68,125 68,76 82,76 100,99 118,76 132,76 132,125 117,125 117,99 100,120 83,99 83,125" fill="#E6EFF7"/>
+ <rect x="5" y="5" width="190" height="190" rx="38" fill="#091322"/>
+ <rect x="8" y="8" width="184" height="184" rx="35" fill="#18283C"/>
+ <rect x="12" y="12" width="176" height="176" rx="31" fill="#101D30"/>
+ <polygon points="19,52 52,19 109,19 100,23 54,23 23,54" fill="#405B74"/>
+ <polygon points="181,148 148,181 91,181 100,177 146,177 177,146" fill="#304861"/>
+ <polygon points="18,97 22,76 40,50 67,33 95,28 118,32 114,36 95,33 69,38 44,54 27,78 23,98" fill="#416B88"/>
+ <polygon points="182,103 178,124 160,150 133,167 105,172 82,168 86,164 105,167 131,162 156,146 173,122 177,102" fill="#416B88"/>
+ <polygon points="139,34 151,40 168,57 178,79 173,80 164,60 148,44 136,38" fill="#4A9BC5"/>
+ <polygon points="61,166 49,160 32,143 22,121 27,120 36,140 52,156 64,162" fill="#4A9BC5"/>
+ <rect x="137" y="31" width="9" height="9" rx="4" fill="#83D5ED"/>
+ <rect x="54" y="160" width="9" height="9" rx="4" fill="#83D5ED"/>
+ <rect x="63" y="31" width="10" height="26" rx="2" fill="#718DA7"/>
+ <rect x="63" y="31" width="10" height="8" rx="2" fill="#BDD0DD"/>
+ <rect x="63" y="143" width="10" height="26" rx="2" fill="#718DA7"/>
+ <rect x="63" y="161" width="10" height="8" rx="2" fill="#BDD0DD"/>
+ <rect x="95" y="31" width="10" height="26" rx="2" fill="#718DA7"/>
+ <rect x="95" y="31" width="10" height="8" rx="2" fill="#BDD0DD"/>
+ <rect x="95" y="143" width="10" height="26" rx="2" fill="#718DA7"/>
+ <rect x="95" y="161" width="10" height="8" rx="2" fill="#BDD0DD"/>
+ <rect x="127" y="31" width="10" height="26" rx="2" fill="#718DA7"/>
+ <rect x="127" y="31" width="10" height="8" rx="2" fill="#BDD0DD"/>
+ <rect x="127" y="143" width="10" height="26" rx="2" fill="#718DA7"/>
+ <rect x="127" y="161" width="10" height="8" rx="2" fill="#BDD0DD"/>
+ <rect x="31" y="63" width="26" height="10" rx="2" fill="#718DA7"/>
+ <rect x="31" y="63" width="8" height="10" rx="2" fill="#BDD0DD"/>
+ <rect x="143" y="63" width="26" height="10" rx="2" fill="#718DA7"/>
+ <rect x="161" y="63" width="8" height="10" rx="2" fill="#BDD0DD"/>
+ <rect x="31" y="95" width="26" height="10" rx="2" fill="#718DA7"/>
+ <rect x="31" y="95" width="8" height="10" rx="2" fill="#BDD0DD"/>
+ <rect x="143" y="95" width="26" height="10" rx="2" fill="#718DA7"/>
+ <rect x="161" y="95" width="8" height="10" rx="2" fill="#BDD0DD"/>
+ <rect x="31" y="127" width="26" height="10" rx="2" fill="#718DA7"/>
+ <rect x="31" y="127" width="8" height="10" rx="2" fill="#BDD0DD"/>
+ <rect x="143" y="127" width="26" height="10" rx="2" fill="#718DA7"/>
+ <rect x="161" y="127" width="8" height="10" rx="2" fill="#BDD0DD"/>
+ <polygon points="56,45 144,45 157,58 157,144 144,157 56,157 43,144 43,58" fill="#080F1A"/>
+ <polygon points="56,41 144,41 159,56 159,141 144,156 56,156 41,141 41,56" fill="#527E9C"/>
+ <polygon points="56,41 144,41 159,56 151,60 141,50 59,50 49,60 41,56" fill="#A1C7DB"/>
+ <polygon points="159,56 159,141 144,156 140,147 150,137 150,61" fill="#254561"/>
+ <polygon points="56,156 144,156 140,147 60,147 50,137 41,141" fill="#1B354C"/>
+ <polygon points="60,51 140,51 149,60 149,137 140,146 60,146 51,137 51,60" fill="#11253C"/>
+ <polygon points="60,51 140,51 145,56 62,56 56,62 56,116 51,120 51,60" fill="#253F57"/>
+ <polygon points="61,64 65,64 65,68 61,68" fill="#83D5ED"/>
+ <polygon points="66,132 66,72 81,72 100,96 119,72 134,72 134,132 119,132 119,99 100,123 81,99 81,132" fill="#07111E"/>
+ <polygon points="66,126 66,70 81,70 100,94 119,70 134,70 134,126 119,126 119,94 100,118 81,94 81,126" fill="#E4F0F8"/>
+ <polygon points="66,70 81,70 100,94 119,70 134,70 134,75 122,75 100,101 78,75 66,75" fill="#FFFFFF"/>
+ <polygon points="119,94 134,76 134,126 119,126" fill="#B9D2E3"/>
+ <polygon points="81,94 100,118 100,111 81,88" fill="#A9C6D9"/>
 </svg>
