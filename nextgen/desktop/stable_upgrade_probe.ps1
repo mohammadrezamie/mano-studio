@@ -59,6 +59,7 @@ try {
     Invoke-Smoke
     $report.previous_smoke=$true
     $report.previous_exe_sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($report.previous_exe_sha256 -cne '67008459431b3152819cd3aef0d7fc9d0e2c28668bda26c3f63b9ccd5f8d4381') { throw 'Previous installed executable hash mismatch' }
     # Do not uninstall between versions: exercise the installed update path.
     Invoke-Setup $new
     Assert-Version 1

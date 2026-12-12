@@ -22,3 +22,7 @@ The initial run 47992151246 failed at the exact MIT license mapping for the new 
 ## Activation repair — 2026-12-09
 
 Run 47993234202 succeeded and produced exact candidate artifact 16138399067 (archive SHA-256 d87afeaf51c077034a5934509e5374b97ead5874f3c55c6a269a29adba9882fc). The label is present on #484, but no label-event job was observable. The workflow now also accepts ordinary PR synchronize/open/reopen events and checks the existing label and all same-repository/candidate guards. Rebuild the corrupted PowerShell parameter declaration from the original single-copy script and check PowerShell parser errors before artifact download. This does not rebuild or modify the qualified candidate. Actual hosted upgrade evidence remains pending.
+
+## Remediated candidate requalification
+
+Exact security-maintenance head `3a75c796d972e60a9c43f4604350f97c568194df` passed all three applicable workflows including run 49040225524. Artifact 16645148990, SHA-256 `1013c2139447363c752f6bb506e38bde04e0700f0bdc060f71cd4605e05cc800`, source tree `a4955f35a93b4422ff44e768e7018fa68a9bfa61`. Rebind the existing isolated probe to these bytes; retain original review history. Verify downloaded archive digest independently, both package checksum sidecars, corresponding source, Portable file inventory and exact prior and new executable hashes. No old successful result reused. Hosted explicit-directory upgrade only; no full default-profile settings, rollback, clean disconnected or automated installation acceptance. Graphify consulted, index 6b8da4b. Public files unchanged.
