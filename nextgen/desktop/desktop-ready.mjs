@@ -1041,8 +1041,13 @@ async function ready(){
    if(rebuilt.assembly!==expectedFull||rebuilt.program?.entry!==256||rebuilt.program?.words!==7)throw Error("Full program rebuild mismatch");
    let refused=false;try{await invoke("translate_rtl",{source:full.rtl.replace("WORD 100 2300","WORD 100 9300"),mode:"auto"});}catch(e){refused=e?.code==="RTL_WORD_MISMATCH";}
    if(!refused)throw Error("Full program contradicting machine word accepted");
-   refused=false;try{await invoke("translate_rtl",{source:full.rtl,mode:"timed"});}catch(e){refused=e?.code==="RTL_PROGRAM_MODE";}
-   if(!refused)throw Error("Instruction-only mode accepted program metadata");
+   const annotatedFull="\uFEFF# MANO-PROGRAM 1 is only a note\r\n// copied note\r\n\r\n\u2003\t "+full.rtl.replaceAll("\n","\r\n");
+   for(const mode of ["timed","untimed","shorthand","guided"]){
+    refused=false;try{await invoke("translate_rtl",{source:annotatedFull,mode});}catch(e){refused=e?.code==="RTL_PROGRAM_MODE"&&e?.line===4&&e?.column===4;}
+    if(!refused)throw Error("Instruction-only mode did not select the actual full-program header: "+mode);
+   }
+   const annotatedRebuilt=await invoke("translate_rtl",{source:annotatedFull,mode:"auto"});
+   if(annotatedRebuilt.assembly!==expectedFull)throw Error("Annotated full program changed its rebuilt image");
    const originalRun=await invoke("trace_cpu",{source:fullSource,limit:32}),rebuiltRun=await invoke("trace_cpu",{source:rebuilt.assembly,limit:32});
    const architecture=trace=>({...trace,frames:trace.frames.map(({source_line,...f})=>f)});
    if(JSON.stringify(architecture(originalRun))!==JSON.stringify(architecture(rebuiltRun))||rebuiltRun.stop!=="HALT"||rebuiltRun.frames.at(-1).registers.ac!==1||!rebuiltRun.frames.some(f=>f.memory_write?.[0]===0x302&&f.memory_write?.[1]===1))throw Error("Rebuilt full program differs from original native execution");

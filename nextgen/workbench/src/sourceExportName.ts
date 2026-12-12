@@ -10,10 +10,14 @@ export function sourceExportName(sourceName:string,format:keyof typeof suffixes)
  // when the rest of the suggestion contains valid extensions.
  const prefix=deviceName.test(stem.split(".")[0].trimEnd())?"_":"";
  const budget=255-suffix.length-prefix.length;
- let kept="";
- // Count UTF-16 code units for the Windows filename, but never split a scalar.
+ let kept="",bytes=0;
+ // Fit a portable UTF-8 filesystem component as well as a Windows filename.
+ // Count whole scalars and reserve space for the complete extension.
  for(const character of stem){
-  if(kept.length+character.length>budget)break;
+  const code=character.codePointAt(0)!;
+  const width=code<=0x7f?1:code<=0x7ff?2:code<=0xffff?3:4;
+  if(bytes+width>budget)break;
+  bytes+=width;
   kept+=character;
  }
  return prefix+(trimStem(kept)||"program")+suffix;

@@ -3871,6 +3871,7 @@ test("Converted files get usable Windows suggestions without changing the source
   for(const item of [
    {id:"rtl",picker:"rtl-file-input",name:"NUL.lesson.rtl",input:"S ← 0",output:"HLT",suggestion:"_NUL.lesson.asm"},
    {id:"rtl",picker:"rtl-file-input",name:veryLong+".rtl",input:"AC ← 1",output:"CLA\nINC",mode:"guided",suggestion:"a".repeat(243)+".guided.asm"},
+   {id:"rtl",picker:"rtl-file-input",name:"界".repeat(82)+".rtl",input:"AC ← 1 ",output:"CLA\nINC",mode:"guided",suggestion:"界".repeat(81)+".guided.asm"},
    {id:"reverse",picker:"reverse-file",name:"COM¹.notes.asm",input:"HLT",output:"# HLT\nS ← 0",suggestion:"_COM¹.notes.rtl"},
    {id:"reverse",picker:"reverse-file",name:"مدار‌یک-آزمون_Class-日本.asm",input:"HLT\n# classroom copy",output:"# HLT\nS ← 0",suggestion:"مدار‌یک-آزمون_Class-日本.rtl"},
   ]){
@@ -3885,12 +3886,83 @@ test("Converted files get usable Windows suggestions without changing the source
    const sent=await page.evaluate(()=>window.requests.at(-1));
    assert.equal(sent.fileName,item.suggestion);
    assert.ok(sent.fileName.length<=255);
+   assert.ok(Buffer.byteLength(sent.fileName,"utf8")<=255);
    assert.equal(await get(item.id+"-source").inputValue(),item.input);
    assert.equal(await get(item.id+"-output").inputValue(),item.output);
    if(item.mode)assert.ok(sent.content.endsWith(item.output+"\n"));
    else assert.equal(sent.content,item.output+"\n");
   }
-  assert.equal(await page.evaluate(()=>window.requests.length),4);
+  assert.equal(await page.evaluate(()=>window.requests.length),5);
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Recovered source backups keep the accepted file name without reviving an old output",async()=>{
+ const url="http://127.0.0.1:4339";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4339","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({acceptDownloads:true});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");
+   const click=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){
+    if(this.href.startsWith("blob:"))window.lastRecoveredBackupName=this.download;
+    return click.call(this);
+   };
+  });
+  const get=id=>page.getByTestId(id);
+  const items=[
+   {kind:"rtl",id:"rtl",picker:"rtl-file-input",name:"تمرین‌اول.rtl",input:"AC ← 0"},
+   {kind:"asm",id:"reverse",picker:"reverse-file",name:"تمرین‌دوم.asm",input:"CLA"},
+   {kind:"cpu",id:"cpu",picker:"cpu-file",name:"تمرین‌سوم.asm",input:"ORG 100\nHLT\nEND"},
+  ];
+  async function activate(item){
+   if(item.kind==="cpu"){await get("nav-cpu").click();return;}
+   await get("nav-rtl").click();
+   if(item.kind==="asm"){await get("direction-reverse").click();return;}
+   if(await get("direction-forward").isVisible())await get("direction-forward").click();
+   if(!(await get("rtl-source").isVisible()))await get("rtl-editor-toggle").click();
+  }
+  await page.goto(url);
+  for(const item of items){
+   await activate(item);
+   await get(item.id+"-source").fill("");
+   await get(item.picker).setInputFiles({name:item.name,mimeType:"text/plain",buffer:Buffer.from(item.input)});
+   await page.waitForFunction(([id,input])=>document.querySelector('[data-testid="'+id+'-source"]')?.value===input,[item.id,item.input]);
+  }
+  await activate(items[0]);
+  await get("rtl-file-input").setInputFiles({name:"rejected.rtl",mimeType:"text/plain",buffer:Buffer.from([0])});
+  await get("rtl-error").filter({hasText:"SOURCE_FILE_BINARY"}).waitFor();
+  await page.waitForFunction(items=>items.every(({kind,input})=>
+   JSON.parse(sessionStorage.getItem("mano.classroom.session-draft.v1."+kind)??"null")?.source===input),items);
+  await page.reload();
+  for(const item of items){
+   await activate(item);
+   assert.equal(await get(item.id+"-source").inputValue(),item.input);
+   const event=page.waitForEvent("download");
+   await get(item.id+"-save-source").click();
+   const download=await event;
+   assert.equal(await page.evaluate(()=>window.lastRecoveredBackupName),item.name);
+   // Chromium may sanitize a half-space when handing the name to the OS.
+   assert.ok([item.name,item.name.replaceAll("\u200c","_")].includes(download.suggestedFilename()));
+   assert.equal(await readFile(await download.path(),"utf8"),item.input);
+   if(item.kind!=="cpu")assert.equal(await get(item.id+"-output").inputValue(),"");
+   else assert.equal(await get("cpu-clock").count(),0);
+  }
+  await page.evaluate(()=>{
+   const key="mano.classroom.session-draft.v1.rtl";
+   const saved=JSON.parse(sessionStorage.getItem(key));
+   sessionStorage.setItem(key,JSON.stringify({...saved,sourceName:"../not-a-file.rtl"}));
+  });
+  await page.reload();
+  await activate(items[0]);
+  assert.equal(await get("rtl-source").inputValue(),items[0].input);
+  assert.equal(await get("rtl-file-name").count(),0);
+  const event=page.waitForEvent("download");
+  await get("rtl-save-source").click();
+  assert.equal((await event).suggestedFilename(),"program.rtl");
  }finally{await browser?.close();server.kill();}
 });
 
@@ -4800,5 +4872,45 @@ test("Architecture quick access and inspector preserve topology on rename, dupli
  await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);assert.equal(await get("arch-node-Accumulator").count(),0);
  await get("arch-locate-Q").click();assert.equal(await get("arch-move-Q").evaluate(e=>e===document.activeElement),true);
  }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Browser source backups keep the full extension on long multilingual names",async()=>{
+ const url="http://127.0.0.1:4337";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4337","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({acceptDownloads:true});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");
+   const click=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){
+    if(this.href.startsWith("blob:"))window.lastBackupSuggestion=this.download;
+    return click.call(this);
+   };
+  });
+  await page.goto(url);
+  const get=id=>page.getByTestId(id);
+  await get("nav-rtl").click();
+  const stem="ش".repeat(124)+"𐐀"+"مدار";
+  // The next scalar would exceed the 251-byte stem budget by one byte.
+  const expectedStem="ش".repeat(124);
+  for(const item of [
+   {id:"rtl",ext:"rtl",picker:"rtl-file-input",input:"AC ← 0"},
+   {id:"reverse",ext:"asm",picker:"reverse-file",input:"CLA\nHLT"},
+  ]){
+   if(item.id==="reverse")await get("direction-reverse").click();
+   await get(item.picker).setInputFiles({name:stem+"."+item.ext,mimeType:"text/plain",buffer:Buffer.from(item.input)});
+   await get(item.id+"-file-confirm").click();
+   const event=page.waitForEvent("download");
+   await get(item.id+"-save-source").click();
+   const download=await event;
+   const suggested=expectedStem+"."+item.ext;
+   assert.equal(await page.evaluate(()=>window.lastBackupSuggestion),suggested);
+   assert.equal(download.suggestedFilename(),suggested);
+   assert.equal(await readFile(await download.path(),"utf8"),item.input);
+  }
  }finally{await browser?.close();server.kill();}
 });

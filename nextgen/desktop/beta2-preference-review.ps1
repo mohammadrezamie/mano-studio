@@ -84,10 +84,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Beta 1 input download failed' }
 Assert-Hash $oldBeta $beta1SetupHash
 
 Assert-Hash $setup 'dcb031de810b61587d878beae345bf95b1186855b594e4ba88991d4ec26365d8'
-$probe=Join-Path $PSScriptRoot '..\workbench\tests\installed-preferences-review.mjs'
+$probe=Join-Path $PSScriptRoot 'installed-preferences-uia.ps1'
 function Probe($item,[string]$phase) {
-    & node $probe $item.exe $phase $out
-    if ($LASTEXITCODE -ne 0) { throw "Installed preference review failed: $phase" }
+    & $probe -Exe $item.exe -Phase $phase -Output $out
+    $args = @('--smoke-test')
+    if ($phase.StartsWith('beta2')) { $args += '--smoke-expect-package=nsis-registered' }
+    Run-Checked $item.exe $args 90000
 }
 $s=$null; $b=$null
 try {
@@ -120,7 +122,7 @@ try {
         schema=1; source_tree='f488dc5e35bb0cf59fcfa8e145f7fb3f3a00101d'
         setup_sha256=(Hash $setup); selected_preferences_preserved=$true
         selected_preferences_channel_isolation=$true; restart_persistence=$true
-        native_simulation_passed=$true; native_viewport_captures=$true
+        native_smoke_passed=$true; native_accessibility_tree_captured=$true; native_viewport_captures=$false
         full_data_migration_verified=$false; native_os_dialogs_ime_dpi_verified=$false
         disconnected_vm_performed=$false; missing_runtime_bootstrap_performed=$false
         manual_acceptance=$false; public_release_approved=$false

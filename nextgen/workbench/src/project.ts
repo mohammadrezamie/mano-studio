@@ -10,6 +10,7 @@ import type {CircuitExtent,CircuitOrigin} from "./circuitCanvas";
 export const PROJECT_LIMIT=1024*1024;
 export const SOURCE_LIMIT_BYTES=1024*1024;
 const QT_SOURCE_PROJECT_LIMIT_BYTES=2_000_000;
+const PORTABLE_EXERCISE_LIMIT=32*1024;
 // A CRLF can use twice the transport of its normalized LF. A marked UTF-16
 // file can additionally use two bytes per ASCII code unit. Bound the raw read
 // before decoding; readSourceText still enforces the normalized UTF-8 limit.
@@ -36,9 +37,11 @@ function legacyUnsupported():never{throw Error("PROJECT_LEGACY_UNSUPPORTED");}
 
 // JSON.parse validates syntax but drops duplicate object keys. Qt rejects
 // these; do not silently choose one definition during migration.
-function rejectDuplicateKeys(text:string){
+function validateJsonTokens(text:string,requireIntegerSpelling=false){
  const scopes:(Set<string>|null)[]=[];
- for(const token of text.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]/gs)){
+ const structuralTokens=/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]/gs;
+ const tokens=requireIntegerSpelling?new RegExp(structuralTokens.source+String.raw`|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`,"gs"):structuralTokens;
+ for(const token of text.matchAll(tokens)){
   const value=token[0];
   if(value==="{")scopes.push(new Set());
   else if(value==="[")scopes.push(null);
@@ -47,6 +50,9 @@ function rejectDuplicateKeys(text:string){
    const keys=scopes.at(-1),key=JSON.parse(value.slice(0,-1).trimEnd()) as string;
    if(keys?.has(key))fail();
    keys?.add(key);
+  }else if(requireIntegerSpelling&&/^[-0-9]/.test(value)&&/[.eE]/.test(value)){
+   // JSON.parse represents 1, 1.0 and 1e0 identically; the Qt codec does not.
+   fail();
   }
   if(scopes.length>64)fail();
  }
@@ -92,7 +98,7 @@ export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{
  let fileKind=kind;
  if(isQtSourceProject(name)){
   const parsed:unknown=JSON.parse(text);
-  rejectDuplicateKeys(text);
+  validateJsonTokens(text);
   if(!record(parsed))fail();
   // Only steer a user elsewhere for a project that the other workspace can
   // actually open. An invalid circuit still gets the generic file diagnostic.
@@ -215,13 +221,13 @@ function readProjectFile(bytes:ArrayBuffer,name:string,home:boolean):Circuit{
  if(bytes.byteLength>circuitProjectFileLimit(name))throw Error("PROJECT_LIMIT");
  const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
  const inspectCpu=home&&isQtSourceProject(name);
- if(bytes.byteLength<=PROJECT_LIMIT)return parseProject(text,inspectCpu);
+ if(bytes.byteLength<=PROJECT_LIMIT)return parseProject(text,inspectCpu,home?bytes.byteLength:undefined);
  // A larger .mano file can only produce a workspace hint, never a circuit.
  const candidate:unknown=JSON.parse(text);
  if(inspectCpu&&record(candidate)&&candidate.format==="mano-studio"&&candidate.kind==="cpu-run"){
   if(!exactKeys(candidate,["format","version","kind","payload"]))fail();
   if(candidate.version!==1)legacyUnsupported();
-  rejectDuplicateKeys(text);
+  validateJsonTokens(text);
   return routeQtCpu(candidate.payload,text);
  }
  if(!record(candidate)||candidate.format!=="mano-studio"||
@@ -326,12 +332,24 @@ class QtKarnaughPreview extends Error{
   super("PROJECT_LEGACY_UNSUPPORTED");
  }
 }
-function routeQtKarnaugh(payload:unknown):never{
+function readKarnaugh(payload:unknown):Omit<SavedKarnaughProject,"name">{
  if(!record(payload)||!exactKeys(payload,["form","values"])||
     (payload.form!=="SOP"&&payload.form!=="POS")||!Array.isArray(payload.values)||
     ![4,8,16].includes(payload.values.length)||
     !payload.values.every(v=>v===null||v===0||v===1))fail();
- throw new QtKarnaughPreview({kind:"karnaugh",form:payload.form,values:payload.values});
+ return {kind:"karnaugh",form:payload.form,values:payload.values};
+}
+
+type PortableExercise=Omit<SavedKarnaughProject,"name">|Omit<Extract<SavedStateProject,{kind:"state-design"}>,"name">;
+class PortableExercisePreview extends Error{
+ constructor(readonly project:PortableExercise){super("PROJECT_PORTABLE_EXERCISE");}
+}
+function routePortableExercise(parsed:Record<string,unknown>):never{
+ const {format,version,kind,...payload}=parsed;
+ if(version!==1)legacyUnsupported();
+ if(kind==="karnaugh")throw new PortableExercisePreview(readKarnaugh(payload));
+ if(kind==="state-design")throw new PortableExercisePreview({kind,design:readStateDesign(payload)});
+ fail();
 }
 
 class QtSourceRoute extends Error{
@@ -357,6 +375,7 @@ export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
  }catch(error){
   if(error instanceof ArchitectureRoute&&isQtSourceProject(name))return {kind:"architecture",name,project:error.project};
   if(error instanceof CpuDmaRoute&&isQtSourceProject(name))return {kind:"cpu-dma",name,recipe:error.recipe};
+  if(error instanceof PortableExercisePreview)return {...error.project,name};
   if(error instanceof QtSourceRoute)return {kind:error.kind,name,text:error.text};
   if((error instanceof QtKarnaughPreview||error instanceof QtStatePreview||error instanceof QtBusPreview||error instanceof QtCpuPreview)&&isQtSourceProject(name))return {...error.project,name};
   throw error;
@@ -365,12 +384,15 @@ export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
 export function readProject(text:string):Circuit{
  return parseProject(text,false);
 }
-function parseProject(text:string,inspectCpu:boolean):Circuit{
+function parseProject(text:string,inspectCpu:boolean,homeBytes?:number):Circuit{
  if(new TextEncoder().encode(text).length>PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
  const parsed:unknown=JSON.parse(text);
  // Reject ambiguity before choosing a format; JSON.parse already selected
  // the last value of any duplicate key, including the format discriminator.
- rejectDuplicateKeys(text);
+ const portable=homeBytes!==undefined&&record(parsed)&&parsed.format==="mano-exercise";
+ if(portable&&homeBytes>PORTABLE_EXERCISE_LIMIT)throw Error("PROJECT_LIMIT");
+ validateJsonTokens(text,portable);
+ if(portable)routePortableExercise(parsed);
  if(record(parsed)&&parsed.format==="mano-project"&&parsed.kind==="architecture"){
   if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1)fail();
   if(new TextEncoder().encode(text).length>ARCH_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
@@ -386,7 +408,7 @@ function parseProject(text:string,inspectCpu:boolean):Circuit{
   if(!exactKeys(parsed,["format","version","kind","payload"]))fail();
   if(parsed.version!==1)legacyUnsupported();
   if(parsed.kind==="rtl"||parsed.kind==="asm")routeQtSource(text,parsed.kind);
-  if(parsed.kind==="karnaugh")routeQtKarnaugh(parsed.payload);
+  if(parsed.kind==="karnaugh")throw new QtKarnaughPreview(readKarnaugh(parsed.payload));
   if(parsed.kind==="databus")routeQtBus(parsed.payload);
   if(inspectCpu&&parsed.kind==="cpu-run")routeQtCpu(parsed.payload,text);
   if(parsed.kind==="state-design"||parsed.kind==="state-run")routeQtState(parsed.kind,parsed.payload);

@@ -472,6 +472,7 @@ pub fn translate_timed(source:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
     super::reverse::reject_program_metadata(source)?;
     if super::reverse::has_address_metadata(source){return super::reverse::translate_addressed(source);}
     translate_timed_body(super::document_body(source))
+        .map(|items|items.into_iter().map(|item|item.instruction).collect())
 }
 // A semicolon starts another explicitly labelled group, never an inferred
 // clock or an implicit comment. Preserve the physical row and scalar offset.
@@ -480,9 +481,20 @@ fn timed_groups(body:&str)->impl Iterator<Item=(usize,super::SequentialPart<'_>)
         super::sequential_parts(raw).map(move |part|(idx+1,part)))
 }
 
+// A word body can diagnose the start of a second block, even when both
+// instructions share one physical row. Keep this location internal so the
+// public TimedInstruction line continues to identify its first execution step.
+pub(super) struct LocatedTimedInstruction {
+    pub(super) instruction: TimedInstruction,
+    pub(super) start: (usize,usize),
+}
+fn recognize_located(block:&[Step])->Result<LocatedTimedInstruction,Diagnostic>{
+    let instruction=recognize(block)?;
+    Ok(LocatedTimedInstruction{instruction,start:(block[0].line,block[0].column)})
+}
 // The caller has already checked the complete document and handled its BOM.
 // Addressed instruction bodies are fragments, not individual documents.
-pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diagnostic>{
+pub(super) fn translate_timed_body(body:&str)->Result<Vec<LocatedTimedInstruction>,Diagnostic>{
     let mut instructions=Vec::new();let mut block:Vec<Step>=Vec::new();
     for (line,super::SequentialPart{text:raw,offset,separator_column}) in timed_groups(body){
         if raw.trim().is_empty(){
@@ -513,7 +525,7 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
                 append_transfers(last, current, line, column)?;continue;
             }
             if ended{
-                match recognize(&block){
+                match recognize_located(&block){
                     Ok(item)=>{instructions.push(item);block.clear();}
                     Err(_) if same=>{append_transfers(block.last_mut().expect("nonempty block"), current, line, column)?;continue;}
                     Err(d)=>return Err(d),
@@ -546,7 +558,7 @@ pub(super) fn translate_timed_body(body:&str)->Result<Vec<TimedInstruction>,Diag
             }
             return Err(last.diagnostic("RTL_INCOMPLETE","Instruction requires final SC reset"));
         }
-        instructions.push(recognize(&block)?);
+        instructions.push(recognize_located(&block)?);
     }
     if instructions.is_empty(){return Err(error(1,"RTL_NO_INSTRUCTION","No timed instructions provided"));}
     Ok(instructions)

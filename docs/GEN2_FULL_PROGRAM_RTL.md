@@ -27,7 +27,7 @@ END-PROGRAM
 - Structural diagnostics select the version or unexpected header token, the duplicate allocation address, the declared entry that disagrees with the first executable word, or the declared machine word whose RTL body is absent or contradictory. Actual microoperation errors keep their own physical source location. These selections do not change document syntax or which programs are accepted.
 - Word operands are explicitly declared, not inferred from generic fetch/execution RTL. Existing addressed translator independently matches the actual opcode and indirect mode. Contradictions, nested metadata, malformed/duplicate directives, overlapping addresses and absent entry/end fail closed with physical source diagnostics.
 - The forward compiler emits ORG as required, preserves source allocation order, emits HEX for data and reassembles the result with the actual symbolic assembler to confirm image and entry equality. Labels and original textual spelling are not preserved. One MiB source/RTL bound and the 4096-address domain remain.
-- The versioned non-comment header cannot be silently handled by instruction-only core modes; desktop automatic mode uses the dedicated full-program compiler. Other modes reject it. Existing reverse and forward output contracts remain unchanged when not using program mode.
+- The versioned non-comment header cannot be silently handled by instruction-only core modes; desktop automatic mode uses the dedicated full-program compiler. Other modes point to the actual header after introductory notes and indentation, not the top of the editor. Modes that cannot preserve addressed RTL likewise point to the actual word annotation. Existing reverse and forward output contracts remain unchanged when not using program mode.
 - Exact inherited omission/guidance warnings remain visible and block automatic CPU handoff as before; no fabricated data recovery.
 - Bilingual reverse mode selector, program image summary, forward transfer/confirmation, normal export and explicit CPU handoff. No execution before user consent.
 
@@ -53,3 +53,17 @@ Persian comments, and LF/CRLF/CR transport. Reject 768 altered programs
 with a different declared entry or an unexpected token after the end
 directive. This is a deterministic interchange check; it does not simulate
 the execution of these generated programs or change product behavior.
+
+## Clock-by-clock executable round-trip corpus
+
+Run both the original and the rebuilt Assembly through the actual clocked
+Basic Computer. Compare each clock's registers, memory read and write events,
+and complete RAM. Separately check literal execution expectations so matching
+traces alone cannot hide a shared error. The corpus covers 108 combinations
+of 16-bit arithmetic, an indirect subroutine with a saved return address, and
+the taken and untaken increment-and-skip paths. It also checks all 256 input
+bytes through a real three-clock interrupt and indirect return, plus a sparse
+program that crosses the 12-bit program-counter boundary. Code-shaped data
+stays data. Changing only a declared data pointer in a legal RTL document
+changes the measured effect, rather than reusing the original output. These
+are core simulation tests, not Windows installer or real hardware acceptance.
