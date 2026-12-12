@@ -651,7 +651,7 @@ pub use guided::{translate_guided,GuidedTranslation};
 
 
 mod reverse;
-pub use reverse::{assembly_to_rtl,ReverseMode,ReverseTranslation,ReverseBlock,assembly_to_program_rtl,rtl_program_to_assembly,is_program_rtl,ProgramRtl,ProgramAssembly};
+pub use reverse::{assembly_to_rtl,ReverseMode,ReverseTranslation,ReverseBlock,assembly_to_program_rtl,rtl_program_to_assembly,is_program_rtl,program_rtl_header_position,ProgramRtl,ProgramAssembly};
 
 fn canonical_compact(mnemonic:&str,operand:Option<u16>,indirect:bool)->Option<String>{
     let rule=RULES.iter().find(|r|r.mnemonic==mnemonic&&r.indirect==indirect&&r.pattern.contains('@')==operand.is_some())?;

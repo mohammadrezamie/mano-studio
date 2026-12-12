@@ -103,8 +103,8 @@ struct ProgramInfo{entry:u16,words:usize,data_words:usize}
 #[tauri::command]
 fn translate_rtl(source: String, mode: String) -> Result<RtlOutput, RtlDiagnostic> {
     use mano_core::rtl::{translate_shorthand, translate_timed, translate_untimed, translate_auto};
-    if mano_core::rtl::is_program_rtl(&source){
-        if mode!="auto"{return Err(RtlDiagnostic{line:1,column:1,code:"RTL_PROGRAM_MODE".into(),message:"Full program RTL requires automatic mode".into()});}
+    if let Some((line,column))=mano_core::rtl::program_rtl_header_position(&source){
+        if mode!="auto"{return Err(RtlDiagnostic{line,column,code:"RTL_PROGRAM_MODE".into(),message:"Full program RTL requires automatic mode".into()});}
         let result=mano_core::rtl::rtl_program_to_assembly(&source).map_err(|d|RtlDiagnostic{line:d.line,column:d.column,code:d.code.into(),message:d.message.into()})?;
         return Ok(RtlOutput{assembly:result.assembly,lines:result.lines,guidance:None,program:Some(ProgramInfo{entry:result.entry,words:result.words,data_words:result.data_words})});
     }
