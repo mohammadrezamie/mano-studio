@@ -1523,8 +1523,21 @@ async function ready(){
    {
    stage=91;
    const file=new File([JSON.stringify({format:"mano-project",version:1,kind:"architecture",payload:{parts:[{id:"A",kind:"constant",width:4,initial:15},{id:"B",kind:"constant",width:4,initial:1},{id:"S",kind:"add",width:4,initial:null}],links:[{from:"A",output:0,to:"S",input:0},{from:"B",output:0,to:"S",input:1}],layout:{A:{x:55,y:80},B:{x:55,y:260},S:{x:350,y:180}},steps:0}})],"architecture.mano",{type:"application/json"});
+   const draftKey="mano.classroom.session-draft.v1.architecture";
+   const previousDraft=sessionStorage.getItem(draftKey);
+   if(!previousDraft||!JSON.parse(previousDraft).payload.parts.some(part=>part.id==="A"&&part.kind==="register"))throw Error("Architecture replacement smoke requires the saved register-swap draft");
    await clickWhenEnabled('[data-testid="nav-home"]',91);
-   const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   const selectArchitectureFile=()=>{
+    const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   };
+   selectArchitectureFile();
+   await wait(()=>document.activeElement?.dataset.testid==="home-architecture-keep","Architecture draft confirmation focus");
+   if(sessionStorage.getItem(draftKey)!==previousDraft)throw Error("Opening the confirmation changed the architecture draft");
+   await clickWhenEnabled('[data-testid="home-architecture-keep"]',91);
+   await wait(()=>!sourceNode("home-architecture-replacement")&&document.activeElement?.dataset.testid==="home-project-open","Keep architecture draft");
+   if(sessionStorage.getItem(draftKey)!==previousDraft)throw Error("Keeping the architecture draft changed its contents");
+   selectArchitectureFile();
+   await clickWhenEnabled('[data-testid="home-architecture-confirm"]',91);
    await wait(()=>sourceNode("arch-node-A")?.dataset.x==="55","Architecture project spatial placement");
    const move=sourceNode("arch-move-A");move.focus();move.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
    await wait(()=>sourceNode("arch-node-A")?.dataset.x==="75","Keyboard layout edit");

@@ -11,3 +11,9 @@ closing a preview or leaving Home invalidates a file read that is still in
 progress; a late completion cannot reopen it or pull focus back. Native
 minimization or checkpoint replays belong to the specific loaded project.
 This is not a change to supported formats, native disk saving or release policy.
+
+Opening an architecture project from Home asks before replacing a different,
+valid architecture draft recoverable in the same tab. Keeping the draft or
+pressing Escape leaves it untouched. Selecting another file or leaving Home
+dismisses the old request. When no different recoverable draft exists, the
+project opens directly. This prompt does not save either project to disk.
