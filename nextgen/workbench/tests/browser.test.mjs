@@ -1364,7 +1364,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
   await rtlLibraryToggle.click();
   const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
-  assert.equal(declaredCatalogCount,23);
+  assert.equal(declaredCatalogCount,25);
   assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
@@ -1377,6 +1377,30 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator("[data-example]").count(),0);
   await exampleSearch.fill("");
 
+  const expectedAddStore=(await readFile(new URL("../../../examples/add_store.asm",import.meta.url),"utf8")).trimEnd().replace(/\r\n/g,"\n");
+  const previousExampleMode=await page.getByTestId("rtl-mode").inputValue();
+  for(const [id,mode] of [["add-store-timed","timed"],["add-store-untimed","untimed"]]){
+   await exampleSearch.fill(mode==="timed"?"full timed trace":"untimed trace");
+   await page.locator('[data-example="'+id+'"]').click();
+   const preview=page.locator('[data-preview-example="'+id+'"]');
+   assert.equal(await preview.getAttribute("data-preview-mode"),mode);
+   const fixture=(await readFile(new URL("../../../examples/add_store_"+mode+".rtl",import.meta.url),"utf8")).trimEnd().replace(/\r\n/g,"\n");
+   const panes=preview.locator(".rtlExampleCode pre");
+   assert.equal(await panes.first().textContent(),fixture);
+   assert.equal(await panes.last().textContent(),expectedAddStore);
+   await page.getByTestId("rtl-library-load").click();
+   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+   await page.getByTestId("rtl-example-cancel").click();
+   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
+   await page.getByTestId("rtl-library-load").click();
+   await page.getByTestId("rtl-example-confirm").click();
+   assert.equal(await page.getByTestId("rtl-source").inputValue(),fixture);
+   assert.equal(await page.getByTestId("rtl-mode").inputValue(),mode);
+   assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
+   await page.getByTestId("rtl-source").fill("AC ← 0");
+   await page.getByTestId("rtl-mode").selectOption(previousExampleMode);
+  }
+  await exampleSearch.fill("");
   await page.getByTestId("rtl-example-category").selectOption("guided");
   assert.equal(await page.locator("[data-example]").count(),6);
   await page.getByTestId("rtl-example-search").fill("scratch");
@@ -1404,6 +1428,10 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator('[data-preview-example="clear"]').count(),1);
   await exampleSearch.fill("LDA I ٢٠٠");
   assert.equal(await page.locator('[data-preview-example="indirect"]').count(),1);
+  await exampleSearch.fill("رد زمان‌دار کامل");
+  assert.equal(await page.locator('[data-preview-example="add-store-timed"]').count(),1);
+  await exampleSearch.fill("LDA I ٢٠٠");
+
 
   await page.screenshot({path:"visual-evidence/workbench-examples-fa.png"});
   await page.setViewportSize({width:720,height:900});

@@ -2,10 +2,10 @@ name: Gen 2 Windows desktop packaging spike
 on:
   pull_request:
     branches: ['develop/nextgen-v2', 'feat/gen2-timed-rtl-core', 'feat/gen2-native-rtl-workbench']
-    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', 'nextgen/workbench/**', 'nextgen/audit/**', '.github/workflows/gen2-desktop-spike.yml']
+    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', 'nextgen/workbench/**', 'nextgen/audit/**', 'examples/**', '.github/workflows/gen2-desktop-spike.yml']
   push:
     branches: ['develop/nextgen-v2']
-    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', 'nextgen/workbench/**', 'nextgen/audit/**', '.github/workflows/gen2-desktop-spike.yml']
+    paths: ['nextgen/desktop/**', 'nextgen/prototype/**', 'nextgen/core/**', 'nextgen/workbench/**', 'nextgen/audit/**', 'examples/**', '.github/workflows/gen2-desktop-spike.yml']
 permissions:
   contents: read
 jobs:
