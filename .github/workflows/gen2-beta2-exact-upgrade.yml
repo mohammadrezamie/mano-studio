@@ -1,0 +1,40 @@
+name: Beta 2 exact hosted upgrade qualification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['release-approvals/gen2-beta2-upgrade-input.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'test/gen2-beta2-exact-upgrade'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify and stage immutable candidate inputs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r=Get-Content release-approvals/gen2-beta2-upgrade-input.json -Raw | ConvertFrom-Json
+          if ($r.publication_approved -ne $false) { throw 'Input must not authorize publication' }
+          python scripts/verify_gen2_beta2_candidate.py --head $r.head --run $r.run --artifact $r.artifact --stage beta2-review-input
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
+      - name: Exercise default Stable and Beta1 installs, in-place Beta2 upgrade and isolated removal
+        shell: pwsh
+        run: ./scripts/gen2-beta2-upgrade.ps1 -InputDirectory beta2-review-input
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-beta2-exact-upgrade-evidence
+          path: |
+            beta2-review-input/evidence.json
+            beta2-review-input/upgrade-result.json
+          if-no-files-found: error
+          retention-days: 30
