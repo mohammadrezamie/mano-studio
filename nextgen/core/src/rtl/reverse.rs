@@ -154,16 +154,19 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
 
 // The metadata is an explicit declaration, not a trusted copy of assembly.
 // Validate the actual RTL body independently before accepting its address.
-fn address_metadata_line(source:&str)->Option<usize>{
- super::source_lines(source).position(|l|l.trim_start().starts_with("#@mano-word")).map(|i|i+1)
+fn metadata_position(source:&str,keyword:&str)->Option<(usize,usize)>{
+ super::source_lines(source).enumerate().find_map(|(index,raw)|{
+  let visible=raw.trim_start();
+  visible.starts_with(keyword).then(||(index+1,raw[..raw.len()-visible.len()].chars().count()+1))
+ })
 }
 pub(super) fn has_address_metadata(source:&str)->bool{
- address_metadata_line(source).is_some()
+ metadata_position(source,"#@mano-word").is_some()
 }
 pub(super) fn reject_address_metadata(source:&str)->Result<(),Diagnostic>{
  reject_program_metadata(source)?;
- if let Some(line)=address_metadata_line(source){
-  return Err(diag(line,1,"RTL_WORD_MODE","Addressed RTL requires automatic or timed mode; metadata cannot be ignored"));
+ if let Some((line,column))=metadata_position(source,"#@mano-word"){
+  return Err(diag(line,column,"RTL_WORD_MODE","Addressed RTL requires automatic or timed mode; metadata cannot be ignored"));
  }
  Ok(())
 }
@@ -242,12 +245,16 @@ pub struct ProgramAssembly{
 }
 const PROGRAM_HEADER:&str="MANO-PROGRAM 1";
 const PROGRAM_LIMIT:usize=1_048_576;
+/// Locate the first full-program header candidate by physical row and scalar column.
+pub fn program_rtl_header_position(source:&str)->Option<(usize,usize)>{
+ metadata_position(source,"MANO-PROGRAM")
+}
 pub fn is_program_rtl(source:&str)->bool{
- super::source_lines(source).any(|l|l.trim_start().starts_with("MANO-PROGRAM"))
+ program_rtl_header_position(source).is_some()
 }
 pub(super) fn reject_program_metadata(source:&str)->Result<(),Diagnostic>{
- if let Some(line)=super::source_lines(source).position(|l|l.trim_start().starts_with("MANO-PROGRAM")){
-  return Err(diag(line+1,1,"RTL_PROGRAM_MODE","Use the full-program RTL compiler; instruction-only modes cannot preserve program layout"));
+ if let Some((line,column))=program_rtl_header_position(source){
+  return Err(diag(line,column,"RTL_PROGRAM_MODE","Use the full-program RTL compiler; instruction-only modes cannot preserve program layout"));
  }
  Ok(())
 }
