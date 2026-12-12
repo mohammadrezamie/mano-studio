@@ -17,7 +17,7 @@ test("Reverse transfer keeps the RTL draft and result until replacement is confi
   await page.addInitScript(() => {
    window.__TAURI__ = {core:{invoke:async command => {
     if(command==="translate_rtl")return {assembly:"HLT",lines:[1],guidance:null};
-    if(command==="translate_assembly")return {rtl:"AC \u2190 0",lines:[1],data_words:0,symbolic:false};
+    if(command==="translate_assembly")return {rtl:"AC \u2190 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
     return {};
    }}};
   });
@@ -62,7 +62,7 @@ test("Assembly replacements start on Keep and cancel safely from the keyboard", 
   const page=await browser.newPage();
   await page.addInitScript(()=>{
    localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
-   window.__TAURI__={core:{invoke:async command=>command==="translate_assembly"?{rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false}:{}}};
+   window.__TAURI__={core:{invoke:async command=>command==="translate_assembly"?{rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false}:{}}};
    const read=File.prototype.arrayBuffer;
    File.prototype.arrayBuffer=function(){
     if(this.name==="delayed.asm")return new Promise(resolve=>{window.finishAssemblyRead=()=>resolve(read.call(this));});

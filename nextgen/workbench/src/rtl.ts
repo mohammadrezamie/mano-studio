@@ -10,7 +10,14 @@ export type ProgramInfo={entry:number;words:number;data_words:number};
 export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean;layout_omitted:boolean;program?:ProgramInfo};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
- return tauri.core.invoke<ReverseTranslation>("translate_assembly",{source,mode});
+ const value=await tauri.core.invoke<unknown>("translate_assembly",{source,mode});
+ if(!replyRecord(value))return badTranslationReply();
+ const {rtl,lines,data_words,symbolic,layout_omitted,program}=value;
+ if(!resultText(rtl)||!resultLines(lines)||!boundedInteger(data_words,0,4096)||
+   typeof symbolic!=="boolean"||typeof layout_omitted!=="boolean"||
+   (mode==="program")!==(program!==undefined)||
+   (program!==undefined&&(!programReply(program,lines.length)||!symbolic||data_words!==0||layout_omitted)))return badTranslationReply();
+ return {rtl,lines,data_words,symbolic,layout_omitted,program};
 }
 // Recognize only the canonical comments emitted by the Rust reverse converter.
 // A comment indicates a limitation; it never authenticates the source.
@@ -77,12 +84,35 @@ export function roundTripExportNotes(caveats:RoundTripCaveats):string[]{
   .filter(key=>caveats[key]).map(key=>savedRoundTripNotes[key]);
 }
 export type Translation={assembly:string;lines:number[];guidance?:string|null;program?:ProgramInfo};
+
+// A resolved IPC promise is not a validated result. Check the Rust reply
+// before rendering, labeling, exporting, or transferring any output.
+const replyRecord=(value:unknown):value is Record<string,unknown>=>typeof value==="object"&&value!==null&&!Array.isArray(value);
+const resultText=(value:unknown):value is string=>typeof value==="string"&&value.trim().length>0;
+const boundedInteger=(value:unknown,min:number,max:number):value is number=>
+ typeof value==="number"&&Number.isSafeInteger(value)&&value>=min&&value<=max;
+function resultLines(value:unknown):value is number[]{
+ if(!Array.isArray(value)||!value.length)return false;
+ for(const line of value)if(!boundedInteger(line,1,Number.MAX_SAFE_INTEGER))return false;
+ return true;
+}
+function programReply(value:unknown,instructions:number):value is ProgramInfo{
+ return replyRecord(value)&&boundedInteger(value.entry,0,4095)&&boundedInteger(value.words,1,4096)&&
+  boundedInteger(value.data_words,0,value.words-1)&&value.words-value.data_words===instructions;
+}
+function badTranslationReply():never{throw Error("Invalid native translation reply");}
 export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 export async function translate(source:string,mode:Mode):Promise<Translation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate RTL."};
- return tauri.core.invoke<Translation>("translate_rtl",{source,mode});
+ const value=await tauri.core.invoke<unknown>("translate_rtl",{source,mode});
+ if(!replyRecord(value))return badTranslationReply();
+ const {assembly,lines,guidance,program}=value;
+ if(!resultText(assembly)||!resultLines(lines)||
+   (guidance!==null&&(typeof guidance!=="string"||!guidedExportTypes.has("# "+guidance)))||
+   (program!==undefined&&(!programReply(program,lines.length)||guidance!==null)))return badTranslationReply();
+ return {assembly,lines,guidance,program};
 }
 export function diagnostic(e:unknown):Diagnostic{
  if(typeof e==="object"&&e!==null&&"line" in e&&"column" in e&&"code" in e&&"message" in e&&typeof e.line==="number"&&Number.isSafeInteger(e.line)&&e.line>=1&&typeof e.column==="number"&&Number.isSafeInteger(e.column)&&e.column>=1&&typeof e.code==="string"&&typeof e.message==="string")return {line:e.line,column:e.column,code:e.code,message:e.message};
