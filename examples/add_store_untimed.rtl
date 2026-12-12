@@ -1,16 +1,14 @@
-# Same two-instruction program without T labels.
-# The SC reset separates the instruction blocks.
-# Instruction 1: ADD X
+# The same direct-addressing example without explicit timing labels.
+# The SC reset separates the two instruction blocks.
+# Instruction 1: ADD X (the effective address is not present in the trace).
 AR ← PC
 IR ← M[AR], PC ← PC + 1
-AR ← IR(0-11)
+D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
 DR ← M[AR]
-AC ← AC + DR, E ← Cout
-SC ← 0
+AC ← AC + DR, E ← Cout, SC ← 0
 
 # Instruction 2: STA X
 AR ← PC
 IR ← M[AR], PC ← PC + 1
-AR ← IR(0-11)
-M[AR] ← AC
-SC ← 0
+D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)
+M[AR] ← AC, SC ← 0

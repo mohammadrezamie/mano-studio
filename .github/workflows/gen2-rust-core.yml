@@ -2,10 +2,10 @@ name: Gen 2 Rust core
 on:
   pull_request:
     branches: ['develop/nextgen-v2', 'feat/gen2-rtl-shorthand-core']
-    paths: ['nextgen/core/**', '.github/workflows/gen2-rust-core.yml']
+    paths: ['nextgen/core/**', 'examples/**', '.github/workflows/gen2-rust-core.yml']
   push:
     branches: ['develop/nextgen-v2']
-    paths: ['nextgen/core/**', '.github/workflows/gen2-rust-core.yml']
+    paths: ['nextgen/core/**', 'examples/**', '.github/workflows/gen2-rust-core.yml']
 permissions:
   contents: read
 jobs:
