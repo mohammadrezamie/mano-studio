@@ -1,0 +1,25 @@
+# Gen 2 Academy topic and guided-practice ledger
+
+Base `3868e6f20feb978e9c791358383c840f2f4c7662`. Original material aligned to Mano, *Computer System Architecture*, 3rd ed., chapter topics; not copied textbook text or a complete course. Graphify query located legacy learning routes and existing models (indexed `1e1d36a`, stale); exact current LearnIndex and relevant native/browser source reviewed. Each chapter now has two authored predictions, prerequisite, conceptual explanation, feedback and a manual lab exercise routed to existing workspace. Progress counts correct predictions only; no automatic model-state replacement or lab completion claim. Existing independent chapter quiz remains separate.
+
+| Chapter | Required topic families | This milestone | Remaining evidence/gaps |
+|---|---|---|---|
+| 1 | Gates; truth tables; Boolean equivalence; K-map; combinational circuits | Boolean equivalence and half adders; two checked predictions; guided lab route `academy-logic` | Multi-variable simplification and independent circuit design exercises need deeper evidence. |
+| 2 | Decoders; encoders; MUX; adders; flip-flops; registers; counters; shifts; memory | Selection and clocked storage; two checked predictions; guided lab route `sequential` | Encoder and memory-component guided design, and independent timing exercises remain. |
+| 3 | Radix; signed encodings; complements; fixed/floating point; error detection | Signed words and overflow boundaries; two checked predictions; guided lab route `academy-representation` | Dedicated fixed-point, parity/error detection and other encodings need guided lessons. |
+| 4 | Register transfer; bus; arithmetic/logic/shift; simultaneous transfers; control; bidirectional translation | Parallel RTL and carry; two checked predictions; guided lab route `rtl` | Dedicated composable ALU/bus lessons and broader parallel-equivalence cases remain. |
+| 5 | Fetch/decode/execute; 25 instructions; direct/indirect; interrupt; registers/memory; timing | Fetch and indirect addressing; two checked predictions; guided lab route `cpu` | Full per-instruction guided coverage and interrupt exercises remain. |
+| 6 | Assembler; labels/directives; subroutines; loops; trace/debug | Labels and subroutine return; two checked predictions; guided lab route `cpu` | Progressive program construction and independent debugging assignments remain. |
+| 7 | Control store; fields; sequencing; branching; MAP/CALL/RET; symbolic assembly | Control store and sequencing; two checked predictions; guided lab route `academy-micro` | Additional independent microprogram design exercises and integration adapters remain. |
+| 8 | Register datapath; control word; ALU; stack; addressing; instruction formats | Effective addresses and stacks; two checked predictions; guided lab route `academy-cpu-organization` | Instruction format design and connected CPU/module projects remain. |
+| 9 | Timing; RAW/structural/control hazards; forwarding; prediction; vector/matrix; binary16 pipeline | Latency, forwarding and vector throughput; two checked predictions; guided lab route `academy-pipeline` | Non-ideal latencies, independent scheduling design and shared pipeline adapters remain. |
+| 10 | Carry/overflow; signed arithmetic; Booth; division; floating-point operations | Signed arithmetic and division; two checked predictions; guided lab route `academy-arithmetic` | Complete floating-point arithmetic (including MUL/DIV) and more algorithm exercises remain. |
+| 11 | Programmed I/O; flags; interrupts; priority; asynchronous transfer; FIFO; DMA | Bus ownership and DMA; two checked predictions; guided lab route `academy-io` | Expanded asynchronous handshake and connected peripheral scenarios remain. |
+| 12 | Hierarchy; associative memory; mapping/replacement/write policy; virtual memory | Cache blocks and address translation; two checked predictions; guided lab route `academy-cache` | Integrated CPU/cache timing adapters and more page-fault/replacement exercises remain. |
+| 13 | Interconnect; arbitration; shared memory; synchronization; MSI coherence | Lost updates and coherence; two checked predictions; guided lab route `academy-multiprocessor` | Mixed-model system projects and advanced coherence/memory-consistency exercises remain. |
+
+## Acceptance
+
+- Exact model executed in a JavaScript isolate: 13 units, 26 literal answer keys, 78 answer choices, progress/filter/rejection checks. Routes checked against the actual LearnIndex or existing workspace callbacks. Browser regression added for wrong answer, retry, progress and focus routing; Node/TypeScript/browser/native qualification pending.
+- Native models and browser functional models remain distinct; no silent cross-model connection. Guided examples are manual, not versioned live fixtures. Full unit-specific schematics, engine-backed prediction verification, independent assessment, accessibility/DPI evidence, integrated projects and installed acceptance remain separate requirements.
+- No Stable or public release changes.
