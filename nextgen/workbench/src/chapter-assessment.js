@@ -45,8 +45,8 @@ export const questions = [
   {
     "chapter": 1,
     "id": "kmap",
-    "en": "How many cells are combined in a valid rectangular group?",
-    "fa": "تعداد خانه‌های یک گروه مستطیلی معتبر در کارنو کدام است؟",
+    "en": "Which of these cell counts can form a valid rectangular Karnaugh map group?",
+    "fa": "کدام‌یک از تعداد خانه‌های زیر می‌تواند یک گروه مستطیلی معتبر در نقشه کارنو تشکیل دهد؟",
     "options": [
       "3",
       "6",
@@ -67,7 +67,7 @@ export const questions = [
     "chapter": 2,
     "id": "mux",
     "en": "For Y = S ? B : A, A=0, B=1, S=1, find Y.",
-    "fa": "در مالتی‌پلکسر Y = S ? B : A با مقادیر داده‌شده Y چیست؟",
+    "fa": "در مالتی‌پلکسر Y = S ? B : A با A=0، B=1 و S=1، خروجی Y چیست؟",
     "options": [
       "0",
       "1",
@@ -88,7 +88,7 @@ export const questions = [
     "chapter": 2,
     "id": "decoder",
     "en": "How many output lines does an ideal 3-to-8 decoder have?",
-    "fa": "در مالتی‌پلکسر Y = S ? B : A با A=0، B=1 و S=1، خروجی چیست؟",
+    "fa": "یک دیکودر ایده‌آل ۳ به ۸ چند خط خروجی دارد؟",
     "options": [
       "3",
       "4",
@@ -255,8 +255,8 @@ export const questions = [
   {
     "chapter": 5,
     "id": "fetch",
-    "en": "In Mano Basic Computer T0, which transfer occurs?",
-    "fa": "در T0 کامپیوتر پایه مانو کدام انتقال انجام می‌شود؟",
+    "en": "In the normal instruction fetch cycle (not an interrupt cycle) of Mano Basic Computer, which transfer occurs at T0?",
+    "fa": "در چرخه عادی واکشی دستور (نه چرخه وقفه) کامپیوتر پایه مانو، در T0 کدام انتقال انجام می‌شود؟",
     "options": [
       "IR←M[AR]",
       "AR←PC",
@@ -276,8 +276,8 @@ export const questions = [
   {
     "chapter": 5,
     "id": "indirect",
-    "en": "An indirect operand refers to address 200, M[200]=0300 hex. What effective address is used?",
-    "fa": "عملوند غیرمستقیم به 200 اشاره دارد و M[200]=0300 شانزدهی است. آدرس مؤثر چیست؟",
+    "en": "A Mano Basic Computer indirect operand refers to hexadecimal address 200, with M[200]=0300 hex. What effective address is used?",
+    "fa": "عملوند غیرمستقیم کامپیوتر پایه مانو به آدرس شانزدهی 200 اشاره دارد و M[200]=0300 شانزدهی است. آدرس مؤثر چیست؟",
     "options": [
       "200",
       "0300",
@@ -339,8 +339,8 @@ export const questions = [
   {
     "chapter": 6,
     "id": "sta",
-    "en": "After LDA X; STA Y, with M[X]=5 initially, what is M[Y]?",
-    "fa": "پس از LDA X و STA Y با مقدار اولیه M[X]=5، مقدار M[Y] چیست؟",
+    "en": "After direct LDA X followed by direct STA Y, with M[X]=5 initially and no intervening changes, what is M[Y]?",
+    "fa": "پس از LDA X مستقیم و سپس STA Y مستقیم، با مقدار اولیه M[X]=5 و بدون تغییر میانی، مقدار M[Y] چیست؟",
     "options": [
       "0",
       "X",
@@ -360,8 +360,8 @@ export const questions = [
   {
     "chapter": 6,
     "id": "bsa",
-    "en": "After executing BSA 200, where does the next instruction come from?",
-    "fa": "پس از اجرای BSA 200 دستور بعدی از کدام آدرس واکشی می‌شود؟",
+    "en": "After direct BSA 200 (hex), assuming no interrupt, where does the next instruction come from?",
+    "fa": "پس از اجرای BSA 200 مستقیم (شانزدهی)، با فرض نبود وقفه، دستور بعدی از کدام آدرس واکشی می‌شود؟",
     "options": [
       "200",
       "201",
@@ -486,8 +486,8 @@ export const questions = [
   {
     "chapter": 8,
     "id": "alu",
-    "en": "Which bit mask clears the high nibble of an 8-bit word using AND?",
-    "fa": "کدام ماسک با AND نیم‌بایت بالای کلمه هشت بیتی را صفر می‌کند؟",
+    "en": "Which hexadecimal AND mask clears the high nibble of an 8-bit word while preserving its low nibble?",
+    "fa": "کدام ماسک شانزدهی با AND نیم‌بایت بالای کلمه هشت‌بیتی را صفر می‌کند و نیم‌بایت پایین را بدون تغییر نگه می‌دارد؟",
     "options": [
       "F0",
       "FF",
@@ -570,8 +570,8 @@ export const questions = [
   {
     "chapter": 10,
     "id": "overflow",
-    "en": "8-bit signed 127+1 wraps to −128. What is signed overflow?",
-    "fa": "در جمع علامت‌دار هشت بیتی ۱۲۷+۱ نتیجه منفی ۱۲۸ است. سرریز علامت‌دار چند است؟",
+    "en": "8-bit signed 127+1 wraps to −128. What is the signed overflow flag (0 or 1)?",
+    "fa": "در جمع علامت‌دار هشت‌بیتی ۱۲۷+۱ نتیجه منفی ۱۲۸ است. پرچم سرریز علامت‌دار صفر است یا یک؟",
     "options": [
       "0",
       "1",
@@ -696,8 +696,8 @@ export const questions = [
   {
     "chapter": 12,
     "id": "cache",
-    "en": "An initially empty direct-mapped cache has 4 lines, one word per block. Access 0 then 4. What happens to block 0?",
-    "fa": "کش مستقیم چهارخطی ابتدا خالی است؛ هر بلوک یک کلمه. دسترسی ۰ و سپس ۴ چه اثری بر بلوک ۰ دارد؟",
+    "en": "An initially empty direct-mapped cache has 4 lines, one word per block. Read word addresses 0 then 4, allocating on misses. What happens to block 0?",
+    "fa": "کش مستقیم چهارخطی ابتدا خالی است؛ هر بلوک یک کلمه دارد. آدرس‌های کلمه ۰ و سپس ۴ خوانده می‌شوند و در هر خطا بلوک بارگذاری می‌شود. چه اتفاقی برای بلوک ۰ می‌افتد؟",
     "options": [
       "Retained",
       "Evicted",

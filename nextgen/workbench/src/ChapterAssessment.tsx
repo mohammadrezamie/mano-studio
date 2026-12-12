@@ -11,9 +11,10 @@ export function ChapterAssessment({lang}:{lang:Lang}){
  const [answers,setAnswers]=useState<number[]>([]),[submitted,setSubmitted]=useState(false);
  const [best,setBest]=useState(loadBest),[saveFailed,setSaveFailed]=useState(()=>volatileBest!==null);
  const [confirmExit,setConfirmExit]=useState(false),[onlyMistakes,setOnlyMistakes]=useState(false);
- const heading=useRef<HTMLHeadingElement>(null);
+ const heading=useRef<HTMLHeadingElement>(null),questionHeading=useRef<HTMLHeadingElement>(null);
  const items=selectQuestions(chapter),q=items[cursor],answered=answers.filter(x=>x>=0).length;
  const focus=()=>requestAnimationFrame(()=>heading.current?.focus());
+ function moveQuestion(delta:number){setCursor(c=>c+delta);requestAnimationFrame(()=>questionHeading.current?.focus());}
  function start(){setAnswers(Array(items.length).fill(-1));setCursor(0);setStarted(true);setSubmitted(false);setConfirmExit(false);setOnlyMistakes(false);focus();}
  function leave(){setStarted(false);setSubmitted(false);setConfirmExit(false);setCursor(0);setAnswers([]);focus();}
  function submit(){if(submitted||answered!==items.length)return;const score=grade(items,answers);const next={...best,[chapter]:Math.max(best[chapter]??0,score)};setBest(next);try{localStorage.setItem(key,JSON.stringify(next));volatileBest=null;setSaveFailed(false);}catch{volatileBest=next;setSaveFailed(true);}setSubmitted(true);focus();}
@@ -30,9 +31,9 @@ export function ChapterAssessment({lang}:{lang:Lang}){
  {onlyMistakes&&score===items.length&&<p>{fa?"همه پاسخ‌ها درست بودند.":"All answers were correct."}</p>}
  <button data-testid="assessment-done" onClick={leave}>{fa?"بازگشت به انتخاب فصل":"Return to scope selection"}</button></>:<>
  <p dir="ltr" data-testid="assessment-progress">{answered}/{items.length}</p><progress max={items.length} value={answered} aria-label={fa?"پاسخ داده‌شده":"Answered"}/>
- <h3 id="chapter-assessment-question">{cursor+1}. {q[lang]}</h3>
+ <h3 id="chapter-assessment-question" tabIndex={-1} ref={questionHeading}>{cursor+1}. {q[lang]}</h3>
  <div className="practiceOptions" role="group" aria-labelledby="chapter-assessment-question">{(fa?q.faOptions:q.options).map((option,i)=><button key={i} data-testid={"assessment-option-"+i} aria-pressed={answers[cursor]===i} onClick={()=>setAnswers(prev=>prev.map((a,n)=>n===cursor?i:a))} dir="auto">{option}</button>)}</div>
- <div className="assessmentActions"><button disabled={cursor===0} data-testid="assessment-prev" onClick={()=>setCursor(c=>c-1)}>{fa?"قبلی":"Previous"}</button><button disabled={cursor===items.length-1} data-testid="assessment-next" onClick={()=>setCursor(c=>c+1)}>{fa?"بعدی":"Next"}</button><button className="primary" disabled={answered!==items.length} data-testid="assessment-submit" onClick={submit}>{fa?"ثبت پاسخ‌ها":"Submit answers"}</button><button onClick={()=>setConfirmExit(true)}>{fa?"ترک آزمون":"Leave assessment"}</button></div>
+ <div className="assessmentActions"><button disabled={cursor===0} data-testid="assessment-prev" onClick={()=>moveQuestion(-1)}>{fa?"قبلی":"Previous"}</button><button disabled={cursor===items.length-1} data-testid="assessment-next" onClick={()=>moveQuestion(1)}>{fa?"بعدی":"Next"}</button><button className="primary" disabled={answered!==items.length} data-testid="assessment-submit" onClick={submit}>{fa?"ثبت پاسخ‌ها":"Submit answers"}</button><button onClick={()=>setConfirmExit(true)}>{fa?"ترک آزمون":"Leave assessment"}</button></div>
  {confirmExit&&<div role="group" aria-label={fa?"تأیید خروج":"Confirm leaving"}><p>{fa?"پاسخ‌های ثبت‌نشده از بین می‌روند.":"Unsubmitted answers will be lost."}</p><button autoFocus onClick={()=>setConfirmExit(false)}>{fa?"ادامه آزمون":"Keep attempting"}</button><button onClick={leave}>{fa?"خروج":"Leave"}</button></div>}
  </>}
  {saveFailed&&<p role="status">{fa?"نتیجه فقط در حافظه این نشست باقی می‌ماند.":"Result remains in this session only."}</p>}
