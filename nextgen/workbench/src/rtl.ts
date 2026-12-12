@@ -38,7 +38,12 @@ const guidedExportTypes = new Set([
 ]);
 function hasGuidedAssemblyHeader(rows: string[]) {
  // Match Rust: ignore only horizontal ASCII formatting on the initial rows.
- const trim = (row: string) => row.replace(/^[ \t]+|[ \t]+$/g, "");
+ const trim = (row: string) => {
+  let start = 0, end = row.length;
+  while (start < end && (row[start] === " " || row[start] === "\t")) start++;
+  while (end > start && (row[end - 1] === " " || row[end - 1] === "\t")) end--;
+  return row.slice(start, end);
+ };
  const first = rows.findIndex(row => trim(row) !== "");
  if (first < 0 || first + 2 >= rows.length) return false;
  const subtitle = trim(rows[first + 1]);
