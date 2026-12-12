@@ -73,3 +73,34 @@ fn guided_origin_survives_reopening_a_bilingual_annotated_export() {
         assert!(!assembly_to_rtl(source, ReverseMode::Compact).unwrap().rtl.contains(GUIDED));
     }
 }
+
+#[test]
+fn padded_bilingual_guided_export_retains_lineage_without_changing_machine_words() {
+    use mano_core::rtl::{assembly_to_program_rtl, rtl_program_to_assembly};
+    let modes = [ReverseMode::Compact, ReverseMode::Timed, ReverseMode::Execution, ReverseMode::Untimed, ReverseMode::Addressed];
+    for subtitle in [
+        "Guided sequence; not a single Mano instruction",
+        "توالی راهنما؛ خارج از دستور مستقل مانو",
+    ] {
+        for eol in ["\n", "\r\n", "\r"] {
+            let source = ["\u{feff} \t", "", "  # Mano Studio\t", &format!("\t# {subtitle} "), " # MANO_SEQUENCE_DATA_STATE_ONLY  ", "ORG 180", "CLA", "HLT", "END"].join(eol);
+            for mode in modes {
+                let r = assembly_to_rtl(&source, mode).unwrap();
+                assert_eq!(r.rtl.lines().filter(|line| *line == GUIDED).count(), 1, "{subtitle:?} {eol:?} {mode:?}");
+                assert_eq!(r.blocks.iter().map(|b| (b.line, b.word)).collect::<Vec<_>>(), [(7,0x7800),(8,0x7001)]);
+            }
+            let program = assembly_to_program_rtl(&source).unwrap();
+            assert_eq!(program.entry, 0x180);
+            assert!(program.rtl.lines().any(|line| line == GUIDED));
+            assert!(rtl_program_to_assembly(&program.rtl).unwrap().assembly.lines().any(|line| line == GUIDED));
+        }
+    }
+    for source in [
+        "\n# Personal note\n# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY\nHLT",
+        "\n# Mano Studio\n\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY\nHLT",
+        "\n# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_UNKNOWN\nHLT",
+        "\nCLA\n# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_DATA_STATE_ONLY\nHLT",
+    ] {
+        assert!(!assembly_to_rtl(source, ReverseMode::Compact).unwrap().rtl.lines().any(|line| line == GUIDED));
+    }
+}

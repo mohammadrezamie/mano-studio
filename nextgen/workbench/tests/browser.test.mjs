@@ -53,6 +53,43 @@ test("Clearing an RTL draft asks first and preserves the translation when cancel
  }finally{await browser?.close();server.kill();}
 });
 
+
+test("Padded bilingual guided Assembly keeps the explicit Computer practice gate",async()=>{
+ const url="http://127.0.0.1:4168";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4168","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const [lang,subtitle] of [["en","Guided sequence; not a single Mano instruction"],["fa","توالی راهنما؛ خارج از دستور مستقل مانو"]]){
+   const page=await browser.newPage();
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async()=>({})}};
+   },lang);
+   try{
+    await page.goto(url);
+    await page.getByTestId("nav-cpu").click();
+    const source=page.getByTestId("cpu-source"), run=page.getByTestId("cpu-run");
+    const notice=page.getByTestId("cpu-incomplete-notice"), consent=page.getByTestId("cpu-incomplete-choice");
+    const padded=" \t\n\n  # Mano Studio \t\n\t# "+subtitle+" \n # MANO_SEQUENCE_DATA_STATE_ONLY \t\nCLA\nHLT";
+    await source.fill(padded);
+    assert.equal(await notice.isVisible(),true,lang+" must keep the original guided warning");
+    assert.equal(await run.isDisabled(),true,"an unreviewed guided listing cannot start as ordinary Assembly");
+    await consent.check();
+    assert.equal(await run.isEnabled(),true);
+    await source.fill(padded+"\n# edited");
+    assert.equal(await consent.isChecked(),false,"edits invalidate the existing practice choice");
+    assert.equal(await run.isDisabled(),true);
+    await source.fill("CLA\n"+padded);
+    assert.equal(await notice.count(),0,"a later literal wrapper is not leading lineage");
+    await source.fill(padded.replace("MANO_SEQUENCE_DATA_STATE_ONLY","MANO_SEQUENCE_UNKNOWN"));
+    assert.equal(await notice.count(),0,"an unknown identifier does not become a known guided variant");
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("Circuit dragging remains owned by the initiating pointer",async()=>{
  const url="http://127.0.0.1:4145";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4145","--strictPort"],{stdio:"ignore"});
