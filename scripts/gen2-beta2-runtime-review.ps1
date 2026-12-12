@@ -18,14 +18,16 @@ try{
   if($LASTEXITCODE -ne 0){throw 'Cannot inspect NSIS archive'}
   $listing | Set-Content (Join-Path $out 'nsis-listing.txt') -Encoding utf8
   # Only extract a single known filename, flattened into an empty temp directory.
-  $members=@($listing | Where-Object {$_ -match '^Path = (.+[\\/])?MicrosoftEdgeWebView2RuntimeInstallerX64\.exe$'} | ForEach-Object {$_.Substring(7)})
+  # Tauri renames the architecture-specific upstream file inside NSIS.
+  # Bind extraction to the exact observed archive member, not an arbitrary EXE.
+  $members=@($listing | Where-Object {$_ -ceq 'Path = $TEMP\MicrosoftEdgeWebView2RuntimeInstaller.exe'} | ForEach-Object {$_.Substring(7)})
   if($members.Count -ne 1){throw "Expected exactly one offline runtime installer; found $($members.Count)"}
   $member=$members[0]
   if($member -match '(^[\\/]|:|(^|[\\/])\.\.([\\/]|$)|[\x00-\x1f*?])'){throw 'Unsafe archive member'}
   & $seven e '-y' "-o$extract" -- $setup $member
   if($LASTEXITCODE -ne 0){throw 'Offline runtime extraction failed'}
   $files=@(Get-ChildItem -LiteralPath $extract -File -Recurse)
-  if($files.Count -ne 1 -or $files[0].Name -cne 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe' -or ($files[0].Attributes -band [IO.FileAttributes]::ReparsePoint) -or $files[0].Length -lt 100MB){throw 'Unexpected extracted runtime payload'}
+  if($files.Count -ne 1 -or $files[0].Name -cne 'MicrosoftEdgeWebView2RuntimeInstaller.exe' -or ($files[0].Attributes -band [IO.FileAttributes]::ReparsePoint) -or $files[0].Length -ne 295406344){throw 'Unexpected extracted runtime payload'}
   $file=$files[0]
   $signature=Get-AuthenticodeSignature -LiteralPath $file.FullName
   $version=$file.VersionInfo
