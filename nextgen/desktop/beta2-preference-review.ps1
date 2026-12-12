@@ -87,18 +87,25 @@ Assert-Hash $setup 'dcb031de810b61587d878beae345bf95b1186855b594e4ba88991d4ec263
 $probe=Join-Path $PSScriptRoot 'installed-preferences-uia.ps1'
 function Probe($item,[string]$phase) {
     & $probe -Exe $item.exe -Phase $phase -Output $out
-    $args = @('--smoke-test')
-    if ($phase.StartsWith('beta2')) { $args += '--smoke-expect-package=nsis-registered' }
-    Run-Checked $item.exe $args 90000
+    Write-Host "Selected preferences observed: $phase"
+}
+# The frozen releases have an English-only literal guided-export smoke oracle.
+# Run that independently in English, not after changing the profile to Persian.
+function Baseline-Smoke($item,[bool]$candidate) {
+    $smokeArgs = @('--smoke-test')
+    if ($candidate) { $smokeArgs += '--smoke-expect-package=nsis-registered' }
+    Run-Checked $item.exe $smokeArgs 90000
 }
 $s=$null; $b=$null
 try {
     Run-Checked $oldStable @('/S')
     $s=Find-Install $stableName '1.0.0' $stableExeHash
+    Baseline-Smoke $s $false
     Probe $s 'stable-set'
     Run-Checked $oldBeta @('/S')
     $b=Find-Install $betaName '1.1.0-beta.1' $beta1ExeHash
     Separate-Installs $s $b
+    Baseline-Smoke $b $false
     Probe $b 'beta1-set'
     Probe $s 'stable-check'
     Probe $b 'beta1-check'
@@ -110,6 +117,7 @@ try {
     Same-Install $s $stableAfter
     Separate-Installs $s $b
     Probe $b 'beta2-check'
+    Baseline-Smoke $b $true
     Probe $b 'beta2-persian'
     Probe $b 'beta2-restart'
     Probe $s 'stable-after'
@@ -122,7 +130,7 @@ try {
         schema=1; source_tree='f488dc5e35bb0cf59fcfa8e145f7fb3f3a00101d'
         setup_sha256=(Hash $setup); selected_preferences_preserved=$true
         selected_preferences_channel_isolation=$true; restart_persistence=$true
-        native_smoke_passed=$true; native_accessibility_tree_captured=$true; native_viewport_captures=$false
+        english_baseline_native_smoke_passed=$true; persian_frozen_native_smoke_verified=$false; native_accessibility_tree_captured=$true; native_viewport_captures=$false
         full_data_migration_verified=$false; native_os_dialogs_ime_dpi_verified=$false
         disconnected_vm_performed=$false; missing_runtime_bootstrap_performed=$false
         manual_acceptance=$false; public_release_approved=$false
