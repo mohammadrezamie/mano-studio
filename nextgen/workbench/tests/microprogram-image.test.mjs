@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {encode,decode,parseImage,demoControl,demoMemory} from "../src/microprogram-image.js";
+test("literal fields and complete 20-bit roundtrip",()=>{assert.equal(encode([4,5,0,0,0,1]),0x94001);for(let n=0;n<1048576;n++)assert.equal(encode(decode(n)),n);});
+test("strict sparse images and literal demo",()=>{assert.deepEqual(parseImage("40: C0041 # fetch\n 00:002D0",128,1048576),[[64,0xc0041],[0,0x2d0]]);assert.equal(parseImage(demoControl,128,1048576).length,8);assert.equal(parseImage(demoMemory,2048,65536).length,5);for(const s of ["80:0","00:100000","00:0\n00:1","0x01:0","01:-1","1:2:3"])assert.throws(()=>parseImage(s,128,1048576));});
+test("invalid fields fail",()=>{for(const a of [[8,0,0,0,0,0],[0,0,0,0,0,128],new Array(6),[0,0,0,0,0,0.5]])assert.throws(()=>encode(a));assert.throws(()=>decode(1048576));});

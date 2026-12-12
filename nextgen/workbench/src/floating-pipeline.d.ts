@@ -1,0 +1,11 @@
+type Job={number:number;op:string;a:number;b:number};
+type Half={word:number;sign:number;exponent:number;fraction:number;kind:string;units:number|null};
+type Compare={job:Job;a:Half;b:Half;exponent:number|null;shifts:[number,number]|null};
+type Align=Compare&{left:number|null;right:number|null};
+type Sum=Align&{exactUnits:number|null;significand:number|null;zeroSign:number};
+type Rounded=Sum&{word:number;status:string;rounding:{quantumUnits:number;truncated:number;remainder:number;rounded:number}|null};
+export type FloatingTrace={rows:{compare:Compare|null;align:Align|null;add:Sum|null;round:Rounded|null}[];results:Rounded[]};
+export const example:string;
+export function runFloating(text:string):FloatingTrace;
+export function decodeHalf(word:number):Half;
+export function encodeUnits(units:number,zeroSign?:number):{word:number;status:string;rounding:Rounded["rounding"]};
