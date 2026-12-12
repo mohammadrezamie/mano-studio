@@ -30,18 +30,21 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 Setup includes the offline WebView2 Evergreen installer and reuses an existing runtime. Portable requires an installed WebView2 runtime. Both are unsigned manual downloads; verify the SHA-256 checksums. No separate Python, Qt or Node.js runtime is needed. Keep original files and Gen 1 installations; automatic migration is not qualified. Hosted Windows installation and export checks passed; a separate clean disconnected-machine test was not performed.
 
+**Security maintenance notice:** the published Stable and Beta 1 source locks contain the three `serde_json` advisories and four yanked entries confirmed by an independent audit. Application-specific exploitability has not been established. Corrected locks passed the recorded audit; replacement public packages are not yet available. Follow [security maintenance #659](https://github.com/mohammadrezamie/mano-studio/issues/659). Avoid opening untrusted project/input files while the maintenance releases are being qualified.
+
 Beta installs separately from Stable. Hosted coexistence and independent uninstall passed for the published Beta 1; full settings isolation is not yet verified. Both public channels require manual updates. Existing release artwork and binaries are immutable.
 
 ## Next release — Beta 2
 
-The **v1.1.0-beta.2** candidate passed eight build/regression workflows and exact hosted upgrade/coexistence. A subsequent RustSec audit identified three advisories in its locked `serde_json` dependency and four yanked entries. Publication of those bytes is blocked; targeted dependency remediation and full requalification are in progress. It is not a public download. [Security remediation #656](https://github.com/mohammadrezamie/mano-studio/pull/656).
+The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. Native preference persistence, rollback, clean disconnected bootstrap and final redistribution/authenticity acceptance remain incomplete. The candidate is not yet a public download. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
 
 | Development lane | Checkpoint |
 |---|---|
-| Beta 2 release | [Frozen candidate #650](https://github.com/mohammadrezamie/mano-studio/pull/650) · [Candidate build](https://github.com/mohammadrezamie/mano-studio/actions/runs/49034573073) |
-| Release evidence | [Independent verifier and upgrade protocol #651](https://github.com/mohammadrezamie/mano-studio/pull/651) |
+| Beta 2 release | [Frozen candidate #650](https://github.com/mohammadrezamie/mano-studio/pull/650) · [Candidate build](https://github.com/mohammadrezamie/mano-studio/actions/runs/49037999888) |
+| Release evidence | [Exact hosted upgrade](https://github.com/mohammadrezamie/mano-studio/actions/runs/49039738679) · [Independent verifier #651](https://github.com/mohammadrezamie/mano-studio/pull/651) |
+| Stable security maintenance | [Stable 1.0.1 review #483](https://github.com/mohammadrezamie/mano-studio/pull/483) · [Security tracking #659](https://github.com/mohammadrezamie/mano-studio/issues/659) |
 | Academy and simulation | [Guided learning and cross-chapter composition #648](https://github.com/mohammadrezamie/mano-studio/pull/648) |
-| Future visual identity | [Faceted IC/M orbit design #652](https://github.com/mohammadrezamie/mano-studio/pull/652), proposed for future releases only |
+| Future visual identity | [Faceted IC/M orbit design #652](https://github.com/mohammadrezamie/mano-studio/pull/652), integrated in forward development only |
 
 ### Highlights of the frozen Beta 2 candidate
 
