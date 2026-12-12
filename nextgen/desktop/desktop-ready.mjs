@@ -1594,6 +1594,15 @@ async function ready(){
    await clickWhenEnabled('[data-testid="micro-assemble"]',96);
    await wait(()=>sourceNode("micro-assembly-status")?.textContent==="8","Native symbolic microassembly");
    await clickWhenEnabled('[data-testid="micro-run"]',96); await wait(()=>sourceNode("micro-final-ac")?.textContent==="AC 000C"&&sourceNode("micro-stop")?.textContent==="STEP_LIMIT · 14","Native Chapter 7 direct and indirect ADD"); await clickWhenEnabled('[data-testid="micro-last"]',96); }
+   { stage=97;
+   const content={format:"mano-project",version:1,kind:"microprogram",payload:{symbolic:"INCAC U JMP 0",control:"00:60000",memory:"",registers:{car:"00",sbr:"00",ac:"0007",dr:"0000",ar:"000",pc:"000"},steps:"3",watch:""}};
+   const file=new File([JSON.stringify(content)],"microprogram.mano",{type:"application/json"});
+   await clickWhenEnabled('[data-testid="nav-home"]',97);
+   const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>sourceNode("micro-control")?.value==="00:60000","Microprogram project opened");
+   await clickWhenEnabled('[data-testid="micro-run"]',97);
+   await wait(()=>sourceNode("micro-final-ac")?.textContent==="AC 000A"&&sourceNode("micro-stop")?.textContent==="STEP_LIMIT · 3","Reopened native microprogram increments");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

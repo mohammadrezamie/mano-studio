@@ -1,5 +1,6 @@
 import {simulate} from "../../prototype/engine.mjs";
 import {CPU_DMA_PROJECT_LIMIT,readCpuDmaPayload,type CpuDmaRecipe} from "./cpuDmaProject";
+import {MICRO_PROJECT_LIMIT,readMicroPayload,type MicroProject} from "./microProject";
 import {ARCH_PROJECT_LIMIT,readArchitecturePayload,type ArchitectureProject} from "./architectureProject";
 import {readCpuCheckpoint,type SavedCpuCheckpoint} from "./savedCpuCheckpoint";
 import {pins} from "./model";
@@ -257,7 +258,9 @@ export type SavedCpuProject={kind:"cpu-run";name:string;checkpoint:SavedCpuCheck
 export type SavedLogicPreview=SavedKarnaughProject|SavedStateProject|SavedBusProject|SavedCpuProject;
 export type SavedCpuDmaProject={kind:"cpu-dma";name:string;recipe:CpuDmaRecipe};
 export type SavedArchitectureProject={kind:"architecture";name:string;project:ArchitectureProject};
-export type SavedProject=SavedSourceProject|SavedLogicPreview|SavedCpuDmaProject|SavedArchitectureProject|{kind:"circuit";doc:Circuit};
+export type SavedMicroProject={kind:"microprogram";name:string;project:MicroProject};
+export type SavedProject=SavedMicroProject|SavedSourceProject|SavedLogicPreview|SavedCpuDmaProject|SavedArchitectureProject|{kind:"circuit";doc:Circuit};
+class MicroRoute extends Error{constructor(readonly project:MicroProject){super("PROJECT_MICROPROGRAM");}}
 class ArchitectureRoute extends Error{constructor(readonly project:ArchitectureProject){super("PROJECT_ARCHITECTURE");}}
 class CpuDmaRoute extends Error{constructor(readonly recipe:CpuDmaRecipe){super("PROJECT_CPU_DMA");}}
 
@@ -373,6 +376,7 @@ export function readSavedProject(bytes:ArrayBuffer,name:string):SavedProject{
   simulate(doc.nodes,doc.wires);
   return {kind:"circuit",doc};
  }catch(error){
+  if(error instanceof MicroRoute&&isQtSourceProject(name))return {kind:"microprogram",name,project:error.project};
   if(error instanceof ArchitectureRoute&&isQtSourceProject(name))return {kind:"architecture",name,project:error.project};
   if(error instanceof CpuDmaRoute&&isQtSourceProject(name))return {kind:"cpu-dma",name,recipe:error.recipe};
   if(error instanceof PortableExercisePreview)return {...error.project,name};
@@ -393,6 +397,11 @@ function parseProject(text:string,inspectCpu:boolean,homeBytes?:number):Circuit{
  if(portable&&homeBytes>PORTABLE_EXERCISE_LIMIT)throw Error("PROJECT_LIMIT");
  validateJsonTokens(text,portable);
  if(portable)routePortableExercise(parsed);
+ if(record(parsed)&&parsed.format==="mano-project"&&parsed.kind==="microprogram"){
+  if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1)fail();
+  if(new TextEncoder().encode(text).length>MICRO_PROJECT_LIMIT||(homeBytes!==undefined&&homeBytes>MICRO_PROJECT_LIMIT))throw Error("PROJECT_LIMIT");
+  throw new MicroRoute(readMicroPayload(parsed.payload));
+ }
  if(record(parsed)&&parsed.format==="mano-project"&&parsed.kind==="architecture"){
   if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1)fail();
   if(new TextEncoder().encode(text).length>ARCH_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");

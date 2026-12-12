@@ -254,3 +254,5 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .archRename input{flex:1;min-width:90px;padding:6px;font:12px monospace}
 
 .microLab{display:grid;gap:12px;min-width:0}.microInputs,.microFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px}.microInputs label,.microFields label{display:grid;gap:5px;min-width:0}.microInputs textarea,.microInputs input,.microFields input,.microFields select{width:100%;min-width:0}.microInputs textarea{font-family:monospace;resize:vertical}.microSequencer{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}.microSequencer>div{display:flex;flex-wrap:wrap;gap:6px}.microSequencer span{padding:6px;border:1px solid var(--line);border-radius:6px}.microSelected{color:var(--accent);font-weight:700}.microLab table{width:100%;text-align:center}.microActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.microEditor{display:grid;gap:12px;min-width:0;border:0;padding:0;margin:0}.microEditor details textarea{display:block;width:100%;font-family:monospace;resize:vertical}
