@@ -199,15 +199,17 @@ pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedIn
  if source.len()>1_048_576{return Err(diag(1,1,"RTL_LIMIT","RTL input exceeds one MiB"));}
  use super::timed::{translate_timed_body,TimedInstruction};
  fn finish(header:usize,word:u16,word_column:usize,body:&str)->Result<TimedInstruction,Diagnostic>{
-  let declaration_error=||diag(header,word_column,"RTL_WORD_METADATA","Each word declaration must describe exactly one complete instruction");
-  let mut items=translate_timed_body(body).map_err(|mut d|{
+  let items=translate_timed_body(body).map_err(|mut d|{
    // A comment-only or missing body has no offending transfer to select.
    // Keep the diagnostic on the declaration, including at the physical EOF.
    if d.code=="RTL_NO_INSTRUCTION"{d.line=header;d.column=word_column;return d;}
    d.line+=header;d
   })?;
-  if items.len()!=1{return Err(declaration_error());}
-  let mut item=items.remove(0);
+  if let Some(extra)=items.get(1){
+   let (line,column)=extra.start;
+   return Err(diag(header+line,column,"RTL_WORD_METADATA","Each word declaration must describe exactly one complete instruction"));
+  }
+  let mut item=items.into_iter().next().expect("successful timed body is nonempty").instruction;
   item.line+=header;
   // Only accept the address after the real opcode and indirect mode match.
   if item.memory{item.operand=Some(word&0xfff);}
