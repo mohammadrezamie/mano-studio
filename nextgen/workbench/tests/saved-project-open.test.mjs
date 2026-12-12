@@ -610,3 +610,39 @@ test("Home keeps the last verified preview while another local file is read or r
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Microprogram project opens lossless drafts and rejects invalid envelopes in both languages",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const recipe={symbolic:"unfinished ?",control:"00:60000",memory:"",registers:{car:"00",sbr:"00",ac:"0007",dr:"0000",ar:"000",pc:"000"},steps:"3",watch:""};
+  const pack=p=>JSON.stringify({format:"mano-project",version:1,kind:"microprogram",payload:p});
+  for(const lang of ["en","fa"]){
+   const context=await browser.newContext({viewport:{width:lang==="fa"?390:1280,height:900}});
+   try{
+    const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
+    await page.addInitScript(l=>{localStorage.setItem("mano.lang",l);localStorage.setItem("mano.tour","done");},lang);
+    await page.goto(origin);await open(page,payload("micro.mano",pack(recipe)));
+    const get=id=>page.getByTestId(id);await get("micro-control").waitFor();
+    assert.equal(await get("micro-control").inputValue(),recipe.control);
+    await get("micro-symbolic").evaluate(el=>el.closest("details").open=true);
+    assert.equal(await get("micro-symbolic").inputValue(),recipe.symbolic);
+    const changed={...recipe,control:"00:40000"};
+    await get("micro-file").setInputFiles(payload("replacement.mano",pack(changed)));
+    await get("micro-keep").waitFor();await get("micro-keep").press("Escape");
+    assert.equal(await get("micro-control").inputValue(),recipe.control);
+    await get("micro-file").setInputFiles(payload("replacement.mano",pack(changed)));
+    await get("micro-replace").click();
+    assert.equal(await get("micro-control").inputValue(),changed.control);
+    for(const bad of [pack({...recipe,registers:{...recipe.registers,extra:"1"}}),pack(recipe).replace('"version":1','"version":1,"version":1'),pack({...recipe,symbolic:"x".repeat(65537)}),pack({...recipe,steps:3}),pack(recipe).replace('"version":1','"version":2')]){
+     await get("micro-file").setInputFiles(payload("invalid.mano",bad));await page.locator('[data-testid="micro-file-status"][data-state="invalid"]').waitFor();assert.equal(await get("micro-control").inputValue(),changed.control);
+    }
+    const download=page.waitForEvent("download");await get("micro-save").click();const saved=await download;
+    assert.equal(saved.suggestedFilename(),"microprogram.mano");assert.deepEqual(JSON.parse(await readFile(await saved.path(),"utf8")).payload,changed);
+    assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

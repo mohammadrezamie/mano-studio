@@ -1,0 +1,3 @@
+# Chapter 9 floating-point pipeline
+
+Stacked on #639 at a73136647de0f12958c442418b5b37be42d99906. Graphify and exact legacy Python floating arithmetic/pipeline sources reviewed. Four actual stage snapshots, exact finite binary16 units of 2^-24 (safe integers), nearest-even, signed zeros, subnormal, overflow, infinities and canonical quiet NaN. Independent binary-search nearest-representable oracle exercised all 65,536 encodings and 8,642 ADD/SUB pairs in a JavaScript isolate. Six-job example and stage timing checked. No NaN payload, IEEE exception environment, hardware timing, or historical Mano encoding. Node/TS/browser/native qualification pending. No stable or public release changes.

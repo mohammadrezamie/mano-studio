@@ -1,0 +1,3 @@
+# Introductory chapter assessment milestone
+
+Adds 39 original bilingual questions (three for each of the 13 chapters), chapter selection and cumulative review, complete-answer gating, explicit submission, score, mistakes-only review with explanations, local best scores, accessible controls and storage-failure disclosure. Existing five-step foundations path unchanged. 832 exhaustive grading cases plus whole-bank and invalid input tests. No claim of independent scientific review of every authored question, full topic coverage, full course, or official exam. Unsubmitted attempts are discarded on leaving Academy; confirmed exit within quiz. Native verification pending. No new dependency. Graphify ranking and exact source inspected; separate draft from release qualification.
