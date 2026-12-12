@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {fields,encode,decode,parseImage,hex,demoControl,demoMemory} from "./microprogram-image.js";
+import {validateMicroTrace} from "./microprogram-trace.js";
 import {MICRO_PROJECT_LIMIT,writeMicroProject,executionInputs,type MicroProject} from "./microProject";
 import {readSavedProject} from "./project";
 import {saveExportFile} from "./model";
@@ -10,18 +11,6 @@ type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const keys=["car","sbr","ac","dr","ar","pc"] as const;
 const symbolicDemo="# Original direct/indirect ADD microprogram\nORG 0\nADD_ENTRY: NOP I CALL POINTER\nREAD U JMP NEXT\nADD U JMP FETCH\n\nORG 64\nFETCH: PCTAR U JMP NEXT\nREAD, INCPC U JMP NEXT\nDRTAR U MAP\n\nORG 80\nPOINTER: READ U JMP NEXT\nDRTAR U RET";
 const initial={car:"40",sbr:"00",ac:"0000",dr:"0000",ar:"000",pc:"000"};
-function registers(r:Reg){return !!r&&keys.every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<({car:128,sbr:128,ac:65536,dr:65536,ar:2048,pc:2048}[k]));}
-function validate(t:Trace,control:[number,number][],start:Reg,steps:number,watch:number[]){
- if(!t||!Array.isArray(t.frames)||t.frames.length>steps||!registers(t.final_registers)||!["STEP_LIMIT","UNINITIALIZED_CONTROL"].includes(t.stop)||!Array.isArray(t.watched)||t.watched.length!==watch.length)return false;
- const same=(a:Reg,b:Reg)=>keys.every(k=>a[k]===b[k]);const store=new Map(control);let previous=start;
- for(const f of t.frames){
-  if(!registers(f.before)||!registers(f.after)||!same(f.before,previous)||store.get(f.before.car)!==f.word||!Array.isArray(f.fields)||f.fields.join(",")!==decode(f.word).join(",")||typeof f.condition!=="boolean")return false;
-  const c=[(f.before.car+1)&127,f.fields[5],f.before.sbr,((f.before.dr>>11)&15)*4];
-  const i=["CAR+1","AD","SBR","MAP"].indexOf(f.next);if(i<0||f.candidates?.join(",")!==c.join(",")||f.after.car!==c[i])return false;
-  previous=f.after;
- }
- return same(previous,t.final_registers)&&t.watched.every((v,i)=>Array.isArray(v)&&v[0]===watch[i]&&Number.isInteger(v[1])&&v[1]>=0&&v[1]<65536)&&(t.stop==="STEP_LIMIT"?t.frames.length===steps:t.frames.length<steps&&!store.has(previous.car));
-}
 export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:MicroProject}){
  const tr=(en:string,fa:string)=>lang==="fa"?fa:en;
  const invoke=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__?.core?.invoke;
@@ -49,7 +38,7 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   if(!invoke)throw Error("MICRO_NATIVE_REQUIRED");
   const {control:c,memory:m,initial:r,steps:n,watch:w}=executionInputs(current());
   const t=await invoke<Trace>("trace_microprogram",{control:c,memory:m,initial:r,steps:n,watch:w});
-  if(token!==ticket.current)return;if(!validate(t,c,r,n,w))throw Error("MICRO_TRACE");
+  if(token!==ticket.current)return;if(!validateMicroTrace(t,c,m,r,n,w))throw Error("MICRO_TRACE");
   setTrace(t);setCursor(0);
  }catch(e){if(token===ticket.current)setError(String(e));}finally{if(token===ticket.current)setBusy(false);}}
  return <section className="learningPractice microLab" data-testid="micro-lab">
@@ -68,7 +57,7 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  <div className="microActions"><label>CAR (hex)<input dir="ltr" value={address} maxLength={2} onChange={e=>setAddress(e.target.value)}/></label><button onClick={loadWord}>{tr("Decode selected word","رمزگشایی کلمه")}</button><button onClick={apply}>{tr("Write control word","ثبت ریزدستور")}</button></div>
  <div className="microFields">{keys.map(k=><label key={k}>{k.toUpperCase()}<input dir="ltr" value={regs[k]} maxLength={4} onChange={e=>{invalidate();setRegs(r=>({...r,[k]:e.target.value}))}}/></label>)}</div>
  <div className="microInputs"><label>{tr("Maximum edges","حداکثر لبه‌ها")}<input type="number" min={1} max={256} value={steps} onChange={e=>{invalidate();setSteps(e.target.value)}}/></label><label>{tr("Watch addresses (hex)","آدرس‌های دیده‌بانی (شانزدهی)")}<input dir="ltr" value={watch} onChange={e=>{invalidate();setWatch(e.target.value)}}/></label></div>
- <div className="microActions"><button className="primary" data-testid="micro-run" disabled={!invoke||busy} onClick={run}>{busy?tr("Running…","در حال اجرا…"):tr("Run native trace","اجرای رد بومی")}</button><button onClick={()=>{editControl(demoControl);setMemory(demoMemory);setRegs(initial);setSteps("14");setWatch("100 101 102");}}>{tr("Reset example","بازنشانی مثال")}</button></div>
+ <div className="microActions"><button className="primary" data-testid="micro-run" disabled={!invoke||busy} onClick={run}>{busy?tr("Running…","در حال اجرا…"):tr("Run native trace","اجرای رد بومی")}</button><button onClick={()=>{editControl(demoControl);setMemory(demoMemory);setRegs(initial);setSteps("14");setWatch("100 101 102");setSymbolic(symbolicDemo);setAssemblyError("");setBuilder([0,0,0,0,0,0]);setAddress("00");}}>{tr("Reset example","بازنشانی مثال")}</button></div>
  {!invoke&&<p className="hint">{tr("Native application required for execution.","برای اجرا به نرم‌افزار بومی نیاز است.")}</p>}{error&&<p role="alert" dir="ltr">{error}</p>}
  {trace&&<><p data-testid="micro-stop" role="status" dir="ltr">{trace.stop} · {trace.frames.length}</p><p data-testid="micro-final-ac" dir="ltr">AC {hex(trace.final_registers.ac,4)}</p>
  {frame&&<><div className="microActions"><button disabled={cursor===0} onClick={()=>setCursor(c=>c-1)}>{tr("Previous","قبلی")}</button><input aria-label={tr("Microstep","ریزگام")} type="range" min={0} max={trace.frames.length-1} value={cursor} onChange={e=>setCursor(Number(e.target.value))}/><button disabled={cursor===trace.frames.length-1} onClick={()=>setCursor(c=>c+1)}>{tr("Next","بعدی")}</button><button data-testid="micro-last" onClick={()=>setCursor(trace.frames.length-1)}>{tr("Last","آخرین")}</button><strong dir="ltr">{cursor+1}/{trace.frames.length}</strong></div>
