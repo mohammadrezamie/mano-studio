@@ -44,3 +44,54 @@ fn overlapping_segments_point_to_the_rejected_instruction_in_both_converters() {
         }
     }
 }
+
+#[test]
+fn punctuation_in_operands_does_not_turn_mnemonics_into_labels() {
+    for sep in ["\n", "\r\n", "\r"] {
+        for (marked, code) in [
+            ("\tLDA |0x10:20 ; punctuation is part of the operand", "ASM_ADDRESS"),
+            ("\u{2003}ADD I |100,200 / punctuation is part of the address", "ASM_ADDRESS"),
+            (" BUN 123 I |: ; extra token", "ASM_OPERAND"),
+            ("\u{2003}AND 010 |, / extra token", "ASM_OPERAND"),
+            ("\tNEXT: LDA I |100,200 ; a real label precedes the malformed operand", "ASM_ADDRESS"),
+            ("\tNEXT, STA |0x10:20 I ; real textbook label", "ASM_ADDRESS"),
+            ("\tORG |100:200 / malformed directive address", "ASM_ADDRESS"),
+            ("\u{2003}DEC |4,5 ; malformed data", "ASM_DATA"),
+            ("\u{2003}HLT |extra,word ; unexpected operand", "ASM_OPERAND"),
+        ] {
+            let (left, right) = marked.split_once('|').unwrap();
+            let input = format!("\u{feff}CLA{sep}{left}{right}{sep}HLT");
+            let column = left.chars().count() + 1;
+            let assembled = assemble_program(&input).unwrap_err();
+            assert_eq!((assembled.code, assembled.line, assembled.column), (code, 2, Some(column)), "{marked:?}");
+            let program = assembly_to_program_rtl(&input).unwrap_err();
+            assert_eq!((program.code, program.line, program.column), (code, 2, column), "{marked:?}");
+            for mode in [ReverseMode::Compact, ReverseMode::Timed, ReverseMode::Addressed] {
+                let reverse = assembly_to_rtl(&input, mode).unwrap_err();
+                assert_eq!((reverse.code, reverse.line, reverse.column), (code, 2, column), "{marked:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn reserved_and_malformed_label_diagnostics_remain_distinct() {
+    for (input, column) in [
+        ("\tLDA : HLT", 2),
+        ("\u{2003}END, CLA", 2),
+        ("  bad 😀 name, HLT", 3),
+        ("\t: HLT", 2),
+    ] {
+        let assembly = assemble_program(input).unwrap_err();
+        let reverse = assembly_to_rtl(input, ReverseMode::Compact).unwrap_err();
+        assert_eq!((assembly.code, assembly.line, assembly.column), ("ASM_LABEL", 1, Some(column)));
+        assert_eq!((reverse.code, reverse.line, reverse.column), ("ASM_LABEL", 1, column));
+    }
+    let input = "ORG 100\rLDA VALUE I\rHLT\rVALUE: HEX 000F / punctuation in comments: ignored, safely\rEND";
+    let out = assemble_program(input).unwrap();
+    assert_eq!(out.words.iter().map(|x| (x.address, x.word)).collect::<Vec<_>>(),
+        [(0x100, 0xA102), (0x101, 0x7001), (0x102, 0x000F)]);
+    let reverse = assembly_to_rtl(input, ReverseMode::Compact).unwrap();
+    assert_eq!(reverse.blocks.iter().map(|x| x.assembly.as_str()).collect::<Vec<_>>(), ["LDA I 102", "HLT"]);
+    assert_eq!(reverse.data_words, 1);
+}
