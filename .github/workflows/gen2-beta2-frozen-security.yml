@@ -1,0 +1,64 @@
+name: Beta 2 frozen dependency security review
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/gen2-beta2-frozen-security.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta2-exact-security-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ec431af0781a88e1d36db0409d47e514bbb7b313'
+          persist-credentials: false
+      - name: Pin audited lockfiles and isolate audit workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'ec431af0781a88e1d36db0409d47e514bbb7b313'
+          test "$(git rev-parse HEAD:nextgen/desktop/src-tauri/Cargo.lock)" = '5151a5b81bb45db54957de7175f5a4ed6ba90df7'
+          test "$(git rev-parse HEAD:nextgen/core/Cargo.lock)" = '552cf5fd64a6d279d180154876c9bae03bd3e76a'
+          test "$(git rev-parse HEAD:nextgen/workbench/package-lock.json)" = 'f0220035156c23c70e28dae5a17cf28c6387af1d'
+          mkdir -p "$RUNNER_TEMP/mano-security"
+          git show HEAD:nextgen/desktop/src-tauri/Cargo.lock > "$RUNNER_TEMP/mano-security/desktop.lock"
+          git show HEAD:nextgen/core/Cargo.lock > "$RUNNER_TEMP/mano-security/core.lock"
+          git rev-parse HEAD > "$RUNNER_TEMP/mano-security/source-commit.txt"
+          git rev-parse HEAD^{tree} > "$RUNNER_TEMP/mano-security/source-tree.txt"
+          cd "$RUNNER_TEMP/mano-security"
+          sha256sum desktop.lock core.lock > lock-sha256.txt
+          git clone --quiet https://github.com/RustSec/advisory-db.git advisory-db
+          git -C advisory-db rev-parse HEAD > rustsec-database-commit.txt
+          date -u +%FT%TZ > checked-at.txt
+      - name: Install pinned RustSec auditor outside project
+        working-directory: ${{ runner.temp }}/mano-security
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Audit both exact Cargo lockfiles without exemptions
+        working-directory: ${{ runner.temp }}/mano-security
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo audit --version > auditor-version.txt
+          set +e
+          cargo audit --file desktop.lock --db "$PWD/advisory-db" --no-fetch --json > desktop-audit.json
+          desktop=$?
+          cargo audit --file core.lock --db "$PWD/advisory-db" --no-fetch --json > core-audit.json
+          core=$?
+          set -e
+          printf 'desktop=%s\ncore=%s\n' "$desktop" "$core" > audit-exit-status.txt
+          python3 -m json.tool desktop-audit.json >/dev/null
+          python3 -m json.tool core-audit.json >/dev/null
+          test "$desktop" = 0 && test "$core" = 0
+      - name: Preserve audit evidence even if findings block release
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gen2-beta2-frozen-rustsec-review
+          path: |
+            ${{ runner.temp }}/mano-security/*.json
+            ${{ runner.temp }}/mano-security/*.txt
+          if-no-files-found: error
+          retention-days: 30
