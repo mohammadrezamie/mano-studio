@@ -15,3 +15,61 @@ test("reject malformed scores or incomplete answers and clamp persisted shape",(
  for(const raw of [null,"{","null","[]","false"])assert.deepEqual(readBest(raw),{});
  assert.deepEqual(readBest('{"0":39,"1":3,"2":4,"3":-1,"4":"2","14":3,"__proto__":9}'),{0:39,1:3});
 });
+
+// Independent expected answers: review against the underlying arithmetic and architecture, not grade's key.
+const expected = {
+  "xor": "0",
+  "demorgan": "NOT A OR NOT B",
+  "kmap": "8",
+  "mux": "1",
+  "decoder": "8",
+  "counter": "0",
+  "twos": "−8",
+  "radix": "42",
+  "parity": "1",
+  "swap": "A=7, B=2",
+  "carry": "AC=0000, E=1",
+  "shift": "0100",
+  "fetch": "AR←PC",
+  "indirect": "0300",
+  "memory": "4096",
+  "org": "101",
+  "sta": "5",
+  "bsa": "201",
+  "store": "Microinstructions",
+  "car": "8",
+  "branch": "5",
+  "stack": "B",
+  "indexed": "106",
+  "alu": "0F",
+  "ideal": "8",
+  "raw": "RAW",
+  "vector": "[4,6]",
+  "overflow": "1",
+  "booth": "A←A−M",
+  "division": "Q=3,R=1",
+  "fifo": "3",
+  "dma": "3",
+  "flag": "FGI",
+  "cache": "Evicted",
+  "page": "3",
+  "cam": "Content / key",
+  "race": "1",
+  "bus": "1",
+  "msi": "S"
+};
+test("each reviewed question agrees with the independent answer oracle",()=>{
+ assert.equal(Object.keys(expected).length,questions.length);
+ for(const q of questions)assert.equal(q.options[q.answer],expected[q.id],q.id);
+});
+test("Persian stems preserve the decoder and multiplexer tasks",()=>{
+ const decoder=questions.find(q=>q.id==="decoder"),mux=questions.find(q=>q.id==="mux");
+ assert.match(decoder.fa,/دیکودر/);assert.doesNotMatch(decoder.fa,/مالتی/);
+ for(const input of ["A=0","B=1","S=1"])assert.ok(mux.fa.includes(input));
+ assert.equal(new Set(questions.map(q=>q.fa)).size,questions.length);
+});
+test("preserving the low nibble makes the AND-mask answer unique for every byte",()=>{
+ const q=questions.find(q=>q.id==="alu");
+ const valid=q.options.filter(mask=>Array.from({length:256},(_,word)=>word).every(word=>(word&parseInt(mask,16))===word%16));
+ assert.deepEqual(valid,["0F"]);
+});
