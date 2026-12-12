@@ -27,10 +27,10 @@ async function ready(){
  let stage=10;
  try{
    if(!await invoke("smoke_enabled"))return;
-   // The installed preview must expose native updater status but fail closed
+   // The installed Beta candidate must expose native updater status but fail closed
    // before any network request while the owner-controlled public key is absent.
    const updaterStatus=await invoke("update_center_status");
-   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!=="preview"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned preview with automatic checks disabled");
+   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!=="beta"||updaterStatus.app_version!=="1.1.0-beta.2"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned Beta 2 candidate with automatic checks disabled");
    const updateTrigger=document.querySelector('button[aria-label="Updates"],button[aria-label="به‌روزرسانی‌ها"]');
    if(!updateTrigger)throw Error("Update Center entry point is missing");
    updateTrigger.click();
@@ -1615,6 +1615,16 @@ async function ready(){
    await wait(()=>sourceNode("micro-control")?.value==="00:60000","Microprogram project opened");
    await clickWhenEnabled('[data-testid="micro-run"]',97);
    await wait(()=>sourceNode("micro-final-ac")?.textContent==="AC 000A"&&sourceNode("micro-stop")?.textContent==="STEP_LIMIT · 3","Reopened native microprogram increments");
+   }
+   { stage=98;
+   await clickWhenEnabled('[data-testid="jump-academy-capture"]',98);
+   sourceNode("arch-composition").open=true;
+   await clickWhenEnabled('[data-testid="arch-compose"]',98);
+   await clickWhenEnabled('[data-testid="arch-apply"]',98);
+   await clickWhenEnabled('[data-testid="arch-run"]',98);
+   await wait(()=>sourceNode("arch-position")?.textContent?.replace(/\s/g,"")==="0/16","Composed native trace initial");
+   await clickWhenEnabled('[data-testid="arch-last"]',98);
+   await wait(()=>sourceNode("arch-value-Acc_Q")?.textContent==="OUT 000E"&&sourceNode("arch-value-Read_P")?.textContent==="IN FFFE","Composed native register/RAM old-edge ordering");
    }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}

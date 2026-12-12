@@ -1133,6 +1133,21 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("assessment-submit").click();
   await page.getByTestId("assessment-score").waitFor();
   await page.getByTestId("assessment-done").click();
+  await page.getByTestId("jump-guided-academy").click();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-guided");
+  await page.getByTestId("guided-search").fill("Effective addresses");
+  await page.getByTestId("guided-chapter-8").click();
+  assert.equal(await page.getByTestId("guided-check-0").isEnabled(),false);
+  await page.getByTestId("guided-option-0-0").click();
+  await page.getByTestId("guided-check-0").click();
+  assert.match(await page.getByTestId("guided-feedback-0").textContent(),/Not quite/);
+  await page.getByTestId("guided-question-0").getByRole("button",{name:"Try again"}).click();
+  await page.getByTestId("guided-option-0-1").click();
+  await page.getByTestId("guided-check-0").click();
+  assert.match(await page.getByTestId("guided-feedback-0").textContent(),/Correct/);
+  assert.match(await page.getByTestId("guided-progress").textContent(),/1\/26/);
+  await page.getByTestId("guided-open-lab").click();
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-cpu-organization");
   await page.getByRole("button",{name:"Open RTL workbench and examples"}).click();
   await page.getByTestId("rtl-panel").waitFor();
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
@@ -2435,7 +2450,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
     window.smokeRequests=0;
     window.__TAURI__={core:{invoke:async(command,args)=>{
      if(command==="smoke_enabled"){window.smokeRequests++;return enabled;}
-     if(command==="update_center_status")return {app_version:"0.2.0",installed_channel:"preview",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
+     if(command==="update_center_status")return {app_version:"1.1.0-beta.2",installed_channel:"beta",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
      if(command==="simulate_circuit"){
       if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
        window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
@@ -4897,6 +4912,9 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("arch-save").click();await get("arch-file-status").waitFor();
  const saved=await page.evaluate(()=>window.archSaves[0]);const doc=JSON.parse(saved.content);assert.equal(doc.kind,"architecture");assert.deepEqual(doc.payload.layout.Q,{x,y});assert.equal(doc.payload.links.length,5);
  await get("arch-arrange").click();assert.equal(await node.getAttribute("data-x"),"40");
+ await get("arch-composition").locator("summary").click();await get("arch-compose").click();await get("arch-replace").waitFor();await get("arch-keep").click();assert.equal(await get("arch-node-Q").count(),1);
+ await get("arch-compose").click();await get("arch-apply").click();assert.equal(await get("arch-node-Acc_Q").count(),1);assert.equal(await get("arch-steps").inputValue(),"16");assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"true");
+ await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);
  const select=content=>get("arch-file").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(content)});
  await select(saved.content);await get("arch-replace").waitFor();await get("arch-keep").press("Escape");assert.equal(await node.getAttribute("data-x"),"40");
  await select(saved.content);await get("arch-replace").waitFor();await get("arch-apply").click();assert.equal(await node.getAttribute("data-x"),String(x));
