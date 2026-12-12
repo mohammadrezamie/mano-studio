@@ -95,3 +95,30 @@ fn reserved_and_malformed_label_diagnostics_remain_distinct() {
     assert_eq!(reverse.blocks.iter().map(|x| x.assembly.as_str()).collect::<Vec<_>>(), ["LDA I 102", "HLT"]);
     assert_eq!(reverse.data_words, 1);
 }
+
+#[test]
+fn malformed_addresses_are_not_reported_as_undeclared_labels() {
+    for sep in ["\n", "\r\n", "\r"] {
+        for (marked, code) in [
+            ("\tNEXT: LDA I |100،200 ; Persian comma is not a label character", "ASM_ADDRESS"),
+            ("\u{2003}NEXT, STA |0x10：20 I / full-width colon", "ASM_ADDRESS"),
+            (" NEXT:\tBUN |12?3 # malformed numeric operand", "ASM_ADDRESS"),
+            ("\tNEXT, ISZ |bad-name ; illegal label spelling", "ASM_ADDRESS"),
+            (" NEXT: ADD I |مقدار ; the documented label alphabet is ASCII", "ASM_ADDRESS"),
+            (" NEXT: ADD |ThisLabelHasMoreThanThirtyTwoLettersX", "ASM_ADDRESS"),
+            (" NEXT: ADD |MISSING_LABEL", "ASM_UNDEFINED_LABEL"),
+            (" NEXT: LDA |X", "ASM_UNRESOLVED"),
+            (" NEXT: AND |0x1000", "ASM_RANGE"),
+        ] {
+            let (left, right) = marked.split_once('|').unwrap();
+            let input = format!("\u{feff}ORG 010{sep}{left}{right}{sep}HLT{sep}END");
+            let column = left.chars().count() + 1;
+            let assembled = assemble_program(&input).unwrap_err();
+            assert_eq!((assembled.code, assembled.line, assembled.column), (code, 2, Some(column)), "{marked:?}");
+            let program = assembly_to_program_rtl(&input).unwrap_err();
+            assert_eq!((program.code, program.line, program.column), (code, 2, column), "{marked:?}");
+            let reverse = assembly_to_rtl(&input, ReverseMode::Compact).unwrap_err();
+            assert_eq!((reverse.code, reverse.line, reverse.column), (code, 2, column), "{marked:?}");
+        }
+    }
+}

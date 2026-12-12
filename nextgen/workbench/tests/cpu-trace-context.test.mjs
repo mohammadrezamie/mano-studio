@@ -134,6 +134,8 @@ test("Assembly translator and Computer point to the exact pasted marker",async()
 
 for(const [row,label,replacement,code,prefix="# transport note\nORG 100\n",suffix="\nHLT\nVALUE, DEC 5\nEND"] of [
  ["\tNEXT,\u2003LDA I  MISSING ; comment","MISSING","VALUE","ASM_UNDEFINED_LABEL"],
+ ["\tNEXT,\u2003LDA I  100،200 ; comment","100،200","0x300","ASM_ADDRESS"],
+ ["\tNEXT:\u2003BUN  12?3 ; comment","12?3","0x300","ASM_ADDRESS"],
  ["\tNEXT,\u2003LDA I  0x1000 ; comment","0x1000","0x300","ASM_RANGE"],
  ["\tNEXT:\u2003LDA  0xG ; comment","0xG","0x300","ASM_ADDRESS"],
  ["\tDATA,\u2003DEC  65536 ; comment","65536","65535","ASM_DATA"],
