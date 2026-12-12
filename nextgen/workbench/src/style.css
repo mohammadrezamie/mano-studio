@@ -252,3 +252,9 @@ html[dir=rtl] .rtlActions{flex-direction:row-reverse}
 .archInspectorHead{display:grid;gap:8px}.archInspectorHead label{display:grid;gap:4px;max-width:360px;font-size:12px;color:var(--muted)}
 .archPartActions,.archRename{display:flex;flex-wrap:wrap;gap:5px}.archPartActions button,.archRename button{font-size:11px;padding:5px 8px;min-height:32px}
 .archRename input{flex:1;min-width:90px;padding:6px;font:12px monospace}
+
+.chapterAssessment{margin-top:16px;display:grid;gap:12px;min-width:0}.chapterAssessment label:not(.check){display:grid;gap:6px}.chapterAssessment select{width:100%;min-width:0}.assessmentActions{display:flex;flex-wrap:wrap;gap:8px}.assessmentReview{display:grid;gap:8px;max-height:420px;overflow:auto;min-width:0}.assessmentReview article{overflow-wrap:anywhere}.chapterAssessment progress{width:100%}
+
+.microLab{display:grid;gap:12px;min-width:0}.microInputs,.microFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px}.microInputs label,.microFields label{display:grid;gap:5px;min-width:0}.microInputs textarea,.microInputs input,.microFields input,.microFields select{width:100%;min-width:0}.microInputs textarea{font-family:monospace;resize:vertical}.microSequencer{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}.microSequencer>div{display:flex;flex-wrap:wrap;gap:6px}.microSequencer span{padding:6px;border:1px solid var(--line);border-radius:6px}.microSelected{color:var(--accent);font-weight:700}.microLab table{width:100%;text-align:center}.microActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.microEditor{display:grid;gap:12px;min-width:0;border:0;padding:0;margin:0}.microEditor details textarea{display:block;width:100%;font-family:monospace;resize:vertical}
