@@ -16,10 +16,10 @@ const assemblyLineFaults=new Set([
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
 export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
  const fa=lang==="fa";
- const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed","program"]);
+ const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit,sourceName:name,setSourceName:setName}=useSessionDraft<ReverseMode>("asm",sample,"compact",["compact","addressed","timed","execution","untimed","program"]);
  const sourceSaveBlocked=native&&sourceOverLimit;
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
- const [result,setResult]=useState<ReverseTranslation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null),[name,setName]=useState("");
+ const [result,setResult]=useState<ReverseTranslation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null);
  // File read failures do not replace the diagnosis attached to the current source.
  const [fileError,setFileError]=useState<Diagnostic|null>(null);
  const faultCode=conversionError?.code??"";
