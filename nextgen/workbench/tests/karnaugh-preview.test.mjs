@@ -175,3 +175,87 @@ test("Karnaugh proof displays only a current valid native reply and highlights e
   }
  }finally{await browser?.close();server.kill();}
 });
+
+const exerciseNames=["karnaugh-corners","karnaugh-dont-care","fsm-moore-reduction","fsm-mealy-101"];
+const exerciseFixture=async name=>file(name+".mano-exercise.json",await readFile(new URL("../../../examples/"+name+".mano-exercise.json",import.meta.url)));
+const bom=Buffer.from([239,187,191]);
+const pad=(body,bytes)=>Buffer.concat([body,Buffer.alloc(bytes-body.length,32)]);
+
+test("Home opens both portable Gen 1 exercise kinds from their original files",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4337","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const exercises=await Promise.all(exerciseNames.map(exerciseFixture));
+  for(const [language,width] of [["en",1280],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   const page=await context.newPage();page.setDefaultTimeout(4000);
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(lang=>{localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",lang);},language);
+   const get=id=>page.getByTestId(id);
+   const open=selected=>get("home-project-input").setInputFiles(selected);
+   const status=state=>page.locator('[data-testid="home-project-status"][data-state="'+state+'"]').waitFor();
+   await page.goto(origin);
+   await get("nav-rtl").click();await get("rtl-editor-toggle").click();
+   await get("rtl-source").fill("AC ← 0");
+   await get("nav-cpu").click();
+   await get("cpu-source").fill("INC\nHLT");
+   await get("nav-lab").click();
+   await page.getByRole("button",{name:language==="fa"?"افزودن قطعه XOR":"Add component XOR",exact:true}).click();
+   const graph=()=>page.locator("[data-node]").evaluateAll(nodes=>nodes.map(n=>n.getAttribute("data-node")));
+   const original=await graph();
+   await get("nav-home").click();
+   for(const selected of exercises){
+    const expected=JSON.parse(selected.buffer);
+    await open(selected);
+    if(expected.kind==="karnaugh"){
+     const map=get("karnaugh-map");
+     await get("karnaugh-preview").getByText(selected.name,{exact:true}).waitFor();
+     assert.deepEqual(await map.locator("td").evaluateAll(cells=>cells.map(c=>[Number(c.dataset.minterm),c.querySelector("strong").textContent]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])),
+      expected.values.map(v=>v===null?"X":String(v)));
+     assert.match(await get("karnaugh-file").innerText(),new RegExp(expected.form));
+     assert.equal(await get("karnaugh-minimize").count(),0);
+    }else{
+     await get("state-file-preview").getByText(selected.name,{exact:true}).waitFor();
+     const rows=get("state-transitions").locator("tbody tr");
+     const bits=n=>n.toString(2).padStart(expected.bits,"0");
+     assert.deepEqual(await rows.evaluateAll(rr=>rr.map(r=>Array.from(r.cells,c=>c.textContent))),
+      expected.table.map(([next,output],i)=>[bits(i>>1),String(i%2),bits(next),String(output)]));
+     assert.match(await get("state-file-type").innerText(),new RegExp(expected.mode+".*"+expected.flipflop));
+     assert.equal(await get("state-checkpoint-trace").count(),0);
+    }
+   }
+   const exact=file("bounded.mano-exercise.json",pad(Buffer.concat([bom,exercises[2].buffer]),32768));
+   await open(exact);
+   const preview=get("state-file-preview"),current=preview.getByText(exact.name,{exact:true});
+   await current.waitFor();
+   const malformed=[
+    [file("over-limit.json",Buffer.concat([exact.buffer,Buffer.from(" ")])),"limit"],
+    [file("future.json",exercises[0].buffer.toString().replace('"version": 1','"version": 2')),"unsupported"],
+    [file("duplicate.json",exercises[0].buffer.toString().replace('"form":','"fo\\u0072m": "POS", "form":')),"invalid"],
+    [file("float.json",exercises[0].buffer.toString().replace('"version": 1','"version": 1.0')),"invalid"],
+    [file("float-cell.json",exercises[0].buffer.toString().replace(/\[\s*1,/,"[1e0,")),"invalid"],
+    [file("boolean.json",exercises[1].buffer.toString().replace(/\[\s*0,/,"[true,")),"invalid"],
+    [file("moore.json",exercises[2].buffer.toString().replace(/\[\s*1,\s*0\s*\]/,"[1, 1]")),"invalid"],
+    [file("extra.json",JSON.stringify({...JSON.parse(exercises[3].buffer),trace:[]})),"invalid"],
+   ];
+   for(const [bad,state] of malformed){
+    await open(bad);await status(state);
+    assert.equal(await current.isVisible(),true,bad.name);
+   }
+   const title=preview.getByRole("heading",{level:2});await title.press("Escape");
+   assert.equal(await get("home-project-open").evaluate(e=>e===document.activeElement),true);
+   await get("nav-rtl").click();assert.equal(await get("rtl-source").inputValue(),"AC ← 0");
+   await get("nav-cpu").click();assert.equal(await get("cpu-source").inputValue(),"INC\nHLT");
+   await get("nav-lab").click();
+   await get("project-file").setInputFiles(exercises[0]);
+   await get("project-status").waitFor();
+   assert.deepEqual(await graph(),original);
+   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

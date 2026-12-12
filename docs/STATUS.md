@@ -1,3 +1,7 @@
+## Gen 2 compatibility with portable logic exercises
+
+Home's **Open saved project** can inspect the original Gen 1 `mano-exercise` v1 JSON files: Karnaugh maps retain their stored minterms, don't-care cells and SOP/POS form; finite-state designs retain their exact Moore/Mealy model, flip-flop choice and transition/output table. The same read-only previews are used for their corresponding Qt `.mano` files. The portable codec keeps the 32 KiB limit including a UTF-8 BOM, rejects duplicate keys, non-integer numeric spellings and invalid values, and does not change any workbench draft or the previous valid preview on rejection. Circuit Lab still accepts circuits only. Exercise editing/export and public downloads are unchanged.
+
 ## Gen 2 exact wider-gate circuit migration
 
 - [Open, create and round-trip three- and four-input combinational gates](GEN2_WIDE_GATE_MIGRATION.md) without approximation. The original two-input projects retain their existing contract, and unsupported Gen 1 layouts and project kinds remain unsupported. Public downloads and release gates are unchanged.
