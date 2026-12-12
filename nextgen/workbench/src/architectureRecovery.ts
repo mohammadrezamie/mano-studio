@@ -8,14 +8,25 @@ export const fromProject=(p:ArchitectureProject):Snapshot=>({graph:{parts:p.part
 export const toProject=(s:Snapshot):ArchitectureProject=>({...s.graph,layout:s.layout,steps:Number(s.steps)});
 export const fingerprint=(s:Snapshot)=>JSON.stringify({parts:s.graph.parts,links:s.graph.links,layout:s.graph.parts.map(p=>[p.id,s.layout[p.id]?.x,s.layout[p.id]?.y]),steps:s.steps});
 export const equalSnapshots=(a:Snapshot,b:Snapshot)=>fingerprint(a)===fingerprint(b);
+function readArchitectureDraft():Snapshot|null{
+ const raw=window.sessionStorage.getItem(ARCH_DRAFT_KEY);
+ if(raw===null)return null;
+ if(raw.length>ARCH_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
+ const next=readSavedProject(new TextEncoder().encode(raw).buffer,"architecture.mano");
+ if(next.kind!=="architecture")throw Error("PROJECT_FORMAT");
+ return fromProject(next.project);
+}
+export function wouldReplaceArchitectureDraft(project:ArchitectureProject):boolean{
+ try{
+  const draft=readArchitectureDraft();
+  return draft!==null&&!equalSnapshots(draft,fromProject(project));
+ }catch{return false;}
+}
 export function restoreArchitectureDraft(fallback:Snapshot,explicit?:ArchitectureProject):Recovered{
  if(explicit)return {snapshot:fromProject(explicit),restored:false,problem:false};
  try{
-  const raw=window.sessionStorage.getItem(ARCH_DRAFT_KEY);if(raw===null)return {snapshot:fallback,restored:false,problem:false};
-  if(raw.length>ARCH_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
-  const bytes=new TextEncoder().encode(raw);const next=readSavedProject(bytes.buffer,"architecture.mano");
-  if(next.kind!=="architecture")throw Error("PROJECT_FORMAT");
-  return {snapshot:fromProject(next.project),restored:true,problem:false};
+  const draft=readArchitectureDraft();
+  return draft?{snapshot:draft,restored:true,problem:false}:{snapshot:fallback,restored:false,problem:false};
  }catch{
   try{window.sessionStorage.removeItem(ARCH_DRAFT_KEY);}catch{/* Optional recovery storage. */}
   return {snapshot:fallback,restored:false,problem:true};

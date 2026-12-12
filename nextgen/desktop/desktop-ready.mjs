@@ -27,10 +27,10 @@ async function ready(){
  let stage=10;
  try{
    if(!await invoke("smoke_enabled"))return;
-   // The installed preview must expose native updater status but fail closed
+   // The installed Beta candidate must expose native updater status but fail closed
    // before any network request while the owner-controlled public key is absent.
    const updaterStatus=await invoke("update_center_status");
-   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!=="preview"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned preview with automatic checks disabled");
+   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!=="beta"||updaterStatus.app_version!=="1.1.0-beta.2"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned Beta 2 candidate with automatic checks disabled");
    const updateTrigger=document.querySelector('button[aria-label="Updates"],button[aria-label="به‌روزرسانی‌ها"]');
    if(!updateTrigger)throw Error("Update Center entry point is missing");
    updateTrigger.click();
@@ -1523,8 +1523,21 @@ async function ready(){
    {
    stage=91;
    const file=new File([JSON.stringify({format:"mano-project",version:1,kind:"architecture",payload:{parts:[{id:"A",kind:"constant",width:4,initial:15},{id:"B",kind:"constant",width:4,initial:1},{id:"S",kind:"add",width:4,initial:null}],links:[{from:"A",output:0,to:"S",input:0},{from:"B",output:0,to:"S",input:1}],layout:{A:{x:55,y:80},B:{x:55,y:260},S:{x:350,y:180}},steps:0}})],"architecture.mano",{type:"application/json"});
+   const draftKey="mano.classroom.session-draft.v1.architecture";
+   const previousDraft=sessionStorage.getItem(draftKey);
+   if(!previousDraft||!JSON.parse(previousDraft).payload.parts.some(part=>part.id==="A"&&part.kind==="register"))throw Error("Architecture replacement smoke requires the saved register-swap draft");
    await clickWhenEnabled('[data-testid="nav-home"]',91);
-   const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   const selectArchitectureFile=()=>{
+    const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   };
+   selectArchitectureFile();
+   await wait(()=>document.activeElement?.dataset.testid==="home-architecture-keep","Architecture draft confirmation focus");
+   if(sessionStorage.getItem(draftKey)!==previousDraft)throw Error("Opening the confirmation changed the architecture draft");
+   await clickWhenEnabled('[data-testid="home-architecture-keep"]',91);
+   await wait(()=>!sourceNode("home-architecture-replacement")&&document.activeElement?.dataset.testid==="home-project-open","Keep architecture draft");
+   if(sessionStorage.getItem(draftKey)!==previousDraft)throw Error("Keeping the architecture draft changed its contents");
+   selectArchitectureFile();
+   await clickWhenEnabled('[data-testid="home-architecture-confirm"]',91);
    await wait(()=>sourceNode("arch-node-A")?.dataset.x==="55","Architecture project spatial placement");
    const move=sourceNode("arch-move-A");move.focus();move.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
    await wait(()=>sourceNode("arch-node-A")?.dataset.x==="75","Keyboard layout edit");
