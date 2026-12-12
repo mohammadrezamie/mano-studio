@@ -13,7 +13,13 @@ export const questions = [
     ],
     "answer": 0,
     "enWhy": "Equal binary inputs give XOR=0.",
-    "faWhy": "ورودی‌های یکسان در یا انحصاری خروجی صفر می‌دهند."
+    "faWhy": "ورودی‌های یکسان در یا انحصاری خروجی صفر می‌دهند.",
+    "faOptions": [
+      "0",
+      "1",
+      "2",
+      "Z"
+    ]
   },
   {
     "chapter": 1,
@@ -28,7 +34,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "De Morgan complements both operands and changes AND to OR.",
-    "faWhy": "طبق دمورگان هر دو ورودی نقیض شده و AND به OR تبدیل می‌شود."
+    "faWhy": "طبق دمورگان هر دو ورودی نقیض شده و AND به OR تبدیل می‌شود.",
+    "faOptions": [
+      "A OR B",
+      "NOT A OR NOT B",
+      "NOT A AND NOT B",
+      "A XOR B"
+    ]
   },
   {
     "chapter": 1,
@@ -43,7 +55,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "Karnaugh groups contain powers of two; adjacency must also hold.",
-    "faWhy": "گروه کارنو باید توانی از دو خانه مجاور داشته باشد."
+    "faWhy": "گروه کارنو باید توانی از دو خانه مجاور داشته باشد.",
+    "faOptions": [
+      "3",
+      "6",
+      "8",
+      "10"
+    ]
   },
   {
     "chapter": 2,
@@ -58,7 +76,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "S=1 selects B.",
-    "faWhy": "انتخاب‌گر یک، ورودی B را انتخاب می‌کند."
+    "faWhy": "انتخاب‌گر یک، ورودی B را انتخاب می‌کند.",
+    "faOptions": [
+      "0",
+      "1",
+      "2",
+      "X"
+    ]
   },
   {
     "chapter": 2,
@@ -73,7 +97,13 @@ export const questions = [
     ],
     "answer": 3,
     "enWhy": "Three input bits select one of 2³=8 lines.",
-    "faWhy": "سه بیت ورودی یکی از هشت خط را انتخاب می‌کند."
+    "faWhy": "سه بیت ورودی یکی از هشت خط را انتخاب می‌کند.",
+    "faOptions": [
+      "3",
+      "4",
+      "6",
+      "8"
+    ]
   },
   {
     "chapter": 2,
@@ -88,7 +118,13 @@ export const questions = [
     ],
     "answer": 0,
     "enWhy": "The count wraps modulo 16.",
-    "faWhy": "شمارنده به پیمانه ۱۶ عمل می‌کند."
+    "faWhy": "شمارنده به پیمانه ۱۶ عمل می‌کند.",
+    "faOptions": [
+      "0",
+      "15",
+      "16",
+      "1"
+    ]
   },
   {
     "chapter": 3,
@@ -103,7 +139,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "248−256=−8.",
-    "faWhy": "مقدار بدون علامت ۲۴۸ است؛ با کسر ۲۵۶ مقدار منفی ۸ به دست می‌آید."
+    "faWhy": "مقدار بدون علامت ۲۴۸ است؛ با کسر ۲۵۶ مقدار منفی ۸ به دست می‌آید.",
+    "faOptions": [
+      "248",
+      "−7",
+      "−8",
+      "8"
+    ]
   },
   {
     "chapter": 3,
@@ -118,7 +160,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "2×16+10=42.",
-    "faWhy": "دو ضربدر شانزده به‌علاوه ده برابر ۴۲ است."
+    "faWhy": "دو ضربدر شانزده به‌علاوه ده برابر ۴۲ است.",
+    "faOptions": [
+      "32",
+      "42",
+      "26",
+      "52"
+    ]
   },
   {
     "chapter": 3,
@@ -133,7 +181,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "Three ones require one additional one to make four.",
-    "faWhy": "سه بیت یک داریم؛ با افزودن یک، تعداد زوج می‌شود."
+    "faWhy": "سه بیت یک داریم؛ با افزودن یک، تعداد زوج می‌شود.",
+    "faOptions": [
+      "0",
+      "1",
+      "10",
+      "X"
+    ]
   },
   {
     "chapter": 4,
@@ -148,7 +202,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "Both assignments read the old state.",
-    "faWhy": "هر دو انتقال از وضعیت پیش از لبه ساعت می‌خوانند."
+    "faWhy": "هر دو انتقال از وضعیت پیش از لبه ساعت می‌خوانند.",
+    "faOptions": [
+      "A=7, B=7",
+      "A=2, B=2",
+      "A=7, B=2",
+      "A=2, B=7"
+    ]
   },
   {
     "chapter": 4,
@@ -163,7 +223,13 @@ export const questions = [
     ],
     "answer": 0,
     "enWhy": "The 17th bit is carry and the low 16 bits are zero.",
-    "faWhy": "بیت هفدهم نقلی است و شانزده بیت پایین صفرند."
+    "faWhy": "بیت هفدهم نقلی است و شانزده بیت پایین صفرند.",
+    "faOptions": [
+      "AC=0000, E=1",
+      "AC=0001, E=0",
+      "AC=FFFF, E=0",
+      "AC=0000, E=0"
+    ]
   },
   {
     "chapter": 4,
@@ -178,7 +244,13 @@ export const questions = [
     ],
     "answer": 3,
     "enWhy": "Zero enters the most significant bit; the low bit is discarded.",
-    "faWhy": "صفر وارد بیت پرارزش شده و بیت کم‌ارزش حذف می‌شود."
+    "faWhy": "صفر وارد بیت پرارزش شده و بیت کم‌ارزش حذف می‌شود.",
+    "faOptions": [
+      "1100",
+      "0010",
+      "1001",
+      "0100"
+    ]
   },
   {
     "chapter": 5,
@@ -193,7 +265,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "T0 copies the program counter to the address register.",
-    "faWhy": "در T0 شمارنده برنامه به ثبات آدرس منتقل می‌شود."
+    "faWhy": "در T0 شمارنده برنامه به ثبات آدرس منتقل می‌شود.",
+    "faOptions": [
+      "IR←M[AR]",
+      "AR←PC",
+      "AC←DR",
+      "PC←AR"
+    ]
   },
   {
     "chapter": 5,
@@ -208,7 +286,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "The indirect cycle loads the address from the referenced memory word.",
-    "faWhy": "چرخه غیرمستقیم آدرس را از کلمه حافظه مورد اشاره می‌خواند."
+    "faWhy": "چرخه غیرمستقیم آدرس را از کلمه حافظه مورد اشاره می‌خواند.",
+    "faOptions": [
+      "200",
+      "0300",
+      "0000",
+      "0301"
+    ]
   },
   {
     "chapter": 5,
@@ -223,7 +307,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "2¹²=4096 word addresses.",
-    "faWhy": "دو به توان دوازده برابر ۴۰۹۶ است."
+    "faWhy": "دو به توان دوازده برابر ۴۰۹۶ است.",
+    "faOptions": [
+      "256",
+      "1024",
+      "4096",
+      "65536"
+    ]
   },
   {
     "chapter": 6,
@@ -238,7 +328,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "The location counter increments by one word.",
-    "faWhy": "شمارنده مکان به ازای هر کلمه یک واحد افزایش می‌یابد."
+    "faWhy": "شمارنده مکان به ازای هر کلمه یک واحد افزایش می‌یابد.",
+    "faOptions": [
+      "100",
+      "101",
+      "102",
+      "200"
+    ]
   },
   {
     "chapter": 6,
@@ -253,7 +349,13 @@ export const questions = [
     ],
     "answer": 3,
     "enWhy": "LDA loads AC and STA stores that AC.",
-    "faWhy": "LDA انباره را بار کرده و STA همان مقدار را در مقصد می‌نویسد."
+    "faWhy": "LDA انباره را بار کرده و STA همان مقدار را در مقصد می‌نویسد.",
+    "faOptions": [
+      "0",
+      "X",
+      "Y",
+      "5"
+    ]
   },
   {
     "chapter": 6,
@@ -268,7 +370,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "BSA stores the return address at 200 and branches to 201.",
-    "faWhy": "BSA آدرس بازگشت را در 200 ذخیره و به 201 پرش می‌کند."
+    "faWhy": "BSA آدرس بازگشت را در 200 ذخیره و به 201 پرش می‌کند.",
+    "faOptions": [
+      "200",
+      "201",
+      "000",
+      "202"
+    ]
   },
   {
     "chapter": 7,
@@ -283,7 +391,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "Microinstructions specify control actions and sequencing.",
-    "faWhy": "ریز‌دستورها اعمال کنترل و ترتیب اجرا را تعیین می‌کنند."
+    "faWhy": "ریز‌دستورها اعمال کنترل و ترتیب اجرا را تعیین می‌کنند.",
+    "faOptions": [
+      "PC",
+      "AC",
+      "ریزدستورها",
+      "داده کاربر"
+    ]
   },
   {
     "chapter": 7,
@@ -298,7 +412,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "Sequential selection increments the microaddress.",
-    "faWhy": "در حالت ترتیبی ریزآدرس یک واحد زیاد می‌شود."
+    "faWhy": "در حالت ترتیبی ریزآدرس یک واحد زیاد می‌شود.",
+    "faOptions": [
+      "0",
+      "7",
+      "8",
+      "14"
+    ]
   },
   {
     "chapter": 7,
@@ -313,7 +433,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "The condition is false, so select the fall-through.",
-    "faWhy": "شرط برقرار نیست؛ آدرس مسیر عادی انتخاب می‌شود."
+    "faWhy": "شرط برقرار نیست؛ آدرس مسیر عادی انتخاب می‌شود.",
+    "faOptions": [
+      "12",
+      "5",
+      "0",
+      "17"
+    ]
   },
   {
     "chapter": 8,
@@ -328,7 +454,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "A stack is last-in first-out.",
-    "faWhy": "پشته ساختار آخرین ورودی، اولین خروجی دارد."
+    "faWhy": "پشته ساختار آخرین ورودی، اولین خروجی دارد.",
+    "faOptions": [
+      "A",
+      "B",
+      "A+B",
+      "هیچ‌کدام"
+    ]
   },
   {
     "chapter": 8,
@@ -343,7 +475,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "Indexed addressing adds the index to the base.",
-    "faWhy": "آدرس‌دهی اندیسی مقدار اندیس را به پایه می‌افزاید."
+    "faWhy": "آدرس‌دهی اندیسی مقدار اندیس را به پایه می‌افزاید.",
+    "faOptions": [
+      "94",
+      "100",
+      "106",
+      "600"
+    ]
   },
   {
     "chapter": 8,
@@ -358,7 +496,13 @@ export const questions = [
     ],
     "answer": 3,
     "enWhy": "0F preserves low four bits and clears high four.",
-    "faWhy": "ماسک 0F چهار بیت پایین را حفظ و چهار بیت بالا را صفر می‌کند."
+    "faWhy": "ماسک 0F چهار بیت پایین را حفظ و چهار بیت بالا را صفر می‌کند.",
+    "faOptions": [
+      "F0",
+      "FF",
+      "00",
+      "0F"
+    ]
   },
   {
     "chapter": 9,
@@ -373,7 +517,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "k+n−1=5+4−1=8.",
-    "faWhy": "زمان پر شدن و خروج چهار دستور برابر ۵+۴−۱ است."
+    "faWhy": "زمان پر شدن و خروج چهار دستور برابر ۵+۴−۱ است.",
+    "faOptions": [
+      "4",
+      "5",
+      "8",
+      "20"
+    ]
   },
   {
     "chapter": 9,
@@ -388,7 +538,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "Read after write is a true data dependency.",
-    "faWhy": "خواندن پس از نوشتن وابستگی واقعی داده است."
+    "faWhy": "خواندن پس از نوشتن وابستگی واقعی داده است.",
+    "faOptions": [
+      "WAR",
+      "RAW",
+      "WAW",
+      "هیچ‌کدام"
+    ]
   },
   {
     "chapter": 9,
@@ -403,7 +559,13 @@ export const questions = [
     ],
     "answer": 0,
     "enWhy": "Add corresponding vector elements.",
-    "faWhy": "مؤلفه‌های متناظر بردارها با هم جمع می‌شوند."
+    "faWhy": "مؤلفه‌های متناظر بردارها با هم جمع می‌شوند.",
+    "faOptions": [
+      "[4,6]",
+      "[3,8]",
+      "[1,2,3,4]",
+      "[10]"
+    ]
   },
   {
     "chapter": 10,
@@ -418,7 +580,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "Two positive operands yielded a negative signed result.",
-    "faWhy": "دو ورودی مثبت نتیجه علامت‌دار منفی ایجاد کرده‌اند."
+    "faWhy": "دو ورودی مثبت نتیجه علامت‌دار منفی ایجاد کرده‌اند.",
+    "faOptions": [
+      "0",
+      "1",
+      "127",
+      "−128"
+    ]
   },
   {
     "chapter": 10,
@@ -433,7 +601,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "For the standard Booth pair ordering, 10 subtracts the multiplicand.",
-    "faWhy": "در ترتیب استاندارد زوج بیت بوث، 10 یعنی تفریق مضروب."
+    "faWhy": "در ترتیب استاندارد زوج بیت بوث، 10 یعنی تفریق مضروب.",
+    "faOptions": [
+      "A←A+M",
+      "A←A−M",
+      "A←0",
+      "بدون عمل"
+    ]
   },
   {
     "chapter": 10,
@@ -448,7 +622,13 @@ export const questions = [
     ],
     "answer": 0,
     "enWhy": "13=3×4+1, with remainder below 4.",
-    "faWhy": "۱۳ برابر سه ضربدر چهار به‌علاوه یک است و باقیمانده از چهار کوچک‌تر است."
+    "faWhy": "۱۳ برابر سه ضربدر چهار به‌علاوه یک است و باقیمانده از چهار کوچک‌تر است.",
+    "faOptions": [
+      "Q=3,R=1",
+      "Q=4,R=1",
+      "Q=3,R=0",
+      "Q=1,R=3"
+    ]
   },
   {
     "chapter": 11,
@@ -463,7 +643,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "First in, first out returns 3.",
-    "faWhy": "در صف نخستین ورودی نخستین خروجی است."
+    "faWhy": "در صف نخستین ورودی نخستین خروجی است.",
+    "faOptions": [
+      "8",
+      "11",
+      "3",
+      "0"
+    ]
   },
   {
     "chapter": 11,
@@ -478,7 +664,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "One successful transfer decrements remaining count by one.",
-    "faWhy": "هر انتقال موفق شمارنده باقی‌مانده را یک واحد کم می‌کند."
+    "faWhy": "هر انتقال موفق شمارنده باقی‌مانده را یک واحد کم می‌کند.",
+    "faOptions": [
+      "4",
+      "3",
+      "1",
+      "0"
+    ]
   },
   {
     "chapter": 11,
@@ -493,7 +685,13 @@ export const questions = [
     ],
     "answer": 3,
     "enWhy": "INP consumes the input and clears FGI.",
-    "faWhy": "INP داده ورودی را مصرف کرده و FGI را صفر می‌کند."
+    "faWhy": "INP داده ورودی را مصرف کرده و FGI را صفر می‌کند.",
+    "faOptions": [
+      "FGO",
+      "IEN",
+      "E",
+      "FGI"
+    ]
   },
   {
     "chapter": 12,
@@ -508,7 +706,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "Both block numbers map to index 0; the second replaces the first.",
-    "faWhy": "هر دو شماره بلوک به اندیس صفر نگاشت می‌شوند؛ دومی جایگزین اولی است."
+    "faWhy": "هر دو شماره بلوک به اندیس صفر نگاشت می‌شوند؛ دومی جایگزین اولی است.",
+    "faOptions": [
+      "حفظ می‌شود",
+      "حذف می‌شود",
+      "دو نسخه می‌شود",
+      "دو بار نوشته می‌شود"
+    ]
   },
   {
     "chapter": 12,
@@ -523,7 +727,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "35=2×16+3; offset is 3.",
-    "faWhy": "۳۵ برابر دو صفحه شانزده‌کلمه‌ای و جابه‌جایی سه است."
+    "faWhy": "۳۵ برابر دو صفحه شانزده‌کلمه‌ای و جابه‌جایی سه است.",
+    "faOptions": [
+      "2",
+      "3",
+      "16",
+      "35"
+    ]
   },
   {
     "chapter": 12,
@@ -538,7 +748,13 @@ export const questions = [
     ],
     "answer": 2,
     "enWhy": "CAM compares supplied content against stored keys.",
-    "faWhy": "CAM محتوای ورودی را با کلیدهای ذخیره‌شده مقایسه می‌کند."
+    "faWhy": "CAM محتوای ورودی را با کلیدهای ذخیره‌شده مقایسه می‌کند.",
+    "faOptions": [
+      "فقط آدرس",
+      "شمارنده ساعت",
+      "محتوا / کلید",
+      "رأس پشته"
+    ]
   },
   {
     "chapter": 13,
@@ -553,7 +769,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "One increment is lost because read-modify-write was not atomic.",
-    "faWhy": "یکی از افزایش‌ها به دلیل اتمی نبودن خواندن-تغییر-نوشتن از دست می‌رود."
+    "faWhy": "یکی از افزایش‌ها به دلیل اتمی نبودن خواندن-تغییر-نوشتن از دست می‌رود.",
+    "faOptions": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ]
   },
   {
     "chapter": 13,
@@ -568,7 +790,13 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "A single bus serializes competing transactions.",
-    "faWhy": "گذرگاه واحد تراکنش‌های رقیب را به ترتیب انجام می‌دهد."
+    "faWhy": "گذرگاه واحد تراکنش‌های رقیب را به ترتیب انجام می‌دهد.",
+    "faOptions": [
+      "0",
+      "1",
+      "2",
+      "4"
+    ]
   },
   {
     "chapter": 13,
@@ -583,12 +811,18 @@ export const questions = [
     ],
     "answer": 1,
     "enWhy": "A read intervention supplies the latest value and downgrades M to S in MSI.",
-    "faWhy": "در MSI مداخله خواندن جدیدترین داده را تأمین کرده و حالت M به S تبدیل می‌شود."
+    "faWhy": "در MSI مداخله خواندن جدیدترین داده را تأمین کرده و حالت M به S تبدیل می‌شود.",
+    "faOptions": [
+      "M",
+      "S",
+      "I",
+      "Z"
+    ]
   }
 ];
 export const selectQuestions = chapter => questions.filter(q => chapter === 0 || q.chapter === chapter);
 export function grade(items, answers) {
- if (!Array.isArray(answers) || answers.length !== items.length || answers.some(a => !Number.isInteger(a) || a < 0 || a > 3)) throw new Error("Complete valid answers required");
+ if (!Array.isArray(answers) || answers.length !== items.length || Array.from(answers).some(a => !Number.isInteger(a) || a < 0 || a > 3)) throw new Error("Complete valid answers required");
  return items.reduce((sum,q,i)=>sum+Number(answers[i]===q.answer),0);
 }
 export function readBest(raw) {
