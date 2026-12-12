@@ -9,7 +9,10 @@ import json
 from pathlib import Path
 import tempfile
 
-from publish_gen2_v1 import gh, read_zip, need, digest, sha, SOURCE, SOURCE_DIGEST
+if __package__:
+    from .publish_gen2_v1 import gh, read_zip, need, digest, sha, SOURCE, SOURCE_DIGEST
+else:
+    from publish_gen2_v1 import gh, read_zip, need, digest, sha, SOURCE, SOURCE_DIGEST
 
 REPO = "mohammadrezamie/mano-studio"
 API = "repos/" + REPO

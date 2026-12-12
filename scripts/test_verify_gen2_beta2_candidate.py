@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-import verify_gen2_beta2_candidate as v
+from scripts import verify_gen2_beta2_candidate as v
 
 
 def encode(value):
