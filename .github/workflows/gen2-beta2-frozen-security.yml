@@ -36,6 +36,14 @@ jobs:
       - name: Install pinned RustSec auditor outside project
         working-directory: ${{ runner.temp }}/mano-security
         run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Populate the registry index for both exact locked dependency graphs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fetch --locked --manifest-path nextgen/desktop/src-tauri/Cargo.toml
+          cargo fetch --locked --manifest-path nextgen/core/Cargo.toml
+          cmp nextgen/desktop/src-tauri/Cargo.lock "$RUNNER_TEMP/mano-security/desktop.lock"
+          cmp nextgen/core/Cargo.lock "$RUNNER_TEMP/mano-security/core.lock"
       - name: Audit both exact Cargo lockfiles without exemptions
         working-directory: ${{ runner.temp }}/mano-security
         shell: bash
@@ -43,14 +51,19 @@ jobs:
           set -euo pipefail
           cargo audit --version > auditor-version.txt
           set +e
-          cargo audit --file desktop.lock --db "$PWD/advisory-db" --no-fetch --json > desktop-audit.json
+          cargo audit --file desktop.lock --db "$PWD/advisory-db" --no-fetch --json > desktop-audit.json 2> desktop-audit-stderr.txt
           desktop=$?
-          cargo audit --file core.lock --db "$PWD/advisory-db" --no-fetch --json > core-audit.json
+          cargo audit --file core.lock --db "$PWD/advisory-db" --no-fetch --json > core-audit.json 2> core-audit-stderr.txt
           core=$?
           set -e
           printf 'desktop=%s\ncore=%s\n' "$desktop" "$core" > audit-exit-status.txt
           python3 -m json.tool desktop-audit.json >/dev/null
           python3 -m json.tool core-audit.json >/dev/null
+          cat desktop-audit-stderr.txt core-audit-stderr.txt
+          if grep -Ei '(^error:|couldn.t check if the package is yanked|No such crate in crates.io index)' desktop-audit-stderr.txt core-audit-stderr.txt; then
+            echo "Incomplete dependency registry/advisory verification"
+            exit 1
+          fi
           test "$desktop" = 0 && test "$core" = 0
       - name: Preserve audit evidence even if findings block release
         if: always()
