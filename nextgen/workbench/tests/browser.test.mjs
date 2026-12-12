@@ -54,6 +54,72 @@ test("Clearing an RTL draft asks first and preserves the translation when cancel
 });
 
 
+test("Both translator editors recover from incomplete native conversion replies",async()=>{
+ const url="http://127.0.0.1:4189";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4189","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const forward={assembly:"HLT",lines:[1],guidance:null};
+  const reverse={rtl:"S ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   const errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(lang=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    window.__TAURI__={core:{invoke:async command=>{
+     if(command==="translate_rtl"||command==="translate_assembly"){
+      if(window.__translationTestDiagnostic)throw {code:command==="translate_rtl"?"RTL_BOM":"ASM_OPCODE",line:1,column:1,message:"A source diagnostic"};
+      return window.__translationTestReply;
+     }
+     return {};
+    }}};
+   },lang);
+   try{
+    await page.goto(url);
+    await page.getByTestId("nav-rtl").click();
+    await page.getByTestId("rtl-editor-toggle").click();
+    for(const [which,valid,text,invalid] of [
+     ["rtl",forward,"S ← 0",[{}, {assembly:"HLT",guidance:null}, {...forward,guidance:true},{...forward,guidance:"MANO_SEQUENCE_UNKNOWN"},{...forward,assembly:" "},{...forward,lines:[0]},{...forward,program:{entry:4096,words:1,data_words:0}}]],
+     ["reverse",reverse,"HLT",[{}, {rtl:"S ← 0",data_words:0,symbolic:false,layout_omitted:false},{...reverse,layout_omitted:null},{...reverse,data_words:-1},{...reverse,rtl:123},{...reverse,symbolic:"false"}]],
+    ]){
+     if(which==="reverse")await page.getByTestId("direction-reverse").click();
+     const src=page.getByTestId(which+"-source"),output=page.getByTestId(which+"-output");
+     const convert=page.getByTestId(which+"-convert"),error=page.getByTestId(which+"-error");
+     const download=page.getByTestId(which+"-export");
+     const setReply=value=>page.evaluate(value=>{window.__translationTestReply=value;window.__translationTestDiagnostic=false;},value);
+     await src.fill(text);
+     await setReply(valid);
+     await convert.click();
+     assert.equal(await output.inputValue(),valid.assembly??valid.rtl);
+     for(const result of invalid){
+      await setReply(result);
+      await convert.click();
+      await error.filter({hasText:"RTL_INTERNAL"}).waitFor({timeout:2000});
+      assert.equal(await output.inputValue(),"");
+      assert.equal(await src.inputValue(),text);
+      assert.equal(await src.getAttribute("aria-invalid"),null);
+      assert.equal(await download.isDisabled(),true);
+      if(which==="reverse")assert.equal(await page.getByTestId("reverse-transfer").isDisabled(),true);
+     }
+     await page.evaluate(()=>{window.__translationTestDiagnostic=true;});
+     await convert.click();
+     await error.filter({hasText:which==="rtl"?"RTL_BOM":"ASM_OPCODE"}).waitFor();
+     assert.equal(await src.getAttribute("aria-invalid"),"true");
+     await setReply(valid);
+     await convert.click();
+     assert.equal(await output.inputValue(),valid.assembly??valid.rtl);
+     assert.equal(await download.isEnabled(),true);
+     assert.equal(await error.count(),0);
+    }
+    assert.deepEqual(errors,[]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("Padded bilingual guided Assembly keeps the explicit Computer practice gate",async()=>{
  const url="http://127.0.0.1:4168";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4168","--strictPort"],{stdio:"ignore"});
@@ -227,7 +293,7 @@ test("Forward RTL replacement prompts keep keyboard focus on the safe choice and
       window.__observedRtlSource=args.source;
       return {assembly:"CLA",lines:[1],guidance:null};
      }
-     if(command==="translate_assembly")return {rtl:"S ← 0",lines:[1],data_words:0,symbolic:false};
+     if(command==="translate_assembly")return {rtl:"S ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
      return {};
     }}};
    });
@@ -317,7 +383,7 @@ test("File imports preserve completed translations unless new source is accepted
   await page.addInitScript(()=>{
    window.__TAURI__={core:{invoke:async command=>{
     if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
-    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
     return {};
    }}};
   });
@@ -482,7 +548,7 @@ test("RTL diagnostic selection allows replacing an entire unsupported Unicode ch
     if(command!=="translate_rtl")throw Error("Unexpected native request");
     window.lastDiagnosticInput=args.source;
     if(cases.some(({bad})=>args.source===bad))throw {line:2,column:6,code:"RTL_SYNTAX",message:"Unrecognized token in instruction-level RTL"};
-    if(cases.some(({fixed})=>args.source===fixed))return {assembly:"CLA\nCLA",lines:[1,2]};
+    if(cases.some(({fixed})=>args.source===fixed))return {assembly:"CLA\nCLA",lines:[1,2],guidance:null};
     throw Error("Unexpected RTL input");
    }}};
   },cases);
@@ -533,7 +599,7 @@ test("RTL error navigation accounts for a pasted UTF-8 marker without moving lat
     const malformed=cases.find(({bad})=>args.source===bad);
     if(malformed)throw {line:malformed.line,column:malformed.column,code:"RTL_SYNTAX",message:"Unrecognized token in instruction-level RTL"};
     const amended=cases.find(({fixed})=>args.source===fixed);
-    if(amended)return {assembly:amended.line===1?"CLA":"CLA\nCLA",lines:Array.from({length:amended.line},(_,i)=>i+1)};
+    if(amended)return {assembly:amended.line===1?"CLA":"CLA\nCLA",lines:Array.from({length:amended.line},(_,i)=>i+1),guidance:null};
     throw Error("Unexpected RTL input");
    }}};
   },cases);
@@ -1946,7 +2012,7 @@ test("The active RTL editor keeps its undo history across workspace navigation",
   // Fixture only for the native reverse result; all editor interactions are real.
   await page.addInitScript(()=>{
    window.__TAURI__={core:{invoke:async command=>command==="translate_assembly"
-    ? {rtl:"AC \u2190 0",lines:[1],data_words:0,symbolic:false}
+    ? {rtl:"AC \u2190 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false}
     : {}}};
   });
   const flushFrames=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -2387,7 +2453,7 @@ test("Native Save As UI preserves Persian filenames and exact payloads in both t
    window.__manoSaveCalls=[];
    window.__TAURI__={core:{invoke:async(command,args)=>{
     if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
-    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+    if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
     if(command==="save_export_file"){
      window.__manoSaveCalls.push({command,args});
      return "saved-path";
@@ -2635,7 +2701,7 @@ for(const workspace of ["rtl","assembly","circuit"]){
     window.__saveSnapshotCount=0;
     window.__TAURI__={core:{invoke:async(command,args)=>{
      if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
-     if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false};
+     if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
      if(command==="save_export_file"){
       window.__saveSnapshotCount++;
       return new Promise((resolve,reject)=>{
@@ -3857,7 +3923,7 @@ test("Keeping source during an import preserves its conversion diagnostic in bot
    window.__TAURI__={core:{invoke:async(command,args)=>{
     if(command==="translate_rtl"||command==="translate_assembly"){
      window.conversionInvokes++;
-     if(args.source==="HLT")return {rtl:"# HLT\nS ← 0",lines:[1],data_words:0,symbolic:false};
+     if(args.source==="HLT")return {rtl:"# HLT\nS ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
      if(args.source==="S ← 0")return {assembly:"HLT",lines:[1],guidance:null};
      if(command==="translate_rtl")throw {code:"RTL_TIMED_MISSING_EXECUTION",line:2,column:1,message:"Add the remaining memory execution steps before resetting SC"};
      throw {code:"ASM_UNRESOLVED",line:2,column:1,message:"Supply the effective address before execution"};
