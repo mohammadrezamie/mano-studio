@@ -114,7 +114,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                     }else if operand.contains([',',':']){
                         return Err(operand_fault(p.raw,operand_index,p.line,"ASM_ADDRESS","An address cannot contain a comma or colon"));
                     }else if !operand.starts_with("0X")&&!operand.bytes().all(|c|c.is_ascii_hexdigit()){
-                        let (code,message)=if label_shape(operand){
+                        let (code,message)=if valid_label(operand){
                             ("ASM_UNDEFINED_LABEL","Undefined label")
                         }else{
                             ("ASM_ADDRESS","Expected a hexadecimal address or valid label name")
