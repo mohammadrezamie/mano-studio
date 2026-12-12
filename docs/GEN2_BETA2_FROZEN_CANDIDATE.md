@@ -22,3 +22,7 @@ Parent Academy integration: `eae4ed68340427a21fe76a742716d6a11e08f082`. Parent d
 - The Academy remains partial textbook coverage; the project file stores expanded composition, not module hierarchy.
 
 Keep this branch frozen except qualification blockers. Future features continue on develop. Do not merge release-only version branding into develop or publish until separate exact approval. Public Stable v1.0.0 and Beta v1.1.0-beta.1 remain unchanged.
+
+## First qualification failure and corrective checkpoint
+
+At exact head `68af1675a9c47f3579aeea6a4dcd9ced65ff2091`, Rust, RTL parity, Portable preview and dependency inventory succeeded. Windows general regression reported 1,860 passed, 75 subtests and one error: the release identity test used the Windows default cp1252 decoder on multilingual UTF-8 JavaScript. Dedicated candidate run 49033207725 stopped at the same identity test before installer build. Browser run 49033207653 failed the startup probe because its mocked native status remained Preview 0.2.0 after the frozen Beta identity change; the real probe correctly rejected it. Corrected the test file reads to explicit UTF-8 and updated only that mock to the frozen Beta identity. No runtime gate, version, product behavior or assertions relaxed. Requalification required.
