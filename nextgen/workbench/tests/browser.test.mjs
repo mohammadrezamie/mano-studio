@@ -3896,6 +3896,76 @@ test("Converted files get usable Windows suggestions without changing the source
  }finally{await browser?.close();server.kill();}
 });
 
+test("Recovered source backups keep the accepted file name without reviving an old output",async()=>{
+ const url="http://127.0.0.1:4339";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4339","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const page=await browser.newPage({acceptDownloads:true});
+  await page.addInitScript(()=>{
+   localStorage.setItem("mano.lang","fa");localStorage.setItem("mano.tour","done");
+   const click=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){
+    if(this.href.startsWith("blob:"))window.lastRecoveredBackupName=this.download;
+    return click.call(this);
+   };
+  });
+  const get=id=>page.getByTestId(id);
+  const items=[
+   {kind:"rtl",id:"rtl",picker:"rtl-file-input",name:"تمرین‌اول.rtl",input:"AC ← 0"},
+   {kind:"asm",id:"reverse",picker:"reverse-file",name:"تمرین‌دوم.asm",input:"CLA"},
+   {kind:"cpu",id:"cpu",picker:"cpu-file",name:"تمرین‌سوم.asm",input:"ORG 100\nHLT\nEND"},
+  ];
+  async function activate(item){
+   if(item.kind==="cpu"){await get("nav-cpu").click();return;}
+   await get("nav-rtl").click();
+   if(item.kind==="asm"){await get("direction-reverse").click();return;}
+   if(await get("direction-forward").isVisible())await get("direction-forward").click();
+   if(!(await get("rtl-source").isVisible()))await get("rtl-editor-toggle").click();
+  }
+  await page.goto(url);
+  for(const item of items){
+   await activate(item);
+   await get(item.id+"-source").fill("");
+   await get(item.picker).setInputFiles({name:item.name,mimeType:"text/plain",buffer:Buffer.from(item.input)});
+   await page.waitForFunction(([id,input])=>document.querySelector('[data-testid="'+id+'-source"]')?.value===input,[item.id,item.input]);
+  }
+  await activate(items[0]);
+  await get("rtl-file-input").setInputFiles({name:"rejected.rtl",mimeType:"text/plain",buffer:Buffer.from([0])});
+  await get("rtl-error").filter({hasText:"SOURCE_FILE_BINARY"}).waitFor();
+  await page.waitForFunction(items=>items.every(({kind,input})=>
+   JSON.parse(sessionStorage.getItem("mano.classroom.session-draft.v1."+kind)??"null")?.source===input),items);
+  await page.reload();
+  for(const item of items){
+   await activate(item);
+   assert.equal(await get(item.id+"-source").inputValue(),item.input);
+   const event=page.waitForEvent("download");
+   await get(item.id+"-save-source").click();
+   const download=await event;
+   assert.equal(await page.evaluate(()=>window.lastRecoveredBackupName),item.name);
+   // Chromium may sanitize a half-space when handing the name to the OS.
+   assert.ok([item.name,item.name.replaceAll("\u200c","_")].includes(download.suggestedFilename()));
+   assert.equal(await readFile(await download.path(),"utf8"),item.input);
+   if(item.kind!=="cpu")assert.equal(await get(item.id+"-output").inputValue(),"");
+   else assert.equal(await get("cpu-clock").count(),0);
+  }
+  await page.evaluate(()=>{
+   const key="mano.classroom.session-draft.v1.rtl";
+   const saved=JSON.parse(sessionStorage.getItem(key));
+   sessionStorage.setItem(key,JSON.stringify({...saved,sourceName:"../not-a-file.rtl"}));
+  });
+  await page.reload();
+  await activate(items[0]);
+  assert.equal(await get("rtl-source").inputValue(),items[0].input);
+  assert.equal(await get("rtl-file-name").count(),0);
+  const event=page.waitForEvent("download");
+  await get("rtl-save-source").click();
+  assert.equal((await event).suggestedFilename(),"program.rtl");
+ }finally{await browser?.close();server.kill();}
+});
+
 test("Source workspaces disclose when same-tab draft recovery cannot keep the current text",async()=>{
  const url="http://127.0.0.1:4328";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4328","--strictPort"],{stdio:"ignore"});

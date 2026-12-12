@@ -41,7 +41,7 @@ const BASIC_COMPUTER_WORDS=1<<12;
 const RTL_SOURCE_DIAGNOSTIC_ID="mano-rtl-source-diagnostic";
 const rtlEnvironmentFaults=new Set(["RTL_INTERNAL","RTL_MODE","NATIVE_REQUIRED"]);
 export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
- const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
+ const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit,sourceName:fileName,setSourceName:setFileName}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const sourceSaveBlocked=native&&sourceOverLimit;
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
@@ -96,7 +96,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  const [reading,setReading]=useState(false);
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [pendingExample,setPendingExample]=useState<Pick<RtlExample,"source"|"mode">|null>(null);
- const [fileName,setFileName]=useState(""),[pendingFile,setPendingFile]=useState<{name:string;text:string}|null>(null);
+ const [pendingFile,setPendingFile]=useState<{name:string;text:string}|null>(null);
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const [pendingClear,setPendingClear]=useState(false);
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;

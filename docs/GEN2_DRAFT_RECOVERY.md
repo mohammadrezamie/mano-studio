@@ -6,6 +6,11 @@ It is not a permanent file save, a cross-device copy or a restoration of
 calculated output, CPU traces or undo history. Use the normal Save As actions
 for files that must survive a closed window or cleared browser storage.
 
+For the three source editors, a recovered named draft also keeps the accepted
+file name as a label and the next export suggestion. No source path, file
+handle or write permission is stored. Older checkpoints without a name still
+recover normally, and an invalid stored name does not discard the source.
+
 Visible edits are debounced to avoid writes on every keypress. A transition to
 the hidden document state checkpoints pending changes immediately, before some
 browsers and WebViews throttle or suspend their normal timers. Page exit still

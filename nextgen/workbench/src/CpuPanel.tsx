@@ -61,7 +61,7 @@ const clockLimits=[32,128,256,512] as const;
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"en"|"fa";active:boolean;assemblyHandoff:string|null;onConsumeAssembly:(value:null)=>void}){
  const fa=lang==="fa";
- const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem,sourceOverLimit}=useSessionDraft<number>("cpu",example,128,clockLimits);
+ const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem,sourceOverLimit,sourceName,setSourceName}=useSessionDraft<number>("cpu",example,128,clockLimits);
  const sourceSaveBlocked=native&&sourceOverLimit;
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
  const [pending,setPending]=useState<{text:string;fileName?:string;fromRtl?:boolean}|null>(null);
@@ -74,7 +74,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const [markers,setMarkers]=useState<ReplayMarkers>({fetch:"",watch:"",mode:"both"});
  const indexedTrace=useMemo(()=>trace?indexCpuTrace(trace):null,[trace]);
  const activeMarkers=useMemo(()=>({fetch:parseTraceAddress(markers.fetch),watch:parseTraceAddress(markers.watch),mode:markers.mode}),[markers]);
- const [sourceName,setSourceName]=useState(""),[saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState("");
+ const [saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState("");
  const savingRef=useRef(false);
  const caveats=useMemo(()=>roundTripCaveats(source,false),[source]);
  const incomplete=caveats.operands||caveats.data||caveats.layout;
