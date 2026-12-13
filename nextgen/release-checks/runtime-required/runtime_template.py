@@ -66,10 +66,10 @@ Function ManoRequireSystemRuntime
   Push $8
   Push $9
   Push $R9
-  ReadRegStr $4 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients${WEBVIEW2APPGUID}" "pv"
+  ReadRegStr $4 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
   Call ManoVersionPresent
   ${If} $5 != 1
-    ReadRegStr $4 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients${WEBVIEW2APPGUID}" "pv"
+    ReadRegStr $4 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
     Call ManoVersionPresent
   ${EndIf}
   ${If} $5 != 1

@@ -10,6 +10,7 @@ class RuntimeTemplateTests(unittest.TestCase):
   self.assertNotIn("NSISdl::download",text)
   self.assertNotIn("update_webview:",text)
   self.assertIn("SetErrorLevel 3",text)
+  self.assertEqual(text.count(r"Clients\${WEBVIEW2APPGUID}"),2)
  def test_tampering_refused(self):
   with self.assertRaises(ValueError):generate((ROOT/"upstream-installer.nsi").read_bytes()+b"\n")
  def test_fixture_has_no_real_registry_reads_or_writes(self):
