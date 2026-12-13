@@ -727,3 +727,52 @@ test("Home asks before replacing a different recoverable architecture draft",asy
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Fractional Qt circuits exactly spanning the frame export and reopen without shifting coordinates",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let listening=false;
+  for(let i=0;i<80;i++){try{listening=(await fetch(origin)).ok;if(listening)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  assert.ok(listening);
+  browser=await chromium.launch();
+  const cases=[
+   {lang:"en",width:1280,points:[[-99.9,-1.25],[720.1,42.5]],w:920},
+   {lang:"fa",width:390,points:[[100.03,-99.9],[3680.03,1604.1]],w:3680},
+  ];
+  for(const {lang,width,points,w} of cases){
+   const context=await browser.newContext({viewport:{width,height:820}});
+   try{
+    await context.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const page=await context.newPage();
+    await page.goto(origin);
+    const file=payload("fractional-frame.mano",JSON.stringify({
+     format:"mano-logic",version:2,inputs:["A"],gates:[],outputs:[["A","A"]],
+     positions:[["A",...points[0]],["@A",...points[1]]],
+    }));
+    const loaded=lang==="fa"?/بارگذاری شد/:/Project loaded/;
+    const projectStatus=page.getByTestId("project-status");
+    await page.getByTestId("nav-lab").click();
+    await page.getByRole("button",{name:lang==="fa"?"افزودن قطعه XOR":"Add component XOR",exact:true}).click();
+    await page.getByTestId("nav-home").click();
+    await open(page,file);
+    await page.getByTestId("project-replace-confirm").click();
+    await projectStatus.filter({hasText:loaded}).waitFor();
+    const downloaded=page.waitForEvent("download",{timeout:4500}).catch(()=>null);
+    await page.getByTestId("project-export").click();
+    const d=await downloaded;
+    const result=page.getByTestId("project-export-status");
+    assert.ok(d,"Imported coordinates must be exportable: "+(await result.count()?await result.innerText():"no result"));
+    const bytes=await readFile(await d.path());
+    const saved=JSON.parse(bytes);
+    assert.deepEqual(saved.payload.nodes.map(n=>[n.x,n.y]),points);
+    assert.equal(saved.payload.canvasExtent?.width??920,w);
+    assert.deepEqual(saved.payload.wires,[{from:"A",to:"QtProbe-A",pin:0}]);
+    await page.getByTestId("nav-home").click();
+    await open(page,payload("fractional-reopened.mano",bytes));
+    await projectStatus.filter({hasText:loaded}).waitFor();
+    assert.equal(await page.getByTestId("project-replace-prompt").count(),0);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
