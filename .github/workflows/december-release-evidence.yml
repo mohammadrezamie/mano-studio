@@ -1,0 +1,27 @@
+name: December independent release evidence audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['scripts/verify_december_release_evidence.py','release-approvals/december-evidence-input.json','.github/workflows/december-release-evidence.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/december-release-evidence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Independently download and verify both exact native reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify_december_release_evidence.py --out december-release-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: december-release-evidence-audit
+          path: december-release-evidence.json
+          if-no-files-found: error
+          retention-days: 90
