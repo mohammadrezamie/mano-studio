@@ -102,3 +102,8 @@ test("Index policy matrix once and seek every clock without rescanning the obser
  assert.equal(cachePolicyComparisonAt(indexed,4097),null);
  assert.equal(indexCachePolicyComparison([null,...runs.slice(1)]),null);
 });
+
+test("Experiment parameters and comparison rows do not carry the full trace payload",()=>{
+ const c={...config,frames,extra:"unexpected"};
+ for(const mode of ["single","mapping","policy"])for(const item of cacheExperimentConfigs(c,mode))assert.deepEqual(Object.keys(item).sort(),["policy","replacement","ways"]);
+});

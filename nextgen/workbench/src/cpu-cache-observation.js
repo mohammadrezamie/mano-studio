@@ -92,9 +92,10 @@ export function cpuCacheSummary(frames,count){
 
 export function cacheExperimentConfigs(config,mode){
  if(!config||![1,2,4,8].includes(config.ways)||!["lru","fifo"].includes(config.replacement)||!["back","through"].includes(config.policy))return [];
- if(mode==="single")return [{...config}];
- if(mode==="mapping")return [1,2,4,8].map(ways=>({...config,ways}));
- if(mode==="policy")return ["lru","fifo"].flatMap(replacement=>["back","through"].map(policy=>({...config,replacement,policy})));
+ const selected={ways:config.ways,replacement:config.replacement,policy:config.policy};
+ if(mode==="single")return [selected];
+ if(mode==="mapping")return [1,2,4,8].map(ways=>({...selected,ways}));
+ if(mode==="policy")return ["lru","fifo"].flatMap(replacement=>["back","through"].map(policy=>({...selected,replacement,policy})));
  return [];
 }
 // Validate and index each fixed-geometry run once; replay queries need no rescan.
