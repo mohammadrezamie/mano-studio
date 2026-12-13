@@ -906,3 +906,8 @@ Added `MemoryHierarchyLab` in the existing Learning Academy. It composes the cur
 ## Cross-layer pipeline — focused helper check
 
 The exact committed helper and test sources were executed in an isolated V8 adapter: 3 test bodies, 21 assertions passed. This is a focused JavaScript check only, not the Node test command, browser suite, Rust core, or Windows package. The browser suite now includes an English/Persian Playwright case using native IPC fixtures for the virtual-to-cache chain, four associativity runs, page-limit rejection without IPC, and corrupted-cache-response rejection. Full exact-head CI remains pending. No release changes.
+
+
+## PR #698 initial build failure and correction — 2026-12-13
+
+The first exact-head workflow attempt exposed one unmatched JSX closing wrapper at the end of `MemoryHierarchyLab.tsx`. React build failed, so React/browser, Windows Portable and Windows desktop packaging were blocked before their functional stages. Removed the extra wrapper in the next commit; this is a source syntax correction only. The isolated helper check remains 21 assertions; no full Node/browser/Rust/Windows pass is inferred. Re-run all applicable workflows on the corrected exact head. PR #698 remains draft and unmerged.

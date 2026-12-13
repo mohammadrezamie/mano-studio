@@ -82,6 +82,5 @@ export function MemoryHierarchyLab({lang}:{lang:"en"|"fa"}){
    <TraceChangeSummary lang={lang} label={fa?"خطوط کش تغییرکرده":"Changed cache lines"} changed={changedLines.map(i=>"Line "+i)} testId="mh-changed-lines"/>
    <div className="cpuReportMetrics"><div><small>{fa?"خطاهای صفحه":"Page faults"}</small><strong>{vf.totals.faults}</strong></div><div><small>{fa?"اصابت‌های کش":"Cache hits"}</small><strong>{cf.totals.hits}</strong></div><div><small>{fa?"خواندن RAM (کلمه)":"RAM reads (words)"}</small><strong>{cf.totals.reads}</strong></div><div><small>{fa?"نوشتن RAM (کلمه)":"RAM writes (words)"}</small><strong>{cf.totals.writes}</strong></div></div>
   </div>}
- </div>}
  </section>;
 }

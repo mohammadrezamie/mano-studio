@@ -495,3 +495,8 @@ The new `MemoryHierarchyLab` now chains the validated native paging result into 
 ### Exact helper evidence — cross-layer pipeline
 
 The three new pure helper test bodies were executed against the exact committed `memory-hierarchy.js` and `memory-hierarchy.test.mjs` source in an isolated V8 adapter: 21 assertions passed. The adapter is not the repository's Node test runner and does not qualify React, browser, native Rust or Windows behavior. A bilingual Playwright test was added to the existing browser suite; exact-head Actions are still required. Current feature head before documentation update: `99bb22de4f053f6ccdba2f06eb551e99f2daecc1`.
+
+
+### JSX qualification correction — 2026-12-13
+
+The first PR #698 build caught one extra closing wrapper in `MemoryHierarchyLab.tsx` (the React workbench parser failed before browser execution). Removed the unmatched wrapper; the failure was a JSX structure issue, not native-engine or model-validation evidence. All four initial workflow attempts were blocked at `npm run build`; the repository Tests workflow was still running when inspected. A new exact-head qualification cycle is required after this fix. The draft PR remains unmerged.
