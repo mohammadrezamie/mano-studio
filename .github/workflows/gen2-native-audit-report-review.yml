@@ -38,6 +38,9 @@ jobs:
         run: |
           python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
           if ($LASTEXITCODE -ne 0) { throw 'Notice staging failed' }
+          node stage-assets.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend/brand assets staging failed' }
+          if (!(Test-Path -LiteralPath 'src-tauri/icons/icon.ico' -PathType Leaf)) { throw 'Staged Windows icon missing' }
           cargo test --locked --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Native tests failed' }
           npx --yes @tauri-apps/cli@2.12.6 build --no-bundle -- --locked
