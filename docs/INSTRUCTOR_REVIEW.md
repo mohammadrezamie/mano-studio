@@ -2,7 +2,7 @@
 
 Use the current Rust desktop app to reproduce the conversion below, or inspect the original academic Python converter separately.
 
-1. [Download public Stable for Windows x64](DOWNLOADS.md#public-stable--v100). The Setup EXE and Portable ZIP do not require a GitHub account. Follow the download guide for prerequisites, checksums and installation limits. Beta is a separate prerelease.
+1. [Download current public Stable for Windows x64](DOWNLOADS.md#current-full-offline-releases--stable-101-and-beta-3). The full offline Setup EXE is the current manual download; no new Portable package is offered. Follow the download guide for prerequisites, checksums and installation limits. Beta is a separate prerelease.
 2. Open **RTL to Assembly**. Keep **Automatic detection**, paste the example, and choose **Translate**.
 3. Compare the output with the expected listing. To inspect the current implementation, start with the [Rust recognizer](../nextgen/core/src/rtl.rs) and [desktop translation commands](../nextgen/desktop/src-tauri/src/main.rs).
 
