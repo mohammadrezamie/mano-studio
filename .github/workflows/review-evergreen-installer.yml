@@ -119,6 +119,19 @@ jobs:
         run: |
           $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           if ($config.bundle.windows.webviewInstallMode.type -cne 'offlineInstaller' -or $config.bundle.windows.webviewInstallMode.silent -ne $true) { throw 'Offline WebView2 installer configuration required' }
+      - name: Verify the exact tested early-guard template before build
+        shell: pwsh
+        run: |
+          Push-Location ../release-checks/evergreen-guard
+          try {
+            python -m unittest -v test_guard_template
+            if ($LASTEXITCODE -ne 0) { throw 'Guard source tests failed' }
+            python guard_template.py --template "$env:RUNNER_TEMP/expected-guarded-installer.nsi"
+            if ($LASTEXITCODE -ne 0) { throw 'Guard generation failed' }
+            $actual = (Get-Content guarded-installer.nsi -Raw).Replace("`r`n","`n")
+            $expected = (Get-Content "$env:RUNNER_TEMP/expected-guarded-installer.nsi" -Raw).Replace("`r`n","`n")
+            if ($actual -cne $expected) { throw 'Guarded template differs from pinned generator' }
+          } finally { Pop-Location }
       - name: Build Windows NSIS stable candidate
         run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis -- --locked
       - name: Verify resolved lock unchanged and compute package hash
@@ -129,7 +142,7 @@ jobs:
           git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
           if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
           Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
-      - name: Verify review license source and generated NSIS page (do not launch Setup)
+      - name: Verify actual rendered agreement and early guard
         shell: pwsh
         run: |
           $cfg = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
@@ -139,15 +152,32 @@ jobs:
           if ((Get-FileHash $src).Hash -cne (Get-FileHash $notice).Hash) { throw 'Agreement notice differs from source' }
           $scripts = @(Get-ChildItem src-tauri/target -Recurse -File -Filter 'installer.nsi' | Where-Object { (Get-Content $_.FullName -Raw) -match 'MUI_PAGE_LICENSE' })
           if ($scripts.Count -ne 1) { throw 'Generated NSIS license page not uniquely observed' }
-          $text = Get-Content $scripts[0].FullName -Raw
-          if ($text -notmatch 'MUI_PAGE_LICENSE' -or $text -notmatch 'Evergreen|evergreen-review') { throw 'Generated license source not established' }
-          @{'channel'='stable';'agreement_sha256'=(Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant();'license_page_generated'=$true;'installer_executed'=$false;'silent_path_verified'=$false;'publisher_assent'=$false;'publication_approved'=$false} | ConvertTo-Json | Set-Content -Encoding utf8 evidence/evergreen-agreement-review.json
+          $text = (Get-Content $scripts[0].FullName -Raw).Replace("`r`n","`n")
+          $license = Join-Path $scripts[0].Directory.FullName 'license_file'
+          if (!(Test-Path -LiteralPath $license -PathType Leaf)) { throw 'Tauri rendered agreement file missing' }
+          if ([IO.File]::ReadAllText((Resolve-Path $license).Path) -cne [IO.File]::ReadAllText((Resolve-Path $src).Path)) { throw 'Rendered agreement text mismatch' }
+          foreach ($marker in @('!define MUI_LICENSEPAGE_CHECKBOX','!define MUI_PAGE_CUSTOMFUNCTION_LEAVE ManoLicenseLeave','Function ManoRequireAgreement','StrCpy $ManoAgreementAccepted 0','SetErrorLevel 2')) {
+            if (!$text.Contains($marker)) { throw "Rendered guard missing: $marker" }
+          }
+          foreach ($section in @('Function PageLeaveReinstall','Section WebView2','Section Install')) {
+            if (!$text.Contains($section+"`n  Call ManoRequireAgreement")) { throw "Guard not first in $section" }
+          }
+          $init = $text.Substring($text.IndexOf('Function .onInit'))
+          if ($init.IndexOf('SetErrorLevel 2') -lt 0 -or $init.IndexOf('SetErrorLevel 2') -gt $init.IndexOf('!insertmacro SetContext')) { throw 'Rendered early refusal missing' }
+          @{channel='stable';agreement_sha256=(Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant();rendered_guard=$true;publisher_assent=$false;publication_approved=$false} | ConvertTo-Json | Set-Content -Encoding utf8 evidence/evergreen-agreement-review.json
+      - name: Exercise actual built Setup refusal without accepting terms
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          & ../release-checks/evergreen-guard/test_actual_setup_refusal.ps1 -Channel stable -Setup $setups[0].FullName -Evidence evidence/evergreen-setup-refusal.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evergreen-stable-agreement-review-evidence
+          name: evergreen-stable-guarded-agreement-review-evidence
           path: |
             nextgen/desktop/evidence/evergreen-agreement-review.json
+            nextgen/desktop/evidence/evergreen-setup-refusal.json
             nextgen/desktop/evidence/setup-sha256.json
           if-no-files-found: warn
           retention-days: 7

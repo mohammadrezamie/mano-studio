@@ -41,7 +41,8 @@
         "headerImage": "icons/header.bmp",
         "sidebarImage": "icons/sidebar.bmp",
         "startMenuFolder": "Mano Studio Gen2",
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "template": "../../release-checks/evergreen-guard/guarded-installer.nsi"
       }
     },
     "resources": {
