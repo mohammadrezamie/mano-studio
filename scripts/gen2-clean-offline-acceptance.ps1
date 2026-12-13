@@ -55,6 +55,8 @@ $report=[ordered]@{
  guest_operator_attested=$true;non_elevated_token=$true;vm_model=$machine.Model
  windows_build=[Environment]::OSVersion.Version.ToString()
  phase='preflight';runtime_absent_before=$false;runtime_versions_after=@();offline_checks_passed=$false
+ installed_exe_sha256=$null;registered_version=$null;runtime_registry_after_verified=$false;native_package_assertion_performed=$false
+ external_fixture_sha256_before=$null;external_fixture_sha256_after=$null
  install_passed=$false;native_smoke_passed=$false;uninstall_passed=$false;external_fixture_preserved=$false
  missing_runtime_bootstrap_performed=$false;publication_approved=$false;automatic_install_approved=$false;error=$null
 }
@@ -70,12 +72,14 @@ try{
  $fixture=Join-Path $env:TEMP ('mano-offline-fixture-'+[Guid]::NewGuid().ToString('N')+'.rtl')
  [IO.File]::WriteAllText($fixture,'AC <- 0',[Text.UTF8Encoding]::new($false))
  $fixtureHash=Hash $fixture
+ $report.external_fixture_sha256_before=$fixtureHash
  $report.phase='install'
  Run-Checked $setupPath '/S'
  Assert-Disconnected
  $versions=@(RuntimeVersions)
  if(!$versions.Count){throw 'WebView2 registry still missing after Setup'}
  $report.runtime_versions_after=$versions
+ $report.runtime_registry_after_verified=$true
  $rows=@(Entries)
  if($rows.Count -ne 1 -or $rows[0].DisplayVersion -cne $spec.version -or ($rows[0].DisplayName -cne $spec.name -and $rows[0].DisplayName -cne ($spec.name+' '+$spec.version))){throw 'Wrong registered installation'}
  $row=$rows[0]
@@ -85,10 +89,19 @@ try{
  $exe=Join-Path $path 'mano-studio-gen2.exe'
  $uninstall=Join-Path $path 'uninstall.exe'
  foreach($p in @($path,$exe,$uninstall)){if((Get-Item -LiteralPath $p).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Installed reparse point rejected'}}
- if((Hash $exe) -cne $spec.exe){throw 'Installed executable hash mismatch'}
+ $report.installed_exe_sha256=Hash $exe
+ if($report.installed_exe_sha256 -cne $spec.exe){throw 'Installed executable hash mismatch'}
+ $report.registered_version=[string]$row.DisplayVersion
  $report.install_passed=$true
  $report.phase='native-smoke'
- Run-Checked $exe '--smoke-test --smoke-expect-package=nsis-registered'
+ if($Channel -ceq 'beta'){
+  Run-Checked $exe '--smoke-test --smoke-expect-package=nsis-registered'
+  $report.native_package_assertion_performed=$true
+ }else{
+  # Stable 1.0.1 does not implement the extra native package-evidence flag.
+  # Registered version/path and exact executable identity are independently checked above.
+  Run-Checked $exe '--smoke-test'
+ }
  Assert-Disconnected
  $report.native_smoke_passed=$true
  $report.phase='uninstall'
@@ -98,7 +111,8 @@ try{
  if((Test-Path -LiteralPath $exe) -or @(Entries).Count){throw 'Uninstall incomplete'}
  $report.uninstall_passed=$true
  Assert-Disconnected
- if((Hash $fixture) -cne $fixtureHash){throw 'External fixture changed'}
+ $report.external_fixture_sha256_after=Hash $fixture
+ if($report.external_fixture_sha256_after -cne $fixtureHash){throw 'External fixture changed'}
  $report.external_fixture_preserved=$true
  $report.offline_checks_passed=$true
  $report.missing_runtime_bootstrap_performed=$true
