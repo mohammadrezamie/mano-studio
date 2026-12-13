@@ -56,7 +56,12 @@ if($evidencePath -notmatch '^[A-Za-z]:\\' -or !(Test-Path -LiteralPath (Split-Pa
 AssertLocalPath (Split-Path $evidencePath -Parent)
 $guid='{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
 $runtimePaths=@("HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$guid","HKCU:\Software\Microsoft\EdgeUpdate\Clients\$guid","HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$guid","HKCU:\Software\WOW6432Node\Microsoft\EdgeUpdate\Clients\$guid")
-$roots=@($env:ProgramFiles,[Environment]::GetFolderPath('ProgramFilesX86'),$env:LOCALAPPDATA) | Sort-Object -Unique
+$roots=@(
+ [ordered]@{scope='machine';path=$env:ProgramFiles},
+ [ordered]@{scope='machine';path=[Environment]::GetFolderPath('ProgramFilesX86')},
+ [ordered]@{scope='user';path=$env:LOCALAPPDATA}
+)
+if(@($roots|Where-Object {!$_.path}).Count -or @($roots|ForEach-Object {$_.path}|Sort-Object -Unique).Count -ne 3){throw 'Expected distinct machine and user runtime roots'}
 function RuntimeSnapshot {
  $registrations=@()
  foreach($key in $runtimePaths){
@@ -71,8 +76,7 @@ function RuntimeSnapshot {
  }
  $binaries=@();$directories=0
  foreach($root in $roots){
-  if(!$root){throw 'Unknown runtime root'}
-  $dir=Join-Path $root 'Microsoft\EdgeWebView\Application'
+  $dir=Join-Path $root.path 'Microsoft\EdgeWebView\Application'
   if(Test-Path -LiteralPath $dir){
    AssertLocalPath $dir
    $directories++
@@ -81,7 +85,8 @@ function RuntimeSnapshot {
     if(Test-Path -LiteralPath $exe -PathType Leaf){
      if((Get-Item -LiteralPath $exe).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Runtime executable reparse point'}
      AssertLocalPath $exe
-     $binaries += [ordered]@{root=$root;version=$version.Name;sha256=(Hash $exe);last_write_utc=(Get-Item -LiteralPath $exe).LastWriteTimeUtc.ToString('o')}
+     if($version.Name -notmatch '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'){throw 'Malformed runtime executable version directory'}
+     $binaries += [ordered]@{root=$root.path;scope=$root.scope;version=$version.Name;sha256=(Hash $exe);last_write_utc=(Get-Item -LiteralPath $exe).LastWriteTimeUtc.ToString('o')}
     }
    }
   }
@@ -97,14 +102,13 @@ function AssertRuntime($s){
  if(!$selected.Count){$selected=@($s.registrations|Where-Object {$_.key -ieq $runtimePaths[1]});$machine=$false}
  if($selected.Count -ne 1){throw 'No eligible x64 installer runtime registration'}
  $v=$selected[0].version
- $matching=@($s.binaries|Where-Object {
-  $_.version -ceq $v -and $(if($machine){$_.root -ieq $env:ProgramFiles -or $_.root -ieq [Environment]::GetFolderPath('ProgramFilesX86')}else{$_.root -ieq $env:LOCALAPPDATA})
- })
+ $scope=if($machine){'machine'}else{'user'}
+ $matching=@($s.binaries|Where-Object {$_.version -ceq $v -and $_.scope -ceq $scope})
  if(!$matching.Count){throw 'Selected runtime registration has no same-scope matching executable'}
 }
 $regPaths=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
 function Entries {@(Get-ItemProperty $regPaths -ErrorAction SilentlyContinue|Where-Object {$_.DisplayName -like 'Mano Studio Gen2*'})}
-$report=[ordered]@{schema=3;manifest_sha256=$ManifestSha256;channel=$m.channel;version=$m.version;candidate_head=$m.candidate_head;source_tree=$m.source_tree;candidate_artifact_id=$m.candidate_artifact_id;setup_sha256=$m.setup_sha256;expected_exe_sha256=$m.exe_sha256;runtime_sha256=$m.runtime_sha256;agreement_sha256=$m.agreement_sha256;snapshot_id=$SnapshotId;initial_runtime=$InitialRuntime;review_reference=$m.review_reference;vm_manufacturer=$machine.Manufacturer;vm_model=$machine.Model;windows_build=[Environment]::OSVersion.Version.ToString();non_admin_token_observed=$true;network_checks=@();runtime_before=$null;runtime_after_install=$null;runtime_after_uninstall=$null;operator_observed_branch=$null;first_use_operator_reported=$false;installed_exe_sha256=$null;installed_notice_sha256=$null;registered_version=$null;external_fixture_before=$null;external_fixture_after=$null;install_passed=$false;native_smoke_passed=$false;uninstall_passed=$false;external_observer_reviewed=$false;publisher_assent_verified=$false;publication_approved=$false;automatic_install_approved=$false;phase='preflight';error=$null}
+$report=[ordered]@{schema=4;manifest_sha256=$ManifestSha256;channel=$m.channel;version=$m.version;candidate_head=$m.candidate_head;source_tree=$m.source_tree;candidate_artifact_id=$m.candidate_artifact_id;setup_sha256=$m.setup_sha256;expected_exe_sha256=$m.exe_sha256;runtime_sha256=$m.runtime_sha256;agreement_sha256=$m.agreement_sha256;snapshot_id=$SnapshotId;initial_runtime=$InitialRuntime;review_reference=$m.review_reference;vm_manufacturer=$machine.Manufacturer;vm_model=$machine.Model;windows_build=[Environment]::OSVersion.Version.ToString();non_admin_token_observed=$true;network_checks=@();runtime_before=$null;runtime_after_install=$null;runtime_after_uninstall=$null;operator_observed_branch=$null;first_use_operator_reported=$false;installed_exe_sha256=$null;installed_notice_sha256=$null;registered_version=$null;external_fixture_before=$null;external_fixture_after=$null;install_passed=$false;native_smoke_passed=$false;uninstall_passed=$false;external_observer_reviewed=$false;publisher_assent_verified=$false;publication_approved=$false;automatic_install_approved=$false;phase='preflight';error=$null}
 function Network([string]$stage){
  $active=@(Get-NetAdapter -IncludeHidden -ErrorAction Stop | Where-Object {$_.Status -eq 'Up'})
  $routes=@(Get-NetRoute -ErrorAction Stop | Where-Object {$_.DestinationPrefix -in @('0.0.0.0/0','::/0')})
