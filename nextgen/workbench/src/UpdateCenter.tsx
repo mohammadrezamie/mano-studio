@@ -1,5 +1,6 @@
 import {readPreference,writePreference} from "./preferences";
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import type {KeyboardEvent} from "react";
 import {readyToCheck,validOffer,validCheckReply,validProgress} from "./update-reply.js";
 import {CheckCircle2,Download,RefreshCw,ShieldCheck,X} from "lucide-react";
 
@@ -45,7 +46,27 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
   const saved=successKey?readPreference(successKey):null;
   setLastChecked(saved&&Number.isFinite(Date.parse(saved))?saved:"");
  },[successKey]);
- const channelLabel=useMemo(()=>channel==="stable"?t.stable:t.beta,[channel,t]);
+ const dialogRef=useRef<HTMLElement>(null),closeRef=useRef<HTMLButtonElement>(null),phaseRef=useRef<HTMLHeadingElement>(null);
+ const installSequence=useRef(0),cancelInFlight=useRef(false);
+ const [cancelling,setCancelling]=useState(false),[cancelRequested,setCancelRequested]=useState(false);
+ useLayoutEffect(()=>{closeRef.current?.focus();},[]);
+ useLayoutEffect(()=>{
+  const dialog=dialogRef.current,focused=document.activeElement;
+  if(!dialog)return;
+  if(!focused||!dialog.contains(focused)||(focused instanceof HTMLButtonElement&&focused.disabled)||(focused instanceof HTMLSelectElement&&focused.disabled)){
+   if(busy)phaseRef.current?.focus();else closeRef.current?.focus();
+  }
+ },[busy,progress?.phase,cancelling,cancelRequested]);
+ function close(){if(!busy)onClose();}
+ function keyboard(event:KeyboardEvent<HTMLElement>){
+  if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();return;}
+  if(event.key!=="Tab")return;
+  const items=Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), summary")).filter(el=>el.getClientRects().length>0);
+  const first=items[0],last=items.at(-1),focused=event.currentTarget.ownerDocument.activeElement;
+  if(!first){event.preventDefault();phaseRef.current?.focus();return;}
+  if(event.shiftKey&&(focused===first||!items.includes(focused as HTMLElement))){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey&&(focused===last||!items.includes(focused as HTMLElement))){event.preventDefault();first.focus();}
+ }
  useEffect(()=>{
   let alive=true,unlisten:(()=>void)|undefined;
   if(!invoke)return;
@@ -86,6 +107,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
   if(!invoke||!status||!canCheck||busy||!result?.update||result.ok!==true||result.available!==true||!validOffer(result.update,channel,status.app_version))return;
   if(!window.confirm(t.confirm.replace("{version}",result.update.version)))return;
   setBusy(true);setError("");setNotice("");
+  installSequence.current++;cancelInFlight.current=false;setCancelling(false);setCancelRequested(false);
   installTotal.current=result.update.size_bytes;
   installProgress.current={phase:"download",downloaded:0,total:result.update.size_bytes};
   setProgress(installProgress.current);
@@ -96,12 +118,18 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
     setError(errorText(response.code,response.message,lang));
    }else setNotice(response.message);
   }catch{setError(t.codes.GENERIC_ERROR);}
-  finally{installTotal.current=null;installProgress.current=null;setBusy(false);}
+  finally{installTotal.current=null;installProgress.current=null;installSequence.current++;cancelInFlight.current=false;setCancelling(false);setCancelRequested(false);setBusy(false);}
  }
  async function cancel(){
-  if(!invoke||installTotal.current===null||installProgress.current?.phase!=="download")return;
-  try{const response=await invoke<ActionResult>("cancel_update");if(!response.ok)setError(errorText(response.code,response.message,lang));else setNotice(t.cancelled);}
-  catch{setError(t.codes.GENERIC_ERROR);}
+  if(!invoke||installTotal.current===null||installProgress.current?.phase!=="download"||cancelRequested||cancelInFlight.current)return;
+  const sequence=installSequence.current;cancelInFlight.current=true;setCancelling(true);
+  try{
+   const response=await invoke<ActionResult>("cancel_update");
+   if(sequence!==installSequence.current)return;
+   if(!response.ok)setError(errorText(response.code,response.message,lang));
+   else{setCancelRequested(true);setNotice(t.cancelled);}
+  }catch{if(sequence===installSequence.current)setError(t.codes.GENERIC_ERROR);}
+  finally{if(sequence===installSequence.current){cancelInFlight.current=false;setCancelling(false);}}
  }
  const progressText=progress?.phase==="download"?t.download:progress?.phase==="verifying"?t.verify:progress?.phase==="installing"?t.launch:"";
  const desktopAvailable=Boolean(invoke);
@@ -114,9 +142,9 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
    observed==="unsupported"?(fa?"بررسی ثبت نصب پشتیبانی نمی‌شود":"Registration observation unsupported"):
    observed==="unverified"?(fa?"ثبت نصب تأیید نشده":"Registration unverified"):(fa?"اطلاعات ثبت نصب در دسترس نیست":"Registration evidence unavailable");
  const condition=(value:boolean)=>value?(fa?"تأیید شده":"Confirmed"):(fa?"تأیید نشده":"Not confirmed");
- return <div className="overlay updateOverlay" onKeyDown={e=>{if(e.key==="Escape")onClose();}}>
-  <section className="glass dialog updateDialog" role="dialog" aria-modal="true" aria-label={t.title}>
-   <header className="updateHeader"><div><span className="eyebrow">MANO STUDIO · GEN 2</span><h2>{t.title}</h2></div><button className="icon" aria-label={t.close} onClick={onClose}><X size={18}/></button></header>
+ return <div className="overlay updateOverlay">
+  <section ref={dialogRef} className="glass dialog updateDialog" role="dialog" aria-modal="true" aria-label={t.title} aria-busy={busy} onKeyDown={keyboard}>
+   <header className="updateHeader"><div><span className="eyebrow">MANO STUDIO · GEN 2</span><h2 ref={phaseRef} tabIndex={-1}>{t.title}</h2></div><button ref={closeRef} className="icon" aria-label={t.close} disabled={busy} onClick={close}><X size={18}/></button></header>
    {desktopAvailable&&status?<div className="updateMeta">
     <div><span>{t.installed}</span><strong dir="ltr">{status.app_version}</strong></div>
     <div><span>{t.channel}</span><strong>{status.installed_channel==="stable"?t.stable:status.installed_channel==="beta"?t.beta:t.preview}</strong></div>
@@ -146,11 +174,12 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
     <details className="updateDigest"><summary>{t.sha}</summary><code>{result.update.sha256}</code></details>
     <button className="primary" onClick={()=>void install()} disabled={!canCheck||busy}><Download size={15}/>{busy?t.installing:t.install}</button>
    </div>}
-   {progress&&<div className="updateProgress"><div><span>{progressText}</span><span dir="ltr">{formatBytes(progress.downloaded,lang)} / {formatBytes(progress.total,lang)}</span></div><progress max={progress.total||1} value={progress.downloaded}/><button className="secondary" onClick={()=>void cancel()} disabled={!busy||progress?.phase!=="download"}>{t.cancel}</button></div>}
+   {progress&&<div className="updateProgress"><div><span>{progressText}</span><span dir="ltr">{formatBytes(progress.downloaded,lang)} / {formatBytes(progress.total,lang)}</span></div><progress aria-label={progressText} max={progress.total||1} value={progress.downloaded}/><button className="secondary" onClick={()=>void cancel()} disabled={!busy||progress?.phase!=="download"||cancelling||cancelRequested}>{cancelling?(fa?"در حال درخواست لغو…":"Requesting cancellation…"):cancelRequested?t.cancelled:t.cancel}</button></div>}
    {error&&<p className="updateNotice" role="alert">{error}</p>}
    {notice&&<p className="updateNotice" role="status">{notice}</p>}
    <p className="updateSafety"><ShieldCheck size={16}/>{t.safety}</p>
-   <div className="updateFooter"><span>{t.desktop}</span><button onClick={onClose}>{t.close}</button></div>
+   {busy&&<p className="hint" role="status">{fa?"این پنجره تا پایان عملیات باز می‌ماند. دانلود را می‌توانید پیش از مرحله بررسی امضا لغو کنید.":"This window stays open until the operation finishes. A download can be cancelled before signature verification."}</p>}
+   <div className="updateFooter"><span>{t.desktop}</span><button disabled={busy} onClick={close}>{t.close}</button></div>
   </section>
  </div>;
 }

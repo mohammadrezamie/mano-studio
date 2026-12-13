@@ -2864,6 +2864,59 @@ test("Update Center disables cancellation once signature verification begins",as
 });
 
 
+test("Update Center keeps the active operation reachable and restores keyboard focus in both locales",async()=>{
+ const url="http://127.0.0.1:4319";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4319","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:520,height:760}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.cancelCount=0;
+     window.__TAURI__={core:{invoke:async command=>{
+      if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
+      if(command==="check_for_update")return {ok:true,code:"UPDATE_AVAILABLE",channel:"stable",current_version:"1.0.0",available:true,update:{version:"1.0.1",notes:"Release notes",published_at:null,size_bytes:1024,sha256:"a".repeat(64)}};
+      if(command==="install_update")return new Promise(resolve=>{window.finishInstall=resolve;});
+      if(command==="cancel_update"){window.cancelCount++;return new Promise(resolve=>{window.finishCancel=resolve;});}
+      return {};
+     }},event:{listen:async(_name,fn)=>{window.progressEvent=fn;return ()=>{};}}};
+    },lang);
+    page.on("dialog",d=>void d.accept());
+    await page.goto(url);
+    const trigger=page.getByRole("button",{name:lang==="fa"?"به‌روزرسانی‌ها":"Updates",exact:true});
+    await trigger.click();
+    const modal=page.locator(".updateDialog"),close=modal.locator(".updateHeader button"),footerClose=modal.locator(".updateFooter button");
+    await modal.waitFor();assert.equal(await close.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await page.locator("main.layout").evaluate(el=>el.inert),true);
+    await page.keyboard.press("Shift+Tab");assert.equal(await footerClose.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press("Tab");assert.equal(await close.evaluate(el=>document.activeElement===el),true);
+    await modal.locator(".updateCheckRow button").click();
+    await modal.locator(".updateCandidate button").click();
+    const cancel=modal.locator(".updateProgress button");
+    await cancel.waitFor();
+    assert.equal(await close.isDisabled(),true);assert.equal(await footerClose.isDisabled(),true);
+    await page.keyboard.press("Escape");assert.equal(await modal.isVisible(),true);
+    await cancel.click();await page.waitForFunction(()=>window.cancelCount===1);
+    assert.equal(await cancel.isDisabled(),true);
+    await page.evaluate(()=>window.finishCancel({ok:true,code:"CANCEL_REQUESTED",message:"Requested"}));
+    assert.equal(await cancel.isDisabled(),true);
+    await page.evaluate(()=>window.progressEvent({payload:{phase:"verifying",downloaded:1024,total:1024}}));
+    await page.evaluate(()=>window.progressEvent({payload:{phase:"download",downloaded:0,total:1024}}));
+    await page.waitForFunction(()=>document.querySelector(".updateProgress progress")?.value===1024);
+    assert.equal(await cancel.isDisabled(),true);
+    await page.evaluate(()=>window.finishInstall({ok:false,code:"DOWNLOAD_CANCELLED",message:"Cancelled"}));
+    await modal.locator("[role=alert]").waitFor();
+    await page.keyboard.press("Escape");await modal.waitFor({state:"detached"});
+    assert.equal(await page.locator("main.layout").evaluate(el=>el.inert),false);
+    assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
 test("Update Center localizes release-feed rejection in Persian",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4172","--strictPort"],{stdio:"ignore"});
  let browser;
