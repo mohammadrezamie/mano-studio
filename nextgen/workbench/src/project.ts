@@ -5,7 +5,7 @@ import {ARCH_PROJECT_LIMIT,readArchitecturePayload,type ArchitectureProject} fro
 import {readCpuCheckpoint,type SavedCpuCheckpoint} from "./savedCpuCheckpoint";
 import {pins} from "./model";
 import type {Circuit,Part,Wire,Kind,WideArity} from "./model";
-import {CIRCUIT_CANVAS,CIRCUIT_POSITION_LIMIT,DEFAULT_CIRCUIT_EXTENT,DEFAULT_CIRCUIT_ORIGIN,MAX_CIRCUIT_EXTENT,expandedLayoutExtent,offsetForCircuitAxis} from "./circuitCanvas";
+import {CIRCUIT_CANVAS,CIRCUIT_POSITION_LIMIT,DEFAULT_CIRCUIT_EXTENT,DEFAULT_CIRCUIT_ORIGIN,MAX_CIRCUIT_EXTENT,circuitAxisUpper,expandedLayoutExtent,offsetForCircuitAxis} from "./circuitCanvas";
 import type {CircuitExtent,CircuitOrigin} from "./circuitCanvas";
 
 export const PROJECT_LIMIT=1024*1024;
@@ -194,9 +194,16 @@ function importQtCircuit(raw:unknown):Circuit{
  // Retry only when legacy files omit enough positions to exhaust one frame.
  // Every attempt keeps the explicit coordinates and electrical document intact.
  for(;;){
-  const originX=offsetForCircuitAxis(explicit.map(p=>p.x),extent.width-CIRCUIT_CANVAS.partWidth);
-  const originY=offsetForCircuitAxis(explicit.map(p=>p.y),extent.height-CIRCUIT_CANVAS.partHeight);
-  if(originX===null||originY===null)legacyUnsupported();
+  const originX=offsetForCircuitAxis(explicit.map(p=>p.x),extent.width,CIRCUIT_CANVAS.partWidth);
+  const originY=offsetForCircuitAxis(explicit.map(p=>p.y),extent.height,CIRCUIT_CANVAS.partHeight);
+  if(originX===null||originY===null){
+   // A decimal boundary can require the next representable extent even when
+   // the rounded coordinate span fit. Keep strict bounds on the native file.
+   if((originX===null&&extent.width>=MAX_CIRCUIT_EXTENT.width)||
+      (originY===null&&extent.height>=MAX_CIRCUIT_EXTENT.height))legacyUnsupported();
+   extent={width:extent.width+(originX===null?1:0),height:extent.height+(originY===null?1:0)};
+   continue;
+  }
   const canvasOrigin={x:originX,y:originY};
   const placed=new Map(positions);
   for(const node of nodes){
@@ -462,7 +469,7 @@ function parseProject(text:string,inspectCpu:boolean,homeBytes?:number):Circuit{
  if(raw.nodes.length>MAX_CIRCUIT_PARTS||raw.wires.length>MAX_WIRES)throw Error("PROJECT_LIMIT");
  const nodes:Part[]=[],wires:Wire[]=[],ids=new Set<string>(),probeNames=new Set<string>();
  for(const n of raw.nodes){
-  if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,canvasOrigin.x,canvasOrigin.x+canvasExtent.width-CIRCUIT_CANVAS.partWidth)||!position(n.y,canvasOrigin.y,canvasOrigin.y+canvasExtent.height-CIRCUIT_CANVAS.partHeight))fail();
+  if(!record(n)||!id(n.id)||ids.has(n.id)||typeof n.type!=="string"||!Object.hasOwn(pins,n.type)||!position(n.x,canvasOrigin.x,circuitAxisUpper(canvasOrigin.x,canvasExtent.width,CIRCUIT_CANVAS.partWidth))||!position(n.y,canvasOrigin.y,circuitAxisUpper(canvasOrigin.y,canvasExtent.height,CIRCUIT_CANVAS.partHeight)))fail();
   const type=n.type as Kind;
   // Older Gen 2 editors also wrote value:0 on newly placed non-input gates.
   const fields=["id","type","x","y"];

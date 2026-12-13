@@ -33,3 +33,9 @@ The bounded expanded canvas is at most 3,680 by 1,760 logical units, including e
 A native circuit file records optional `canvasExtent` only when expanded, along with an optional `canvasOrigin` if shifted. Ordinary and prior offset-only envelopes keep their original interpretation, and earlier strict Gen 2 builds can reject the expanded metadata rather than discarding it. Keep the original file if older-version interoperability is required. The camera mode and scroll position are not stored.
 
 The browser regression uses an actual Qt-writer fixture spanning both axes. It checks both viewport modes, component selection and scroll, keyboard and pointer edits, true circuit output, save/reopen, invalid envelope rejection, and deterministic placement of a 92-part Qt document with omitted positions. These are engineering checks, not a new public release or a claim that arbitrary legacy circuit drawings can be migrated.
+
+## Fractional frame boundaries
+
+A diagram whose leftmost and rightmost (or topmost and bottommost) parts sit exactly on a frame's limits can use fractional coordinates. The importer chooses a representable viewport origin that actually contains the saved coordinates according to the native file validator. If needed and still within the existing maximum, it grows only the affected axis by one logical unit. It never rounds, moves, or clips the imported parts. Files that cannot fit a supported viewport remain rejected without changing the open work; native file bounds are not relaxed.
+
+The bilingual browser regression uses an ordinary-width and a maximum-width Qt envelope, verifies the unchanged coordinates and wire identity in a native download, and reopens that exact file.
