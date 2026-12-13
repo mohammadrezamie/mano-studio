@@ -1616,6 +1616,16 @@ async function ready(){
    await clickWhenEnabled('[data-testid="micro-run"]',97);
    await wait(()=>sourceNode("micro-final-ac")?.textContent==="AC 000A"&&sourceNode("micro-stop")?.textContent==="STEP_LIMIT · 3","Reopened native microprogram increments");
    }
+   { stage=98;
+   await clickWhenEnabled('[data-testid="jump-academy-capture"]',98);
+   sourceNode("arch-composition").open=true;
+   await clickWhenEnabled('[data-testid="arch-compose"]',98);
+   await clickWhenEnabled('[data-testid="arch-apply"]',98);
+   await clickWhenEnabled('[data-testid="arch-run"]',98);
+   await wait(()=>sourceNode("arch-position")?.textContent?.replace(/\s/g,"")==="0/16","Composed native trace initial");
+   await clickWhenEnabled('[data-testid="arch-last"]',98);
+   await wait(()=>sourceNode("arch-value-Acc_Q")?.textContent==="OUT 000E"&&sourceNode("arch-value-Read_P")?.textContent==="IN FFFE","Composed native register/RAM old-edge ordering");
+   }
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
