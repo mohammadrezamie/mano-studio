@@ -31,7 +31,7 @@ Design circuits, translate register-transfer notation, inspect processor executi
 <table>
 <tr>
 <td width="50%" align="center"><a href="docs/assets/gen2-december/forward/home-light.png"><img src="docs/assets/gen2-december/forward/home-light.png" alt="Forward Academy light theme preview"></a><br><strong>Forward · Light theme</strong></td>
-<td width="50%" align="center"><a href="docs/assets/gen2-v1/home-dark.png"><img src="docs/assets/gen2-v1/home-dark.png" alt="Public Stable 1.0.0 dark theme"></a><br><strong>Public Stable 1.0.0</strong></td>
+<td width="50%" align="center"><a href="docs/assets/gen2-december/beta2/home-dark.png"><img src="docs/assets/gen2-december/beta2/home-dark.png" alt="Beta 2 candidate dark workbench"></a><br><strong>Beta 2 · candidate preview</strong></td>
 </tr>
 </table>
 
@@ -104,7 +104,7 @@ These are original Chromium screenshots from successful workbench tests, not gen
 
 ### Forward Academy · development preview, not released
 
-<div align="center"><a href="docs/GEN2_DECEMBER_GALLERY.md"><img src="docs/assets/gen2-december/forward/home-dark.png" width="900" alt="Forward Academy latest workbench preview"></a><br><strong>Forward workbench · latest design direction</strong></div>
+<p>The Forward line is the latest design direction. The screenshots below show its editor, native CPU workspace, circuit laboratory and bilingual Academy; none is represented as a public download.</p>
 
 <table>
 <tr><td width="50%"><a href="docs/assets/gen2-december/forward/refined-rtl-dark.png"><img src="docs/assets/gen2-december/forward/refined-rtl-dark.png" alt="Forward RTL workbench"></a><br><strong>RTL workspace</strong></td><td width="50%"><a href="docs/assets/gen2-december/forward/refined-cpu-fa.png"><img src="docs/assets/gen2-december/forward/refined-cpu-fa.png" alt="Forward Basic Computer workspace"></a><br><strong>Basic Computer · فارسی</strong></td></tr>
