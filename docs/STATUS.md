@@ -934,3 +934,8 @@ Previous exact head `310720a3b887c324d6add1f9db888cdf694c6934` passed repository
 
 
 The cross-layer boundary now rejects preallocated future pages, loss of a previously resident frame, inconsistent first-access fault/write/writeback flags, malformed owner/page arrays, more than 256 requests and inconsistent hit/read traffic. Its four pure test bodies passed 300 assertions in a V8 adapter against the exact authored sources (JSON cloning for plain fixture values). The adapter is not Node, Rust, React or Chromium; full exact-head qualification remains required.
+
+
+## Staged native CPU/cache replay — 2026-12-13
+
+Separate stacked follow-up to PR #698. Reuse the native cache implementation for 12-bit CPU memory recordings seeded by the real 4,096-word image; keep original Chapter 12 API and bounds. Verify recorded fetch/read values and final effective memory against an independent architectural word oracle, preserve write-back semantics and exact event/clock identity. Add bilingual CPU replay inspection, explicit prefix/full capture, per-kind and traffic metrics, line/offset and bounded event window, stale-result guard and seek without reexecution. Authored real MicroComputer Rust tests, IPC tests, pure helpers and bilingual browser fixtures. Exact-head helper check in V8 adapter: 8335 assertions across five bodies; browser source syntax registered 87 direct test registrations. Actual Rust/React/browser/Windows qualification pending. Graphify consulted, main index stale. No new public release.

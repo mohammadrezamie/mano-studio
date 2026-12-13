@@ -8,3 +8,4 @@ export function prepareCpuCacheReplay(image:unknown,events:unknown,throughClock:
 export function validateCpuCacheReply(reply:unknown,prepared:CpuCachePrepared,config:CpuCacheConfig):reply is CpuCacheReply;
 export function cpuCacheStats(frames:CpuCacheFrame[]):{byKind:Record<TraceEvent["kind"],{hits:number;misses:number}>;totals:CpuCacheTotals};
 export function cpuCacheWindow(length:number,index:number,maximum?:number):{start:number;end:number};
+export function cpuCachePrefixCount(events:readonly TraceEvent[],clock:number):number;

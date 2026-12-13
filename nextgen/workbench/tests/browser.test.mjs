@@ -5545,3 +5545,90 @@ test("Cross-layer memory pipeline chains native paging into four cache mappings 
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("CPU cache replay captures the native recording, preserves 12-bit addresses and rejects stale or invalid replies in both locales",async()=>{
+ const url="http://127.0.0.1:4291";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4291","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:1280,height:900}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const image=[[256,0x2ffe],[257,0x3fff],[258,0x7001],[4094,0xcafe],[4095,0]];
+     const initial={pc:256,ar:0,ir:0,dr:0,ac:0,sc:0,e:false,i:false,running:true,fgi:false,fgo:true,ien:false,input:0,output:0,r:false,tr:0};
+     const events=[
+      {clock:2,kind:"fetch",address:256,word:0x2ffe},
+      {clock:5,kind:"read",address:4094,word:0xcafe},
+      {clock:8,kind:"fetch",address:257,word:0x3fff},
+      {clock:11,kind:"write",address:4095,word:0xcafe},
+      {clock:13,kind:"fetch",address:258,word:0x7001}
+     ];
+     const timings=[0,1,2,3,4,5,0,1,2,3,4,0,1,2,3];
+     const frames=timings.map((timing,i)=>{
+      const clock=i+1,e=events.find(x=>x.clock===clock),end=[6,11,15].includes(clock);
+      const regs={...initial,pc:clock<2?256:clock<8?257:clock<13?258:259,ar:e?.address??0,ir:clock<2?0:clock<8?0x2ffe:clock<13?0x3fff:0x7001,dr:clock>=5?0xcafe:0,ac:clock>=6?0xcafe:0,sc:end?0:timing+1,running:clock!==15};
+      return {timing,registers:regs,memory_read:e&&e.kind!=="write"?[e.address,e.word]:null,memory_write:e?.kind==="write"?[e.address,e.word]:null,rtl:"Recorded fixture",source_line:null};
+     });
+     window.cpuCacheCalls=[];window.cpuExecutions=0;window.cpuCacheCorrupt=false;window.cpuCacheDeferred=false;window.cpuCacheRelease=null;
+     const known=[
+      {hit:false,tag:8,set:0,offset:0,way:0,ram_reads:4,ram_writes:0,line:{data:[0x2ffe,0x3fff,0x7001,0],dirty:false},totals:{hits:0,misses:1,reads:4,writes:0}},
+      {hit:false,tag:127,set:7,offset:2,way:0,ram_reads:4,ram_writes:0,line:{data:[0,0,0xcafe,0],dirty:false},totals:{hits:0,misses:2,reads:8,writes:0}},
+      {hit:true,tag:8,set:0,offset:1,way:0,ram_reads:0,ram_writes:0,line:{data:[0x2ffe,0x3fff,0x7001,0],dirty:false},totals:{hits:1,misses:2,reads:8,writes:0}},
+      {hit:true,tag:127,set:7,offset:3,way:0,ram_reads:0,ram_writes:0,line:{data:[0,0,0xcafe,0xcafe],dirty:true},totals:{hits:2,misses:2,reads:8,writes:0}},
+      {hit:true,tag:8,set:0,offset:2,way:0,ram_reads:0,ram_writes:0,line:{data:[0x2ffe,0x3fff,0x7001,0],dirty:false},totals:{hits:3,misses:2,reads:8,writes:0}}
+     ];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="trace_cpu"){window.cpuExecutions++;return {initial,image,frames,stop:"HALT"};}
+      if(command!=="trace_cpu_cache")throw Error("Unexpected native command "+command);
+      window.cpuCacheCalls.push(structuredClone(args));
+      const expected=events.filter(e=>e.clock<=args.clocks);
+      if(JSON.stringify(args.events)!==JSON.stringify(expected)||JSON.stringify(args.image)!==JSON.stringify(image)||args.ways!==1||args.replacement!=="lru")throw Error("Invalid recorded-cache fixture request");
+      const reply={ways:args.ways,replacement:args.replacement,policy:args.policy,through_clock:args.clocks,frames:expected.map((e,i)=>({...e,...structuredClone(known[i]),value:e.word,evicted_block:null,written_back:false}))};
+      if(args.policy==="through"&&reply.frames.length>=4){
+       reply.frames[3].line.dirty=false;reply.frames[3].ram_writes=1;
+       for(const f of reply.frames.slice(3))f.totals.writes=1;
+      }
+      if(window.cpuCacheCorrupt)reply.frames[0].value^=1;
+      if(window.cpuCacheDeferred)return await new Promise(resolve=>{window.cpuCacheRelease=()=>resolve(reply);});
+      return reply;
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-cpu").click();
+    const source="ORG 100\nLDA X\nSTA Y\nHLT\nORG FFE\nX, HEX CAFE\nY, HEX 0000\nEND";
+    await get("cpu-source").fill(source);await get("cpu-run").click();await get("cpu-cache-replay").waitFor();
+    await get("cpu-cache-replay").locator("summary").click();
+    await get("cpu-cache-scope").selectOption("selected");assert.equal(await get("cpu-cache-run").isDisabled(),true);
+    await get("cpu-next").click();await get("cpu-next").click();await get("cpu-cache-run").click();await get("cpu-cache-result").waitFor();
+    assert.equal(await get("cpu-cache-result-clock").textContent(),"2 / 15");assert.equal(await get("cpu-cache-position").textContent(),"1 / 1");
+    assert.equal(await get("cpu-cache-word").textContent(),"2FFE");assert.equal(await get("cpu-cache-misses").textContent(),"1");
+    await get("cpu-last").click();assert.equal(await get("cpu-cache-result-clock").textContent(),"2 / 15");
+    await get("cpu-cache-scope").selectOption("whole");assert.equal(await get("cpu-cache-result").count(),0);
+    await get("cpu-cache-run").click();await get("cpu-cache-result").waitFor();
+    assert.equal(await get("cpu-cache-hits").textContent(),"3");assert.equal(await get("cpu-cache-misses").textContent(),"2");
+    assert.match(await get("cpu-cache-kind-fetch").textContent(),/2 \/ 3/);
+    await get("cpu-cache-clock-5").click();assert.equal(await get("cpu-cache-address").textContent(),"FFE");assert.equal(await get("cpu-cache-word").textContent(),"CAFE");
+    assert.equal(await get("cpu-cache-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");
+    await get("cpu-cache-clock-11").click();assert.equal(await get("cpu-cache-address").textContent(),"FFF");assert.equal(await get("cpu-cache-line").locator("[data-active=true]").textContent(),lang==="fa"?"واژه 3CAFE":"Word 3CAFE");
+    await get("cpu-cache-seek").click();assert.match(await get("cpu-clock").textContent(),/^11 \/ 15/);
+    assert.equal(await get("cpu-cache-result-clock").textContent(),"15 / 15");
+    assert.equal(await page.evaluate(()=>window.cpuExecutions),1);assert.equal(await get("cpu-source").inputValue(),source);
+    assert.deepEqual(await page.evaluate(()=>window.cpuCacheCalls.map(c=>[c.clocks,c.events.length])),[[2,1],[15,5]]);
+    await page.setViewportSize({width:520,height:900});await get("cpu-cache-result").scrollIntoViewIfNeeded();
+    assert.equal(await get("cpu-cache-replay").evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1&&el.getBoundingClientRect().left>=-1),true);
+    await page.setViewportSize({width:1280,height:900});
+    await get("cpu-cache-policy").selectOption("through");await get("cpu-cache-run").click();await get("cpu-cache-result").waitFor();await get("cpu-cache-clock-11").click();
+    assert.match(await get("cpu-cache-result").textContent(),/R 0 · W 1/);
+    await page.evaluate(()=>window.cpuCacheCorrupt=true);await get("cpu-cache-run").click();await get("cpu-cache-error").waitFor();assert.equal(await get("cpu-cache-result").count(),0);
+    await page.evaluate(()=>{window.cpuCacheCorrupt=false;window.cpuCacheDeferred=true;});await get("cpu-cache-run").click();
+    await page.waitForFunction(()=>typeof window.cpuCacheRelease==="function");
+    await get("cpu-source").fill(source+"\n; changed draft");await page.evaluate(()=>window.cpuCacheRelease());
+    assert.equal(await get("cpu-cache-result").count(),0);assert.equal(await get("cpu-cache-replay").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

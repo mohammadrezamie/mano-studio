@@ -51,3 +51,10 @@ export function cpuCacheWindow(length,index,maximum=24){
  const start=Math.max(0,Math.min(index-Math.floor(maximum/2),length-maximum));
  return {start,end:Math.min(length,start+maximum)};
 }
+
+/** Only called with the already validated, strictly ordered event stream. */
+export function cpuCachePrefixCount(events,clock){
+ let lo=0,hi=events.length;
+ while(lo<hi){const mid=lo+Math.floor((hi-lo)/2);if(events[mid].clock<=clock)lo=mid+1;else hi=mid;}
+ return lo;
+}

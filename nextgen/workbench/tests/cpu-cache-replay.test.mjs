@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareCpuCacheReplay,validateCpuCacheReply,cpuCacheStats,cpuCacheWindow} from "../src/cpu-cache-replay.js";
+import {prepareCpuCacheReplay,validateCpuCacheReply,cpuCacheStats,cpuCacheWindow,cpuCachePrefixCount} from "../src/cpu-cache-replay.js";
 const image=[[0x100,0x2ffe],[0x101,0x3fff],[0x102,0x7001],[0xffe,0xcafe],[0xfff,0]];
 const events=[
  {clock:2,kind:"fetch",address:0x100,word:0x2ffe},
@@ -59,4 +59,10 @@ test("bounded event window always includes selection without rendering the full 
  const e=Array.from({length:4096},(_,i)=>({clock:i+1,kind:"write",address:i,word:i}));
  assert.equal(prepareCpuCacheReplay([],e,4096,4096).events.length,4096);
  assert.deepEqual(cpuCacheWindow(0,0),{start:0,end:0});
+});
+
+test("prefix count agrees with a linear oracle for every clock in a dense sparse-clock recording",()=>{
+ const events=Array.from({length:1365},(_,i)=>({clock:3*i+2,kind:"read",address:i,word:0}));
+ for(let clock=0;clock<=4096;clock++)assert.equal(cpuCachePrefixCount(events,clock),events.filter(e=>e.clock<=clock).length);
+ assert.equal(cpuCachePrefixCount([],4096),0);
 });
