@@ -5229,7 +5229,7 @@ test("Guided polling routes every explicit native action and isolates the indepe
      return {session,revision,trace:structuredClone(trace)};
     }}};
    },{lang,image:pollingImage,stages:pollingStages});
-   const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-cpu").click();
+   const get=id=>page.getByTestId(id),registers=async(...names)=>Promise.all(names.map(name=>get("cpu-polling-register-"+name).locator("bdi").textContent()));await page.goto(url);await get("nav-cpu").click();
    const original=await get("cpu-source").inputValue();await get("nav-learn").click();await get("jump-academy-io").click();await get("learn-io-polling").click();
    assert.equal(await get("cpu-source").inputValue(),original);assert.equal(await get("cpu-polling-lesson").evaluate(el=>el.open),true);assert.equal(await get("cpu-polling-lesson").locator("summary").evaluate(el=>document.activeElement===el),true);
    assert.equal(await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length),0);await get("cpu-polling-load").click();await get("cpu-example-cancel").click();assert.equal(await get("cpu-source").inputValue(),original);assert.equal(await get("cpu-polling-load").evaluate(el=>document.activeElement===el),true);
@@ -5248,6 +5248,22 @@ test("Guided polling routes every explicit native action and isolates the indepe
     assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),String(i+1));
     assert.equal(await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length),i+2);
     if(i===1||i===4)assert.equal(await get("cpu-polling-feedback-"+i).getAttribute("data-correct"),String(i===4));
+    if(i===3)assert.deepEqual(await registers("PC","AC","INPR","OUTR","FGI","FGO"),["101","A5C3","42","00","1","0"]);
+    if(i===5){
+     assert.deepEqual(await registers("PC","AC","INPR","OUTR","FGI","FGO"),["104","A542","42","00","0","0"]);
+     const callsBeforeReplay=await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length);
+     await get("cpu-polling-lesson").locator("tbody tr").nth(3).locator("button").click();
+     assert.deepEqual(await registers("PC","AC","INPR","OUTR","FGI","FGO"),["101","A5C3","42","00","1","0"]);
+     await get("cpu-polling-return-live").click();
+     assert.deepEqual(await registers("PC","AC","INPR","OUTR","FGI","FGO"),["104","A542","42","00","0","0"]);
+     assert.equal(await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length),callsBeforeReplay);
+    }
+    if(i===8)assert.deepEqual(await registers("OUTR","FGO"),["00","1"]);
+    if(i===10)assert.deepEqual(await registers("OUTR","FGO"),["42","0"]);
+    if(i===15)assert.deepEqual(await registers("INPR","FGI","OUTR","FGO"),["A5","1","42","0"]);
+    if(i===17)assert.deepEqual(await registers("AC","INPR","FGI"),["A5A5","A5","0"]);
+    if(i===22)assert.deepEqual(await registers("OUTR","FGO"),["A5","0"]);
+    if(i===23)assert.deepEqual(await registers("OUTR","FGO"),["A5","1"]);
     if(i===2){
      assert.equal(await get("cpu-polling-prediction-score").getAttribute("data-answered"),"1");
      assert.equal(await get("cpu-polling-meter").evaluate(el=>el.value),3);
@@ -5262,6 +5278,7 @@ test("Guided polling routes every explicit native action and isolates the indepe
      assert.equal(await get("cpu-polling-snapshot").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
      assert.equal(await get("cpu-polling-return-live").count(),0);
      await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-compact-"+lang+".png",animations:"disabled"});
+     await page.setViewportSize({width:390,height:844});assert.equal(await get("cpu-polling-lesson").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-mobile-"+lang+".png",animations:"disabled"});
      await get("nav-learn").click();await get("jump-academy-io").click();await get("learn-io-polling").click();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"3");assert.equal(await get("cpu-polling-next").isEnabled(),true);
     }
    }
