@@ -87,3 +87,73 @@ test("Qt CPU checkpoint inspection preserves actual saved memory, source and the
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Saved Qt Assembly can be recovered exactly without running or replacing the draft",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port",String(port),"--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const original=JSON.parse((await fixture("qt-cpu-edited-memory.mano")).buffer);
+  const source="; یادداشت\r\n"+original.payload.source;
+  const input=file("نمونه‌برنامه.mano",JSON.stringify({...original,payload:{...original.payload,source}}));
+  for(const [language,width] of [["en",1280],["fa",390]]){
+   for(const desktop of [false,true]){
+    const context=await browser.newContext({viewport:{width,height:900},acceptDownloads:true});
+    const page=await context.newPage();page.setDefaultTimeout(2200);
+    const get=id=>page.getByTestId(id);
+    const errors=[],egress=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+    await page.addInitScript(({language,desktop})=>{
+     localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",language);
+     if(!desktop)return;
+     window.checkpointSaves=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command!=="save_export_file")return {};
+      window.checkpointSaves.push(args);
+      if(window.checkpointSaves.length===1)return new Promise(resolve=>{window.finishCheckpointSave=()=>resolve(null);});
+      if(window.checkpointSaves.length===2)throw Error("DISPOSABLE_SAVE_FAILURE");
+      return args.fileName;
+     }}};
+    },{language,desktop});
+    await page.goto(origin);await get("nav-cpu").click();await get("cpu-source").fill("INC\nHLT");await get("nav-home").click();
+    await get("home-project-input").setInputFiles(input);
+    await get("cpu-checkpoint-preview").waitFor();
+    assert.equal(await get("cpu-checkpoint-save-source").count(),0);
+    await get("cpu-checkpoint-source-toggle").click();
+    const button=get("cpu-checkpoint-save-source"),status=get("cpu-checkpoint-save-status");
+    await button.waitFor();
+    if(desktop){
+     await button.click();
+     assert.equal(await button.isDisabled(),true);
+     assert.deepEqual(await page.evaluate(()=>window.checkpointSaves),[{content:source,fileName:"نمونه‌برنامه-recovered.asm",format:"asm"}]);
+     await page.evaluate(()=>window.finishCheckpointSave());
+     await status.filter({hasText:language==="fa"?/لغو/:/cancelled/}).waitFor();
+     await button.click();
+     await status.filter({hasText:language==="fa"?/خطا/:/could not be saved/}).waitFor();
+     await button.click();
+     await status.filter({hasText:/نمونه‌برنامه-recovered\.asm/}).waitFor();
+     assert.equal((await page.evaluate(()=>window.checkpointSaves)).length,3);
+    }else{
+     const pending=page.waitForEvent("download");
+     await button.click();
+     const saved=await pending;
+     assert.match(saved.suggestedFilename(),/^نمونه[‌_]برنامه-recovered\.asm$/u);
+     assert.deepEqual(await readFile(await saved.path()),Buffer.from(source,"utf8"));
+    }
+    assert.equal(await get("cpu-checkpoint-source").textContent(),source);
+    assert.deepEqual(input.buffer,Buffer.from(JSON.stringify({...original,payload:{...original.payload,source}})));
+    const binary=structuredClone(original);binary.payload.source="HLT\u0000";
+    await get("home-project-input").setInputFiles(file("binary-legacy.mano",JSON.stringify(binary)));
+    await get("cpu-checkpoint-preview").getByText("binary-legacy.mano",{exact:true}).waitFor();
+    await get("cpu-checkpoint-source-toggle").click();
+    assert.equal(await button.isDisabled(),true);
+    await get("cpu-checkpoint-source-blocked").waitFor();
+    await get("nav-cpu").click();assert.equal(await get("cpu-source").inputValue(),"INC\nHLT");
+    assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+    await context.close();
+   }
+  }
+ }finally{await browser?.close();server.kill();}
+});

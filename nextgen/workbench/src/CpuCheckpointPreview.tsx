@@ -1,12 +1,14 @@
 import {useEffect,useRef,useState} from "react";
 import type {SavedCpuProject} from "./project";
+import {native,saveExportFile} from "./model";
+import {sourceExportName} from "./sourceExportName";
 import {cpuRegisterOrder,cpuRegisterWidths,parseSavedCpuAddress} from "./savedCpuCheckpoint";
 import "./state-file-preview.css";
 import "./cpu-checkpoint-preview.css";
 
 const words={
- en:{title:"Saved Basic Computer snapshot",close:"Close preview",readOnly:"Read-only. No execution, restored history or changes to the open draft.",halted:"Halted at save",paused:"Not halted at save",steps:"Saved instruction count",registers:"Saved registers",memory:"Saved memory",address:"Hex memory address",go:"Go to address",previous:"Previous 16 words",next:"Next 16 words",badAddress:"Enter a hexadecimal address from 000 through FFF.",word:"Word",stop:"Breakpoint",pc:"Saved PC",source:"Saved Assembly source",unverified:"Source is shown exactly as stored. Compatibility and execution are not verified.",breakpoints:"Saved breakpoints"},
- fa:{title:"وضعیت ذخیره‌شدهٔ کامپیوتر پایه",close:"بستن پیش‌نمایش",readOnly:"فقط برای مشاهده؛ نه اجرا می‌شود، نه تاریخچه بازیابی می‌شود و نه پیش‌نویس باز تغییر می‌کند.",halted:"هنگام ذخیره متوقف بود",paused:"هنگام ذخیره متوقف نشده بود",steps:"تعداد دستورهای ذخیره‌شده",registers:"ثبات‌های ذخیره‌شده",memory:"حافظهٔ ذخیره‌شده",address:"آدرس شانزده‌شانزدهی حافظه",go:"رفتن به آدرس",previous:"۱۶ کلمهٔ قبلی",next:"۱۶ کلمهٔ بعدی",badAddress:"یک آدرس شانزده‌شانزدهی از 000 تا FFF وارد کنید.",word:"کلمه",stop:"نقطهٔ توقف",pc:"شمارندهٔ برنامه",source:"سورس اسمبلی ذخیره‌شده",unverified:"سورس عیناً نمایش داده می‌شود. سازگاری و اجرای آن بررسی نشده است.",breakpoints:"نقاط توقف ذخیره‌شده"},
+ en:{title:"Saved Basic Computer snapshot",close:"Close preview",readOnly:"Read-only. No execution, restored history or changes to the open draft.",halted:"Halted at save",paused:"Not halted at save",steps:"Saved instruction count",registers:"Saved registers",memory:"Saved memory",address:"Hex memory address",go:"Go to address",previous:"Previous 16 words",next:"Next 16 words",badAddress:"Enter a hexadecimal address from 000 through FFF.",word:"Word",stop:"Breakpoint",pc:"Saved PC",source:"Saved Assembly source",unverified:"Source is shown exactly as stored. Compatibility and execution are not verified.",breakpoints:"Saved breakpoints",save:"Save Assembly copy",saving:"Saving Assembly copy…",saved:"Assembly copy saved: ",download:"Assembly download started.",cancelled:"Save cancelled.",failed:"Assembly copy could not be saved.",blocked:"The saved source contains a NUL character and cannot be exported as a text file."},
+ fa:{title:"وضعیت ذخیره‌شدهٔ کامپیوتر پایه",close:"بستن پیش‌نمایش",readOnly:"فقط برای مشاهده؛ نه اجرا می‌شود، نه تاریخچه بازیابی می‌شود و نه پیش‌نویس باز تغییر می‌کند.",halted:"هنگام ذخیره متوقف بود",paused:"هنگام ذخیره متوقف نشده بود",steps:"تعداد دستورهای ذخیره‌شده",registers:"ثبات‌های ذخیره‌شده",memory:"حافظهٔ ذخیره‌شده",address:"آدرس شانزده‌شانزدهی حافظه",go:"رفتن به آدرس",previous:"۱۶ کلمهٔ قبلی",next:"۱۶ کلمهٔ بعدی",badAddress:"یک آدرس شانزده‌شانزدهی از 000 تا FFF وارد کنید.",word:"کلمه",stop:"نقطهٔ توقف",pc:"شمارندهٔ برنامه",source:"سورس اسمبلی ذخیره‌شده",unverified:"سورس عیناً نمایش داده می‌شود. سازگاری و اجرای آن بررسی نشده است.",breakpoints:"نقاط توقف ذخیره‌شده",save:"ذخیرهٔ یک کپی از اسمبلی",saving:"در حال ذخیرهٔ کپی اسمبلی…",saved:"کپی اسمبلی ذخیره شد: ",download:"دانلود اسمبلی شروع شد.",cancelled:"ذخیره لغو شد.",failed:"خطا در ذخیرهٔ کپی اسمبلی.",blocked:"سورس ذخیره‌شده نویسهٔ NUL دارد و نمی‌توان آن را به‌عنوان فایل متنی ذخیره کرد."},
 };
 const hex=(n:number,d:number)=>n.toString(16).toUpperCase().padStart(d,"0");
 export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuProject;lang:"en"|"fa";onClose:()=>void}){
@@ -14,6 +16,27 @@ export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuPro
  const header=useRef<HTMLHeadingElement>(null);
  const [base,setBase]=useState(start&~15),[query,setQuery]=useState(hex(start,3)),[bad,setBad]=useState(false);
  const [sourceOpen,setSourceOpen]=useState(false);
+ const saveBusy=useRef(false);
+ const [saveStatus,setSaveStatus]=useState<{state:"saving"|"saved"|"download"|"cancelled"|"failed";path?:string}|null>(null);
+ const sourceBlocked=c.source.includes("\u0000");
+ async function recoverSource(){
+  if(saveBusy.current||sourceBlocked)return;
+  const name=sourceExportName(project.name.replace(/\.mano$/i,"")+"-recovered.mano","asm");
+  saveBusy.current=true;setSaveStatus({state:"saving"});
+  try{
+   if(native){
+    const path=await saveExportFile(c.source,name,"asm");
+    setSaveStatus(path?{state:"saved",path}:{state:"cancelled"});
+   }else{
+    const url=URL.createObjectURL(new Blob([c.source],{type:"text/plain;charset=utf-8"}));
+    try{
+     const link=document.createElement("a");link.href=url;link.download=name;link.click();
+     setSaveStatus({state:"download"});
+    }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+   }
+  }catch{setSaveStatus({state:"failed"});}
+  finally{saveBusy.current=false;}
+ }
  useEffect(()=>{header.current?.focus();setBase(start&~15);setQuery(hex(start,3));setBad(false);setSourceOpen(false);},[project,start]);
  function page(next:number){
   setBase(next);setQuery(hex(next,3));setBad(false);
@@ -47,6 +70,15 @@ export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuPro
    </table>
   </div>
   <button type="button" data-testid="cpu-checkpoint-source-toggle" aria-expanded={sourceOpen} aria-controls={sourceOpen?"cpu-checkpoint-source":undefined} onClick={()=>setSourceOpen(v=>!v)}>{t.source}</button>
-  {sourceOpen&&<><p>{t.unverified}</p><pre id="cpu-checkpoint-source" role="region" aria-label={t.source} data-testid="cpu-checkpoint-source" tabIndex={0} dir="ltr">{c.source}</pre></>}
+  {sourceOpen&&<>
+   <p>{t.unverified}</p>
+   <pre id="cpu-checkpoint-source" role="region" aria-label={t.source} data-testid="cpu-checkpoint-source" tabIndex={0} dir="ltr">{c.source}</pre>
+   <div className="cpuCheckpointActions">
+    <button type="button" data-testid="cpu-checkpoint-save-source" onClick={()=>void recoverSource()}
+     disabled={sourceBlocked||saveStatus?.state==="saving"} aria-describedby={sourceBlocked?"cpu-checkpoint-source-blocked":undefined}>{t.save}</button>
+    <output role="status" data-testid="cpu-checkpoint-save-status">{saveStatus&&<>{t[saveStatus.state]}{saveStatus.path&&<bdi>{saveStatus.path}</bdi>}</>}</output>
+   </div>
+   {sourceBlocked&&<p id="cpu-checkpoint-source-blocked" data-testid="cpu-checkpoint-source-blocked">{t.blocked}</p>}
+  </>}
  </section>;
 }
