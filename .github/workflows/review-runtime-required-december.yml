@@ -52,6 +52,13 @@ jobs:
         working-directory: candidate/nextgen/desktop
         shell: pwsh
         run: |
+          # Generate only the original installer artwork; do not rebuild or restage the app.
+          node --input-type=module -e "import {generateBrandIcons} from './brand-icons.mjs'; import {writeInstallerArt} from './installer-art.mjs'; import {resolve} from 'node:path'; await generateBrandIcons(process.cwd()); await writeInstallerArt(resolve('src-tauri/icons'),resolve('../workbench/src/brand.svg'));"
+          if ($LASTEXITCODE -ne 0) { throw 'Original artwork generation failed' }
+          foreach ($name in @('icon.ico','header.bmp','sidebar.bmp','brand-icon-evidence.json')) {
+            if (!(Test-Path -LiteralPath (Join-Path 'src-tauri/icons' $name))) { throw ('Missing generated artwork: '+$name) }
+          }
+          Copy-Item src-tauri/icons/brand-icon-evidence.json "$env:RUNNER_TEMP/runtime-review/brand-icon-evidence.json"
           $env:CARGO_TARGET_DIR = Join-Path (Resolve-Path src-tauri).Path 'target'
           npx --yes @tauri-apps/cli@2.12.6 bundle --bundles nsis --no-sign --no-binary-patching --ci
           if ($LASTEXITCODE -ne 0) { throw 'Bundle-only review failed' }
@@ -68,5 +75,6 @@ jobs:
             ${{ runner.temp }}/runtime-review/stage.json
             ${{ runner.temp }}/runtime-review/runtime-required-result.json
             ${{ runner.temp }}/runtime-review/nsis-listing.txt
+            ${{ runner.temp }}/runtime-review/brand-icon-evidence.json
           if-no-files-found: warn
           retention-days: 14

@@ -46,18 +46,19 @@ try{
     if($text -match 'NSISdl::download|install_webview2:|update_webview:|MicrosoftEdgeWebView2RuntimeInstaller\.exe|MicrosoftEdgeWebview2Setup\.exe' -or $text -notmatch 'INSTALLWEBVIEW2MODE ""'){throw 'Runtime acquisition path or wrong mode'}
     if(([regex]::Matches($text,'Call ManoRequireSystemRuntime')).Count -ne 4){throw 'Missing early/runtime/install/maintenance guard'}
     $report.rendered_template_sha256=Hash $scripts[0].FullName
-    $seven=(Get-Command 7z.exe -ErrorAction Stop).Source
+    $seven=Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+    if(!(Test-Path -LiteralPath $seven)){$seven=(Get-Command 7z.exe -ErrorAction Stop).Source}
     $listing=& $seven l -slt $setup.FullName
     if($LASTEXITCODE -ne 0){throw 'Cannot inspect NSIS archive'}
     $listing | Set-Content (Join-Path $evidence 'nsis-listing.txt')
     if(($listing -join [Environment]::NewLine) -match '(?i)Path = .*?(MicrosoftEdgeWebView2RuntimeInstaller|MicrosoftEdgeWebview2Setup|msedgewebview2|WebView2Loader\.dll)'){throw 'Unexpected runtime file member'}
     $report.runtime_redistributable_absent=$true
     $report.phase='predicate-fixture'
-    $compiler=@(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'tauri') -Recurse -File -Filter 'makensis.exe' -ErrorAction SilentlyContinue)
-    if($compiler.Count -ne 1){throw 'Expected one Tauri NSIS compiler'}
+    $compiler=Join-Path $env:LOCALAPPDATA 'tauri/NSIS/makensis.exe'
+    if(!(Test-Path -LiteralPath $compiler)){throw 'Expected exact Tauri NSIS compiler path'}
     Push-Location $evidence
     try{
-      & $compiler[0].FullName '/V2' 'runtime-predicate-fixture.nsi'
+      & $compiler '/V2' 'runtime-predicate-fixture.nsi'
       if($LASTEXITCODE -ne 0){throw 'Synthetic version predicate compile failed'}
       $fixture=Join-Path $evidence 'runtime-predicate-fixture.exe'
       $cases=@()
