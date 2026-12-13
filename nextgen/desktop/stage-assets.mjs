@@ -77,6 +77,8 @@ await copyFile(resolve(sdkRoot,"SOURCES.md"),resolve(sdkNoticeRoot,"SOURCES.md")
 // Review-only agreement: one text source for NSIS, UI and installed notices.
 const agreementReview=resolve(workbench,"src/evergreen-review.txt");
 await copyFile(agreementReview,resolve(notices,"Evergreen-Agreement-REVIEW.txt"));
+// Preserve attribution for the modified, MIT-licensed Tauri installer template.
+await copyFile(resolve(root,"../release-checks/evergreen-guard/UPSTREAM-LICENSE-MIT.txt"),resolve(notices,"Tauri-NSIS-template-LICENSE.txt"));
 // The SDK texts do not clear the separate Evergreen runtime or full native redistribution.
 // The selected SVG is the only source of the native icon.
 await generateBrandIcons(root);
