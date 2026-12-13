@@ -1,3 +1,7 @@
+## 2026-12-13 — machine-word round-trip audit
+
+[Native word verification](GEN2_MACHINE_WORD_AUDIT.md) compares emitted/recompiled instruction words or complete allocated program images, without guessing unresolved operands. Shared bilingual on-demand audit. Exact qualification pending.
+
 ## 2026-12-13 — native translation instruction origins
 
 [Instruction origin explorer](GEN2_TRANSLATION_ORIGINS.md): exact native source anchors and emitted output row ranges in both directions, including guided sequences and full programs. Bilingual search, paging and selection; no inferred mapping or execution claim. Integrated qualification pending.
