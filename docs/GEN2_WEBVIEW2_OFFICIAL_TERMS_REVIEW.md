@@ -12,3 +12,8 @@ Run 49050863474 failed closed before clicking because multiple visible x64 contr
 ## Third observation attempt — bounded diagnostic capture
 
 Run 49051458610 uniquely identified the standalone x64 card but did not observe the required terms; acceptance and download remained false. Microsoft Learn (https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#offline-deployment and https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy, checked 2026-12-13) confirms the offline bundling route and interactive terms dialog. This retry separates visible dialog text from frame body, observes first-party popup frames as well, normalizes whitespace for section recognition, excludes baseline text, preserves partial recognizable text and bounded frame diagnostics. Read-only request guards reject download endpoints, executable/archive paths and non-read methods; service workers disabled. No second click, no acceptance, no candidate bytes, no publication. 5 isolated text classifier assertions passed; URL guard tests require actual Node runtime and Chromium observation remains pending. A blocked request or changed official dialog must be reviewed, not treated as consent. Graphify main a2b6e4f queried; exact review source inspected.
+
+
+## Owner-supplied terms received
+
+See [clause-by-clause compliance review](GEN2_EVERGREEN_COMPLIANCE_REVIEW.md). Do not repeat automated observation solely to recover missing text. Review transcription is not independent capture, assent or publication approval. Existing frozen packaging needs a demonstrated agreement and user-notice path.
