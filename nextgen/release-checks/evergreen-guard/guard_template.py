@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+from offline_contract import enforce_offline
 
 ROOT = Path(__file__).resolve().parent
 UPSTREAM = ROOT / "upstream-installer.nsi"
@@ -44,7 +45,7 @@ def patch(text):
         if text.count(old) != 1:
             raise ValueError("Missing or ambiguous upstream anchor: " + old[:80])
         text = text.replace(old, new, 1)
-    return text
+    return enforce_offline(text)
 
 def generate(data):
     # Check exact bytes; support Windows checkout newline conversion only by

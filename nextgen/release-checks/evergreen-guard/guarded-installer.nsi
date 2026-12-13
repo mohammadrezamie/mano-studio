@@ -64,6 +64,12 @@ ${StrLoc}
 !define WEBVIEW2BOOTSTRAPPERPATH "{{webview2_bootstrapper_path}}"
 !define WEBVIEW2INSTALLERPATH "{{webview2_installer_path}}"
 !define MINIMUMWEBVIEW2VERSION "{{minimum_webview2_version}}"
+!if "${INSTALLWEBVIEW2MODE}" != "offlineInstaller"
+  !error "Mano requires the bundled offline WebView2 standalone installer"
+!endif
+!if "${WEBVIEW2INSTALLERPATH}" == ""
+  !error "Mano requires a local WebView2 standalone installer file"
+!endif
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}"
 !define MANUKEY "Software\${MANUFACTURER}"
 !define MANUPRODUCTKEY "${MANUKEY}\${PRODUCTNAME}"
@@ -528,6 +534,90 @@ Function ManoRequireAgreement
   ${EndIf}
 FunctionEnd
 
+Function ManoVersionPresent
+  ; $4 must be a nonzero, four-part numeric version. Output $5=1 or 0.
+  StrCpy $5 0
+  StrCpy $6 0
+  StrCpy $7 0
+  StrCpy $8 0
+  StrCpy $9 0
+  StrLen $R9 $4
+  ${If} $R9 = 0
+  ${OrIf} $R9 > 64
+    Return
+  ${EndIf}
+  mano_pv_loop:
+    StrCpy $R9 $4 1 $6
+    ${If} $R9 == ""
+      ${If} $7 = 3
+      ${AndIf} $8 > 0
+      ${AndIf} $9 = 1
+        StrCpy $5 1
+      ${EndIf}
+      Return
+    ${EndIf}
+    ${If} $R9 == "."
+      ${If} $8 = 0
+        Return
+      ${EndIf}
+      IntOp $7 $7 + 1
+      StrCpy $8 0
+    ${Else}
+      ${If} $R9 == "0"
+      ${OrIf} $R9 == "1"
+      ${OrIf} $R9 == "2"
+      ${OrIf} $R9 == "3"
+      ${OrIf} $R9 == "4"
+      ${OrIf} $R9 == "5"
+      ${OrIf} $R9 == "6"
+      ${OrIf} $R9 == "7"
+      ${OrIf} $R9 == "8"
+      ${OrIf} $R9 == "9"
+        IntOp $8 $8 + 1
+        ${If} $R9 != "0"
+          StrCpy $9 1
+        ${EndIf}
+      ${Else}
+        Return
+      ${EndIf}
+    ${EndIf}
+    IntOp $6 $6 + 1
+    Goto mano_pv_loop
+FunctionEnd
+
+Function ManoVersionSuitable
+  Call ManoVersionPresent
+  !if "${MINIMUMWEBVIEW2VERSION}" != ""
+    ${If} $5 = 1
+      ${VersionCompare} "${MINIMUMWEBVIEW2VERSION}" "$4" $R0
+      ${If} $R0 = 1
+        StrCpy $5 0
+      ${EndIf}
+    ${EndIf}
+  !endif
+FunctionEnd
+
+Function ManoSelectRuntime
+  StrCpy $4 $2
+  Call ManoVersionSuitable
+  ${If} $5 != 1
+    StrCpy $4 $3
+    Call ManoVersionSuitable
+  ${EndIf}
+FunctionEnd
+
+Function ManoFindRuntime
+  StrCpy $2 ""
+  StrCpy $3 ""
+  ${If} ${RunningX64}
+    ReadRegStr $2 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
+  ${Else}
+    ReadRegStr $2 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
+  ${EndIf}
+  ReadRegStr $3 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
+  Call ManoSelectRuntime
+FunctionEnd
+
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode
   ${IfNot} ${Errors}
@@ -620,94 +710,31 @@ FunctionEnd
 
 Section WebView2
   Call ManoRequireAgreement
-  ; Check if Webview2 is already installed and skip this section
-  ${If} ${RunningX64}
-    ReadRegStr $4 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
+  Call ManoFindRuntime
+  ${If} $5 = 1
+    DetailPrint "Suitable WebView2 runtime already registered; skipping bundled installer."
   ${Else}
-    ReadRegStr $4 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
-  ${EndIf}
-  ${If} $4 == ""
-    ReadRegStr $4 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
-  ${EndIf}
-
-  ${If} $4 == ""
-    ; Webview2 installation
-    ;
-    ; Skip if updating
-    ${If} $UpdateMode <> 1
-      !if "${INSTALLWEBVIEW2MODE}" == "downloadBootstrapper"
-        Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
-        DetailPrint "$(webview2Downloading)"
-        NSISdl::download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe"
-        Pop $0
-        ${If} $0 == "success"
-          DetailPrint "$(webview2DownloadSuccess)"
-        ${Else}
-          DetailPrint "$(webview2DownloadError)"
-          Abort "$(webview2AbortError)"
-        ${EndIf}
-        StrCpy $6 "$TEMP\MicrosoftEdgeWebview2Setup.exe"
-        Goto install_webview2
-      !endif
-
-      !if "${INSTALLWEBVIEW2MODE}" == "embedBootstrapper"
-        Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
-        File "/oname=$TEMP\MicrosoftEdgeWebview2Setup.exe" "${WEBVIEW2BOOTSTRAPPERPATH}"
-        DetailPrint "$(installingWebview2)"
-        StrCpy $6 "$TEMP\MicrosoftEdgeWebview2Setup.exe"
-        Goto install_webview2
-      !endif
-
-      !if "${INSTALLWEBVIEW2MODE}" == "offlineInstaller"
-        Delete "$TEMP\MicrosoftEdgeWebView2RuntimeInstaller.exe"
-        File "/oname=$TEMP\MicrosoftEdgeWebView2RuntimeInstaller.exe" "${WEBVIEW2INSTALLERPATH}"
-        DetailPrint "$(installingWebview2)"
-        StrCpy $6 "$TEMP\MicrosoftEdgeWebView2RuntimeInstaller.exe"
-        Goto install_webview2
-      !endif
-
-      Goto webview2_done
-
-      install_webview2:
-        DetailPrint "$(installingWebview2)"
-        ; $6 holds the path to the webview2 installer
-        ExecWait "$6 ${WEBVIEW2INSTALLERARGS} /install" $1
-        ${If} $1 = 0
-          DetailPrint "$(webview2InstallSuccess)"
-        ${Else}
-          DetailPrint "$(webview2InstallError)"
-          Abort "$(webview2AbortError)"
-        ${EndIf}
-      webview2_done:
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\MicrosoftEdgeWebView2RuntimeInstaller.exe" "${WEBVIEW2INSTALLERPATH}"
+    DetailPrint "$(installingWebview2)"
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\MicrosoftEdgeWebView2RuntimeInstaller.exe" ${WEBVIEW2INSTALLERARGS} /install' $1
+    ${If} ${Errors}
+      Delete "$PLUGINSDIR\MicrosoftEdgeWebView2RuntimeInstaller.exe"
+      SetErrorLevel 3
+      Abort "$(webview2AbortError)"
     ${EndIf}
-  ${Else}
-    !if "${MINIMUMWEBVIEW2VERSION}" != ""
-      ${VersionCompare} "${MINIMUMWEBVIEW2VERSION}" "$4" $R0
-      ${If} $R0 = 1
-        update_webview:
-          DetailPrint "$(installingWebview2)"
-          ${If} ${RunningX64}
-            ReadRegStr $R1 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate" "path"
-          ${Else}
-            ReadRegStr $R1 HKLM "SOFTWARE\Microsoft\EdgeUpdate" "path"
-          ${EndIf}
-          ${If} $R1 == ""
-            ReadRegStr $R1 HKCU "SOFTWARE\Microsoft\EdgeUpdate" "path"
-          ${EndIf}
-          ${If} $R1 != ""
-            ; Chromium updater docs: https://source.chromium.org/chromium/chromium/src/+/main:docs/updater/user_manual.md
-            ; Modified from "HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft EdgeWebView\ModifyPath"
-            ExecWait `"$R1" /install appguid=${WEBVIEW2APPGUID}&needsadmin=true` $1
-            ${If} $1 = 0
-              DetailPrint "$(webview2InstallSuccess)"
-            ${Else}
-              MessageBox MB_ICONEXCLAMATION|MB_ABORTRETRYIGNORE "$(webview2InstallError)" IDIGNORE ignore IDRETRY update_webview
-              Quit
-              ignore:
-            ${EndIf}
-          ${EndIf}
-      ${EndIf}
-    !endif
+    Delete "$PLUGINSDIR\MicrosoftEdgeWebView2RuntimeInstaller.exe"
+    ${If} $1 != 0
+      SetErrorLevel 3
+      Abort "$(webview2AbortError)"
+    ${EndIf}
+    Call ManoFindRuntime
+    ${If} $5 != 1
+      SetErrorLevel 3
+      Abort "$(webview2AbortError)"
+    ${EndIf}
+    DetailPrint "$(webview2InstallSuccess)"
   ${EndIf}
 SectionEnd
 

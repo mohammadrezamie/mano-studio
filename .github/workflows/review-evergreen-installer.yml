@@ -170,6 +170,12 @@ jobs:
           $init = $text.Substring($text.IndexOf('Function .onInit'))
           if ($init.IndexOf('SetErrorLevel 2') -lt 0 -or $init.IndexOf('SetErrorLevel 2') -gt $init.IndexOf('!insertmacro SetContext')) { throw 'Rendered early refusal missing' }
           @{channel='beta';agreement_sha256=(Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant();rendered_guard=$true;publisher_assent=$false;publication_approved=$false} | ConvertTo-Json | Set-Content -Encoding utf8 evidence/evergreen-agreement-review.json
+      - name: Verify offline prerequisite member and compiled synthetic skip/install decision
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          & ../release-checks/evergreen-guard/test_offline_prerequisite.ps1 -Channel beta -Setup $setups[0].FullName -Evidence evidence
       - name: Exercise actual built Setup refusal without accepting terms
         shell: pwsh
         run: |
@@ -200,5 +206,7 @@ jobs:
             nextgen/desktop/evidence/evergreen-setup-refusal.json
             nextgen/desktop/evidence/evergreen-interactive-cancel.json
             nextgen/desktop/evidence/setup-sha256.json
+            nextgen/desktop/evidence/offline-prerequisite-review.json
+            nextgen/desktop/evidence/offline-nsis-listing.txt
           if-no-files-found: warn
           retention-days: 7
