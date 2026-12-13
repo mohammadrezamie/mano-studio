@@ -1,0 +1,43 @@
+name: Beta 2 installed preference persistence review
+on:
+  pull_request:
+    branches: [main]
+    paths: ['release-approvals/gen2-beta2-preferences-input.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preferences:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'test/gen2-beta2-preferences'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify and stage frozen exact packages
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r=Get-Content release-approvals/gen2-beta2-preferences-input.json -Raw | ConvertFrom-Json
+          if ($r.publication_approved -ne $false -or $r.head -cne 'ed8e2752e3795ece254f13d7ff075404ea9ec755') { throw 'Wrong review input' }
+          python scripts/verify_gen2_beta2_candidate.py --head $r.head --run $r.run --artifact $r.artifact --stage beta2-preferences-input
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
+          $verified=Get-Content beta2-preferences-input/evidence.json -Raw | ConvertFrom-Json
+          if($verified.artifact_sha256 -cne $r.artifact_sha256 -or $verified.tree -cne '4b95dc9184072e8eda75de9a4e059e3e5fe31c1a'){throw 'Exact artifact identity mismatch'}
+      - name: Exercise real installed settings and cross-channel isolation across restart and upgrade
+        shell: pwsh
+        run: ./scripts/gen2-beta2-preferences.ps1 -InputDirectory beta2-preferences-input
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-beta2-installed-preferences-evidence
+          path: |
+            beta2-preferences-input/evidence.json
+            beta2-preferences-input/preferences-result.json
+          if-no-files-found: warn
+          retention-days: 30
