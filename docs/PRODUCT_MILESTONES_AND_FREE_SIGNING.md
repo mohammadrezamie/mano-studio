@@ -39,3 +39,7 @@ The owner requires continuous improvement of aesthetics, optimization and user-f
 ## Next integrated milestone
 
 Forward Beta: establish an evidence-backed product checkpoint, with a coherent RTL/ASM/Computer task flow, UX improvements and measurable performance; implement the next real shared simulation/lesson slice, and prepare the zero-cost trust workflow in parallel. The current issue ledger is the source of truth for scope; record each verified feature and remaining gap in English. A public release decision follows evidence, not the number of commits.
+
+## Owner clarification — continuation means sustained execution (13 December 2026)
+
+For every continuation request, pursue the most impactful feasible coherent milestone through implementation, evidence and safe integration, rather than returning after the first minor edit or routine test poll. If external qualification is running, advance compatible work or resolve a different concrete blocker; preserve the active exact head and avoid redundant full builds. Keep a durable English continuation record in a milestone document, issue or PR with outcomes, source identity, actual checks, blockers and next action. Do not pad the record with repeated status-only entries or manufacture changes merely to appear busy. Session/tool limitations and external gates must be reported honestly. The owner expects high-quality progress, not a promised duration or asynchronous assistant activity.
