@@ -59,3 +59,9 @@ test("Export is deterministic, complete and explicitly scoped, even for entry-on
  assert.equal(JSON.parse(formatWordAuditReport(max,false,"json")).rows.length,4096);assert.equal(formatWordAuditReport(max,false,"csv").trimEnd().split("\r\n").length,4097);
  assert.throws(()=>formatWordAuditReport({...a,matches:true},false,"json"));
 });
+
+test("Worst-case 4096-row audit reports remain inside dedicated four MiB file limit",()=>{
+ const rows=Array.from({length:4096},(_,i)=>({key:i+1,expected:word(0),actual:word(65535)}));
+ const a=validateWordAudit({...listing,matches:false,rows},false,true);assert.ok(a);
+ for(const format of ["json","csv"])assert.ok(new TextEncoder().encode(formatWordAuditReport(a,true,format)).length<4*1024*1024);
+});

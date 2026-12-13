@@ -1,3 +1,7 @@
+## 2026-12-13 — classroom audit native Save As
+
+Save complete JSON/CSV audit evidence directly using native atomic export, with separate bounds and explicit cancel/error status. [Details](GEN2_MACHINE_WORD_AUDIT.md#native-save-as-for-report-files). Integrated qualification pending.
+
 ## 2026-12-13 — classroom audit report copy
 
 Copy complete JSON or CSV from either machine-word audit, with explicit scope, omissions, entry, XOR and bit differences. See [audit report](GEN2_MACHINE_WORD_AUDIT.md#classroom-evidence-export-forward-development). Frozen releases unaffected; integrated checks pending.

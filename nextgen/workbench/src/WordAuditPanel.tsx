@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef,useState,useMemo} from "react";
 import {validateWordAudit,auditPage,auditBits,formatWordAuditReport} from "./word-audit.js";
 import type {WordAudit,AuditWord} from "./word-audit.js";
 import {diagnostic,localizeDiagnostic} from "./rtl";
+import {saveExportFile} from "./model";
 import type {Diagnostic} from "./rtl";
 import "./word-audit.css";
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
@@ -10,22 +11,33 @@ const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disabled}:{id:"rtl"|"reverse";lang:"en"|"fa";assembly:string;rtl:string|null;program:boolean;guided:boolean;active:boolean;disabled:boolean}){
  const fa=lang==="fa",[result,setResult]=useState<WordAudit|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<{stage:string;diagnostic:Diagnostic}|null>(null),[onlyChanged,setOnlyChanged]=useState(false),[page,setPage]=useState(0),[selected,setSelected]=useState<number|null>(null);
  const [reportFormat,setReportFormat]=useState<"json"|"csv">("json"),[reportState,setReportState]=useState<"idle"|"pending"|"copied"|"manual">("idle");
- const reportEpoch=useRef(0);
+ const [saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState<"idle"|"saved"|"cancelled"|"failed">("idle");
+ const saveLock=useRef(false),reportEpoch=useRef(0);
  const epoch=useRef(0),lock=useRef(false);
  useLayoutEffect(()=>{epoch.current++;lock.current=false;setResult(null);setBusy(false);setError(null);setOnlyChanged(false);setPage(0);setSelected(null);return()=>{epoch.current++;};},[assembly,rtl,program,active]);
  const view=useMemo(()=>result?auditPage(result.rows,onlyChanged,page):null,[result,onlyChanged,page]);
- useLayoutEffect(()=>{reportEpoch.current++;setReportState("idle");return()=>{reportEpoch.current++;};},[result,reportFormat,guided,active,disabled]);
+ useLayoutEffect(()=>{reportEpoch.current++;setReportState("idle");setSaveStatus("idle");return()=>{reportEpoch.current++;};},[result,reportFormat,guided,active,disabled]);
  const report=useMemo(()=>result?formatWordAuditReport(result,guided,reportFormat):"",[result,guided,reportFormat]);
  async function copyReport(){
-  if(!active||disabled||!result||reportState==="pending")return;
+  if(!active||disabled||!result||reportState==="pending"||saveLock.current)return;
   const request=++reportEpoch.current;setReportState("pending");
   try{if(typeof navigator.clipboard?.writeText!=="function")throw Error("Clipboard unavailable");await navigator.clipboard.writeText(report);if(request===reportEpoch.current)setReportState("copied");}
   catch{if(request===reportEpoch.current)setReportState("manual");}
  }
+ async function saveReport(){
+  if(!active||disabled||!result||reportState==="pending"||saveLock.current)return;
+  const request=++reportEpoch.current;saveLock.current=true;setSaving(true);setSaveStatus("idle");
+  try{
+   const name=(id==="rtl"?"mano-rtl-audit":"mano-assembly-audit")+"."+reportFormat;
+   const saved=await saveExportFile(report,name,reportFormat==="json"?"audit_json":"audit_csv");
+   if(request===reportEpoch.current)setSaveStatus(saved?"saved":"cancelled");
+  }catch{if(request===reportEpoch.current)setSaveStatus("failed");}
+  finally{saveLock.current=false;setSaving(false);}
+ }
  const detail=result?.rows.find(r=>r.key===selected);
  const bits=detail?auditBits(detail):null;
  async function run(){
-  if(!active||disabled||lock.current||!tauri?.core?.invoke)return;
+  if(!active||disabled||lock.current||saveLock.current||!tauri?.core?.invoke)return;
   const current=++epoch.current;lock.current=true;setBusy(true);setResult(null);setError(null);setPage(0);setOnlyChanged(false);setSelected(null);
   try{
    const reply=await tauri.core.invoke<unknown>("verify_translation_words",{assembly,rtl,program});
@@ -43,7 +55,7 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
  const cell=(w:AuditWord|null)=>w===null?"—":hex(w.word)+(program?(w.data?" · DATA":" · WORD"):"");
  const scoped=program?(fa?"تصویر حافظه، نوع داده/دستور و ENTRY":"Allocated memory, data/instruction kind and ENTRY"):(fa?"فقط ترتیب کلمات دستور؛ بدون اثبات چیدمان و داده‌ها":"Instruction words in source order only; not layout or data");
  return <section className="wordAudit" data-testid={id+"-word-audit"}>
-  <div className="wordAuditHeading"><h3>{fa?"آزمون رفت‌وبرگشت کلمات ماشین":"Machine-word round-trip audit"}</h3><button type="button" data-testid={id+"-audit-run"} disabled={!active||disabled||busy||!tauri?.core?.invoke} onClick={()=>void run()}>{busy?(fa?"در حال بررسی…":"Checking…"):(fa?"بررسی واقعی":"Run audit")}</button></div>
+  <div className="wordAuditHeading"><h3>{fa?"آزمون رفت‌وبرگشت کلمات ماشین":"Machine-word round-trip audit"}</h3><button type="button" data-testid={id+"-audit-run"} disabled={!active||disabled||busy||saving||!tauri?.core?.invoke} onClick={()=>void run()}>{busy?(fa?"در حال بررسی…":"Checking…"):(fa?"بررسی واقعی":"Run audit")}</button></div>
   <p className="hint">{rtl===null?(fa?"خروجی اسمبلی با RTL آدرس‌دار تولیدشده از همان خروجی و اسمبل مجدد سنجیده می‌شود؛ اثبات مستقلی از معادل بودن RTL اصلی نیست.":"Checks emitted Assembly against newly rendered addressed RTL and its reassembly; not independent proof of the original RTL semantics."):(fa?"خود خروجی RTL نمایش‌داده‌شده، بدون افزودن آدرس گمشده، دوباره تبدیل و با اسمبلی ورودی مقایسه می‌شود.":"Recompiles the displayed RTL itself, without filling missing addresses, and compares it with the original Assembly.")}</p>
   <p className="hint">{scoped}. {fa?"این آزمون اجرای پردازنده، زمان‌بندی یا وقفه را تضمین نمی‌کند.":"Not a CPU execution, timing or interrupt equivalence proof."} {guided&&(fa?"توالی راهنما همچنان غیرتک‌دستوری است.":"Guided sequences remain non-single-instruction expansions.")}</p>
   {error&&<p role="status" className="rtlError" data-testid={id+"-audit-error"}>{fa?"بررسی کامل نشد":"Audit incomplete"} · {stages[error.stage]} · {error.diagnostic.code} · {localizeDiagnostic(error.diagnostic,lang).message}</p>}
@@ -55,7 +67,8 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
    <section className="wordAuditReport" data-testid={id+"-audit-report"}>
     <h4>{fa?"گزارش کامل آزمون":"Complete audit report"}</h4>
     <p className="hint">{fa?"همه ردیف‌ها و محدودیت‌های آزمون؛ مستقل از فیلتر و صفحه فعلی. متن ورودی در گزارش درج نمی‌شود.":"All rows and audit limitations, independent of the current filter and page. Source text is not included."}</p>
-    <div className="wordAuditHeading"><label>{fa?"قالب گزارش":"Report format"} <select aria-label={fa?"قالب گزارش":"Report format"} data-testid={id+"-audit-report-format"} value={reportFormat} onChange={e=>setReportFormat(e.target.value as "json"|"csv")}><option value="json">JSON</option><option value="csv">CSV</option></select></label><button type="button" disabled={!active||disabled||reportState==="pending"} data-testid={id+"-audit-copy-report"} onClick={()=>void copyReport()}>{fa?"کپی گزارش":"Copy report"}</button></div>
+    <div className="wordAuditHeading"><label>{fa?"قالب گزارش":"Report format"} <select aria-label={fa?"قالب گزارش":"Report format"} data-testid={id+"-audit-report-format"} disabled={saving} value={reportFormat} onChange={e=>setReportFormat(e.target.value as "json"|"csv")}><option value="json">JSON</option><option value="csv">CSV</option></select></label><button type="button" disabled={!active||disabled||saving||reportState==="pending"} data-testid={id+"-audit-copy-report"} onClick={()=>void copyReport()}>{fa?"کپی گزارش":"Copy report"}</button><button type="button" disabled={!active||disabled||saving||reportState==="pending"} data-testid={id+"-audit-save-report"} onClick={()=>void saveReport()}>{saving?(fa?"در حال ذخیره…":"Saving…"):(fa?"ذخیره گزارش":"Save report")}</button></div>
+    <p className="hint" role="status" data-testid={id+"-audit-save-status"}>{saveStatus==="saved"?(fa?"گزارش ذخیره شد.":"Report saved."):saveStatus==="cancelled"?(fa?"ذخیره لغو شد.":"Save cancelled."):saveStatus==="failed"?(fa?"ذخیره ناموفق بود؛ کپی گزارش همچنان ممکن است.":"Save failed; you can still copy the report."):""}</p>
     <p className="hint" role="status" data-testid={id+"-audit-report-status"}>{reportState==="copied"?(fa?"گزارش کپی شد.":"Report copied."):reportState==="manual"?(fa?"متن کامل گزارش را دستی کپی کنید.":"Copy the complete report manually."):reportState==="pending"?(fa?"در حال کپی…":"Copying…"):""}</p>
     {reportState==="manual"&&active&&!disabled&&<textarea data-testid={id+"-audit-report-fallback"} aria-label={fa?"متن گزارش":"Report text"} readOnly dir="ltr" spellCheck={false} value={report} onFocus={e=>e.currentTarget.select()}/>}
    </section>

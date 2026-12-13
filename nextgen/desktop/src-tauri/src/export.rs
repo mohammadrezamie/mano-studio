@@ -20,6 +20,8 @@ fn format_spec(value: &str) -> Result<ExportFormat, String> {
         "mano" => Ok(ExportFormat { extension: "mano", title: "Save Mano project", filter: "Mano project" }),
         "trace_json" => Ok(ExportFormat { extension: "json", title: "Save Mano CPU trace report", filter: "Mano trace report" }),
         "trace_csv" => Ok(ExportFormat { extension: "csv", title: "Save Mano trace table", filter: "Mano trace table" }),
+        "audit_json" => Ok(ExportFormat { extension: "json", title: "Save Mano machine-word audit", filter: "Mano audit report" }),
+        "audit_csv" => Ok(ExportFormat { extension: "csv", title: "Save Mano machine-word audit table", filter: "Mano audit table" }),
         _ => Err("Unsupported export format".into()),
     }
 }
@@ -91,9 +93,12 @@ fn ensure_extension(path: &mut PathBuf, extension: &str) -> Result<(), String> {
 // Do not expand the limit for any source or circuit project format.
 const MAX_TRACE_EXPORT_BYTES: usize = 8 * MAX_EXPORT_BYTES;
 fn check_export_size(bytes: usize, format: &str) -> Result<(), String> {
-    let report = matches!(format, "trace_json" | "trace_csv");
-    let limit = if report { MAX_TRACE_EXPORT_BYTES } else { MAX_EXPORT_BYTES };
-    if bytes > limit { return Err(if report {"Trace export exceeds eight MiB"}else{"Export exceeds one MiB"}.into()); }
+    let (limit, message) = match format {
+        "trace_json" | "trace_csv" => (MAX_TRACE_EXPORT_BYTES, "Trace export exceeds eight MiB"),
+        "audit_json" | "audit_csv" => (4 * MAX_EXPORT_BYTES, "Audit export exceeds four MiB"),
+        _ => (MAX_EXPORT_BYTES, "Export exceeds one MiB"),
+    };
+    if bytes > limit { return Err(message.into()); }
     Ok(())
 }
 
@@ -556,6 +561,30 @@ mod tests {
             assert!(check_export_size(MAX_EXPORT_BYTES+1,kind).is_err());
         }
         assert!(format_spec("exe").is_err());
+    }
+    #[test]
+    fn audit_formats_use_separate_limits_and_atomic_exact_bytes() {
+        let root = test_dir("audit");
+        for (kind, ext, data) in [
+            ("audit_json", "json", "{\"format\":\"mano-machine-word-audit\",\"matches\":false}\n"),
+            ("audit_csv", "csv", "scope,key,reference_hex,rebuilt_hex\r\ninstruction-listing,1,7800,7001\r\n"),
+        ] {
+            let spec = format_spec(kind).unwrap();
+            assert_eq!(spec.extension, ext);
+            assert!(check_export_size(4 * MAX_EXPORT_BYTES, kind).is_ok());
+            assert!(check_export_size(4 * MAX_EXPORT_BYTES + 1, kind).is_err());
+            let name = safe_export_name("گزارش آزمون.txt", ext).unwrap();
+            assert_eq!(name, format!("گزارش آزمون.{ext}"));
+            let mut path = root.join(name);
+            ensure_extension(&mut path, ext).unwrap();
+            write_atomically(&path, b"old report").unwrap();
+            write_atomically(&path, data.as_bytes()).unwrap();
+            assert_eq!(fs::read(path).unwrap(), data.as_bytes());
+        }
+        let mut wrong = root.join("report.exe");
+        assert!(ensure_extension(&mut wrong, "json").is_err());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn suggested_names_keep_persian_and_force_the_selected_extension() {
