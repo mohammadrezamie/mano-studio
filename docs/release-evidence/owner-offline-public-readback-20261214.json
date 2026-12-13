@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "scope": "log-transcribed-publication-readback",
+  "run": 49176363746,
+  "head": "d327000113d6f72e5446aa4db0973e365a3c7a42",
+  "channels": {
+    "stable": {
+      "channel": "stable",
+      "version": "1.0.1",
+      "release_id": 480892869,
+      "public_url": "https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1",
+      "source": "a8af1d7f35e7b6e72d465f4ec8409deb963b4e1d",
+      "assets": {
+        "Evergreen-Agreement.txt": [
+          19475,
+          "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460"
+        ],
+        "ManoStudio-Setup-v1.0.1-x64.exe": [
+          305004303,
+          "7daf9047c4d1bf1861a380781b9f5d1308962ce965c3a440dfd837523ef09ce9"
+        ],
+        "ManoStudio-Setup-v1.0.1-x64.exe.sha256": [
+          98,
+          "1decf2503ac59aef9236b26a4f3ee8d3eccc94d985c3c4189dbf1a343f9f641a"
+        ],
+        "option-ext-0.2.0.crate": [
+          7345,
+          "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+        ],
+        "qualification.json": [
+          4397,
+          "d9d8bbb8b1572e9c83012519f4e15c02a788ef3625433414254b492dbd180da5"
+        ]
+      },
+      "public_readback_verified": true,
+      "automatic_install_approved": false,
+      "job_id": 151278698222,
+      "checkout": "0bdb0bd85ae2752471b370e8ae2a3ed1d5485023",
+      "tree": "b5446826d69a8bceab8e0a0aa8e5546cfb02ed63"
+    },
+    "beta": {
+      "channel": "beta",
+      "version": "1.1.0-beta.3",
+      "release_id": 480893432,
+      "public_url": "https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3",
+      "source": "65da62566e5b12f92a25997e4c4e2db279dc509f",
+      "assets": {
+        "Evergreen-Agreement.txt": [
+          19475,
+          "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460"
+        ],
+        "ManoStudio-Setup-v1.1.0-beta.3-x64.exe": [
+          305075605,
+          "9534bbe316ff038c420cce01063ce12be42507b327eda21a2cadf144abda26ac"
+        ],
+        "ManoStudio-Setup-v1.1.0-beta.3-x64.exe.sha256": [
+          105,
+          "cdf26bee923c7c3f046f6f767bc74037c089b549eaab6a4303d3ff9fec2207b2"
+        ],
+        "option-ext-0.2.0.crate": [
+          7345,
+          "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+        ],
+        "qualification.json": [
+          4403,
+          "ddb564166c3d63208eaef983c8cfbbbbe40305db1d629bc30cb8d4cd16d6af00"
+        ]
+      },
+      "public_readback_verified": true,
+      "automatic_install_approved": false,
+      "job_id": 151278698578,
+      "checkout": "d4194a57430b4e63c996cc9534b53cb5ae5cf947",
+      "tree": "23d7d7c08138f23a3b3073b60a1e12bc209cc3b8"
+    }
+  }
+}

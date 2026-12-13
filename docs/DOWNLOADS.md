@@ -1,10 +1,26 @@
 # Verified downloads
 
-Updated 13 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
+Updated 14 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
 
 **No GitHub account or desktop installer needed for RTL-to-Assembly review:** Use Python 3 and the public examples in the [Quick review](INSTRUCTOR_REVIEW.md). This exercises the standalone converter, not the Windows desktop app.
 
-## Public Stable — v1.0.0
+## Current full offline releases — Stable 1.0.1 and Beta 3
+
+Published under the [explicit owner instruction](https://github.com/mohammadrezamie/mano-studio/issues/719#issuecomment-7682164681). Both Setup files contain the bundled Microsoft WebView2 Evergreen Standalone Installer, designed to skip a suitable existing runtime or install the bundled prerequisite locally after user consent. The retained package bytes, embedded runtime/application/notice/MPL source and exact source tree were independently audited. [Publication and byte readback](https://github.com/mohammadrezamie/mano-studio/actions/runs/49176363746) succeeded on both channels. Windows x64 only, unsigned manual downloads; no new Portable or automatic installation. Actual disconnected clean installation and launch, runtime-present skip, upgrade, coexistence, rollback and complete settings/data preservation of these exact corrected packages are not verified; back up files/settings and save open work before upgrading. Keep Windows protections enabled.
+
+| Channel | Setup | Checksums and qualification |
+|---|---|---|
+| [Stable 1.0.1](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1) | [Download EXE (305 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.1/ManoStudio-Setup-v1.0.1-x64.exe) | [SHA-256](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.1/ManoStudio-Setup-v1.0.1-x64.exe.sha256) · [Qualification](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.1/qualification.json) · [Agreement](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.1/Evergreen-Agreement.txt) · [MPL source](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.1/option-ext-0.2.0.crate) |
+| [Beta 1.1.0-beta.3](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3) | [Download EXE (305 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/ManoStudio-Setup-v1.1.0-beta.3-x64.exe) | [SHA-256](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/ManoStudio-Setup-v1.1.0-beta.3-x64.exe.sha256) · [Qualification](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/qualification.json) · [Agreement](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/Evergreen-Agreement.txt) · [MPL source](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/option-ext-0.2.0.crate) |
+
+| Version | Setup bytes | SHA-256 |
+|---|---:|---|
+| 1.0.1 | 305004303 | `7daf9047c4d1bf1861a380781b9f5d1308962ce965c3a440dfd837523ef09ce9` |
+| 1.1.0-beta.3 | 305075605 | `9534bbe316ff038c420cce01063ce12be42507b327eda21a2cadf144abda26ac` |
+
+Stable 1.0.1 is GitHub Latest; Beta 3 is a prerelease. Historical releases remain immutable.
+
+## Historical public Stable — v1.0.0
 
 Published 5 December 2026 at 21:11 UTC. [Official Releases](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) is the primary distribution channel.
 
@@ -21,13 +37,13 @@ Setup includes the offline Microsoft WebView2 Evergreen installer and reuses an 
 
 [Setup checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe.sha256) · [Portable checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip.sha256) · [Exact qualification](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/qualification.json) · [Source tag](https://github.com/mohammadrezamie/mano-studio/tree/v1.0.0) · [Publication workflow](https://github.com/mohammadrezamie/mano-studio/actions/runs/47569664793).
 
-The five exact Stable candidate workflows passed. Stable v1.0.0 remains GitHub Latest. The source and binary readback below distinguishes the Stable release from the separate Beta.
+The five exact Stable candidate workflows passed. Stable v1.0.0 was GitHub Latest at that historical checkpoint. The source and binary readback below distinguishes the Stable release from the separate Beta.
 
 ## Published Beta prerelease — v1.1.0-beta.2 (packaging deviation; historical link)
 
-**Owner correction:** this compact Setup does not meet the required fully offline installation contract. The runtime-required route is retired for new releases. Retain the historical bytes and hashes without recommending them as the self-contained installer. The corrected full offline Setup is not yet published.
+**Owner correction:** this compact Setup does not meet the required fully offline installation contract. The runtime-required route is retired for new releases. Retain the historical bytes and hashes without recommending them as the self-contained installer. The corrected full offline Beta 3 Setup is now published above.
 
-Published 13 December 2026 at 18:00 UTC (release ID 480666313; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463)). Separate Beta channel; Stable v1.0.0 remains GitHub Latest.
+Published 13 December 2026 at 18:00 UTC (release ID 480666313; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463)). Separate Beta channel; Stable 1.0.0 was Latest at that publication.
 
 | Beta release | Platform | Setup | Portable |
 |---|---|---|---|
@@ -46,7 +62,7 @@ Both packages require the Microsoft Edge WebView2 Evergreen Runtime already inst
 
 ## Historical public Beta prerelease — v1.1.0-beta.1
 
-Published 6 December 2026 at 05:32 UTC (release ID 470929760; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47613499627)). This is a separate **Beta prerelease**, not Stable. Public Stable v1.0.0 remains the GitHub Latest release. [Official Beta release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1).
+Published 6 December 2026 at 05:32 UTC (release ID 470929760; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47613499627)). This is a separate **Beta prerelease**, not Stable. Public Stable 1.0.0 was GitHub Latest at that publication. [Official Beta release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1).
 
 | Beta release | Platform | Setup | Portable |
 |---|---|---|---|
@@ -70,10 +86,12 @@ The exact release candidate, cross-engine parity and regression workflows passed
 | `v1.0.0` | `cf1e21e068610d1d8c5369d2be50d31cd57c9ed6` | `a9261f65102a17196694a62fc74c79c77cc6f7b0` | `1c5dea3bc55d0667bbe1ca4f64bee904e715cae7` |
 | `v1.1.0-beta.1` | `b0a96d2f42350e1555efee4bbfb2f32abde61e3e` | `8a86b582cfe40aa9c5ad4f96856a85c90acdcd95` | `3d587fe0daa54f82af422cb1aad49722ec01fdda` |
 | `v1.1.0-beta.2` | `ed8e2752e3795ece254f13d7ff075404ea9ec755` | `d4dde09205a9e6dd8f7a0c52aa32e425d7dfb3d9` | `4b95dc9184072e8eda75de9a4e059e3e5fe31c1a` |
+| `v1.0.1` | `a8af1d7f35e7b6e72d465f4ec8409deb963b4e1d` | `0bdb0bd85ae2752471b370e8ae2a3ed1d5485023` | `b5446826d69a8bceab8e0a0aa8e5546cfb02ed63` |
+| `v1.1.0-beta.3` | `65da62566e5b12f92a25997e4c4e2db279dc509f` | `d4194a57430b4e63c996cc9534b53cb5ae5cf947` | `23d7d7c08138f23a3b3073b60a1e12bc209cc3b8` |
 
 The tag and qualification checkout are distinct commits for each channel but have identical source trees. On 13 December 2026, the Stable 1.0.0 and historical Beta 1 Setup executables and Portable archives downloaded without GitHub sign-in. Beta 2 was independently read back through the successful publication workflow above. Their complete sizes and SHA-256 digests matched GitHub release metadata and the companion checksum files; both archives passed ZIP integrity checks. The qualification JSONs matched their published digests and recorded checkouts. These checks do not prove a new Windows installation, publisher signature, or offline bootstrap.
 
-**Security maintenance:** the public Stable and Beta 1 packages still use the published locks referenced by [#659](https://github.com/mohammadrezamie/mano-studio/issues/659). Beta 2 is the public patched Beta release; the patched Stable candidate is not public yet. Follow the [README notice](../README.md#download) and avoid opening untrusted project or source files while replacement packages are being qualified. Successful download verification does not resolve that maintenance item.
+**Security maintenance:** the public Stable and Beta 1 packages still use the published locks referenced by [#659](https://github.com/mohammadrezamie/mano-studio/issues/659). The security-remediated Stable 1.0.1 and Beta 3 corrected full offline packages are public. Beta 2 remains historical. Follow the [README notice](../README.md#download) and avoid opening untrusted project or source files while replacement packages are being qualified. Successful download verification does not resolve that maintenance item.
 
 ## Historical Python/Qt review packages
 
@@ -111,7 +129,7 @@ Outer digests are from GitHub artifact metadata; inner executable and archive ha
 
 ## Generation 2 engineering previews
 
-These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated download check monitors the public Stable and Beta Release assets and tags, not these historical review artifacts or expiring previews. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/5cf58138985c67cdff951bf87e1a29ee1b5208e0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
+These Windows x64 packages are unsigned engineering previews, not Stable or Beta releases. The automated download check monitors current and historical public Stable and Beta Release assets and tags, not these historical review artifacts or expiring previews. GitHub sign-in is required for Actions artifacts. Keep the Qt review installation and original project files; do not treat a preview as an upgrade. See [the Gen 2 source build guide](https://github.com/mohammadrezamie/mano-studio/blob/5cf58138985c67cdff951bf87e1a29ee1b5208e0/nextgen/desktop/README.md) if the artifact expires. Source archives are not installers.
 
 ### Current integrated candidate — 5 December 2026 (historical preview)
 

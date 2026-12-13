@@ -37,7 +37,7 @@ def targets(root=ROOT):
     beta2 = json.loads((approvals / "gen2-beta2-runtime-required.json").read_text(encoding="utf-8"))
     if beta2["tag"] != "v1.1.0-beta.2" or beta2["channel"] != "beta" or beta2["publication_approved"] is not True or beta2["automatic_install_approved"] is not False or beta2["system_runtime_required"] is not True:
         raise ValueError("Beta 2 approval mismatch")
-    return [
+    specs = [
         {"id": 470656723, "tag": stable["tag"], "prerelease": False,
          "head": stable["head_sha"], "checkout": stable["checkout_sha"],
          "tree": stable["source_tree"], "assets": stable["assets"]},
@@ -48,12 +48,32 @@ def targets(root=ROOT):
          "head": "ed8e2752e3795ece254f13d7ff075404ea9ec755", "checkout": "d4dde09205a9e6dd8f7a0c52aa32e425d7dfb3d9",
          "tree": beta2["source_tree"], "assets": beta2["assets"]},
     ]
+    record = json.loads((root / "docs/release-evidence/owner-offline-public-readback-20261214.json").read_text(encoding="utf-8"))
+    pins = json.loads((root / "docs/release-evidence/retained-offline-candidate-pins.json").read_text(encoding="utf-8"))
+    if record["scope"] != "log-transcribed-publication-readback" or record["run"] != 49176363746 or set(record["channels"]) != {"stable", "beta"}:
+        raise ValueError("Offline publication identity mismatch")
+    for channel in ("stable", "beta"):
+        q, p = record["channels"][channel], pins[channel]
+        tag = "v" + p["version"]
+        setup = f"ManoStudio-Setup-{tag}-x64.exe"
+        if (q["version"] != p["version"] or q["channel"] != channel or q["source"] != p["head"] or q["checkout"] != p["checkout"]
+                or q["tree"] != p["tree"] or q["public_readback_verified"] is not True or q["automatic_install_approved"] is not False
+                or q["assets"][setup] != [p["setup_bytes"], p["setup_sha256"]]
+                or set(q["assets"]) != {setup, setup+".sha256", "qualification.json", "Evergreen-Agreement.txt", "option-ext-0.2.0.crate"}):
+            raise ValueError("Offline public readback mismatch")
+        specs.append({"id": q["release_id"], "tag": tag, "prerelease": channel == "beta",
+                      "latest": channel == "stable", "head": q["source"], "checkout": q["checkout"], "tree": q["tree"],
+                      "assets": {k: v[1] for k, v in q["assets"].items()},
+                      "sizes": {k: v[0] for k, v in q["assets"].items()}})
+    return specs
 
 
 def validate_links(specs, *markdown):
     for spec in specs:
         tag = spec["tag"]
-        for name in (f"ManoStudio-Setup-{tag}-x64.exe", f"ManoStudio-{tag}-Windows-x64.zip"):
+        setup = f"ManoStudio-Setup-{tag}-x64.exe"
+        portable = f"ManoStudio-{tag}-Windows-x64.zip"
+        for name in (setup, portable) if portable in spec["assets"] else (setup,):
             url = RELEASE_URL + tag + "/" + name
             if name not in spec["assets"] or any("(" + url + ")" not in doc for doc in markdown):
                 raise ValueError("Missing canonical public download: " + url)
@@ -73,7 +93,7 @@ def validate_provenance(specs, ledger):
 
 def check(specs, get=fetch):
     failures = []
-    stable = [s for s in specs if s["prerelease"] is False]
+    stable = [s for s in specs if s.get("latest") is True and s["prerelease"] is False]
     if len(stable) != 1 or get("/releases/latest").get("id") != stable[0]["id"]:
         failures.append("Latest Stable identity mismatch")
     for s in specs:
@@ -94,6 +114,7 @@ def check(specs, get=fetch):
         if (len(assets) != len(s["assets"])
                 or {a.get("name"): a.get("digest") for a in assets} != {k:"sha256:"+v for k,v in s["assets"].items()}
                 or any(a.get("state") != "uploaded" or not isinstance(a.get("size"), int) or a["size"] <= 0
+                       or ("sizes" in s and a.get("size") != s["sizes"].get(a.get("name")))
                        or a.get("browser_download_url") != RELEASE_URL + tag + "/" + a.get("name", "") for a in assets)):
             failures.append(tag + ": asset identity mismatch")
         print(f"{tag}: checked release {s['id']}, {len(assets)} assets")

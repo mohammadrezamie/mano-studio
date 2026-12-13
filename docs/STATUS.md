@@ -1,3 +1,9 @@
+## Latest checkpoint — 14 December 2026: corrected full offline public releases
+
+- Stable [1.0.1](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1) release ID 480892869 is Latest; Beta [1.1.0-beta.3](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3) release ID 480893432 is a separate prerelease. [Successful publication/readback](https://github.com/mohammadrezamie/mano-studio/actions/runs/49176363746) verified the complete five-asset inventory per channel. The actual retained Setup files are 305004303 and 305075605 bytes. No rebuild or Portable substitute.
+- Owner explicitly authorized manual release despite incomplete guest acceptance. Actual clean disconnected install/launch, runtime-present skip, exact upgrade/coexistence/rollback and complete data preservation remain unverified; no automatic installation. Historical packages unchanged. [Current downloads](DOWNLOADS.md#current-full-offline-releases--stable-101-and-beta-3).
+- Forward #736 signed ASR exhaustive Rust tests passed on Windows and Ubuntu, with 277/277 workbench tests; separate forward package checks are not a prerequisite for these frozen releases.
+
 ## Binding packaging correction — 13 December 2026
 
 The owner rejected the unapproved Beta 2 switch to a runtime-required Setup. Restore full offline prerequisites to both channels; skip a suitable installed runtime or install the bundled one when missing. No new runtime-dependent official package, scope change or silent substitute without separate owner approval. Prior public assets remain immutable. Read [release policy](RELEASE_POLICY.md). The lightweight publication workflow is changed to read-only historical contract validation; no automatic installation or offline success is claimed.
