@@ -25,9 +25,10 @@ pub struct Frame{
 pub struct Trace{pub config:Config,pub frames:Vec<Frame>,pub ram:Vec<u16>}
 pub const MAX_REQUESTS:usize=256;
 fn valid(c:Config)->bool{matches!(c.ways,1|2|4|8)}
-pub fn decode(c:Config,address:u16)->Result<(u16,u8,u8),Error>{
+pub fn decode(c:Config,address:u16)->Result<(u16,u8,u8),Error>{decode_in(c,address,1024)}
+fn decode_in(c:Config,address:u16,words:usize)->Result<(u16,u8,u8),Error>{
  if !valid(c){return Err(Error::Config);}
- if address>=1024{return Err(Error::Address);}
+ if usize::from(address)>=words{return Err(Error::Address);}
  let sets=8/u16::from(c.ways);let block=address/4;
  Ok((block/sets,(block%sets) as u8,(address%4) as u8))
 }
@@ -37,11 +38,19 @@ fn writeback(line:&mut Line,set:usize,sets:usize,ram:&mut [u16])->u8{
  ram[base..base+4].copy_from_slice(&line.data);line.dirty=false;4
 }
 pub fn trace(c:Config,requests:&[Request])->Result<Trace,Error>{
+ trace_ram(c,requests,vec![0u16;1024],MAX_REQUESTS)
+}
+/// The CPU replay adapter is the only caller of this 12-bit seeded variant.
+/// The original public Chapter 12 cache API and 256-request bound stay unchanged.
+pub(crate) fn trace_seeded_12bit(c:Config,requests:&[Request],image:&[u16;4096])->Result<Trace,Error>{
+ trace_ram(c,requests,image.to_vec(),4096)
+}
+fn trace_ram(c:Config,requests:&[Request],mut ram:Vec<u16>,max_requests:usize)->Result<Trace,Error>{
  if !valid(c){return Err(Error::Config);}
- if requests.len()>MAX_REQUESTS{return Err(Error::Limit);}
- for &request in requests{match request{Request::Read(a)|Request::Write(a,_) if a>=1024=>return Err(Error::Address),_=>{}}}
+ if requests.len()>max_requests{return Err(Error::Limit);}
+ for &request in requests{match request{Request::Read(a)|Request::Write(a,_) if usize::from(a)>=ram.len()=>return Err(Error::Address),_=>{}}}
  let ways=usize::from(c.ways);let sets=8/ways;
- let mut ram=vec![0u16;1024];let mut lines=[Line::default();8];let mut totals=Totals::default();
+ let mut lines=[Line::default();8];let mut totals=Totals::default();
  let mut frames=Vec::with_capacity(requests.len());
  for (i,&request) in requests.iter().enumerate(){
   let time=(i+1) as u16;
@@ -51,7 +60,7 @@ pub fn trace(c:Config,requests:&[Request])->Result<Trace,Error>{
    f.written_back=f.ram_writes>0;
   }else{
    let (address,write)=match request{Request::Read(a)=>(a,None),Request::Write(a,v)=>(a,Some(v)),Request::Flush=>unreachable!()};
-   let (tag,set,offset)=decode(c,address)?;
+   let (tag,set,offset)=decode_in(c,address,ram.len())?;
    let set_i=usize::from(set);let start=set_i*ways;
    let group=&mut lines[start..start+ways];
    let hit=group.iter().position(|line|line.tag==Some(tag));

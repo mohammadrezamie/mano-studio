@@ -31,3 +31,37 @@ mod tests{
   assert_eq!(trace_cache(3,"lru".into(),"back".into(),vec![]).err(),Some("CACHE_CONFIG"));
  }
 }
+
+// CPU replay is separate from the legacy zero-initialized 10-bit cache lab.
+#[derive(Clone,Copy,serde::Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum ReplayKind{Fetch,Read,Write}
+#[derive(Clone,Copy,serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReplayInput{clock:u16,kind:ReplayKind,address:u16,word:u16}
+#[tauri::command]
+pub fn trace_cpu_cache(ways:u8,replacement:String,policy:String,image:Vec<(u16,u16)>,events:Vec<ReplayInput>,clocks:u16)->Result<Value,&'static str>{
+ use mano_core::cpu_cache::{self,Access,Kind,Error as E};
+ let r=match replacement.as_str(){"lru"=>Replacement::Lru,"fifo"=>Replacement::Fifo,_=>return Err("CACHE_CONFIG")};
+ let w=match policy.as_str(){"back"=>WritePolicy::Back,"through"=>WritePolicy::Through,_=>return Err("CACHE_CONFIG")};
+ if events.len()>4096||image.len()>4096{return Err("CACHE_REPLAY_LIMIT");}
+ let access:Vec<_>=events.into_iter().map(|e|Access{clock:e.clock,kind:match e.kind{ReplayKind::Fetch=>Kind::Fetch,ReplayKind::Read=>Kind::Read,ReplayKind::Write=>Kind::Write},address:e.address,word:e.word}).collect();
+ let trace=cpu_cache::replay(Config{ways,replacement:r,policy:w},&image,&access,clocks).map_err(|e|match e{E::Limit=>"CACHE_REPLAY_LIMIT",E::Image=>"CACHE_REPLAY_IMAGE",E::Event=>"CACHE_REPLAY_EVENT",E::WordMismatch(_)=>"CACHE_REPLAY_WORD",E::Divergence=>"CACHE_REPLAY_DIVERGENCE",E::Cache(Error::Config)=>"CACHE_CONFIG",E::Cache(Error::Address)=>"CACHE_ADDRESS",E::Cache(Error::Limit)=>"CACHE_LIMIT"})?;
+ let mut frames=Vec::with_capacity(access.len());
+ for (event,frame) in access.iter().zip(&trace.frames){
+  let (set,way)=match (frame.set,frame.way){(Some(s),Some(w))=>(s,w),_=>return Err("CACHE_REPLAY_DIVERGENCE")};
+  let line=&frame.lines[usize::from(set)*usize::from(ways)+usize::from(way)];
+  frames.push(json!({"clock":event.clock,"kind":match event.kind{Kind::Fetch=>"fetch",Kind::Read=>"read",Kind::Write=>"write"},"address":event.address,"word":event.word,"value":frame.value,"hit":frame.hit,"tag":frame.tag,"set":set,"offset":frame.offset,"way":way,"evicted_block":frame.evicted_block,"written_back":frame.written_back,"ram_reads":frame.ram_reads,"ram_writes":frame.ram_writes,"line":{"data":line.data,"dirty":line.dirty},"totals":{"hits":frame.totals.hits,"misses":frame.totals.misses,"reads":frame.totals.reads,"writes":frame.totals.writes}}));
+ }
+ Ok(json!({"ways":ways,"replacement":replacement,"policy":policy,"through_clock":clocks,"frames":frames}))
+}
+#[cfg(test)]
+mod replay_tests{
+ use super::*;
+ #[test]
+ fn replay_reply_keeps_fetch_identity_full_address_and_seeded_word(){
+  let v=trace_cpu_cache(1,"lru".into(),"back".into(),vec![(0xfff,0x7001)],vec![ReplayInput{clock:2,kind:ReplayKind::Fetch,address:0xfff,word:0x7001}],4).unwrap();
+  assert_eq!(v["through_clock"],4);assert_eq!(v["frames"][0]["kind"],"fetch");assert_eq!(v["frames"][0]["address"],4095);assert_eq!(v["frames"][0]["value"],0x7001);assert_eq!(v["frames"][0]["line"]["data"][3],0x7001);assert_eq!(v["frames"][0]["ram_reads"],4);assert_eq!(v["frames"][0]["tag"],127);
+  assert_eq!(trace_cpu_cache(1,"lru".into(),"back".into(),vec![],vec![ReplayInput{clock:2,kind:ReplayKind::Fetch,address:0xfff,word:0x7001}],4).err(),Some("CACHE_REPLAY_WORD"));
+ }
+}

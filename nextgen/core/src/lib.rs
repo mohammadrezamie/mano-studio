@@ -10,6 +10,7 @@ pub mod updates;
 pub mod arithmetic;
 pub mod databus;
 pub mod cache;
+pub mod cpu_cache;
 pub mod memory;
 pub mod virtual_memory;
 pub mod io_transfer;
