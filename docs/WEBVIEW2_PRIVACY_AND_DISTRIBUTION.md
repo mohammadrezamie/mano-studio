@@ -1,0 +1,17 @@
+# Microsoft WebView2 runtime: privacy and distribution
+
+Reviewed 2026-12-13 against the exact frozen Stable 1.0.1 and Beta 2 candidate sources. This is a user-facing disclosure and review checkpoint, **not an authorization to publish or redistribute new binaries**.
+
+## Privacy and offline use
+
+Mano Studio's core workflows are intended to operate locally. The underlying Microsoft Edge WebView2 Evergreen runtime is a separate Microsoft component with its own updating and diagnostic behavior. Microsoft states that required diagnostic data may be collected regardless of the Windows optional diagnostic setting. WebView2 also includes Microsoft Defender SmartScreen, which can collect and transmit information as described in Microsoft's privacy documentation. This notice does not promise that WebView2, Microsoft Edge Update, or Windows never make network requests; nor does it instruct users to disable security features. Users can review optional diagnostic data settings in Windows Settings > Privacy & security > Diagnostics & feedback (wording may vary). See the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement) and [WebView2 data and privacy documentation](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy).
+
+## Exact candidate configuration observed
+
+Both frozen candidates' Tauri configuration specifies current-user NSIS installation, offlineInstaller mode, and a content security policy restricting frontend connections to local IPC. These controls describe the application frontend, not all OS or runtime networking. Stable source 3a75c796d972e60a9c43f4604350f97c568194df uses identity io.manostudio.gen2; Beta source ed8e2752e3795ece254f13d7ff075404ea9ec755 uses io.manostudio.gen2.beta and additionally exposes native update commands. The source inspection does not establish a comprehensive runtime-network capture. No SmartScreen override is asserted. The frozen installer binaries are untouched.
+
+## Redistribution checkpoint
+
+Microsoft's [distribution instructions](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#offline-deployment) explicitly document distributing an application with the Evergreen standalone installer. Its [download page](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section) identifies the x64 standalone package for offline installation. Microsoft's privacy documentation explains that the applicable software license is presented in an interactive download dialog. The text of that specific Evergreen dialog could not be independently retrieved in the available text browsing environment. Do not substitute the separate SDK loader license or Fixed Version runtime terms. Record and review the exact applicable terms and any additional required notice placement before approving the new candidate distribution.
+
+The existing pinned Microsoft SDK loader license and notice are distinct from Evergreen runtime terms. The exact candidate runtime was independently confirmed to be a byte-identical Microsoft-signed installer in both channels; see [native evidence](release-evidence/december-2026-native-audit.json). Neither candidate Setup has an application publisher signature. Clean disconnected missing-runtime bootstrap remains unperformed, and final acceptance and publication are separate decisions. Graphify 0712fcd consulted; exact native configuration and notice staging source inspected. No new dependency, network behavior, or release authorization introduced.
