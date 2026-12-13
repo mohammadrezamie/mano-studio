@@ -40,3 +40,12 @@
 .cpuCachePolicyGrid button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .cpuCachePolicyGrid button span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:12px;overflow-wrap:anywhere}
 .cpuCachePolicyGrid meter{width:100%;accent-color:var(--accent)}
+
+.cpuCacheAddressLink{font:inherit;font-weight:650;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:4px 7px;text-align:start}
+.cpuCacheData{display:grid;gap:8px;min-width:0;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--canvas)}
+.cpuCacheData h3,.cpuCacheData p{margin:0}
+.cpuCacheDataHeading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.cpuCacheData input{max-width:100%;width:7em;font-variant-numeric:tabular-nums}
+.cpuCacheData tr[data-stale=true] td:last-child{font-weight:700;text-decoration:underline;text-decoration-style:dotted}
+.cpuCacheData tr[data-selected=true] th{box-shadow:inset 3px 0 var(--accent)}
+.cpuCacheData table{font-variant-numeric:tabular-nums}

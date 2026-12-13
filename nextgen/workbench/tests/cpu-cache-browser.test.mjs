@@ -29,14 +29,20 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
        window.cacheReplayCalls.push(structuredClone(args));
        if(JSON.stringify(args.image)!==JSON.stringify(image)||JSON.stringify(args.events)!==JSON.stringify(events))throw Error("wrong observed stream");
        const direct=args.ways===1,sets=8/args.ways;let hits=0,misses=0,reads=0,writes=0;
+       const logical=new Map(image);
+       const words=b=>Array.from({length:4},(_,j)=>logical.get(b*4+j)??0);
        const rows=events.map((e,i)=>{
         const block=Math.floor(e.address/4),hit=[false,false,true,false,true,true,!direct][i];
         const evicted=direct?(i===3?1023:i===6?511:null):null;
         const written_back=direct&&i===6&&args.policy==="back",ram_reads=hit?0:4,ram_writes=(written_back?4:0)+(args.policy==="through"&&e.kind==="write"?1:0);
         if(hit)hits++;else misses++;reads+=ram_reads;writes+=ram_writes;
-        return {...e,tag:Math.floor(block/sets),set:block%sets,offset:e.address%4,way:args.ways===8?(i===3?2:[1,6].includes(i)?1:0):!direct&&i===3?1:0,hit,evicted_block:evicted,written_back,ram_reads,ram_writes,totals:{hits,misses,reads,writes}};
+        const writeback_words=written_back?words(evicted):null;
+        if(e.kind==="write")logical.set(e.address,e.word);
+        const line_words=words(block);
+        return {...e,line_words,writeback_words,tag:Math.floor(block/sets),set:block%sets,offset:e.address%4,way:args.ways===8?(i===3?2:[1,6].includes(i)?1:0):!direct&&i===3?1:0,hit,evicted_block:evicted,written_back,ram_reads,ram_writes,totals:{hits,misses,reads,writes}};
        });
        if(window.cacheCorrupt)rows[0].word^=1;
+       if(window.cacheCorruptWords)rows[0].line_words[0]^=1;
        return {ways:args.ways,replacement:args.replacement,policy:args.policy,frames:rows};
       }
       return {};
@@ -53,7 +59,17 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
     assert.equal(await get("cpu-cache-metric-0").textContent(),"1");assert.match(await get("cpu-cache-event").textContent(),/F00.*2FFF/);
     await get("cpu-cache-scope").selectOption("all");assert.equal(await get("cpu-cache-metric-0").textContent(),"7");assert.equal(await get("cpu-cache-metric-1").textContent(),"3");assert.equal(await get("cpu-cache-metric-4").textContent(),"4");
     await get("cpu-last").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"2 / 8");assert.equal(await get("cpu-cache-first-misses").textContent(),"3");assert.equal(await get("cpu-cache-revisit-misses").textContent(),"1");assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/عدم اصابت/:/Miss/);
-    await get("cpu-cache-view-4").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"3 / 8");assert.equal(await get("cpu-cache-slot-1-1").getAttribute("data-dirty"),"true");assert.equal(await get("cpu-cache-revisit-misses").textContent(),"0");assert.equal(await get("cpu-cache-metric-1").textContent(),"4");assert.equal(await get("cpu-cache-metric-4").textContent(),"0");
+    await get("cpu-cache-address").fill("7FF");
+    assert.equal(await get("cpu-cache-word-7FF").getAttribute("data-stale"),"false");
+    assert.match(await get("cpu-cache-word-7FF").innerText(),/CAFE/);
+    await get("cpu-cache-view-4").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"3 / 8");
+    assert.equal(await get("cpu-cache-word-7FF").getAttribute("data-stale"),"true");
+    assert.match(await get("cpu-cache-word-7FF").innerText(),/CAFE/);
+    assert.match(await get("cpu-cache-stale-count").textContent(),/^1 \/ 4/);
+    await get("cpu-cache-address").fill("G");assert.equal(await get("cpu-cache-address").getAttribute("aria-invalid"),"true");
+    assert.equal(await get("cpu-cache-word-7FF").count(),0);
+    await get("cpu-cache-inspect-1-1").click();assert.equal(await get("cpu-cache-address").inputValue(),"7FC");
+    await get("cpu-cache-follow").click();assert.equal(await get("cpu-cache-address").inputValue(),"");assert.equal(await get("cpu-cache-slot-1-1").getAttribute("data-dirty"),"true");assert.equal(await get("cpu-cache-revisit-misses").textContent(),"0");assert.equal(await get("cpu-cache-metric-1").textContent(),"4");assert.equal(await get("cpu-cache-metric-4").textContent(),"0");
     assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/خواندن داده\/اشاره‌گر.*اصابت/:/Data\/pointer read.*Hit/);
     await get("cpu-cache-prev").click();assert.match(await get("cpu-clock").textContent(),/^18 \//);
     await get("cpu-cache-scope").selectOption("prefix");assert.equal(await get("cpu-cache-metric-0").textContent(),"6");
@@ -67,7 +83,14 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
     await get("cpu-cache-policy-row-fifo-back").click();assert.equal(await get("cpu-cache-replacement").inputValue(),"fifo");assert.equal(await get("cpu-cache-policy").inputValue(),"back");
     assert.equal(await get("cpu-cache-slot-1-1").getAttribute("data-dirty"),"true");
     assert.equal(await page.evaluate(()=>window.cacheReplayCalls.length),8);
+    await get("cpu-cache-address").fill("7FF");
+    assert.equal(await get("cpu-cache-word-7FF").getAttribute("data-stale"),"true");
+    await get("cpu-cache-policy-row-fifo-through").click();
+    assert.equal(await get("cpu-cache-word-7FF").getAttribute("data-stale"),"false");
     await get("cpu-cache-ways").selectOption("2");assert.equal(await get("cpu-cache-policy-study").count(),0);
+    await page.evaluate(()=>window.cacheCorruptWords=true);await get("cpu-cache-run").click();await get("cpu-cache-error").waitFor();
+    assert.equal(await get("cpu-cache-data").count(),0);
+    await page.evaluate(()=>window.cacheCorruptWords=false);
     await page.evaluate(()=>window.cacheCorrupt=true);await get("cpu-cache-run").click();await get("cpu-cache-error").waitFor();assert.equal(await get("cpu-cache-metric-0").count(),0);
     await get("cpu-source").fill(source+"\n; changed draft");assert.equal(await get("cpu-cache-replay").count(),0);
    }finally{await page.close();}

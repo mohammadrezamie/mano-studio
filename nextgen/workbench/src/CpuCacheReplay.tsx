@@ -3,6 +3,9 @@ import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,inde
 import type {CacheWays,ReplayConfig,ReplayResult,CacheExperimentMode} from "./cpu-cache-observation.js";
 import type {IndexedTrace,TraceEvent} from "./trace-navigation.js";
 import "./cpu-cache-replay.css";
+import {indexCacheData,cacheBlockAt,parseCacheAddress} from "./cpu-cache-data.js";
+import type {CacheDataIndex} from "./cpu-cache-data.js";
+type DataReplay=ReplayResult&{dataIndex:CacheDataIndex};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 const hex=(n:number,width=3)=>n.toString(16).toUpperCase().padStart(width,"0");
@@ -10,10 +13,11 @@ const empty={hits:0,misses:0,reads:0,writes:0};
 export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";image:[number,number][];trace:IndexedTrace;index:number;onSeek:(clock:number)=>void}){
  const fa=lang==="fa",invoke=tauri?.core?.invoke;
  const [open,setOpen]=useState(false),[ways,setWays]=useState<CacheWays>(1),[replacement,setReplacement]=useState<ReplayConfig["replacement"]>("lru"),[policy,setPolicy]=useState<ReplayConfig["policy"]>("back"),[scope,setScope]=useState<"prefix"|"all">("prefix");
- const [saved,setSaved]=useState<{trace:IndexedTrace;image:[number,number][];runs:ReplayResult[];mode:CacheExperimentMode}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [saved,setSaved]=useState<{trace:IndexedTrace;image:[number,number][];runs:DataReplay[];mode:CacheExperimentMode}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [inspectAddress,setInspectAddress]=useState("");
  const serial=useRef(0),lock=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;serial.current++;};},[]);
- useEffect(()=>{serial.current++;setSaved(null);setError(false);},[trace,image]);
+ useEffect(()=>{serial.current++;setSaved(null);setError(false);setInspectAddress("");},[trace,image]);
  const prepared=useMemo(()=>open?prepareCpuCache(image,trace.events,trace.last):null,[open,image,trace]);
  const runs=saved?.trace===trace&&saved.image===image?saved.runs:[],active=runs.find(r=>r.ways===ways&&r.replacement===replacement&&r.policy===policy);
  const end=scope==="all"?trace.last:index,count=active?eventPrefixCount(active.frames,end):0;
@@ -23,6 +27,8 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
  const earlier=active?eventPrefixCount(active.frames,index-1):0,later=active?eventPrefixCount(active.frames,index):0;
  const state=useMemo(()=>cacheResidencyAt(residency,later),[residency,later]);
  const missScope=cacheResidencyAt(residency,count)?.misses;
+ const address=inspectAddress===""?(active?.frames[later-1]?.address??0):parseCacheAddress(inspectAddress);
+ const block=useMemo(()=>active&&address!==null?cacheBlockAt(active.dataIndex,address,index):null,[active,address,index]);
  const comparisonMode=saved?.trace===trace&&saved.image===image?saved.mode:null;
  const policyIndex=useMemo(()=>comparisonMode==="policy"?indexCachePolicyComparison(runs):null,[runs,comparisonMode]);
  const policyRows=useMemo(()=>cachePolicyComparisonAt(policyIndex,end),[policyIndex,end]);
@@ -35,12 +41,14 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
   if(!invoke||!prepared||!prepared.events.length||lock.current)return;
   lock.current=true;const id=++serial.current;setBusy(true);setError(false);setSaved(null);
   try{
-   const next:ReplayResult[]=[];
+   const next:DataReplay[]=[];
    for(const config of cacheExperimentConfigs({ways,replacement,policy},mode)){
     const reply=await invoke<unknown>("replay_cpu_cache",{...config,image:prepared.image,events:prepared.events});
     if(id!==serial.current)return;
     if(!validCpuCacheReply(reply,prepared.events,config))throw Error("Invalid CPU cache replay");
-    next.push(reply);
+    const dataIndex=indexCacheData(prepared.image,prepared.events,reply,config);
+    if(!dataIndex)throw Error("Invalid CPU cache word evidence");
+    next.push({...reply,dataIndex});
    }
    if(id===serial.current)setSaved({trace,image,runs:next,mode});
   }catch{if(id===serial.current)setError(true);}
@@ -85,11 +93,11 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
     <div className="cpuCacheKinds">{(["fetch","read","write"] as const).map(k=><div key={k}><small>{kind[k]}</small><strong dir="ltr">{summary.kinds[k].hits} / {summary.kinds[k].hits+summary.kinds[k].misses}</strong><meter min={0} max={Math.max(1,summary.kinds[k].hits+summary.kinds[k].misses)} value={summary.kinds[k].hits} aria-label={kind[k]}/></div>)}</div>
     <h3>{fa?"دسترسی‌های چرخه انتخاب‌شده":"Accesses at selected CPU clock"}</h3>
     <div className="cpuDebugControls"><button data-testid="cpu-cache-prev" disabled={!earlier} onClick={()=>earlier&&onSeek(active.frames[earlier-1].clock)}>{fa?"دسترسی قبلی":"Previous access"}</button><button data-testid="cpu-cache-next" disabled={later>=active.frames.length} onClick={()=>later<active.frames.length&&onSeek(active.frames[later].clock)}>{fa?"دسترسی بعدی":"Next access"}</button></div>
-    {current.length?current.map(f=><div className="cpuCacheEvent" key={f.kind} data-testid="cpu-cache-event"><strong>{kind[f.kind]} · {hit(f.hit)}</strong><span dir="ltr">{hex(f.address)} → {hex(f.word,4)}</span><div className="cpuCacheFields" dir="ltr"><span>TAG <b>{f.tag}</b></span><span>SET <b>{f.set}</b></span><span>WAY <b>{f.way}</b></span><span>OFFSET <b>{f.offset}</b></span></div><small>{fa?"بلوک خارج شده":"Evicted block"}: <b dir="ltr">{f.evicted_block===null?"—":hex(f.evicted_block)}</b> · {fa?"بازنوشت":"Writeback"}: {f.written_back?(fa?"بله":"Yes"):(fa?"خیر":"No")}</small></div>):<p className="hint" data-testid="cpu-cache-no-event">{fa?"این چرخه دسترسی حافظه ندارد.":"No memory access at this clock."}</p>}
+    {current.length?current.map(f=><div className="cpuCacheEvent" key={f.kind} data-testid="cpu-cache-event"><strong>{kind[f.kind]} · {hit(f.hit)}</strong><button type="button" className="cpuCacheAddressLink" dir="ltr" onClick={()=>setInspectAddress(hex(f.address))}>{hex(f.address)} → {hex(f.word,4)}</button><div className="cpuCacheFields" dir="ltr"><span>TAG <b>{f.tag}</b></span><span>SET <b>{f.set}</b></span><span>WAY <b>{f.way}</b></span><span>OFFSET <b>{f.offset}</b></span></div><small>{fa?"بلوک خارج شده":"Evicted block"}: <b dir="ltr">{f.evicted_block===null?"—":hex(f.evicted_block)}</b> · {fa?"بازنوشت":"Writeback"}: {f.written_back?(fa?"بله":"Yes"):(fa?"خیر":"No")}</small></div>):<p className="hint" data-testid="cpu-cache-no-event">{fa?"این چرخه دسترسی حافظه ندارد.":"No memory access at this clock."}</p>}
     {state&&<section className="cpuCacheResidency" data-testid="cpu-cache-residency" aria-label={fa?"وضعیت خطوط حافظه نهان":"Cache line residency"}>
      <div className="cpuCacheResidencyHead"><div><h3>{fa?"وضعیت خطوط کش پس از چرخه انتخاب‌شده":"Cache lines after selected clock"}</h3><p className="hint">{fa?"وضعیت بعد از آخرین دسترسی همین چرخه؛ خط کثیف هنوز ممکن است در RAM بازنوشت نشده باشد.":"State after the last access at this clock; dirty lines may not yet be written back to RAM."}</p></div><strong dir="ltr" data-testid="cpu-cache-resident-count">{state.valid} / 8</strong></div>
      <div className="cpuCacheSlotGrid">{state.lines.map(line=><div key={line.set*ways+line.way} className="cpuCacheSlot" data-testid={"cpu-cache-slot-"+line.set+"-"+line.way} data-active={current.some(f=>f.set===line.set&&f.way===line.way)} data-dirty={line.dirty}>
-      <div className="cpuCacheSlotLabel" dir="ltr"><span>S{line.set} · W{line.way}</span><b>{line.block===null?"—":hex(line.block*4)}</b></div>
+      <div className="cpuCacheSlotLabel" dir="ltr"><span>S{line.set} · W{line.way}</span>{line.block===null?<b>—</b>:<button type="button" className="cpuCacheAddressLink" data-testid={"cpu-cache-inspect-"+line.set+"-"+line.way} onClick={()=>setInspectAddress(hex(line.block!*4))}>{hex(line.block*4)}</button>}</div>
       <span>{line.block===null?(fa?"خالی":"Empty"):line.dirty?(fa?"کثیف · بازنوشت نشده":"Dirty · not written back"):(fa?"پاک":"Clean")}</span>
       {line.tag!==null&&<small dir="ltr">TAG {line.tag} · T{line.lastClock}</small>}
       {line.insertedClock!==null&&<small>{fa?"ورود":"Inserted"}: <b dir="ltr">T{line.insertedClock} · #{line.insertedEvent}</b></small>}
@@ -97,6 +105,17 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
      </div>)}</div>
      <p className="hint" data-testid="cpu-cache-dirty-count">{fa?"خطوط کثیف":"Dirty lines"}: <b dir="ltr">{state.dirty}</b></p>
     </section>}
+    <section className="cpuCacheData" data-testid="cpu-cache-data">
+     <h3>{fa?"مقایسه داده‌های کش و RAM":"Cache and RAM word inspector"}</h3>
+     <p className="hint">{fa?"وضعیت چهار کلمه بلوک در چرخه انتخاب‌شده، نه انتهای دامنه تحلیل. مقدار منطقی از رد CPU و داده کش از موتور بومی گرفته شده است.":"Four words at the selected clock, not the end of the analysis scope. Logical memory follows the recorded CPU writes; cache data comes from native observations."}</p>
+     <div className="cpuDebugControls"><label>{fa?"آدرس هگز (۰۰۰ تا FFF)":"Hex address (000–FFF)"}<input data-testid="cpu-cache-address" dir="ltr" maxLength={3} value={inspectAddress} placeholder={hex(active.frames[later-1]?.address??0)} aria-invalid={address===null||undefined} onChange={e=>setInspectAddress(e.target.value)}/></label>
+      <button type="button" data-testid="cpu-cache-follow" disabled={inspectAddress===""} onClick={()=>setInspectAddress("")}>{fa?"دنبال‌کردن دسترسی":"Follow access"}</button></div>
+     {address===null?<p role="status">{fa?"یک تا سه رقم هگز وارد کنید.":"Enter one to three hex digits."}</p>:block&&<>
+      <div className="cpuCacheDataHeading"><strong dir="ltr">{hex(block.base)}–{hex(block.base+3)}</strong><span data-testid="cpu-cache-data-residency">{block.set===null?(fa?"در کش نیست":"Not resident"):(block.dirty?(fa?"مقیم · کثیف":"Resident · dirty"):(fa?"مقیم · پاک":"Resident · clean"))}</span><b data-testid="cpu-cache-stale-count">{block.rows.filter(row=>row.stale).length} / 4 {fa?"کلمه عقب‌مانده":"stale words"}</b></div>
+      <div className="cpuTraceTable" tabIndex={0} aria-label={fa?"مقایسه کلمه‌ها":"Memory word comparison"}><table><thead><tr><th>{fa?"آدرس":"Address"}</th><th>{fa?"منطقی CPU":"CPU logical"}</th><th>{fa?"کش":"Cache"}</th><th>RAM</th><th>{fa?"وضعیت RAM":"RAM state"}</th></tr></thead><tbody>{block.rows.map(row=><tr key={row.address} data-testid={"cpu-cache-word-"+hex(row.address)} data-stale={row.stale} data-selected={row.address===address}><th dir="ltr">{hex(row.address)}</th><td dir="ltr">{hex(row.logical,4)}</td><td dir="ltr">{row.cache===null?"—":hex(row.cache,4)}</td><td dir="ltr">{hex(row.ram,4)}</td><td>{row.stale?(fa?"عقب‌مانده":"Stale"):(fa?"همگام":"Current")}</td></tr>)}</tbody></table></div>
+      <p className="hint">{fa?"خط کثیف ممکن است حتی پس از نوشتن مقدار برابر، هیچ کلمه متفاوتی نداشته باشد. در Write-back، RAM پس از بازنوشت همگام می‌شود؛ در Write-through نوشتن هم‌زمان به RAM می‌رسد.":"A dirty line can contain no differing words after a same-value write. Write-back synchronizes RAM on eviction; write-through updates RAM on each write."}</p>
+     </>}
+    </section>
     {missScope&&<div className="cpuCacheMissKinds" data-testid="cpu-cache-miss-kinds"><div><small>{fa?"عدم اصابت در نخستین دسترسی به بلوک":"First-touch block misses"}</small><strong data-testid="cpu-cache-first-misses">{missScope.first}</strong></div><div><small>{fa?"عدم اصابت در مراجعه دوباره":"Revisit misses"}</small><strong data-testid="cpu-cache-revisit-misses">{missScope.revisit}</strong></div><p className="hint">{fa?"عدم اصابت در مراجعه دوباره لزوماً فقط ناشی از تداخل نیست.":"Revisit misses are not necessarily conflict misses."}</p></div>}
     <h3>{fa?"آدرس‌های پرتکرار":"Most accessed words"}</h3>
     <div className="cpuTraceTable" tabIndex={0} aria-label={fa?"آدرس‌های پرتکرار":"Most accessed words"}><table><thead><tr><th>{fa?"آدرس":"Address"}</th><th>{fa?"دسترسی":"Accesses"}</th><th>{fa?"عدم اصابت":"Misses"}</th><th>{fa?"آخرین چرخه":"Last clock"}</th></tr></thead><tbody>{summary.hotspots.map(row=><tr key={row.address}><td dir="ltr">{hex(row.address)}</td><td>{row.accesses}</td><td>{row.misses}</td><td><button onClick={()=>onSeek(row.lastClock)}>{row.lastClock}</button></td></tr>)}</tbody></table></div>

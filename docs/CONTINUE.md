@@ -1,3 +1,7 @@
+## 2026-12-13 — CPU cache data coherence inspector
+
+[Inspect actual cache words and backing RAM](GEN2_CPU_CACHE_DATA_INSPECTOR.md), at any selected clock and 12-bit address, with native accessed/evicted word evidence, bounded history, stale-state explanation and bilingual controls. Exact qualification pending; no public release dependency.
+
 ## 2026-12-13 — explicit cross-session source recovery
 
 [Local recovery copies](GEN2_SOURCE_RECOVERY_COPY.md) for all three source editors; preserve exact incomplete source, mode and filename through explicit save/restore/remove and invalidate stale results. No automatic persistence, no claim of native upgrade or full-profile migration. Exact integrated qualification pending.
