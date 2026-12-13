@@ -5,3 +5,5 @@ export function equalAuditWord(a:AuditWord|null,b:AuditWord|null):boolean;
 export function validateWordAudit(value:unknown,program:boolean,provided:boolean):WordAudit|null;
 export function auditPage(rows:AuditRow[],onlyChanged:boolean,page:number):{rows:AuditRow[];pages:number;page:number;count:number};
 export function auditBits(row:AuditRow):{kind:"added"|"missing"|"equal"|"kind"|"word";mask:number|null;bits:number[];dataKindChanged:boolean};
+
+export function formatWordAuditReport(audit:WordAudit,guided:boolean,format:"json"|"csv"):string;

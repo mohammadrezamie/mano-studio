@@ -37,3 +37,39 @@ export function auditBits(row){
  for(let bit=15;bit>=0;bit--)if((mask>>bit)&1)bits.push(bit);
  return {kind:mask===0?(a.data===b.data?"equal":"kind"):"word",mask,bits,dataKindChanged:a.data!==b.data};
 }
+
+/** A local classroom report of the measured comparison, not a certificate. */
+export function wordAuditReport(audit,guided){
+ const a=validateWordAudit(audit,audit.program,audit.provided_rtl);
+ if(!a||typeof guided!=="boolean")throw Error("Invalid audit report");
+ const hex=(n,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
+ const word=w=>w===null?null:{hex:hex(w.word),data:w.data};
+ return {
+  format:"mano-machine-word-audit",version:1,
+  scope:a.program?"allocated-memory-image":"instruction-listing",
+  method:a.provided_rtl?"displayed-rtl-recompiled":"generated-addressed-rtl-recompiled",
+  original_forward_rtl_semantics_proven:false,cpu_execution_equivalence_proven:false,
+  timing_equivalence_proven:false,interrupt_equivalence_proven:false,
+  guided_sequence:guided,matches:a.matches,
+  expected_entry:a.expected_entry===null?null:hex(a.expected_entry,3),
+  actual_entry:a.actual_entry===null?null:hex(a.actual_entry,3),
+  omitted_data:a.omitted_data,omitted_layout:a.omitted_layout,
+  expected_count:a.expected_count,actual_count:a.actual_count,different_rows:a.changed,
+  rows:a.rows.map(r=>{const b=auditBits(r);return {
+   key:a.program?hex(r.key,3):r.key,reference:word(r.expected),rebuilt:word(r.actual),
+   same:r.same,difference:b.kind,xor:b.mask===null?null:hex(b.mask),
+   differing_bits:b.bits,data_kind_changed:b.dataKindChanged
+  };})
+ };
+}
+
+export function formatWordAuditReport(audit,guided,format){
+ const q=wordAuditReport(audit,guided);
+ if(format==="json")return JSON.stringify(q,null,2)+"\n";
+ if(format!=="csv")throw Error("Unknown report format");
+ // No user-controlled strings, formulas or source text are exported.
+ // Repeat scope and limitations so each row is independently interpretable.
+ const header=["scope","method","guided_sequence","original_forward_rtl_semantics_proven","cpu_execution_equivalence_proven","timing_equivalence_proven","interrupt_equivalence_proven","matches","expected_entry","actual_entry","omitted_data","omitted_layout","expected_count","actual_count","different_rows","key","reference_hex","reference_data","rebuilt_hex","rebuilt_data","same","difference","xor","differing_bits","data_kind_changed"];
+ const prefix=[q.scope,q.method,q.guided_sequence,false,false,false,false,q.matches,q.expected_entry,q.actual_entry,q.omitted_data,q.omitted_layout,q.expected_count,q.actual_count,q.different_rows];
+ return [header.join(","),...q.rows.map(r=>[...prefix,r.key,r.reference?.hex,r.reference?.data,r.rebuilt?.hex,r.rebuilt?.data,r.same,r.difference,r.xor,r.differing_bits.join(" "),r.data_kind_changed].map(x=>x??"").join(","))].join("\r\n")+"\r\n";
+}

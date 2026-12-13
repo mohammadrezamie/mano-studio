@@ -18,3 +18,5 @@
 .auditBitLine{display:contents}
 .auditBitRows code{border:1px solid var(--line);border-radius:3px;padding:3px 0;font-size:12px}
 .auditBitRows code[data-changed=true]{border-color:var(--accent);font-weight:750;text-decoration:underline}
+
+.wordAuditReport{display:grid;gap:6px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px}.wordAuditReport h4{margin:0;font-size:13px}.wordAuditReport label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.wordAuditReport textarea{width:100%;min-height:120px;max-height:300px;resize:vertical;font:12px monospace;white-space:pre;overflow:auto;box-sizing:border-box}

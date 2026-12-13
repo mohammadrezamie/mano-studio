@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateWordAudit,auditPage,auditBits} from "../src/word-audit.js";
+import {validateWordAudit,auditPage,auditBits,formatWordAuditReport} from "../src/word-audit.js";
 const word=(word,data=false)=>({word,data});
 const listing={program:false,provided_rtl:true,matches:false,expected_entry:null,actual_entry:null,omitted_data:1,omitted_layout:true,rows:[{key:1,expected:word(0x7800),actual:word(0x7800)},{key:2,expected:word(0x7020),actual:word(0x7001)}]};
 test("Native status is independently checked with exact words and scope",()=>{
@@ -43,4 +43,19 @@ test("Exact 16-bit difference masks and bit order, independent of data kind",()=
  const kind=auditBits({key:1,expected:word(1,true),actual:word(1,false),same:false});assert.equal(kind.kind,"kind");assert.equal(kind.mask,0);assert.equal(kind.dataKindChanged,true);
  assert.equal(auditBits({key:1,expected:null,actual:word(1),same:false}).kind,"added");
  assert.equal(auditBits({key:1,expected:word(1),actual:null,same:false}).mask,null);
+});
+
+test("Export is deterministic, complete and explicitly scoped, even for entry-only differences",()=>{
+ const a=validateWordAudit(listing,false,true);
+ const j=JSON.parse(formatWordAuditReport(a,false,"json"));
+ assert.equal(j.format,"mano-machine-word-audit");assert.equal(j.scope,"instruction-listing");assert.equal(j.method,"displayed-rtl-recompiled");
+ assert.equal(j.omitted_data,1);assert.equal(j.omitted_layout,true);assert.equal(j.rows.length,2);assert.equal(j.rows[1].xor,"0021");
+ for(const k of ["original_forward_rtl_semantics_proven","cpu_execution_equivalence_proven","timing_equivalence_proven","interrupt_equivalence_proven"])assert.equal(j[k],false);
+ const csv=formatWordAuditReport(a,false,"csv");assert.equal(csv.trimEnd().split("\r\n").length,3);assert.match(csv,/7020,false,7001,false,false,word,0021,5 0,false/);
+ const rows=[{key:256,expected:word(0x7800),actual:word(0x7800)},{key:512,expected:word(0x7001),actual:word(0x7001)}];
+ const b=validateWordAudit({program:true,provided_rtl:false,matches:false,expected_entry:256,actual_entry:512,omitted_data:0,omitted_layout:false,rows},true,false);
+ const q=JSON.parse(formatWordAuditReport(b,true,"json"));assert.equal(q.matches,false);assert.equal(q.different_rows,0);assert.equal(q.expected_entry,"100");assert.equal(q.actual_entry,"200");assert.equal(q.guided_sequence,true);
+ const max=validateWordAudit({...listing,matches:true,rows:Array.from({length:4096},(_,i)=>({key:i+1,expected:word(i),actual:word(i)}))},false,true);
+ assert.equal(JSON.parse(formatWordAuditReport(max,false,"json")).rows.length,4096);assert.equal(formatWordAuditReport(max,false,"csv").trimEnd().split("\r\n").length,4097);
+ assert.throws(()=>formatWordAuditReport({...a,matches:true},false,"json"));
 });
