@@ -22,3 +22,25 @@ test("literal polling fixture and every recorded prefix",()=>{
  const badStop={...t,stop:"LIMIT"};assert.equal(pollingProgress(badStop).status,"different");
  assert.equal(pollingProgress(null).status,"waiting");
 });
+
+import {pollingQuestions,pollingQuestion,predictionReview} from "../src/polling-predictions.js";
+test("prediction keys agree with literal native checkpoints; feedback is observation-gated",()=>{
+ assert.equal(pollingQuestions.length,8);
+ assert.equal(new Set(pollingQuestions.map(q=>q.stage)).size,8);
+ for(const q of pollingQuestions){
+  assert.equal(q.options[q.correct],Number(pollingStages[q.stage][q.field]));
+  assert.equal(new Set(q.options).size,2);assert.equal(q.prompt.length,2);assert.equal(q.why.length,2);
+  assert.equal(pollingQuestion(q.stage),q);
+  const answers={[q.stage]:q.correct};
+  assert.deepEqual(predictionReview("ready",q.stage,answers),[]);
+  assert.equal(predictionReview("ready",q.stage+1,answers)[0].correct,true);
+  assert.equal(predictionReview("ready",q.stage+1,{[q.stage]:1-q.correct})[0].correct,false);
+  assert.deepEqual(predictionReview("different",26,answers),[]);
+  assert.deepEqual(predictionReview("waiting",26,answers),[]);
+  assert.deepEqual(predictionReview("complete",26,{[q.stage]:2}),[]);
+ }
+ assert.equal(predictionReview("complete",26,Object.fromEntries(pollingQuestions.map(q=>[q.stage,q.correct]))).length,8);
+ assert.deepEqual(predictionReview("ready",27,{1:0}),[]);
+ assert.deepEqual(predictionReview("ready",NaN,{1:0}),[]);
+ assert.deepEqual(predictionReview("ready",26,Object.create({1:0})),[]);
+});

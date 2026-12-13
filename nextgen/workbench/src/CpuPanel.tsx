@@ -60,7 +60,7 @@ const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__
 const example="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND";
 const clockLimits=[32,128,256,512] as const;
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
-export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"en"|"fa";active:boolean;assemblyHandoff:string|null;onConsumeAssembly:(value:null)=>void}){
+export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingTarget,onConsumePolling}:{lang:"en"|"fa";active:boolean;assemblyHandoff:string|null;onConsumeAssembly:(value:null)=>void;pollingTarget:"guided"|"challenge"|null;onConsumePolling:(value:null)=>void}){
  const fa=lang==="fa";
  const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem,sourceOverLimit,sourceName,setSourceName}=useSessionDraft<number>("cpu",example,128,clockLimits);
  const desktopSourceBlocked=native&&sourceOverLimit;
@@ -87,6 +87,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const fileInput=useRef<HTMLInputElement>(null);
  const keepButton=useRef<HTMLButtonElement>(null);
  const editor=useRef<HTMLTextAreaElement>(null);
+ const pollingLesson=useRef<HTMLDetailsElement>(null);
+ const exampleOrigin=useRef<HTMLElement|null>(null);
+ const focusAfterKeep=useRef<HTMLElement|null>(null);
  useLayoutEffect(()=>{
   if(!active||assemblyHandoff===null)return;
   // A newer handoff supersedes an unfinished file read, not the current program or trace.
@@ -95,7 +98,24 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   setPending({text:assemblyHandoff,fromRtl:true});
   onConsumeAssembly(null);
  },[active,assemblyHandoff,onConsumeAssembly]);
- useLayoutEffect(()=>{if(active&&pending)keepButton.current?.focus();},[active,pending]);
+ useLayoutEffect(()=>{
+  if(!active)return;
+  if(pending){keepButton.current?.focus();return;}
+  const origin=focusAfterKeep.current;focusAfterKeep.current=null;
+  if(origin?.isConnected){origin.focus();if(document.activeElement!==origin)editor.current?.focus();}
+ },[active,pending]);
+ useLayoutEffect(()=>{
+  if(!active||!pollingTarget)return;
+  const details=pollingLesson.current;
+  if(details){details.open=true;
+   // Navigation is presentation-only; never bypass an existing replacement prompt.
+   if(!pending&&assemblyHandoff===null){
+    const target=details.querySelector<HTMLElement>(pollingTarget==="challenge"?'[data-testid="cpu-polling-challenge-heading"]':"summary");
+    target?.focus({preventScroll:true});target?.scrollIntoView({block:"start",behavior:"auto"});
+   }
+  }
+  onConsumePolling(null);
+ },[active,pollingTarget,pending,assemblyHandoff,onConsumePolling]);
  function jumpToSource(line:number,column?:number,code?:string){
   const element=editor.current;
   if(!element||!Number.isSafeInteger(line)||line<1)return;
@@ -115,12 +135,12 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  function replaceSource(text:string,name=""){editSource(text);setSourceName(name);editor.current?.focus();}
  function requestExample(text=example){
   if(busy||reading||pending||savingRef.current||source===text)return;
-  if(source.trim()){setPending({text});return;}
+  if(source.trim()){exampleOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setPending({text});return;}
   replaceSource(text);
  }
  function keepDraft(){
-  setPending(null);
-  (pending?.fromRtl?editor:pending?.fileName?fileButton:exampleButton).current?.focus();
+  focusAfterKeep.current=pending?.fromRtl?editor.current:pending?.fileName?fileButton.current:exampleOrigin.current??exampleButton.current;
+  exampleOrigin.current=null;setPending(null);
  }
  async function loadFile(file?:File){
   if(!file||savingRef.current)return;
@@ -305,7 +325,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  </div>}
  </div></div>
  <CpuInterruptLesson lang={lang} sourceLoaded={source===interruptExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===interruptExample} trace={guidedInterrupt?trace:null} index={index} onLoad={()=>requestExample(interruptExample)} onStart={()=>void startLive(interruptConfig,"interrupt")} onSeek={seekClock}/>
- <CpuPollingLesson lang={lang} sourceLoaded={source===pollingExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===pollingExample} canAct={!liveBlocked&&!!live&&!!trace&&index===frameCount&&["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT","INTERRUPT_COMPLETE"].includes(trace.stop)} trace={guidedPolling&&source===pollingExample?trace:null} index={index} onLoad={()=>requestExample(pollingExample)} onStart={()=>void startLive(pollingConfig,"polling")} onNext={s=>{if(s.kind==="step")void advanceLive(7,null,true);else if(s.kind==="input"&&s.byte!==null)void deviceLive({kind:"input",byte:s.byte});else if(s.kind==="output_ack")void deviceLive({kind:"acknowledge_output"});}} challengeLoaded={source===pollingChallenge} canStartChallenge={!liveBlocked&&source===pollingChallenge} onLoadChallenge={()=>requestExample(pollingChallenge)} onStartChallenge={()=>void startLive(pollingChallengeConfig)} onSeek={seekClock}/>
+ <CpuPollingLesson lessonRef={pollingLesson} session={guidedPolling?live?.session??null:null} lang={lang} sourceLoaded={source===pollingExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===pollingExample} canAct={!liveBlocked&&!!live&&!!trace&&index===frameCount&&["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT","INTERRUPT_COMPLETE"].includes(trace.stop)} trace={guidedPolling&&source===pollingExample?trace:null} index={index} onLoad={()=>requestExample(pollingExample)} onStart={()=>void startLive(pollingConfig,"polling")} onNext={s=>{if(s.kind==="step")void advanceLive(7,null,true);else if(s.kind==="input"&&s.byte!==null)void deviceLive({kind:"input",byte:s.byte});else if(s.kind==="output_ack")void deviceLive({kind:"acknowledge_output"});}} canReturnLive={!!live&&!!trace&&index!==frameCount&&!busy&&!reading&&!saving&&!pending} onReturnLive={()=>seekClock(frameCount)} challengeLoaded={source===pollingChallenge} canStartChallenge={!liveBlocked&&source===pollingChallenge} onLoadChallenge={()=>requestExample(pollingChallenge)} onStartChallenge={()=>void startLive(pollingChallengeConfig)} onSeek={seekClock}/>
  {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} registers={regs??null} onAdvance={(budget,breakpoint,boundary,watch)=>void advanceLive(budget,breakpoint,boundary,watch)} onDevice={action=>void deviceLive(action)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
  {deviceEvents.length>0&&<details className="cpuTraceDebugger" data-testid="cpu-device-history"><summary>{fa?"تاریخچه رخدادهای دستگاه":"Device event history"} ({deviceEvents.length})</summary><p className="hint">{fa?"رخدادها پس از سیکل شماره‌دار و پیش از سیکل بعدی اعمال می‌شوند؛ در یک مرز، آخرین وضعیت نمایش داده می‌شود.":"Events occur after the numbered clock and before the next clock; the last state at a boundary is displayed."}</p><div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{fa?"مرز سیکل":"Clock boundary"}</th><th>{fa?"رخداد":"Event"}</th><th>{fa?"بایت":"Byte"}</th></tr></thead><tbody>{deviceEvents.map((event,i)=><tr key={i} data-current={event.clock===index}><td><button onClick={()=>seekClock(event.clock)}>{event.clock}</button></td><td>{event.kind==="input"?(fa?"ورودی دستگاه":"Device input"):(fa?"تأیید خروجی":"Output acknowledged")}</td><td dir="ltr">{hex(event.byte,2)}</td></tr>)}</tbody></table></div></details>}
  {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
