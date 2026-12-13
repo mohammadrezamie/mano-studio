@@ -1,0 +1,39 @@
+name: Gen 2 exact native RTL engine review
+on:
+  pull_request:
+    branches: [develop/nextgen-v2]
+    paths:
+      - nextgen/release-checks/verify_frozen_native_rtl_ui.ps1
+      - .github/workflows/gen2-native-rtl-ui-review.yml
+permissions:
+  actions: read
+  contents: read
+jobs:
+  native-rtl:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/exact-gen2-native-rtl-ui'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact engine Portable archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'mano-engine-pin.zip'
+          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 240 --header "Authorization: Bearer $env:GH_TOKEN" --header "Accept: application/vnd.github+json" --output $archive "https://api.github.com/repos/mohammadrezamie/mano-studio/actions/artifacts/15935016837/zip"
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned GitHub artifact download failed' }
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne '5677cd0944147e5db2824d0580834364f662e50bc24a5cf6824ac3eae52be2e9') { throw 'Wrong outer artifact bytes' }
+          Expand-Archive -LiteralPath $archive -DestinationPath pin
+      - name: Exercise normal native RTL desktop
+        shell: powershell
+        run: ./nextgen/release-checks/verify_frozen_native_rtl_ui.ps1 -ArtifactDirectory pin -EvidenceDirectory "$env:RUNNER_TEMP/mano-native-rtl-report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-native-rtl-engine-report
+          path: ${{ runner.temp }}/mano-native-rtl-report/
+          if-no-files-found: ignore
+          retention-days: 7
