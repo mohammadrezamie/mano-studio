@@ -67,7 +67,9 @@ function Workbench({mount}:{mount:HTMLElement}){
  const [pollingTarget,setPollingTarget]=useState<"guided"|"challenge"|null>(null);
  const [pendingArchitecture,setPendingArchitecture]=useState<SavedArchitectureProject|null>(null);
  function setRoute(next:Workspace){
-  navigationRequest.current++;setPendingArchitecture(null);setHomeProjectStatus(null);setSourceProject(null);setLogicPreview(null);setCpuDmaProject(null);setArchitectureProject(null);setMicroProject(null);setArchitectureJump(0);setPollingTarget(null);setRouteState(next);
+  navigationRequest.current++;
+  setProjectState(state=>state==="reading"?null:state);
+  setPendingArchitecture(null);setHomeProjectStatus(null);setSourceProject(null);setLogicPreview(null);setCpuDmaProject(null);setArchitectureProject(null);setMicroProject(null);setArchitectureJump(0);setPollingTarget(null);setRouteState(next);
  }
  function closeSavedPreview(){
   ++savedProjectRequest.current;
@@ -334,18 +336,19 @@ function Workbench({mount}:{mount:HTMLElement}){
  async function importProject(file:File|undefined){
   if(!file)return;
   const request=++projectRequest.current,revision=editRevision.current,navigation=navigationRequest.current;
+  const isCurrent=()=>request===projectRequest.current&&revision===editRevision.current&&navigation===navigationRequest.current;
   wireRevision.current++;setReplacement(null);setSource(null);setPendingProject(null);
   if(file.size>circuitProjectFileLimit(file.name)){setProjectState("limit");return;}
   setProjectState("reading");
   try{
-   const next=readCircuitProjectFile(await file.arrayBuffer(),file.name);
+   const bytes=await file.arrayBuffer();
+   if(!isCurrent())return;
+   const next=readCircuitProjectFile(bytes,file.name);
    await evaluate(next);
-   if(request!==projectRequest.current||revision!==editRevision.current)return;
-   const applied=offerCircuitFile(next,file.name,request,revision);
-   // Completing a file import must not undo newer deliberate navigation.
-   if(applied&&navigationRequest.current===navigation)setRoute("lab");
+   if(!isCurrent())return;
+   offerCircuitFile(next,file.name,request,revision);
   }catch(e){
-   if(request!==projectRequest.current||revision!==editRevision.current)return;
+   if(!isCurrent())return;
    switch(e instanceof Error?e.message:""){
     case "PROJECT_LIMIT":case "SOURCE_FILE_LIMIT":setProjectState("limit");break;
     case "PROJECT_LEGACY_UNSUPPORTED":setProjectState("legacy");break;

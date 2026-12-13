@@ -851,3 +851,79 @@ test("Nonempty blank-looking classroom drafts require replacement consent",async
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Leaving Circuit Lab abandons a pending import without a hidden replacement or stale feedback",async()=>{
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const valid=await fixture("qt-beta-full-adder.mano");
+  for(const [lang,width,useIpc] of [["en",1280,false],["fa",390,true]]){
+   const context=await browser.newContext({viewport:{width,height:900}});
+   const errors=[],egress=[];
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   const page=await context.newPage();
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(({language,useIpc})=>{
+    localStorage.setItem("mano.tour","done");localStorage.setItem("mano.lang",language);
+    const read=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=function(){
+     if(!this.name.startsWith("delayed-"))return read.call(this);
+     return new Promise(resolve=>{window.finishAbandonedCircuitRead=async()=>{
+      window.finishAbandonedCircuitRead=null;resolve(await read.call(this));
+     };});
+    };
+    if(useIpc)window.__TAURI__={core:{invoke:async(command,args)=>{
+     if(command==="simulate_circuit"&&window.pauseImportedCircuit&&args.nodes.some(node=>node.id==="Cin")){
+      window.pauseImportedCircuit=false;
+      return new Promise(resolve=>{window.finishCircuitEvaluation=()=>resolve({});});
+     }
+     return {};
+    }}};
+   },{language:lang,useIpc});
+   await page.goto(origin);
+   const get=id=>page.getByTestId(id);
+   const graph=()=>page.locator("[data-node]").evaluateAll(nodes=>nodes.map(n=>[n.getAttribute("data-node"),n.getAttribute("transform")]));
+   await get("nav-lab").click();
+   const original=await graph();
+   assert.ok(original.length>1);
+   const settle=()=>page.evaluate(async()=>{
+    await window.finishAbandonedCircuitRead();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   });
+   for(const selected of [{...valid,name:"delayed-replacement.mano"},payload("delayed-invalid.mano","{not a project")]){
+    await get("project-file").setInputFiles(selected);
+    await get("project-status").waitFor();
+    await page.waitForFunction(()=>typeof window.finishAbandonedCircuitRead==="function");
+    await get("nav-cpu").click();
+    assert.equal(await get("nav-cpu").getAttribute("aria-current"),"page");
+    await get("nav-lab").click();
+    await settle();
+    assert.deepEqual(await graph(),original,"an old file must not replace the current circuit on return");
+    assert.equal(await get("project-status").count(),0,"an abandoned read must not leave loading, success or error feedback");
+    assert.equal(await get("project-replace-prompt").count(),0);
+    assert.equal(await get("project-export").isEnabled(),true);
+   }
+   if(useIpc){
+    await page.evaluate(()=>{window.pauseImportedCircuit=true;});
+    await get("project-file").setInputFiles(valid);
+    await page.waitForFunction(()=>typeof window.finishCircuitEvaluation==="function");
+    await get("nav-cpu").click();
+    await page.evaluate(async()=>{
+     window.finishCircuitEvaluation();
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.equal(await get("nav-cpu").getAttribute("aria-current"),"page");
+    await get("nav-lab").click();
+    assert.deepEqual(await graph(),original,"an in-flight desktop evaluation must not commit after navigation");
+    assert.equal(await get("project-status").count(),0);
+   }
+   await get("project-file").setInputFiles(valid);
+   await waitForText(page,"project-status",lang==="fa"?/بارگذاری شد/:/Project loaded/);
+   assert.notDeepEqual(await graph(),original,"an explicitly selected new import still loads");
+   assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

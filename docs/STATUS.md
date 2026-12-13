@@ -1,3 +1,7 @@
+## 2026-12-13 — abandon a Circuit Lab file read on newer navigation
+
+A delayed Circuit Lab import could replace the circuit after the user opened another workspace and returned. Tie the read and evaluation to the initiating navigation, file request, and edit revision. Abandoned files cannot change the diagram, prompt, or status, and a fresh import works normally. The existing confirmation for edited circuits is unchanged. The English/Persian regression covers late valid and invalid uploads and delayed simulated desktop evaluation; the latter is IPC fixture evidence, not an installed Windows run. Graphify main index `a2b6e4f` consulted; the forward source, prior request and edit guards, and browser suite were inspected directly. No release or installer-policy change.
+
 ## 2026-12-13 — completed memory trace literacy implementation (qualification pending)
 
 The memory milestone now includes exact bit partitions, prefix rates, direct step seeking, native snapshot change summaries, bounded paging inputs, malformed unused RAM row rejection and keyboard-accessible tables. Five focused presentation test bodies passed 19,496 assertions in an isolated JavaScript adapter (not full Node/browser/Windows CI). Integrated startup repair retains the original no-inert assertion and adds modal detachment/focus conditions. All related changes are grouped with the #694 product integration for comprehensive qualification. Graphify 23ac478 main index consulted; no release or native trust changes.

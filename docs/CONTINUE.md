@@ -1,3 +1,7 @@
+## 2026-12-13 — Circuit Lab import navigation
+
+A circuit import now stays tied to the workspace visit that started it, like an Open Project action from Home. Returning after leaving keeps the previous circuit and allows a new import. See [status](STATUS.md#2026-12-13--abandon-a-circuit-lab-file-read-on-newer-navigation). Keep the independent offline installer qualification on #719; forward Beta fixes do not qualify the public download.
+
 ## 2026-12-13 — machine-word round-trip audit
 
 [Native word verification](GEN2_MACHINE_WORD_AUDIT.md) compares emitted/recompiled instruction words or complete allocated program images, without guessing unresolved operands. Shared bilingual on-demand audit. Exact qualification pending.
