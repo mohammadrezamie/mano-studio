@@ -1,0 +1,14 @@
+{
+  "stable": {
+    "version": "1.0.0",
+    "setup_sha256": "9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0",
+    "exe_sha256": "67008459431b3152819cd3aef0d7fc9d0e2c28668bda26c3f63b9ccd5f8d4381",
+    "requires_runtime_present": false
+  },
+  "beta": {
+    "version": "1.1.0-beta.2",
+    "setup_sha256": "921e06ae849777d747877dc1aff3291112d7f33f21e5727bb1ca11f8d2544bf5",
+    "exe_sha256": "0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7",
+    "requires_runtime_present": true
+  }
+}
