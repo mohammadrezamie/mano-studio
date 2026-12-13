@@ -17,3 +17,7 @@ Separate `mano.classroom.session-draft.v1.module-composer` key preserves editabl
 ## Portable authoring files
 
 Save/open `module-draft.mano` separately from runnable architecture project envelopes. The canonical `mano-module-draft` v1 payload is bounded to 32 KiB and decoded with fatal UTF-8; no BOM, alternate whitespace, executable project format or renamed non-.mano files. Explicit local replacement confirmation, cancellation and undo protect incomplete work; the active graph stays unchanged. Native export shares the existing architecture busy lock and atomic Save As. Browser fallback downloads the file. Home's runnable project opener does not accept draft envelopes; use the module editor. Graphify 27b64ac main-only export analysis consulted. Full browser/native test pending.
+
+## Guided native circuit library
+
+Six bilingual recipes cover register timing, arithmetic flags, decoding/wraparound, serial shifting and memory. Predict the original output before revealing a reference answer, then edit/apply and run the actual native trace. Local draft replacement is undoable; no silent change of the active circuit. A shared tab-separated graph fixture is matched against the compiler in Node and executed with independent literal checkpoints by the existing Rust core. Full integrated tests pending.

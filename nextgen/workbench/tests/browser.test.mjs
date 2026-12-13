@@ -4977,6 +4977,8 @@ test("Spatial architecture project preserves layout and validated topology in bo
  assert.equal(await get("module-undo").isDisabled(),true);assert.equal(await get("arch-node-Acc_Q").count(),1);
  await get("module-param-Source-value").fill("15");assert.equal(await get("module-apply").isEnabled(),true);
  await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
+ for(const id of ["register_mux","alu_flags","counter_decoder","serial_shift","ram_write","accumulator_memory"]){await get("module-lesson-select").selectOption(id);await get("module-lesson-load").click();assert.equal(await get("module-apply").isEnabled(),true);assert.equal(await get("module-lesson-answer").count(),0);await get("module-lesson-reveal").click();assert.ok((await get("module-lesson-answer").textContent()).length>10);assert.equal(await get("arch-node-Acc_Q").count(),1);}
+ await get("module-undo").click();assert.equal(await get("module-instance-Memory").count(),1);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
