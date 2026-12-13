@@ -1,0 +1,13 @@
+export type RecoveryKind="rtl"|"asm"|"cpu";
+export type RecoveryDraft<M extends string|number>={source:string;mode:M;sourceName:string};
+export type RecoveryCopy<M extends string|number>=RecoveryDraft<M>&{version:1;kind:RecoveryKind;savedAt:number};
+export type RecoveryRead<M extends string|number>={status:"missing"|"ready"|"invalid"|"unavailable";raw:string|null;copy:RecoveryCopy<M>|null};
+export type RecoveryChange="ok"|"conflict"|"invalid"|"unavailable";
+export const RECOVERY_LIMIT:number;
+export function recoveryKey(kind:RecoveryKind):string;
+export function recoveryBytes(text:string):number;
+export function createRecoveryCopy<M extends string|number>(kind:RecoveryKind,draft:RecoveryDraft<M>,modes:readonly M[],savedAt:number):RecoveryCopy<M>|null;
+export function decodeRecoveryCopy<M extends string|number>(raw:unknown,kind:RecoveryKind,modes:readonly M[]):RecoveryCopy<M>|null;
+export function readRecoveryCopy<M extends string|number>(storage:Pick<Storage,"getItem">,kind:RecoveryKind,modes:readonly M[]):RecoveryRead<M>;
+export function changeRecoveryCopy<M extends string|number>(storage:Pick<Storage,"getItem"|"setItem"|"removeItem">,kind:RecoveryKind,modes:readonly M[],expectedRaw:string|null,next:RecoveryCopy<M>|null):RecoveryChange;
+export function sameRecoverySource<M extends string|number>(a:RecoveryDraft<M>|null,b:RecoveryDraft<M>|null):boolean;

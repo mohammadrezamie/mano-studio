@@ -7,6 +7,7 @@ import type {Diagnostic} from "./rtl";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
+import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {CpuDataflow} from "./CpuDataflow";
 import type {DataflowFrame} from "./CpuDataflow";
 import {CpuRegisterDetail} from "./CpuRegisterDetail";
@@ -300,6 +301,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  {sourceName&&<p className="hint" data-testid="cpu-source-name">{fa?"فایل ورودی:":"Source file:"} <bdi>{sourceName}</bdi></p>}
  {saveStatus&&<p role="status" data-testid="cpu-save-status" dir="auto">{saveStatus}</p>}
  <SourceRecoveryNotice kind="cpu" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked}/>
+ <SourceRecoveryCopy<number> kind="cpu" lang={lang} active={active} disabled={busy||reading||saving||!!pending||!!live} overLimit={sourceOverLimit} draft={{source,mode:limit,sourceName}} modes={clockLimits} onRestore={copy=>{editSource(copy.source);setSourceName(copy.sourceName);setLimit(copy.mode);}}/>
  {reading&&<p role="status">{fa?"در حال خواندن فایل…":"Reading file…"}</p>}
  {fileError&&<p data-testid="cpu-file-error" className="rtlError" role="alert"><bdi>{fileError.code}</bdi> · {localizeDiagnostic(fileError,lang).message}</p>}
  {pending&&<div className="rtlReplacePrompt" role="group" aria-label={pending.fromRtl?(fa?"جایگزینی با خروجی مبدل":"Replace with translated Assembly"):pending.fileName?(fa?"جایگزینی با فایل":"Replace with file"):(fa?"جایگزینی با مثال":"Replace with example")} onKeyDown={event=>{
