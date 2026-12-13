@@ -9,3 +9,5 @@ The native test checks the independently specified word image, original and rebu
 ## Independent backpressure challenge
 
 [Second original program](../examples/cpu_polling_echo.asm) removes ISZ and exercises explicit final output draining. It is an optional exercise in the same lesson panel, with separate initial state and explicit load/start; it uses the standard live device controls and does not display the guided reference checkpoints. Preserve the independent 1,024-configuration original/rebuilt native test, in addition to the guided 257-pair fixture test (1,281 configuration pairs total, each executed in both source forms; not a Cartesian product). No duplicate UI lab or CPU implementation. Graphify 78db0e9 main-only consulted; integrated gates pending.
+
+The consolidated bilingual browser regression now routes all 26 guided actions individually, checks the session/revision/clock guards, distinguishes five device IPC calls from clock advances, and tests cancellation plus transition to the separate challenge. Its responses are literal reference stubs, not native execution results. No browser qualification is claimed until CI passes.
