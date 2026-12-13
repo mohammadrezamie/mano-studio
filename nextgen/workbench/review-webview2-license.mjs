@@ -22,11 +22,34 @@ try{
  await page.goto(url,{waitUntil:"domcontentloaded",timeout:60000});
  if(new URL(page.url()).hostname!=="developer.microsoft.com")throw Error("Unexpected initial origin");
  await page.getByText("Evergreen Standalone Installer",{exact:true}).waitFor({timeout:30000});
- // The official page presents a single visible exact x64 control for the standalone installer.
- const target=page.getByText("x64",{exact:true}).filter({visible:true});
- if(await target.count()!==1)throw Error("Ambiguous standalone x64 control");
- const contextText=await target.evaluate(el=>{let p=el;for(let i=0;i<6&&p;i++,p=p.parentElement){const s=p.innerText||"";if(s.includes("Evergreen Standalone Installer")&&!s.includes("Fixed Version"))return s;}return "";});
- if(!contextText.includes("Evergreen Standalone Installer"))throw Error("Standalone context not established");
+ // The official page contains other architecture controls. Find the exact visible
+ // x64 text within the nearest exclusive Evergreen Standalone Installer card.
+ // Never select by an unscoped ordinal or click an acceptance control.
+ const candidates=page.getByText("x64",{exact:true}).filter({visible:true});
+ const matches=[];
+ report.visible_x64_count=await candidates.count();
+ for(let i=0;i<report.visible_x64_count;i++){
+  const info=await candidates.nth(i).evaluate(el=>{
+   const action=el.closest("button,a,[role=button],[role=link]");
+   if(!action)return null;
+   const label=(action.innerText||"").trim();
+   if(label!=="x64"||action.hasAttribute("download"))return null;
+   let p=action;
+   for(let depth=0;depth<10&&p;depth++,p=p.parentElement){
+    const t=(p.innerText||"").trim();
+    if(/Evergreen Standalone Installer/i.test(t)){
+     if(/Fixed Version|Evergreen Bootstrapper/i.test(t))return null;
+     if(!/x86/i.test(t)||!/ARM64/i.test(t)||!/offline/i.test(t))return null;
+     return {depth,tag:action.tagName,label,context:t.slice(0,600)};
+    }
+   }
+   return null;
+  });
+  if(info)matches.push({index:i,...info});
+ }
+ report.standalone_matches=matches;
+ if(matches.length!==1)throw Error("Exclusive standalone x64 control not established");
+ const target=candidates.nth(matches[0].index);
  report.phase="open-terms-only";
  await target.click({timeout:15000});
  // Only the architecture selection is activated. Never click any further button.
