@@ -5460,8 +5460,8 @@ test("Cross-layer memory pipeline chains native paging into four cache mappings 
   for(const lang of ["en","fa"]){
    const page=await browser.newPage();
    try{
-    await page.addInitScript(()=>{
-     localStorage.setItem("mano.lang", "en");localStorage.setItem("mano.tour","done");window.hierarchyCalls=[];window.hierarchyCorrupt=false;
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang", lang);localStorage.setItem("mano.tour","done");window.hierarchyCalls=[];window.hierarchyCorrupt=false;
      window.__TAURI__={core:{invoke:async(command,args)=>{
       window.hierarchyCalls.push({command,args});
       if(command==="trace_virtual_memory"){
@@ -5504,8 +5504,7 @@ test("Cross-layer memory pipeline chains native paging into four cache mappings 
       }
       throw Error("Unexpected native command "+command);
      }}};
-    });
-    await page.evaluate(lang=>{localStorage.setItem("mano.lang",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";},lang);
+    },lang);
     const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-memory-hierarchy").click();
     await get("mh-source").fill("W 00 CAFE\nR 00\nW 10 BEEF\nR 10");await get("mh-run").click();await get("mh-position").waitFor();
     assert.equal(await get("mh-va").textContent(),"00");assert.equal(await get("mh-pa").textContent(),"00");assert.equal(await get("mh-tlb-event").textContent(),"MISS");assert.equal(await get("mh-page-event").textContent(),"FAULT");assert.equal(await get("mh-cache-event").textContent(),"MISS");
