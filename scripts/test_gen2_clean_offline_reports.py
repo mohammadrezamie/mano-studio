@@ -1,13 +1,15 @@
 import json
 import unittest
-from scripts.verify_gen2_clean_offline_reports import SPECS, TRUE_FLAGS, FALSE_FLAGS, FIXTURE_HASH, LIMIT, verify
+from scripts.verify_gen2_clean_offline_reports import SPECS, PROVENANCE, NETWORK_STAGES, TRUE_FLAGS, FALSE_FLAGS, FIXTURE_HASH, LIMIT, verify
 
 def fixture(channel):
     version, head, setup, exe = SPECS[channel]
-    return dict(schema=1,channel=channel,candidate_head=head,setup_sha256=setup,
+    tree, artifact = PROVENANCE[channel]
+    return dict(schema=2,channel=channel,candidate_head=head,source_tree=tree,candidate_artifact_id=artifact,setup_sha256=setup,
         expected_exe_sha256=exe,installed_exe_sha256=exe,registered_version=version,
         phase="complete",error=None,native_package_assertion_performed=channel=="beta",
-        runtime_versions_after=["145.0.3800.1"],vm_model="Virtual Machine",
+        runtime_versions_after=["145.0.3800.1"],vm_model="Virtual Machine",vm_manufacturer="Microsoft Corporation",
+        network_checks=[dict(stage=s,up_adapters=0,default_routes=0) for s in NETWORK_STAGES],
         windows_build="10.0.19045.0",external_fixture_sha256_before=FIXTURE_HASH,
         external_fixture_sha256_after=FIXTURE_HASH,**dict.fromkeys(TRUE_FLAGS,True),
         **dict.fromkeys(FALSE_FLAGS,False))
@@ -46,6 +48,26 @@ class ReportTests(unittest.TestCase):
                 del changed[key]
                 with self.assertRaises(ValueError):
                     verify(raw(changed),c)
+
+    def test_provenance_and_network_mutations_fail_closed(self):
+        for c in SPECS:
+            q = fixture(c)
+            for k, v in (("schema",1),("source_tree","0"*40),("candidate_artifact_id",0),
+                         ("candidate_artifact_id",True),("vm_model","Physical PC"),
+                         ("network_checks",[]),("network_checks",None),("vm_manufacturer","")):
+                with self.subTest(channel=c,key=k),self.assertRaises(ValueError):
+                    verify(raw({**q,k:v}),c)
+            checks=q["network_checks"]
+            for i in range(len(checks)):
+                for field,value in (("up_adapters",1),("default_routes",1),("up_adapters",False),
+                                    ("default_routes",None),("stage","wrong")):
+                    altered=[dict(x) for x in checks]
+                    altered[i][field]=value
+                    with self.subTest(channel=c,index=i,field=field),self.assertRaises(ValueError):
+                        verify(raw({**q,"network_checks":altered}),c)
+            for altered in (checks[:-1], list(reversed(checks)), checks+[checks[0]]):
+                with self.assertRaises(ValueError):
+                    verify(raw({**q,"network_checks":altered}),c)
 
     def test_cross_channel_duplicate_and_size_rejected(self):
         with self.assertRaises(ValueError):

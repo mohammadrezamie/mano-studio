@@ -8,8 +8,8 @@ param(
 )
 $ErrorActionPreference='Stop'
 $specs=@{
- stable=@{version='1.0.1';name='Mano Studio Gen2';head='3a75c796d972e60a9c43f4604350f97c568194df';setup='c32983187959a8613ccf6da0966198f4e8297c7f61e2a5fde9c22af32f3748f4';exe='7f4f1e954e8f643a70aa130483f022dcea5701b3ee59e2c22294de7aab0af174'}
- beta=@{version='1.1.0-beta.2';name='Mano Studio Gen2 Beta';head='ed8e2752e3795ece254f13d7ff075404ea9ec755';setup='b6b5c28b2947e5ce77ba257ba962b17f63d038f3390f3b9f5e160fa07c8dfef9';exe='0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7'}
+ stable=@{version='1.0.1';name='Mano Studio Gen2';head='3a75c796d972e60a9c43f4604350f97c568194df';tree='a4955f35a93b4422ff44e768e7018fa68a9bfa61';artifact=16645148990;setup='c32983187959a8613ccf6da0966198f4e8297c7f61e2a5fde9c22af32f3748f4';exe='7f4f1e954e8f643a70aa130483f022dcea5701b3ee59e2c22294de7aab0af174'}
+ beta=@{version='1.1.0-beta.2';name='Mano Studio Gen2 Beta';head='ed8e2752e3795ece254f13d7ff075404ea9ec755';tree='4b95dc9184072e8eda75de9a4e059e3e5fe31c1a';artifact=16644522670;setup='b6b5c28b2947e5ce77ba257ba962b17f63d038f3390f3b9f5e160fa07c8dfef9';exe='0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7'}
 }
 $spec=$specs[$Channel]
 function Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
@@ -17,8 +17,9 @@ if($env:OS -cne 'Windows_NT' -or ![Environment]::Is64BitProcess -or $env:PROCESS
 if($env:GITHUB_ACTIONS -or $env:RUNNER_ENVIRONMENT){throw 'Use only a separately prepared disposable guest'}
 $machine=Get-CimInstance Win32_ComputerSystem
 if(($machine.Manufacturer+' '+$machine.Model) -notmatch 'Virtual Machine|VMware|VirtualBox|QEMU|KVM|Parallels'){throw 'Recognized disposable VM guest required; do not run on the host'}
-$principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
-if($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'Non-elevated guest account required'}
+$identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+$principal=[Security.Principal.WindowsPrincipal]::new($identity)
+if($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or @($identity.Groups | Where-Object {$_.Value -eq 'S-1-5-32-544'}).Count){throw 'Standard guest account required; elevated and filtered administrator tokens are rejected'}
 if($env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -or $env:WEBVIEW2_USER_DATA_FOLDER -or $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER){throw 'WebView2 overrides detected'}
 $setupPath=(Resolve-Path -LiteralPath $Setup).Path
 if((Get-Item -LiteralPath $setupPath).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Setup reparse point rejected'}
@@ -36,23 +37,27 @@ function RuntimeVersions {
   }
  }
 }
-function Assert-Disconnected {
+function Assert-Disconnected([string]$Stage) {
  # Read-only observations. Operator must independently disconnect the guest vNIC.
  $active=@(Get-NetAdapter -IncludeHidden -ErrorAction Stop | Where-Object {$_.Status -eq 'Up'})
  $routes=@(Get-NetRoute -ErrorAction Stop | Where-Object {$_.DestinationPrefix -in @('0.0.0.0/0','::/0')})
+ $report.network_checks += [ordered]@{stage=$Stage;up_adapters=$active.Count;default_routes=$routes.Count}
  if($active.Count -or $routes.Count){throw 'Guest still has active adapter or default route'}
 }
 $regPaths=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
 function Entries {@(Get-ItemProperty $regPaths -ErrorAction SilentlyContinue | Where-Object {$_.DisplayName -like 'Mano Studio Gen2*'})}
-function Run-Checked([string]$File,[string]$Arguments){
+function Run-Checked([string]$File,[string]$Arguments,[string]$Stage){
+ Assert-Disconnected "$Stage-before"
  $p=Start-Process -FilePath $File -ArgumentList $Arguments -PassThru
  if(!$p.WaitForExit(300000)){throw 'Process timeout; discard guest snapshot'}
+ Assert-Disconnected "$Stage-after"
  if($p.ExitCode -ne 0){throw "Process failed: $($p.ExitCode)"}
  if(Test-Path -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt")){throw 'Native smoke diagnostic exists'}
 }
 $report=[ordered]@{
- schema=1;channel=$Channel;candidate_head=$spec.head;setup_sha256=$spec.setup;expected_exe_sha256=$spec.exe
- guest_operator_attested=$true;non_elevated_token=$true;vm_model=$machine.Model
+ schema=2;channel=$Channel;candidate_head=$spec.head;source_tree=$spec.tree;candidate_artifact_id=$spec.artifact;setup_sha256=$spec.setup;expected_exe_sha256=$spec.exe
+ guest_operator_attested=$true;non_elevated_token=$true;admin_group_absent_from_token=$true;vm_model=$machine.Model;vm_manufacturer=$machine.Manufacturer
+ network_checks=@();network_snapshots_only=$true
  windows_build=[Environment]::OSVersion.Version.ToString()
  phase='preflight';runtime_absent_before=$false;runtime_versions_after=@();offline_checks_passed=$false
  installed_exe_sha256=$null;registered_version=$null;runtime_registry_after_verified=$false;native_package_assertion_performed=$false
@@ -61,7 +66,7 @@ $report=[ordered]@{
  missing_runtime_bootstrap_performed=$false;publication_approved=$false;automatic_install_approved=$false;error=$null
 }
 try{
- Assert-Disconnected
+ Assert-Disconnected 'preflight'
  if(@(RuntimeVersions).Count){throw 'Runtime already installed; use a different clean guest snapshot'}
  foreach($folder in @($env:ProgramFiles,[Environment]::GetFolderPath('ProgramFilesX86'),$env:LOCALAPPDATA)){
   if(!$folder){throw 'Unknown runtime search location'}
@@ -74,8 +79,7 @@ try{
  $fixtureHash=Hash $fixture
  $report.external_fixture_sha256_before=$fixtureHash
  $report.phase='install'
- Run-Checked $setupPath '/S'
- Assert-Disconnected
+ Run-Checked $setupPath '/S' 'install'
  $versions=@(RuntimeVersions)
  if(!$versions.Count){throw 'WebView2 registry still missing after Setup'}
  $report.runtime_versions_after=$versions
@@ -95,22 +99,21 @@ try{
  $report.install_passed=$true
  $report.phase='native-smoke'
  if($Channel -ceq 'beta'){
-  Run-Checked $exe '--smoke-test --smoke-expect-package=nsis-registered'
+  Run-Checked $exe '--smoke-test --smoke-expect-package=nsis-registered' 'native-smoke'
   $report.native_package_assertion_performed=$true
  }else{
   # Stable 1.0.1 does not implement the extra native package-evidence flag.
   # Registered version/path and exact executable identity are independently checked above.
-  Run-Checked $exe '--smoke-test'
+  Run-Checked $exe '--smoke-test' 'native-smoke'
  }
- Assert-Disconnected
  $report.native_smoke_passed=$true
  $report.phase='uninstall'
- Run-Checked $uninstall '/S'
+ Run-Checked $uninstall '/S' 'uninstall'
  $deadline=[DateTime]::UtcNow.AddSeconds(30)
  do{if(!(Test-Path -LiteralPath $exe) -and @(Entries).Count -eq 0){break};Start-Sleep -Milliseconds 500}while([DateTime]::UtcNow -lt $deadline)
  if((Test-Path -LiteralPath $exe) -or @(Entries).Count){throw 'Uninstall incomplete'}
  $report.uninstall_passed=$true
- Assert-Disconnected
+ Assert-Disconnected 'complete'
  $report.external_fixture_sha256_after=Hash $fixture
  if($report.external_fixture_sha256_after -cne $fixtureHash){throw 'External fixture changed'}
  $report.external_fixture_preserved=$true
