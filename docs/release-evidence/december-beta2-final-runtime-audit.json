@@ -1,0 +1,179 @@
+{
+  "run_id": 49142887989,
+  "artifact_id": 16688621281,
+  "artifact_sha256": "ac1f8e08c9588025297566658db2ee5242c542a8c84e0092ab5a1d79fee30ddc",
+  "review_head": "4987401a955792dff5b981a4762e12e2af977777",
+  "assets": {
+    "ManoStudio-Setup-v1.1.0-beta.2-x64.exe": "921e06ae849777d747877dc1aff3291112d7f33f21e5727bb1ca11f8d2544bf5",
+    "ManoStudio-v1.1.0-beta.2-Windows-x64.zip": "c09cef495ed804b8fe20178655be9517115aa5f591972d7184ebf737d0641b6b",
+    "ManoStudio-Setup-v1.1.0-beta.2-x64.exe.sha256": "b546b8d08fce221d6450753dc9c77c0f4dd99f4c3de4f6e5f795d5d6df8fe1ee",
+    "ManoStudio-v1.1.0-beta.2-Windows-x64.zip.sha256": "24c46b92536ee0cf460e37b97c1eaf01d22961664c38cd143aa151977b12e0f1",
+    "option-ext-0.2.0.crate": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+    "qualification.json": "3c6f5ba9adf64ae06edf0964a5e482cdb8129783cb0c7fa49c348ad2efd2a267"
+  },
+  "qualification": {
+    "schema": 1,
+    "channel": "beta",
+    "version": "1.1.0-beta.2",
+    "review_head": "4987401a955792dff5b981a4762e12e2af977777",
+    "review_checkout": "9e89bbd418a09c1aa778aa283c62ab69a17fc078",
+    "original_candidate": "ed8e2752e3795ece254f13d7ff075404ea9ec755",
+    "source_commit": "d4dde09205a9e6dd8f7a0c52aa32e425d7dfb3d9",
+    "source_tree": "4b95dc9184072e8eda75de9a4e059e3e5fe31c1a",
+    "original_artifact": 16644522670,
+    "original_artifact_sha256": "87c88729349982514e923d0d018b7ec4bc4c32c7103e3aca0bbca7608ded9bd7",
+    "exe_sha256": "0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7",
+    "assets": {
+      "ManoStudio-Setup-v1.1.0-beta.2-x64.exe": {
+        "sha256": "921e06ae849777d747877dc1aff3291112d7f33f21e5727bb1ca11f8d2544bf5",
+        "bytes": 5750620
+      },
+      "ManoStudio-v1.1.0-beta.2-Windows-x64.zip": {
+        "sha256": "c09cef495ed804b8fe20178655be9517115aa5f591972d7184ebf737d0641b6b",
+        "bytes": 8058564
+      },
+      "option-ext-0.2.0.crate": {
+        "sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+        "bytes": 7345
+      }
+    },
+    "clean_install": {
+      "schema": 1,
+      "channel": "beta",
+      "version": "1.1.0-beta.2",
+      "phase": "complete",
+      "original_exe_sha256": "0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7",
+      "publication_approved": false,
+      "automatic_install_approved": false,
+      "offline_missing_runtime_verified": false,
+      "physical_disconnected_verified": false,
+      "runtime_redistributable_absent": true,
+      "native_smoke": true,
+      "uninstall": true,
+      "completed": true,
+      "runtime_before": [
+        {
+          "key": "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+          "pv": "158.0.4370.61"
+        }
+      ],
+      "setup_sha256": "921e06ae849777d747877dc1aff3291112d7f33f21e5727bb1ca11f8d2544bf5",
+      "setup_bytes": 5750620,
+      "original_setup_bytes": 305052401,
+      "rendered_template_sha256": "dcc60a14618b281677ff2f3d1f75fe8f9068f72ae17b8e4d9249ffbd0c4fcb4c",
+      "predicate_cases": [
+        {
+          "value": "",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "0.0.0.0",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "0.0.0.00",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "1",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "1.2.3",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "1.2.3.4.5",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "1..2.3",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "1.2.x.4",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "-1.2.3.4",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "1.2.3.",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "value": "0.0.0.1",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "value": "141.0.1.2",
+          "expected": 0,
+          "actual": 0
+        }
+      ],
+      "installed_exe_sha256": "0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7",
+      "notice_files": 366,
+      "uninstall_exit": 0,
+      "external_synthetic_documents_preserved": true,
+      "runtime_after": [
+        {
+          "key": "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+          "pv": "158.0.4370.61"
+        }
+      ]
+    },
+    "upgrade": {
+      "schema": 1,
+      "channel": "beta",
+      "version": "1.1.0-beta.2",
+      "setup_sha256": "921e06ae849777d747877dc1aff3291112d7f33f21e5727bb1ca11f8d2544bf5",
+      "exe_sha256": "0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7",
+      "phase": "complete",
+      "prior_smoke": true,
+      "in_place_upgrade": true,
+      "upgraded_smoke": true,
+      "candidate_removed": true,
+      "rollback_verified": true,
+      "external_synthetic_documents_preserved": true,
+      "sampled_settings_preservation_verified": false,
+      "unsaved_draft_preservation_verified": false,
+      "interactive_save_as_performed": false,
+      "stable_coexistence_verified": true,
+      "physical_disconnected_verified": false,
+      "publication_approved": false,
+      "automatic_install_approved": false,
+      "completed": true,
+      "runtime_before": [
+        {
+          "key": "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+          "pv": "158.0.4370.61"
+        }
+      ],
+      "runtime_after": [
+        {
+          "key": "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+          "pv": "158.0.4370.61"
+        }
+      ]
+    },
+    "requires_system_webview2": true,
+    "public_release_approved": false,
+    "automatic_install_approved": false,
+    "portable_smoke": true,
+    "portable_smoke_sha256": "c09cef495ed804b8fe20178655be9517115aa5f591972d7184ebf737d0641b6b"
+  },
+  "publication_approved": false,
+  "automatic_install_approved": false
+}
