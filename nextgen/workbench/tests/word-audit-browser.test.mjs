@@ -13,7 +13,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
    try{
     await page.addInitScript(lang=>{
      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.auditCalls=[];window.auditMode="ok";window.copiedReports=[];window.savedReports=[];window.saveMode="ok";
-     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{if(window.blockClipboard)throw Error("blocked");window.copiedReports.push(text);}}});
+     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{if(window.blockClipboard)throw Error("blocked");if(window.deferClipboard)await new Promise(resolve=>window.finishCopy=resolve);window.copiedReports.push(text);}}});
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
       if(command==="translate_assembly"&&args.mode==="program")return {rtl:"MANO-PROGRAM 1\nENTRY 100\nWORD 100 7800\nT3: AC ← 0, SC ← 0\nDATA 200 0001\nEND-PROGRAM",lines:[2],data_words:0,symbolic:true,layout_omitted:false,program:{entry:256,words:2,data_words:1}};
@@ -48,10 +48,20 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("rtl-audit-report-format").selectOption("csv");await page.evaluate(()=>window.blockClipboard=true);await get("rtl-audit-copy-report").click();await get("rtl-audit-report-fallback").waitFor();assert.match(await get("rtl-audit-report-fallback").inputValue(),/7800,false,7001,false,false,word,0801/);
     await page.evaluate(()=>window.blockClipboard=false);
     await get("rtl-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===1);
-    const saved=await page.evaluate(()=>window.savedReports[0]);assert.equal(saved.format,"audit_csv");assert.equal(saved.fileName,"mano-rtl-audit.csv");assert.equal(saved.content,await get("rtl-audit-report-fallback").inputValue());
+    const saved=await page.evaluate(()=>window.savedReports[0]);assert.equal(saved.format,"audit_csv");assert.equal(saved.fileName,"mano-rtl-audit.csv");// The DOM textarea normalizes CRLF to LF; native and clipboard payloads must retain exact CSV bytes.
+    const expectedCsv="scope,method,guided_sequence,original_forward_rtl_semantics_proven,cpu_execution_equivalence_proven,timing_equivalence_proven,interrupt_equivalence_proven,matches,expected_entry,actual_entry,omitted_data,omitted_layout,expected_count,actual_count,different_rows,key,reference_hex,reference_data,rebuilt_hex,rebuilt_data,same,difference,xor,differing_bits,data_kind_changed\r\n"+"instruction-listing,generated-addressed-rtl-recompiled,false,false,false,false,false,false,,,0,false,1,1,1,1,7800,false,7001,false,false,word,0801,11 0,false\r\n";
+    assert.equal(saved.content,expectedCsv);
+    assert.equal(await get("rtl-audit-report-fallback").inputValue(),expectedCsv.replaceAll("\r\n","\n"));
     await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-save-status"]').textContent.length>0);
     await page.evaluate(()=>window.saveMode="cancel");await get("rtl-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===2);await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-save-status"]').textContent.length>0);assert.match(await get("rtl-audit-save-status").innerText(),/cancelled|لغو/);
     await page.evaluate(()=>window.saveMode="fail");await get("rtl-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===3);await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-save-status"]').textContent.length>0);assert.match(await get("rtl-audit-save-status").innerText(),/failed|ناموفق/);await page.evaluate(()=>window.saveMode="ok");
+    // A pending clipboard action must not race with another save, format change or audit.
+    await page.evaluate(()=>window.deferClipboard=true);
+    await get("rtl-audit-copy-report").click();await page.waitForFunction(()=>typeof window.finishCopy==="function");
+    for(const id of ["rtl-audit-save-report","rtl-audit-copy-report","rtl-audit-report-format","rtl-audit-run"])assert.equal(await get(id).isDisabled(),true);
+    await page.evaluate(()=>{window.finishCopy();window.deferClipboard=false;});await page.waitForFunction(()=>window.copiedReports.length===2);
+    assert.equal(await page.evaluate(()=>window.copiedReports[1]),expectedCsv);
+    await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-copy-report"]')?.disabled===false);
     await page.evaluate(()=>window.auditMode="defer");await get("rtl-audit-run").click();await page.waitForFunction(()=>typeof window.finishAudit==="function");
     await get("rtl-source").fill("S ← 0");await page.evaluate(()=>window.finishAudit());assert.equal(await get("rtl-word-audit").count(),0);
     await page.evaluate(()=>window.auditMode="ok");
@@ -64,7 +74,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();
     assert.equal(await get("reverse-audit-entry").innerText(),"ENTRY 100 → 100");
     assert.match(await get("reverse-audit-row-512").innerText(),/0001 · DATA/);
-    await get("reverse-audit-copy-report").click();await page.waitForFunction(()=>window.copiedReports.length===2);const full=JSON.parse(await page.evaluate(()=>window.copiedReports[1]));assert.equal(full.scope,"allocated-memory-image");assert.equal(full.expected_entry,"100");assert.equal(full.rows[1].reference.data,true);
+    await get("reverse-audit-copy-report").click();await page.waitForFunction(()=>window.copiedReports.length===3);const full=JSON.parse(await page.evaluate(()=>window.copiedReports[2]));assert.equal(full.scope,"allocated-memory-image");assert.equal(full.expected_entry,"100");assert.equal(full.rows[1].reference.data,true);
     await get("reverse-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===4);const savedFull=await page.evaluate(()=>window.savedReports[3]);assert.equal(savedFull.format,"audit_json");assert.equal(savedFull.fileName,"mano-assembly-audit.json");assert.deepEqual(JSON.parse(savedFull.content),full);
     await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-audit-save-report"]')?.disabled===false);
     await page.evaluate(()=>window.saveMode="defer");await get("reverse-audit-save-report").click();await page.waitForFunction(()=>typeof window.finishSave==="function");
