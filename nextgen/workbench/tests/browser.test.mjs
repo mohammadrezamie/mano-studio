@@ -1558,7 +1558,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   await exampleSearch.fill("");
   await page.getByTestId("rtl-example-category").selectOption("guided");
-  assert.equal(await page.locator("[data-example]").count(),10);
+  assert.equal(await page.locator("[data-example]").count(),12);
   await page.getByTestId("rtl-example-search").fill("scratch");
   assert.equal(await page.locator("[data-example]").count(),1);
   await page.getByTestId("rtl-library-load").click();
@@ -1578,6 +1578,9 @@ test("React workbench: real interaction, separate lesson, persisted language and
   if(!await page.locator('[data-symbol="<<"]').isVisible())await page.getByTestId("rtl-pad-toggle").click();
   const shiftLeft=page.locator('[data-symbol="<<"]');assert.match(await shiftLeft.getAttribute("aria-label"),/guided/);await shiftLeft.press("Enter");
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC << 2");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();const start=el.value.indexOf(" << ");el.setSelectionRange(start,start+4);});
+  const asr=page.locator('[data-symbol=" ASR "]');assert.match(await asr.getAttribute("aria-label"),/guided/);await asr.press("Enter");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC ASR 2");
   await page.getByTestId("rtl-pad-toggle").click();
   await page.getByTestId("rtl-example-search").fill("nonexistent fixture");
   assert.equal(await page.locator("[data-example]").count(),0);
