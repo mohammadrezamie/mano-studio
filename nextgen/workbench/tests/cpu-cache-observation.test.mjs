@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary} from "../src/cpu-cache-observation.js";
+import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt} from "../src/cpu-cache-observation.js";
 const image=[[0xfff,0x7001],[0x7ff,0xabcd]];
 const events=[{clock:2,kind:"fetch",address:0xfff,word:0x7001},{clock:5,kind:"read",address:0x7ff,word:0xabcd},{clock:6,kind:"write",address:0xfff,word:0xcafe},{clock:8,kind:"read",address:0xfff,word:0xcafe}];
 const config={ways:1,replacement:"lru",policy:"back"};
@@ -40,4 +40,31 @@ test("Maximum 8192-event input and every prefix are bounded without loss",()=>{
  const input=prepareCpuCache([],stream,4096);assert.equal(input.events.length,8192);
  for(let clock=0;clock<=4096;clock++)assert.equal(eventPrefixCount(input.events,clock),clock*2);
  assert.equal(prepareCpuCache([], [...stream,stream.at(-1)],4096),null);
+});
+
+test("Resident line timeline follows reported transitions and supports backwards seeks",()=>{
+ const index=indexCacheResidency(frames,config);assert.ok(index);
+ const cold=cacheResidencyAt(index,0);assert.equal(cold.valid,0);assert.equal(cold.dirty,0);
+ assert.equal(cacheResidencyAt(index,1).lines[7].block,1023);
+ assert.equal(cacheResidencyAt(index,2).lines[7].block,511);
+ assert.deepEqual(cacheResidencyAt(index,4).misses,{first:2,revisit:1});
+ assert.equal(cacheResidencyAt(index,4).lines[7].block,1023);assert.equal(cacheResidencyAt(index,4).dirty,1);
+ assert.equal(cacheResidencyAt(index,2).dirty,0);assert.equal(cacheResidencyAt(index,1).lines[7].lastClock,2);
+ assert.equal(cacheResidencyAt(index,-1),null);assert.equal(cacheResidencyAt(index,5),null);
+ for(const [i,change] of [[0,{hit:true}],[1,{evicted_block:null}],[2,{evicted_block:1023}],[3,{hit:false}],[3,{written_back:true}]])assert.equal(indexCacheResidency(frames.map((f,j)=>j===i?{...f,...change}:f),config),null);
+});
+test("Dirty eviction, write-through and spare ways are checked against prior residency",()=>{
+ const make=(address,kind,way,hit,evicted_block,written_back,clock)=>({address,kind,way,hit,evicted_block,written_back,clock,set:Math.floor(address/4)%4,tag:Math.floor(address/16)});
+ const c={...config,ways:2};const rows=[make(0,"write",0,false,null,false,1),make(16,"read",1,false,null,false,2),make(32,"read",0,false,0,true,3)];
+ const idx=indexCacheResidency(rows,c);assert.ok(idx);assert.equal(cacheResidencyAt(idx,2).dirty,1);assert.equal(cacheResidencyAt(idx,3).dirty,0);assert.equal(cacheResidencyAt(idx,3).valid,2);
+ assert.equal(indexCacheResidency([rows[0],{...rows[2],clock:2}],c),null);
+ assert.equal(indexCacheResidency([rows[0],rows[1],{...rows[2],written_back:false}],c),null);
+ assert.equal(indexCacheResidency(rows,{...c,policy:"through"}),null);
+ assert.equal(cacheResidencyAt(indexCacheResidency(rows.slice(0,2),{...c,policy:"through"}),2).dirty,0);
+});
+test("Residency stores one observation per event and answers all bounded prefixes",()=>{
+ const n=8192,rows=Array.from({length:n},(_,i)=>({clock:Math.floor(i/2)+1,address:4095,kind:i%2?"write":"read",set:7,tag:127,way:0,hit:i>0,evicted_block:null,written_back:false}));
+ const idx=indexCacheResidency(rows,config);assert.ok(idx);
+ assert.equal(idx.histories.reduce((s,h)=>s+h.length,0),n);
+ for(let i=0;i<=n;i++){const state=cacheResidencyAt(idx,i);assert.equal(state.valid,i?1:0);assert.equal(state.dirty,i>=2?1:0);assert.equal(state.misses.first,i?1:0);assert.equal(state.misses.revisit,0);}
 });

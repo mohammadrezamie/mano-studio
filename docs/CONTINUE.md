@@ -533,3 +533,8 @@ PR #698 remains in qualification at `b348daf2a6fccf94442a8273c76511a5768fb37b` (
 ### Focused verification and handoff
 
 Exact source at `80d98003a9be8ddb90a4ce976bf9d91254d93bfe`: four JS test bodies passed 4,146 assertions in an isolated V8 test adapter, including every prefix of the 8,192-event maximum. The standalone new Playwright file parsed and registered its test in the adapter; it was not run in Chromium. Added native IPC shape/value rejection and exact maximum-capacity tests. Upstream #698 at `b348daf2a6fccf94442a8273c76511a5768fb37b`: repository Tests, cross-engine parity, Rust core and Portable succeeded; React and Windows desktop still running at inspection. The new dependent branch must remain separate until both upstream and combined exact-head checks pass. No version promotion.
+
+
+## Continuation — CPU cache residency (2026-12-13)
+
+Follow-on to #699: [cache residency and miss literacy](GEN2_CACHE_RESIDENCY.md). Indexed observations, stricter native reply validation, bilingual line-state inspector and miss categories; isolated JS checks executed, exact integrated browser/native qualification remains pending. Preserve frozen release lanes.

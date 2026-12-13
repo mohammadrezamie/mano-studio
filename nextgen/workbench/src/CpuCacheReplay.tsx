@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary} from "./cpu-cache-observation.js";
+import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt} from "./cpu-cache-observation.js";
 import type {CacheWays,ReplayConfig,ReplayResult} from "./cpu-cache-observation.js";
 import type {IndexedTrace,TraceEvent} from "./trace-navigation.js";
 import "./cpu-cache-replay.css";
@@ -18,8 +18,11 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
  const runs=saved?.trace===trace&&saved.image===image?saved.runs:[],active=runs.find(r=>r.ways===ways);
  const end=scope==="all"?trace.last:index,count=active?eventPrefixCount(active.frames,end):0;
  const summary=useMemo(()=>active?cpuCacheSummary(active.frames,count):null,[active,count]);
+ const residency=useMemo(()=>active?indexCacheResidency(active.frames,active):null,[active]);
  const current=active?.frames.slice(eventPrefixCount(active.frames,index-1),eventPrefixCount(active.frames,index))??[];
  const earlier=active?eventPrefixCount(active.frames,index-1):0,later=active?eventPrefixCount(active.frames,index):0;
+ const state=useMemo(()=>cacheResidencyAt(residency,later),[residency,later]);
+ const missScope=cacheResidencyAt(residency,count)?.misses;
  function clear(){serial.current++;setSaved(null);setError(false);}
  async function run(compare:boolean){
   if(!invoke||!prepared||!prepared.events.length||lock.current)return;
@@ -64,6 +67,17 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
     <h3>{fa?"دسترسی‌های چرخه انتخاب‌شده":"Accesses at selected CPU clock"}</h3>
     <div className="cpuDebugControls"><button data-testid="cpu-cache-prev" disabled={!earlier} onClick={()=>earlier&&onSeek(active.frames[earlier-1].clock)}>{fa?"دسترسی قبلی":"Previous access"}</button><button data-testid="cpu-cache-next" disabled={later>=active.frames.length} onClick={()=>later<active.frames.length&&onSeek(active.frames[later].clock)}>{fa?"دسترسی بعدی":"Next access"}</button></div>
     {current.length?current.map(f=><div className="cpuCacheEvent" key={f.kind} data-testid="cpu-cache-event"><strong>{kind[f.kind]} · {hit(f.hit)}</strong><span dir="ltr">{hex(f.address)} → {hex(f.word,4)}</span><div className="cpuCacheFields" dir="ltr"><span>TAG <b>{f.tag}</b></span><span>SET <b>{f.set}</b></span><span>WAY <b>{f.way}</b></span><span>OFFSET <b>{f.offset}</b></span></div><small>{fa?"بلوک خارج شده":"Evicted block"}: <b dir="ltr">{f.evicted_block===null?"—":hex(f.evicted_block)}</b> · {fa?"بازنوشت":"Writeback"}: {f.written_back?(fa?"بله":"Yes"):(fa?"خیر":"No")}</small></div>):<p className="hint" data-testid="cpu-cache-no-event">{fa?"این چرخه دسترسی حافظه ندارد.":"No memory access at this clock."}</p>}
+    {state&&<section className="cpuCacheResidency" data-testid="cpu-cache-residency" aria-label={fa?"وضعیت خطوط حافظه نهان":"Cache line residency"}>
+     <div className="cpuCacheResidencyHead"><div><h3>{fa?"وضعیت خطوط کش پس از چرخه انتخاب‌شده":"Cache lines after selected clock"}</h3><p className="hint">{fa?"وضعیت بعد از آخرین دسترسی همین چرخه؛ خط کثیف هنوز ممکن است در RAM بازنوشت نشده باشد.":"State after the last access at this clock; dirty lines may not yet be written back to RAM."}</p></div><strong dir="ltr" data-testid="cpu-cache-resident-count">{state.valid} / 8</strong></div>
+     <div className="cpuCacheSlotGrid">{state.lines.map(line=><div key={line.set*ways+line.way} className="cpuCacheSlot" data-testid={"cpu-cache-slot-"+line.set+"-"+line.way} data-active={current.some(f=>f.set===line.set&&f.way===line.way)} data-dirty={line.dirty}>
+      <div className="cpuCacheSlotLabel" dir="ltr"><span>S{line.set} · W{line.way}</span><b>{line.block===null?"—":hex(line.block*4)}</b></div>
+      <span>{line.block===null?(fa?"خالی":"Empty"):line.dirty?(fa?"کثیف · بازنوشت نشده":"Dirty · not written back"):(fa?"پاک":"Clean")}</span>
+      {line.tag!==null&&<small dir="ltr">TAG {line.tag} · T{line.lastClock}</small>}
+      {line.lastClock!==null&&<button onClick={()=>onSeek(line.lastClock!)}>{fa?"آخرین دسترسی":"Last access"}</button>}
+     </div>)}</div>
+     <p className="hint" data-testid="cpu-cache-dirty-count">{fa?"خطوط کثیف":"Dirty lines"}: <b dir="ltr">{state.dirty}</b></p>
+    </section>}
+    {missScope&&<div className="cpuCacheMissKinds" data-testid="cpu-cache-miss-kinds"><div><small>{fa?"عدم اصابت در نخستین دسترسی به بلوک":"First-touch block misses"}</small><strong data-testid="cpu-cache-first-misses">{missScope.first}</strong></div><div><small>{fa?"عدم اصابت در مراجعه دوباره":"Revisit misses"}</small><strong data-testid="cpu-cache-revisit-misses">{missScope.revisit}</strong></div><p className="hint">{fa?"عدم اصابت در مراجعه دوباره لزوماً فقط ناشی از تداخل نیست.":"Revisit misses are not necessarily conflict misses."}</p></div>}
     <h3>{fa?"آدرس‌های پرتکرار":"Most accessed words"}</h3>
     <div className="cpuTraceTable" tabIndex={0} aria-label={fa?"آدرس‌های پرتکرار":"Most accessed words"}><table><thead><tr><th>{fa?"آدرس":"Address"}</th><th>{fa?"دسترسی":"Accesses"}</th><th>{fa?"عدم اصابت":"Misses"}</th><th>{fa?"آخرین چرخه":"Last clock"}</th></tr></thead><tbody>{summary.hotspots.map(row=><tr key={row.address}><td dir="ltr">{hex(row.address)}</td><td>{row.accesses}</td><td>{row.misses}</td><td><button onClick={()=>onSeek(row.lastClock)}>{row.lastClock}</button></td></tr>)}</tbody></table></div>
     <p className="hint">{fa?"این اعداد ترافیک واژه‌های RAM در مدل کش هستند، نه زمان یا سرعت واقعی پردازنده. کش از وضعیت خالی آغاز می‌شود؛ تخلیه نهایی به‌طور ضمنی انجام نمی‌شود.":"These are modeled RAM word transfers, not CPU latency or speed. The cache starts empty and there is no implicit final flush."}</p>

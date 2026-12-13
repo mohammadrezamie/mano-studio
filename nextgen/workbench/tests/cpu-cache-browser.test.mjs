@@ -48,11 +48,12 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
     await get("cpu-source").fill(source);await get("cpu-run").click();await get("cpu-cache-replay").waitFor();
     await get("cpu-cache-replay").locator("summary").click();await get("cpu-cache-compare").click();await get("cpu-cache-comparison").waitFor();
     assert.equal(await get("cpu-cache-metric-0").textContent(),"0");
+    assert.equal(await get("cpu-cache-resident-count").textContent(),"0 / 8");
     await get("cpu-cache-next").click();assert.match(await get("cpu-clock").textContent(),/^2 \//);
     assert.equal(await get("cpu-cache-metric-0").textContent(),"1");assert.match(await get("cpu-cache-event").textContent(),/F00.*2FFF/);
     await get("cpu-cache-scope").selectOption("all");assert.equal(await get("cpu-cache-metric-0").textContent(),"7");assert.equal(await get("cpu-cache-metric-1").textContent(),"3");assert.equal(await get("cpu-cache-metric-4").textContent(),"4");
-    await get("cpu-last").click();assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/عدم اصابت/:/Miss/);
-    await get("cpu-cache-view-4").click();assert.equal(await get("cpu-cache-metric-1").textContent(),"4");assert.equal(await get("cpu-cache-metric-4").textContent(),"0");
+    await get("cpu-last").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"2 / 8");assert.equal(await get("cpu-cache-first-misses").textContent(),"3");assert.equal(await get("cpu-cache-revisit-misses").textContent(),"1");assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/عدم اصابت/:/Miss/);
+    await get("cpu-cache-view-4").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"3 / 8");assert.equal(await get("cpu-cache-slot-1-1").getAttribute("data-dirty"),"true");assert.equal(await get("cpu-cache-revisit-misses").textContent(),"0");assert.equal(await get("cpu-cache-metric-1").textContent(),"4");assert.equal(await get("cpu-cache-metric-4").textContent(),"0");
     assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/خواندن داده\/اشاره‌گر.*اصابت/:/Data\/pointer read.*Hit/);
     await get("cpu-cache-prev").click();assert.match(await get("cpu-clock").textContent(),/^18 \//);
     await get("cpu-cache-scope").selectOption("prefix");assert.equal(await get("cpu-cache-metric-0").textContent(),"6");
