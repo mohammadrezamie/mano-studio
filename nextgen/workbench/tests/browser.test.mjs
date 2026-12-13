@@ -1048,7 +1048,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),13);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),14);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -5506,11 +5506,12 @@ test("Cross-layer memory pipeline chains native paging into four cache mappings 
      }}};
     },lang);
     const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-memory-hierarchy").click();
-    await get("mh-source").fill("W 00 CAFE\nR 00\nW 10 BEEF\nR 10");await get("mh-run").click();await get("mh-position").waitFor();
-    assert.equal(await get("mh-va").textContent(),"00");assert.equal(await get("mh-pa").textContent(),"00");assert.equal(await get("mh-tlb-event").textContent(),"MISS");assert.equal(await get("mh-page-event").textContent(),"FAULT");assert.equal(await get("mh-cache-event").textContent(),"MISS");
-    await get("mh-next").click();assert.equal(await get("mh-tlb-event").textContent(),"HIT");assert.equal(await get("mh-cache-event").textContent(),"HIT");
-    await get("mh-last").click();assert.equal(await get("mh-va").textContent(),"10");assert.equal(await get("mh-pa").textContent(),"10");
-    await get("mh-compare").click();await get("mh-comparison").waitFor();assert.equal(await get("mh-comparison").locator("tbody tr").count(),4);await get("mh-last").click();await get("mh-view-8").click();assert.equal(await get("mh-cache-address").textContent(),"010");
+    await get("mh-source").fill("R 00\nR 20\nR 40\nR 00");await get("mh-run").click();await get("mh-position").waitFor();
+    assert.equal(await get("mh-va").textContent(),"00");assert.equal(await get("mh-pa").textContent(),"00");assert.equal(await get("mh-tlb-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");assert.equal(await get("mh-page-event").textContent(),lang==="fa"?"خطای صفحه":"FAULT");assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");
+    assert.match(await get("mh-physical-fields").textContent(),lang==="fa"?/افست فیزیکی/:/Physical offset/);
+    await get("mh-next").click();assert.equal(await get("mh-va").textContent(),"20");assert.equal(await get("mh-pa").textContent(),"10");assert.equal(await get("mh-page-event").textContent(),lang==="fa"?"خطای صفحه":"FAULT");
+    await get("mh-last").click();assert.equal(await get("mh-va").textContent(),"00");assert.equal(await get("mh-pa").textContent(),"00");assert.equal(await get("mh-tlb-event").textContent(),lang==="fa"?"اصابت":"HIT");assert.equal(await get("mh-page-event").textContent(),lang==="fa"?"مقیم":"RESIDENT");assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");
+    await get("mh-compare").click();await get("mh-comparison").waitFor();assert.equal(await get("mh-comparison").locator("tbody tr").count(),4);assert.match(await get("mh-comparison-row-1").textContent(),/1\\s+0\\s+4\\s+16\\s+0/);assert.match(await get("mh-comparison-row-4").textContent(),/4\\s+1\\s+3\\s+12\\s+0/);assert.match(await get("mh-comparison").textContent(),lang==="fa"?/خواندن RAM/:/RAM reads/);await get("mh-last").click();await get("mh-view-4").click();assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"اصابت":"HIT");await get("mh-view-1").click();assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");await get("mh-view-8").click();assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"اصابت":"HIT");assert.equal(await get("mh-cache-address").textContent(),"000");
     assert.deepEqual(await page.evaluate(()=>window.hierarchyCalls.filter(c=>c.command==="trace_cache").map(c=>c.args.ways)),[1,1,2,4,8]);
     const before=await page.evaluate(()=>window.hierarchyCalls.length);await get("mh-source").fill("R 00\nR 10\nR 20\nR 30\nR 40");assert.equal(await get("mh-run").isDisabled(),true);await get("mh-input-error").waitFor();assert.equal(await page.evaluate(()=>window.hierarchyCalls.length),before);
     await get("mh-source").fill("R 00");await page.evaluate(()=>window.hierarchyCorrupt=true);await get("mh-run").click();await get("mh-error").waitFor();assert.equal(await get("mh-position").count(),0);

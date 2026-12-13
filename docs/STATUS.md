@@ -916,3 +916,8 @@ The first exact-head workflow attempt exposed one unmatched JSX closing wrapper 
 ## PR #698 browser fixture correction
 
 The four-way comparison correctly resets the trace cursor to step one; the new Playwright case was adjusted to seek to the last request before asserting the corresponding `010` physical/cache address. This is a test expectation correction, not a production behavior change. Await fresh exact-head CI.
+
+
+## PR #698 — exact-head first functional results
+
+On head `6cdfba4d69e21030e98f0ed44eb1d099a8a832d6`, complete repository regression passed on both Windows and Ubuntu; React TypeScript/Vite build passed; Windows x64 Portable preview passed. Browser suite result: 228/229 passed. The new composed memory pipeline browser test passed in both English and Persian, as did multiprocessor tests. The only browser failure was an existing academy quick-navigation count hard-coded to 13; the new memory-hierarchy entry correctly makes it 14. Windows NSIS preview packaging was still running at inspection. Follow-up fixes update the stale expectation, add a conflict trace proving associativity changes cache outcomes, and localize the new technical labels and status values in Persian. A fresh exact-head CI cycle is required.

@@ -39,3 +39,8 @@ The paging and cache engines are separate native teaching models, each initializ
 - Pure helper tests cover bounded parsing, four-page admission, stable frame mapping, exact PA derivation and rejection of eviction/remapping/address/value/configuration drift.
 - Bilingual Playwright coverage exercises the actual LearnIndex route, native command ordering, four associativity runs, per-step VA/PA/cache presentation, over-limit rejection without IPC and malformed cache evidence rejection.
 - Exact-head Node, React/TypeScript build, browser, native Rust and Windows packaging workflows are required before merge. The initial focused helper adapter result (3 bodies, 21 assertions) is not a substitute for those workflows.
+
+
+## Browser evidence and association conflict fixture
+
+The first exact-head browser run executed the composed pipeline in both locales successfully. A follow-up fixture now uses virtual addresses `00`, `20`, `40`, `00`, which translate to physical word addresses `00`, `10`, `20`, `00` without frame reuse. With eight cache lines and four-word blocks, direct mapping and 2-way mapping conflict on this sequence, while 4-way and 8-way configurations retain the three blocks and hit on the final access. The comparison table exposes cumulative hit/miss and RAM word traffic. Persian field names and TLB/page/cache status labels are localized alongside English. The existing academy quick-nav regression is updated from 13 to 14 entries; chapter count remains 13.

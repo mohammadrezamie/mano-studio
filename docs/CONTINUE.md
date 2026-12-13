@@ -505,3 +505,8 @@ The first PR #698 build caught one extra closing wrapper in `MemoryHierarchyLab.
 ### Browser fixture review — 2026-12-13
 
 Manual review caught a test expectation issue: the compare action correctly resets the shared trace cursor to its first step, so the four-way comparison assertion must explicitly seek to the final request before expecting the physical address `010`. Updated the Playwright fixture to reflect that deterministic UI behavior. Await exact-head browser CI; no test pass is claimed yet.
+
+
+### Exact-head qualification findings — PR #698
+
+At head `6cdfba4d69e21030e98f0ed44eb1d099a8a832d6`, repository tests completed successfully on Windows and Ubuntu, the React TypeScript/Vite build succeeded, and the Windows x64 Portable preview passed. The browser suite ran 229 tests: 228 passed, including the new cross-layer pipeline in both locales and the new multiprocessor cases. Its sole failure was a pre-existing academy navigation assertion still expecting 13 quick-nav entries after the deliberate addition of entry 14. The Windows NSIS package job was still running at inspection. Correct the stale count to 14 and strengthen the pipeline fixture to demonstrate real direct-map conflict misses versus 4/8-way hits, while localizing all technical labels/statuses in Persian. Re-run the exact-head qualification; do not merge on the partial result.
