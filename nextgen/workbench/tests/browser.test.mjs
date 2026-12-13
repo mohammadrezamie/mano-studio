@@ -4939,6 +4939,18 @@ test("Spatial architecture project preserves layout and validated topology in bo
  }
  await get("nav-home").click();await get("home-project-input").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(saved.content)});await get("arch-node-Q").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),String(x));assert.equal(await get("arch-position").count(),0);
  await get("nav-home").click();await get("home-project-input").setInputFiles({name:"composed.mano",mimeType:"application/json",buffer:Buffer.from(composed.content)});await get("home-architecture-confirm").waitFor();await get("home-architecture-confirm").click();await get("arch-node-Acc_Q").waitFor();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");assert.equal(await get("arch-steps").inputValue(),"8");
+ await get("module-designer").locator("summary").click();
+ await get("module-load-active").click();assert.equal(await get("module-edges").inputValue(),"8");
+ await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-add").click();await get("module-kind").selectOption("probe");await get("module-add").click();
+ await get("module-param-M1-value").fill("15");assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-target").selectOption("M2:data");await get("module-source").selectOption("M1:value");await get("module-connect").click();
+ assert.equal(await get("module-validation").getAttribute("data-valid"),"true");
+ await get("module-param-M1-width").selectOption("8");assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-param-M2-width").selectOption("8");assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-apply").click();await get("arch-keep").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
+ await get("module-apply").click();await get("arch-apply").click();assert.equal(await get("arch-node-M1_C").count(),1);assert.equal(await get("arch-node-M2_P").count(),1);
+ await get("arch-undo").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });

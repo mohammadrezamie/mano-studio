@@ -1,0 +1,56 @@
+import {useState} from "react";
+import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
+import {diagnoseGraph} from "./architectureDiagnostics";
+import {syncLayout,type ArchitectureProject} from "./architectureProject";
+
+const labels:Record<string,[string,string]>={constant:["Constant","ثابت"],accumulator:["Accumulator","انباشتگر"],address_counter:["Address counter","شمارنده آدرس"],memory_bank:["Memory bank","بانک حافظه"],probe:["Probe","نمایشگر"],width:["Width (bits)","عرض (بیت)"],initial:["Initial value","مقدار اولیه"],value:["Value","مقدار"]};
+const errors:Record<string,[string,string]>={MODULE_FORMAT:["Check numeric ranges, width and edge count.","محدوده اعداد، عرض و تعداد لبه‌ها را بررسی کنید."],MODULE_UNCONNECTED:["Connect every required input.","تمام ورودی‌های ضروری را متصل کنید."],MODULE_WIDTH:["A connection has mismatched widths.","عرض دو سر یک اتصال برابر نیست."],MODULE_DRIVER:["An input has multiple drivers.","یک ورودی چند منبع دارد."],MODULE_PORT:["An endpoint is no longer valid.","یکی از درگاه‌های اتصال معتبر نیست."],MODULE_LIMIT:["Expanded circuit exceeds its limits.","مدار از محدودیت تعداد قطعات یا سیم‌ها عبور کرده است."],ARCH_CYCLE:["Resolve the combinational cycle before applying.","قبل از اعمال، چرخه ترکیبی را برطرف کنید."]};
+const emptyRecipe=():ModuleRecipe=>({version:1,clock:"single_edge",steps:4,instances:[],links:[]});
+export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void}){
+ const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
+ const label=(key:string)=>labels[key]?.[fa?1:0]??key;
+ const [draft,setDraft]=useState<ModuleRecipe>(emptyRecipe),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState("");
+ const choices=availableModuleLinks(draft);
+ const dest=choices.find(p=>p.to+":"+p.input===target);
+ const src=dest?.sources.find(p=>p.from+":"+p.output===source);
+ let project:ArchitectureProject|null=null,error="";
+ try{
+  const graph=compileModules(draft);
+  const issues=diagnoseGraph(graph);
+  if(issues.length)throw Error(issues[0].code);
+  project={...graph,layout:syncLayout(graph.parts),recipe:validatedModuleRecipe(draft,graph)};
+ }catch(e){error=e instanceof Error?e.message:"MODULE_FORMAT";}
+ function change(next:ModuleRecipe){setDraft(next);setTarget("");setSource("");}
+ function setParam(instance:ModuleInstance,key:string,value:number){
+  change({...draft,instances:draft.instances.map(i=>i.id===instance.id?{...i,params:{...i.params,[key]:value}}:i)});
+ }
+ function addLink(){if(!dest||!src||blocked)return;change(connectModulePorts(draft,{from:src.from,output:src.output,to:dest.to,input:dest.input}));}
+ return <details className="architectureHelp moduleComposer" data-testid="module-designer">
+  <summary>{tr("Design your own module project","طراحی پروژه ماژولی دلخواه")}</summary>
+  <p>{tr("Build a local recipe, connect equal-width ports, then review and apply the expanded circuit. The active project remains unchanged until confirmation.","ابتدا ساختار محلی را بسازید، درگاه‌های هم‌عرض را متصل کنید و سپس مدار بازشده را تأیید کنید. تا زمان تأیید، پروژه فعال تغییر نمی‌کند.")}</p>
+  <div className="seqControls">
+   <button data-testid="module-load-active" disabled={blocked||!active||!/^\d{1,3}$/.test(steps)||Number(steps)>128} onClick={()=>active&&change({...active,steps:Number(steps)})}>{tr("Copy active recipe","کپی ساختار فعال")}</button>
+   <button data-testid="module-load-example" disabled={blocked} onClick={()=>change(accumulatorMemoryRecipe())}>{tr("Load example","بارگذاری نمونه")}</button>
+   <button data-testid="module-clear" disabled={blocked} onClick={()=>change(emptyRecipe())}>{tr("Clear editor only","پاک‌کردن فقط ویرایشگر")}</button>
+   <label>{tr("Clock edges","لبه‌های ساعت")}<input type="number" min={0} max={128} data-testid="module-edges" disabled={blocked} value={Number.isNaN(draft.steps)?"":draft.steps} onChange={e=>change({...draft,steps:e.target.valueAsNumber})}/></label>
+  </div>
+  <div className="seqControls"><label>{tr("Module type","نوع ماژول")}<select data-testid="module-kind" disabled={blocked} value={kind} onChange={e=>setKind(e.target.value)}>{moduleKinds.map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label><button data-testid="module-add" disabled={blocked||draft.instances.length>=32} onClick={()=>change(addModuleInstance(draft,kind))}>{tr("Add module","افزودن ماژول")}</button></div>
+  <div className="moduleInstanceGrid">{draft.instances.map(i=>{
+   let ports:ReturnType<typeof describeModule>|null=null;try{ports=describeModule(i);}catch{/* Incomplete local values. */}
+   return <article className="moduleInstance" key={i.id} data-testid={"module-instance-"+i.id}>
+    <h3><bdi>{i.id}</bdi> · {label(i.kind)}</h3>
+    <div className="seqControls">{Object.entries(i.params).map(([key,value])=><label key={key}>{label(key)}{key==="width"?<select data-testid={"module-param-"+i.id+"-"+key} disabled={blocked} value={value} onChange={e=>setParam(i,key,Number(e.target.value))}>{[1,4,8,16].map(w=><option key={w}>{w}</option>)}</select>:<input type="number" min={0} max={2**(i.params.width??4)-1} data-testid={"module-param-"+i.id+"-"+key} disabled={blocked} value={Number.isNaN(value)?"":value} onChange={e=>setParam(i,key,e.target.valueAsNumber)}/>}</label>)}</div>
+    {ports?<p dir="ltr" className="modulePorts">{ports.inputs.map(p=>"IN "+p.name+" ("+p.width+")").concat(ports.outputs.map(p=>"OUT "+p.name+" ("+p.width+")")).join(" · ")}</p>:<p role="status">{tr("Invalid parameters","پارامتر نامعتبر")}</p>}
+    <button data-testid={"module-remove-"+i.id} disabled={blocked} onClick={()=>change(removeModuleInstance(draft,i.id))}>{tr("Remove module and its wires","حذف ماژول و اتصال‌های آن")}</button>
+   </article>;
+  })}</div>
+  <div className="seqControls">
+   <label>{tr("Destination input","ورودی مقصد")}<select data-testid="module-target" value={target} disabled={blocked} onChange={e=>{setTarget(e.target.value);setSource("");}}><option value="">{tr("Choose input","انتخاب ورودی")}</option>{choices.map(p=><option key={p.to+":"+p.input} value={p.to+":"+p.input}>{p.to}.{p.input} ({p.width})</option>)}</select></label>
+   <label>{tr("Compatible output","خروجی هم‌عرض")}<select data-testid="module-source" value={source} disabled={blocked||!dest} onChange={e=>setSource(e.target.value)}><option value="">{tr("Choose output","انتخاب خروجی")}</option>{dest?.sources.map(p=><option key={p.from+":"+p.output} value={p.from+":"+p.output}>{p.from}.{p.output}</option>)}</select></label>
+   <button data-testid="module-connect" disabled={blocked||!dest||!src||draft.links.length>=192} onClick={addLink}>{tr("Connect","اتصال")}</button>
+  </div>
+  <div className="moduleWireList">{draft.links.map((l,n)=><div key={l.to+":"+l.input}><bdi>{l.from}.{l.output} → {l.to}.{l.input}</bdi><button data-testid={"module-unlink-"+n} disabled={blocked} onClick={()=>change({...draft,links:draft.links.filter((_,index)=>index!==n)})}>{tr("Disconnect","قطع اتصال")}</button></div>)}</div>
+  <p role="status" data-testid="module-validation" data-valid={!!project}>{project?tr("Ready: "+project.parts.length+" components, "+project.links.length+" wires.","آماده: "+project.parts.length+" قطعه، "+project.links.length+" اتصال."):(errors[error]?.[fa?1:0]??tr("Add valid modules and connect all inputs.","ماژول معتبر اضافه و همه ورودی‌ها را متصل کنید."))}</p>
+  <button data-testid="module-apply" disabled={blocked||!project} onClick={()=>project&&onApply(project)}>{tr("Review and apply project","بررسی و اعمال پروژه")}</button>
+ </details>;
+}

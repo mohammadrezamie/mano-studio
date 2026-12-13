@@ -6,6 +6,7 @@ import {ArchitectureAnalyzer} from "./ArchitectureAnalyzer";
 import {diagnoseGraph} from "./architectureDiagnostics";
 import {ARCH_PROJECT_LIMIT,kinds,inputs,outputs,initial,syncLayout,nextPartId,renamePart,writeArchitectureProject,type Kind,type Part,type Link,type Graph,type Point,type Layout,type ArchitectureProject} from "./architectureProject";
 import {compileModules,accumulatorMemoryRecipe,validatedModuleRecipe} from "./module-composition.js";
+import {ModuleComposer} from "./ModuleComposer";
 import {readSavedProject} from "./project";
 import {saveExportFile} from "./model";
 type Frame={edge:number;outputs:Record<string,number[]>};
@@ -147,6 +148,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  <input ref={file} data-testid="arch-file" type="file" accept=".mano" hidden onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/>
  <button data-testid="arch-save" disabled={blocked||!validSteps} onClick={()=>void save()}>{fa?"ذخیره مدار":"Save project"}</button></div>
  <p className="hint">{fa?"ساختار، چیدمان و تعداد لبه‌ها ذخیره می‌شوند؛ نتایج باید دوباره محاسبه شوند. مدار ناقص نیز قابل ذخیره است.":"Topology, layout and edge count are saved; results must be recomputed. Incomplete drafts can be saved."}</p>
+ <ModuleComposer lang={lang} active={recipe} steps={steps} blocked={blocked} onApply={project=>setPending({name:fa?"پروژه ماژولی دلخواه":"Custom module project",project,template:true})}/>
  {pending&&<div role="group" data-testid="arch-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{pending.template?(fa?"جایگزینی مدار با الگو":"Replace graph with template"):(fa?"جایگزینی مدار با فایل":"Replace graph with")} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="arch-keep" onClick={cancel}>{fa?"حفظ مدار فعلی":"Keep current"}</button><button data-testid="arch-apply" onClick={apply}>{fa?"جایگزینی":"Replace"}</button></div>}
  {status&&<p role="status" data-testid="arch-file-status">{(fa?{saved:"ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ مدار حفظ شد.",limit:"فایل بزرگ است؛ مدار حفظ شد.",error:"ذخیره ناموفق بود.",loaded:"مدار باز شد."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; graph preserved.",limit:"File too large; graph preserved.",error:"Save failed.",loaded:"Project opened."})[status]}</p>}
  <div className="archAnchor archInspectorHead" tabIndex={-1} data-testid="arch-inspector-section"><div className="architectureHeading"><h3>{fa?"مدیریت قطعات":"Component inspector"}</h3><span dir="ltr">{visible.length} / {parts.length}</span></div>

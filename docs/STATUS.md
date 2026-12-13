@@ -1,3 +1,7 @@
+## 2026-12-13 — custom typed module composer (stacked forward work)
+
+A local bilingual module editor can create and remove typed catalog instances, edit parameters and edge count, connect only matching free inputs, inspect ports, disconnect and review a complete compiled project before replacing the active graph. Uses the existing module compiler, cycle diagnostic and architecture history/save/recovery path. No second simulator; no arbitrary nested user-defined modules. Focused helper and bilingual browser regressions added; full integrated qualification pending. Graphify main-only index 5ba5a91 consulted and exact stacked source reviewed. No release changes.
+
 ## Gen 2 compatibility with portable logic exercises
 
 Home's **Open saved project** can inspect the original Gen 1 `mano-exercise` v1 JSON files: Karnaugh maps retain their stored minterms, don't-care cells and SOP/POS form; finite-state designs retain their exact Moore/Mealy model, flip-flop choice and transition/output table. The same read-only previews are used for their corresponding Qt `.mano` files. The portable codec keeps the 32 KiB limit including a UTF-8 BOM, rejects duplicate keys, non-integer numeric spellings and invalid values, and does not change any workbench draft or the previous valid preview on rejection. Circuit Lab still accepts circuits only. Exercise editing/export and public downloads are unchanged.

@@ -31,3 +31,26 @@ test("module recipe is canonical, detached from input objects and exact against 
   const bad=structuredClone(recipe);edit(bad);assert.throws(()=>m.validatedModuleRecipe(bad,g),/MODULE_/);
  }
 });
+
+test("custom module editor uses compiler port widths and immutable edits",()=>{
+ let recipe={version:1,clock:"single_edge",steps:4,instances:[],links:[]};
+ for(const kind of m.moduleKinds)recipe=m.addModuleInstance(recipe,kind);
+ assert.deepEqual(recipe.instances.map(i=>i.id),["M1","M2","M3","M4","M5"]);
+ assert.deepEqual(m.describeModule(recipe.instances[3]).inputs,[{name:"address",width:4},{name:"data",width:4},{name:"write",width:1}]);
+ const choices=m.availableModuleLinks(recipe);
+ assert.ok(choices.find(p=>p.to==="M4"&&p.input==="address").sources.some(p=>p.from==="M3"));
+ assert.ok(!choices.find(p=>p.to==="M4"&&p.input==="write").sources.some(p=>p.from==="M1"));
+ const original=recipe;
+ recipe=m.connectModulePorts(recipe,{from:"M1",output:"value",to:"M5",input:"data"});
+ assert.equal(original.links.length,0);assert.equal(recipe.links.length,1);
+ assert.throws(()=>m.connectModulePorts(recipe,recipe.links[0]),/MODULE_PORT/);
+ assert.throws(()=>m.connectModulePorts(recipe,{from:"M1",output:"value",to:"M4",input:"write"}),/MODULE_PORT/);
+ assert.equal(m.removeModuleInstance(recipe,"M1").links.length,0);assert.equal(recipe.links.length,1);
+ assert.throws(()=>m.newModuleInstance("constructor","Safe"),/MODULE_KIND/);
+ assert.throws(()=>m.newModuleInstance("constant","__proto__"),/MODULE_ID/);
+ let complete={version:1,clock:"single_edge",steps:0,instances:[],links:[]};
+ complete=m.addModuleInstance(complete,"constant");complete=m.addModuleInstance(complete,"probe");
+ complete=m.connectModulePorts(complete,{from:"M1",output:"value",to:"M2",input:"data"});
+ assert.deepEqual(m.compileModules(complete),{parts:[{id:"M1_C",kind:"constant",width:4,initial:0},{id:"M2_P",kind:"probe",width:4,initial:null}],links:[{from:"M1_C",output:0,to:"M2_P",input:0}],steps:0});
+ for(const width of [1,4,8,16])for(const value of [0,2**width-1]){const x=structuredClone(complete);x.instances[0].params={width,value};x.instances[1].params={width};assert.equal(m.describeModule(x.instances[0]).outputs[0].width,width);assert.equal(m.compileModules(x).parts[0].initial,value);}
+});

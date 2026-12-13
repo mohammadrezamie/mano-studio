@@ -67,3 +67,38 @@ export function validatedModuleRecipe(recipe,graph){
  check(rec(graph)&&expanded.steps===graph.steps&&same(expanded.parts,graph.parts,["id","kind","width","initial"])&&same(expanded.links,graph.links,["from","output","to","input"]),"MODULE_GRAPH_MISMATCH");
  return {version:recipe.version,clock:recipe.clock,steps:recipe.steps,instances:recipe.instances.map(i=>({id:i.id,kind:i.kind,params:Object.fromEntries(Object.keys(i.params).sort().map(k=>[k,i.params[k]]))})),links:recipe.links.map(l=>({from:l.from,output:l.output,to:l.to,input:l.input}))};
 }
+
+export const moduleKinds=Object.freeze(["constant","accumulator","address_counter","memory_bank","probe"]);
+export function newModuleInstance(kind,idValue){
+ check(id(idValue),"MODULE_ID");
+ const defaults={constant:{width:4,value:0},accumulator:{width:4,initial:0},address_counter:{initial:0},memory_bank:{width:4},probe:{width:4}};
+ check(typeof kind==="string"&&Object.hasOwn(defaults,kind),"MODULE_KIND");
+ return {id:idValue,kind,params:{...defaults[kind]}};
+}
+export function describeModule(instance){
+ check(rec(instance)&&id(instance.id),"MODULE_ID");
+ const m=moduleFor(instance.kind,instance.params);
+ return {inputs:Object.entries(m.inputs).map(([name,pins])=>({name,width:pins[0].width})),outputs:Object.entries(m.outputs).map(([name,p])=>({name,width:p.width}))};
+}
+// Editor helpers are immutable. Invalid intermediate graphs remain local
+// to the module editor and never replace the validated active graph.
+export function addModuleInstance(recipe,kind){
+ check(recipe.instances.length<32,"MODULE_LIMIT");
+ const used=new Set(recipe.instances.map(i=>i.id));let n=1;while(used.has("M"+n))n++;
+ return {...recipe,instances:[...recipe.instances,newModuleInstance(kind,"M"+n)]};
+}
+export function removeModuleInstance(recipe,id){
+ return {...recipe,instances:recipe.instances.filter(i=>i.id!==id),links:recipe.links.filter(l=>l.from!==id&&l.to!==id)};
+}
+export function availableModuleLinks(recipe){
+ const ports=recipe.instances.flatMap(i=>{try{return [{id:i.id,...describeModule(i)}];}catch{return [];}});
+ const driven=new Set(recipe.links.map(l=>l.to+":"+l.input));
+ return ports.flatMap(dst=>dst.inputs.filter(p=>!driven.has(dst.id+":"+p.name)).map(p=>({to:dst.id,input:p.name,width:p.width,sources:ports.flatMap(src=>src.outputs.filter(q=>q.width===p.width).map(q=>({from:src.id,output:q.name})))})));
+}
+export function connectModulePorts(recipe,connection){
+ check(recipe.links.length<192,"MODULE_LIMIT");
+ check(keys(connection,["from","output","to","input"])&&Object.values(connection).every(x=>typeof x==="string"),"MODULE_LINK");
+ const target=availableModuleLinks(recipe).find(p=>p.to===connection.to&&p.input===connection.input);
+ check(target&&target.sources.some(p=>p.from===connection.from&&p.output===connection.output),"MODULE_PORT");
+ return {...recipe,links:[...recipe.links,{...connection}]};
+}
