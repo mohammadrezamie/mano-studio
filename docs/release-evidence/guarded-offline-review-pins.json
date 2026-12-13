@@ -1,0 +1,16 @@
+{
+  "stable": {
+    "run": 49145363177,
+    "artifact": 16690111996,
+    "outer": "9bb114d3d7468f874e716e2362ec3373941bf583c62c6759146835816f359647",
+    "head": "12e8e2095cc4bfe1cad1e865293f4b2cc91163f8",
+    "branch": "review/stable101-agreement-integration"
+  },
+  "beta": {
+    "run": 49145399845,
+    "artifact": 16690196967,
+    "outer": "1e1f018c939eeb9473a2155e66b003fbb7cf44eeb9597da23171e2103536014d",
+    "head": "6eda667d60f2019b3d0d86d7cb566cf59f6fd675",
+    "branch": "review/beta2-agreement-integration"
+  }
+}

@@ -1,0 +1,9 @@
+# Guarded offline Setup review — 13 December 2026
+
+Owner correction #719 remains binding. Stable #701 exact head 12e8e2095cc4bfe1cad1e865293f4b2cc91163f8 and Beta #702 exact head 6eda667d60f2019b3d0d86d7cb566cf59f6fd675 passed all applicable workflows. The Windows review jobs 49145363177 and 49145399845 passed actual package construction, embedded Microsoft-signed standalone runtime extraction and verification, all 18 compiled synthetic version-selection cases, actual Setup refusal and cancellation, and browser agreement interaction. No affirmative installation of draft terms was performed.
+
+The small retained artifacts are reports, not the Setup executables. Exact archive digests and run/head IDs are pinned in guarded-offline-review-pins.json. The new read-only independent audit downloads those archives, validates the real report inventory, matching Setup digest across all observations, agreement-source binding, embedded member listing, synthetic cases, all refusal and cancellation outcomes and explicit false acceptance flags. Its output is evidence consistency, not a second signature verification of executable bytes, actual runtime installation, actual skip, publisher assent or publication approval.
+
+Stable #483 updated version display candidate also passed run 49143564282 (artifact 16689876735, outer SHA-256 edd0796c1916298549bd938911c9430a167788bb196fe0d80c006ce0c272c192); this is the older unguarded packaging route, not a substitute for the latest guarded review. Preserve distinct source and binary identities.
+
+Next: legal terms/consent scope, production non-draft text, correctly versioned offline artifacts and real independent present/absent guest acceptance. Do not republish the historical compact Beta 2 or substitute that package. Graphify Mano index a2b6e4f and exact current branch files inspected.

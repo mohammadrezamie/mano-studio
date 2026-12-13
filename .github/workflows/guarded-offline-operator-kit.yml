@@ -1,0 +1,25 @@
+name: Guarded offline operator kit syntax and synthetic contracts
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/gen2-guarded-offline-operator.ps1'
+      - 'scripts/verify_guarded_offline_guest_pair.py'
+      - 'scripts/test_verify_guarded_offline_guest_pair.py'
+      - '.github/workflows/guarded-offline-operator-kit.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse only, never run an installer or accept terms
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          $null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/gen2-guarded-offline-operator.ps1'),[ref]$tokens,[ref]$errors)
+          if($errors.Count){$errors|Format-List;throw 'Invalid PowerShell syntax'}
+      - run: python3 -m unittest scripts.test_verify_guarded_offline_guest_pair -v

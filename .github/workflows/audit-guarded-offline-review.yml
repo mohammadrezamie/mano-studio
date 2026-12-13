@@ -1,0 +1,32 @@
+name: Audit exact guarded offline installer review evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit_guarded_offline_review.py'
+      - 'scripts/test_audit_guarded_offline_review.py'
+      - 'docs/release-evidence/guarded-offline-review-pins.json'
+      - '.github/workflows/audit-guarded-offline-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest scripts.test_audit_guarded_offline_review -v
+      - name: Independently download exact reports and validate evidence boundaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.audit_guarded_offline_review --output guarded-offline-review-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guarded-offline-independent-audit
+          path: guarded-offline-review-audit.json
+          if-no-files-found: error
+          retention-days: 30
