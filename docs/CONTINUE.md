@@ -1,3 +1,7 @@
+## 2026-12-13 — cancel a pending Circuit Lab import
+
+Circuit Lab keeps deliberate background imports. Use Cancel import while a read or evaluation is pending to retain the current diagram and restore keyboard focus to Open. See [status](STATUS.md#2026-12-13--explicit-cancellation-of-a-pending-circuit-lab-import). The offline installer qualification remains separately tracked in #719.
+
 ## 2026-12-13 — machine-word round-trip audit
 
 [Native word verification](GEN2_MACHINE_WORD_AUDIT.md) compares emitted/recompiled instruction words or complete allocated program images, without guessing unresolved operands. Shared bilingual on-demand audit. Exact qualification pending.

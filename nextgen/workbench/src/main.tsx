@@ -82,7 +82,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  const circuitRecoveryUnavailable=useRememberCircuitDraft(doc,baseline,example);
  const [selected,setSelected]=useState<string|null>(null),[source,setSource]=useState<string|null>(null);
  const [replacement,setReplacement]=useState<{from:string;to:string;pin:number;oldFrom:string}|null>(null);
- const [projectState,setProjectState]=useState<"reading"|"error"|"limit"|"legacy"|"rtl"|"asm"|"loaded"|null>(null);
+ const [projectState,setProjectState]=useState<"reading"|"error"|"limit"|"legacy"|"rtl"|"asm"|"loaded"|"cancelled"|null>(null);
  const [projectExporting,setProjectExporting]=useState(false),[projectExportStatus,setProjectExportStatus]=useState("");
  const [pendingProject,setPendingProject]=useState<PendingCircuitReplacement|null>(null);
  const projectRequest=useRef(0),projectFile=useRef<HTMLInputElement>(null);
@@ -331,6 +331,12 @@ function Workbench({mount}:{mount:HTMLElement}){
    setHomeProjectStatus(code==="PROJECT_LIMIT"||code==="SOURCE_FILE_LIMIT"?"limit":code==="PROJECT_LEGACY_UNSUPPORTED"?"unsupported":"invalid");
   }
  }
+ function cancelProjectRead(){
+  if(projectState!=="reading")return;
+  projectRequest.current++;
+  setProjectState("cancelled");
+  projectOpen.current?.focus();
+ }
  async function importProject(file:File|undefined){
   if(!file)return;
   const request=++projectRequest.current,revision=editRevision.current,navigation=navigationRequest.current;
@@ -338,7 +344,9 @@ function Workbench({mount}:{mount:HTMLElement}){
   if(file.size>circuitProjectFileLimit(file.name)){setProjectState("limit");return;}
   setProjectState("reading");
   try{
-   const next=readCircuitProjectFile(await file.arrayBuffer(),file.name);
+   const bytes=await file.arrayBuffer();
+   if(request!==projectRequest.current||revision!==editRevision.current)return;
+   const next=readCircuitProjectFile(bytes,file.name);
    await evaluate(next);
    if(request!==projectRequest.current||revision!==editRevision.current)return;
    const applied=offerCircuitFile(next,file.name,request,revision);
@@ -379,7 +387,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  const activeNet=highlightedNet&&doc.wires.some(w=>w.from===highlightedNet)?highlightedNet:null;
  const inputDrivers=new Map(doc.wires.map(w=>[JSON.stringify([w.to,w.pin]),w.from]));
  const driver=(id:string,pin:number)=>inputDrivers.get(JSON.stringify([id,pin]));
- const projectMessage={reading:t.projectBusy,error:t.projectError,limit:t.projectLimit,legacy:t.projectLegacy,rtl:t.projectRtl,asm:t.projectAsm,loaded:t.projectReady};
+ const projectMessage={reading:t.projectBusy,error:t.projectError,limit:t.projectLimit,legacy:t.projectLegacy,rtl:t.projectRtl,asm:t.projectAsm,loaded:t.projectReady,cancelled:lang==="fa"?"باز کردن پروژه لغو شد؛ مدار تغییری نکرد.":"Import cancelled; the circuit is unchanged."};
  const byId=new Map(doc.nodes.map(n=>[n.id,n]));
  const circuitSvg=route==="lab"?<svg ref={canvas} style={detail?{width:W,height:H}:undefined} aria-label={t.canvas} onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancelWire();}}} viewBox={[origin.x,origin.y,W,H].join(" ")} onPointerMove={move} onPointerUp={end} onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerDown={()=>{if(!drag.current)setSelected(null);}}>
  <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--grid)"/></pattern></defs><rect x={origin.x} y={origin.y} width={W} height={H} fill="url(#grid)"/>
@@ -400,7 +408,8 @@ function Workbench({mount}:{mount:HTMLElement}){
   {pendingProject.kind==="file"?<> <bdi>{pendingProject.name}</bdi></>:pendingProject.example!=="blank"&&<> <bdi>{circuitTitle(pendingProject.example)}</bdi></>}</p>
  <button ref={keepProject} data-testid="project-replace-keep" onClick={()=>resolveProjectReplacement(false)}>{lang==="fa"?"حفظ مدار":"Keep circuit"}</button>
  <button className="primary" data-testid="project-replace-confirm" onClick={()=>resolveProjectReplacement(true)}>{pendingProject.kind==="example"&&pendingProject.example==="blank"?t.blank:(lang==="fa"?"جایگزینی مدار":"Replace circuit")}</button>
- </div>}{projectExportStatus&&<p data-testid="project-export-status" role="status">{projectExportStatus}</p>}{projectState&&<p data-testid="project-status" role={projectState==="reading"||projectState==="loaded"?"status":"alert"}>{projectMessage[projectState]}</p>}<button className="secondary" data-testid="project-new" onClick={event=>requestExample("blank",event.currentTarget)}><Plus size={16}/>{t.blank}</button></div></aside>
+ </div>}{projectExportStatus&&<p data-testid="project-export-status" role="status">{projectExportStatus}</p>}{projectState&&<p data-testid="project-status" role={projectState==="reading"||projectState==="loaded"||projectState==="cancelled"?"status":"alert"}>{projectMessage[projectState]}</p>}
+ {projectState==="reading"&&<button type="button" className="secondary" data-testid="project-cancel-import" onClick={cancelProjectRead}>{lang==="fa"?"لغو باز کردن پروژه":"Cancel import"}</button>}<button className="secondary" data-testid="project-new" onClick={event=>requestExample("blank",event.currentTarget)}><Plus size={16}/>{t.blank}</button></div></aside>
  <section className="center"><div className="glass tabs"><button className={example==="half"?"tab selected":"tab"} onClick={event=>requestExample("half",event.currentTarget)}>{t.half}</button><button className={example==="full"?"tab selected":"tab"} onClick={event=>requestExample("full",event.currentTarget)}>{t.full}</button><label className="experimentPicker"><span className="hint">{lang==="fa"?"آزمایش‌های بیشتر":"More experiments"}</span><select data-testid="circuit-experiment" value={example==="mux"||example==="decoder"?example:""} onChange={e=>{if(e.target.value==="mux"||e.target.value==="decoder")requestExample(e.target.value,e.currentTarget);}}><option value="" disabled>{lang==="fa"?"انتخاب آزمایش":"Choose experiment"}</option>{experiments.map(e=><option key={e.id} value={e.id}>{e[lang]}</option>)}</select></label><div className="grow"/><span className="chip">{native?"RUST":"BROWSER"}</span></div><div className="glass toolbar"><div><span className="eyebrow">{t.logic}</span><h1>{exampleTitle}</h1></div><div className="grow"/><button className="icon" aria-label={t.undo} disabled={!history.length} onClick={undo}><Undo2 size={19}/></button><button className="icon" aria-label={t.reset} onClick={resetCircuit}><RotateCcw size={19}/></button><button className="primary" onClick={()=>rerun(i=>i+1)}><Play size={17} fill="currentColor"/>{t.run}</button>{doc.canvasExtent&&<div className="circuitViewTools" role="group" aria-label={lang==="fa"?"نمای مدار":"Circuit view"}>
    <button type="button" data-testid="circuit-view-overview" aria-pressed={!detail} onClick={()=>switchCamera(false)}>{lang==="fa"?"نمای کلی":"Overview"}</button>
    <button type="button" data-testid="circuit-view-detail" aria-pressed={detail} onClick={()=>switchCamera(true)}>{lang==="fa"?"نمای نزدیک":"Detail view"}</button>
