@@ -36,9 +36,13 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  let spaces=rest.chars().take_while(|c|c.is_whitespace()).count();
  let rest=rest.trim_start();
  let Some(op)=rest.chars().next() else{return Ok(None);};
- if !matches!(op,'+'|'-'|'−'|'*'|'×'|'/'|'÷'|'%'|'&'|'∧'|'|'|'∨'|'^'|'⊕'){return Ok(None);}
- let tail=&rest[op.len_utf8()..];
- let value_offset=offset+lead+2+spaces+1;
+ // Two-character logical shifts are guided-only. A lone angle bracket
+ // is not a shift, and an extra bracket is rejected by the constant parser.
+ let shift=if rest.starts_with("<<"){Some(true)}else if rest.starts_with(">>"){Some(false)}else{None};
+ if shift.is_none()&&!matches!(op,'+'|'-'|'−'|'*'|'×'|'/'|'÷'|'%'|'&'|'∧'|'|'|'∨'|'^'|'⊕'){return Ok(None);}
+ let op_bytes=if shift.is_some(){2}else{op.len_utf8()};
+ let tail=&rest[op_bytes..];
+ let value_offset=offset+lead+2+spaces+if shift.is_some(){2}else{1};
  // An unparenthesized operand must be a single literal, not a trailing
  // expression whose precedence could change AC - 2 + 3 into AC - (2 + 3).
  let (tail,scratch)=scratch_operand(tail,line,value_offset)?;
@@ -55,6 +59,24 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  }else{false};
  if !parenthesized&&(literal.is_empty()||!literal.chars().all(expr::literal_char)){
   return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Use AC arithmetic with one literal or a fully parenthesized constant expression"));
+ }
+ if let Some(left)=shift{
+  if scratch.is_some(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Logical shifts require no scratch word"));}
+  let count=expr::evaluate_signed(tail,line,value_offset)?;
+  if !(0..=16).contains(&count){
+   // Diagnostics use one-based character columns, not byte offsets. Point
+   // at the count's first token rather than padding after the shift operator.
+   let column=value_offset+tail.chars().take_while(|c|c.is_whitespace()).count()+1;
+   return Err(diag(line,column,"RTL_SHIFT_COUNT","Logical AC shift count must be between 0 and 16"));
+  }
+  // Use two complements for the explicit zero-count identity. Keep both
+  // AC and E unchanged, without claiming a non-existent named NOP.
+  if count==0{return Ok(Some((vec!["CMA".into(),"CMA".into()],"MANO_SEQUENCE_WRAP16")));}
+  // Clear E before every rotation. This inserts zero rather than the
+  // previous carry; final E is exactly the last bit discarded from AC.
+  let mut seq=Vec::with_capacity(2*count as usize);
+  for _ in 0..count{seq.extend(["CLE".into(),if left{"CIL".into()}else{"CIR".into()}]);}
+  return Ok(Some((seq,"MANO_SEQUENCE_SHIFT_E")));
  }
  if matches!(op,'&'|'∧'|'|'|'∨'|'^'|'⊕'){
   if scratch.is_some(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Bitwise constant masks require no scratch word"));}
