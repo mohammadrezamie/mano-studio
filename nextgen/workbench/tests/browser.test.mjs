@@ -5449,3 +5449,73 @@ test("Module designer protects lesson, example and clear replacements in English
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Cross-layer memory pipeline chains native paging into four cache mappings in both locales",async()=>{
+ const url="http://127.0.0.1:4290";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4290","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(()=>{
+     localStorage.setItem("mano.lang", "en");localStorage.setItem("mano.tour","done");window.hierarchyCalls=[];window.hierarchyCorrupt=false;
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      window.hierarchyCalls.push({command,args});
+      if(command==="trace_virtual_memory"){
+       const pages=Array.from({length:16},()=>({frame:null,dirty:false,loaded:0,used:0}));
+       const owners=Array(4).fill(null),ram=Array.from({length:4},()=>Array(16).fill(0)),words=Array(256).fill(0),tlb=[];
+       let hits=0,faults=0;const frames=[];
+       for(let i=0;i<args.requests.length;i++){
+        const q=args.requests[i],vpn=Math.floor(q.address/16),offset=q.address%16,time=i+1;
+        const ti=tlb.findIndex(e=>e[0]===vpn),hit=ti>=0;
+        if(hit){hits++;const entry=tlb.splice(ti,1)[0];tlb.push(entry);}
+        const fault=pages[vpn].frame===null;
+        if(fault){faults++;const frame=owners.indexOf(null);if(frame<0)throw Error("unexpected page replacement");owners[frame]=vpn;pages[vpn]={frame,dirty:false,loaded:time,used:time};}
+        const frame=pages[vpn].frame;pages[vpn].used=time;
+        if(!hit){tlb.push([vpn,frame]);if(tlb.length>args.tlbSize)tlb.shift();}
+        if(q.kind==="write"){words[q.address]=q.value;ram[frame][offset]=q.value;pages[vpn].dirty=true;}
+        frames.push({address:q.address,vpn,offset,physical:frame*16+offset,frame,hit,fault,value:ram[frame][offset],write:q.kind==="write",evicted:null,written_back:false,pages:pages.map(p=>({...p})),owners:owners.slice(),tlb:tlb.map(e=>e.slice()),ram:ram.map(row=>row.slice()),totals:{accesses:i+1,hits,faults,page_ins:faults,page_outs:0}});
+       }
+       return {policy:args.policy,tlb_size:args.tlbSize,frames};
+      }
+      if(command==="trace_cache"){
+       const ways=args.ways,sets=8/ways,lines=Array.from({length:8},()=>({tag:null,data:[0,0,0,0],dirty:false,inserted:0,used:0})),ram=Array(1024).fill(0);
+       let hits=0,misses=0,reads=0,writes=0;const frames=[];
+       for(let i=0;i<args.requests.length;i++){
+        const q=args.requests[i],block=Math.floor(q.address/4),tag=Math.floor(block/sets),set=block%sets,offset=q.address%4,start=set*ways,group=lines.slice(start,start+ways);
+        const found=group.findIndex(line=>line.tag===tag);const hit=found>=0;let way,ram_reads=0,ram_writes=0,evicted_block=null,written_back=false;
+        if(hit){hits++;way=found;}else{
+         misses++;way=group.findIndex(line=>line.tag===null);
+         if(way<0){way=0;for(let j=1;j<ways;j++){const a=group[j],b=group[way];if(args.replacement==="lru"?a.used<b.used:a.inserted<b.inserted)way=j;}}
+         const line=lines[start+way];evicted_block=line.tag===null?null:line.tag*sets+set;
+         if(line.dirty){const base=(line.tag*sets+set)*4;for(let j=0;j<4;j++)ram[base+j]=line.data[j];ram_writes+=4;written_back=true;}
+         const base=q.address-offset;lines[start+way]={tag,data:ram.slice(base,base+4),dirty:false,inserted:i+1,used:i+1};ram_reads=4;
+        }
+        const line=lines[start+way];line.used=i+1;
+        if(q.kind==="write"){line.data[offset]=q.value;if(args.policy==="back")line.dirty=true;else{ram[q.address]=q.value;ram_writes++;}}
+        const value=line.data[offset];reads+=ram_reads;writes+=ram_writes;
+        frames.push({kind:q.kind,address:q.address,tag,set,offset,way,hit,value,evicted_block,written_back,ram_reads,ram_writes,lines:lines.map(l=>({...l,data:l.data.slice()})),totals:{hits,misses,reads,writes}});
+       }
+       if(window.hierarchyCorrupt)frames[0].value^=1;
+       return {ways,replacement:args.replacement,policy:args.policy,frames,ram};
+      }
+      throw Error("Unexpected native command "+command);
+     }}};
+    });
+    await page.evaluate(lang=>{localStorage.setItem("mano.lang",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="fa"?"rtl":"ltr";},lang);
+    const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-memory-hierarchy").click();
+    await get("mh-source").fill("W 00 CAFE\nR 00\nW 10 BEEF\nR 10");await get("mh-run").click();await get("mh-position").waitFor();
+    assert.equal(await get("mh-va").textContent(),"00");assert.equal(await get("mh-pa").textContent(),"00");assert.equal(await get("mh-tlb-event").textContent(),"MISS");assert.equal(await get("mh-page-event").textContent(),"FAULT");assert.equal(await get("mh-cache-event").textContent(),"MISS");
+    await get("mh-next").click();assert.equal(await get("mh-tlb-event").textContent(),"HIT");assert.equal(await get("mh-cache-event").textContent(),"HIT");
+    await get("mh-last").click();assert.equal(await get("mh-va").textContent(),"10");assert.equal(await get("mh-pa").textContent(),"10");
+    await get("mh-compare").click();await get("mh-comparison").waitFor();assert.equal(await get("mh-comparison").locator("tbody tr").count(),4);await get("mh-view-8").click();assert.equal(await get("mh-cache-address").textContent(),"010");
+    assert.deepEqual(await page.evaluate(()=>window.hierarchyCalls.filter(c=>c.command==="trace_cache").map(c=>c.args.ways)),[1,1,2,4,8]);
+    const before=await page.evaluate(()=>window.hierarchyCalls.length);await get("mh-source").fill("R 00\nR 10\nR 20\nR 30\nR 40");assert.equal(await get("mh-run").isDisabled(),true);await get("mh-input-error").waitFor();assert.equal(await page.evaluate(()=>window.hierarchyCalls.length),before);
+    await get("mh-source").fill("R 00");await page.evaluate(()=>window.hierarchyCorrupt=true);await get("mh-run").click();await get("mh-error").waitFor();assert.equal(await get("mh-position").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

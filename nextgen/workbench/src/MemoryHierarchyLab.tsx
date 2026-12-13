@@ -1,4 +1,4 @@
-import {useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {AddressFields,TracePosition,TraceRate,TraceChangeSummary} from "./MemoryTracePresentation";
 import {cacheAddressFields,pagingAddressFields,changedCacheLines,changedPageFrames} from "./memory-trace-presentation.js";
 import {parseMemoryHierarchy,mapVirtualFramesToCache,validateMemoryHierarchy} from "./memory-hierarchy.js";
@@ -23,7 +23,7 @@ export function MemoryHierarchyLab({lang}:{lang:"en"|"fa"}){
  const fa=lang==="fa",invoke=tauri?.core?.invoke;
  const [source,setSource]=useState<string>(examples[0][2]),[tlbSize,setTlbSize]=useState<2|4>(4),[ways,setWays]=useState<Ways>(1),[replacement,setReplacement]=useState<Replacement>("lru"),[writePolicy,setWritePolicy]=useState<WritePolicy>("back");
  const [result,setResult]=useState<Result|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
- const revision=useRef(0),lock=useRef(false);
+ const revision=useRef(0),lock=useRef(false);useEffect(()=>()=>{revision.current++;},[]);
  const parsed=useMemo(()=>parseMemoryHierarchy(source),[source]);
  function reset(){revision.current++;setResult(null);setIndex(0);setError(false);}
  async function run(compare=false){

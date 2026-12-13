@@ -485,3 +485,8 @@ Do not remove the Python generation or label the Rust preview as a public Stable
 - Graphify was queried for LearnIndex, learning routes, cache/memory patterns and test linkage. The promoted index is partial/stale at commit `a2b6e4f` and does not index all current Gen 2 components; direct current-source inspection remains necessary. Do not claim Graphify refreshed the index.
 - Owner continuation rule: every continuation prompt is logged as a substantive transformation checkpoint; batch related work, then run consolidated tests. See AGENTS.md.
 - Next: complete pure validation tests and bilingual browser coverage; run exact-head React/build/repository and Windows packaging workflows; update the curriculum coverage only after those checks pass. No public release action is authorized.
+
+
+### Cross-layer memory pipeline implementation checkpoint
+
+The new `MemoryHierarchyLab` now chains the validated native paging result into the existing native cache engine, with stable 4-frame mapping, per-access value checks and four-way associativity comparison. Existing CacheLab/VirtualMemoryLab validators are exposed as reusable pure validation boundaries; no second simulator was added. The new bilingual academy route, quick navigation, focused helper tests and Playwright coverage were added. The test fixture exercises TLB/page/cache outcomes, all four cache configurations, five-page rejection without IPC, and corrupted native cache evidence. Exact-head test/build/browser/Windows workflows have not yet run; review the new component and mock fixtures before qualification. Scientific limitation: separate zero-initialized RAM models, max four virtual pages, no physical timing claim.
