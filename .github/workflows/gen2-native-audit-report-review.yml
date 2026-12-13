@@ -1,0 +1,71 @@
+name: Gen 2 native audit report exact disk review
+on:
+  pull_request:
+    branches: ['feat/gen2-classroom-audit-report-copy', 'develop/nextgen-v2']
+    paths:
+      - 'nextgen/desktop/**'
+      - 'nextgen/workbench/**'
+      - '.github/workflows/gen2-native-audit-report-review.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: nextgen/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build locked React workbench
+        working-directory: nextgen/workbench
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'React build failed' }
+      - name: Stage notices and test native export implementation
+        run: |
+          python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
+          if ($LASTEXITCODE -ne 0) { throw 'Notice staging failed' }
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Native tests failed' }
+          npx --yes @tauri-apps/cli@2.12.6 build --no-bundle -- --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
+      - name: Exercise actual WebView and independent audit report disk oracle
+        run: |
+          $exe=(Resolve-Path src-tauri/target/release/mano-studio-gen2.exe).Path
+          $evidence=[ordered]@{schema=1;checkout=(git rev-parse HEAD);tree=(git rev-parse 'HEAD^{tree}');exe_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();cases=@();actual_save_dialog_verified=$false;clean_offline_install_verified=$false;publication_approved=$false}
+          try {
+            foreach($order in @('normal','rtl-first')){
+              $arguments=@('--smoke-test')
+              if($order -eq 'rtl-first'){$arguments+='--smoke-rtl-first'}
+              $p=Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+              if(!$p.WaitForExit(90000)){$p.Kill();throw "WebView timeout: $order"}
+              $diag=Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt"
+              if(Test-Path -LiteralPath $diag){$detail=Get-Content -LiteralPath $diag -Raw;Remove-Item -LiteralPath $diag -Force;throw "Native diagnostic: $detail"}
+              if($p.ExitCode -ne 0){throw "Native smoke failed: $order exit $($p.ExitCode)"}
+              $evidence.cases+=@{order=$order;exit_code=$p.ExitCode;independent_audit_disk_oracle_passed=$true}
+            }
+          } finally {
+            $evidence|ConvertTo-Json -Depth 6|Set-Content -LiteralPath native-audit-report-review.json -Encoding utf8
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-audit-report-review-evidence
+          path: nextgen/desktop/native-audit-report-review.json
+          if-no-files-found: warn
+          retention-days: 30

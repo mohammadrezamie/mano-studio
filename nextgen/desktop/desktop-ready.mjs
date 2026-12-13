@@ -126,6 +126,28 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.replace(/\s/g,"").includes("AC←0S←0")&&document.querySelector('[data-testid="rtl-output"]')?.value==="");
    document.querySelector('[data-testid="rtl-convert"]').click();
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA\nHLT");
+   // Real native audit IPC + UI report export; separate smoke-only disk sink.
+   {
+    const savedStage=stage;stage=41;
+    const a=await invoke("verify_translation_words",{assembly:"CLA\nINC",rtl:"AC ← 0\nS ← 0",program:false});
+    if(a.matches!==false||a.rows?.length!==2||a.rows[1].expected?.word!==0x7020||a.rows[1].actual?.word!==0x7001)throw Error("Native audit mismatch oracle failed");
+    let unresolved=false;
+    try{await invoke("verify_translation_words",{assembly:"LDA X",rtl:null,program:false});}
+    catch(e){unresolved=e?.stage==="reference"&&e?.code==="ASM_UNRESOLVED";}
+    if(!unresolved)throw Error("Native audit guessed unresolved operand");
+    await clickWhenEnabled('[data-testid="rtl-audit-run"]',41);
+    await wait(()=>document.querySelector('[data-testid="rtl-audit-status"]')?.getAttribute("data-match")==="true","Forward native word audit");
+    await clickWhenEnabled('[data-testid="rtl-audit-save-report"]',41);
+    for(let i=0;i<100;i++){
+      const s=await invoke("export_count");
+      if(s.failure)throw Error("Native audit JSON rejected: "+s.failure);
+      if(s.audit_count===1)break;
+      if(i===99)throw Error("Native audit JSON did not reach disk");
+      await new Promise(r=>setTimeout(r,50));
+    }
+    await wait(()=>document.querySelector('[data-testid="rtl-audit-save-status"]')?.textContent.length>0&&document.querySelector('[data-testid="rtl-audit-save-report"]')?.disabled===false,"Forward native audit save completion");
+    stage=savedStage;
+   }
    // BEGIN installed RTL-to-Computer handoff gate
    {
     stage=51;
@@ -985,6 +1007,24 @@ async function ready(){
    if(!reverseText.includes("AC ← M[300]")||!reverseText.includes("M[302] ← AC")||!document.querySelector('[data-testid="reverse-data-note"]')?.textContent.includes("3"))throw Error("Reverse symbolic output mismatch");
    const roundtrip=await invoke("translate_rtl",{source:reverseText,mode:"auto"});
    if(roundtrip.assembly!=="LDA 300\nADD 301\nSTA 302\nHLT")throw Error("Reverse round trip mismatch");
+   {
+    const savedStage=stage;stage=41;
+    await clickWhenEnabled('[data-testid="reverse-audit-run"]',41);
+    await wait(()=>document.querySelector('[data-testid="reverse-audit-status"]')?.getAttribute("data-match")==="true"&&!!document.querySelector('[data-testid="reverse-audit-omissions"]'),"Reverse native word audit");
+    const format=document.querySelector('[data-testid="reverse-audit-report-format"]');
+    format.value="csv";format.dispatchEvent(new Event("change",{bubbles:true}));
+    await wait(()=>format.value==="csv");
+    await clickWhenEnabled('[data-testid="reverse-audit-save-report"]',41);
+    for(let i=0;i<100;i++){
+      const s=await invoke("export_count");
+      if(s.failure)throw Error("Native audit CSV rejected: "+s.failure);
+      if(s.audit_count===2)break;
+      if(i===99)throw Error("Native audit CSV did not reach disk");
+      await new Promise(r=>setTimeout(r,50));
+    }
+    await wait(()=>document.querySelector('[data-testid="reverse-audit-save-status"]')?.textContent.length>0&&document.querySelector('[data-testid="reverse-audit-save-report"]')?.disabled===false,"Reverse native audit save completion");
+    stage=savedStage;
+   }
    const reverseTimed=await invoke("translate_assembly",{source:"ADD 123 I",mode:"timed"});
    if(!reverseTimed.rtl.includes("D7' I T3: AR ← M[AR]")||!reverseTimed.rtl.includes("D1T5: AC ← AC + DR, E ← COUT, SC ← 0"))throw Error("Reverse timed output mismatch");
    const exactLayout=await invoke("translate_assembly",{source:"ORG 000\nCLA\nHLT\nEND",mode:"compact"});
@@ -1675,6 +1715,8 @@ async function ready(){
    await clickWhenEnabled('[data-testid="arch-last"]',98);
    await wait(()=>sourceNode("arch-value-Acc_Q")?.textContent==="OUT 000E"&&sourceNode("arch-value-Read_P")?.textContent==="IN FFFE","Composed native register/RAM old-edge ordering");
    }
+   const auditEvidence=await invoke("export_count");
+   if(auditEvidence.audit_count!==2||auditEvidence.failure!==0)throw Error("Native machine-word audit evidence incomplete");
    await invoke("frontend_ready");
  }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }

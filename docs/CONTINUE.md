@@ -1,3 +1,7 @@
+## 2026-12-14 — real native machine-word report smoke
+
+Native IPC and actual WebView report save checks with independent literal JSON/CSV oracles and exact disk readback. [Details](GEN2_MACHINE_WORD_AUDIT.md#native-installed-webview-audit-report-qualification). No release action; integrated tests pending.
+
 ## 2026-12-13 — classroom audit native Save As
 
 Save complete JSON/CSV audit evidence directly using native atomic export, with separate bounds and explicit cancel/error status. [Details](GEN2_MACHINE_WORD_AUDIT.md#native-save-as-for-report-files). Integrated qualification pending.

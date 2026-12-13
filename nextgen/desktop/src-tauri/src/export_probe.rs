@@ -13,6 +13,29 @@ const GUIDED: &str = "# Mano Studio\n# Guided sequence; not a single Mano instru
 const RTL: &str = "# LDA 300 | program address 100\nAC ← M[300]\n\n# ADD 301 | program address 101\nAC ← AC + M[301]\n\n# STA 302 | program address 102\nM[302] ← AC\n\n# HLT | program address 103\nS ← 0\n\n# Incomplete program listing: 3 data words and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.\n";
 const MANO: &str = "{\n  \"format\": \"mano-project\",\n  \"version\": 1,\n  \"kind\": \"circuit\",\n  \"payload\": {\n    \"nodes\": [\n      {\n        \"id\": \"A\",\n        \"type\": \"INPUT\",\n        \"x\": 70,\n        \"y\": 110,\n        \"value\": 0\n      },\n      {\n        \"id\": \"B\",\n        \"type\": \"INPUT\",\n        \"x\": 70,\n        \"y\": 250,\n        \"value\": 0\n      },\n      {\n        \"id\": \"X\",\n        \"type\": \"XOR\",\n        \"x\": 300,\n        \"y\": 100\n      },\n      {\n        \"id\": \"G\",\n        \"type\": \"AND\",\n        \"x\": 300,\n        \"y\": 260\n      },\n      {\n        \"id\": \"SUM\",\n        \"type\": \"PROBE\",\n        \"x\": 550,\n        \"y\": 100\n      },\n      {\n        \"id\": \"CARRY\",\n        \"type\": \"PROBE\",\n        \"x\": 550,\n        \"y\": 260\n      }\n    ],\n    \"wires\": [\n      {\n        \"from\": \"A\",\n        \"to\": \"X\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"B\",\n        \"to\": \"X\",\n        \"pin\": 1\n      },\n      {\n        \"from\": \"A\",\n        \"to\": \"G\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"B\",\n        \"to\": \"G\",\n        \"pin\": 1\n      },\n      {\n        \"from\": \"X\",\n        \"to\": \"SUM\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"G\",\n        \"to\": \"CARRY\",\n        \"pin\": 0\n      }\n    ]\n  }\n}\n";
 
+// Independent literal oracle for the two classroom report smoke exports.
+fn audit_json_expected() -> serde_json::Value {
+    serde_json::json!({
+        "format":"mano-machine-word-audit","version":1,"scope":"instruction-listing",
+        "method":"generated-addressed-rtl-recompiled","guided_sequence":false,
+        "original_forward_rtl_semantics_proven":false,"cpu_execution_equivalence_proven":false,
+        "timing_equivalence_proven":false,"interrupt_equivalence_proven":false,
+        "matches":true,"expected_entry":null,"actual_entry":null,
+        "omitted_data":0,"omitted_layout":false,"expected_count":2,"actual_count":2,"different_rows":0,
+        "rows":[
+            {"key":1,"reference":{"hex":"7800","data":false},"rebuilt":{"hex":"7800","data":false},"same":true,"difference":"equal","xor":"0000","differing_bits":[],"data_kind_changed":false},
+            {"key":2,"reference":{"hex":"7001","data":false},"rebuilt":{"hex":"7001","data":false},"same":true,"difference":"equal","xor":"0000","differing_bits":[],"data_kind_changed":false}
+        ]
+    })
+}
+const AUDIT_CSV: &str = concat!(
+    "scope,method,guided_sequence,original_forward_rtl_semantics_proven,cpu_execution_equivalence_proven,timing_equivalence_proven,interrupt_equivalence_proven,matches,expected_entry,actual_entry,omitted_data,omitted_layout,expected_count,actual_count,different_rows,key,reference_hex,reference_data,rebuilt_hex,rebuilt_data,same,difference,xor,differing_bits,data_kind_changed\r\n",
+    "instruction-listing,displayed-rtl-recompiled,false,false,false,false,false,true,,,3,true,4,4,0,1,2300,false,2300,false,true,equal,0000,,false\r\n",
+    "instruction-listing,displayed-rtl-recompiled,false,false,false,false,false,true,,,3,true,4,4,0,2,1301,false,1301,false,true,equal,0000,,false\r\n",
+    "instruction-listing,displayed-rtl-recompiled,false,false,false,false,false,true,,,3,true,4,4,0,3,3302,false,3302,false,true,equal,0000,,false\r\n",
+    "instruction-listing,displayed-rtl-recompiled,false,false,false,false,false,true,,,3,true,4,4,0,4,7001,false,7001,false,true,equal,0000,,false\r\n"
+);
+
 struct Inner {
     directory: PathBuf,
     rtl_first: bool,
@@ -25,6 +48,7 @@ struct Progress {
     guided: bool,
     source_count: u8,
     trace_count: u8,
+    audit_count: u8,
 }
 pub struct Probe(Arc<Inner>);
 #[derive(serde::Serialize)]
@@ -35,6 +59,7 @@ pub struct Status {
     guided: bool,
     source_count: u8,
     trace_count: u8,
+    audit_count: u8,
 }
 
 impl Drop for Inner {
@@ -69,6 +94,23 @@ impl Probe {
             .map_err(|_| "Export probe lock failed".to_string())?;
         if state.failure != 0 {
             return Err(format!("Export probe already failed: {}", state.failure));
+        }
+
+        // Audit reports are independently counted; exact fixture, no real Save dialog.
+        if matches!(kind, "audit_json" | "audit_csv") {
+            let valid = match (state.audit_count, kind) {
+                (0, "audit_json") => content.ends_with('\n')
+                    && serde_json::from_str::<serde_json::Value>(content).ok().is_some_and(|v|v==audit_json_expected()),
+                (1, "audit_csv") => content.as_bytes()==AUDIT_CSV.as_bytes(),
+                _ => false,
+            };
+            if !valid {state.failure=28;return Err("Audit report does not match independent fixture or order".into());}
+            let path=self.0.directory.join(if kind=="audit_json"{"audit.json"}else{"audit.csv"});
+            if path.exists(){state.failure=24;return Err("Audit report already exists".into());}
+            if let Err(e)=write_atomically(&path,content.as_bytes()){state.failure=27;return Err(format!("Audit report write failed: {e}"));}
+            if fs::read(&path).ok().as_deref()!=Some(content.as_bytes()){state.failure=28;return Err("Audit report disk readback differs".into());}
+            state.audit_count+=1;
+            return Ok(path.to_string_lossy().into_owned());
         }
 
         // Dedicated report fixture: validate native interrupt lesson evidence
@@ -201,6 +243,7 @@ impl Probe {
             guided: state.guided,
             source_count: state.source_count,
             trace_count: state.trace_count,
+            audit_count: state.audit_count,
         })
     }
 }
@@ -208,6 +251,47 @@ impl Probe {
 #[cfg(test)]
 mod tests {
     use super::{Probe, ASM, RTL, MANO};
+
+    #[test]
+    fn exact_audit_reports_preserve_other_export_counters() {
+        for rtl_first in [false,true] {
+            let probe=Probe::new(rtl_first).unwrap();
+            let json=serde_json::to_string_pretty(&super::audit_json_expected()).unwrap()+"\n";
+            for (format,content) in [("audit_json",json.as_str()),("audit_csv",super::AUDIT_CSV)] {
+                let path=probe.save(format,content).unwrap();
+                assert_eq!(std::fs::read(path).unwrap(),content.as_bytes());
+            }
+            let s=probe.status().unwrap();
+            assert_eq!((s.audit_count,s.count,s.source_count,s.trace_count,s.failure),(2,0,0,0,0));
+            assert!(!s.guided);
+            complete_output_exports(&probe,rtl_first);
+            assert_eq!(probe.status().unwrap().audit_count,2);
+            assert!(probe.save("audit_csv",super::AUDIT_CSV).is_err());
+        }
+    }
+
+    #[test]
+    fn audit_oracle_rejects_mutated_scope_words_and_limitations() {
+        for (field, replacement) in [
+            ("matches",serde_json::json!(false)),
+            ("cpu_execution_equivalence_proven",serde_json::json!(true)),
+            ("omitted_data",serde_json::json!(3)),
+            ("method",serde_json::json!("displayed-rtl-recompiled")),
+            ("rows",serde_json::json!([])),
+        ] {
+            let probe=Probe::new(false).unwrap();
+            let mut v=super::audit_json_expected();
+            v[field]=replacement;
+            assert!(probe.save("audit_json",&(v.to_string()+"\n")).is_err());
+            assert_eq!(probe.status().unwrap().audit_count,0);
+        }
+        let probe=Probe::new(false).unwrap();
+        assert!(probe.save("audit_csv",super::AUDIT_CSV).is_err());
+        let probe=Probe::new(false).unwrap();
+        probe.save("audit_json",&(super::audit_json_expected().to_string()+"\n")).unwrap();
+        assert!(probe.save("audit_csv",&super::AUDIT_CSV.replace("2300","2301")).is_err());
+        assert_eq!(probe.status().unwrap().audit_count,1);
+    }
 
     fn complete_output_exports(probe: &Probe, rtl_first: bool) {
         if !rtl_first {

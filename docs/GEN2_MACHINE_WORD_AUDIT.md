@@ -24,3 +24,8 @@ Both audit panels now offer explicit complete JSON/CSV report copy, including al
 ### Native Save As for report files
 
 Adds separate audit_json/audit_csv export formats, four MiB report-only bounds (source and project bounds unchanged), existing native Windows Save As with exact extension and atomic byte verification. The UI offers Save report as a separate user action alongside clipboard copy, handles cancel/error, suppresses stale completion and duplicate clicks. The saved bytes are the complete validated report, not a filtered view. Rust tests check exact replacement bytes, Persian suggested name, format-specific limits, extension refusal and no temporary files. Browser mocks check both locales, JSON/CSV exact IPC payloads, cancellation and failure. This does not claim that a real Windows Save dialog was exercised for audit reports, and does not modify frozen release candidates.
+
+
+### Native installed-WebView audit report qualification
+
+The smoke path now runs real Rust audit IPC, independently checks a wrong-word comparison and unresolved address rejection, exercises the forward CLA/HLT audit and reverse symbolic listing with three omitted data words through actual WebView controls, and saves JSON/CSV using the smoke-only native atomic disk sink. A literal Rust oracle validates all JSON fields and exact CSV bytes including scope and omissions; separate counters ensure the existing source, CPU trace and normal export probes remain intact. Added negative mutation/order tests. This is native IPC and file-write evidence, not a real Windows Save dialog or clean offline installation. Dedicated no-bundle qualification on the existing runtime uploads no application or prerequisite payload. Graphify Mano a2b6e4f and current exact sources reviewed.
