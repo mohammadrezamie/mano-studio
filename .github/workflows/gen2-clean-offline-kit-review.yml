@@ -1,0 +1,25 @@
+name: Offline acceptance kit syntax review
+on:
+  pull_request:
+    branches: [main]
+    paths: ['scripts/gen2-clean-offline-acceptance.ps1','scripts/verify_gen2_clean_offline_reports.py','scripts/test_gen2_clean_offline_reports.py','.github/workflows/gen2-clean-offline-kit-review.yml']
+permissions:
+  contents: read
+jobs:
+  syntax:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/clean-offline-acceptance-kit'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse PowerShell without executing the guest test
+        shell: pwsh
+        run: |
+          $tokens=$null; $errors=$null
+          $null=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/gen2-clean-offline-acceptance.ps1'),[ref]$tokens,[ref]$errors)
+          if($errors.Count){$errors|Format-List;throw 'Invalid PowerShell syntax'}
+          Write-Host 'Syntax passed only. Guest acceptance NOT performed.'
+
+      - name: Verify offline report rejection cases (synthetic only)
+        run: python3 -m unittest scripts.test_gen2_clean_offline_reports -v
