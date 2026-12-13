@@ -9,6 +9,7 @@ import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {CopyTranslation} from "./CopyTranslation";
 import {TranslationOrigins,selectTextareaRows} from "./TranslationOrigins";
+import {WordAuditPanel} from "./WordAuditPanel";
 import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
@@ -133,6 +134,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveReplacement(false);}
  }}><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button ref={keep} data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
  <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" aria-invalid={sourceInvalid||undefined} aria-describedby={desktopSourceBlocked?"source-recovery-asm":sourceDiagnostic?SOURCE_DIAGNOSTIC_ID:undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea ref={rtlOutput} data-testid="reverse-output" dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
+ {result&&native&&<WordAuditPanel id="reverse" lang={lang} assembly={source} rtl={result.rtl} program={!!result.program} guided={!!inherited?.guided} active={active} disabled={busy||reading||exporting||!!pending}/>}
  {result?.origins&&<TranslationOrigins id="reverse" lang={lang} source={source} output={result.rtl} rows={result.origins} active={active} disabled={busy||reading||exporting||!!pending} guided={!!inherited?.guided} program={!!result.program} onSource={line=>selectTextareaRows(editor.current,line)} onOutput={(first,last)=>selectTextareaRows(rtlOutput.current,first,last)}/>}
  {result&&outputFile!==null&&<CopyTranslation id="reverse" lang={lang} active={active} content={outputFile} disabled={busy||reading||exporting||!!pending} annotated={!!(result.data_words||result.layout_omitted||inherited?.operands||inherited?.data||inherited?.layout||inherited?.guided)}/>}
  <SourceRecoveryNotice kind="asm" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked}/>

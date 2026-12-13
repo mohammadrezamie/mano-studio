@@ -1,0 +1,11 @@
+.wordAudit{display:grid;gap:8px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface2)}
+.wordAudit h3,.wordAudit p{margin:0}.wordAudit h3{font-size:14px}
+.wordAuditHeading{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.wordAuditMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.wordAuditMetrics>div{display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:12px;overflow-wrap:anywhere}
+.wordAuditMetrics strong{font-size:18px;font-variant-numeric:tabular-nums}
+.wordAuditFilter{display:flex;gap:8px;align-items:center}
+.wordAuditTable{overflow-x:auto;min-width:0}
+.wordAuditTable table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.wordAuditTable th,.wordAuditTable td{padding:7px;text-align:start;border-bottom:1px solid var(--line);white-space:nowrap}
+.wordAuditTable tr[data-match=false] td:last-child{font-weight:700;text-decoration:underline}

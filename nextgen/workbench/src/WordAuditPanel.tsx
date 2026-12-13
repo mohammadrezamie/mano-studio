@@ -1,0 +1,49 @@
+import {useLayoutEffect,useRef,useState,useMemo} from "react";
+import {validateWordAudit,auditPage} from "./word-audit.js";
+import type {WordAudit,AuditWord} from "./word-audit.js";
+import {diagnostic,localizeDiagnostic} from "./rtl";
+import type {Diagnostic} from "./rtl";
+import "./word-audit.css";
+type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
+const tauri=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
+const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
+export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disabled}:{id:"rtl"|"reverse";lang:"en"|"fa";assembly:string;rtl:string|null;program:boolean;guided:boolean;active:boolean;disabled:boolean}){
+ const fa=lang==="fa",[result,setResult]=useState<WordAudit|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<{stage:string;diagnostic:Diagnostic}|null>(null),[onlyChanged,setOnlyChanged]=useState(false),[page,setPage]=useState(0);
+ const epoch=useRef(0),lock=useRef(false);
+ useLayoutEffect(()=>{epoch.current++;lock.current=false;setResult(null);setBusy(false);setError(null);setOnlyChanged(false);setPage(0);return()=>{epoch.current++;};},[assembly,rtl,program,active]);
+ const view=useMemo(()=>result?auditPage(result.rows,onlyChanged,page):null,[result,onlyChanged,page]);
+ async function run(){
+  if(!active||disabled||lock.current||!tauri?.core?.invoke)return;
+  const current=++epoch.current;lock.current=true;setBusy(true);setResult(null);setError(null);setPage(0);setOnlyChanged(false);
+  try{
+   const reply=await tauri.core.invoke<unknown>("verify_translation_words",{assembly,rtl,program});
+   if(current!==epoch.current)return;
+   const validated=validateWordAudit(reply,program,rtl!==null);
+   if(!validated)throw Error("Invalid native audit reply");
+   setResult(validated);
+  }catch(e){
+   if(current!==epoch.current)return;
+   const stage=typeof e==="object"&&e!==null&&"stage" in e&&typeof e.stage==="string"&&["reference","render","recompile","encode"].includes(e.stage)?e.stage:"unknown";
+   setError({stage,diagnostic:diagnostic(e)});
+  }finally{if(current===epoch.current){lock.current=false;setBusy(false);}}
+ }
+ const stages:Record<string,string>=fa?{reference:"اسمبل ورودی مرجع",render:"تولید RTL آدرس‌دار",recompile:"تبدیل مجدد RTL",encode:"کدگذاری مجدد",unknown:"پاسخ موتور"}:{reference:"Assemble reference",render:"Render addressed RTL",recompile:"Recompile RTL",encode:"Encode rebuilt listing",unknown:"Engine reply"};
+ const cell=(w:AuditWord|null)=>w===null?"—":hex(w.word)+(program?(w.data?" · DATA":" · WORD"):"");
+ const scoped=program?(fa?"تصویر حافظه، نوع داده/دستور و ENTRY":"Allocated memory, data/instruction kind and ENTRY"):(fa?"فقط ترتیب کلمات دستور؛ بدون اثبات چیدمان و داده‌ها":"Instruction words in source order only; not layout or data");
+ return <section className="wordAudit" data-testid={id+"-word-audit"}>
+  <div className="wordAuditHeading"><h3>{fa?"آزمون رفت‌وبرگشت کلمات ماشین":"Machine-word round-trip audit"}</h3><button type="button" data-testid={id+"-audit-run"} disabled={!active||disabled||busy||!tauri?.core?.invoke} onClick={()=>void run()}>{busy?(fa?"در حال بررسی…":"Checking…"):(fa?"بررسی واقعی":"Run audit")}</button></div>
+  <p className="hint">{rtl===null?(fa?"خروجی اسمبلی با RTL آدرس‌دار تولیدشده از همان خروجی و اسمبل مجدد سنجیده می‌شود؛ اثبات مستقلی از معادل بودن RTL اصلی نیست.":"Checks emitted Assembly against newly rendered addressed RTL and its reassembly; not independent proof of the original RTL semantics."):(fa?"خود خروجی RTL نمایش‌داده‌شده، بدون افزودن آدرس گمشده، دوباره تبدیل و با اسمبلی ورودی مقایسه می‌شود.":"Recompiles the displayed RTL itself, without filling missing addresses, and compares it with the original Assembly.")}</p>
+  <p className="hint">{scoped}. {fa?"این آزمون اجرای پردازنده، زمان‌بندی یا وقفه را تضمین نمی‌کند.":"Not a CPU execution, timing or interrupt equivalence proof."} {guided&&(fa?"توالی راهنما همچنان غیرتک‌دستوری است.":"Guided sequences remain non-single-instruction expansions.")}</p>
+  {error&&<p role="status" className="rtlError" data-testid={id+"-audit-error"}>{fa?"بررسی کامل نشد":"Audit incomplete"} · {stages[error.stage]} · {error.diagnostic.code} · {localizeDiagnostic(error.diagnostic,lang).message}</p>}
+  {result&&view&&<>
+   <p role="status" data-testid={id+"-audit-status"} data-match={result.matches}>{result.matches?(fa?"در محدوده اعلام‌شده، کلمات یکسان‌اند.":"Words match within the stated scope."):(fa?"اختلاف در کلمات یا نقطه ورود پیدا شد.":"Word or entry differences found.")}</p>
+   <div className="wordAuditMetrics"><div>{fa?"مرجع":"Reference"}<strong>{result.expected_count}</strong></div><div>{fa?"بازسازی":"Rebuilt"}<strong>{result.actual_count}</strong></div><div>{fa?"ردیف متفاوت":"Different rows"}<strong>{result.changed}</strong></div></div>
+   {program&&<p dir="ltr" data-testid={id+"-audit-entry"}>ENTRY {hex(result.expected_entry!,3)} → {hex(result.actual_entry!,3)}</p>}
+   {(result.omitted_data>0||result.omitted_layout)&&<p className="rtlError" data-testid={id+"-audit-omissions"}>{fa?"این تطبیق فقط دستورها را پوشش می‌دهد؛ داده و چیدمان اصلی در این آزمون سنجیده نشده‌اند.":"Match is instruction-only: original data and/or layout were not checked."} ({result.omitted_data} DATA)</p>}
+   <label className="wordAuditFilter"><input type="checkbox" checked={onlyChanged} data-testid={id+"-audit-differences"} onChange={e=>{setOnlyChanged(e.target.checked);setPage(0);}}/>{fa?"فقط اختلاف‌ها":"Differences only"}</label>
+   <div className="wordAuditTable" tabIndex={0}><table><thead><tr><th>{program?(fa?"آدرس":"Address"):"#"} </th><th>{fa?"مرجع":"Reference"}</th><th>{fa?"بازسازی":"Rebuilt"}</th><th>{fa?"نتیجه":"Result"}</th></tr></thead><tbody>{view.rows.map(row=><tr key={row.key} data-testid={id+"-audit-row-"+row.key} data-match={row.same}><th dir="ltr">{program?hex(row.key,3):row.key}</th><td dir="ltr">{cell(row.expected)}</td><td dir="ltr">{cell(row.actual)}</td><td>{row.same?(fa?"یکسان":"Match"):(fa?"متفاوت":"Different")}</td></tr>)}</tbody></table></div>
+   {view.count===0&&<p className="hint">{fa?"ردیف متفاوتی وجود ندارد.":"No differing rows."}</p>}
+   <div className="wordAuditHeading"><button type="button" disabled={view.page===0} onClick={()=>setPage(view.page-1)}>{fa?"قبلی":"Previous"}</button><span dir="ltr">{view.page+1} / {view.pages}</span><button type="button" disabled={view.page+1>=view.pages} onClick={()=>setPage(view.page+1)}>{fa?"بعدی":"Next"}</button></div>
+  </>}
+ </section>;
+}
