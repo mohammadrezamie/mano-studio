@@ -40,6 +40,8 @@ class GuardTests(unittest.TestCase):
             self.assertIn(marker+fn+"FunctionEnd",f)
         self.assertIn("Call ManoRequireAgreement",f)
         self.assertNotIn("{{",f)
+        self.assertNotIn("ManoFindRuntime",f)
+        self.assertNotIn("MINIMUMWEBVIEW2VERSION",f)
 
     def test_offline_runtime_contract(self):
         from offline_contract import FUNCTIONS, SECTION, COMPILE_GUARD, fixture as decision_fixture
