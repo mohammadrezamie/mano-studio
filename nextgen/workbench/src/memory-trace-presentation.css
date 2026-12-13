@@ -9,3 +9,9 @@
 .memoryTraceRate{display:grid;grid-template-columns:1fr auto;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);min-width:0;font-size:12px}
 .memoryTraceRate meter{grid-column:1/-1;width:100%;accent-color:var(--accent)}
 .memoryTraceRate small{color:var(--muted)}
+
+.memoryTraceChanges{min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas)}
+.memoryTraceChanges h3{margin:0 0 8px;font-size:13px}
+.memoryTraceChanges p{margin:0;color:var(--muted);font-size:12px}
+.memoryTraceChanges ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.memoryTraceChanges li{padding:5px 8px;border:1px solid var(--line);border-radius:6px;font-family:var(--code-font,monospace);font-size:12px;overflow-wrap:anywhere}

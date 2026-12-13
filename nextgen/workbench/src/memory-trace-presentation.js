@@ -16,3 +16,16 @@ export function ratio(n,total){
  if(!integer(total,1,256)||!integer(n,0,total))return null;
  return n/total;
 }
+
+// Compare recorded semantic state only. Timestamp bookkeeping is not a data change.
+export function changedCacheLines(before,after){
+ if(!Array.isArray(before)||!Array.isArray(after)||before.length!==8||after.length!==8)return [];
+ return after.flatMap((line,i)=>{
+  const old=before[i];
+  return old.tag!==line.tag||old.dirty!==line.dirty||(line.tag!==null&&line.data.some((word,j)=>word!==old.data[j]))?[i]:[];
+ });
+}
+export function changedPageFrames(before,after){
+ if(!before||!after||before.owners.length!==4||after.owners.length!==4||before.ram.length!==4||after.ram.length!==4)return [];
+ return after.owners.flatMap((owner,i)=>before.owners[i]!==owner||(owner!==null&&after.ram[i].some((word,j)=>word!==before.ram[i][j]))?[i]:[]);
+}

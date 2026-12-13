@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {cacheAddressFields} from "./memory-trace-presentation.js";
-import {AddressFields,TracePosition,TraceRate} from "./MemoryTracePresentation";
+import {cacheAddressFields,changedCacheLines} from "./memory-trace-presentation.js";
+import {AddressFields,TracePosition,TraceRate,TraceChangeSummary} from "./MemoryTracePresentation";
 type Ways=1|2|4|8;
 type Replacement="lru"|"fifo";
 type Policy="back"|"through";
@@ -79,6 +79,8 @@ export function CacheLab({lang}:{lang:"en"|"fa"}){
  const trace=runs.find(t=>t.ways===ways)??runs[0],frame=trace&&index>0?trace.frames[index-1]:null,total=frame?.totals??emptyTotals;
  const addressFields=frame?.address!=null&&trace?cacheAddressFields(frame.address,trace.ways):null;
  const lines=frame?.lines??Array.from({length:8},():Line=>({tag:null,data:[0,0,0,0],dirty:false,inserted:0,used:0}));
+ const priorLines=trace&&index>1?trace.frames[index-2].lines:Array.from({length:8},():Line=>({tag:null,data:[0,0,0,0],dirty:false,inserted:0,used:0}));
+ const changed=frame?changedCacheLines(priorLines,frame.lines):[];
  const ramIndex=/^[0-3]?[0-9a-f]{1,2}$/i.test(ramAddress)?parseInt(ramAddress,16):null;
  const final=!!trace&&index===trace.frames.length;
  return <section className="interactiveLesson" data-testid="cache-lab">
@@ -100,6 +102,7 @@ export function CacheLab({lang}:{lang:"en"|"fa"}){
    <div className="cpuReportMetrics">{([["Hit",total.hits],["Miss",total.misses],["RAM reads",total.reads],["RAM writes",total.writes]] as const).map(([label,v],i)=><div key={label}><small>{label}</small><strong data-testid={"cache-metric-"+i}>{v}</strong></div>)}</div>
    {addressFields&&<AddressFields lang={lang} testId="cache-address-fields" fields={[{label:"Tag",value:addressFields.tag},{label:"Set",value:addressFields.set},{label:"Offset",value:addressFields.offset}]}/>}
    {frame&&<p data-testid="cache-access" dir="ltr">{frame.kind.toUpperCase()} {frame.address===null?"":hex(frame.address,3)} · {frame.hit===null?"FLUSH":frame.hit?"HIT":"MISS"} {frame.tag!==null&&" · Tag "+hex(frame.tag,2)+" · Set "+frame.set+" · Offset "+frame.offset+" · Way "+frame.way}{frame.value!==null&&" · Value "+hex(frame.value)}{frame.evicted_block!==null&&" · Evicted block "+hex(frame.evicted_block,2)}{frame.written_back&&" · WRITE-BACK"}</p>}
+   {frame&&<TraceChangeSummary lang={lang} label={fa?"خطوط تغییرکردهٔ کش":"Changed cache lines"} changed={changed.map(i=>"Set "+Math.floor(i/trace.ways)+" · Way "+i%trace.ways)} testId="cache-changed-lines"/>}
    <div className="cpuTraceTable" tabIndex={0}><table data-testid="cache-lines"><thead><tr><th>Set</th><th>Way</th><th>Tag</th><th>{fa?"معتبر":"Valid"}</th><th>Dirty</th><th>W0</th><th>W1</th><th>W2</th><th>W3</th></tr></thead><tbody>{lines.map((l,i)=><tr key={i} data-current={frame?.set===Math.floor(i/trace.ways)&&frame?.way===i%trace.ways}><td>{Math.floor(i/trace.ways)}</td><td>{i%trace.ways}</td><td>{l.tag===null?"—":hex(l.tag,2)}</td><td>{Number(l.tag!==null)}</td><td>{Number(l.dirty)}</td>{l.data.map((v,j)=><td key={j} dir="ltr">{l.tag===null?"—":hex(v)}</td>)}</tr>)}</tbody></table></div>
    <p className="hint">{fa?"نسبت‌ها فقط خواندن و نوشتن تا مرحله انتخاب‌شده را می‌شمارند؛ FLUSH دسترسی جدید نیست.":"Rates count only reads and writes through the selected step; FLUSH is not a new access."}</p>
    <p className="hint">{fa?"RAM نهایی فقط در انتهای رد نمایش داده می‌شود. خط کثیف تا تخلیه یا جایگزینی ممکن است با RAM تفاوت داشته باشد.":"Final backing RAM is shown only at the end of the trace. Dirty cached words can differ from RAM until flush or eviction."}</p>

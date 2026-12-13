@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {pagingAddressFields} from "./memory-trace-presentation.js";
-import {AddressFields,TracePosition,TraceRate} from "./MemoryTracePresentation";
+import {pagingAddressFields,changedPageFrames} from "./memory-trace-presentation.js";
+import {AddressFields,TracePosition,TraceRate,TraceChangeSummary} from "./MemoryTracePresentation";
 type Request={kind:"read";address:number}|{kind:"write";address:number;value:number};
 type Page={frame:number|null;dirty:boolean;loaded:number;used:number};
 type Frame={address:number;vpn:number;offset:number;physical:number;frame:number;hit:boolean;fault:boolean;value:number;write:boolean;evicted:number|null;written_back:boolean;pages:Page[];owners:(number|null)[];tlb:[number,number][];ram:number[][];totals:{accesses:number;hits:number;faults:number;page_ins:number;page_outs:number}};
@@ -58,6 +58,8 @@ export function VirtualMemoryLab({lang}:{lang:"en"|"fa"}){
  }
  const trace=runs.find(t=>t.policy===policy)??runs[0],f=trace?.frames[index];
  const addressFields=f?pagingAddressFields(f.address,f.frame):null;
+ const prior=trace&&index>0?trace.frames[index-1]:{owners:Array<number|null>(4).fill(null),ram:Array.from({length:4},()=>Array<number>(16).fill(0))};
+ const changed=f?changedPageFrames(prior,f):[];
  return <section className="interactiveLesson" data-testid="vm-lab">
  <h2>{fa?"حافظه مجازی و ترجمه آدرس":"Virtual memory and address translation"}</h2>
  <p>{fa?"۱۶ صفحه مجازی، چهار قاب فیزیکی، ۱۶ کلمه در هر صفحه و TLB با ۲ یا ۴ ورودی. مقایسه سیاست جایگزینی صفحه، خطای صفحه و بازنوشت؛ مدل تک‌فرایندی آموزشی، نه سیستم عامل واقعی.":"Sixteen virtual pages, four physical frames, sixteen words per page and a two- or four-entry TLB. Compare page replacement, faults and dirty writeback; an independent single-process teaching model, not an operating system."}</p>
@@ -78,6 +80,7 @@ export function VirtualMemoryLab({lang}:{lang:"en"|"fa"}){
  <p data-testid="vm-event" dir="ltr">{f.hit?"TLB HIT":"TLB MISS"} · {f.fault?"PAGE FAULT":"RESIDENT"}{f.evicted!==null?" · Evicted "+hex(f.evicted,1):""}{f.written_back?" · WRITE-BACK":""}</p>
  <p data-testid="vm-value" dir="ltr">Value = {hex(f.value,4)}</p>
  <div className="cpuReportMetrics">{Object.entries(f.totals).map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
+ <TraceChangeSummary lang={lang} label={fa?"قاب‌های فیزیکی تغییرکرده":"Changed physical frames"} changed={changed.map(i=>"Frame "+i)} testId="vm-changed-frames"/>
  <div className="cpuTraceTable"><table data-testid="vm-pages"><thead><tr><th>VPN</th><th>Frame</th><th>Dirty</th><th>Loaded</th><th>Used</th></tr></thead><tbody>{f.pages.map((p,i)=><tr key={i} data-current={i===f.vpn}><td>{hex(i,1)}</td><td>{p.frame??"—"}</td><td>{Number(p.dirty)}</td><td>{p.loaded||"—"}</td><td>{p.used||"—"}</td></tr>)}</tbody></table></div>
  <p data-testid="vm-tlb" dir="ltr">TLB (LRU → MRU): {f.tlb.map(([v,j])=>hex(v,1)+"→"+j).join(" · ")}</p>
  <div className="cpuTraceTable"><table data-testid="vm-ram"><thead><tr><th>Frame / VPN</th>{Array.from({length:16},(_,i)=><th key={i}>{hex(i,1)}</th>)}</tr></thead><tbody>{f.ram.map((row,i)=><tr key={i}><td>{i} / {f.owners[i]===null?"—":hex(f.owners[i]!,1)}</td>{row.map((v,j)=><td key={j} dir="ltr">{hex(v,4)}</td>)}</tr>)}</tbody></table></div>

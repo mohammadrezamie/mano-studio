@@ -11,3 +11,8 @@ export function TraceRate({lang,label,count,total,testId}:{lang:Lang;label:strin
  const value=ratio(count,total);
  return <div className="memoryTraceRate" data-testid={testId}><span>{label}</span><strong dir="ltr">{value===null?"—":new Intl.NumberFormat(lang==="fa"?"fa-IR":"en-US",{style:"percent",maximumFractionDigits:1}).format(value)}</strong>{value!==null&&<meter aria-label={label} min={0} max={1} value={value}/>}<small dir="ltr">{count} / {total}</small></div>;
 }
+
+export function TraceChangeSummary({lang,label,changed,testId}:{lang:Lang;label:string;changed:string[];testId:string}){
+ const fa=lang==="fa";
+ return <section className="memoryTraceChanges" data-testid={testId} aria-label={label}><h3>{label}</h3>{changed.length?<ul>{changed.map(value=><li key={value} dir="ltr">{value}</li>)}</ul>:<p>{fa?"در این مرحله تغییری در داده یا تخصیص مشاهده نشد.":"No data or allocation change at this step."}</p>}</section>;
+}

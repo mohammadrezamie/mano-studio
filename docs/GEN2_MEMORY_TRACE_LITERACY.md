@@ -7,3 +7,7 @@ Tests: 4096 cache address/mapping combinations and 1024 page/frame combinations,
 ## Integrated native startup regression repair
 
 The #694 browser run 49083143693 failed its original startup readiness assertion: the installed readiness script clicked Close Update Center and immediately invoked the nonzero circuit probe while the React workspace was still inert. Preserve the existing assertion and require the actual modal to detach, the workspace to unlock and the opener to regain focus before proceeding. Add those observable conditions to the startup browser fixture. This is a real readiness sequencing repair, not a bypass of inert or a relaxed test. Include the repair in this stacked memory learning candidate instead of repeating a separate full package build. Graphify 23ac478 Workbench impact and actual desktop readiness script inspected. Native package qualification remains pending.
+
+## Per-step changes
+
+Compare consecutive validated native frames to expose changed cache lines (tag, dirty bit or valid words) and physical frames (owner or resident data). Initial state is the documented cold/zero state; timestamp-only hits are not presented as data changes. Paging metadata/TLB updates are deliberately not counted as physical RAM changes. The UI presents bounded compact summaries rather than an extra engine. Added focused synthetic transition checks; no native IPC is added by moving the trace position.
