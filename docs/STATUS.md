@@ -1,3 +1,7 @@
+## 2026-12-13 — polling prediction, execution and feedback milestone
+
+Eight optional bilingual checkpoint predictions now accompany the native I/O lesson. Answers reveal only after matching actual observed checkpoints; no extra native calls or second simulator, no score on divergent trace, and session-local reset. Consolidated with Academy navigation and safe replay; focused literal key comparison performed, unit and bilingual browser tests authored, full exact-head qualification pending. Graphify 7dc0264 main-only and exact forward source consulted. No frozen release changes.
+
 ## 2026-12-13 — academy-to-native polling navigation
 
 Direct guided and challenge entry points from Academy I/O and chapter 11, presentation-only navigation with no automatic source/session replacement, keyboard-safe cancellation focus, checkpoint progress and return-to-live-edge navigation. The existing bilingual browser regression verifies all 26 actions plus cross-workspace session retention and captures actual lesson panels using literal IPC fixtures. No second simulator or frozen release changes. Stacked on qualified polling milestone; fresh combined qualification pending. Graphify 7dc0264 main-only consulted.
