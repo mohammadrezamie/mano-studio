@@ -7,3 +7,8 @@ export function auditPage(rows:AuditRow[],onlyChanged:boolean,page:number):{rows
 export function auditBits(row:AuditRow):{kind:"added"|"missing"|"equal"|"kind"|"word";mask:number|null;bits:number[];dataKindChanged:boolean};
 
 export function formatWordAuditReport(audit:WordAudit,guided:boolean,format:"json"|"csv"):string;
+
+export function parseAuditKey(input:string,program:boolean):number|null;
+export function auditLocate(rows:AuditRow[],key:number,onlyChanged:boolean):{key:number;page:number}|null;
+export function auditDifferenceSummary(rows:AuditRow[]):Record<"equal"|"word"|"kind"|"added"|"missing",number>;
+export function auditDifferenceTarget(rows:AuditRow[],selected:number|null,direction:"first"|"last"|"next"|"previous"):number|null;

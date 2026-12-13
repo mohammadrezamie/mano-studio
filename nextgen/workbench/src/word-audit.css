@@ -20,3 +20,12 @@
 .auditBitRows code[data-changed=true]{border-color:var(--accent);font-weight:750;text-decoration:underline}
 
 .wordAuditReport{display:grid;gap:6px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px}.wordAuditReport h4{margin:0;font-size:13px}.wordAuditReport label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.wordAuditReport textarea{width:100%;min-height:120px;max-height:300px;resize:vertical;font:12px monospace;white-space:pre;overflow:auto;box-sizing:border-box}
+
+.wordAuditNavigator{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px}
+.wordAuditNavigator h4{font-size:13px;margin:0}.wordAuditBreakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:5px}
+.wordAuditBreakdown>div{display:grid;gap:3px;padding:6px;border:1px solid var(--line);border-radius:6px;font-size:11px;overflow-wrap:anywhere}
+.wordAuditBreakdown strong{font-size:15px;font-variant-numeric:tabular-nums}
+.wordAuditJump{display:flex;align-items:end;gap:6px;flex-wrap:wrap}.wordAuditJump label{display:grid;gap:4px;flex:1;min-width:100px;font-size:12px}
+.wordAuditJump input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-variant-numeric:tabular-nums}
+.wordAuditNavButtons,.wordAuditEntryLinks{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.wordAuditNavButtons button{flex:1 1 auto}
+.wordAuditTable tr:has(.auditWordSelect[aria-pressed=true]){outline:1px solid var(--accent);outline-offset:-1px}

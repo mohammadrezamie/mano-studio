@@ -23,6 +23,8 @@ test("Both translator audits preserve scope, distinguish differences and suppres
        window.auditCalls.push(args);
        if(window.auditMode==="block")throw {stage:"encode",line:1,column:1,code:"ASM_UNRESOLVED",message:"Unresolved operand"};
        if(window.auditMode==="defer")await new Promise(resolve=>window.finishAudit=resolve);
+       if(args.program&&window.auditMode==="entry-only")return {program:true,provided_rtl:true,matches:false,expected_entry:256,actual_entry:512,omitted_data:0,omitted_layout:false,rows:[{key:256,expected:{word:0x7800,data:false},actual:{word:0x7800,data:false}},{key:512,expected:{word:0x7001,data:false},actual:{word:0x7001,data:false}}]};
+       if(args.program&&window.auditMode==="large")return {program:true,provided_rtl:true,matches:false,expected_entry:256,actual_entry:256,omitted_data:0,omitted_layout:false,rows:Array.from({length:65},(_,i)=>({key:256+i*2,expected:{word:0x7800,data:false},actual:{word:i===21||i===64?0x7001:0x7800,data:false}}))};
        if(args.program)return {program:true,provided_rtl:true,matches:window.auditMode!=="bad",expected_entry:256,actual_entry:256,omitted_data:0,omitted_layout:false,rows:[{key:256,expected:{word:0x7800,data:false},actual:{word:0x7800,data:false}},{key:512,expected:{word:1,data:true},actual:{word:1,data:true}}]};
        const reverse=args.rtl!==null,changed=window.auditMode==="difference";
        return {program:false,provided_rtl:reverse,matches:!changed,expected_entry:null,actual_entry:null,omitted_data:reverse?1:0,omitted_layout:reverse,rows:[{key:1,expected:{word:0x7800,data:false},actual:{word:changed?0x7001:0x7800,data:false}}]};
@@ -82,6 +84,24 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("reverse-source").fill("CLA");await page.evaluate(()=>{window.finishSave();window.saveMode="ok";});assert.equal(await get("reverse-word-audit").count(),0);
     await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0001\nEND");await get("reverse-convert").click();await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();
     assert.equal(await get("reverse-audit-save-status").innerText(),"");
+    await page.evaluate(()=>window.auditMode="large");await get("reverse-audit-run").click();await get("reverse-audit-status").waitFor();
+    assert.equal(await get("reverse-audit-count-word").locator("strong").innerText(),"2");
+    assert.equal(await get("reverse-audit-count-equal").locator("strong").innerText(),"63");
+    await get("reverse-audit-diff-first").click();await get("reverse-audit-select-298").waitFor();
+    assert.equal(await get("reverse-audit-page").innerText(),"2 / 4");assert.equal(await get("reverse-audit-select-298").getAttribute("aria-pressed"),"true");
+    await get("reverse-audit-diff-next").click();await get("reverse-audit-select-384").waitFor();
+    assert.equal(await get("reverse-audit-page").innerText(),"4 / 4");assert.equal(await get("reverse-audit-diff-next").isDisabled(),true);
+    await get("reverse-audit-differences").check();assert.equal(await get("reverse-audit-page").innerText(),"1 / 1");assert.equal(await get("reverse-audit-bit-detail").count(),0);
+    await get("reverse-audit-diff-last").click();assert.equal(await get("reverse-audit-select-384").getAttribute("aria-pressed"),"true");
+    await get("reverse-audit-jump-input").fill(lang==="fa"?"۱۰۰":"0x100");await get("reverse-audit-jump").click();
+    assert.equal(await get("reverse-audit-differences").isChecked(),false);assert.equal(await get("reverse-audit-select-256").getAttribute("aria-pressed"),"true");
+    await get("reverse-audit-jump-input").fill("101");await get("reverse-audit-jump").click();await get("reverse-audit-jump-error").waitFor();
+    assert.equal(await get("reverse-audit-select-256").getAttribute("aria-pressed"),"true");
+    await get("reverse-audit-jump-input").fill("1000");await get("reverse-audit-jump-input").press("Enter");assert.equal(await get("reverse-audit-jump-input").getAttribute("aria-invalid"),"true");
+    await get("reverse-audit-next-page").click();assert.equal(await get("reverse-audit-bit-detail").count(),0);
+    await page.evaluate(()=>window.auditMode="entry-only");await get("reverse-audit-run").click();await get("reverse-audit-entry-difference").waitFor();
+    assert.equal(await get("reverse-audit-diff-first").isDisabled(),true);await get("reverse-audit-rebuilt-entry").click();
+    assert.equal(await get("reverse-audit-select-512").getAttribute("aria-pressed"),"true");
     await page.evaluate(()=>window.auditMode="bad");await get("reverse-audit-run").click();await get("reverse-audit-error").waitFor();
     assert.equal(await get("reverse-audit-status").count(),0);
    }finally{await page.close();}

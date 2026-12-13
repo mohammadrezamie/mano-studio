@@ -782,6 +782,10 @@ test("RTL library search matches the accepted Unicode assignment arrows without 
   const division=page.locator('[data-preview-example="divide-unsigned"]');
   assert.equal(await division.getAttribute("data-preview-mode"),"guided");
   assert.equal(await division.locator(".rtlExampleCode pre").last().textContent(),"CLE\nCIR");
+  for(const [query,id,expected] of [["AC := AC<<۳","logical-shift-left","CLE\nCIL\nCLE\nCIL\nCLE\nCIL"],["AC <- AC >> ٢","logical-shift-right","CLE\nCIR\nCLE\nCIR"],["AC ← AC << 0","logical-shift-zero","CMA\nCMA"],["AC ⇐ AC >> ۱۶","logical-shift-full","CLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR"]]){
+   await search.fill(query);const preview=page.locator(`[data-preview-example="${id}"]`);assert.equal(await preview.getAttribute("data-preview-mode"),"guided");assert.equal(await preview.locator(".rtlExampleCode pre").last().textContent(),expected);
+  }
+  await search.fill("AC ← AC < < 3");assert.equal(await page.locator("[data-example]").count(),0);
   await search.fill("A C ⟸ M[100]");
   assert.equal(await page.locator("[data-example]").count(),0);
   await search.fill("IF AC = 0 THEN PC ⟵ PC + 1");
@@ -1514,7 +1518,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
   await rtlLibraryToggle.click();
   const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
-  assert.equal(declaredCatalogCount,25);
+  assert.equal(declaredCatalogCount,29);
   assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
@@ -1552,7 +1556,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   await exampleSearch.fill("");
   await page.getByTestId("rtl-example-category").selectOption("guided");
-  assert.equal(await page.locator("[data-example]").count(),6);
+  assert.equal(await page.locator("[data-example]").count(),10);
   await page.getByTestId("rtl-example-search").fill("scratch");
   assert.equal(await page.locator("[data-example]").count(),1);
   await page.getByTestId("rtl-library-load").click();
@@ -1565,6 +1569,14 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC × 5 USING M[300]");
   assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
   await page.screenshot({path:"visual-evidence/workbench-examples.png"});
+  await exampleSearch.fill("AC ← AC >> 2");
+  await page.getByTestId("rtl-library-load").click();await page.getByTestId("rtl-example-confirm").click();
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC >> 2");assert.equal(await page.getByTestId("rtl-mode").inputValue(),"guided");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();const start=el.value.indexOf(">>");el.setSelectionRange(start,start+2);});
+  if(!await page.locator('[data-symbol="<<"]').isVisible())await page.getByTestId("rtl-pad-toggle").click();
+  const shiftLeft=page.locator('[data-symbol="<<"]');assert.match(await shiftLeft.getAttribute("aria-label"),/guided/);await shiftLeft.press("Enter");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC << 2");
+  await page.getByTestId("rtl-pad-toggle").click();
   await page.getByTestId("rtl-example-search").fill("nonexistent fixture");
   assert.equal(await page.locator("[data-example]").count(),0);
   await page.getByTestId("rtl-example-search").fill("ضرب");
@@ -1578,6 +1590,8 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator('[data-preview-example="clear"]').count(),1);
   await exampleSearch.fill("LDA I ٢٠٠");
   assert.equal(await page.locator('[data-preview-example="indirect"]').count(),1);
+  await exampleSearch.fill("شیفت منطقی راست تمام ۱۶ بیت");
+  assert.equal(await page.locator('[data-preview-example="logical-shift-full"]').count(),1);
   await exampleSearch.fill("رد زمان‌دار کامل");
   assert.equal(await page.locator('[data-preview-example="add-store-timed"]').count(),1);
   await exampleSearch.fill("LDA I ٢٠٠");

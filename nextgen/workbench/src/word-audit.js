@@ -73,3 +73,32 @@ export function formatWordAuditReport(audit,guided,format){
  const prefix=[q.scope,q.method,q.guided_sequence,false,false,false,false,q.matches,q.expected_entry,q.actual_entry,q.omitted_data,q.omitted_layout,q.expected_count,q.actual_count,q.different_rows];
  return [header.join(","),...q.rows.map(r=>[...prefix,r.key,r.reference?.hex,r.reference?.data,r.rebuilt?.hex,r.rebuilt?.data,r.same,r.difference,r.xor,r.differing_bits.join(" "),r.data_kind_changed].map(x=>x??"").join(","))].join("\r\n")+"\r\n";
 }
+
+// Navigation is presentation-only; never infer unallocated addresses.
+export function parseAuditKey(input,program){
+ if(typeof input!=="string"||input.length>32)return null;
+ const s=input.trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
+ const digits=program?s.replace(/^0x/i,""):s;
+ if(!(program?/^[0-9a-f]{1,3}$/i:/^[0-9]{1,4}$/.test(digits)))return null;
+ const key=Number.parseInt(digits,program?16:10);
+ return integer(key,program?0:1,program?4095:4096)?key:null;
+}
+export function auditLocate(rows,key,onlyChanged){
+ const visible=onlyChanged?rows.filter(r=>!r.same):rows;
+ const index=visible.findIndex(r=>r.key===key);
+ return index<0?null:{key,page:Math.floor(index/20)};
+}
+export function auditDifferenceSummary(rows){
+ const counts={equal:0,word:0,kind:0,added:0,missing:0};
+ for(const row of rows)counts[auditBits(row).kind]++;
+ return counts;
+}
+export function auditDifferenceTarget(rows,selected,direction){
+ const changed=rows.filter(r=>!r.same);
+ if(!changed.length)return null;
+ if(direction==="first")return changed[0].key;
+ if(direction==="last")return changed.at(-1).key;
+ if(direction==="next")return (selected===null?changed[0]:changed.find(r=>r.key>selected))?.key??null;
+ if(direction==="previous")return (selected===null?changed.at(-1):changed.slice().reverse().find(r=>r.key<selected))?.key??null;
+ return null;
+}

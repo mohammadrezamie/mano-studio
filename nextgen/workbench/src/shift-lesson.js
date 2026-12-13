@@ -1,0 +1,29 @@
+// Local teaching model for the four fixed catalogue examples, not CPU timing.
+export const shiftLessons=Object.freeze({
+ "logical-shift-left":Object.freeze({direction:"left",count:3}),
+ "logical-shift-right":Object.freeze({direction:"right",count:2}),
+ "logical-shift-zero":Object.freeze({direction:"left",count:0}),
+ "logical-shift-full":Object.freeze({direction:"right",count:16}),
+});
+export function parseShiftHex(input){
+ if(typeof input!=="string")return null;
+ const s=input.trim().replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
+ return /^[0-9a-f]{1,4}$/i.test(s)?Number.parseInt(s,16):null;
+}
+export function shiftLessonTrace(ac,e,direction,count){
+ if(!Number.isInteger(ac)||ac<0||ac>65535||(e!==0&&e!==1)||!["left","right"].includes(direction)||!Number.isInteger(count)||count<0||count>16)return null;
+ const frames=[{op:null,ac,e}];
+ const append=op=>{frames.push({op,ac,e});};
+ if(count===0){
+  ac^=65535;append("CMA");ac^=65535;append("CMA");return frames;
+ }
+ for(let step=0;step<count;step++){
+  e=0;append("CLE");
+  if(direction==="left"){
+   const oldAc=ac;ac=(ac<<1|e)&65535;e=oldAc>>>15;append("CIL");
+  }else{
+   const oldAc=ac;ac=ac>>>1|e<<15;e=oldAc&1;append("CIR");
+  }
+ }
+ return frames;
+}

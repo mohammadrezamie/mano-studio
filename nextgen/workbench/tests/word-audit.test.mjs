@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateWordAudit,auditPage,auditBits,formatWordAuditReport} from "../src/word-audit.js";
+import {validateWordAudit,auditPage,auditBits,formatWordAuditReport,parseAuditKey,auditLocate,auditDifferenceSummary,auditDifferenceTarget} from "../src/word-audit.js";
 const word=(word,data=false)=>({word,data});
 const listing={program:false,provided_rtl:true,matches:false,expected_entry:null,actual_entry:null,omitted_data:1,omitted_layout:true,rows:[{key:1,expected:word(0x7800),actual:word(0x7800)},{key:2,expected:word(0x7020),actual:word(0x7001)}]};
 test("Native status is independently checked with exact words and scope",()=>{
@@ -64,4 +64,37 @@ test("Worst-case 4096-row audit reports remain inside dedicated four MiB file li
  const rows=Array.from({length:4096},(_,i)=>({key:i+1,expected:word(0),actual:word(65535)}));
  const a=validateWordAudit({...listing,matches:false,rows},false,true);assert.ok(a);
  for(const format of ["json","csv"])assert.ok(new TextEncoder().encode(formatWordAuditReport(a,true,format)).length<4*1024*1024);
+});
+
+test("Exact decimal row and hex address input, including Persian and Arabic digits",()=>{
+ for(let n=0;n<4096;n++){
+  assert.equal(parseAuditKey(n.toString(16),true),n);
+  assert.equal(parseAuditKey("0x"+n.toString(16).toUpperCase(),true),n);
+  assert.equal(parseAuditKey(String(n+1),false),n+1);
+ }
+ for(const [input,program,value] of [["۴۰۹۶",false,4096],["١٢٣",false,123],["۰xFf",true,255],[" ۰۰۰ ",true,0],["0000",true,null],["0",false,null],["4097",false,null],["1000",true,null],["1.2",false,null],["0x12",false,null],["-1",true,null],["1 2",true,null],["+",false,null],["".padEnd(33,"0"),false,null]])assert.equal(parseAuditKey(input,program),value);
+});
+test("Navigation crosses page boundaries, respects filters, and never invents sparse addresses",()=>{
+ const rows=Array.from({length:4096},(_,i)=>({key:i,expected:word(i),actual:word(i%3===0?i^1:i),same:i%3!==0}));
+ for(let i=0;i<4096;i++){
+  assert.deepEqual(auditLocate(rows,i,false),{key:i,page:Math.floor(i/20)});
+  assert.deepEqual(auditLocate(rows,i,true),i%3===0?{key:i,page:Math.floor(i/60)}:null);
+ }
+ const sparse=[rows[0],rows[60],rows[4095]];
+ assert.equal(auditLocate(sparse,1,false),null);
+ assert.equal(auditDifferenceTarget(sparse,null,"first"),0);
+ assert.equal(auditDifferenceTarget(sparse,0,"previous"),null);
+ assert.equal(auditDifferenceTarget(sparse,0,"next"),60);
+ assert.equal(auditDifferenceTarget(sparse,59,"previous"),0);
+ assert.equal(auditDifferenceTarget(sparse,60,"last"),4095);
+ assert.equal(auditDifferenceTarget(sparse,4095,"next"),null);
+ assert.equal(auditDifferenceTarget([],null,"last"),null);
+});
+test("Primary difference categories are exhaustive, disjoint and do not alter report bytes",()=>{
+ const rows=[{key:0,expected:word(1),actual:word(1)},{key:1,expected:word(1),actual:word(2,true)},{key:2,expected:word(1),actual:word(1,true)},{key:3,expected:null,actual:word(3)},{key:4,expected:word(4),actual:null}];
+ const a=validateWordAudit({program:true,provided_rtl:true,matches:false,expected_entry:0,actual_entry:0,omitted_data:0,omitted_layout:false,rows},true,true);
+ const report=formatWordAuditReport(a,false,"json");
+ assert.deepEqual(auditDifferenceSummary(a.rows),{equal:1,word:1,kind:1,added:1,missing:1});
+ assert.equal(auditDifferenceTarget(a.rows,2,"next"),3);
+ assert.equal(formatWordAuditReport(a,false,"json"),report);
 });

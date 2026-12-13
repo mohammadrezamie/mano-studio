@@ -1,3 +1,7 @@
+## 2026-12-14 — classroom audit navigation and export integration
+
+Locate exact instruction rows or allocated addresses, navigate classified differences, compare entry points and save complete unfiltered evidence. Combined shift and audit qualification pending. [Details](GEN2_MACHINE_WORD_AUDIT.md#navigate-large-audits).
+
 ## 2026-12-14 — real native machine-word report smoke
 
 Native IPC and actual WebView report save checks with independent literal JSON/CSV oracles and exact disk readback. [Details](GEN2_MACHINE_WORD_AUDIT.md#native-installed-webview-audit-report-qualification). No release action; integrated tests pending.
@@ -5,6 +9,10 @@ Native IPC and actual WebView report save checks with independent literal JSON/C
 ## 2026-12-13 — classroom audit native Save As
 
 Save complete JSON/CSV audit evidence directly using native atomic export, with separate bounds and explicit cancel/error status. [Details](GEN2_MACHINE_WORD_AUDIT.md#native-save-as-for-report-files). Integrated qualification pending.
+
+## 2026-12-14 — guided logical accumulator shifts
+
+Explicit standalone logical AC shifts with bounded constant counts, no scratch, exact final carry semantics and full independent value-domain tests. [Details](GEN2_GUIDED_LOGICAL_SHIFTS.md). Forward development only; qualification pending.
 
 ## 2026-12-13 — classroom audit report copy
 
