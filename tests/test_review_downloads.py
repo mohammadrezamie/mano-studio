@@ -24,14 +24,16 @@ def fixture():
 
 def test_exact_public_download_metadata():
     specs, data = fixture()
+    assert [s["tag"] for s in specs] == ["v1.0.0", "v1.1.0-beta.1", "v1.1.0-beta.2"]
     assert check(specs, get=data.__getitem__) == []
 
 
 @pytest.mark.parametrize("defect", ["draft", "wrong_channel", "wrong_tag", "missing_asset",
                                    "wrong_hash", "bad_url", "bad_state", "empty_asset", "wrong_latest", "wrong_head"])
-def test_reject_changed_publication(defect):
+@pytest.mark.parametrize("beta_index", [1, 2])
+def test_reject_changed_publication(defect, beta_index):
     specs, data = fixture()
-    beta = data["/releases/" + str(specs[1]["id"])]
+    beta = data["/releases/" + str(specs[beta_index]["id"])]
     if defect == "draft": beta["draft"] = True
     elif defect == "wrong_channel": beta["prerelease"] = False
     elif defect == "wrong_tag": beta["tag_name"] = "v9.0.0"
@@ -40,8 +42,8 @@ def test_reject_changed_publication(defect):
     elif defect == "bad_url": beta["assets"][0]["browser_download_url"] = "https://example.com/a.exe"
     elif defect == "bad_state": beta["assets"][0]["state"] = "new"
     elif defect == "empty_asset": beta["assets"][0]["size"] = 0
-    elif defect == "wrong_latest": data["/releases/latest"]["id"] = specs[1]["id"]
-    elif defect == "wrong_head": data["/git/ref/tags/" + specs[1]["tag"]]["object"]["sha"] = "a"*40
+    elif defect == "wrong_latest": data["/releases/latest"]["id"] = specs[beta_index]["id"]
+    elif defect == "wrong_head": data["/git/ref/tags/" + specs[beta_index]["tag"]]["object"]["sha"] = "a"*40
     assert check(specs, get=data.__getitem__)
 
 
