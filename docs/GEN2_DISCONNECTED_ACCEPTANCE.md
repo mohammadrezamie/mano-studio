@@ -109,3 +109,38 @@ Windows workstation.
 Neither successful script execution nor prior hosted modal evidence alone
 qualifies a public release. Complete publisher/redistribution and dependency
 notice review under #246. No physical VM run is claimed by this draft.
+
+
+## Current security-fixed December 12 candidates (supersedes historical package pins above)
+
+Use a fresh disposable standard-user VM snapshot **for each channel** with no
+installed Evergreen runtime, disconnected at the hypervisor before execution.
+Do not uninstall Windows WebView2 or change the real machine's security settings.
+Registry snapshots in the official Evergreen client ID under both registry hives
+and views must report absent before and present after installation. These are
+registry-based observations plus actual native smoke, not a continuous packet
+capture or full physical disk inventory. Missing-runtime bootstrap is only marked
+true after both smoke orders, uninstall and final network checks succeed, with
+the explicit missing-runtime option. No manual UI or public approval is inferred.
+
+| Channel | Exact ZIP (sign-in required) | Expiry UTC |
+|---|---|---|
+| Stable 1.0.1 | [16645148990](https://github.com/mohammadrezamie/mano-studio/actions/runs/49040225524/artifacts/16645148990) | 2026-12-26 23:48:36 |
+| Beta 2 | [16644522670](https://github.com/mohammadrezamie/mano-studio/actions/runs/49037999888/artifacts/16644522670) | 2027-01-11 23:21:13 |
+
+The companion wrapper pins each exact archive, versioned Setup filename, inner
+Setup and installed executable SHA-256, checkout and tree from the independently
+audited December evidence. It does not retrieve the archive over the network.
+Copy both scripts and the unchanged ZIP to the disconnected VM; run, e.g.:
+
+```powershell
+.\verify_december_candidate_offline.ps1 -Channel stable -ArtifactZip '.\stable.zip' -EvidenceDirectory '.\stable-evidence' -ConfirmDisposableDisconnectedVm
+```
+Use -Channel beta on a separately restored clean snapshot with the Beta archive.
+The previous expired preview is historical, not a substitute. See the official
+registry detection documentation at https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#detect-if-a-webview2-runtime-is-already-installed
+and the December consolidated native evidence on main. The new isolated guard
+tests cover absent/present/incomplete registry observations and missing/duplicate
+versioned Setup names, and parse the wrapper. Actual PowerShell CI and a real
+missing-runtime VM execution are pending; no installation claim. Graphify main
+a2b6e4f queried and exact source and release evidence inspected.

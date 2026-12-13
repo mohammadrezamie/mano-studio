@@ -2,6 +2,11 @@ $ErrorActionPreference = 'Stop'
 # Exercise the exact functions from the acceptance script, without running a
 # Setup, changing network state, or impersonating physical offline acceptance.
 $target = Join-Path $PSScriptRoot 'verify_disconnected_setup.ps1'
+$wrapper = Join-Path $PSScriptRoot 'verify_december_candidate_offline.ps1'
+$wrapperTokens = $null
+$wrapperErrors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile($wrapper,[ref]$wrapperTokens,[ref]$wrapperErrors)
+if ($wrapperErrors.Count -ne 0) { throw ($wrapperErrors | Out-String) }
 $tokens = $null
 $parseErrors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($target,[ref]$tokens,[ref]$parseErrors)
@@ -38,7 +43,7 @@ try {
         Write-Host 'Administrator refusal not exercised: hosted account is not an administrator.'
     }
     & {
-        foreach ($name in @('Assert-Disconnected','Assert-Digest','Run-Checked')) {
+        foreach ($name in @('Assert-Disconnected','Assert-Digest','Run-Checked','Find-ExactSetup','Assert-RuntimeState')) {
             $definition = @($ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -47,7 +52,7 @@ try {
             . ([scriptblock]::Create($definition[0].Extent.Text))
         }
         $state = @{adapters=@();routes=@();exit=0;timeout=$false;started=0;networkAfterStart=$false}
-        $report = [ordered]@{network_checks=@();stage='preflight'}
+        $report = [ordered]@{network_checks=@();runtime_checks=@();stage='preflight'}
         $EvidenceDirectory = Join-Path $root 'mock-evidence'
         # These functions shadow OS cmdlets only inside this test scope.
         function Get-NetAdapter {
@@ -108,6 +113,31 @@ try {
         } finally {
             if (Test-Path -LiteralPath $diag) { Remove-Item -LiteralPath $diag -Force }
         }
+        $runtime = @{installed=$false;count=4}
+        function Read-EvergreenRuntime {
+            for ($i=0; $i -lt $runtime.count; $i++) {
+                [ordered]@{installed=($runtime.installed -and $i -eq 1)}
+            }
+        }
+        Assert-RuntimeState 'before' 'absent'
+        Expect-Failure { Assert-RuntimeState 'after' 'present' } 'Evergreen not detected'
+        $runtime.installed = $true
+        Expect-Failure { Assert-RuntimeState 'before' 'absent' } 'Evergreen already installed'
+        Assert-RuntimeState 'after' 'present'
+        $runtime.count = 3
+        Expect-Failure { Assert-RuntimeState 'incomplete' 'present' } 'Incomplete Evergreen'
+        $fixtureDir = Join-Path $root 'exact-setup'
+        New-Item -ItemType Directory -Path $fixtureDir | Out-Null
+        $expectedName = 'ManoStudio-Setup-v1.0.1-x64.exe'
+        $expectedFile = Join-Path $fixtureDir $expectedName
+        [IO.File]::WriteAllText($expectedFile,'fixture only')
+        [IO.File]::WriteAllText((Join-Path $fixtureDir 'unrelated-setup.exe'),'fixture only')
+        if ((Find-ExactSetup $fixtureDir $expectedName) -cne $expectedFile) { throw 'Exact Setup selection mismatch' }
+        Expect-Failure { Find-ExactSetup $fixtureDir 'ManoStudio-Setup-v1.1.0-beta.2-x64.exe' } 'Expected exactly one Setup'
+        $duplicate = Join-Path $fixtureDir 'duplicate'
+        New-Item -ItemType Directory -Path $duplicate | Out-Null
+        [IO.File]::WriteAllText((Join-Path $duplicate $expectedName),'fixture only')
+        Expect-Failure { Find-ExactSetup $fixtureDir $expectedName } 'Expected exactly one Setup'
         Write-Host 'Pass: isolated function tests (network, hashes, process exits, timeout, diagnostic).'
     }
 } finally {
