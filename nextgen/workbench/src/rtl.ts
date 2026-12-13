@@ -1,23 +1,28 @@
 import {native} from "./model";
+import {validateOrigins} from "./translation-origins.js";
+import type {OriginRow} from "./translation-origins.js";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
 export type RtlEditorSelection={anchor:number;head:number};
 export type RtlSelectionBridge={
  read:()=>RtlEditorSelection|null;
  restore:(selection:RtlEditorSelection,source:string,focus:boolean)=>void;
+ selectRows:(first:number,last:number)=>boolean;
 };
 export type ReverseMode="compact"|"timed"|"execution"|"untimed"|"addressed"|"program";
 export type ProgramInfo={entry:number;words:number;data_words:number};
-export type ReverseTranslation={rtl:string;lines:number[];data_words:number;symbolic:boolean;layout_omitted:boolean;program?:ProgramInfo};
+export type ReverseTranslation={rtl:string;lines:number[];origins?:OriginRow[];data_words:number;symbolic:boolean;layout_omitted:boolean;program?:ProgramInfo};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
  const value=await tauri.core.invoke<unknown>("translate_assembly",{source,mode});
  if(!replyRecord(value))return badTranslationReply();
- const {rtl,lines,data_words,symbolic,layout_omitted,program}=value;
+ const {rtl,lines,data_words,symbolic,layout_omitted,program,origins}=value;
  if(!resultText(rtl)||!resultLines(lines)||!boundedInteger(data_words,0,4096)||
    typeof symbolic!=="boolean"||typeof layout_omitted!=="boolean"||
    (mode==="program")!==(program!==undefined)||
    (program!==undefined&&(!programReply(program,lines.length)||!symbolic||data_words!==0||layout_omitted)))return badTranslationReply();
- return {rtl,lines,data_words,symbolic,layout_omitted,program};
+ const mapping=origins===undefined?undefined:validateOrigins(origins,lines,source,rtl);
+ if(mapping===null)return badTranslationReply();
+ return {rtl,lines,data_words,symbolic,layout_omitted,program,origins:mapping};
 }
 // Recognize only the canonical comments emitted by the Rust reverse converter.
 // A comment indicates a limitation; it never authenticates the source.
@@ -83,7 +88,7 @@ export function roundTripExportNotes(caveats:RoundTripCaveats):string[]{
  return (Object.keys(savedRoundTripNotes) as (keyof RoundTripCaveats)[])
   .filter(key=>caveats[key]).map(key=>savedRoundTripNotes[key]);
 }
-export type Translation={assembly:string;lines:number[];guidance?:string|null;program?:ProgramInfo};
+export type Translation={assembly:string;lines:number[];origins?:OriginRow[];guidance?:string|null;program?:ProgramInfo};
 
 // A resolved IPC promise is not a validated result. Check the Rust reply
 // before rendering, labeling, exporting, or transferring any output.
@@ -108,11 +113,13 @@ export async function translate(source:string,mode:Mode):Promise<Translation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate RTL."};
  const value=await tauri.core.invoke<unknown>("translate_rtl",{source,mode});
  if(!replyRecord(value))return badTranslationReply();
- const {assembly,lines,guidance,program}=value;
+ const {assembly,lines,guidance,program,origins}=value;
  if(!resultText(assembly)||!resultLines(lines)||
    (guidance!==null&&(typeof guidance!=="string"||!guidedExportTypes.has("# "+guidance)))||
    (program!==undefined&&(!programReply(program,lines.length)||guidance!==null)))return badTranslationReply();
- return {assembly,lines,guidance,program};
+ const mapping=origins===undefined?undefined:validateOrigins(origins,lines,source,assembly);
+ if(mapping===null)return badTranslationReply();
+ return {assembly,lines,guidance,program,origins:mapping};
 }
 export function diagnostic(e:unknown):Diagnostic{
  if(typeof e==="object"&&e!==null&&"line" in e&&"column" in e&&"code" in e&&"message" in e&&typeof e.line==="number"&&Number.isSafeInteger(e.line)&&e.line>=1&&typeof e.column==="number"&&Number.isSafeInteger(e.column)&&e.column>=1&&typeof e.code==="string"&&typeof e.message==="string")return {line:e.line,column:e.column,code:e.code,message:e.message};

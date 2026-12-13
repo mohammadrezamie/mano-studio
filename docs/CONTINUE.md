@@ -1,3 +1,7 @@
+## 2026-12-13 — native translation instruction origins
+
+[Instruction origin explorer](GEN2_TRANSLATION_ORIGINS.md): exact native source anchors and emitted output row ranges in both directions, including guided sequences and full programs. Bilingual search, paging and selection; no inferred mapping or execution claim. Integrated qualification pending.
+
 ## 2026-12-13 — CPU cache data coherence inspector
 
 [Inspect actual cache words and backing RAM](GEN2_CPU_CACHE_DATA_INSPECTOR.md), at any selected clock and 12-bit address, with native accessed/evicted word evidence, bounded history, stale-state explanation and bilingual controls. Exact qualification pending; no public release dependency.

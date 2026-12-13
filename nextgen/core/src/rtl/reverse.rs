@@ -242,10 +242,13 @@ pub(super) fn translate_addressed(source:&str)->Result<Vec<super::timed::TimedIn
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct ProgramRtl{
  pub rtl:String,pub lines:Vec<usize>,pub entry:u16,pub words:usize,pub data_words:usize,
+ /// (physical source row, inclusive first and last emitted instruction rows).
+ pub origins:Vec<(usize,usize,usize)>,
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct ProgramAssembly{
  pub assembly:String,pub lines:Vec<usize>,pub entry:u16,pub words:usize,pub data_words:usize,
+ pub origins:Vec<(usize,usize,usize)>,
 }
 const PROGRAM_HEADER:&str="MANO-PROGRAM 1";
 const PROGRAM_LIMIT:usize=1_048_576;
@@ -289,11 +292,12 @@ pub fn assembly_to_program_rtl(source:&str)->Result<ProgramRtl,Diagnostic>{
  let body=source.strip_prefix('\u{feff}').unwrap_or(source);
  let source_lines=assembly_lines(body).collect::<Vec<_>>();
  let mut text=format!("{PROGRAM_HEADER}\nENTRY {:03X}\n",program.entry);
- for notice in inherited_notices(body){writeln!(text,"{notice}").unwrap();}
- let mut lines=Vec::new();let mut data_words=0;
+ let mut next_row=3;
+ for notice in inherited_notices(body){writeln!(text,"{notice}").unwrap();next_row+=1;}
+ let mut lines=Vec::new();let mut origins=Vec::new();let mut data_words=0;
  for w in &program.words{
   if matches!(opcode(source_lines[w.line-1]).as_str(),"DEC"|"HEX"){
-   writeln!(text,"\nDATA {:03X} {:04X}",w.address,w.word).unwrap();data_words+=1;
+   writeln!(text,"\nDATA {:03X} {:04X}",w.address,w.word).unwrap();data_words+=1;next_row+=2;
   }else{
    let (name,_,indirect)=decode_named(w.word,w.line)?;
    let steps=canonical_microsteps(name,indirect,true,true)
@@ -301,13 +305,14 @@ pub fn assembly_to_program_rtl(source:&str)->Result<ProgramRtl,Diagnostic>{
    // Render the actual image once. WORD already specifies both address and
    // machine word; a second addressed listing or address comment is redundant.
    writeln!(text,"\nWORD {:03X} {:04X}\n# {name}{}",w.address,w.word,if indirect{" I"}else{""}).unwrap();
+   let start=next_row+1;let end=start+1+steps.len();
    for step in steps{writeln!(text,"{step}").unwrap();}
-   lines.push(w.line);
+   lines.push(w.line);origins.push((w.line,start,end));next_row=end+1;
   }
   if text.len()+12>PROGRAM_LIMIT{return Err(diag(w.line,1,"ASM_RTL_LIMIT","Generated program RTL exceeds one MiB; split the listing"));}
  }
  text.push_str("END-PROGRAM");
- Ok(ProgramRtl{rtl:text,lines,entry:program.entry,words:program.words.len(),data_words})
+ Ok(ProgramRtl{rtl:text,lines,entry:program.entry,words:program.words.len(),data_words,origins})
 }
 /// Compile the explicit program interchange format. No metadata can silently
 /// bypass instruction matching, duplicate addresses, or a contradictory entry.
@@ -395,11 +400,13 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
  let first=words.iter().find(|w|w.3).ok_or_else(||program_error(1,"Program needs an executable instruction"))?;
  if first.1!=entry{return Err(diag(entry_line,entry_column,"RTL_PROGRAM_ENTRY","ENTRY must match the first executable WORD in source order"));}
  let mut assembly=String::new();let mut next=None;let mut lines=Vec::new();let mut data_words=0;
+ let mut next_row=1;let mut origins=Vec::new();
  for (line,address,_,instruction,text) in &words{
-  if next!=Some(usize::from(*address)){writeln!(assembly,"ORG {address:03X}").unwrap();}
+  if next!=Some(usize::from(*address)){writeln!(assembly,"ORG {address:03X}").unwrap();next_row+=1;}
   writeln!(assembly,"{text}").unwrap();
   next=Some(usize::from(*address)+1);
-  if *instruction{lines.push(*line);}else{data_words+=1;}
+  if *instruction{lines.push(*line);origins.push((*line,next_row,next_row));}else{data_words+=1;}
+  next_row+=1;
  }
  assembly.push_str("END");
  for notice in SAVED_ROUND_TRIP_NOTICES{if notices.contains(notice){writeln!(assembly,"\n{notice}").unwrap();}}
@@ -410,5 +417,5 @@ pub fn rtl_program_to_assembly(source:&str)->Result<ProgramAssembly,Diagnostic>{
   !rebuilt.words.iter().zip(&words).all(|(a,b)|a.address==b.1&&a.word==b.2){
   return Err(program_error(1,"Reassembled image differs from the declared program"));
  }
- Ok(ProgramAssembly{assembly,lines,entry,words:words.len(),data_words})
+ Ok(ProgramAssembly{assembly,lines,entry,words:words.len(),data_words,origins})
 }

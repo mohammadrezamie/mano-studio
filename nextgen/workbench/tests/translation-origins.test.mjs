@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage} from "../src/translation-origins.js";
+test("Physical source rows preserve mixed CRLF, Unicode and BOM offsets",()=>{
+ const text="\uFEFF# فارسی 🔬\r\nAC ← 0\rAC ← AC + 1\n";
+ assert.deepEqual(physicalRows(text),["\uFEFF# فارسی 🔬","AC ← 0","AC ← AC + 1",""]);
+ assert.equal(text.slice(...Object.values(rowSpan(text,2))),"AC ← 0");
+ assert.equal(text.slice(...Object.values(rowSpan(text,2,3))),"AC ← 0\rAC ← AC + 1");
+ assert.deepEqual(rowSpan(text,4),{start:text.length,end:text.length});
+ for(const [a,b] of [[0,1],[2,1],[1,5],[1.5,2],[Infinity,Infinity]])assert.equal(rowSpan(text,a,b),null);
+});
+test("Guided repeated anchors and exact reverse ranges with unmapped notes",()=>{
+ const raw=[[2,1,1],[2,2,2],[4,4,5]];
+ const source="# note\nAC ← 1\n\nHLT",output="CLA\nINC\n\n# HLT\nS ← 0\n\n# note";
+ const rows=validateOrigins(raw,[2,2,4],source,output);
+ assert.ok(rows);assert.deepEqual(rows[2],{ordinal:3,line:4,first:4,last:5});
+ const index=indexOrigins(rows,source,output);
+ assert.deepEqual(filterOrigins(index,"s:2").map(r=>r.ordinal),[1,2]);
+ assert.deepEqual(filterOrigins(index,"o:5").map(r=>r.ordinal),[3]);
+ assert.equal(filterOrigins(index,"o:7").length,0);
+ assert.equal(filterOrigins(index,"hlt").length,1);
+ assert.equal(filterOrigins(index,"   ").length,3);
+ for(const malformed of [null,[],[[2,1,1],[2,1,2],[4,4,5]],[[2,1,1],[2,2,2],[4,4,8]],[[3,1,1],[2,2,2],[4,4,5]],[[2,1,1],[2,2,2],[4,3,5]],[[2,1,1],[2,2,2],[4,5,4]],[[2,1,1],[2,2,2],[4,4,5,6]],[[2,1,1],[2,2,2],[4,4,"5"]]])assert.equal(validateOrigins(malformed,[2,2,4],source,output),null);
+});
+test("Large origin listings render bounded pages and deterministic search",()=>{
+ const source=Array.from({length:4096},(_,i)=>"LDA "+i.toString(16)).join("\n");
+ const output=Array.from({length:4096},(_,i)=>"# "+i+"\nAC ← DR").join("\n\n");
+ const raw=Array.from({length:4096},(_,i)=>[i+1,3*i+1,3*i+2]);
+ const rows=validateOrigins(raw,raw.map(r=>r[0]),source,output);assert.ok(rows);
+ const indexed=indexOrigins(rows,source,output);
+ for(let i=0;i<205;i++){
+  const page=originPage(indexed,i);assert.ok(page.rows.length<=20);
+  assert.equal(page.rows[0].ordinal,i*20+1);
+ }
+ for(let i=1;i<=4096;i++){
+  assert.equal(filterOrigins(indexed,"s:"+i)[0].ordinal,i);
+  assert.equal(filterOrigins(indexed,"o:"+(3*i-1))[0].ordinal,i);
+ }
+ assert.equal(originPage(indexed,999).rows.length,16);
+ assert.equal(originPage(indexed,-1).page,0);
+ assert.equal(originPage(indexed,0,101),null);
+ assert.equal(originPage([],0).pages,1);
+});
