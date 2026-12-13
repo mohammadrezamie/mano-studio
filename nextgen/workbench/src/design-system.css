@@ -353,7 +353,12 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 @media(prefers-reduced-motion:reduce),(forced-colors:active){:root .brandColorMotion,:root .startupMark.brandLogo img{animation:none!important}}
 
 /* Native update center — explicit status, restrained layout and accessible progress. */
-.updateDialog{width:min(610px,100%);max-height:min(86vh,760px);overflow:auto;gap:15px}
+.updateDialog{width:min(610px,100%);max-height:min(86vh,760px);overflow:auto;gap:15px;grid-template-columns:minmax(0,1fr);overscroll-behavior:contain}
+.updateDialog>*{min-width:0;max-width:100%}
+.updateHeader h2:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
+.updateHeader .icon{flex:none}
+.updateProgress>div,.updateFooter{flex-wrap:wrap}
+.updateProgress button{max-width:100%;white-space:normal}
 .updateHeader,.updateCheckRow,.updateCandidateHead,.updateFooter,.updateProgress>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .updateHeader h2{font-size:20px;margin-top:3px}
 .updateMeta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

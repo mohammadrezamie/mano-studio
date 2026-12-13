@@ -1,3 +1,7 @@
+## 2026-12-13 — integrated forward product checkpoint (pre-qualification)
+
+Polling UX #688 passed all four exact-head workflows and merged at 26cafe2. Preserve module draft replacement #691 (b1874c58), safe annotated translation copy #692 (a6f89dc), and Update Center validation/interaction #693 plus fb1df10. Shared browser/CSS/status changes reconciled against their common base; exact source blobs for the remaining changes will be copied without modification. Original PR histories and evidence remain intact. Graphify 23ac478 main-only consulted; actual forward sources remain authoritative. This intermediate integration tree is not a qualified build and must not be published or merged before the complete candidate and its applicable checks pass. No frozen release or native update trust gate changed.
+
 ## 2026-12-13 — polling compact-layout regression repair
 
 Browser run 49080119595 rejected horizontal overflow at 390px. Bounded the disclosure content grid and nested cards, improved compact register layout, preserved a keyboard-scrollable history and expanded geometry/feedback checks without removing existing semantic assertions. General/Portable passed on the prior head; fresh integrated qualification pending. Graphify 23ac478 main-only consulted; exact forward CSS, component and failed test logs inspected. No public release changes.
@@ -5,6 +9,10 @@ Browser run 49080119595 rejected horizontal overflow at 390px. Bounded the discl
 ## 2026-12-13 — polling visual and interaction quality package
 
 Scoped native polling lesson dashboard, observed selected-clock registers, accessible prediction choices, compact feedback history, stronger Academy entry hierarchy, and memoized reference comparison. No new runtime or external dependencies, no simulated values, no claimed timing gains. Bilingual compact-layout and trace-display regression authored; stacked on #686 to preserve in-flight qualification. Full browser/native gates pending. Graphify main 7dc0264 and actual forward source consulted.
+
+## 2026-12-13 — safe bilingual translation copy
+
+Both converters expose a shared explicit clipboard action on validated output. Forward copy uses the same annotated payload as Save As, preserving guided and inherited round-trip warnings (including beyond the file export limit); reverse copy uses the same RTL payload as Save As. Clipboard denial/unavailability offers the exact payload for manual selection, not raw unannotated instructions. Pending source replacements and saves block copying; stale completions do not claim a new draft was copied. New bilingual browser tests cover exact payloads, guided/round-trip comments, clipboard denial and stale completion. No native clipboard permission, dependency or engine change. Graphify 23ac478 main-only consulted; exact forward code inspected. Full qualification pending.
 
 ## 2026-12-13 — polling prediction, execution and feedback milestone
 
