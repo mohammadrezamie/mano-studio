@@ -100,7 +100,13 @@ These features describe the internal candidate, not all capabilities of the curr
 <tr><td><a href="docs/assets/gen2-december/forward/refined-learn-fa.png"><img src="docs/assets/gen2-december/forward/refined-learn-fa.png" alt="Forward learning workspace"></a><br><b>Forward · Learning</b></td><td><a href="docs/assets/gen2-december/forward/refined-lab-dark.png"><img src="docs/assets/gen2-december/forward/refined-lab-dark.png" alt="Forward circuit workspace"></a><br><b>Forward · Circuit design</b></td></tr>
 </table>
 
-[18 new verified workbench captures](docs/GEN2_DECEMBER_GALLERY.md) · [12 historical Stable captures](docs/GEN2_GALLERY.md). Browser-test screenshots, not installed Windows screenshots. Desktop-only actions may use test substitutes. New custom module composer screenshots are not included until its own visual acceptance succeeds.
+### Visual module designer — development preview
+
+<table>
+<tr><td width="50%"><a href="docs/assets/gen2-module-topology/modules/module-topology-en.png"><img src="docs/assets/gen2-module-topology/modules/module-topology-en.png" alt="English module topology and connections"></a><br><b>Typed module topology · English</b></td><td width="50%"><a href="docs/assets/gen2-module-topology/modules/module-topology-fa.png"><img src="docs/assets/gen2-module-topology/modules/module-topology-fa.png" alt="Persian module topology and connections"></a><br><b>Typed module topology · Persian</b></td></tr>
+</table>
+
+[20 verified December captures](docs/GEN2_DECEMBER_GALLERY.md) · [12 historical Stable captures](docs/GEN2_GALLERY.md). Actual browser-test captures, not installed Windows screenshots. The new module designer is a forward development feature, not part of a public release. The exact browser test passed; native installer qualification is separate.
 
 ## Workspaces
 

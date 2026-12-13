@@ -1,0 +1,67 @@
+name: Import verified bilingual module topology gallery
+on:
+  push:
+    branches: ['docs/module-topology-gallery-20261213']
+    paths: ['.github/workflows/import-module-topology-gallery.yml','docs/assets/gen2-module-topology/import-plan.json']
+permissions: {}
+jobs:
+  import:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/docs/module-topology-gallery-20261213'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify original successful browser captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import hashlib, io, json, struct, subprocess, zipfile
+          from pathlib import Path
+          root = Path("docs/assets/gen2-module-topology")
+          plan = json.loads((root / "import-plan.json").read_text())
+          def need(ok, reason):
+              if not ok: raise ValueError(reason)
+          def gh(path):
+              return subprocess.check_output(["gh", "api", "repos/mohammadrezamie/mano-studio/" + path])
+          def digest(raw):
+              return hashlib.sha256(raw).hexdigest()
+          manifest = []
+          for item in plan:
+              run, aid = item["run"], item["artifact"]
+              r = json.loads(gh(f"actions/runs/{run}"))
+              need(r["head_sha"] == item["source"] and r["conclusion"] == "success" and r["name"] == "Gen 2 React workbench", "Unexpected capture run")
+              need(any(p["head"]["sha"] == item["source"] and p["base"]["sha"] == item["base"] for p in r["pull_requests"]), "PR checkout identity mismatch")
+              a = json.loads(gh(f"actions/artifacts/{aid}"))
+              need(a["name"] == "gen2-react-workbench-evidence" and not a["expired"] and a["workflow_run"]["id"] == run and a["digest"] == "sha256:" + item["sha256"], "Artifact metadata mismatch")
+              raw = gh(f"actions/artifacts/{aid}/zip")
+              need(len(raw) < 16 * 1024 * 1024 and digest(raw) == item["sha256"], "Archive SHA256 mismatch")
+              folder = item["folder"]
+              need(folder == "modules", "Unexpected output folder")
+              (root / folder).mkdir(exist_ok=True)
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  need(len(z.namelist()) == len(set(z.namelist())) and z.testzip() is None, "Invalid archive")
+                  for name in item["files"]:
+                      need(Path(name).name == name and name.endswith(".png"), "Unsafe image name")
+                      member = "visual-evidence/" + name
+                      data = z.read(member)
+                      need(len(data) < 2 * 1024 * 1024 and data.startswith(b"\x89PNG\r\n\x1a\n"), "Invalid PNG")
+                      w,h = struct.unpack(">II", data[16:24])
+                      need(240 <= w <= 4096 and 100 <= h <= 4096, "Invalid capture dimensions")
+                      (root / folder / name).write_bytes(data)
+                      manifest.append(dict(file=folder+"/"+name,member=member,source=item["source"],base=item["base"],run=run,artifact=aid,archive_sha256=item["sha256"],sha256=digest(data),width=w,height=h))
+          need(len(manifest) == 2, "Capture count mismatch")
+          (root / "provenance.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
+          print("Verified",len(manifest),"original captures")
+          PY
+      - name: Commit only verified images and provenance
+        run: |
+          git add -- docs/assets/gen2-module-topology/modules/ docs/assets/gen2-module-topology/provenance.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "docs: import two verified bilingual module topology captures"
+          git push origin HEAD:refs/heads/docs/module-topology-gallery-20261213
