@@ -17,7 +17,7 @@
     "option-ext-0.2.0.crate": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
     "qualification.json": "3c6f5ba9adf64ae06edf0964a5e482cdb8129783cb0c7fa49c348ad2efd2a267"
   },
-  "notes_sha256": "60258ff05d25c029461e2e43707378644b781d4068e730cbbbc9eb1b670c859c",
+  "notes_sha256": "b1aa9ad06f0cfaf13f48ed766b8488c8641f8ea2ecc2d135a4df293a23bc211b",
   "gates": {
     "security": {
       "approved": true,

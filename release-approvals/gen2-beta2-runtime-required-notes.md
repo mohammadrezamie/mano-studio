@@ -12,7 +12,7 @@ A major forward Beta update for Windows x64. Stable v1.0.0 remains the current S
 
 ## Download and prerequisites
 
-Choose Setup or Portable for Windows x64. Microsoft Edge WebView2 Evergreen Runtime must already be installed. The runtime redistributable is not included; neither package downloads, installs or updates it. If needed, obtain the runtime directly from Microsoft's official page: https://developer.microsoft.com/en-us/microsoft-edge/webview2/. Core workspaces run locally after prerequisites are present. The shared runtime may update independently, and SmartScreen may send data to Microsoft (https://aka.ms/privacy).
+Choose Setup or Portable for Windows x64. Microsoft Edge WebView2 Evergreen Runtime must be already installed. The runtime redistributable is not included; neither package downloads, installs or updates it. If needed, obtain the runtime directly from Microsoft's official page: https://developer.microsoft.com/en-us/microsoft-edge/webview2/. Core workspaces run locally after prerequisites are present. The shared runtime may update independently, and SmartScreen may send data to Microsoft (https://aka.ms/privacy).
 
 Setup and application are unsigned. This is manual download and installation only, not an authenticated automatic update. Windows may show reputation warnings. Verify the SHA-256 sidecars against the official GitHub release and keep Windows protections enabled. Checksums do not establish publisher identity. For Portable, extract the complete ZIP before running the application. Save open work and backup documents and settings before upgrading; do not overwrite a prior Portable folder.
 
