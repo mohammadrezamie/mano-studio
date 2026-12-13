@@ -4,14 +4,38 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from datetime import datetime
+from pathlib import PureWindowsPath
 from scripts.audit_guarded_offline_review import decode, need, hexstr
 
 LIMIT=128*1024
 STAGES=("preflight","install-before","install-after","first-use-before","first-use-after",
-        "native-smoke-before","native-smoke-after","uninstall-before","uninstall-after","complete")
+        "native-smoke-asm-first-before","native-smoke-asm-first-after",
+        "native-smoke-rtl-first-before","native-smoke-rtl-first-after","uninstall-before","uninstall-after","complete")
 IDENTITY=("channel","version","candidate_head","source_tree","candidate_artifact_id","setup_sha256","runtime_sha256","agreement_sha256","review_reference")
 FIXTURE=hashlib.sha256(b"AC <- 0").hexdigest()
-TRUE=("non_admin_token_observed","install_passed","native_smoke_passed","uninstall_passed","first_use_operator_reported")
+GUID="{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+REGISTRY=tuple((prefix+GUID).lower() for prefix in (
+    "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\",
+    "HKCU:\\Software\\Microsoft\\EdgeUpdate\\Clients\\",
+    "HKLM:\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\",
+    "HKCU:\\Software\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\",
+))
+def version(v):
+    return (isinstance(v,str) and re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,10}){3}",v)
+            and all(0<=int(x)<=2147483647 and str(int(x))==x for x in v.split("."))
+            and any(int(x) for x in v.split(".")))
+def local_root(value):
+    return (isinstance(value,str) and len(value)<=512 and re.fullmatch(r"[A-Za-z]:\\[^<>:\"/|?*\x00-\x1f]+",value)
+            and all(x not in (".","..") for x in value[3:].split("\\"))
+            and str(PureWindowsPath(value))==value)
+def timestamp(value):
+    if not isinstance(value,str) or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z",value):
+        return False
+    try:datetime.fromisoformat(value[:-2]+"+00:00")
+    except ValueError:return False
+    return True
+TRUE=("non_admin_token_observed","install_passed","native_smoke_asm_first_passed","native_smoke_rtl_first_passed","uninstall_passed","first_use_operator_reported")
 FALSE=("external_observer_reviewed","publisher_assent_verified","publication_approved","automatic_install_approved")
 
 def read(path,limit):
@@ -27,15 +51,25 @@ def snapshot(s, present):
         need(not regs and not bins and dirs==0,"Runtime must genuinely be absent")
         return
     need(1<=len(regs)<=4 and 1<=len(bins)<=64 and 1<=dirs<=3,"Missing runtime")
-    versions=set()
+    registrations={}
     for r in regs:
-        v=r.get("version")
-        need(isinstance(v,str) and re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,10}){3}",v) and any(int(x) for x in v.split(".")),"Invalid runtime registration")
-        need(isinstance(r.get("key"),str) and r["key"].endswith("{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),"Unexpected runtime registration key")
-        versions.add(v)
+        need(isinstance(r,dict) and set(r)=={"key","version"},"Invalid registration fields")
+        key=r["key"];v=r["version"]
+        need(isinstance(key,str) and key.lower() in REGISTRY and key.lower() not in registrations,"Unexpected or duplicate registration")
+        need(version(v),"Invalid runtime registration")
+        registrations[key.lower()]=v
+    identities=set();roots={}
     for b in bins:
-        need(hexstr(b.get("sha256")) and isinstance(b.get("root"),str) and isinstance(b.get("last_write_utc"),str) and isinstance(b.get("version"),str),"Missing actual runtime binary evidence")
-    need(any(b["version"] in versions for b in bins),"No matching runtime executable")
+        need(isinstance(b,dict) and set(b)=={"sha256","root","scope","last_write_utc","version"},"Invalid executable fields")
+        need(hexstr(b["sha256"]) and local_root(b["root"]) and timestamp(b["last_write_utc"]) and version(b["version"]),"Invalid actual runtime binary evidence")
+        need(b["scope"] in ("machine","user"),"Invalid executable scope")
+        root=b["root"].lower();identity=(root,b["version"])
+        need(identity not in identities and roots.get(root,b["scope"])==b["scope"],"Duplicate or conflicting executable identity")
+        identities.add(identity);roots[root]=b["scope"]
+    need(len(roots)<=dirs and list(roots.values()).count("machine")<=2 and list(roots.values()).count("user")<=1,"Runtime root inventory")
+    selected=next(((registrations[k],scope) for k,scope in zip(REGISTRY[:2],("machine","user")) if k in registrations),None)
+    need(selected is not None,"No eligible x64 runtime registration")
+    need(any((b["version"],b["scope"])==selected for b in bins),"No same-scope executable for selected registration")
 
 def verify_manifest(raw):
     need(0<len(raw)<=32768,"Manifest size")
@@ -57,7 +91,7 @@ def verify_manifest(raw):
 def verify(raw, m, manifest_hash, state):
     need(0<len(raw)<=LIMIT,"Report size")
     q=decode(raw)
-    need(type(q.get("schema")) is int and q["schema"]==3 and q.get("initial_runtime")==state,"Report identity")
+    need(type(q.get("schema")) is int and q["schema"]==5 and q.get("initial_runtime")==state,"Report identity")
     need(q.get("manifest_sha256")==manifest_hash and all(q.get(k)==m[k] for k in IDENTITY),"Candidate evidence mismatch")
     need(type(q.get("candidate_artifact_id")) is int,"Artifact ID type")
     need(q.get("expected_exe_sha256")==q.get("installed_exe_sha256")==m["exe_sha256"] and q.get("installed_notice_sha256")==m["agreement_sha256"],"Installed identity mismatch")
@@ -88,7 +122,7 @@ def verify_pair(manifest, present, absent):
     h=hashlib.sha256(manifest).hexdigest()
     reports=[verify(present,m,h,"present"),verify(absent,m,h,"absent")]
     need(reports[0]["snapshot_id"]!=reports[1]["snapshot_id"],"Independent snapshots required")
-    return {"schema":3,"manifest_sha256":h,"reports":reports,"offline_gate_approved":False,
+    return {"schema":5,"manifest_sha256":h,"reports":reports,"offline_gate_approved":False,
             "publisher_assent_verified":False,"publication_approved":False,"automatic_install_approved":False}
 
 def main():
