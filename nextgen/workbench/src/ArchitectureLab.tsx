@@ -7,6 +7,7 @@ import {diagnoseGraph} from "./architectureDiagnostics";
 import {ARCH_PROJECT_LIMIT,kinds,inputs,outputs,initial,syncLayout,nextPartId,renamePart,writeArchitectureProject,type Kind,type Part,type Link,type Graph,type Point,type Layout,type ArchitectureProject} from "./architectureProject";
 import {compileModules,accumulatorMemoryRecipe,validatedModuleRecipe} from "./module-composition.js";
 import {ModuleComposer} from "./ModuleComposer";
+import {LessonTraceReview} from "./LessonTraceReview";
 import {readSavedProject} from "./project";
 import {saveExportFile} from "./model";
 type Frame={edge:number;outputs:Record<string,number[]>};
@@ -184,6 +185,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  </section>}{error&&<p role="alert" data-testid="arch-error" dir="ltr">{error}</p>}
  {current&&<div className="cpuTraceDebugger"><div className="seqControls"><button disabled={index===0} onClick={()=>setIndex(index-1)}>{fa?"قبل":"Previous"}</button><span data-testid="arch-position" dir="ltr">{index} / {frames.length-1}</span><button data-testid="arch-next" disabled={index===frames.length-1} onClick={()=>setIndex(index+1)}>{fa?"بعد":"Next"}</button><button data-testid="arch-last" disabled={index===frames.length-1} onClick={()=>setIndex(frames.length-1)}>{fa?"پایان":"Last"}</button></div>
  <p className="hint">{fa?"لبه صفر وضعیت اولیه است. مقادیر پس از تثبیت ترکیبی نمایش داده می‌شوند.":"Edge zero is the initial state. Values are displayed after combinational settling."}</p></div>}
+ {current&&<LessonTraceReview lang={lang} graph={{parts,links,steps:Number(steps)}} frames={frames} onCursor={setIndex} blocked={blocked}/>}
  {current&&<ArchitectureAnalyzer lang={lang} parts={parts} frames={frames} cursor={index} onCursor={setIndex} disabled={blocked}/>}
  </section>;
 }

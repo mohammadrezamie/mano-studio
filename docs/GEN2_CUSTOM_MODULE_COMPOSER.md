@@ -33,3 +33,7 @@ decision or a failed read, so students can re-open a file without navigating
 back through the composer. Replacement remains an undoable edit to the
 authoring draft, not an apply or run action. The file format and limits do
 not change.
+
+## Native checkpoint feedback
+
+After running an unchanged original lesson, the reference panel compares already validated native frames with literal checkpoint values. Hexadecimal values follow native port order and each row selects its clock edge. An edited graph or edge count does not match the reference and the panel disappears. Layout changes alone do not change graph identity. This is an instructional comparison, not a second simulator or a grade. Browser stubs only test UI response handling; native fixture tests independently check the expected values. Full integration pending.
