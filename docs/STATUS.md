@@ -901,3 +901,8 @@ Merged checkpoint #697 (`17f05a7`) completed all four exact-head workflows: Test
 ## Gen 2 — cross-layer pipeline implementation details
 
 Added `MemoryHierarchyLab` in the existing Learning Academy. It composes the current native `trace_virtual_memory` and `trace_cache` commands: validates the VM trace with the same validator as the standalone lab, derives stable physical addresses, feeds those exact addresses into the cache engine, validates the cache trace with the existing CacheLab validator, then cross-checks the observed word per access. A pure helper rejects syntax/range errors, more than four distinct VPNs, page eviction/frame reuse and cross-layer address/value drift. The bilingual UI shows VA→VPN/PFN→PA→tag/set/offset, TLB/page/cache outcomes, hit/fault rates, RAM word traffic and semantic page/cache changes; comparison runs all 1/2/4/8-way configurations against the same translated stream. Tests added to the existing test command and browser suite. Qualification is pending exact-head CI. This is chained educational modeling with separate zeroed memories, not unified physical RAM or real CPU timing.
+
+
+## Cross-layer pipeline — focused helper check
+
+The exact committed helper and test sources were executed in an isolated V8 adapter: 3 test bodies, 21 assertions passed. This is a focused JavaScript check only, not the Node test command, browser suite, Rust core, or Windows package. The browser suite now includes an English/Persian Playwright case using native IPC fixtures for the virtual-to-cache chain, four associativity runs, page-limit rejection without IPC, and corrupted-cache-response rejection. Full exact-head CI remains pending. No release changes.

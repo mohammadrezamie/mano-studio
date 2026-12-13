@@ -490,3 +490,8 @@ Do not remove the Python generation or label the Rust preview as a public Stable
 ### Cross-layer memory pipeline implementation checkpoint
 
 The new `MemoryHierarchyLab` now chains the validated native paging result into the existing native cache engine, with stable 4-frame mapping, per-access value checks and four-way associativity comparison. Existing CacheLab/VirtualMemoryLab validators are exposed as reusable pure validation boundaries; no second simulator was added. The new bilingual academy route, quick navigation, focused helper tests and Playwright coverage were added. The test fixture exercises TLB/page/cache outcomes, all four cache configurations, five-page rejection without IPC, and corrupted native cache evidence. Exact-head test/build/browser/Windows workflows have not yet run; review the new component and mock fixtures before qualification. Scientific limitation: separate zero-initialized RAM models, max four virtual pages, no physical timing claim.
+
+
+### Exact helper evidence — cross-layer pipeline
+
+The three new pure helper test bodies were executed against the exact committed `memory-hierarchy.js` and `memory-hierarchy.test.mjs` source in an isolated V8 adapter: 21 assertions passed. The adapter is not the repository's Node test runner and does not qualify React, browser, native Rust or Windows behavior. A bilingual Playwright test was added to the existing browser suite; exact-head Actions are still required. Current feature head before documentation update: `99bb22de4f053f6ccdba2f06eb551e99f2daecc1`.
