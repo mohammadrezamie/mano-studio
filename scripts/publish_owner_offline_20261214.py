@@ -66,7 +66,8 @@ def verify_release(d,pin,notes,assets,draft):
     tag="v"+pin["version"]
     require_fields(d,{"tag_name":tag,"target_commitish":pin["head"],"name":"Mano Studio "+tag,
                       "draft":draft,"prerelease":pin["channel"]=="beta"})
-    need(d["body"].strip()==notes.strip(),"Release notes mismatch")
+    # Windows writes CRLF note files; compare only normalized line endings.
+    need(d["body"].replace("\r\n","\n").strip()==notes.replace("\r\n","\n").strip(),"Release notes mismatch")
     need(len(d["assets"])==len(assets),"Release asset count")
     actual={x["name"]:(x["size"],x["digest"],x["state"]) for x in d["assets"]}
     need(actual=={k:(n,"sha256:"+h,"uploaded") for k,(n,h) in assets.items()},"Release asset mismatch")
@@ -135,7 +136,7 @@ def publish(channel, seven):
         need({p.name for p in files}=={setup.name,setup.name+".sha256",MPL,TERMS,"qualification.json"},"Wrong public inventory")
         assets={p.name:file_digest(p,MAX_ARCHIVE) for p in files}
         notes=release_notes(pin)
-        note_path=root/"notes.md";note_path.write_text(notes,encoding="utf-8")
+        note_path=root/"notes.md";note_path.write_bytes(notes.encode("utf-8"))
         rows=matching(tag)
         refs=api(API+"/git/matching-refs/tags/"+tag)
         existing=[x for x in refs if x["ref"]=="refs/tags/"+tag]
