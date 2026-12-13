@@ -245,6 +245,35 @@ function Dialog-Activate([IntPtr]$Dialog,[string]$Title,[int]$Id,[string]$Name){
   Assert-Dialog $Dialog $Title
   if(![ManoReviewPointer]::ClickControl($Dialog,$items[0])){throw "Native button pointer target rejected: $Name"}
 }
+# Explorer's overwrite prompt is a task dialog, not a classic Button
+# hierarchy. Scope UIA to its already verified native foreground HWND.
+function Confirm-Overwrite([IntPtr]$Dialog,[string]$Path){
+  $title='Confirm Save As'
+  Assert-Dialog $Dialog $title
+  $root=$A::FromHandle($Dialog)
+  if(!$root -or [IntPtr]$root.Current.NativeWindowHandle -ne $Dialog){throw 'Overwrite accessibility root mismatch'}
+  $condition=[System.Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty,'ContentText')
+  $messages=@($root.FindAll($scope,$condition) | Where-Object {!$_.Current.IsOffscreen -and $_.Current.ControlType.ProgrammaticName -ceq 'ControlType.Text'})
+  $expectedMessage=([IO.Path]::GetFileName($Path)+' already exists. Do you want to replace it?')
+  if($messages.Count -ne 1 -or ($messages[0].Current.Name -replace '\s+',' ').Trim() -cne $expectedMessage){throw 'Overwrite prompt does not identify the exact expected file'}
+  $condition=[System.Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty,'CommandButton_6')
+  $yes=@($root.FindAll($scope,$condition) | Where-Object {$_.Current.Name -ceq 'Yes' -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and $_.Current.ControlType.ProgrammaticName -in @('ControlType.Pane','ControlType.Button')})
+  if($yes.Count -ne 1){throw 'Missing or ambiguous verified overwrite Yes action'}
+  $condition=[System.Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty,'CommandButton_7')
+  $no=@($root.FindAll($scope,$condition) | Where-Object {$_.Current.Name -ceq 'No' -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen})
+  if($no.Count -ne 1){throw 'Missing or ambiguous overwrite No action'}
+  $bounds=$yes[0].Current.BoundingRectangle
+  $other=$no[0].Current.BoundingRectangle
+  $modalBounds=$root.Current.BoundingRectangle
+  if($bounds.IsEmpty -or $bounds.Width -le 0 -or $bounds.Height -le 0 -or $other.IsEmpty -or $bounds.IntersectsWith($other) -or !$modalBounds.Contains($bounds)){throw 'Invalid overwrite action geometry'}
+  $x=[int][Math]::Round($bounds.X+$bounds.Width/2)
+  $y=[int][Math]::Round($bounds.Y+$bounds.Height/2)
+  $point=[Windows.Point]::new($x,$y)
+  $hit=$A::FromPoint($point)
+  if(!$hit -or ![System.Windows.Automation.Automation]::Compare($hit,$yes[0])){throw 'Overwrite action accessibility hit-test mismatch'}
+  Assert-Dialog $Dialog $title
+  if(![ManoReviewPointer]::Click($Dialog,$x,$y)){throw 'Verified overwrite pointer rejected'}
+}
 function Set-DialogPath([IntPtr]$Dialog,[string]$Path){
   $title='Save guided Mano assembly'
   Assert-Dialog $Dialog $title
@@ -349,12 +378,14 @@ try{
   Wait-FileBytes
   Actual-Bytes
   $first=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+  Write-Host "Literal Persian UTF-8 output verified: SHA256=$first bytes=$($expectedBytes.Length)"
   # Cancel must not create an alternate target or modify the first file.
   $dialog=Open-Save $cancelTarget
   Dialog-Activate $dialog 'Save guided Mano assembly' 2 'Cancel'
   $null=Wait-GuidedExport
   if(Test-Path -LiteralPath $cancelTarget){throw 'Cancelled save created a file'}
   Actual-Bytes
+  Write-Host 'Native Cancel verified: no alternate file and original exact bytes preserved'
   # A separate synthetic sentinel tests the real native overwrite prompt.
   [IO.File]::WriteAllText($target,'original sentinel',$encoding)
   $before=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -362,7 +393,7 @@ try{
   Dialog-Activate $dialog 'Save guided Mano assembly' 1 'Save'
   $confirm=Wait-Dialog 'Confirm Save As'
   if((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $before){throw 'Sentinel changed before overwrite confirmation'}
-  Dialog-Activate $confirm 'Confirm Save As' 6 'Yes'
+  Confirm-Overwrite $confirm $target
   Wait-FileBytes
   Actual-Bytes
   if($before -eq $first){throw 'Sentinel was not distinct'}
