@@ -1,6 +1,6 @@
-## 2026-12-13 — Circuit Lab import navigation
+## 2026-12-13 — cancel a pending Circuit Lab import
 
-A circuit import now stays tied to the workspace visit that started it, like an Open Project action from Home. Returning after leaving keeps the previous circuit and allows a new import. See [status](STATUS.md#2026-12-13--abandon-a-circuit-lab-file-read-on-newer-navigation). Keep the independent offline installer qualification on #719; forward Beta fixes do not qualify the public download.
+Circuit Lab keeps deliberate background imports. Use Cancel import while a read or evaluation is pending to retain the current diagram and restore keyboard focus to Open. See [status](STATUS.md#2026-12-13--explicit-cancellation-of-a-pending-circuit-lab-import). The offline installer qualification remains separately tracked in #719.
 
 ## 2026-12-13 — machine-word round-trip audit
 

@@ -852,17 +852,24 @@ test("Nonempty blank-looking classroom drafts require replacement consent",async
  }finally{await browser?.close();server.kill();}
 });
 
-test("Leaving Circuit Lab abandons a pending import without a hidden replacement or stale feedback",async()=>{
- const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+test("Explicitly cancelling a pending Circuit Lab import preserves the circuit and permits reopening",async()=>{
+ const cancelOrigin="http://127.0.0.1:4418";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4418","--strictPort"],{stdio:"ignore"});
  let browser;
  try{
-  for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  let listening=false;
+  for(let i=0;i<80;i++){
+   if(server.exitCode!==null)break;
+   try{if((await fetch(cancelOrigin)).ok){listening=true;break;}}catch{}
+   await new Promise(r=>setTimeout(r,200));
+  }
+  assert.ok(listening,"Circuit Lab preview server did not start");
   browser=await chromium.launch();
   const valid=await fixture("qt-beta-full-adder.mano");
   for(const [lang,width,useIpc] of [["en",1280,false],["fa",390,true]]){
    const context=await browser.newContext({viewport:{width,height:900}});
    const errors=[],egress=[];
-   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();egress.push(route.request().url());return route.abort();});
+   await context.route("**/*",route=>{if(new URL(route.request().url()).origin===cancelOrigin)return route.continue();egress.push(route.request().url());return route.abort();});
    const page=await context.newPage();
    page.on("pageerror",error=>errors.push(error.message));
    await page.addInitScript(({language,useIpc})=>{
@@ -882,12 +889,21 @@ test("Leaving Circuit Lab abandons a pending import without a hidden replacement
      return {};
     }}};
    },{language:lang,useIpc});
-   await page.goto(origin);
+   await page.goto(cancelOrigin);
    const get=id=>page.getByTestId(id);
    const graph=()=>page.locator("[data-node]").evaluateAll(nodes=>nodes.map(n=>[n.getAttribute("data-node"),n.getAttribute("transform")]));
    await get("nav-lab").click();
    const original=await graph();
    assert.ok(original.length>1);
+   const cancel=async()=>{
+    const button=get("project-cancel-import");
+    assert.equal(await button.innerText(),lang==="fa"?"لغو باز کردن پروژه":"Cancel import");
+    await button.press("Enter");
+    await waitForText(page,"project-status",lang==="fa"?/لغو شد/:/Import cancelled/);
+    assert.equal(await get("project-status").getAttribute("role"),"status");
+    assert.equal(await get("project-open").evaluate(el=>document.activeElement===el),true);
+    assert.equal(await button.count(),0);
+   };
    const settle=()=>page.evaluate(async()=>{
     await window.finishAbandonedCircuitRead();
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -899,9 +915,10 @@ test("Leaving Circuit Lab abandons a pending import without a hidden replacement
     await get("nav-cpu").click();
     assert.equal(await get("nav-cpu").getAttribute("aria-current"),"page");
     await get("nav-lab").click();
+    await cancel();
     await settle();
-    assert.deepEqual(await graph(),original,"an old file must not replace the current circuit on return");
-    assert.equal(await get("project-status").count(),0,"an abandoned read must not leave loading, success or error feedback");
+    assert.deepEqual(await graph(),original,"a cancelled file must not replace the current circuit");
+    await waitForText(page,"project-status",lang==="fa"?/لغو شد/:/Import cancelled/);
     assert.equal(await get("project-replace-prompt").count(),0);
     assert.equal(await get("project-export").isEnabled(),true);
    }
@@ -909,15 +926,13 @@ test("Leaving Circuit Lab abandons a pending import without a hidden replacement
     await page.evaluate(()=>{window.pauseImportedCircuit=true;});
     await get("project-file").setInputFiles(valid);
     await page.waitForFunction(()=>typeof window.finishCircuitEvaluation==="function");
-    await get("nav-cpu").click();
+    await cancel();
     await page.evaluate(async()=>{
      window.finishCircuitEvaluation();
      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     });
-    assert.equal(await get("nav-cpu").getAttribute("aria-current"),"page");
-    await get("nav-lab").click();
-    assert.deepEqual(await graph(),original,"an in-flight desktop evaluation must not commit after navigation");
-    assert.equal(await get("project-status").count(),0);
+    assert.deepEqual(await graph(),original,"an in-flight desktop evaluation must not commit after cancellation");
+    await waitForText(page,"project-status",/لغو شد/);
    }
    await get("project-file").setInputFiles(valid);
    await waitForText(page,"project-status",lang==="fa"?/بارگذاری شد/:/Project loaded/);
