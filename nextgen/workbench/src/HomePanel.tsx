@@ -1,4 +1,4 @@
-import {Fragment,useRef,useState} from "react";
+import {Fragment,useLayoutEffect,useRef,useState} from "react";
 import {ArrowRightLeft,BookOpen,CircuitBoard,Cpu,Activity,Search,ArrowUpRight,GraduationCap,FolderOpen} from "lucide-react";
 import {KarnaughPreview} from "./KarnaughPreview";
 import {DatabusPreview} from "./DatabusPreview";
@@ -18,9 +18,15 @@ const fileStatus={
  en:{reading:"Reading project…",limit:"The project exceeds the supported size or component limit. No draft was changed.",invalid:"This file is not a valid supported Mano project. No draft was changed.",unsupported:"This Qt workspace is not supported here. Open it in the Qt edition; no draft was changed."},
  fa:{reading:"در حال خواندن پروژه…",limit:"اندازه یا تعداد قطعات پروژه بیش از حد مجاز است. هیچ پیش‌نویسی تغییر نکرد.",invalid:"این فایل یک پروژهٔ معتبر و پشتیبانی‌شدهٔ مانو نیست. هیچ پیش‌نویسی تغییر نکرد.",unsupported:"این محیط Qt اینجا پشتیبانی نمی‌شود. پروژه را در نسخهٔ Qt باز کنید. هیچ پیش‌نویسی تغییر نکرد."},
 };
-export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,logicPreview,previewRevision,onCloseLogicPreview,onArchitecture}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;projectStatus:HomeProjectStatus|null;logicPreview:SavedLogicPreview|null;previewRevision:number;onCloseLogicPreview:()=>void;onArchitecture:()=>void}){
+export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,logicPreview,previewRevision,onCloseLogicPreview,architectureReplacement,onResolveArchitectureReplacement,onArchitecture}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;projectStatus:HomeProjectStatus|null;logicPreview:SavedLogicPreview|null;previewRevision:number;onCloseLogicPreview:()=>void;architectureReplacement:string|null;onResolveArchitectureReplacement:(replace:boolean)=>void;onArchitecture:()=>void}){
  const fa=lang==="fa",[query,setQuery]=useState("");
  const fileInput=useRef<HTMLInputElement>(null),fileOpener=useRef<HTMLButtonElement>(null);
+ const keepArchitecture=useRef<HTMLButtonElement>(null);
+ useLayoutEffect(()=>{if(architectureReplacement!==null)keepArchitecture.current?.focus();},[architectureReplacement]);
+ const resolveArchitecture=(replace:boolean)=>{
+  onResolveArchitectureReplacement(replace);
+  if(!replace)fileOpener.current?.focus();
+ };
  const closePreview=()=>{onCloseLogicPreview();fileOpener.current?.focus();};
  const q=query.trim().toLocaleLowerCase();
  const found=items.filter(x=>[x.en,x.fa,x.enBody,x.faBody,x.tags].join(" ").toLocaleLowerCase().includes(q));
@@ -29,6 +35,10 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,projectStatus,lo
  <button type="button" data-testid="home-project-open" ref={fileOpener} aria-describedby={projectStatus?"home-project-status":undefined} onClick={()=>fileInput.current?.click()}><FolderOpen size={18}/>{fa?"باز کردن پروژهٔ ذخیره‌شده":"Open saved project"}</button>
  <input type="file" ref={fileInput} hidden data-testid="home-project-input" accept=".mano,.datmano,.json,application/json" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)onOpenProject(file);}}/>
  </div>{projectStatus&&<p id="home-project-status" data-testid="home-project-status" data-state={projectStatus} role={projectStatus==="reading"?"status":"alert"}>{fileStatus[lang][projectStatus]}</p>}</div><div className="homeDiagram" aria-hidden="true"><div>MEMORY</div><span>↕</span><div>12-bit address · 16-bit data</div><span>↕</span><div className="homeRegisters"><b>AC</b><b>DR</b><b>IR</b></div></div></div>
+ {architectureReplacement!==null&&<div className="rtlReplacePrompt projectReplacePrompt" role="group" aria-labelledby="home-architecture-question" data-testid="home-architecture-replacement" onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveArchitecture(false);}}}>
+  <p id="home-architecture-question">{fa?"پیش‌نویس معماری این زبانه با این فایل جایگزین شود؟":"Replace this tab’s architecture draft with this file?"} <bdi>{architectureReplacement}</bdi></p>
+  <div className="rtlActions"><button type="button" ref={keepArchitecture} data-testid="home-architecture-keep" onClick={()=>resolveArchitecture(false)}>{fa?"حفظ پیش‌نویس":"Keep draft"}</button><button type="button" data-testid="home-architecture-confirm" onClick={()=>resolveArchitecture(true)}>{fa?"جایگزینی پیش‌نویس":"Replace draft"}</button></div>
+ </div>}
  {logicPreview&&<Fragment key={previewRevision}>{logicPreview.kind==="karnaugh"?
   <KarnaughPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
   logicPreview.kind==="databus"?<DatabusPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
