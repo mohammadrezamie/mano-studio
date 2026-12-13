@@ -10,3 +10,7 @@ Previous exact head: Rust core, parity, general tests and Portable succeeded; Re
 ## Editable microprogram project milestone
 
 Adds versioned .mano kind microprogram with bounded raw source, control image, memory, initial registers, edge budget and watch list. Intentionally permits invalid drafts for lossless editing; runtime preflight and Rust still reject invalid execution. No result or live snapshot persists. Existing shared strict JSON parser rejects duplicate keys, unknown fields and version mismatches. Home routing, native Save As / browser download, atomic explicit in-lab replacement and cancellation, invalid-file preservation, separate execution validation, and installed stage 97 replay of three INCAC edges from AC=7 to AC=10. New evidence pending. No change to frozen Beta2.
+
+## Same-tab recovery and replacement
+
+The microprogram lab keeps a bounded recovery copy of source, control and data memory, initial registers, edge input and watches, including unfinished text. Workspace changes and reloads in the same tab restore those inputs, not computed traces, running state or transient builder controls. Opening a different file from Home or resetting to the example offers a keyboard-first Keep action before replacement. Confirmed reset drops the draft. A failed checkpoint leaves live inputs available, removes a stale recovery copy where possible and shows a notice. A project saved to disk is the durable copy. This does not change .mano format, simulation semantics, or public packages.
