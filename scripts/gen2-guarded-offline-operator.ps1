@@ -12,9 +12,19 @@ param(
 )
 $ErrorActionPreference='Stop'
 function Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
+function AssertLocalPath([string]$Path){
+ $p=[IO.Path]::GetFullPath($Path)
+ if($p -notmatch '^[A-Za-z]:\\'){throw 'Expected local drive path'}
+ $item=Get-Item -LiteralPath $p -Force
+ while($item){
+  if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Reparse point in local path'}
+  if($item -is [IO.FileInfo]){$item=$item.Directory}else{$item=$item.Parent}
+ }
+}
 function LocalFile([string]$Path){
  $p=(Resolve-Path -LiteralPath $Path).Path
  if($p -notmatch '^[A-Za-z]:\\' -or !(Test-Path -LiteralPath $p -PathType Leaf) -or ((Get-Item -LiteralPath $p).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Expected regular local file'}
+ AssertLocalPath $p
  return $p
 }
 if($env:OS -cne 'Windows_NT' -or ![Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){throw 'Windows x64 PowerShell required'}
@@ -33,7 +43,7 @@ $m=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if($m.schema -ne 1 -or $m.scope -cne 'operator-reviewed-production-offline-guest' -or $m.production_agreement_reviewed -isnot [bool] -or !$m.production_agreement_reviewed -or $m.manual_guest_test_authorized -isnot [bool] -or !$m.manual_guest_test_authorized -or $m.publication_approved -isnot [bool] -or $m.publication_approved){throw 'Missing separate production agreement and manual guest review record'}
 if($m.review_reference -notmatch '^https://github\.com/mohammadrezamie/mano-studio/(issues|pull)/[1-9][0-9]*$'){throw 'Expected separate review record reference'}
 if($m.channel -cnotin @('stable','beta') -or $m.version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$' -or ($m.channel -eq 'beta') -ne ($m.version -match '-beta\.')){throw 'Wrong channel/version'}
-if($m.channel -eq 'beta' -and $m.version -in @('1.1.0-beta.1','1.1.0-beta.2')){throw 'Historical Beta tags cannot be reused'}
+if($m.version -in @('1.0.0','1.1.0-beta.1','1.1.0-beta.2')){throw 'Historical release tags cannot be reused'}
 foreach($key in @('setup_sha256','exe_sha256','runtime_sha256','agreement_sha256')){if($m.$key -cnotmatch '^[0-9a-f]{64}$'){throw "Invalid $key"}}
 foreach($key in @('candidate_head','source_tree')){if($m.$key -cnotmatch '^[0-9a-f]{40}$'){throw "Invalid $key"}}
 if($m.candidate_artifact_id -isnot [long] -and $m.candidate_artifact_id -isnot [int]){throw 'Invalid artifact ID'}
@@ -43,6 +53,7 @@ if((Hash $setupPath) -cne $m.setup_sha256 -or (Get-Item -LiteralPath $setupPath)
 $evidencePath=[IO.Path]::GetFullPath($Evidence)
 if(Test-Path -LiteralPath $evidencePath){throw 'Evidence already exists'}
 if($evidencePath -notmatch '^[A-Za-z]:\\' -or !(Test-Path -LiteralPath (Split-Path $evidencePath -Parent) -PathType Container)){throw 'Local evidence parent required'}
+AssertLocalPath (Split-Path $evidencePath -Parent)
 $guid='{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
 $runtimePaths=@("HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$guid","HKCU:\Software\Microsoft\EdgeUpdate\Clients\$guid","HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$guid","HKCU:\Software\WOW6432Node\Microsoft\EdgeUpdate\Clients\$guid")
 $roots=@($env:ProgramFiles,[Environment]::GetFolderPath('ProgramFilesX86'),$env:LOCALAPPDATA) | Sort-Object -Unique
@@ -63,11 +74,13 @@ function RuntimeSnapshot {
   if(!$root){throw 'Unknown runtime root'}
   $dir=Join-Path $root 'Microsoft\EdgeWebView\Application'
   if(Test-Path -LiteralPath $dir){
+   AssertLocalPath $dir
    $directories++
    foreach($version in @(Get-ChildItem -LiteralPath $dir -Directory | Sort-Object Name)){
     $exe=Join-Path $version.FullName 'msedgewebview2.exe'
     if(Test-Path -LiteralPath $exe -PathType Leaf){
      if((Get-Item -LiteralPath $exe).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Runtime executable reparse point'}
+     AssertLocalPath $exe
      $binaries += [ordered]@{root=$root;version=$version.Name;sha256=(Hash $exe);last_write_utc=(Get-Item -LiteralPath $exe).LastWriteTimeUtc.ToString('o')}
     }
    }
@@ -78,7 +91,16 @@ function RuntimeSnapshot {
 function SameRuntime($a,$b){return (($a|ConvertTo-Json -Depth 8 -Compress) -ceq ($b|ConvertTo-Json -Depth 8 -Compress))}
 function AssertRuntime($s){
  if(!$s.registrations.Count -or !$s.binaries.Count){throw 'Registered runtime and actual binary required'}
- if(!@($s.binaries|Where-Object {$_.version -in @($s.registrations|ForEach-Object {$_.version})}).Count){throw 'Runtime binary version does not match registration'}
+ # Reviewed x64 NSIS selector uses the first two registry views, machine first.
+ $selected=@($s.registrations|Where-Object {$_.key -ieq $runtimePaths[0]})
+ $machine=$true
+ if(!$selected.Count){$selected=@($s.registrations|Where-Object {$_.key -ieq $runtimePaths[1]});$machine=$false}
+ if($selected.Count -ne 1){throw 'No eligible x64 installer runtime registration'}
+ $v=$selected[0].version
+ $matching=@($s.binaries|Where-Object {
+  $_.version -ceq $v -and $(if($machine){$_.root -ieq $env:ProgramFiles -or $_.root -ieq [Environment]::GetFolderPath('ProgramFilesX86')}else{$_.root -ieq $env:LOCALAPPDATA})
+ })
+ if(!$matching.Count){throw 'Selected runtime registration has no same-scope matching executable'}
 }
 $regPaths=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
 function Entries {@(Get-ItemProperty $regPaths -ErrorAction SilentlyContinue|Where-Object {$_.DisplayName -like 'Mano Studio Gen2*'})}
@@ -124,7 +146,7 @@ try{
  if($rows.Count -ne 1 -or $rows[0].DisplayVersion -cne $m.version -or $rows[0].DisplayName -cnotin @($name,($name+' '+$m.version))){throw 'Wrong registered installation'}
  $path=(Resolve-Path -LiteralPath ([string]$rows[0].InstallLocation).Trim('"')).Path
  $expectedPath=Join-Path $env:LOCALAPPDATA $name
- if($path -cne $expectedPath){throw 'Unexpected registered install path'}
+ if(![string]::Equals($path,$expectedPath,[StringComparison]::OrdinalIgnoreCase)){throw 'Unexpected registered install path'}
  $exe=LocalFile (Join-Path $path 'mano-studio-gen2.exe')
  $uninstall=LocalFile (Join-Path $path 'uninstall.exe')
  $notice=LocalFile (Join-Path $path 'notices/Evergreen-Agreement.txt')

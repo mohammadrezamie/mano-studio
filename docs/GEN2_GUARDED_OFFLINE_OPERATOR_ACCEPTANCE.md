@@ -25,3 +25,7 @@ python -m scripts.verify_guarded_offline_guest_pair --manifest manifest.json --p
 The verifier checks report consistency and identical exact candidate identity, rejects reused snapshots and runtime changes on skip/uninstall, and explicitly leaves independent process trace/hypervisor review, publisher assent and publication false. It is not proof of actual VM isolation, legal review or an actual guest test. Upgrade/rollback and full data preservation remain separate acceptance tasks. No real guest run performed by this change.
 
 Microsoft documents the bundled standalone installer/detection/conditional execution flow: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution#offline-deployment . That is deployment guidance, not acceptance of legal terms. Graphify Mano index a2b6e4f and exact historical kit/guard sources reviewed.
+
+## Runtime selector hardening
+
+The guest now checks the same two x64 installer registry views in machine-first order, with an actual executable under the corresponding machine or current-user runtime root. Alternate registry views remain part of the absence inventory, but do not prove eligibility. Reject local reparse-point ancestors and historical Stable tags; compare the registered install path using Windows case-insensitive semantics. This is a guest-side check only, not independent hypervisor or process trace evidence. No production authorization or guest run created. The reviewed installer minimum version is unset; re-review this selector if the production package sets a minimum. Graphify Mano consulted.
