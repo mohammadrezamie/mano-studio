@@ -32,6 +32,10 @@ All new services, tools and signing routes must be free of monetary cost to the 
 - When a concrete free provider/application or production trust-key provisioning step is actually actionable, give the owner the exact official link and concise step-by-step instructions, explain what data is required, and ask only for owner-side actions that cannot safely be delegated. Do not request private credentials in chat. Do not ask the owner to provision keys prematurely or repeatedly.
 - If no free trusted provider accepts the project, record the blocker; keep automated installation fail-closed and retain qualified manual downloads with accurate unsigned disclosure. Never bypass checks or spend money to remove the blocker.
 
+## Continuous experience quality per product update (13 December 2026)
+
+The owner requires continuous improvement of aesthetics, optimization and user-friendliness in every product update. Review the affected primary task flow as one package: hierarchy, clear actions, responsive layout, both locales, light/dark themes, focus and error recovery; measure relevant latency or resource use on comparable fixtures; capture real before/after evidence and describe actual changes in release notes. Prefer fewer steps and shared design primitives over new decoration or dependencies. For a narrowly scoped security fix or a non-visual maintenance update, explicitly explain why no UI change is warranted; never delay an urgent qualified patch for cosmetics. Preserve release evidence, native/offline and authenticity gates. No arbitrary performance or completion claims.
+
 ## Next integrated milestone
 
 Forward Beta: establish an evidence-backed product checkpoint, with a coherent RTL/ASM/Computer task flow, UX improvements and measurable performance; implement the next real shared simulation/lesson slice, and prepare the zero-cost trust workflow in parallel. The current issue ledger is the source of truth for scope; record each verified feature and remaining gap in English. A public release decision follows evidence, not the number of commits.
