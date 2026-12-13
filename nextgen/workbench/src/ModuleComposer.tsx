@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {emptyModuleDraft,restoreModuleDraft,rememberModuleDraft} from "./module-draft.js";
+import {emptyModuleDraft,restoreModuleDraft,rememberModuleDraft,encodeModuleDraft,readModuleDraftFile,MODULE_DRAFT_LIMIT} from "./module-draft.js";
 import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
 import {ModuleTopology} from "./ModuleTopology";
 import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,renameModuleInstance,duplicateModuleInstance,moduleDraftDiagnostics,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
@@ -10,11 +10,15 @@ const labels:Record<string,[string,string]>={constant:["Constant","ثابت"],ac
 const errors:Record<string,[string,string]>={MODULE_FORMAT:["Check numeric ranges, width and edge count.","محدوده اعداد، عرض و تعداد لبه‌ها را بررسی کنید."],MODULE_UNCONNECTED:["Connect every required input.","تمام ورودی‌های ضروری را متصل کنید."],MODULE_WIDTH:["A connection has mismatched widths.","عرض دو سر یک اتصال برابر نیست."],MODULE_DRIVER:["An input has multiple drivers.","یک ورودی چند منبع دارد."],MODULE_PORT:["An endpoint is no longer valid.","یکی از درگاه‌های اتصال معتبر نیست."],MODULE_LIMIT:["Expanded circuit exceeds its limits.","مدار از محدودیت تعداد قطعات یا سیم‌ها عبور کرده است."],ARCH_CYCLE:["Resolve the combinational cycle before applying.","قبل از اعمال، چرخه ترکیبی را برطرف کنید."]};
 const emptyRecipe=emptyModuleDraft;
 function initialDraft(){try{return restoreModuleDraft(window.sessionStorage);}catch{return {recipe:emptyRecipe(),restored:false,problem:true};}}
-export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void}){
+export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,onSaveDraft}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void;onSaveDraft:(content:string)=>Promise<"saved"|"cancelled"|"downloaded">}){
  const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
  const label=(key:string)=>labels[key]?.[fa?1:0]??key;
  const [recovery]=useState(initialDraft),[stored,setStored]=useState(true);
  const [history,setHistory]=useState(()=>beginHistory(recovery.recipe)),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
+ const [fileBusy,setFileBusy]=useState(false),[fileStatus,setFileStatus]=useState(""),[incoming,setIncoming]=useState<{name:string;recipe:ModuleRecipe}|null>(null);
+ const fileLock=useRef(false),mounted=useRef(true);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ const blocked=parentBlocked||fileBusy||!!incoming;
  const draft=history.present,diag=moduleDraftDiagnostics(draft),panel=useRef<HTMLDetailsElement>(null);
  useEffect(()=>{try{setStored(rememberModuleDraft(window.sessionStorage,draft));}catch{setStored(false);}},[draft]);
  const choices=availableModuleLinks(draft);
@@ -36,11 +40,29 @@ export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"f
  function setParam(instance:ModuleInstance,key:string,value:number){
   change({...draft,instances:draft.instances.map(i=>i.id===instance.id?{...i,params:{...i.params,[key]:value}}:i)});
  }
+ async function openDraft(file:File|undefined){
+  if(!file||blocked||fileLock.current)return;
+  if(file.size>MODULE_DRAFT_LIMIT||!/\.mano$/i.test(file.name)){setFileStatus("invalid");return;}
+  fileLock.current=true;setFileBusy(true);setFileStatus("");
+  try{const recipe=readModuleDraftFile(await file.arrayBuffer(),file.name);if(mounted.current)setIncoming({name:file.name,recipe});}
+  catch{if(mounted.current)setFileStatus("invalid");}
+  finally{fileLock.current=false;if(mounted.current)setFileBusy(false);}
+ }
+ async function saveDraft(){
+  if(blocked||fileLock.current)return;
+  fileLock.current=true;setFileBusy(true);setFileStatus("");
+  try{const status=await onSaveDraft(encodeModuleDraft(draft));if(mounted.current)setFileStatus(status);}
+  catch{if(mounted.current)setFileStatus("error");}
+  finally{fileLock.current=false;if(mounted.current)setFileBusy(false);}
+ }
  function addLink(){if(!dest||!src||blocked)return;change(connectModulePorts(draft,{from:src.from,output:src.output,to:dest.to,input:dest.input}));}
  return <details className="architectureHelp moduleComposer" data-testid="module-designer" ref={panel} onKeyDown={e=>{if(blocked||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=="z"&&e.key.toLowerCase()!=="y"||(e.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]"))return;e.preventDefault();e.stopPropagation();if(e.shiftKey||e.key.toLowerCase()==="y")redo();else undo();}}>
   <summary>{tr("Design your own module project","طراحی پروژه ماژولی دلخواه")}</summary>
   <p>{tr("Build a local recipe, connect equal-width ports, then review and apply the expanded circuit. The active project remains unchanged until confirmation.","ابتدا ساختار محلی را بسازید، درگاه‌های هم‌عرض را متصل کنید و سپس مدار بازشده را تأیید کنید. تا زمان تأیید، پروژه فعال تغییر نمی‌کند.")}</p>
   <p role="status" data-testid="module-draft-recovery" data-stored={stored} data-restored={recovery.restored}>{!stored?tr("Session recovery unavailable. Apply or copy your work before leaving.","بازیابی نشست در دسترس نیست. پیش از خروج، کار خود را اعمال یا کپی کنید."):recovery.problem?tr("An invalid draft was discarded. This editor is independent of the active circuit.","پیش‌نویس نامعتبر حذف شد. این ویرایشگر مستقل از مدار فعال است."):recovery.restored?tr("Local draft restored for this session. Undo history is not persisted.","پیش‌نویس محلی این نشست بازیابی شد. تاریخچه واگرد ذخیره نمی‌شود."):tr("Local draft is saved for this session only.","پیش‌نویس محلی فقط برای این نشست ذخیره می‌شود.")}</p>
+  <div className="seqControls"><button data-testid="module-draft-save" disabled={blocked} onClick={saveDraft}>{tr("Save authoring draft","ذخیره پیش‌نویس طراحی")}</button><label>{tr("Open authoring draft (.mano)","بازکردن پیش‌نویس طراحی (.mano)")}<input type="file" accept=".mano" data-testid="module-draft-open" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void openDraft(file);}}/></label></div>
+  {incoming&&<div role="group" className="rtlReplacePrompt" data-testid="module-draft-confirm" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();setIncoming(null);setFileStatus("cancelled");}}}><p>{tr("Replace only this authoring draft with:","فقط پیش‌نویس طراحی جایگزین شود با:")} <bdi>{incoming.name}</bdi> · {incoming.recipe.instances.length} / {incoming.recipe.links.length}</p><button data-testid="module-draft-keep" disabled={parentBlocked} onClick={()=>{setIncoming(null);setFileStatus("cancelled");}}>{tr("Keep current draft","حفظ پیش‌نویس فعلی")}</button><button data-testid="module-draft-replace" disabled={parentBlocked} onClick={()=>{change(incoming.recipe);setIncoming(null);setFileStatus("loaded");}}>{tr("Replace draft only","فقط جایگزینی پیش‌نویس")}</button></div>}
+  {fileStatus&&<p role="status" data-testid="module-draft-file-status" data-status={fileStatus}>{{saved:tr("Draft saved.","پیش‌نویس ذخیره شد."),downloaded:tr("Draft downloaded.","پیش‌نویس دانلود شد."),loaded:tr("Draft loaded; active circuit unchanged.","پیش‌نویس باز شد؛ مدار فعال تغییر نکرد."),cancelled:tr("Cancelled; draft unchanged.","لغو شد؛ پیش‌نویس تغییر نکرد."),invalid:tr("Invalid or incompatible authoring draft.","پیش‌نویس نامعتبر یا ناسازگار است."),error:tr("Draft could not be saved.","ذخیره پیش‌نویس انجام نشد.")}[fileStatus as "saved"|"downloaded"|"loaded"|"cancelled"|"invalid"|"error"]}</p>}
   <div className="seqControls">
    <button data-testid="module-load-active" disabled={blocked||!active||!/^\d{1,3}$/.test(steps)||Number(steps)>128} onClick={()=>active&&change({...active,steps:Number(steps)})}>{tr("Copy active recipe","کپی ساختار فعال")}</button>
    <button data-testid="module-load-example" disabled={blocked} onClick={()=>change(accumulatorMemoryRecipe())}>{tr("Load example","بارگذاری نمونه")}</button>

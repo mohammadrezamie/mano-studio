@@ -55,3 +55,10 @@ export function rememberModuleDraft(storage,recipe){
   return false;
  }
 }
+
+/** A draft file is not a runnable project. Accept only the explicit .mano
+ * authoring envelope, bounded bytes and fatal UTF-8 decoding. */
+export function readModuleDraftFile(bytes,name){
+ check(bytes instanceof ArrayBuffer&&bytes.byteLength<=MODULE_DRAFT_LIMIT&&typeof name==="string"&&/\.mano$/i.test(name));
+ return decodeModuleDraft(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes));
+}

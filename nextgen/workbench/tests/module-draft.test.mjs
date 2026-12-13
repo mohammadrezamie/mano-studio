@@ -34,3 +34,13 @@ test("storage recovery is isolated, bounded and fails closed",()=>{
  assert.equal(d.rememberModuleDraft({...storage,setItem(){throw Error("quota");}},recipe),false);
  assert.equal(d.restoreModuleDraft({...storage,getItem(){throw Error("disabled");}}).problem,true);
 });
+
+test("draft files are bounded UTF-8 and distinct from executable project files",()=>{
+ const recipe=m.accumulatorMemoryRecipe();
+ recipe.instances[0].params.value=NaN;
+ const raw=d.encodeModuleDraft(recipe);
+ const bytes=new TextEncoder().encode(raw).buffer;
+ assert.deepEqual(d.readModuleDraftFile(bytes,"lesson.MANO"),recipe);
+ for(const name of ["lesson.json","lesson.mano.exe","lesson"])assert.throws(()=>d.readModuleDraftFile(bytes,name));
+ for(const b of [new Uint8Array([0xff,0xfe]).buffer,new TextEncoder().encode("\uFEFF"+raw).buffer,new ArrayBuffer(d.MODULE_DRAFT_LIMIT+1),new TextEncoder().encode('{"format":"mano-project","version":2}').buffer])assert.throws(()=>d.readModuleDraftFile(b,"lesson.mano"));
+});
