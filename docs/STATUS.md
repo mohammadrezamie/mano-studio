@@ -1,3 +1,7 @@
+## 2026-12-13 — safe bilingual translation copy
+
+Both converters expose a shared explicit clipboard action on validated output. Forward copy uses the same annotated payload as Save As, preserving guided and inherited round-trip warnings (including beyond the file export limit); reverse copy uses the same RTL payload as Save As. Clipboard denial/unavailability offers the exact payload for manual selection, not raw unannotated instructions. Pending source replacements and saves block copying; stale completions do not claim a new draft was copied. New bilingual browser tests cover exact payloads, guided/round-trip comments, clipboard denial and stale completion. No native clipboard permission, dependency or engine change. Graphify 23ac478 main-only consulted; exact forward code inspected. Full qualification pending.
+
 ## 2026-12-13 — polling prediction, execution and feedback milestone
 
 Eight optional bilingual checkpoint predictions now accompany the native I/O lesson. Answers reveal only after matching actual observed checkpoints; no extra native calls or second simulator, no score on divergent trace, and session-local reset. Consolidated with Academy navigation and safe replay; focused literal key comparison performed, unit and bilingual browser tests authored, full exact-head qualification pending. Graphify 7dc0264 main-only and exact forward source consulted. No frozen release changes.

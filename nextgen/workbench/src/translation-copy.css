@@ -1,0 +1,8 @@
+.translationCopy{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+.translationCopyActions{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-width:0}
+.translationCopyActions button{min-height:40px;max-width:100%;white-space:normal;text-align:start}
+.translationCopyActions svg{flex:none}
+.translationCopyActions span{min-width:0;overflow-wrap:anywhere}
+.translationCopyFallback{display:grid;gap:6px;min-width:0;font-size:12px}
+.translationCopyFallback textarea{width:100%;min-width:0;min-height:112px;max-height:320px;resize:vertical;background:var(--canvas);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px;font:13px/1.6 var(--code-font)}
+@media(max-width:600px){.translationCopyActions button{min-height:44px;width:100%}}

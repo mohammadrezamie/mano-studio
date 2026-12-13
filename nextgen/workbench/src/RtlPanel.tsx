@@ -14,6 +14,7 @@ import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {RtlExamples} from "./RtlExamples";
 import {RtlSymbolPad} from "./RtlSymbolPad";
 import {AssemblyRtlPanel} from "./AssemblyRtlPanel";
+import {CopyTranslation} from "./CopyTranslation";
 import type {RtlExample} from "./exampleCatalog";
 import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,rtlDiagnosticSpan,roundTripCaveats,roundTripExportNotes} from "./rtl";
 import type {Mode,Translation,Diagnostic,RtlEditorSelection,RtlSelectionBridge} from "./rtl";
@@ -63,14 +64,15 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   ? (locatedError?`${t.line} ${locatedError.line}, ${t.column} ${locatedError.column} · `:"")+editorError.code+" · "+editorError.message
   : "";
  const roundTrip=useMemo(()=>result?roundTripCaveats(source):null,[result,source]);
- const assemblyFile=useMemo(()=>{
+ const assemblyClipboard=useMemo(()=>{
   if(!result)return null;
   const notes=result.guidance?[t.guidance,result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"?t.guidanceScratch:"",result.guidance==="MANO_SEQUENCE_WRAP16"?t.guidanceWrap:"",result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"?t.guidanceBitwise:"",result.guidance==="MANO_SEQUENCE_SHIFT_E"?t.guidanceShift:"",result.guidance.startsWith("MANO_SEQUENCE_STORE")?t.guidanceStore:"",result.guidance.endsWith("CLEARS_E")?t.guidanceClearsE:"",result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")?t.guidanceUnsigned:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"?t.guidancePreserveE:"",result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"?t.guidanceUnsignedShift:""].filter(Boolean):[];
   const assemblyContent=result.guidance?buildGuidedAssembly({language:lang,guidance:result.guidance??"",notes,assembly:result.assembly}):result.assembly+"\n";
   const roundTripNotes=roundTrip?roundTripExportNotes(roundTrip).filter(note=>!result.assembly.split("\n").includes(note)):[];
   const content=roundTripNotes.length?assemblyContent+"\n"+roundTripNotes.join("\n")+"\n":assemblyContent;
-  return assemblyExportWithinLimit(content,SOURCE_LIMIT_BYTES);
+  return content;
  },[result,roundTrip,lang,t]);
+ const assemblyFile=useMemo(()=>assemblyClipboard===null?null:assemblyExportWithinLimit(assemblyClipboard,SOURCE_LIMIT_BYTES),[assemblyClipboard]);
  const exportTooLarge=!!result&&assemblyFile===null;
  const computerTooLarge=!!result&&!result.guidance&&result.lines.length>BASIC_COMPUTER_WORDS;
  const exportLimitId=exportTooLarge?"rtl-assembly-export-limit":undefined;
@@ -300,6 +302,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  </RtlReplacePrompt>}
  <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={switchEditorView} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
  <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={locatedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} aria-invalid={invalidSource||undefined} aria-describedby={desktopSourceBlocked?"source-recovery-rtl":sourceDiagnostic?RTL_SOURCE_DIAGNOSTIC_ID:undefined} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={unresolvedId} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ {result&&assemblyClipboard!==null&&<CopyTranslation id="rtl" lang={lang} active={forwardVisible} content={assemblyFile??assemblyClipboard} disabled={busy||reading||exporting||replacementPending} annotated={!!result.guidance||!!(roundTrip?.operands||roundTrip?.data||roundTrip?.layout||roundTrip?.guided)}/>}
  {unresolvedOperands&&<div className="rtlActions">
   <p id="rtl-unresolved-operands" data-testid="rtl-unresolved-operands" className="rtlError" role="status">
    {lang==="fa"?`${unresolvedOperands.count.toLocaleString("fa-IR")} عملوند هنوز آدرس ندارد. `:`${unresolvedOperands.count} ${unresolvedOperands.count===1?"operand has":"operands have"} no address yet. `}
