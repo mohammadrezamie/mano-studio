@@ -1,0 +1,5 @@
+# Guided logical accumulator shifts
+
+The forward development line supports explicit standalone guided expressions `AC <- AC << n` and `AC <- AC >> n` for constant counts 0–16, including supported radix/localized literals and fully parenthesized constant arithmetic. Strict Mano matching is unchanged. The sequence uses real CLE/CIL or CLE/CIR instructions; each iteration inserts zero and E becomes the last discarded bit. A count of zero uses CMA twice and preserves E. No scratch word, invented opcode, arithmetic right shift, implicit wrapping of the count, or multi-assignment extension. PC, SC, timing and interrupt equivalence are not claimed. Existing guided warnings and annotated export identifiers are reused, with localized count error and shift explanation.
+
+Independent test enumerates 2 directions × 17 counts × 65,536 AC values × 2 initial E states = 4,456,448 cases, plus production CPU edge tests and malformed-input cases. This is a planned test count, not a passed result until actual CI completes. Graphify Mano a2b6e4f and current exact sources reviewed. Frozen release candidates unchanged.
