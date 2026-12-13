@@ -1,0 +1,10 @@
+import type {TraceEvent} from "./trace-navigation.js";
+export type CpuCacheConfig={ways:1|2|4|8;replacement:"fifo"|"lru";policy:"back"|"through"};
+export type CpuCachePrepared={image:[number,number][];events:TraceEvent[];throughClock:number};
+export type CpuCacheTotals={hits:number;misses:number;reads:number;writes:number};
+export type CpuCacheFrame=TraceEvent&{value:number;hit:boolean;tag:number;set:number;offset:number;way:number;evicted_block:number|null;written_back:boolean;ram_reads:number;ram_writes:number;line:{data:number[];dirty:boolean};totals:CpuCacheTotals};
+export type CpuCacheReply=CpuCacheConfig&{through_clock:number;frames:CpuCacheFrame[]};
+export function prepareCpuCacheReplay(image:unknown,events:unknown,throughClock:number,recordedClocks:number):CpuCachePrepared|null;
+export function validateCpuCacheReply(reply:unknown,prepared:CpuCachePrepared,config:CpuCacheConfig):reply is CpuCacheReply;
+export function cpuCacheStats(frames:CpuCacheFrame[]):{byKind:Record<TraceEvent["kind"],{hits:number;misses:number}>;totals:CpuCacheTotals};
+export function cpuCacheWindow(length:number,index:number,maximum?:number):{start:number;end:number};
