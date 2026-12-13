@@ -47,18 +47,18 @@ Beta installs separately from Stable. Hosted coexistence and independent uninsta
 | Version | Availability | Milestone |
 |---|---|---|
 | Stable 1.0.0 | Public | Current manual download |
-| Stable 1.0.1 | Internal candidate | Security maintenance, hosted upgrade and Persian native export acceptance |
+| Stable 1.0.1 | Internal candidate | Security maintenance, hosted upgrade, native Persian export and manual recovery |
 | Beta 1.1.0-beta.1 | Public prerelease | Current separate Beta download |
-| Beta 1.1.0-beta.2 | Internal candidate | Eight exact qualification workflows passed; final release gates remain |
+| Beta 1.1.0-beta.2 | Internal candidate | Eight exact qualification workflows and manual recovery passed; final release gates remain |
 | Forward Academy | Development | Modular architecture, guided curriculum and interactive design |
 
 ### Stable 1.0.1
 
-The frozen security-maintenance candidate passed its exact build and hosted upgrade. The separate [real installed Persian Save As acceptance](https://github.com/mohammadrezamie/mano-studio/actions/runs/49046692063) passed literal UTF-8 output, cancel and confirmed overwrite. Sampled preference persistence passed. The earlier internal localized smoke failure remains recorded; disconnected bootstrap, rollback and final release/authenticity gates are not all cleared. No public 1.0.1 download yet.
+The frozen security-maintenance candidate passed its exact build and hosted upgrade. The separate [real installed Persian Save As acceptance](https://github.com/mohammadrezamie/mano-studio/actions/runs/49046692063) passed literal UTF-8 output, cancel and confirmed overwrite. Sampled preference persistence passed. The [manual recovery and embedded runtime review](https://github.com/mohammadrezamie/mano-studio/actions/runs/49047714987) also passed. The earlier internal localized smoke failure remains recorded; clean disconnected bootstrap, full data preservation and final redistribution/authenticity review remain open. No public 1.0.1 download yet.
 
 ### Beta 2
 
-The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. A real installed Windows interaction test also passed sampled language, theme, transparency, motion and onboarding persistence across restarts and Beta 1 → Beta 2 upgrade, with sampled Stable/Beta settings isolation. Full data preservation, rollback, clean disconnected bootstrap and final redistribution/authenticity acceptance remain incomplete. The candidate is not yet a public download. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
+The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. A real installed Windows interaction test also passed sampled language, theme, transparency, motion and onboarding persistence across restarts and Beta 1 → Beta 2 upgrade, with sampled Stable/Beta settings isolation. [Native Persian Save As and manual recovery](https://github.com/mohammadrezamie/mano-studio/actions/runs/49047308619) passed on the exact candidate. Full data preservation, clean disconnected bootstrap and final redistribution/authenticity acceptance remain incomplete. The candidate is not yet a public download. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
 
 | Development lane | Checkpoint |
 |---|---|
@@ -67,6 +67,8 @@ The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build
 | Stable security maintenance | [Stable 1.0.1 review #483](https://github.com/mohammadrezamie/mano-studio/pull/483) · [Hosted upgrade passed](https://github.com/mohammadrezamie/mano-studio/actions/runs/49043616534) · [Security tracking #659](https://github.com/mohammadrezamie/mano-studio/issues/659) |
 | Academy and simulation | [Guided learning and cross-chapter composition #648](https://github.com/mohammadrezamie/mano-studio/pull/648) |
 | Future visual identity | [Faceted IC/M orbit design #652](https://github.com/mohammadrezamie/mano-studio/pull/652), integrated in forward development only |
+
+Both channels' three independent native reports were cross-checked in [run 49048160014](https://github.com/mohammadrezamie/mano-studio/actions/runs/49048160014). [Durable audited report](docs/release-evidence/december-2026-native-audit.json) · [Evidence provenance](docs/release-evidence/december-2026-provenance.json). The packages remain unsigned and no automatic installation or public promotion is authorized.
 
 ### Candidate highlights
 

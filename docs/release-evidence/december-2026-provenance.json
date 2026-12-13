@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "run": 49048160014,
+  "head": "ad60142c61c6d8acec67b9ef50ed7ddab4f2fecb",
+  "artifact": 16648415655,
+  "archive_sha256": "128147bc78da791d6bc49cc8f1e7dd6e363fbeb7ad6118942e0927e1562a9f41",
+  "member": "december-release-evidence.json",
+  "file_sha256": "ce883b47302b58561f5a401c7c708792c1acf35d61553709c99d4f114e026c5d",
+  "publication_approved": false
+}
