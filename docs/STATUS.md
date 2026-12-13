@@ -1,3 +1,7 @@
+## 2026-12-13 — polling visual and interaction quality package
+
+Scoped native polling lesson dashboard, observed selected-clock registers, accessible prediction choices, compact feedback history, stronger Academy entry hierarchy, and memoized reference comparison. No new runtime or external dependencies, no simulated values, no claimed timing gains. Bilingual compact-layout and trace-display regression authored; stacked on #686 to preserve in-flight qualification. Full browser/native gates pending. Graphify main 7dc0264 and actual forward source consulted.
+
 ## 2026-12-13 — polling prediction, execution and feedback milestone
 
 Eight optional bilingual checkpoint predictions now accompany the native I/O lesson. Answers reveal only after matching actual observed checkpoints; no extra native calls or second simulator, no score on divergent trace, and session-local reset. Consolidated with Academy navigation and safe replay; focused literal key comparison performed, unit and bilingual browser tests authored, full exact-head qualification pending. Graphify 7dc0264 main-only and exact forward source consulted. No frozen release changes.

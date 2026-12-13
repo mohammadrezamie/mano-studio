@@ -5251,10 +5251,17 @@ test("Guided polling routes every explicit native action and isolates the indepe
     if(i===2){
      assert.equal(await get("cpu-polling-prediction-score").getAttribute("data-answered"),"1");
      assert.equal(await get("cpu-polling-meter").evaluate(el=>el.value),3);
+     assert.equal(await get("cpu-polling-register-PC").locator("bdi").textContent(),"101");
+     assert.equal(await get("cpu-polling-register-AC").locator("bdi").textContent(),"A5C3");
      await get("cpu-polling-lesson").locator("tbody tr").first().locator("button").click();await get("cpu-polling-replay").waitFor();assert.equal(await get("cpu-polling-next").isDisabled(),true);
+     assert.equal(await get("cpu-polling-register-PC").locator("bdi").textContent(),"101");
      await get("cpu-polling-return-live").click();assert.equal(await get("cpu-polling-replay").count(),0);assert.equal(await get("cpu-polling-next").isEnabled(),true);
      assert.equal(await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length),i+2);
      await mkdir("visual-evidence",{recursive:true});await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-guide-"+lang+".png",animations:"disabled"});
+     await page.setViewportSize({width:1024,height:768});await page.emulateMedia({reducedMotion:"reduce"});
+     assert.equal(await get("cpu-polling-snapshot").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+     assert.equal(await get("cpu-polling-return-live").count(),0);
+     await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-compact-"+lang+".png",animations:"disabled"});
      await get("nav-learn").click();await get("jump-academy-io").click();await get("learn-io-polling").click();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"3");assert.equal(await get("cpu-polling-next").isEnabled(),true);
     }
    }
