@@ -77,6 +77,11 @@ export default function MonacoRtl(props:Props){
      return selection?{anchor:m.getOffsetAt(selection.getSelectionStart()),
       head:m.getOffsetAt(selection.getPosition())}:null;
     },
+    selectRows:(first,last)=>{
+     if(first<1||last<first||last>m.getLineCount())return false;
+     e.setSelection(new monaco.Selection(first,1,last,m.getLineMaxColumn(last)));
+     e.revealLineInCenterIfOutsideViewport(first);e.focus();return true;
+    },
     restore:(selection,source,focus)=>{
      syncSource(m,source);
      const anchor=m.getPositionAt(selection.anchor);

@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {chromium} from "playwright";
+test("Native instruction origins: bilingual navigation, guided repetition, reverse ranges and invalid map",async()=>{
+ const url="http://127.0.0.1:4398";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4398","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let ready=false;for(let i=0;i<100;i++){try{ready=(await fetch(url)).ok;if(ready)break;}catch{}await new Promise(r=>setTimeout(r,200));}assert.ok(ready);
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:1024,height:768}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.badOrigin=false;
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="translate_rtl"&&args.mode==="auto")return {assembly:"ORG 100\nCLA\nORG 200\nHEX 0005\nEND",lines:[4],guidance:null,program:{entry:256,words:2,data_words:1},origins:[[4,2,2]]};
+      if(command==="translate_rtl")return {assembly:"CLA\nINC\nSTA 200",lines:[2,2,2],guidance:"MANO_SEQUENCE_STORE_CLOBBERS_AC",origins:window.badOrigin?[[2,1,1],[2,2,2],[2,3,99]]:[[2,1,1],[2,2,2],[2,3,3]]};
+      if(command==="translate_assembly"&&args.mode==="program")return {rtl:"MANO-PROGRAM 1\nENTRY 100\n\nWORD 100 7800\n# CLA\nT0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nD7 I' T3: AC ← 0, SC ← 0\n\nDATA 200 0005\nEND-PROGRAM",lines:[2],data_words:0,symbolic:true,layout_omitted:false,program:{entry:256,words:2,data_words:1},origins:[[2,4,9]]};
+      if(command==="translate_assembly")return {rtl:"# CLA\nAC ← 0\n\n# HLT\nS ← 0\n\n# notice",lines:[2,3],data_words:0,symbolic:false,layout_omitted:false,origins:[[2,1,2],[3,4,5]]};
+      return {};
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const select=async id=>get(id).evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd));
+    await page.goto(url);await get("nav-rtl").click();
+    if(!await get("rtl-source").isVisible())await get("rtl-editor-toggle").click();
+    const source="# فارسی\nM[200] ← 1";
+    await get("rtl-source").fill(source);await get("rtl-mode").selectOption("guided");await get("rtl-convert").click();
+    await get("rtl-origins").locator("summary").click();
+    await get("rtl-origin-row-3").waitFor();
+    assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
+    await get("rtl-origin-source-2").click();assert.equal(await select("rtl-source"),"M[200] ← 1");
+    await get("rtl-origin-output-3").click();assert.equal(await select("rtl-output"),"STA 200");
+    await get("rtl-origin-previous-instruction").click();assert.equal(await get("rtl-origin-row-2").getAttribute("data-selected"),"true");
+    await get("rtl-origin-next-instruction").click();assert.equal(await get("rtl-origin-row-3").getAttribute("data-selected"),"true");
+    assert.match(await get("rtl-origin-metrics").innerText(),/3 \/ 3/);
+    await get("rtl-editor-toggle").click();
+    await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+    await get("rtl-origin-source-1").click();
+    await get("rtl-editor-toggle").click();
+    assert.equal(await select("rtl-source"),"M[200] ← 1");
+    await get("rtl-origin-search").fill("o:2");await page.waitForFunction(()=>document.querySelectorAll('[data-testid^="rtl-origin-row-"]').length===1);assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),1);
+    await get("rtl-origin-search").fill("s:2");await get("rtl-origin-row-3").waitFor();assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
+    await page.setViewportSize({width:520,height:768});
+    assert.equal(await get("rtl-origins").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+    await get("rtl-source").fill(source+"\n");assert.equal(await get("rtl-origins").count(),0);
+    await page.evaluate(()=>window.badOrigin=true);await get("rtl-convert").click();await get("rtl-error").waitFor();
+    assert.equal(await get("rtl-origins").count(),0);assert.equal(await get("rtl-output").inputValue(),"");
+    await get("direction-reverse").click();await get("reverse-source").fill("# comment\nCLA\nHLT");await get("reverse-convert").click();
+    await get("reverse-origins").locator("summary").click();await get("reverse-origin-output-2").click();
+    assert.equal(await select("reverse-output"),"# HLT\nS ← 0");
+    await get("reverse-origin-source-1").click();assert.equal(await select("reverse-source"),"CLA");
+    await get("reverse-origin-search").fill("o:7");await get("reverse-origin-row-1").waitFor({state:"detached"});assert.equal(await get("reverse-origin-list").locator("[data-testid^=reverse-origin-row-]").count(),0);
+    await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0005\nEND");assert.equal(await get("reverse-origins").count(),0);
+    await get("reverse-mode").selectOption("program");await get("reverse-convert").click();
+    await get("reverse-origins").locator("summary").click();
+    await get("reverse-origin-output-1").click();
+    const block=await select("reverse-output");
+    assert.ok(block.startsWith("WORD 100 7800\n# CLA"));assert.ok(block.endsWith("AC ← 0, SC ← 0"));assert.ok(!block.includes("DATA 200"));
+    const program=await get("reverse-output").inputValue();
+    await get("direction-forward").click();await get("rtl-source").fill(program);
+    await get("rtl-mode").selectOption("auto");await get("rtl-convert").click();
+    // Program source anchor in this fixture is its WORD declaration (row 4).
+    await get("rtl-origins").locator("summary").click();await get("rtl-origin-output-1").click();
+    assert.equal(await select("rtl-output"),"CLA");
+    await get("rtl-origin-gaps").locator("summary").click();
+    await get("rtl-origin-gap-3").click();assert.equal(await select("rtl-output"),"ORG 200\nHEX 0005\nEND");
+    await get("rtl-origin-search").fill("o:4");await get("rtl-origin-row-1").waitFor({state:"detached"});assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
