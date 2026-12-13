@@ -4,7 +4,6 @@ import io
 import json
 from pathlib import Path, PureWindowsPath
 import re
-import tempfile
 import zipfile
 
 from publish_gen2_v1 import api, digest, gh, need, read_zip, sha
@@ -142,33 +141,8 @@ def verify_remote(r, hashes, notes, *, draft):
 
 
 def publish(a, files, hashes, notes):
-    need(not any(r["ref"] == "refs/tags/"+TAG for r in api(API+"/git/matching-refs/tags/"+TAG)), "Tag already exists; do not overwrite")
-    pages = json.loads(gh("api", "--paginate", "--slurp", API+"/releases?per_page=100"))
-    need(not any(r["tag_name"] == TAG for page in pages for r in page), "Release already exists; inspect instead of overwrite")
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        for n,b in files.items():
-            (root/n).write_bytes(b)
-        (root/"notes.md").write_text(notes,encoding="utf-8")
-        gh("release","create",TAG,"--repo",REPO,"--draft","--prerelease","--latest=false","--target",CANDIDATE_HEAD,"--title","Mano Studio "+TAG,"--notes-file",str(root/"notes.md"),*[str(root/n) for n in sorted(files)])
-        pages = json.loads(gh("api","--paginate","--slurp",API+"/releases?per_page=100"))
-        matches = [r for page in pages for r in page if r["tag_name"] == TAG]
-        need(len(matches)==1,"New draft absent or ambiguous")
-        draft = api(API+"/releases/"+str(matches[0]["id"]))
-        verify_remote(draft, hashes, notes, draft=True)
-        request = root/"publish.json"
-        request.write_text(json.dumps({"draft":False,"prerelease":True,"make_latest":"false"}),encoding="utf-8")
-        result = json.loads(gh("api","--method","PATCH",API+"/releases/"+str(draft["id"]),"--input",str(request)))
-        verify_remote(result,hashes,notes,draft=False)
-        remote = api(API+"/releases/tags/"+TAG)
-        verify_remote(remote,hashes,notes,draft=False)
-        ref = api(API+"/git/ref/tags/"+TAG)
-        need(ref["object"]["type"]=="commit" and ref["object"]["sha"]==CANDIDATE_HEAD,"Published tag mismatch")
-        downloads = root/"downloaded"
-        downloads.mkdir()
-        gh("release","download",TAG,"--repo",REPO,"--dir",str(downloads))
-        need({p.name:digest(p.read_bytes()) for p in downloads.iterdir() if p.is_file()}==hashes,"Published download digest mismatch")
-        print(result["html_url"])
+    """Retired: owner rejected the runtime-required package scope."""
+    raise ValueError("Runtime-required publication retired by owner; full offline Setup required")
 
 
 def main():
@@ -185,11 +159,7 @@ def main():
         _, hashes, q = inspect(args.run_id,args.artifact_id,args.artifact_sha256,args.review_head)
         print(json.dumps({"assets":hashes,"qualification":q},indent=2))
     else:
-        a = json.loads(APPROVAL.read_text(encoding="utf-8"))
-        notes = NOTES.read_text(encoding="utf-8")
-        files, hashes, _ = inspect(a["run_id"],a["artifact_id"],a["artifact_sha256"],a["review_head"])
-        validate_approval(a,hashes,notes)
-        publish(a,files,hashes,notes)
+        raise SystemExit("Runtime-required publication retired by owner; full offline Setup required")
 
 
 if __name__ == "__main__":

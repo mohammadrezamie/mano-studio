@@ -1,3 +1,7 @@
+## Binding packaging correction — 13 December 2026
+
+The owner rejected the unapproved Beta 2 switch to a runtime-required Setup. Restore full offline prerequisites to both channels; skip a suitable installed runtime or install the bundled one when missing. No new runtime-dependent official package, scope change or silent substitute without separate owner approval. Prior public assets remain immutable. Read [release policy](RELEASE_POLICY.md). The lightweight publication workflow is changed to read-only historical contract validation; no automatic installation or offline success is claimed.
+
 ## Latest checkpoint — 13 December 2026: public Beta 2
 
 - [Beta 2](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) is public, release ID 480666313, with six verified assets. Setup 5,750,620 bytes; Portable 8,058,564 bytes. Stable 1.0.0 remains Latest. [Publication](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463) passed, after [final candidate](https://github.com/mohammadrezamie/mano-studio/actions/runs/49142887989) and [independent exact-byte audit](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143532271).

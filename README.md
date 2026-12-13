@@ -39,10 +39,12 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 ## Download
 
+> **Packaging correction (13 December 2026):** the 5.75 MB Beta 2 Setup requires a preinstalled runtime and does not meet the owner's self-contained offline installer requirement. It remains visible below for release history, not as the recommended compliant installer. The next Stable and Beta Setup must bundle prerequisites, skip an existing suitable WebView2 runtime, and install it locally if missing. The corrected offline packages are not public yet. See [binding release policy](docs/RELEASE_POLICY.md).
+
 | Channel | Windows x64 | Status |
 |---|---|---|
 | **Stable 1.0.0** | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) | Public |
-| **Beta 1.1.0-beta.2** | [Setup EXE (5.75 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-Setup-v1.1.0-beta.2-x64.exe) · [Portable ZIP (8.06 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-v1.1.0-beta.2-Windows-x64.zip) | [Public prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) |
+| Beta 1.1.0-beta.2 (packaging deviation) | [Setup EXE (5.75 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-Setup-v1.1.0-beta.2-x64.exe) · [Portable ZIP (8.06 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-v1.1.0-beta.2-Windows-x64.zip) | [Historical noncompliant Setup](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) |
 | Beta 1.1.0-beta.1 (historical) | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | [Previous prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) |
 
 [Stable notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) · [Beta notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) · [Checksums and installation](docs/DOWNLOADS.md) · [Report a bug](https://github.com/mohammadrezamie/mano-studio/issues)
@@ -60,7 +62,7 @@ Beta installs separately from Stable. Hosted coexistence, in-place Beta 1 → Be
 | Stable 1.0.0 | Public | Current manual download |
 | Stable 1.0.1 | Internal candidate | Security maintenance, hosted upgrade, native Persian export and manual recovery |
 | Beta 1.1.0-beta.1 | Historical prerelease | Previous separate Beta download |
-| Beta 1.1.0-beta.2 | Public prerelease | Security remediation, expanded Academy and compact runtime-required Setup; exact hosted upgrade and rollback passed |
+| Beta 1.1.0-beta.2 | Published packaging deviation | Product/security fixes retained; full offline Setup correction required |
 | Forward Academy | Development | Modular architecture, guided curriculum and interactive design |
 
 ### Stable 1.0.1
@@ -69,7 +71,7 @@ The frozen security-maintenance candidate passed its exact build and hosted upgr
 
 ### Beta 2
 
-The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. A real installed Windows interaction test also passed sampled language, theme, transparency, motion and onboarding persistence across restarts and Beta 1 → Beta 2 upgrade, with sampled Stable/Beta settings isolation. [Native Persian Save As and manual recovery](https://github.com/mohammadrezamie/mano-studio/actions/runs/49047308619) passed on the exact candidate. The system-runtime-required manual package is now a [public prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2). Final native acceptance and independent exact-byte audit passed; the [publication workflow](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463) verified the public asset bytes. Full settings/unsaved-draft preservation and bundled-runtime offline bootstrap remain unqualified. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
+The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. A real installed Windows interaction test also passed sampled language, theme, transparency, motion and onboarding persistence across restarts and Beta 1 → Beta 2 upgrade, with sampled Stable/Beta settings isolation. [Native Persian Save As and manual recovery](https://github.com/mohammadrezamie/mano-studio/actions/runs/49047308619) passed on the exact candidate. The system-runtime-required manual package was published as a [prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2), but the owner rejected the packaging scope deviation. It is not a compliant replacement for the offline Setup. Final native acceptance and independent exact-byte audit passed; the [publication workflow](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463) verified the public asset bytes. Full settings/unsaved-draft preservation and bundled-runtime offline bootstrap remain unqualified. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
 
 | Development lane | Checkpoint |
 |---|---|

@@ -23,7 +23,9 @@ Setup includes the offline Microsoft WebView2 Evergreen installer and reuses an 
 
 The five exact Stable candidate workflows passed. Stable v1.0.0 remains GitHub Latest. The source and binary readback below distinguishes the Stable release from the separate Beta.
 
-## Public Beta prerelease — v1.1.0-beta.2 (current)
+## Published Beta prerelease — v1.1.0-beta.2 (packaging deviation; historical link)
+
+**Owner correction:** this compact Setup does not meet the required fully offline installation contract. The runtime-required route is retired for new releases. Retain the historical bytes and hashes without recommending them as the self-contained installer. The corrected full offline Setup is not yet published.
 
 Published 13 December 2026 at 18:00 UTC (release ID 480666313; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463)). Separate Beta channel; Stable v1.0.0 remains GitHub Latest.
 
