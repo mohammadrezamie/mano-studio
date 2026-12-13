@@ -4941,6 +4941,7 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("nav-home").click();await get("home-project-input").setInputFiles({name:"composed.mano",mimeType:"application/json",buffer:Buffer.from(composed.content)});await get("home-architecture-confirm").waitFor();await get("home-architecture-confirm").click();await get("arch-node-Acc_Q").waitFor();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");assert.equal(await get("arch-steps").inputValue(),"8");
  await get("module-designer").locator("summary").click();
  await get("module-load-active").click();assert.equal(await get("module-edges").inputValue(),"8");
+ await mkdir("visual-evidence",{recursive:true});await get("module-topology").screenshot({path:"visual-evidence/module-topology-"+lang+".png",animations:"disabled"});
  await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);
  await get("module-add").click();await get("module-kind").selectOption("probe");await get("module-add").click();
  await get("module-param-M1-value").fill("15");assert.equal(await get("module-apply").isDisabled(),true);
