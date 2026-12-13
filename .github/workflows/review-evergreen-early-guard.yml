@@ -11,7 +11,7 @@ jobs:
   guard:
     if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/early-installer-agreement-guard'
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,3 +32,10 @@ jobs:
       - name: Compile synthetic installer and test early refusal
         shell: pwsh
         run: ./nextgen/release-checks/evergreen-guard/test_guard_processes.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evergreen-interactive-synthetic-review
+          path: ${{ runner.temp }}/evergreen-interactive-synthetic.json
+          if-no-files-found: warn
+          retention-days: 7

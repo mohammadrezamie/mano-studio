@@ -21,6 +21,7 @@ try {
         if (Test-Path -LiteralPath $dest) { throw "Unexpected payload side effect for $argsText" }
         Write-Host "Refused $argsText before synthetic install"
     }
+    & "$PSScriptRoot/test_interactive_agreement.ps1" -Mode synthetic -Installer "$root/guard-fixture.exe" -Evidence "$env:RUNNER_TEMP/evergreen-interactive-synthetic.json"
     # This fixture does not install a runtime or change registry/trust settings.
     # Interactive forward/decline and actual generated Setup still require review.
     Write-Host 'PASS: six real synthetic NSIS process refusal cases'

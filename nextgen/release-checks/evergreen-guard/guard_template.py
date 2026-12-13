@@ -61,7 +61,7 @@ def fixture(template):
     functions = between("Function ManoLicensePre\n", "Function .onInit\n")
     init = between("Function .onInit\n", '  !if "${DISPLAYLANGUAGESELECTOR}"') + "FunctionEnd\n"
     page = between('!if "${LICENSE}" == ""', "; 3. Install mode")
-    return "Unicode true\n!include MUI2.nsh\n!include FileFunc.nsh\n!include LogicLib.nsh\nName \"Mano Synthetic Agreement Test\"\nOutFile \"guard-fixture.exe\"\nRequestExecutionLevel user\nInstallDir \"$TEMP\\ManoAgreementFixture\"\nVar PassiveMode\nVar UpdateMode\nVar NoShortcutMode\nVar ManoAgreementAccepted\n!define LICENSE \"synthetic-terms.txt\"\n" + page + "!insertmacro MUI_PAGE_INSTFILES\n!insertmacro MUI_LANGUAGE \"English\"\n\n" + functions + init + "\nSection\n  Call ManoRequireAgreement\n  CreateDirectory \"$INSTDIR\"\n  FileOpen $0 \"$INSTDIR\\accepted.marker\" w\n  FileWrite $0 \"synthetic acceptance\"\n  FileClose $0\nSectionEnd\n"
+    return "Unicode true\n!include MUI2.nsh\n!include FileFunc.nsh\n!include LogicLib.nsh\nName \"Mano Synthetic Agreement Test\"\nOutFile \"guard-fixture.exe\"\nRequestExecutionLevel user\nInstallDir \"$TEMP\\ManoAgreementFixture\"\nVar PassiveMode\nVar UpdateMode\nVar NoShortcutMode\nVar ManoAgreementAccepted\n!define LICENSE \"synthetic-terms.txt\"\n!insertmacro MUI_PAGE_WELCOME\n" + page + "!insertmacro MUI_PAGE_INSTFILES\n!insertmacro MUI_LANGUAGE \"English\"\n\n" + functions + init + "\nSection\n  Call ManoRequireAgreement\n  CreateDirectory \"$INSTDIR\"\n  FileOpen $0 \"$INSTDIR\\accepted.marker\" w\n  FileWrite $0 \"synthetic acceptance\"\n  FileClose $0\nSectionEnd\n"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--template", type=Path, required=True)
