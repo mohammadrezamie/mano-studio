@@ -104,6 +104,23 @@ def main():
     a.evidence.mkdir(parents=True,exist_ok=False)
     (a.evidence/"runtime-predicate-fixture.nsi").write_text(fixture(),encoding="utf-8",newline="\n")
     report={"schema":1,"channel":a.channel,"version":v.VERSION,"head":head,"tree":tree,"checkout":checkout,"run":run,"artifact":artifact,"outer_sha256":outer,"original_setup_sha256":setup,"portable_sha256":portable,"exe_sha256":exe,"original_setup_bytes":len(assets[v.SETUP]),"exact_candidate_checks":runs,"original_notice_sha256":digest(original),"new_notice_sha256":digest(source_notice.read_bytes()),"notice_files":sum(1 for n in notices.rglob("*") if n.is_file()),"template_sha256":digest((tauri/"runtime-required.nsi").read_bytes()),"publication_approved":False,"automatic_install_approved":False,"offline_missing_runtime_verified":False}
+    # Verify the exact official prior releases for real upgrade/rollback testing.
+    prior_dir=a.evidence/"prior"
+    prior_dir.mkdir()
+    prior={}
+    for role in v.PUBLISHED:
+        record=v.published_metadata(role)
+        path=prior_dir/(role+".exe")
+        gh("release","download",record["tag"],"--repo",v.REPO,"--pattern",record["name"],"--output",str(path))
+        need(digest(path.read_bytes())==record["setup_sha256"],"Prior public Setup digest mismatch")
+        prior[role]=record
+    report["prior"]=prior
+    # The static loader has a separate permissive SDK license; verify the exact
+    # original notice bytes. This is not clearance of the shared Runtime terms.
+    sdk_hashes={"LICENSE.txt":"0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55","NOTICE.txt":"106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90"}
+    for name,expected in sdk_hashes.items():
+        need(digest((notices/"webview2-sdk"/name).read_bytes())==expected,"SDK notice changed: "+name)
+    report["sdk_notice_hashes"]=sdk_hashes
     (a.evidence/"stage.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     print("Staged exact candidate application bytes; no compiler or runtime execution.")
 if __name__=="__main__":

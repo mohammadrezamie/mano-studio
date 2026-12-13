@@ -67,6 +67,20 @@ jobs:
       - name: Inspect exact Setup and exercise installed application on existing runtime
         shell: pwsh
         run: ./nextgen/release-checks/runtime-required/verify.ps1 -Source candidate -Evidence "$env:RUNNER_TEMP/runtime-review"
+      - name: Verify upgrade from exact public version, rollback and Beta coexistence
+        shell: pwsh
+        run: ./nextgen/release-checks/runtime-required/upgrade.ps1 -Source candidate -Evidence "$env:RUNNER_TEMP/runtime-review"
+      - name: Retain exact reviewed Setup and matching Portable (not public Release)
+        shell: pwsh
+        run: |
+          python nextgen/release-checks/runtime-required/retain.py --source candidate --evidence "$env:RUNNER_TEMP/runtime-review" --output "$env:RUNNER_TEMP/runtime-review-pair" --review-head ${{ github.event.pull_request.head.sha }}
+          if ($LASTEXITCODE -ne 0) { throw 'Review retention failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-required-${{ matrix.channel }}-qualified-review-pair-NOT-PUBLIC-RELEASE
+          path: ${{ runner.temp }}/runtime-review-pair/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -76,5 +90,6 @@ jobs:
             ${{ runner.temp }}/runtime-review/runtime-required-result.json
             ${{ runner.temp }}/runtime-review/nsis-listing.txt
             ${{ runner.temp }}/runtime-review/brand-icon-evidence.json
+            ${{ runner.temp }}/runtime-review/runtime-required-upgrade.json
           if-no-files-found: warn
           retention-days: 14
