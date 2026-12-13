@@ -1,4 +1,4 @@
-# Hosted, disposable Windows runner only. Never run on an owner's installed app.
+# Disposable Windows runner only; exact verified installers from the read-only verifier.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PreviousSetup,
@@ -7,81 +7,106 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CandidateExeSha256,
     [Parameter(Mandatory)][string]$Evidence
 )
-$ErrorActionPreference = 'Stop'
-if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or !$env:RUNNER_TEMP) {
-    throw 'This destructive install/uninstall probe requires a disposable hosted Windows CI runner.'
+$ErrorActionPreference='Stop'
+if($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or !$env:RUNNER_TEMP){throw 'Disposable Windows runner required'}
+function Hash([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
+$old=(Resolve-Path -LiteralPath $PreviousSetup).Path
+$new=(Resolve-Path -LiteralPath $CandidateSetup).Path
+$oldHash='9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0'
+$oldExe='67008459431b3152819cd3aef0d7fc9d0e2c28668bda26c3f63b9ccd5f8d4381'
+if((Hash $old) -cne $oldHash -or (Hash $new) -cne $CandidateSha256.ToLowerInvariant() -or $old -eq $new -or $oldHash -ieq $CandidateSha256){throw 'Wrong immutable installer inputs'}
+$regPaths=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
+function Entries { @(Get-ItemProperty $regPaths -ErrorAction SilentlyContinue | Where-Object {$_.DisplayName -like 'Mano Studio Gen2*'}) }
+if(@(Entries).Count){throw 'Unexpected pre-existing installations'}
+$profileRoot=[IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\')+'\'
+function Find-Install([string]$Version,[string]$ExpectedExe){
+  $rows=@(Entries | Where-Object {$_.DisplayName -ceq 'Mano Studio Gen2' -or $_.DisplayName -ceq ('Mano Studio Gen2 '+$Version)})
+  if($rows.Count -ne 1 -or $rows[0].DisplayVersion -cne $Version){throw "Unexpected registered version: $Version"}
+  $row=$rows[0]
+  $path=(Resolve-Path -LiteralPath ([string]$row.InstallLocation).Trim('"')).Path
+  if(!$path.StartsWith($profileRoot,[StringComparison]::OrdinalIgnoreCase)){throw 'Install outside disposable user profile'}
+  $exe=Join-Path $path 'mano-studio-gen2.exe'
+  $uninstall=Join-Path $path 'uninstall.exe'
+  if((Hash $exe) -cne $ExpectedExe.ToLowerInvariant() -or !(Test-Path -LiteralPath $uninstall -PathType Leaf)){throw 'Unexpected installed executable or uninstaller'}
+  foreach($p in @($path,$exe,$uninstall)){if((Get-Item -LiteralPath $p).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Reparse point rejected'}}
+  $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+  $patch=[int]($Version.Split('.')[2])
+  if($v.FileMajorPart -ne 1 -or $v.FileMinorPart -ne 0 -or $v.FileBuildPart -ne $patch -or $v.FilePrivatePart -ne 0 -or $v.ProductMajorPart -ne 1 -or $v.ProductMinorPart -ne 0 -or $v.ProductBuildPart -ne $patch -or $v.ProductPrivatePart -ne 0){throw "Executable version mismatch: $Version"}
+  return @{path=$path;exe=$exe;uninstall=$uninstall;registry=$row.PSPath}
 }
-$oldHash = '9b4aaacb1ba052409c05076928cd5987c956d718d2db4e5c46027d98eca403c0'
-$old = (Resolve-Path -LiteralPath $PreviousSetup).Path
-$new = (Resolve-Path -LiteralPath $CandidateSetup).Path
-if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ine $oldHash) { throw 'Public v1.0.0 Setup hash mismatch' }
-if ((Get-FileHash -LiteralPath $new -Algorithm SHA256).Hash -ine $CandidateSha256) { throw 'Candidate Setup hash mismatch' }
-if ($old -eq $new -or $oldHash -ieq $CandidateSha256) { throw 'Previous and candidate must be distinct installers' }
-$root = Join-Path $env:RUNNER_TEMP ("Mano Stable upgrade " + [guid]::NewGuid().ToString('N'))
-$install = Join-Path $root 'installed'
-$documents = Join-Path $root 'documents'
-$exe = Join-Path $install 'mano-studio-gen2.exe'
-New-Item -ItemType Directory -Path $documents | Out-Null
-# Independent saved user document outside the application directory. This is
-# filesystem preservation only, not a claim about unsaved drafts or WebView settings.
-$document = Join-Path $documents 'saved-example.rtl'
-[IO.File]::WriteAllText($document, "AC ← 0`r`nAC ← AC + 1`r`n", [Text.UTF8Encoding]::new($false))
-$docHash = (Get-FileHash -LiteralPath $document -Algorithm SHA256).Hash
-function Invoke-Setup([string]$Path) {
-    $p = Start-Process -FilePath $Path -ArgumentList @('/S', "/D=$install") -PassThru
-    if (!$p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force; throw 'Setup timeout' }
-    if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
-    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installed executable missing' }
+function Run-Checked([string]$File,[string]$Arguments,[int]$Timeout=180000){
+  $p=Start-Process -FilePath $File -ArgumentList $Arguments -PassThru
+  if(!$p.WaitForExit($Timeout)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw "Process timed out: $File"}
+  if($p.ExitCode -ne 0){throw "Process failed: $File ($($p.ExitCode))"}
+  if(Test-Path -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt")){throw "Native smoke diagnostic: $File"}
 }
-function Assert-Version([int]$Patch) {
-    $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-    if ($v.FileMajorPart -ne 1 -or $v.FileMinorPart -ne 0 -or $v.FileBuildPart -ne $Patch -or $v.FilePrivatePart -ne 0 -or
-        $v.ProductMajorPart -ne 1 -or $v.ProductMinorPart -ne 0 -or $v.ProductBuildPart -ne $Patch -or $v.ProductPrivatePart -ne 0) {
-        throw "Unexpected installed FileVersion/ProductVersion: $($v.FileVersion) / $($v.ProductVersion)"
-    }
+function Remove-Exact($Item){
+  $p=Start-Process -FilePath $Item.uninstall -ArgumentList '/S' -Wait -PassThru
+  if($p.ExitCode -ne 0){throw "Uninstaller returned $($p.ExitCode)"}
+  $until=[DateTime]::UtcNow.AddSeconds(30)
+  do{
+    if(!(Test-Path -LiteralPath $Item.exe) -and @(Entries | Where-Object {$_.PSPath -eq $Item.registry}).Count -eq 0){return}
+    Start-Sleep -Milliseconds 500
+  }while([DateTime]::UtcNow -lt $until)
+  throw 'Uninstall incomplete after bounded wait'
 }
-function Invoke-Smoke {
-    $p = Start-Process -FilePath $exe -WorkingDirectory $install -ArgumentList '--smoke-test' -PassThru
-    if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Native smoke timeout' }
-    $diagnostic = Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt"
-    if ($p.ExitCode -ne 0 -or (Test-Path -LiteralPath $diagnostic)) { throw 'Native smoke failed after installation/upgrade' }
+$docRoot=Join-Path $env:RUNNER_TEMP ('mano-stable-docs-'+[Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $docRoot | Out-Null
+$docs=@{}
+foreach($pair in @(@('original.rtl','AC <- 0'),@('original.asm','CLA'),@('original.mano','{"format":"mano-project","version":1,"kind":"rtl","payload":"AC <- 0"}'))){
+  $file=Join-Path $docRoot $pair[0]
+  [IO.File]::WriteAllText($file,$pair[1],[Text.UTF8Encoding]::new($false))
+  $docs[$file]=Hash $file
 }
-$report = [ordered]@{
-    previous_version='1.0.0'; candidate_version='1.0.1'; previous_setup_sha256=$oldHash
-    candidate_setup_sha256=$CandidateSha256.ToLowerInvariant(); previous_smoke=$false
-    in_place_upgrade=$false; upgraded_smoke=$false; external_saved_file_preserved=$false
-    uninstall_passed=$false; settings_preservation_verified=$false; unsaved_draft_preservation_verified=$false
-    disconnected_vm_performed=$false; missing_webview2_performed=$false; public_release_approved=$false
+function Check-Docs{foreach($file in $docs.Keys){if((Hash $file) -cne $docs[$file]){throw 'External document changed'}}}
+$report=[ordered]@{
+  schema=2;previous_version='1.0.0';candidate_version='1.0.1';previous_setup_sha256=$oldHash;candidate_setup_sha256=$CandidateSha256.ToLowerInvariant()
+  previous_smoke=$false;in_place_upgrade=$false;upgraded_smoke=$false;external_saved_file_preserved=$false;uninstall_passed=$false
+  settings_preservation_verified=$false;unsaved_draft_preservation_verified=$false;rollback_verified=$false
+  disconnected_vm_performed=$false;missing_webview2_performed=$false;public_release_approved=$false
+  phase='start';primary_error=$null;cleanup_error=$null
 }
-try {
-    Invoke-Setup $old
-    Assert-Version 0
-    Invoke-Smoke
-    $report.previous_smoke=$true
-    $report.previous_exe_sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($report.previous_exe_sha256 -cne '67008459431b3152819cd3aef0d7fc9d0e2c28668bda26c3f63b9ccd5f8d4381') { throw 'Previous installed executable hash mismatch' }
-    # Do not uninstall between versions: exercise the installed update path.
-    Invoke-Setup $new
-    Assert-Version 1
-    $report.in_place_upgrade=$true
-    $report.upgraded_exe_sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($report.upgraded_exe_sha256 -ine $CandidateExeSha256) { throw 'Upgraded executable differs from qualified exact pair' }
-    if ($report.previous_exe_sha256 -eq $report.upgraded_exe_sha256) { throw 'Upgrade did not replace executable' }
-    Invoke-Smoke
-    $report.upgraded_smoke=$true
-    if ((Get-FileHash -LiteralPath $document -Algorithm SHA256).Hash -ne $docHash) { throw 'Saved external document changed' }
-    $report.external_saved_file_preserved=$true
-} finally {
-    $uninstaller = Join-Path $install 'uninstall.exe'
-    if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
-        $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -PassThru
-        if (!$p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw 'Uninstall timeout' }
-        if ($p.ExitCode -ne 0 -or (Test-Path -LiteralPath $exe)) { throw 'Uninstall failed' }
-        if ((Get-FileHash -LiteralPath $document -Algorithm SHA256).Hash -ne $docHash) { throw 'Uninstall changed saved document' }
-        $report.uninstall_passed=$true
-    } elseif (Test-Path -LiteralPath $exe) { throw 'Installed executable without uninstaller' }
-    $report | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Evidence -Encoding utf8
+$item=$null
+try{
+  $report.phase='install-previous'
+  Run-Checked $old '/S'
+  $item=Find-Install '1.0.0' $oldExe
+  $report.previous_exe_sha256=Hash $item.exe
+  $report.phase='smoke-previous'
+  Run-Checked $item.exe '--smoke-test'
+  $report.previous_smoke=$true
+  Check-Docs
+  $previous=$item
+  $report.phase='install-candidate'
+  Run-Checked $new '/S'
+  $item=Find-Install '1.0.1' $CandidateExeSha256
+  if($item.path -ine $previous.path -or $item.registry -ine $previous.registry -or @(Entries).Count -ne 1){throw 'Upgrade changed default install identity'}
+  $report.upgraded_exe_sha256=Hash $item.exe
+  $report.in_place_upgrade=$true
+  $report.phase='smoke-candidate'
+  Run-Checked $item.exe '--smoke-test'
+  $report.upgraded_smoke=$true
+  Check-Docs
+  $report.external_saved_file_preserved=$true
+  $report.phase='uninstall-candidate'
+  Remove-Exact $item
+  $item=$null
+  Check-Docs
+  if(@(Entries).Count){throw 'Unexpected remaining registered installation'}
+  $report.uninstall_passed=$true
+  $report.phase='complete'
+}catch{
+  $report.primary_error=$_.ToString()
+  Write-Host "Primary failure at $($report.phase): $($report.primary_error)"
+}finally{
+  try{
+    # Never execute an unverified uninstaller from an unverified path.
+    if($item -and (Test-Path -LiteralPath $item.uninstall)){Remove-Exact $item}
+  }catch{
+    $report.cleanup_error=$_.ToString()
+    Write-Host "Cleanup failure: $($report.cleanup_error)"
+  }finally{
+    $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Evidence -Encoding utf8
+  }
 }
-if (!$report.previous_smoke -or !$report.in_place_upgrade -or !$report.upgraded_smoke -or !$report.external_saved_file_preserved -or !$report.uninstall_passed) {
-    throw 'Incomplete hosted upgrade evidence'
-}
+if($report.phase -cne 'complete' -or $report.primary_error -or $report.cleanup_error -or !$report.previous_smoke -or !$report.in_place_upgrade -or !$report.upgraded_smoke -or !$report.external_saved_file_preserved -or !$report.uninstall_passed){throw 'Incomplete exact hosted upgrade; inspect preserved phase report'}

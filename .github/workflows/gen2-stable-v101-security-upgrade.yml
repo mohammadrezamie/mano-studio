@@ -22,7 +22,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/verify_gen2_stable101_candidate.py --head 3a75c796d972e60a9c43f4604350f97c568194df --run 49040225524 --artifact 16645148990 --stage stable101-input
-      - name: Run existing native explicit-directory upgrade probe
+      - name: Run native default registered installation upgrade probe
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
