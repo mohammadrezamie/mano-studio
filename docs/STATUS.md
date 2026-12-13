@@ -921,3 +921,8 @@ The four-way comparison correctly resets the trace cursor to step one; the new P
 ## PR #698 — exact-head first functional results
 
 On head `6cdfba4d69e21030e98f0ed44eb1d099a8a832d6`, complete repository regression passed on both Windows and Ubuntu; React TypeScript/Vite build passed; Windows x64 Portable preview passed. Browser suite result: 228/229 passed. The new composed memory pipeline browser test passed in both English and Persian, as did multiprocessor tests. The only browser failure was an existing academy quick-navigation count hard-coded to 13; the new memory-hierarchy entry correctly makes it 14. Windows NSIS preview packaging was still running at inspection. Follow-up fixes update the stale expectation, add a conflict trace proving associativity changes cache outcomes, and localize the new technical labels and status values in Persian. A fresh exact-head CI cycle is required.
+
+
+## PR #698 — strengthened cache-associativity evidence
+
+Updated the browser fixture to use a deterministic conflict trace: VA `00`, `20`, `40`, `00` maps to PA `00`, `10`, `20`, `00`. Under the current eight-line/four-word-block model, direct-mapped and 2-way have four misses; 4-way and 8-way have three misses then a hit. Assertions read the exact comparison cells rather than parsing concatenated row text. Persian parity was improved for cache terminology, address-field names, hit/miss/fault/resident statuses and changed-state labels. The existing quick-nav count assertion is corrected from 13 to 14; chapter count remains 13. Run a fresh full exact-head qualification.

@@ -510,3 +510,8 @@ Manual review caught a test expectation issue: the compare action correctly rese
 ### Exact-head qualification findings — PR #698
 
 At head `6cdfba4d69e21030e98f0ed44eb1d099a8a832d6`, repository tests completed successfully on Windows and Ubuntu, the React TypeScript/Vite build succeeded, and the Windows x64 Portable preview passed. The browser suite ran 229 tests: 228 passed, including the new cross-layer pipeline in both locales and the new multiprocessor cases. Its sole failure was a pre-existing academy navigation assertion still expecting 13 quick-nav entries after the deliberate addition of entry 14. The Windows NSIS package job was still running at inspection. Correct the stale count to 14 and strengthen the pipeline fixture to demonstrate real direct-map conflict misses versus 4/8-way hits, while localizing all technical labels/statuses in Persian. Re-run the exact-head qualification; do not merge on the partial result.
+
+
+### Associativity proof and Persian parity — PR #698
+
+The new browser fixture now uses a deliberate conflict sequence (`00`, `20`, `40`, `00` virtual addresses), which maps to physical words `00`, `10`, `20`, `00` with stable frames. The expected model outcome is four misses for direct-mapped and 2-way caches, versus three misses and a final hit for 4-way and 8-way caches. Comparison-row assertions verify cumulative hit/miss and RAM word-read counts. New Persian UI text now localizes cache associativity/replacement/write-policy labels, address-field names, event statuses, cache terminology and changed-frame/line summaries. The stale academy quick-nav expectation is updated to 14; the textbook chapter count remains 13. Fresh exact-head CI is pending.

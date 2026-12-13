@@ -44,3 +44,6 @@ The paging and cache engines are separate native teaching models, each initializ
 ## Browser evidence and association conflict fixture
 
 The first exact-head browser run executed the composed pipeline in both locales successfully. A follow-up fixture now uses virtual addresses `00`, `20`, `40`, `00`, which translate to physical word addresses `00`, `10`, `20`, `00` without frame reuse. With eight cache lines and four-word blocks, direct mapping and 2-way mapping conflict on this sequence, while 4-way and 8-way configurations retain the three blocks and hit on the final access. The comparison table exposes cumulative hit/miss and RAM word traffic. Persian field names and TLB/page/cache status labels are localized alongside English. The existing academy quick-nav regression is updated from 13 to 14 entries; chapter count remains 13.
+
+
+The bilingual comparison regression uses a same-set conflict sequence. With VA `00`, `20`, `40`, `00`, the native paging engine maps to PA `00`, `10`, `20`, `00`; the 4-way and 8-way caches retain all three blocks, while direct-mapped and 2-way caches evict the first block before its reuse. The test asserts cumulative hits, misses and RAM read-word traffic at the final request. All new technical field labels and status values have explicit Persian equivalents.
