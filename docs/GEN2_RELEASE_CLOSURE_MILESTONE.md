@@ -1,6 +1,6 @@
 # Release closure — single consolidated delivery milestone (13 December 2026)
 
-This is the current release-critical engineering checkpoint, not a new feature roadmap or publication approval. It implements the owner's renewed requirement to perform sustained coherent work and avoid one-test/one-report cycles. Use the existing release policy and exact evidence; do not recreate already verified packages just to report progress. The two public versions remain Stable 1.0.0 and Beta 1.1.0-beta.1 until a public release is independently verified.
+This is the current release-critical engineering checkpoint, not a new feature roadmap or publication approval. It implements the owner's renewed requirement to perform sustained coherent work and avoid one-test/one-report cycles. Use the existing release policy and exact evidence; do not recreate already verified packages just to report progress. Historical initial observation: the two public versions were Stable 1.0.0 and Beta 1.1.0-beta.1. See the latest appended verified publication checkpoint.
 
 ## Preserve and reuse existing evidence
 
@@ -87,3 +87,11 @@ Alternate Setup retry 49135414898: actual Tauri bundle-only Stable 5.42 MiB and 
 
 
 **Actual retained Stable review pair:** run 49141498631/job 151167254284 completed success. Exact in-place upgrade from public 1.0.0, native smoke, manual rollback to 1.0.0, synthetic external documents and registered cleanup passed. [Review pair artifact 16687363520](https://github.com/mohammadrezamie/mano-studio/actions/runs/49141498631/artifacts/16687363520), outer SHA-256 12f79e255dd22c412589f4adbee3a1cad54f99f3f3d4b9bb258b186671d3b6d9, 12,302,229 bytes, expires 27 December 17:39:34 UTC. Evidence 16687633844 SHA-256 b90d861aace9e774f8aeda0139af6f74253890133b35d5fa5c64e69fc2b16553. Review artifact contains actual tested Setup, matching repacked Portable, both checksum sidecars, MPL corresponding source and review qualification JSON. It is not a public Release, not an offline missing-runtime installer and not authenticated publisher identity. Repacked Portable was byte-readback verified, not separately executed. Beta upgrade/coexistence still running at this checkpoint. No independent post-upload download audit claimed.
+
+
+## Verified public Beta 2 — 13 December 2026
+
+- Final system-runtime Beta candidate #713 exact head 4987401a955792dff5b981a4762e12e2af977777 passed run 49142887989; artifact 16688621281 outer SHA-256 ac1f8e08c9588025297566658db2ee5242c542a8c84e0092ab5a1d79fee30ddc. Independent audit #715 run 49143532271 passed. Publisher #714 and audit #715 merged. Public release v1.1.0-beta.2, ID 480666313, published 18:00:35 UTC; publication run 49143970463 passed. All six public metadata hashes match the approval. Stable Latest remains v1.0.0. This supersedes previous no-public-Beta2 observations, not the offline or automatic install gates.
+- Exact approved Setup 5,750,620 bytes and Portable 8,058,564 bytes; no bundled runtime, no automatic install, unsigned manual only. See [current downloads](DOWNLOADS.md) and [public notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2). Earlier sampled settings/native save tests scoped to identical app, full settings/drafts not claimed.
+- Stable #712 merged to 144fbd52f4d6945afc2c54cd6d0b0946e18c0fb9 with empty tested-to-landed diff. #483 rebuild run 49143564282 pending, React, parity and Tests green at this checkpoint. No Stable promotion until applicable exact bytes qualify.
+- Forward #708 all six checks green, merged to 3ef537991d114f884ea3c92f643223b1f56712b6 with empty tested-to-landed diff. Graphify Mano index a2b6e4f queried; current main and public release metadata verified.

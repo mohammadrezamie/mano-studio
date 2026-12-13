@@ -31,26 +31,27 @@ Design circuits, translate register-transfer notation, inspect processor executi
 <table>
 <tr>
 <td width="50%" align="center"><a href="docs/assets/gen2-december/forward/home-light.png"><img src="docs/assets/gen2-december/forward/home-light.png" alt="Forward Academy light theme preview"></a><br><strong>Forward · Light theme</strong></td>
-<td width="50%" align="center"><a href="docs/assets/gen2-december/beta2/home-dark.png"><img src="docs/assets/gen2-december/beta2/home-dark.png" alt="Beta 2 candidate dark workbench"></a><br><strong>Beta 2 · candidate preview</strong></td>
+<td width="50%" align="center"><a href="docs/assets/gen2-december/beta2/home-dark.png"><img src="docs/assets/gen2-december/beta2/home-dark.png" alt="Beta 2 candidate dark workbench"></a><br><strong>Beta 2 · released source capture</strong></td>
 </tr>
 </table>
 
-<sub>All screenshots are original browser-test captures. Public downloads below remain Stable 1.0.0 and Beta 1.1.0-beta.1.</sub>
+<sub>All screenshots are original browser-test captures. Public downloads below are Stable 1.0.0 and Beta 1.1.0-beta.2.</sub>
 
 ## Download
 
 | Channel | Windows x64 | Status |
 |---|---|---|
 | **Stable 1.0.0** | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) | Public |
-| **Beta 1.1.0-beta.1** | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | [Public prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) |
+| **Beta 1.1.0-beta.2** | [Setup EXE (5.75 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-Setup-v1.1.0-beta.2-x64.exe) · [Portable ZIP (8.06 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-v1.1.0-beta.2-Windows-x64.zip) | [Public prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) |
+| Beta 1.1.0-beta.1 (historical) | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | [Previous prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) |
 
-[Stable notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) · [Beta notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) · [Checksums and installation](docs/DOWNLOADS.md) · [Report a bug](https://github.com/mohammadrezamie/mano-studio/issues)
+[Stable notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) · [Beta notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) · [Checksums and installation](docs/DOWNLOADS.md) · [Report a bug](https://github.com/mohammadrezamie/mano-studio/issues)
 
-Setup includes the offline WebView2 Evergreen installer and reuses an existing runtime. Portable requires an installed WebView2 runtime. Both are unsigned manual downloads; verify the SHA-256 checksums. No separate Python, Qt or Node.js runtime is needed. The application is designed for local core operations; the separate Microsoft WebView2 runtime can perform its own updates and diagnostic reporting. See [runtime privacy and distribution notes](docs/WEBVIEW2_PRIVACY_AND_DISTRIBUTION.md). Keep original files and Gen 1 installations; automatic migration is not qualified. Hosted Windows installation and export checks passed; a separate clean disconnected-machine test was not performed.
+Stable 1.0.0 Setup includes the offline WebView2 Evergreen installer. **Beta 2 Setup and both channels' Portable packages require the system WebView2 runtime already installed.** The compact Beta 2 Setup does not acquire or install the runtime. If needed, obtain it directly from [Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). Both are unsigned manual downloads; verify the SHA-256 checksums. No separate Python, Qt or Node.js runtime is needed. The application is designed for local core operations; the separate Microsoft WebView2 runtime can perform its own updates and diagnostic reporting. See [runtime privacy and distribution notes](docs/WEBVIEW2_PRIVACY_AND_DISTRIBUTION.md). Keep original files and Gen 1 installations; automatic migration is not qualified. Hosted Windows installation and export checks passed; a separate clean disconnected-machine test was not performed.
 
-**Security maintenance notice:** the published Stable and Beta 1 source locks contain the three `serde_json` advisories and four yanked entries confirmed by an independent audit. Application-specific exploitability has not been established. Corrected locks passed the recorded audit; replacement public packages are not yet available. Follow [security maintenance #659](https://github.com/mohammadrezamie/mano-studio/issues/659). Avoid opening untrusted project/input files while the maintenance releases are being qualified.
+**Security maintenance notice:** the published Stable and Beta 1 source locks contain the three `serde_json` advisories and four yanked entries confirmed by an independent audit. Application-specific exploitability has not been established. Corrected locks passed the recorded audit; Beta 2 now provides the public remediated Beta package. Stable 1.0.1 remains in qualification. Follow [security maintenance #659](https://github.com/mohammadrezamie/mano-studio/issues/659). Avoid opening untrusted project/input files on the older unremediated releases.
 
-Beta installs separately from Stable. Hosted coexistence and independent uninstall passed for the published Beta 1; full settings isolation is not yet verified. Both public channels require manual updates. Existing release artwork and binaries are immutable.
+Beta installs separately from Stable. Hosted coexistence, in-place Beta 1 → Beta 2 upgrade, manual rollback and independent uninstall passed for Beta 2; full settings and unsaved-draft preservation are not yet verified. Both public channels require manual updates. Existing release artwork and binaries are immutable.
 
 ## Release roadmap
 
@@ -58,8 +59,8 @@ Beta installs separately from Stable. Hosted coexistence and independent uninsta
 |---|---|---|
 | Stable 1.0.0 | Public | Current manual download |
 | Stable 1.0.1 | Internal candidate | Security maintenance, hosted upgrade, native Persian export and manual recovery |
-| Beta 1.1.0-beta.1 | Public prerelease | Current separate Beta download |
-| Beta 1.1.0-beta.2 | Internal candidate | Eight exact qualification workflows and manual recovery passed; final release gates remain |
+| Beta 1.1.0-beta.1 | Historical prerelease | Previous separate Beta download |
+| Beta 1.1.0-beta.2 | Public prerelease | Security remediation, expanded Academy and compact runtime-required Setup; exact hosted upgrade and rollback passed |
 | Forward Academy | Development | Modular architecture, guided curriculum and interactive design |
 
 ### Stable 1.0.1
@@ -68,17 +69,17 @@ The frozen security-maintenance candidate passed its exact build and hosted upgr
 
 ### Beta 2
 
-The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. A real installed Windows interaction test also passed sampled language, theme, transparency, motion and onboarding persistence across restarts and Beta 1 → Beta 2 upgrade, with sampled Stable/Beta settings isolation. [Native Persian Save As and manual recovery](https://github.com/mohammadrezamie/mano-studio/actions/runs/49047308619) passed on the exact candidate. Full data preservation, clean disconnected bootstrap and final redistribution/authenticity acceptance remain incomplete. The candidate is not yet a public download. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
+The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. A real installed Windows interaction test also passed sampled language, theme, transparency, motion and onboarding persistence across restarts and Beta 1 → Beta 2 upgrade, with sampled Stable/Beta settings isolation. [Native Persian Save As and manual recovery](https://github.com/mohammadrezamie/mano-studio/actions/runs/49047308619) passed on the exact candidate. The system-runtime-required manual package is now a [public prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2). Final native acceptance and independent exact-byte audit passed; the [publication workflow](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463) verified the public asset bytes. Full settings/unsaved-draft preservation and bundled-runtime offline bootstrap remain unqualified. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
 
 | Development lane | Checkpoint |
 |---|---|
-| Beta 2 release | [Frozen candidate #650](https://github.com/mohammadrezamie/mano-studio/pull/650) · [Candidate build](https://github.com/mohammadrezamie/mano-studio/actions/runs/49037999888) |
+| Beta 2 release | [Public release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) · [Frozen candidate #650](https://github.com/mohammadrezamie/mano-studio/pull/650) · [Candidate build](https://github.com/mohammadrezamie/mano-studio/actions/runs/49037999888) |
 | Release evidence | [Exact hosted upgrade](https://github.com/mohammadrezamie/mano-studio/actions/runs/49039738679) · [Installed preference acceptance](https://github.com/mohammadrezamie/mano-studio/actions/runs/49043464147) · [Independent verifier #651](https://github.com/mohammadrezamie/mano-studio/pull/651) |
 | Stable security maintenance | [Stable 1.0.1 review #483](https://github.com/mohammadrezamie/mano-studio/pull/483) · [Hosted upgrade passed](https://github.com/mohammadrezamie/mano-studio/actions/runs/49043616534) · [Security tracking #659](https://github.com/mohammadrezamie/mano-studio/issues/659) |
 | Academy and simulation | [Guided learning and cross-chapter composition #648](https://github.com/mohammadrezamie/mano-studio/pull/648) |
 | Future visual identity | [Faceted IC/M orbit design #652](https://github.com/mohammadrezamie/mano-studio/pull/652), integrated in forward development only |
 
-Both channels' three independent native reports were cross-checked in [run 49048160014](https://github.com/mohammadrezamie/mano-studio/actions/runs/49048160014). [Durable audited report](docs/release-evidence/december-2026-native-audit.json) · [Evidence provenance](docs/release-evidence/december-2026-provenance.json). The packages remain unsigned and no automatic installation or public promotion is authorized.
+Both channels' three independent native reports were cross-checked in [run 49048160014](https://github.com/mohammadrezamie/mano-studio/actions/runs/49048160014). [Durable audited report](docs/release-evidence/december-2026-native-audit.json) · [Evidence provenance](docs/release-evidence/december-2026-provenance.json). The packages remain unsigned; no automatic installation is authorized. The compact Beta 2 manual release has separate approved evidence.
 
 ### Candidate highlights
 
@@ -87,7 +88,7 @@ Both channels' three independent native reports were cross-checked in [run 49048
 - Thirteen introductory bilingual guided units, 26 prediction exercises and 39 independent assessment questions; full textbook coverage remains in progress.
 - Typed reusable ALU/register, counter and RAM composition with shared-clock execution. Saved projects contain the expanded graph, not editable module hierarchy.
 
-These features describe the internal candidate, not all capabilities of the current public downloads. [Current product roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md) · [Release policy](docs/RELEASE_POLICY.md).
+These features describe the Beta 2 product milestone, not all capabilities of Stable 1.0.0. [Current product roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md) · [Release policy](docs/RELEASE_POLICY.md).
 
 ## Visual tour
 
@@ -102,7 +103,7 @@ These are original Chromium screenshots from successful workbench tests, not gen
 <tr><td><a href="docs/assets/gen2-v1/refined-lab-dark.png"><img src="docs/assets/gen2-v1/refined-lab-dark.png" alt="Stable digital circuit laboratory"></a><br><strong>Digital logic</strong></td><td><a href="docs/assets/gen2-v1/refined-cpu-fa.png"><img src="docs/assets/gen2-v1/refined-cpu-fa.png" alt="Stable Basic Computer laboratory"></a><br><strong>Basic Computer · فارسی</strong></td></tr>
 </table>
 
-### Beta 2 candidate · not released
+### Public Beta 2 · browser captures of released source
 
 <table>
 <tr><td width="50%"><a href="docs/assets/gen2-december/beta2/home-light.png"><img src="docs/assets/gen2-december/beta2/home-light.png" alt="Beta 2 candidate light workbench"></a><br><strong>Beta 2 · Light theme</strong></td><td width="50%"><a href="docs/assets/gen2-december/beta2/refined-rtl-fa.png"><img src="docs/assets/gen2-december/beta2/refined-rtl-fa.png" alt="Beta 2 Persian RTL editor"></a><br><strong>RTL editor · فارسی</strong></td></tr>

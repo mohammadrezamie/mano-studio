@@ -2,9 +2,9 @@
 
 [README](../README.md) · [Public Stable gallery](GEN2_GALLERY.md) · [Capture provenance](assets/gen2-december/provenance.json)
 
-These are original Chromium screenshots from successful workbench tests, not generated concept art or installed Windows screenshots. Desktop IPC may use test substitutes. The following candidate and forward captures are **not publicly released**. The public Stable gallery remains immutable.
+These are original Chromium screenshots from successful workbench tests, not generated concept art or installed Windows screenshots. Desktop IPC may use test substitutes. The Beta 2 captures use the source now released in the compact public prerelease; they are browser-test captures rather than screenshots of the installed binary. Forward captures remain development-only. The public Stable gallery remains immutable.
 
-## Frozen Beta 2 candidate
+## Public Beta 2 — source browser captures
 
 Source `ed8e2752e3795ece254f13d7ff075404ea9ec755` · [Successful capture run](https://github.com/mohammadrezamie/mano-studio/actions/runs/49037999864).
 

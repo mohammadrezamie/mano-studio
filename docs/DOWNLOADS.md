@@ -23,7 +23,26 @@ Setup includes the offline Microsoft WebView2 Evergreen installer and reuses an 
 
 The five exact Stable candidate workflows passed. Stable v1.0.0 remains GitHub Latest. The source and binary readback below distinguishes the Stable release from the separate Beta.
 
-## Public Beta prerelease — v1.1.0-beta.1
+## Public Beta prerelease — v1.1.0-beta.2 (current)
+
+Published 13 December 2026 at 18:00 UTC (release ID 480666313; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463)). Separate Beta channel; Stable v1.0.0 remains GitHub Latest.
+
+| Beta release | Platform | Setup | Portable |
+|---|---|---|---|
+| **[v1.1.0-beta.2](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2)** | Windows x64 | [Download EXE (5.75 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-Setup-v1.1.0-beta.2-x64.exe) | [Download ZIP (8.06 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-v1.1.0-beta.2-Windows-x64.zip) |
+
+Both packages require the Microsoft Edge WebView2 Evergreen Runtime already installed. Neither includes, downloads, installs or updates it. Obtain the runtime directly from [Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) if needed. Unsigned manual downloads; verify SHA-256 and keep Windows protections enabled. Save open work and back up documents/settings before upgrade. Extract the entire Portable archive. No automatic install, full settings/unsaved-draft preservation or missing-runtime/disconnected bootstrap claim.
+
+| Asset | SHA-256 |
+|---|---|
+| Setup | `921e06ae849777d747877dc1aff3291112d7f33f21e5727bb1ca11f8d2544bf5` |
+| Portable | `c09cef495ed804b8fe20178655be9517115aa5f591972d7184ebf737d0641b6b` |
+
+[Setup checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-Setup-v1.1.0-beta.2-x64.exe.sha256) · [Portable checksum](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-v1.1.0-beta.2-Windows-x64.zip.sha256) · [Qualification](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/qualification.json) · [MPL source](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/option-ext-0.2.0.crate).
+
+[Final hosted Windows candidate](https://github.com/mohammadrezamie/mano-studio/actions/runs/49142887989) passed clean install, native smoke, in-place upgrade, manual rollback, Stable coexistence, external synthetic document preservation, uninstall, and actual Portable launch. [Independent archive audit](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143532271) verified all six asset hashes, exact source and notice inventory, SDK notices and MPL corresponding source. [Exact public promotion](https://github.com/mohammadrezamie/mano-studio/actions/runs/49143970463) passed. This is the compact system-runtime route, not the bundled-runtime offline installer.
+
+## Historical public Beta prerelease — v1.1.0-beta.1
 
 Published 6 December 2026 at 05:32 UTC (release ID 470929760; [publication run](https://github.com/mohammadrezamie/mano-studio/actions/runs/47613499627)). This is a separate **Beta prerelease**, not Stable. Public Stable v1.0.0 remains the GitHub Latest release. [Official Beta release](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1).
 
@@ -48,10 +67,11 @@ The exact release candidate, cross-engine parity and regression workflows passed
 |---|---|---|---|
 | `v1.0.0` | `cf1e21e068610d1d8c5369d2be50d31cd57c9ed6` | `a9261f65102a17196694a62fc74c79c77cc6f7b0` | `1c5dea3bc55d0667bbe1ca4f64bee904e715cae7` |
 | `v1.1.0-beta.1` | `b0a96d2f42350e1555efee4bbfb2f32abde61e3e` | `8a86b582cfe40aa9c5ad4f96856a85c90acdcd95` | `3d587fe0daa54f82af422cb1aad49722ec01fdda` |
+| `v1.1.0-beta.2` | `ed8e2752e3795ece254f13d7ff075404ea9ec755` | `d4dde09205a9e6dd8f7a0c52aa32e425d7dfb3d9` | `4b95dc9184072e8eda75de9a4e059e3e5fe31c1a` |
 
-The tag and qualification checkout are distinct commits for each channel but have identical source trees. On 13 December 2026, both Setup executables and both Portable archives downloaded without GitHub sign-in. Their complete sizes and SHA-256 digests matched GitHub release metadata and the companion checksum files; both archives passed ZIP integrity checks. The qualification JSONs matched their published digests and recorded checkouts. These checks do not prove a new Windows installation, publisher signature, or offline bootstrap.
+The tag and qualification checkout are distinct commits for each channel but have identical source trees. On 13 December 2026, the Stable 1.0.0 and historical Beta 1 Setup executables and Portable archives downloaded without GitHub sign-in. Beta 2 was independently read back through the successful publication workflow above. Their complete sizes and SHA-256 digests matched GitHub release metadata and the companion checksum files; both archives passed ZIP integrity checks. The qualification JSONs matched their published digests and recorded checkouts. These checks do not prove a new Windows installation, publisher signature, or offline bootstrap.
 
-**Security maintenance:** the public Stable and Beta 1 packages still use the published locks referenced by [#659](https://github.com/mohammadrezamie/mano-studio/issues/659). Patched candidates are not public. Follow the [README notice](../README.md#download) and avoid opening untrusted project or source files while replacement packages are being qualified. Successful download verification does not resolve that maintenance item.
+**Security maintenance:** the public Stable and Beta 1 packages still use the published locks referenced by [#659](https://github.com/mohammadrezamie/mano-studio/issues/659). Beta 2 is the public patched Beta release; the patched Stable candidate is not public yet. Follow the [README notice](../README.md#download) and avoid opening untrusted project or source files while replacement packages are being qualified. Successful download verification does not resolve that maintenance item.
 
 ## Historical Python/Qt review packages
 
