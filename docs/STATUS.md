@@ -22,6 +22,10 @@ Expand the local composer from five to seventeen types: twelve additional exact 
 
 A local bilingual module editor can create and remove typed catalog instances, edit parameters and edge count, connect only matching free inputs, inspect ports, disconnect and review a complete compiled project before replacing the active graph. Uses the existing module compiler, cycle diagnostic and architecture history/save/recovery path. No second simulator; no arbitrary nested user-defined modules. Focused helper and bilingual browser regressions added; full integrated qualification pending. Graphify main-only index 5ba5a91 consulted and exact stacked source reviewed. No release changes.
 
+## 2026-12-13 — recover exact Assembly from legacy CPU checkpoints
+
+[Recover a separate Assembly copy](GEN2_LEGACY_CPU_CHECKPOINT.md#recover-an-assembly-source-copy) directly from a validated Qt CPU snapshot. Export preserves the stored text without restoring or executing the snapshot, replacing drafts, changing the original, or publishing new binaries. Native dialog and package qualification are separate from browser and IPC-boundary tests.
+
 ## Gen 2 compatibility with portable logic exercises
 
 Home's **Open saved project** can inspect the original Gen 1 `mano-exercise` v1 JSON files: Karnaugh maps retain their stored minterms, don't-care cells and SOP/POS form; finite-state designs retain their exact Moore/Mealy model, flip-flop choice and transition/output table. The same read-only previews are used for their corresponding Qt `.mano` files. The portable codec keeps the 32 KiB limit including a UTF-8 BOM, rejects duplicate keys, non-integer numeric spellings and invalid values, and does not change any workbench draft or the previous valid preview on rejection. Circuit Lab still accepts circuits only. Exercise editing/export and public downloads are unchanged.
