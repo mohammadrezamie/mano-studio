@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,cachePolicyComparison} from "./cpu-cache-observation.js";
+import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,indexCachePolicyComparison,cachePolicyComparisonAt} from "./cpu-cache-observation.js";
 import type {CacheWays,ReplayConfig,ReplayResult,CacheExperimentMode} from "./cpu-cache-observation.js";
 import type {IndexedTrace,TraceEvent} from "./trace-navigation.js";
 import "./cpu-cache-replay.css";
@@ -24,7 +24,8 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
  const state=useMemo(()=>cacheResidencyAt(residency,later),[residency,later]);
  const missScope=cacheResidencyAt(residency,count)?.misses;
  const comparisonMode=saved?.trace===trace&&saved.image===image?saved.mode:null;
- const policyRows=useMemo(()=>comparisonMode==="policy"?cachePolicyComparison(runs,end):null,[runs,end,comparisonMode]);
+ const policyIndex=useMemo(()=>comparisonMode==="policy"?indexCachePolicyComparison(runs):null,[runs,comparisonMode]);
+ const policyRows=useMemo(()=>cachePolicyComparisonAt(policyIndex,end),[policyIndex,end]);
  function clear(){serial.current++;setSaved(null);setError(false);}
  function selectConfig(config:ReplayConfig){
   setWays(config.ways);setReplacement(config.replacement);setPolicy(config.policy);

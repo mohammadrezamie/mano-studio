@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,cachePolicyComparison} from "../src/cpu-cache-observation.js";
+import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,cachePolicyComparison,indexCachePolicyComparison,cachePolicyComparisonAt} from "../src/cpu-cache-observation.js";
 const image=[[0xfff,0x7001],[0x7ff,0xabcd]];
 const events=[{clock:2,kind:"fetch",address:0xfff,word:0x7001},{clock:5,kind:"read",address:0x7ff,word:0xabcd},{clock:6,kind:"write",address:0xfff,word:0xcafe},{clock:8,kind:"read",address:0xfff,word:0xcafe}];
 const config={ways:1,replacement:"lru",policy:"back"};
@@ -89,4 +89,16 @@ test("Experiment matrix binds four policies to one mapping and one recording",()
  assert.deepEqual(cachePolicyComparison(runs,0).map(r=>r.dirty),[0,0,0,0]);assert.deepEqual(cachePolicyComparison(runs,5).map(r=>r.accesses),[2,2,2,2]);
  assert.equal(cachePolicyComparison([runs[0],runs[0],runs[2],runs[3]],8),null);
  assert.equal(cachePolicyComparison(runs.map((r,i)=>i===1?{...r,frames:r.frames.map((f,j)=>j===0?{...f,word:999}:f)}:r),8),null);
+});
+
+test("Index policy matrix once and seek every clock without rescanning the observations",()=>{
+ const configs=cacheExperimentConfigs(config,"policy"),stream=Array.from({length:8192},(_,i)=>({clock:Math.floor(i/2)+1,address:4095,word:i%2?Math.floor(i/2)+1:Math.floor(i/2),kind:i%2?"write":"read",set:7,tag:127,way:0,hit:i>0,evicted_block:null,written_back:false}));
+ const runs=configs.map(c=>({...c,frames:stream.map((f,i)=>({...f,totals:{hits:i,misses:1,reads:4,writes:c.policy==="through"?Math.floor((i+1)/2):0}}))}));
+ const indexed=indexCachePolicyComparison(runs);assert.ok(indexed);
+ for(let clock=0;clock<=4096;clock++){
+  const rows=cachePolicyComparisonAt(indexed,clock);assert.equal(rows.length,4);
+  for(const row of rows){assert.equal(row.accesses,clock*2);assert.equal(row.totals.hits,Math.max(0,clock*2-1));assert.equal(row.totals.writes,row.policy==="through"?clock:0);assert.equal(row.dirty,clock>0&&row.policy==="back"?1:0);}
+ }
+ assert.equal(cachePolicyComparisonAt(indexed,4097),null);
+ assert.equal(indexCachePolicyComparison([null,...runs.slice(1)]),null);
 });

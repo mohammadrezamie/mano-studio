@@ -18,3 +18,7 @@ export type CacheExperimentMode="single"|"mapping"|"policy";
 export function cacheExperimentConfigs(config:ReplayConfig,mode:CacheExperimentMode):ReplayConfig[];
 export type PolicyComparisonRow=ReplayConfig&{accesses:number;totals:ReplayTotals;dirty:number;firstMisses:number;revisitMisses:number};
 export function cachePolicyComparison(runs:readonly ReplayResult[],clock:number):PolicyComparisonRow[]|null;
+
+export type PolicyComparisonIndex={config:ReplayConfig;frames:readonly ReplayFrame[];index:ResidencyIndex}[];
+export function indexCachePolicyComparison(runs:readonly ReplayResult[]):PolicyComparisonIndex|null;
+export function cachePolicyComparisonAt(index:PolicyComparisonIndex|null,clock:number):PolicyComparisonRow[]|null;

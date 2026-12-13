@@ -97,20 +97,28 @@ export function cacheExperimentConfigs(config,mode){
  if(mode==="policy")return ["lru","fifo"].flatMap(replacement=>["back","through"].map(policy=>({...config,replacement,policy})));
  return [];
 }
-export function cachePolicyComparison(runs,clock){
- if(!Array.isArray(runs)||runs.length!==4||!integer(clock,0,4096))return null;
- const first=runs[0],expected=cacheExperimentConfigs(first,"policy"),rows=[];
+// Validate and index each fixed-geometry run once; replay queries need no rescan.
+export function indexCachePolicyComparison(runs){
+ if(!Array.isArray(runs)||runs.length!==4||runs.some(r=>!r||!Array.isArray(r.frames)))return null;
+ const first=runs[0],expected=cacheExperimentConfigs(first,"policy"),entries=[];
  if(expected.length!==4)return null;
  const reference=first.frames;
  for(const config of expected){
   const matches=runs.filter(r=>r.ways===config.ways&&r.replacement===config.replacement&&r.policy===config.policy);
   if(matches.length!==1)return null;
   const r=matches[0];
-  if(!Array.isArray(r.frames)||r.frames.length!==reference.length||r.frames.some((f,i)=>["clock","kind","address","word"].some(k=>f[k]!==reference[i][k])))return null;
+  if(r.frames.length!==reference.length||r.frames.some((f,i)=>!f||!reference[i]||["clock","kind","address","word"].some(k=>f[k]!==reference[i][k])))return null;
   const index=indexCacheResidency(r.frames,config);if(!index)return null;
-  const n=eventPrefixCount(r.frames,clock),state=cacheResidencyAt(index,n);
-  const totals=n?r.frames[n-1].totals:{hits:0,misses:0,reads:0,writes:0};
-  rows.push({...config,accesses:n,totals,dirty:state.dirty,firstMisses:state.misses.first,revisitMisses:state.misses.revisit});
+  entries.push({config,frames:r.frames,index});
  }
- return rows;
+ return entries;
 }
+export function cachePolicyComparisonAt(entries,clock){
+ if(!entries||!integer(clock,0,4096))return null;
+ return entries.map(({config,frames,index})=>{
+  const n=eventPrefixCount(frames,clock),state=cacheResidencyAt(index,n);
+  const totals=n?frames[n-1].totals:{hits:0,misses:0,reads:0,writes:0};
+  return {...config,accesses:n,totals,dirty:state.dirty,firstMisses:state.misses.first,revisitMisses:state.misses.revisit};
+ });
+}
+export function cachePolicyComparison(runs,clock){return cachePolicyComparisonAt(indexCachePolicyComparison(runs),clock);}
