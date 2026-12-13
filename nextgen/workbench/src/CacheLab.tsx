@@ -110,3 +110,7 @@ export function CacheLab({lang}:{lang:"en"|"fa"}){
   </div>}
  </section>;
 }
+
+export function validateCacheTrace(trace:unknown,ways:Ways,replacement:Replacement,policy:Policy,requests:unknown[]):boolean{
+ return valid(trace as Trace,ways,replacement,policy,requests as Request[]);
+}

@@ -1,0 +1,17 @@
+.memoryHierarchy{min-width:0}
+.mhExamples{display:flex;flex-wrap:wrap;gap:7px;margin-block:12px}
+.mhExamples button{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:var(--surface2);color:var(--text)}
+.mhControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.mhPipeline{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:7px;margin-block:14px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--surface2);min-width:0}
+.mhPipeline>div{display:grid;gap:5px;min-width:0}
+.mhPipeline small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.mhPipeline strong{font:600 16px var(--mono,monospace);overflow-wrap:anywhere}
+.mhPipeline>span{color:var(--accent);font-size:18px}
+.mhEvents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin-block:12px}
+.mhEvents>div{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);min-width:0}
+.mhEvents small{font-size:11px;color:var(--muted)}
+.mhEvents strong{font:600 15px var(--mono,monospace);overflow-wrap:anywhere}
+.memoryHierarchy .memoryTraceRates{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.memoryHierarchy .cpuTraceTable{max-width:100%;overflow-x:auto}
+.memoryHierarchy .cpuReportMetrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+@media(max-width:620px){.mhPipeline{grid-template-columns:1fr;gap:6px}.mhPipeline>span{transform:rotate(90deg);justify-self:center}.mhPipeline strong{font-size:15px}}

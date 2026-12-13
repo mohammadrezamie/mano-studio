@@ -475,3 +475,13 @@ Project scope for this checkpoint is **Mano Studio only**.
 4. Publish the first Stable/Beta release only after the required manual acceptance, dependency/license notices, signing and release-byte verification are complete.
 
 Do not remove the Python generation or label the Rust preview as a public Stable release until the complete desktop acceptance gates pass.
+
+
+## Gen 2 continuation checkpoint — 2026-12-13 (cross-layer memory)
+
+- PR #697 was merged after its exact head completed all four workflows successfully: repository tests, React workbench, Windows x64 Portable and Windows desktop packaging. Merge commit: `17f05a70462a4e5a317acb7b4abed5606fc7b68b`.
+- The multiprocessor package remains on `milestone/multiprocessor-comparison-20261213`, rebased onto the merged development branch at `d888c2235462916229ed1f28ca15a9bf9cc136cd`. It is not yet merged or released; focused pure JS evidence is recorded in its technical doc.
+- Current transformation: add a composed native learning lab that passes stable virtual-to-physical addresses from Chapter 12 paging into the existing native cache engine, validates values across both traces, compares four cache associativities and visualizes TLB/page/cache outcomes. The composition deliberately caps the trace at four distinct resident pages because the VM model has four physical frames and the cache model has no frame-invalidation protocol. Each engine has independent zero-initialized RAM; do not describe it as a unified hardware memory system.
+- Graphify was queried for LearnIndex, learning routes, cache/memory patterns and test linkage. The promoted index is partial/stale at commit `a2b6e4f` and does not index all current Gen 2 components; direct current-source inspection remains necessary. Do not claim Graphify refreshed the index.
+- Owner continuation rule: every continuation prompt is logged as a substantive transformation checkpoint; batch related work, then run consolidated tests. See AGENTS.md.
+- Next: complete pure validation tests and bilingual browser coverage; run exact-head React/build/repository and Windows packaging workflows; update the curriculum coverage only after those checks pass. No public release action is authorized.
