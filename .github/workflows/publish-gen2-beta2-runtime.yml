@@ -1,0 +1,44 @@
+name: Publish exact approved Beta 2 system-runtime package
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/publish_gen2_beta2_runtime.py'
+      - 'scripts/test_publish_gen2_beta2_runtime.py'
+      - '.github/workflows/publish-gen2-beta2-runtime.yml'
+      - 'release-approvals/gen2-beta2-runtime-required*.json'
+      - 'release-approvals/gen2-beta2-runtime-required-notes.md'
+  push:
+    branches: [main]
+    paths:
+      - 'release-approvals/gen2-beta2-runtime-required.json'
+permissions: {}
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p test_publish_gen2_beta2_runtime.py -v
+  publish:
+    needs: contract
+    if: github.event_name == 'push' && github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: gen2-beta2-runtime-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate exact approved bytes, publish as prerelease, and independently download public assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish_gen2_beta2_runtime.py --publish
