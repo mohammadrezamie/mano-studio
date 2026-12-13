@@ -111,6 +111,7 @@ export function CacheLab({lang}:{lang:"en"|"fa"}){
  </section>;
 }
 
-export function validateCacheTrace(trace:unknown,ways:Ways,replacement:Replacement,policy:Policy,requests:unknown[]):boolean{
- return valid(trace as Trace,ways,replacement,policy,requests as Request[]);
+export type CacheTrace=Trace;
+export function validateCacheTrace(trace:unknown,ways:Ways,replacement:Replacement,policy:Policy,requests:Request[]):trace is CacheTrace{
+ return valid(trace as Trace,ways,replacement,policy,requests);
 }

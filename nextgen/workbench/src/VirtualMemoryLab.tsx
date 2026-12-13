@@ -91,6 +91,7 @@ export function VirtualMemoryLab({lang}:{lang:"en"|"fa"}){
  </section>;
 }
 
-export function validateVirtualMemoryTrace(trace:unknown,policy:Trace["policy"],size:Trace["tlb_size"],requests:unknown[]):boolean{
- return valid(trace as Trace,policy,size,requests as Request[]);
+export type VirtualMemoryTrace=Trace;
+export function validateVirtualMemoryTrace(trace:unknown,policy:Trace["policy"],size:Trace["tlb_size"],requests:Request[]):trace is VirtualMemoryTrace{
+ return valid(trace as Trace,policy,size,requests);
 }

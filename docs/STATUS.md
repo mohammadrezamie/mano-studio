@@ -926,3 +926,8 @@ On head `6cdfba4d69e21030e98f0ed44eb1d099a8a832d6`, complete repository regressi
 ## PR #698 — strengthened cache-associativity evidence
 
 Updated the browser fixture to use a deterministic conflict trace: VA `00`, `20`, `40`, `00` maps to PA `00`, `10`, `20`, `00`. Under the current eight-line/four-word-block model, direct-mapped and 2-way have four misses; 4-way and 8-way have three misses then a hit. Assertions read the exact comparison cells rather than parsing concatenated row text. Persian parity was improved for cache terminology, address-field names, hit/miss/fault/resident statuses and changed-state labels. The existing quick-nav count assertion is corrected from 13 to 14; chapter count remains 13. Run a fresh full exact-head qualification.
+
+
+## PR #698 — comparison scope and actual native integration evidence
+
+Previous exact head `310720a3b887c324d6add1f9db888cdf694c6934` passed repository, Portable and Windows desktop workflows; React had 228/229 successful tests and the only failure was the comparison cursor mismatch (run 49101356834). Added explicit prefix/whole-run scope, labeled hit/miss bars, physical frame mapping and selected cache-line/word inspection without new IPC calls. Strengthened bilingual replay tests and added actual Rust cross-layer integration tests (literal conflict/dirty writeback, 1,024 seeded configuration/trace combinations with 256 requests and independent effective-memory oracle). This exercises both existing native engines, not the browser fixture. Exact-head tests pending; no claim of unified RAM or page replacement coherence. Graphify index stale/partial; current code verified directly.

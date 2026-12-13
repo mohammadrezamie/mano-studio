@@ -47,3 +47,8 @@ The first exact-head browser run executed the composed pipeline in both locales 
 
 
 The bilingual comparison regression uses a same-set conflict sequence. With VA `00`, `20`, `40`, `00`, the native paging engine maps to PA `00`, `10`, `20`, `00`; the 4-way and 8-way caches retain all three blocks, while direct-mapped and 2-way caches evict the first block before its reuse. The test asserts cumulative hits, misses and RAM read-word traffic at the final request. All new technical field labels and status values have explicit Persian equivalents.
+
+
+## Replay and comparison scope
+
+Comparison explicitly switches between the selected replay prefix and the entire recorded run. The scope does not move the replay cursor or issue another native command. Bars and exact traffic cells are derived from the validated prefix observations, with both outcomes labeled. The frame grid shows physical owners, TLB presence and dirty state at the selected request; the selected cache line shows the actual four words, selected offset, eviction and per-access RAM traffic. The Rust integration test `nextgen/core/tests/memory_hierarchy_composition.rs` runs the two actual native models on a literal conflict and 1,024 bounded policy/stream combinations; it checks every observed value and the final effective cache contents against a separate virtual word oracle. This is separate from the Playwright IPC fixture; execution requires the Rust test runner. No page-reuse, unified RAM or hardware timing claim.
