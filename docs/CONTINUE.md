@@ -533,3 +533,20 @@ PR #698 remains in qualification at `b348daf2a6fccf94442a8273c76511a5768fb37b` (
 ### Focused verification and handoff
 
 Exact source at `80d98003a9be8ddb90a4ce976bf9d91254d93bfe`: four JS test bodies passed 4,146 assertions in an isolated V8 test adapter, including every prefix of the 8,192-event maximum. The standalone new Playwright file parsed and registered its test in the adapter; it was not run in Chromium. Added native IPC shape/value rejection and exact maximum-capacity tests. Upstream #698 at `b348daf2a6fccf94442a8273c76511a5768fb37b`: repository Tests, cross-engine parity, Rust core and Portable succeeded; React and Windows desktop still running at inspection. The new dependent branch must remain separate until both upstream and combined exact-head checks pass. No version promotion.
+
+
+## Continuation — CPU cache residency (2026-12-13)
+
+Follow-on to #699: [cache residency and miss literacy](GEN2_CACHE_RESIDENCY.md). Indexed observations, stricter native reply validation, bilingual line-state inspector and miss categories; isolated JS checks executed, exact integrated browser/native qualification remains pending. Preserve frozen release lanes.
+
+
+## Policy experiment and deterministic evidence (2026-12-13)
+
+#699 integrated at `db734986f14667ceb3a1eeac9c1e86fd914bab76` after all six exact-head checks, with zero changed files from its tested head. This follow-on adds a fixed-associativity comparison of LRU/FIFO × write-back/write-through using four actual native requests on the same recorded stream; rows can switch configuration without extra IPC. Shows hit counts, RAM word traffic and pending dirty lines at the selected analysis scope. Adds insertion versus last-access event evidence; deterministic empty-way and LRU/FIFO victim checking uses prior native observations, not a second data simulator. No automatic flush or physical latency claim. No new runtime dependencies or release changes. Focused V8 adapter: 9 test bodies / 36965 assertions; browser regression extended, actual browser/native qualification not yet run. Graphify main a2b6e4f queried and file/test lookups attempted; current forward files absent, exact Rust and workbench sources inspected. Merge-parent ancestry reconciled without removing prior work.
+
+
+### Bounded indexed policy replay and literal native oracle
+
+The four-run policy study now indexes each validated observation stream once per result identity and performs prefix and slot lookups with binary search. No repeated full observation indexing on each seek. The focused V8 adapter passed 10 test bodies / 106617 assertions including all 4097 clocks across four 8192-event recordings. Added independent literal Rust policy fixture distinguishing LRU/FIFO victim selection, hit totals, RAM traffic and pending dirty data, with both write policies. Native fixture and Playwright acceptance await the single combined exact-head qualification; no performance measurement or native pass claimed.
+
+Final parameter boundary: comparison config objects contain only ways/replacement/policy (not whole observation arrays). Isolated V8: 11 test bodies / 106626 assertions. The exact browser fixture's mocked IPC function accepted all 16 combinations of geometry, replacement and write policy, and comparison rows contain no trace arrays. Fixture compatibility only, not a browser or native execution. #700 was retargeted to develop; the initial edited event showed two workflows queued, so the final synchronized candidate requires all applicable checks rather than relying on the earlier partial run.

@@ -16,3 +16,27 @@
 .cpuCacheReplay .cpuTraceTable{max-width:100%;overflow-x:auto}
 .cpuCacheReplay button:focus-visible,.cpuCacheReplay select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:520px){.cpuCacheCompareRow{grid-template-columns:auto minmax(0,1fr);gap:8px}}
+
+.cpuCacheResidency{display:grid;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--canvas);min-width:0}
+.cpuCacheResidencyHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cpuCacheResidencyHead h3,.cpuCacheResidencyHead p{margin:0 0 5px}
+.cpuCacheResidencyHead>strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cpuCacheSlotGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:7px;min-width:0}
+.cpuCacheSlot{display:grid;gap:5px;border:1px solid var(--line);border-radius:9px;padding:9px;background:var(--surface2);min-width:0;font-size:12px;overflow-wrap:anywhere}
+.cpuCacheSlot[data-active=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cpuCacheSlot[data-dirty=true] .cpuCacheSlotLabel b{text-decoration:underline;text-decoration-style:dotted}
+.cpuCacheSlotLabel{display:flex;justify-content:space-between;gap:5px;font-variant-numeric:tabular-nums}
+.cpuCacheSlot small,.cpuCacheSlot>span{color:var(--muted)}
+.cpuCacheSlot button{font-size:11px;white-space:normal}
+.cpuCacheMissKinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cpuCacheMissKinds>div{display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}
+.cpuCacheMissKinds>div strong{font-size:20px;font-variant-numeric:tabular-nums}
+.cpuCacheMissKinds>p{grid-column:1/-1;margin:0}
+
+.cpuCachePolicyStudy{display:grid;gap:8px;min-width:0;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--canvas)}
+.cpuCachePolicyStudy h3,.cpuCachePolicyStudy p{margin:0}
+.cpuCachePolicyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px;min-width:0}
+.cpuCachePolicyGrid button{display:grid;text-align:start;gap:8px;min-width:0;padding:12px;white-space:normal;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text)}
+.cpuCachePolicyGrid button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cpuCachePolicyGrid button span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:12px;overflow-wrap:anywhere}
+.cpuCachePolicyGrid meter{width:100%;accent-color:var(--accent)}

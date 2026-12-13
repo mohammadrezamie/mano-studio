@@ -92,3 +92,25 @@ fn full_event_capacity_and_same_clock_order_are_admitted(){
  assert_eq!(result.frames.last().unwrap().totals.hits,8191);
  assert_eq!(result.frames.last().unwrap().value,Some(4096));
 }
+
+#[test]
+fn literal_policy_experiment_distinguishes_recency_insertion_and_pending_writes(){
+ // Two ways, one set. A write hit makes A recently used but does not change FIFO age.
+ let image=[(0,1),(16,2),(32,3)];
+ let events=[e(1,Kind::Read,0,1),e(2,Kind::Read,16,2),e(3,Kind::Write,0,9),e(4,Kind::Read,32,3),e(5,Kind::Read,0,9)];
+ for replacement in [Replacement::Lru,Replacement::Fifo]{
+  for policy in [WritePolicy::Back,WritePolicy::Through]{
+   let t=cpu_cache::replay(Config{ways:2,replacement,policy},&image,&events).unwrap();
+   let victim=&t.frames[3];let last=&t.frames[4];let lru=replacement==Replacement::Lru;let back=policy==WritePolicy::Back;
+   assert_eq!(victim.evicted_block,Some(if lru{4}else{0}));
+   assert_eq!(victim.written_back,!lru&&back);
+   assert_eq!(last.hit,Some(lru));assert_eq!(last.value,Some(9));
+   assert_eq!(last.totals.hits,if lru{2}else{1});
+   assert_eq!(last.totals.misses,if lru{3}else{4});
+   assert_eq!(last.totals.reads,if lru{12}else{16});
+   assert_eq!(last.totals.writes,if !back{1}else if lru{0}else{4});
+   assert_eq!(last.lines.iter().filter(|l|l.dirty).count(),if back&&lru{1}else{0});
+   assert_eq!(t.ram[0],if back&&lru{1}else{9});
+  }
+ }
+}

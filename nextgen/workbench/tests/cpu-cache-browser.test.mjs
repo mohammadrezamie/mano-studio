@@ -48,11 +48,12 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
     await get("cpu-source").fill(source);await get("cpu-run").click();await get("cpu-cache-replay").waitFor();
     await get("cpu-cache-replay").locator("summary").click();await get("cpu-cache-compare").click();await get("cpu-cache-comparison").waitFor();
     assert.equal(await get("cpu-cache-metric-0").textContent(),"0");
+    assert.equal(await get("cpu-cache-resident-count").textContent(),"0 / 8");
     await get("cpu-cache-next").click();assert.match(await get("cpu-clock").textContent(),/^2 \//);
     assert.equal(await get("cpu-cache-metric-0").textContent(),"1");assert.match(await get("cpu-cache-event").textContent(),/F00.*2FFF/);
     await get("cpu-cache-scope").selectOption("all");assert.equal(await get("cpu-cache-metric-0").textContent(),"7");assert.equal(await get("cpu-cache-metric-1").textContent(),"3");assert.equal(await get("cpu-cache-metric-4").textContent(),"4");
-    await get("cpu-last").click();assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/عدم اصابت/:/Miss/);
-    await get("cpu-cache-view-4").click();assert.equal(await get("cpu-cache-metric-1").textContent(),"4");assert.equal(await get("cpu-cache-metric-4").textContent(),"0");
+    await get("cpu-last").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"2 / 8");assert.equal(await get("cpu-cache-first-misses").textContent(),"3");assert.equal(await get("cpu-cache-revisit-misses").textContent(),"1");assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/عدم اصابت/:/Miss/);
+    await get("cpu-cache-view-4").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"3 / 8");assert.equal(await get("cpu-cache-slot-1-1").getAttribute("data-dirty"),"true");assert.equal(await get("cpu-cache-revisit-misses").textContent(),"0");assert.equal(await get("cpu-cache-metric-1").textContent(),"4");assert.equal(await get("cpu-cache-metric-4").textContent(),"0");
     assert.match(await get("cpu-cache-event").textContent(),lang==="fa"?/خواندن داده\/اشاره‌گر.*اصابت/:/Data\/pointer read.*Hit/);
     await get("cpu-cache-prev").click();assert.match(await get("cpu-clock").textContent(),/^18 \//);
     await get("cpu-cache-scope").selectOption("prefix");assert.equal(await get("cpu-cache-metric-0").textContent(),"6");
@@ -60,6 +61,13 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
     await page.setViewportSize({width:520,height:768});
     assert.equal(await get("cpu-cache-replay").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
     await get("cpu-cache-policy").selectOption("through");assert.equal(await get("cpu-cache-comparison").count(),0);
+    await get("cpu-cache-compare-policies").click();await get("cpu-cache-policy-study").waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.cacheReplayCalls.slice(-4).map(c=>[c.ways,c.replacement,c.policy])),[[4,"lru","back"],[4,"lru","through"],[4,"fifo","back"],[4,"fifo","through"]]);
+    assert.equal(await get("cpu-cache-policy-dirty-lru-back").textContent(),"1");assert.equal(await get("cpu-cache-policy-dirty-lru-through").textContent(),"0");
+    await get("cpu-cache-policy-row-fifo-back").click();assert.equal(await get("cpu-cache-replacement").inputValue(),"fifo");assert.equal(await get("cpu-cache-policy").inputValue(),"back");
+    assert.equal(await get("cpu-cache-slot-1-1").getAttribute("data-dirty"),"true");
+    assert.equal(await page.evaluate(()=>window.cacheReplayCalls.length),8);
+    await get("cpu-cache-ways").selectOption("2");assert.equal(await get("cpu-cache-policy-study").count(),0);
     await page.evaluate(()=>window.cacheCorrupt=true);await get("cpu-cache-run").click();await get("cpu-cache-error").waitFor();assert.equal(await get("cpu-cache-metric-0").count(),0);
     await get("cpu-source").fill(source+"\n; changed draft");assert.equal(await get("cpu-cache-replay").count(),0);
    }finally{await page.close();}
