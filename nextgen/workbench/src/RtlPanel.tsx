@@ -201,7 +201,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
    if(mode!==example.mode)changeMode(example.mode);
    return;
   }
-  if(source.trim()){setPendingReverse(null);setPendingFile(null);setPendingExample(example);return;}
+  if(source.length>0){setPendingReverse(null);setPendingFile(null);setPendingExample(example);return;}
   applyExample(example);
  }
  function applyExample(example:Pick<RtlExample,"source"|"mode">){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}
@@ -248,7 +248,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  function acceptFile(value:{name:string;text:string}){edit(value.text);setFileName(value.name);}
  function offerFile(value:{name:string;text:string}){
   if(value.text===source){setFileName(value.name);return;}
-  if(source.trim())setPendingFile(value);else acceptFile(value);
+  if(source.length>0)setPendingFile(value);else acceptFile(value);
  }
  function startFileRequest(){
   const id=++revision.current;

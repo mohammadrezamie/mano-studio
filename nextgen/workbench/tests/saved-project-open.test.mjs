@@ -776,3 +776,78 @@ test("Fractional Qt circuits exactly spanning the frame export and reopen withou
   }
  }finally{await browser?.close();server.kill();}
 });
+
+
+test("Nonempty blank-looking classroom drafts require replacement consent",async()=>{
+ const url="http://127.0.0.1:4397";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4397","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const draft=" \t\n\u00a0 ";
+  for(const [lang,width] of [["en",1100],["fa",430]]){
+   const page=await browser.newPage({viewport:{width,height:900},acceptDownloads:true});
+   const errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.route("**/*",route=>new URL(route.request().url()).origin===url?route.continue():route.abort());
+   await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+   const get=id=>page.getByTestId(id);
+   const sourceFile=(name,text)=>({name,mimeType:"text/plain",buffer:Buffer.from(text)});
+   await page.goto(url);
+   await get("nav-rtl").click();
+   await get("rtl-editor-toggle").click();
+   for(const [id,picker,ext,input,loadExample] of [
+    ["rtl","rtl-file-input","rtl","AC ← 0",()=>get("rtl-example").click()],
+    ["reverse","reverse-file","asm","HLT",()=>get("reverse-example").click()],
+    ["cpu","cpu-file","asm","ORG 100\nHLT\nEND",()=>get("cpu-panel").getByRole("button",{name:lang==="fa"?"مثال":"Example",exact:true}).click()],
+   ]){
+    if(id==="reverse")await get("direction-reverse").click();
+    if(id==="cpu")await get("nav-cpu").click();
+    const editor=get(id+"-source");
+    await editor.fill(draft);
+    await loadExample();
+    const keepExample=get(id+(id==="reverse"?"-file":"-example")+"-cancel");
+    await keepExample.waitFor({timeout:2200});
+    assert.equal(await editor.inputValue(),draft);
+    assert.equal(await keepExample.evaluate(element=>element===document.activeElement),true);
+    await keepExample.press("Escape");
+    assert.equal(await editor.inputValue(),draft);
+    const file=sourceFile("classroom."+ext,input);
+    await get(picker).setInputFiles(file);
+    const keepFile=get(id+"-file-cancel");
+    await keepFile.waitFor({timeout:2200});
+    assert.equal(await editor.inputValue(),draft);
+    await keepFile.press("Escape");
+    const downloaded=page.waitForEvent("download");
+    await get(id+"-save-source").click();
+    assert.equal(await readFile(await (await downloaded).path(),"utf8"),draft);
+    await get(picker).setInputFiles(file);
+    await get(id+"-file-confirm").click();
+    assert.equal(await editor.inputValue(),input);
+    await editor.fill("");
+    await get(picker).setInputFiles(file);
+    await page.waitForFunction(([id,input])=>document.querySelector('[data-testid="'+id+'-source"]')?.value===input,[id,input]);
+    assert.equal(await keepFile.count(),0);
+   }
+   for(const [kind,id,content] of [["rtl","rtl","AC ← 0"],["asm","reverse","CLA"]]){
+    await get("nav-rtl").click();
+    if(id==="rtl"&&await get("direction-forward").isVisible())await get("direction-forward").click();
+    if(id==="reverse"&&await get("direction-reverse").isVisible())await get("direction-reverse").click();
+    const editor=get(id+"-source");
+    await editor.fill(draft);
+    await get("nav-home").click();
+    await get("home-project-input").setInputFiles(sourceFile("legacy-"+kind+".mano",JSON.stringify({
+     format:"mano-studio",version:1,kind,payload:content,
+    })));
+    const keep=get(id+"-file-cancel");
+    await keep.waitFor({timeout:2200});
+    assert.equal(await editor.inputValue(),draft);
+    await keep.press("Escape");
+    assert.equal(await editor.inputValue(),draft);
+   }
+   assert.deepEqual(errors,[]);
+   await page.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

@@ -55,7 +55,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  function loadExample(){
   if(reading||busy||source===sample)return;
   const value={name:"",text:sample};
-  if(source.trim())setPending(value);else accept(value);
+  if(source.length>0)setPending(value);else accept(value);
  }
  function resolveReplacement(replace:boolean){
   if(!pending)return;
@@ -64,7 +64,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  }
  function offerFile(value:{name:string;text:string}){
   if(value.text===source){setName(value.name);return;}
-  if(source.trim())setPending(value);else accept(value);
+  if(source.length>0)setPending(value);else accept(value);
  }
  function startFileRequest(){
   const id=++revision.current;
