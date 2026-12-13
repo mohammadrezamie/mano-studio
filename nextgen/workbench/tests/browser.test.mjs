@@ -2435,13 +2435,15 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4141","--strictPort"],{stdio:"ignore"});
  const probe=await readFile(new URL("../../desktop/desktop-ready.mjs",import.meta.url),"utf8");
  assert.doesNotThrow(()=>new Function(probe),"Installed readiness script must parse before WebView startup");
+ const config=JSON.parse(await readFile(new URL("../../desktop/src-tauri/tauri.conf.json",import.meta.url),"utf8"));
+ assert.equal(config.version,"1.1.0-beta.3");
  let browser;
  try{
   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
-  for(const enabled of [true,false]){
+  for(const {enabled,appVersion,mismatch} of [{enabled:true,appVersion:config.version,mismatch:false},{enabled:false,appVersion:config.version,mismatch:false},{enabled:true,appVersion:"1.1.0-beta.2",mismatch:true}]){
    const page=await browser.newPage();
-   await page.addInitScript(enabled=>{
+   await page.addInitScript(({enabled,appVersion})=>{
     const schedule=window.setTimeout.bind(window);
     window.setTimeout=(callback,delay,...args)=>{
      if(delay!==1100||typeof callback!=="function")return schedule(callback,delay,...args);
@@ -2450,9 +2452,11 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
      return id;
     };
     window.smokeRequests=0;
+    window.nativeFailure=null;
     window.__TAURI__={core:{invoke:async(command,args)=>{
      if(command==="smoke_enabled"){window.smokeRequests++;return enabled;}
-     if(command==="update_center_status")return {app_version:"1.1.0-beta.2",installed_channel:"beta",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
+     if(command==="frontend_failed"){window.nativeFailure=args;return;}
+     if(command==="update_center_status")return {app_version:appVersion,installed_channel:"beta",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
      if(command==="simulate_circuit"){
       if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
        window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
@@ -2462,7 +2466,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
      }
      throw Error("Unexpected native request: "+command);
     }}};
-   },enabled);
+   },{enabled,appVersion});
    await page.goto(url);
    await page.getByTestId("startup-splash").waitFor();
    await page.addScriptTag({content:probe,type:"module"});
@@ -2471,7 +2475,11 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
    assert.equal(await page.getByTestId("home-lab").count(),1,"smoke must not navigate behind the splash");
    assert.equal(await page.evaluate(()=>window.probeStart),undefined);
    await page.evaluate(()=>window.releaseStartupSplash());
-   if(enabled){
+   if(mismatch){
+    await page.waitForFunction(()=>window.nativeFailure!==null);
+    assert.equal(await page.evaluate(()=>window.probeStart),undefined,"wrong release identity must fail before native probes");
+    assert.match(JSON.stringify(await page.evaluate(()=>window.nativeFailure)),/Beta 3 candidate/);
+   }else if(enabled){
     await page.waitForFunction(()=>window.probeStart);
     assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false});
     assert.equal(await page.getByRole("dialog",{name:"Quick tour"}).count(),0);
