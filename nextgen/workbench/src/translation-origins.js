@@ -49,3 +49,23 @@ export function originPage(rows,page,size=20){
  const pages=Math.max(1,Math.ceil(rows.length/size)),current=Math.max(0,Math.min(pages-1,page));
  return {page:current,pages,rows:rows.slice(current*size,(current+1)*size)};
 }
+
+/** Coverage of the reported anchors, not a proof of source semantics. */
+export function originCoverage(rows,output){
+ const total=physicalRows(output).length;
+ const anchors=new Set(),gaps=[];
+ let mapped=0,next=1;
+ for(const row of rows){
+  anchors.add(row.line);
+  if(row.first>next)gaps.push({first:next,last:row.first-1});
+  mapped+=row.last-row.first+1;
+  next=row.last+1;
+ }
+ if(next<=total)gaps.push({first:next,last:total});
+ return {instructions:rows.length,anchors:anchors.size,mapped,total,unmapped:total-mapped,gaps};
+}
+export function originAnchorPage(rows,ordinal,size=20){
+ if(!positive(ordinal)||!positive(size)||size>100)return null;
+ const index=rows.findIndex(row=>row.ordinal===ordinal);
+ return index<0?null:Math.floor(index/size);
+}

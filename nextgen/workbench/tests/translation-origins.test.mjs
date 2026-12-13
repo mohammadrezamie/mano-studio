@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage} from "../src/translation-origins.js";
+import {physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage,originCoverage,originAnchorPage} from "../src/translation-origins.js";
 test("Physical source rows preserve mixed CRLF, Unicode and BOM offsets",()=>{
  const text="\uFEFF# فارسی 🔬\r\nAC ← 0\rAC ← AC + 1\n";
  assert.deepEqual(physicalRows(text),["\uFEFF# فارسی 🔬","AC ← 0","AC ← AC + 1",""]);
@@ -51,4 +51,17 @@ test("Selection skips no physical row and preserves empty and terminal lines",()
   }
   assert.equal(rowSpan(source,rows.length+1),null);
  }
+});
+
+test("Exact output coverage distinguishes repeated anchors and unassigned gaps",()=>{
+ const rows=validateOrigins([[2,2,2],[2,3,3],[5,6,8]],[2,2,5],"# note\nAC ← 1\n\n# note\nHLT","ORG 100\nCLA\nINC\n\n# note\n# HLT\nT0: AR ← PC\nS ← 0\nEND");
+ assert.deepEqual(originCoverage(rows,"ORG 100\nCLA\nINC\n\n# note\n# HLT\nT0: AR ← PC\nS ← 0\nEND"),{instructions:3,anchors:2,mapped:5,total:9,unmapped:4,gaps:[{first:1,last:1},{first:4,last:5},{first:9,last:9}]});
+ assert.equal(originAnchorPage(rows,3,2),1);assert.equal(originAnchorPage(rows,1,2),0);assert.equal(originAnchorPage(rows,0),null);assert.equal(originAnchorPage(rows,4),null);
+});
+test("4096 origins and 4095 separator gaps remain bounded and exact",()=>{
+ const raw=Array.from({length:4096},(_,i)=>({ordinal:i+1,line:i+1,first:2*i+1,last:2*i+1}));
+ const output=Array.from({length:4096},()=> "CLA").join("\n\n");
+ const c=originCoverage(raw,output);assert.equal(c.mapped,4096);assert.equal(c.total,8191);assert.equal(c.unmapped,4095);assert.equal(c.gaps.length,4095);
+ for(let i=1;i<=4096;i++)assert.equal(originAnchorPage(raw,i),Math.floor((i-1)/20));
+ for(let i=0;i<c.gaps.length;i++)assert.deepEqual(c.gaps[i],{first:2*i+2,last:2*i+2});
 });

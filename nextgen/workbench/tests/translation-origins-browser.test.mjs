@@ -30,16 +30,20 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     const source="# فارسی\nM[200] ← 1";
     await get("rtl-source").fill(source);await get("rtl-mode").selectOption("guided");await get("rtl-convert").click();
     await get("rtl-origins").locator("summary").click();
+    await get("rtl-origin-row-3").waitFor();
     assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
     await get("rtl-origin-source-2").click();assert.equal(await select("rtl-source"),"M[200] ← 1");
     await get("rtl-origin-output-3").click();assert.equal(await select("rtl-output"),"STA 200");
+    await get("rtl-origin-previous-instruction").click();assert.equal(await get("rtl-origin-row-2").getAttribute("data-selected"),"true");
+    await get("rtl-origin-next-instruction").click();assert.equal(await get("rtl-origin-row-3").getAttribute("data-selected"),"true");
+    assert.match(await get("rtl-origin-metrics").innerText(),/3 \/ 3/);
     await get("rtl-editor-toggle").click();
     await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
     await get("rtl-origin-source-1").click();
     await get("rtl-editor-toggle").click();
     assert.equal(await select("rtl-source"),"M[200] ← 1");
-    await get("rtl-origin-search").fill("o:2");assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),1);
-    await get("rtl-origin-search").fill("s:2");assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
+    await get("rtl-origin-search").fill("o:2");await page.waitForFunction(()=>document.querySelectorAll('[data-testid^="rtl-origin-row-"]').length===1);assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),1);
+    await get("rtl-origin-search").fill("s:2");await get("rtl-origin-row-3").waitFor();assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
     await page.setViewportSize({width:520,height:768});
     assert.equal(await get("rtl-origins").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
     await get("rtl-source").fill(source+"\n");assert.equal(await get("rtl-origins").count(),0);
@@ -49,7 +53,7 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     await get("reverse-origins").locator("summary").click();await get("reverse-origin-output-2").click();
     assert.equal(await select("reverse-output"),"# HLT\nS ← 0");
     await get("reverse-origin-source-1").click();assert.equal(await select("reverse-source"),"CLA");
-    await get("reverse-origin-search").fill("o:7");assert.equal(await get("reverse-origin-list").locator("[data-testid^=reverse-origin-row-]").count(),0);
+    await get("reverse-origin-search").fill("o:7");await get("reverse-origin-row-1").waitFor({state:"detached"});assert.equal(await get("reverse-origin-list").locator("[data-testid^=reverse-origin-row-]").count(),0);
     await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0005\nEND");assert.equal(await get("reverse-origins").count(),0);
     await get("reverse-mode").selectOption("program");await get("reverse-convert").click();
     await get("reverse-origins").locator("summary").click();
@@ -62,7 +66,9 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     // Program source anchor in this fixture is its WORD declaration (row 4).
     await get("rtl-origins").locator("summary").click();await get("rtl-origin-output-1").click();
     assert.equal(await select("rtl-output"),"CLA");
-    await get("rtl-origin-search").fill("o:4");assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),0);
+    await get("rtl-origin-gaps").locator("summary").click();
+    await get("rtl-origin-gap-3").click();assert.equal(await select("rtl-output"),"ORG 200\nHEX 0005\nEND");
+    await get("rtl-origin-search").fill("o:4");await get("rtl-origin-row-1").waitFor({state:"detached"});assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),0);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}
