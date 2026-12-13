@@ -18,8 +18,9 @@ export function indexCacheData(image,events,reply,config){
  const ram=initial.slice(),logical=initial.slice(),slots=Array(8).fill(null),blocks=new Map();
  function record(block,kind,event,value){
   let h=blocks.get(block);
-  if(!h){h={ram:[],logical:[],line:[]};blocks.set(block,h);}
-  h[kind].push({event,value});
+  if(!h){h={ram:[],logical:[],line:[],history:[]};blocks.set(block,h);}
+  if(kind==="history")h.history.push({event,clock:value.clock,value});
+  else h[kind].push({event,value});
  }
  for(let i=0;i<reply.frames.length;i++){
   const f=reply.frames[i],event=i+1,block=Math.floor(f.address/4),slot=f.set*config.ways+f.way,old=slots[slot];
@@ -30,7 +31,10 @@ export function indexCacheData(image,events,reply,config){
    ram.set(f.writeback_words,old.block*4);
    record(old.block,"ram",event,[...f.writeback_words]);
   }else if(f.writeback_words!==null)return null;
-  if(!f.hit&&old)record(old.block,"line",event,null);
+  if(!f.hit&&old){
+   record(old.block,"line",event,null);
+   record(old.block,"history",event,{clock:f.clock,event,kind:"evict",address:null,hit:null,writeback:f.written_back});
+  }
   const expected=f.hit?[...old.words]:blockWords(ram,block);
   if(f.kind==="write"){
    expected[f.offset]=f.word;logical[f.address]=f.word;
@@ -42,6 +46,7 @@ export function indexCacheData(image,events,reply,config){
   if(!equalWords(f.line_words,expected)||!equalWords(f.line_words,blockWords(logical,block)))return null;
   const line={block,words:[...f.line_words],dirty:(f.hit&&old.dirty)||config.policy==="back"&&f.kind==="write",set:f.set,way:f.way};
   slots[slot]=line;record(block,"line",event,line);
+  record(block,"history",event,{clock:f.clock,event,kind:f.kind,address:f.address,hit:f.hit,writeback:false});
  }
  return {initial,blocks,frames:reply.frames};
 }
@@ -54,4 +59,14 @@ export function cacheBlockAt(index,address,clock){
 }
 export function parseCacheAddress(text){
  return typeof text==="string"&&/^[0-9a-f]{1,3}$/i.test(text)?parseInt(text,16):null;
+}
+
+export function cacheBlockTimeline(index,address,clock){
+ if(!index||!dataInt(address,0,4095)||!dataInt(clock,0,4096))return null;
+ const history=index.blocks.get(Math.floor(address/4))?.history??[];
+ const before=eventPrefixCount(history,clock-1),through=eventPrefixCount(history,clock);
+ // Strictly earlier/later clocks: multiple accesses at the selected clock
+ // are visible together, and navigation never gets stuck on the same clock.
+ return {previous:before?history[before-1].clock:null,next:history[through]?.clock??null,
+  total:history.length,rows:history.slice(Math.max(0,before-3),Math.min(history.length,through+3)).map(change=>({...change.value}))};
 }

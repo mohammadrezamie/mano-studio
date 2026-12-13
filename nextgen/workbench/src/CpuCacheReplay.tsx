@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,indexCachePolicyComparison,cachePolicyComparisonAt} from "./cpu-cache-observation.js";
+import {prepareCpuCache,eventPrefixCount,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,indexCachePolicyComparison,cachePolicyComparisonAt} from "./cpu-cache-observation.js";
 import type {CacheWays,ReplayConfig,ReplayResult,CacheExperimentMode} from "./cpu-cache-observation.js";
 import type {IndexedTrace,TraceEvent} from "./trace-navigation.js";
 import "./cpu-cache-replay.css";
-import {indexCacheData,cacheBlockAt,parseCacheAddress} from "./cpu-cache-data.js";
+import {indexCacheData,cacheBlockAt,parseCacheAddress,cacheBlockTimeline} from "./cpu-cache-data.js";
 import type {CacheDataIndex} from "./cpu-cache-data.js";
 type DataReplay=ReplayResult&{dataIndex:CacheDataIndex};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
@@ -29,6 +29,7 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
  const missScope=cacheResidencyAt(residency,count)?.misses;
  const address=inspectAddress===""?(active?.frames[later-1]?.address??0):parseCacheAddress(inspectAddress);
  const block=useMemo(()=>active&&address!==null?cacheBlockAt(active.dataIndex,address,index):null,[active,address,index]);
+ const timeline=useMemo(()=>active&&address!==null?cacheBlockTimeline(active.dataIndex,address,index):null,[active,address,index]);
  const comparisonMode=saved?.trace===trace&&saved.image===image?saved.mode:null;
  const policyIndex=useMemo(()=>comparisonMode==="policy"?indexCachePolicyComparison(runs):null,[runs,comparisonMode]);
  const policyRows=useMemo(()=>cachePolicyComparisonAt(policyIndex,end),[policyIndex,end]);
@@ -45,10 +46,9 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
    for(const config of cacheExperimentConfigs({ways,replacement,policy},mode)){
     const reply=await invoke<unknown>("replay_cpu_cache",{...config,image:prepared.image,events:prepared.events});
     if(id!==serial.current)return;
-    if(!validCpuCacheReply(reply,prepared.events,config))throw Error("Invalid CPU cache replay");
     const dataIndex=indexCacheData(prepared.image,prepared.events,reply,config);
     if(!dataIndex)throw Error("Invalid CPU cache word evidence");
-    next.push({...reply,dataIndex});
+    next.push({...config,frames:dataIndex.frames,dataIndex});
    }
    if(id===serial.current)setSaved({trace,image,runs:next,mode});
   }catch{if(id===serial.current)setError(true);}
@@ -113,6 +113,12 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
      {address===null?<p role="status">{fa?"یک تا سه رقم هگز وارد کنید.":"Enter one to three hex digits."}</p>:block&&<>
       <div className="cpuCacheDataHeading"><strong dir="ltr">{hex(block.base)}–{hex(block.base+3)}</strong><span data-testid="cpu-cache-data-residency">{block.set===null?(fa?"در کش نیست":"Not resident"):(block.dirty?(fa?"مقیم · کثیف":"Resident · dirty"):(fa?"مقیم · پاک":"Resident · clean"))}</span><b data-testid="cpu-cache-stale-count">{block.rows.filter(row=>row.stale).length} / 4 {fa?"کلمه عقب‌مانده":"stale words"}</b></div>
       <div className="cpuTraceTable" tabIndex={0} aria-label={fa?"مقایسه کلمه‌ها":"Memory word comparison"}><table><thead><tr><th>{fa?"آدرس":"Address"}</th><th>{fa?"منطقی CPU":"CPU logical"}</th><th>{fa?"کش":"Cache"}</th><th>RAM</th><th>{fa?"وضعیت RAM":"RAM state"}</th></tr></thead><tbody>{block.rows.map(row=><tr key={row.address} data-testid={"cpu-cache-word-"+hex(row.address)} data-stale={row.stale} data-selected={row.address===address}><th dir="ltr">{hex(row.address)}</th><td dir="ltr">{hex(row.logical,4)}</td><td dir="ltr">{row.cache===null?"—":hex(row.cache,4)}</td><td dir="ltr">{hex(row.ram,4)}</td><td>{row.stale?(fa?"عقب‌مانده":"Stale"):(fa?"همگام":"Current")}</td></tr>)}</tbody></table></div>
+      {timeline&&<div className="cpuCacheBlockTimeline" data-testid="cpu-cache-block-timeline">
+       <div className="cpuCacheDataHeading"><h4>{fa?"تاریخچه همین بلوک":"Selected block history"}</h4><small dir="ltr">{timeline.total}</small></div>
+       <div className="cpuDebugControls"><button type="button" data-testid="cpu-cache-block-prev" disabled={timeline.previous===null} onClick={()=>{if(timeline.previous!==null){setInspectAddress(hex(address!));onSeek(timeline.previous);}}}>{fa?"تغییر قبلی بلوک":"Previous block event"}</button><button type="button" data-testid="cpu-cache-block-next" disabled={timeline.next===null} onClick={()=>{if(timeline.next!==null){setInspectAddress(hex(address!));onSeek(timeline.next);}}}>{fa?"تغییر بعدی بلوک":"Next block event"}</button></div>
+       {timeline.rows.length?<div className="cpuCacheBlockRows">{timeline.rows.map(row=><button type="button" key={row.event+"-"+row.kind} data-testid={"cpu-cache-block-event-"+row.event+"-"+row.kind} data-current={row.clock===index} aria-current={row.clock===index?"step":undefined} onClick={()=>{setInspectAddress(hex(address!));onSeek(row.clock);}}>
+        <strong dir="ltr">T{row.clock}</strong><span>{row.kind==="evict"?(row.writeback?(fa?"خروج + بازنوشت":"Eviction + writeback"):(fa?"خروج بلوک":"Eviction")):kind[row.kind]+" · "+hit(row.hit===true)}</span><small dir="ltr">{row.address===null?"—":hex(row.address)}</small></button>)}</div>:<p className="hint">{fa?"هیچ دسترسی یا خروجی برای این بلوک ثبت نشده است.":"No access or eviction recorded for this block."}</p>}
+      </div>}
       <p className="hint">{fa?"خط کثیف ممکن است حتی پس از نوشتن مقدار برابر، هیچ کلمه متفاوتی نداشته باشد. در Write-back، RAM پس از بازنوشت همگام می‌شود؛ در Write-through نوشتن هم‌زمان به RAM می‌رسد.":"A dirty line can contain no differing words after a same-value write. Write-back synchronizes RAM on eviction; write-through updates RAM on each write."}</p>
      </>}
     </section>
