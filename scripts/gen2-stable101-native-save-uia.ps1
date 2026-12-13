@@ -85,6 +85,12 @@ public static class ManoReviewPointer {
     var info=new GUITHREADINFO();info.cbSize=(uint)Marshal.SizeOf(typeof(GUITHREADINFO));
     return GetForegroundWindow()==dialog&&IsChild(dialog,edit)&&GetGUIThreadInfo(thread,ref info)&&info.focus==edit;
   }
+  public static string ReadButton(IntPtr dialog,IntPtr button) {
+    if(!IsChild(dialog,button)||Pid(dialog)!=Pid(button)||!ClassName(button).Equals("Button",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Unverified native button");
+    var s=new StringBuilder(1024);UIntPtr result;
+    if(SendMessageTimeout(button,0x000D,(UIntPtr)(uint)s.Capacity,s,2,2000,out result)==IntPtr.Zero)throw new InvalidOperationException("Button caption readback timed out");
+    return s.ToString();
+  }
   public static string ReadEdit(IntPtr dialog,IntPtr edit) {
     if(!IsChild(dialog,edit)||Pid(dialog)!=Pid(edit)||!ClassName(edit).Equals("Edit",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Unverified filename edit");
     var s=new StringBuilder(32768);UIntPtr result;
@@ -234,7 +240,7 @@ function Dialog-Activate([IntPtr]$Dialog,[string]$Title,[int]$Id,[string]$Name){
   Assert-Dialog $Dialog $Title
   $items=@([ManoReviewPointer]::Controls($Dialog,$Id,$false))
   if($items.Count -ne 1){throw "Missing or ambiguous native button: $Name ($Id)"}
-  $caption=[ManoReviewPointer]::Caption($items[0]).Replace('&','')
+  $caption=[ManoReviewPointer]::ReadButton($Dialog,$items[0]).Replace('&','')
   if($caption -cne $Name){throw "Unexpected native button caption: $caption"}
   Assert-Dialog $Dialog $Title
   if(![ManoReviewPointer]::ClickControl($Dialog,$items[0])){throw "Native button pointer target rejected: $Name"}
