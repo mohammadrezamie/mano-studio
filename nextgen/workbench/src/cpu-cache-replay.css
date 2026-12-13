@@ -1,0 +1,18 @@
+.cpuCacheReplay,.cpuCacheBody{min-width:0;max-width:100%}
+.cpuCacheBody{display:grid;gap:12px;padding-block:12px}
+.cpuCacheControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-items:end}
+.cpuCacheControls label,.cpuCacheControls select{min-width:0;max-width:100%}
+.cpuCacheComparison,.cpuCacheKinds{display:grid;gap:8px;min-width:0}
+.cpuCacheCompareRow{display:grid;grid-template-columns:auto minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.cpuCacheCompareRow>div,.cpuCacheKinds>div{display:grid;gap:5px;min-width:0}
+.cpuCacheCompareRow small,.cpuCacheKinds small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.cpuCacheCompareRow meter,.cpuCacheKinds meter{width:100%;min-width:0;accent-color:var(--accent)}
+.cpuCacheKinds{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+.cpuCacheKinds>div,.cpuCacheEvent{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface2)}
+.cpuCacheEvent{display:grid;gap:8px;min-width:0}
+.cpuCacheFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,95px),1fr));gap:5px}
+.cpuCacheFields span{padding:7px;border-radius:8px;background:var(--canvas);font-size:12px;overflow-wrap:anywhere}
+.cpuCacheReplay .cpuReportMetrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr))}
+.cpuCacheReplay .cpuTraceTable{max-width:100%;overflow-x:auto}
+.cpuCacheReplay button:focus-visible,.cpuCacheReplay select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:520px){.cpuCacheCompareRow{grid-template-columns:auto minmax(0,1fr);gap:8px}}

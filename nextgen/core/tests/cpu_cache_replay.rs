@@ -57,3 +57,25 @@ fn seeded_full_capacity_streams_match_independent_word_oracle(){
   }}}
  }
 }
+
+#[test]
+fn actual_basic_computer_program_replays_its_fetch_read_and_write_values(){
+ use mano_core::{assembly::assemble_program,basic::{Computer,MicroComputer}};
+ let program=assemble_program("ORG F00\nLDA FFF\nSTA 7FF\nBUN F00\nORG FFF\nHEX CAFE\nORG 7FF\nHEX 0000\nEND").unwrap();
+ let image:Vec<_>=program.words.iter().map(|w|(w.address,w.word)).collect();
+ let mut machine=Computer::default();machine.load_program(&program).unwrap();
+ let mut cpu=MicroComputer::new(machine);let mut events=Vec::new();
+ for clock in 1..=48u16{
+  let t=cpu.tick().unwrap();
+  if let Some((a,w))=t.memory_read{events.push(e(clock,if t.timing==1&&!t.interrupt{Kind::Fetch}else{Kind::Read},a,w));}
+  if let Some((a,w))=t.memory_write{events.push(e(clock,Kind::Write,a,w));}
+ }
+ assert!(events.iter().any(|e|e.kind==Kind::Fetch&&e.address==0xf00));
+ assert!(events.iter().any(|e|e.kind==Kind::Read&&e.address==0xfff&&e.word==0xcafe));
+ assert!(events.iter().any(|e|e.kind==Kind::Write&&e.address==0x7ff&&e.word==0xcafe));
+ for ways in [1,2,4,8]{for policy in [WritePolicy::Back,WritePolicy::Through]{
+  let trace=cpu_cache::replay(config(ways,policy),&image,&events).unwrap();
+  assert_eq!(trace.frames.len(),events.len());
+  assert!(trace.frames.iter().zip(&events).all(|(f,e)|f.value==Some(e.word)));
+ }}
+}
