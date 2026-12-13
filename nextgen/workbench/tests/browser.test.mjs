@@ -4914,8 +4914,24 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("arch-arrange").click();assert.equal(await node.getAttribute("data-x"),"40");
  await get("arch-composition").locator("summary").click();await get("arch-compose").click();await get("arch-replace").waitFor();await get("arch-keep").click();assert.equal(await get("arch-node-Q").count(),1);
  await get("arch-compose").click();await get("arch-apply").click();assert.equal(await get("arch-node-Acc_Q").count(),1);assert.equal(await get("arch-steps").inputValue(),"16");assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"true");
+ assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");
+ assert.equal(await get("arch-module-recipe").locator("li").count(),19);
+ await get("arch-steps").fill("8");await get("arch-save").click();await get("arch-file-status").waitFor();
+ const composed=await page.evaluate(()=>window.archSaves.at(-1));const composedDoc=JSON.parse(composed.content);
+ assert.equal(composedDoc.version,2);assert.equal(composedDoc.payload.recipe.steps,8);assert.equal(composedDoc.payload.recipe.instances.length,9);
+ assert.equal(composedDoc.payload.parts.length,11);assert.equal(composedDoc.payload.links.length,13);
+ assert.equal(JSON.parse(await page.evaluate(()=>sessionStorage.getItem("mano.classroom.session-draft.v1.architecture"))).payload.recipe.steps,8);
+ await get("arch-undo").click();assert.equal(await get("arch-steps").inputValue(),"16");
+ await get("arch-unlink-0").click();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"flat");
+ await get("arch-undo").click();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");
  await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);
  const select=content=>get("arch-file").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(content)});
+ for(const bad of [JSON.stringify({...composedDoc,version:1}),JSON.stringify({...composedDoc,payload:{...composedDoc.payload,recipe:{...composedDoc.payload.recipe,steps:9}}}),JSON.stringify({...composedDoc,payload:{...composedDoc.payload,parts:composedDoc.payload.parts.map((p,i)=>i===0?{...p,initial:0}:p)}})]){
+  await select(bad);await get("arch-file-status").waitFor();assert.equal(await get("arch-replace").count(),0);assert.equal(await get("arch-node-Q").count(),1);
+ }
+ await select(composed.content);await get("arch-replace").waitFor();await get("arch-apply").click();
+ assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");assert.equal(await get("arch-steps").inputValue(),"8");
+ await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);
  await select(saved.content);await get("arch-replace").waitFor();await get("arch-keep").press("Escape");assert.equal(await node.getAttribute("data-x"),"40");
  await select(saved.content);await get("arch-replace").waitFor();await get("arch-apply").click();assert.equal(await node.getAttribute("data-x"),String(x));
  for(const bad of [JSON.stringify({...doc,version:2}),JSON.stringify({...doc,payload:{...doc.payload,layout:{...doc.payload.layout,Q:{x:-1,y:0}}}}),JSON.stringify({...doc,payload:{...doc.payload,links:[...doc.payload.links,doc.payload.links[0]]}}),JSON.stringify({...doc,payload:{...doc.payload,frames:[]}}),saved.content.replace('"steps": 4','"steps": 4, "steps": 4')]){

@@ -14,3 +14,20 @@ function verify(m,assert){
 
 test("typed module composition and fail-closed boundaries",()=>assert.deepEqual(verify(m,(ok,msg)=>assert.ok(ok,msg)),{valid:160,invalid:14}));
 test("native fixture uses the exact expanded default graph",()=>{const src=readFileSync(new URL("../../core/tests/academy_module_composition.rs",import.meta.url),"utf8");const g=m.compileModules(m.accumulatorMemoryRecipe());for(const p of g.parts)assert.ok(src.includes('id:"'+p.id+'".into()'));for(const l of g.links)assert.ok(src.includes('from:"'+l.from+'".into(),output:'+l.output+',to:"'+l.to+'".into(),input:'+l.input));});
+
+test("module recipe is canonical, detached from input objects and exact against topology",()=>{
+ for(const a of [0,1,32767,65534,65535])for(const b of [0,1,255,65535])for(const enabled of [true,false])for(const steps of [0,1,16,128]){
+  const recipe=m.accumulatorMemoryRecipe(a,b,enabled,steps), graph=m.compileModules(recipe);
+  const normalized=m.validatedModuleRecipe(recipe,graph);
+  assert.deepEqual(m.compileModules(normalized),graph);
+  assert.deepEqual(m.validatedModuleRecipe(JSON.parse(JSON.stringify(normalized)),graph),normalized);
+  recipe.instances[0].params.value=99;assert.equal(normalized.instances[0].params.value,Number(enabled));
+ }
+ const recipe=m.accumulatorMemoryRecipe(),g=m.compileModules(recipe);
+ for(const edit of [x=>x.steps++,x=>x.parts[0].initial=0,x=>x.parts.reverse(),x=>x.links.pop(),x=>x.links[0].output=1,x=>x.parts[0].id="Altered",x=>x.parts[0].width=4]){
+  const bad=structuredClone(g);edit(bad);assert.throws(()=>m.validatedModuleRecipe(recipe,bad),/MODULE_GRAPH_MISMATCH/);
+ }
+ for(const edit of [x=>x.version=2,x=>x.links[0].input=["enable"],x=>x.instances[0].params.extra=1,x=>x.clock="async"]){
+  const bad=structuredClone(recipe);edit(bad);assert.throws(()=>m.validatedModuleRecipe(bad,g),/MODULE_/);
+ }
+});

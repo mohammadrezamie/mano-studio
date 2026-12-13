@@ -1,3 +1,4 @@
+import {validatedModuleRecipe,type ModuleRecipe} from "./module-composition.js";
 /** Editable architecture projects store topology and layout, never computed results. */
 export type Kind="constant"|"register"|"add"|"and"|"xor"|"not"|"mux"|"zero"|"probe"|"alu"|"counter"|"shift_register"|"decoder"|"ram";
 export type Part={id:string;kind:Kind;width:number;initial:number|null};
@@ -5,7 +6,7 @@ export type Link={from:string;output:number;to:string;input:number};
 export type Graph={parts:Part[];links:Link[]};
 export type Point={x:number;y:number};
 export type Layout=Record<string,Point>;
-export type ArchitectureProject=Graph&{layout:Layout;steps:number};
+export type ArchitectureProject=Graph&{layout:Layout;steps:number;recipe?:ModuleRecipe};
 export const ARCH_PROJECT_LIMIT=128*1024;
 export const CANVAS_WIDTH=1400,CANVAS_HEIGHT=2600,NODE_W=180,NODE_H=122;
 export const kinds:Kind[]=["constant","register","add","and","xor","not","mux","zero","probe","alu","counter","shift_register","decoder","ram"];
@@ -35,8 +36,8 @@ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&
 const keys=(v:Record<string,unknown>,k:string[])=>Object.keys(v).length===k.length&&k.every(x=>Object.hasOwn(v,x));
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isInteger(v)&&v>=min&&v<=max;
 const fail=():never=>{throw Error("PROJECT_FORMAT");};
-export function readArchitecturePayload(v:unknown):ArchitectureProject{
- if(!record(v)||!keys(v,["parts","links","layout","steps"])||!Array.isArray(v.parts)||v.parts.length>64||!Array.isArray(v.links)||v.links.length>192||!record(v.layout)||!int(v.steps,0,128))return fail();
+export function readArchitecturePayload(v:unknown,recipeVersion=false):ArchitectureProject{
+ if(!record(v)||!keys(v,recipeVersion?["parts","links","layout","steps","recipe"]:["parts","links","layout","steps"])||!Array.isArray(v.parts)||v.parts.length>64||!Array.isArray(v.links)||v.links.length>192||!record(v.layout)||!int(v.steps,0,128))return fail();
  const parts:Part[]=[],links:Link[]=[],ids=new Map<string,Part>(),layout:Layout=Object.create(null);
  for(const p of v.parts){
   if(!record(p)||!keys(p,["id","kind","width","initial"])||typeof p.id!=="string"||!/^[A-Za-z][A-Za-z0-9_]{0,23}$/.test(p.id)||ids.has(p.id)||typeof p.kind!=="string"||!kinds.includes(p.kind as Kind)||!int(p.width,1,16)||![1,4,8,16].includes(p.width))return fail();
@@ -59,9 +60,12 @@ export function readArchitecturePayload(v:unknown):ArchitectureProject{
  }
  // Incomplete or cyclic draft graphs are intentionally saveable; execution
  // remains fail-closed in the native graph engine.
- return {parts,links,layout,steps:v.steps};
+ const graph={parts,links,layout,steps:v.steps};
+ if(!recipeVersion)return graph;
+ try{return {...graph,recipe:validatedModuleRecipe(v.recipe,graph)};}catch{return fail();}
 }
 export function writeArchitectureProject(project:ArchitectureProject):string{
- const text=JSON.stringify({format:"mano-project",version:1,kind:"architecture",payload:readArchitecturePayload(project)},null,2)+"\n";
+ const version=project.recipe===undefined?1:2;
+ const text=JSON.stringify({format:"mano-project",version,kind:"architecture",payload:readArchitecturePayload(project,version===2)},null,2)+"\n";
  if(new TextEncoder().encode(text).length>ARCH_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");return text;
 }

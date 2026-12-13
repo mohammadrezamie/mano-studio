@@ -410,9 +410,9 @@ function parseProject(text:string,inspectCpu:boolean,homeBytes?:number):Circuit{
   throw new MicroRoute(readMicroPayload(parsed.payload));
  }
  if(record(parsed)&&parsed.format==="mano-project"&&parsed.kind==="architecture"){
-  if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1)fail();
+  if(!exactKeys(parsed,["format","version","kind","payload"])||(parsed.version!==1&&parsed.version!==2))fail();
   if(new TextEncoder().encode(text).length>ARCH_PROJECT_LIMIT)throw Error("PROJECT_LIMIT");
-  throw new ArchitectureRoute(readArchitecturePayload(parsed.payload));
+  throw new ArchitectureRoute(readArchitecturePayload(parsed.payload,parsed.version===2));
  }
  if(record(parsed)&&parsed.format==="mano-project"&&parsed.kind==="cpu-dma"){
   if(!exactKeys(parsed,["format","version","kind","payload"])||parsed.version!==1)fail();

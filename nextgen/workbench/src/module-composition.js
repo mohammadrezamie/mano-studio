@@ -42,7 +42,7 @@ export function compileModules(recipe){
  for(const p of m.parts)parts.push({...p,id:full(i.id,p.id)});
  for(const l of m.links)links.push({...l,from:full(i.id,l.from),to:full(i.id,l.to)});
  }
- for(const l of recipe.links){check(keys(l,["from","output","to","input"]),"MODULE_LINK");
+ for(const l of recipe.links){check(keys(l,["from","output","to","input"])&&[l.from,l.output,l.to,l.input].every(x=>typeof x==="string"),"MODULE_LINK");
  const src=modules.get(l.from),dst=modules.get(l.to);
  check(src&&dst&&Object.hasOwn(src.outputs,l.output)&&Object.hasOwn(dst.inputs,l.input),"MODULE_PORT");
  const output=src.outputs[l.output],inputs=dst.inputs[l.input],key=l.to+":"+l.input;
@@ -57,4 +57,13 @@ export function accumulatorMemoryRecipe(initial=65534,increment=1,enabled=true,s
  check(word(initial,16)&&word(increment,16)&&typeof enabled==="boolean");
  const instance=(id,kind,params)=>({id,kind,params}),constant=(id,width,value)=>instance(id,"constant",{width,value}),wire=(from,output,to,input)=>({from,output,to,input});
  return {version:catalogVersion,clock:"single_edge",steps,instances:[constant("Enable",1,Number(enabled)),constant("Reset",1,0),constant("Operand",16,increment),constant("Operation",4,0),instance("Acc","accumulator",{width:16,initial}),instance("Addr","address_counter",{initial:0}),instance("Bank","memory_bank",{width:16}),instance("Read","probe",{width:16}),instance("Carry","probe",{width:1})],links:[wire("Enable","value","Acc","enable"),wire("Enable","value","Addr","enable"),wire("Enable","value","Bank","write"),wire("Reset","value","Addr","reset"),wire("Operand","value","Acc","operand"),wire("Operation","value","Acc","operation"),wire("Addr","address","Bank","address"),wire("Acc","value","Bank","data"),wire("Bank","data","Read","data"),wire("Acc","carry","Carry","data")]};
+}
+
+// Persist only a recipe that independently reproduces the exact graph.
+// The graph remains the native execution input; metadata cannot override it.
+export function validatedModuleRecipe(recipe,graph){
+ const expanded=compileModules(recipe);
+ const same=(a,b,fields)=>Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>rec(b[i])&&fields.every(k=>x[k]===b[i][k]));
+ check(rec(graph)&&expanded.steps===graph.steps&&same(expanded.parts,graph.parts,["id","kind","width","initial"])&&same(expanded.links,graph.links,["from","output","to","input"]),"MODULE_GRAPH_MISMATCH");
+ return {version:recipe.version,clock:recipe.clock,steps:recipe.steps,instances:recipe.instances.map(i=>({id:i.id,kind:i.kind,params:Object.fromEntries(Object.keys(i.params).sort().map(k=>[k,i.params[k]]))})),links:recipe.links.map(l=>({from:l.from,output:l.output,to:l.to,input:l.input}))};
 }
