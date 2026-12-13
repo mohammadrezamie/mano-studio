@@ -21,11 +21,21 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 <div align="center">
 
-<a href="docs/GEN2_GALLERY.md"><img src="docs/assets/gen2-v1/home-dark.png" width="900" alt="Mano Studio Stable 1.0.0 workbench in dark theme"></a>
+<a href="docs/GEN2_DECEMBER_GALLERY.md"><img src="docs/assets/gen2-december/forward/home-dark.png" width="960" alt="Mano Studio Forward Academy workbench development preview"></a>
 
-<sub>Actual public Stable 1.0.0 browser capture · <a href="docs/GEN2_GALLERY.md">Original gallery and provenance</a></sub>
+<strong>Forward Academy · December 2026</strong><br>
+<sub>Latest verified browser capture · development preview only, not a public release.</sub>
 
 </div>
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="docs/assets/gen2-december/forward/home-light.png"><img src="docs/assets/gen2-december/forward/home-light.png" alt="Forward Academy light theme preview"></a><br><strong>Forward · Light theme</strong></td>
+<td width="50%" align="center"><a href="docs/assets/gen2-v1/home-dark.png"><img src="docs/assets/gen2-v1/home-dark.png" alt="Public Stable 1.0.0 dark theme"></a><br><strong>Public Stable 1.0.0</strong></td>
+</tr>
+</table>
+
+<sub>All screenshots are original browser-test captures. Public downloads below remain Stable 1.0.0 and Beta 1.1.0-beta.1.</sub>
 
 ## Download
 
@@ -72,43 +82,42 @@ Both channels' three independent native reports were cross-checked in [run 49048
 
 ### Candidate highlights
 
-- Bidirectional RTL/Assembly conversion, improved diagnostics, classroom examples and protection against accidental project replacement.
-- Microprogram control, CPU organization, instruction/vector and binary16 pipeline laboratories.
-- Thirteen introductory bilingual guided units, 26 prediction exercises and 39 independent assessment questions; full textbook coverage remains in progress.
-- Typed reusable ALU/register, counter and RAM composition with shared-clock execution. Saved projects contain the expanded graph, not editable module hierarchy.
+- Bidirectional RTL/Assembly conversion, improved diagnostics, classroom examples and protection against ac## Visual tour
 
-These features describe the internal candidate, not all capabilities of the current public downloads. [Current product roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md) · [Release policy](docs/RELEASE_POLICY.md).
+These are original Chromium screenshots from successful workbench tests, not generated mockups. Development images are labeled separately from public release captures. Open the linked galleries for full-size screenshots and capture provenance.
 
-## Visual tour
+### Public Stable 1.0.0
 
-### Current public Stable
+<div align="center"><a href="docs/GEN2_GALLERY.md"><img src="docs/assets/gen2-v1/home-dark.png" width="900" alt="Public Stable 1.0.0 workbench"></a><br><strong>Released workbench · Stable 1.0.0</strong></div>
 
 <table>
-<tr><td width="50%"><a href="docs/assets/gen2-v1/refined-rtl-dark.png"><img src="docs/assets/gen2-v1/refined-rtl-dark.png" alt="English RTL workbench"></a><br><b>RTL to Assembly</b></td><td width="50%"><a href="docs/assets/gen2-v1/workbench-reverse-fa.png"><img src="docs/assets/gen2-v1/workbench-reverse-fa.png" alt="Persian reverse translator"></a><br><b>Assembly to RTL</b></td></tr>
-<tr><td><a href="docs/assets/gen2-v1/refined-lab-dark.png"><img src="docs/assets/gen2-v1/refined-lab-dark.png" alt="Digital circuit lab"></a><br><b>Digital logic</b></td><td><a href="docs/assets/gen2-v1/refined-cpu-fa.png"><img src="docs/assets/gen2-v1/refined-cpu-fa.png" alt="Persian processor lab"></a><br><b>Basic Computer</b></td></tr>
+<tr><td width="50%"><a href="docs/assets/gen2-v1/refined-rtl-dark.png"><img src="docs/assets/gen2-v1/refined-rtl-dark.png" alt="Stable English RTL editor"></a><br><strong>RTL → Assembly · English</strong></td><td width="50%"><a href="docs/assets/gen2-v1/workbench-reverse-fa.png"><img src="docs/assets/gen2-v1/workbench-reverse-fa.png" alt="Stable Persian Assembly to RTL editor"></a><br><strong>Assembly → RTL · فارسی</strong></td></tr>
+<tr><td><a href="docs/assets/gen2-v1/refined-lab-dark.png"><img src="docs/assets/gen2-v1/refined-lab-dark.png" alt="Stable digital circuit laboratory"></a><br><strong>Digital logic</strong></td><td><a href="docs/assets/gen2-v1/refined-cpu-fa.png"><img src="docs/assets/gen2-v1/refined-cpu-fa.png" alt="Stable Basic Computer laboratory"></a><br><strong>Basic Computer · فارسی</strong></td></tr>
 </table>
 
-### Next-generation preview — not released
-
-<div align="center">
-<img src="docs/assets/gen2-december/forward-brand.svg" width="100" alt="Future faceted IC/M orbit identity">
-<p><b>Forward visual identity</b> · development artwork, not the public Stable icon</p>
-</div>
-
-<a href="docs/GEN2_DECEMBER_GALLERY.md"><img src="docs/assets/gen2-december/forward/home-dark.png" width="900" alt="Forward development workbench dark theme"></a>
+### Beta 2 candidate · not released
 
 <table>
-<tr><td width="50%"><a href="docs/assets/gen2-december/beta2/refined-rtl-fa.png"><img src="docs/assets/gen2-december/beta2/refined-rtl-fa.png" alt="Beta 2 Persian translator preview"></a><br><b>Beta 2 · Persian translation</b></td><td width="50%"><a href="docs/assets/gen2-december/beta2/refined-sequential-fa.png"><img src="docs/assets/gen2-december/beta2/refined-sequential-fa.png" alt="Beta 2 sequential logic preview"></a><br><b>Beta 2 · Sequential logic</b></td></tr>
-<tr><td><a href="docs/assets/gen2-december/forward/refined-learn-fa.png"><img src="docs/assets/gen2-december/forward/refined-learn-fa.png" alt="Forward learning workspace"></a><br><b>Forward · Learning</b></td><td><a href="docs/assets/gen2-december/forward/refined-lab-dark.png"><img src="docs/assets/gen2-december/forward/refined-lab-dark.png" alt="Forward circuit workspace"></a><br><b>Forward · Circuit design</b></td></tr>
+<tr><td width="50%"><a href="docs/assets/gen2-december/beta2/home-dark.png"><img src="docs/assets/gen2-december/beta2/home-dark.png" alt="Beta 2 candidate dark workbench"></a><br><strong>Beta 2 · Dark theme</strong></td><td width="50%"><a href="docs/assets/gen2-december/beta2/home-light.png"><img src="docs/assets/gen2-december/beta2/home-light.png" alt="Beta 2 candidate light workbench"></a><br><strong>Beta 2 · Light theme</strong></td></tr>
+<tr><td><a href="docs/assets/gen2-december/beta2/refined-rtl-fa.png"><img src="docs/assets/gen2-december/beta2/refined-rtl-fa.png" alt="Beta 2 Persian RTL editor"></a><br><strong>RTL editor · فارسی</strong></td><td><a href="docs/assets/gen2-december/beta2/refined-sequential-fa.png"><img src="docs/assets/gen2-december/beta2/refined-sequential-fa.png" alt="Beta 2 sequential logic laboratory"></a><br><strong>Sequential logic · فارسی</strong></td></tr>
 </table>
 
-### Visual module designer — development preview
+### Forward Academy · development preview, not released
+
+<div align="center"><a href="docs/GEN2_DECEMBER_GALLERY.md"><img src="docs/assets/gen2-december/forward/home-dark.png" width="900" alt="Forward Academy latest workbench preview"></a><br><strong>Forward workbench · latest design direction</strong></div>
 
 <table>
-<tr><td width="50%"><a href="docs/assets/gen2-module-topology/modules/module-topology-en.png"><img src="docs/assets/gen2-module-topology/modules/module-topology-en.png" alt="English module topology and connections"></a><br><b>Typed module topology · English</b></td><td width="50%"><a href="docs/assets/gen2-module-topology/modules/module-topology-fa.png"><img src="docs/assets/gen2-module-topology/modules/module-topology-fa.png" alt="Persian module topology and connections"></a><br><b>Typed module topology · Persian</b></td></tr>
+<tr><td width="50%"><a href="docs/assets/gen2-december/forward/refined-rtl-dark.png"><img src="docs/assets/gen2-december/forward/refined-rtl-dark.png" alt="Forward RTL workbench"></a><br><strong>RTL workspace</strong></td><td width="50%"><a href="docs/assets/gen2-december/forward/refined-cpu-fa.png"><img src="docs/assets/gen2-december/forward/refined-cpu-fa.png" alt="Forward Basic Computer workspace"></a><br><strong>Basic Computer · فارسی</strong></td></tr>
+<tr><td><a href="docs/assets/gen2-december/forward/refined-lab-dark.png"><img src="docs/assets/gen2-december/forward/refined-lab-dark.png" alt="Forward circuit design laboratory"></a><br><strong>Circuit design</strong></td><td><a href="docs/assets/gen2-december/forward/refined-learn-fa.png"><img src="docs/assets/gen2-december/forward/refined-learn-fa.png" alt="Forward learning workspace"></a><br><strong>Academy · فارسی</strong></td></tr>
 </table>
 
-[20 verified December captures](docs/GEN2_DECEMBER_GALLERY.md) · [12 historical Stable captures](docs/GEN2_GALLERY.md). Actual browser-test captures, not installed Windows screenshots. The new module designer is a forward development feature, not part of a public release. The exact browser test passed; native installer qualification is separate.
+### Visual module designer · development preview
+
+<table>
+<tr><td width="50%"><a href="docs/assets/gen2-module-topology/modules/module-topology-en.png"><img src="docs/assets/gen2-module-topology/modules/module-topology-en.png" alt="English typed module topology and connections"></a><br><strong>Typed module topology · English</strong></td><td width="50%"><a href="docs/assets/gen2-module-topology/modules/module-topology-fa.png"><img src="docs/assets/gen2-module-topology/modules/module-topology-fa.png" alt="Persian typed module topology and connections"></a><br><strong>Typed module topology · فارسی</strong></td></tr>
+</table>
+
+[Open the complete December gallery](docs/GEN2_DECEMBER_GALLERY.md) · [Open the 12-image public Stable gallery](docs/GEN2_GALLERY.md). The gallery includes capture source commits and provenance. Browser-test captures are not installed Windows screenshots; native installer qualification is tracked separately.
 
 ## Workspaces
 
