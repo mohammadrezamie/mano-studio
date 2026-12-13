@@ -41,7 +41,13 @@ async function ready(){
    if(!updateCheck||!updateCheck.disabled)throw Error("Update check must remain disabled without the owner-approved public key");
    const updateClose=[...updateDialog.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Close Update Center"||button.getAttribute("aria-label")==="بستن مرکز به‌روزرسانی");
    if(!updateClose)throw Error("Update Center close control is missing");
+   if(!shell.querySelector(":scope > main")?.inert)throw Error("Update Center must protect its background workspace");
    updateClose.click();
+   // Closing a React dialog schedules a commit. Do not exercise the native
+   // workbench until both the modal and its actual inert protection are gone.
+   for(let i=0;i<100&&(updateDialog.isConnected||shell.querySelector(":scope > [inert]"));i++)await new Promise(r=>setTimeout(r,50));
+   if(updateDialog.isConnected||shell.querySelector(":scope > [inert]"))throw Error("Update Center did not restore the interactive workspace");
+   if(document.activeElement!==updateTrigger)throw Error("Update Center did not restore its opener focus");
    // A non-zero independent literal case distinguishes a constant-zero response.
    const values=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:1},{id:"B",type:"INPUT",value:1},{id:"SUM",type:"XOR"},{id:"CARRY",type:"AND"}],wires:[{from:"A",to:"SUM",pin:0},{from:"B",to:"SUM",pin:1},{from:"A",to:"CARRY",pin:0},{from:"B",to:"CARRY",pin:1}]});
    if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");

@@ -2453,7 +2453,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
      if(command==="update_center_status")return {app_version:"0.2.0",installed_channel:"preview",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
      if(command==="simulate_circuit"){
       if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
-       window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
+       window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert,updateOpen:!!document.querySelector(".updateDialog"),openerFocused:document.activeElement===document.querySelector('button[aria-label="Updates"]')};
        return new Promise(()=>{}); // Stop at the native boundary, not a Windows smoke pass.
       }
       return {SUM:0,CARRY:0};
@@ -2471,7 +2471,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
    await page.evaluate(()=>window.releaseStartupSplash());
    if(enabled){
     await page.waitForFunction(()=>window.probeStart);
-    assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false});
+    assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false,updateOpen:false,openerFocused:true});
     assert.equal(await page.getByRole("dialog",{name:"Quick tour"}).count(),0);
     await page.reload();
     await page.getByTestId("startup-splash").waitFor();
