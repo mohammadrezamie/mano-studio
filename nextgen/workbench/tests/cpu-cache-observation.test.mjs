@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt} from "../src/cpu-cache-observation.js";
+import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,cachePolicyComparison} from "../src/cpu-cache-observation.js";
 const image=[[0xfff,0x7001],[0x7ff,0xabcd]];
 const events=[{clock:2,kind:"fetch",address:0xfff,word:0x7001},{clock:5,kind:"read",address:0x7ff,word:0xabcd},{clock:6,kind:"write",address:0xfff,word:0xcafe},{clock:8,kind:"read",address:0xfff,word:0xcafe}];
 const config={ways:1,replacement:"lru",policy:"back"};
@@ -67,4 +67,26 @@ test("Residency stores one observation per event and answers all bounded prefixe
  const idx=indexCacheResidency(rows,config);assert.ok(idx);
  assert.equal(idx.histories.reduce((s,h)=>s+h.length,0),n);
  for(let i=0;i<=n;i++){const state=cacheResidencyAt(idx,i);assert.equal(state.valid,i?1:0);assert.equal(state.dirty,i>=2?1:0);assert.equal(state.misses.first,i?1:0);assert.equal(state.misses.revisit,0);}
+});
+
+test("LRU and FIFO independently distinguish a hit from an insertion",()=>{
+ const c={...config,ways:2};
+ const ev=(address,way,hit,evicted_block,clock)=>({address,kind:"read",way,hit,evicted_block,written_back:false,clock,set:0,tag:address/16});
+ const start=[ev(0,0,false,null,1),ev(16,1,false,null,2),ev(0,0,true,null,3)];
+ const lru=[...start,ev(32,1,false,4,4)],fifo=[...start,ev(32,0,false,0,4)];
+ assert.ok(indexCacheResidency(lru,c));assert.ok(indexCacheResidency(fifo,{...c,replacement:"fifo"}));
+ assert.equal(indexCacheResidency(fifo,c),null);assert.equal(indexCacheResidency(lru,{...c,replacement:"fifo"}),null);
+ assert.equal(indexCacheResidency([{...start[0],way:1}],c),null);
+ const before=cacheResidencyAt(indexCacheResidency(lru,c),3);
+ assert.equal(before.lines[0].insertedEvent,1);assert.equal(before.lines[0].event,3);assert.equal(before.lines[0].insertedClock,1);
+});
+test("Experiment matrix binds four policies to one mapping and one recording",()=>{
+ assert.deepEqual(cacheExperimentConfigs(config,"mapping").map(x=>x.ways),[1,2,4,8]);
+ assert.deepEqual(cacheExperimentConfigs(config,"policy").map(x=>x.replacement+"-"+x.policy),["lru-back","lru-through","fifo-back","fifo-through"]);
+ assert.deepEqual(cacheExperimentConfigs(config,"single"),[config]);assert.deepEqual(cacheExperimentConfigs({...config,ways:3},"policy"),[]);
+ const runs=cacheExperimentConfigs(config,"policy").map(c=>({...c,frames:frames.map((f,i)=>({...f,ram_writes:c.policy==="through"&&i===2?1:0,totals:{...f.totals,writes:c.policy==="through"&&i>=2?1:0}}))}));
+ const all=cachePolicyComparison(runs,8);assert.ok(all);assert.deepEqual(all.map(r=>r.dirty),[1,0,1,0]);assert.deepEqual(all.map(r=>r.totals.writes),[0,1,0,1]);assert.deepEqual(all.map(r=>r.accesses),[4,4,4,4]);
+ assert.deepEqual(cachePolicyComparison(runs,0).map(r=>r.dirty),[0,0,0,0]);assert.deepEqual(cachePolicyComparison(runs,5).map(r=>r.accesses),[2,2,2,2]);
+ assert.equal(cachePolicyComparison([runs[0],runs[0],runs[2],runs[3]],8),null);
+ assert.equal(cachePolicyComparison(runs.map((r,i)=>i===1?{...r,frames:r.frames.map((f,j)=>j===0?{...f,word:999}:f)}:r),8),null);
 });

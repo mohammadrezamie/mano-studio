@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt} from "./cpu-cache-observation.js";
-import type {CacheWays,ReplayConfig,ReplayResult} from "./cpu-cache-observation.js";
+import {prepareCpuCache,eventPrefixCount,validCpuCacheReply,cpuCacheSummary,indexCacheResidency,cacheResidencyAt,cacheExperimentConfigs,cachePolicyComparison} from "./cpu-cache-observation.js";
+import type {CacheWays,ReplayConfig,ReplayResult,CacheExperimentMode} from "./cpu-cache-observation.js";
 import type {IndexedTrace,TraceEvent} from "./trace-navigation.js";
 import "./cpu-cache-replay.css";
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
@@ -10,12 +10,12 @@ const empty={hits:0,misses:0,reads:0,writes:0};
 export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";image:[number,number][];trace:IndexedTrace;index:number;onSeek:(clock:number)=>void}){
  const fa=lang==="fa",invoke=tauri?.core?.invoke;
  const [open,setOpen]=useState(false),[ways,setWays]=useState<CacheWays>(1),[replacement,setReplacement]=useState<ReplayConfig["replacement"]>("lru"),[policy,setPolicy]=useState<ReplayConfig["policy"]>("back"),[scope,setScope]=useState<"prefix"|"all">("prefix");
- const [saved,setSaved]=useState<{trace:IndexedTrace;image:[number,number][];runs:ReplayResult[]}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [saved,setSaved]=useState<{trace:IndexedTrace;image:[number,number][];runs:ReplayResult[];mode:CacheExperimentMode}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const serial=useRef(0),lock=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;serial.current++;};},[]);
  useEffect(()=>{serial.current++;setSaved(null);setError(false);},[trace,image]);
  const prepared=useMemo(()=>open?prepareCpuCache(image,trace.events,trace.last):null,[open,image,trace]);
- const runs=saved?.trace===trace&&saved.image===image?saved.runs:[],active=runs.find(r=>r.ways===ways);
+ const runs=saved?.trace===trace&&saved.image===image?saved.runs:[],active=runs.find(r=>r.ways===ways&&r.replacement===replacement&&r.policy===policy);
  const end=scope==="all"?trace.last:index,count=active?eventPrefixCount(active.frames,end):0;
  const summary=useMemo(()=>active?cpuCacheSummary(active.frames,count):null,[active,count]);
  const residency=useMemo(()=>active?indexCacheResidency(active.frames,active):null,[active]);
@@ -23,20 +23,25 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
  const earlier=active?eventPrefixCount(active.frames,index-1):0,later=active?eventPrefixCount(active.frames,index):0;
  const state=useMemo(()=>cacheResidencyAt(residency,later),[residency,later]);
  const missScope=cacheResidencyAt(residency,count)?.misses;
+ const comparisonMode=saved?.trace===trace&&saved.image===image?saved.mode:null;
+ const policyRows=useMemo(()=>comparisonMode==="policy"?cachePolicyComparison(runs,end):null,[runs,end,comparisonMode]);
  function clear(){serial.current++;setSaved(null);setError(false);}
- async function run(compare:boolean){
+ function selectConfig(config:ReplayConfig){
+  setWays(config.ways);setReplacement(config.replacement);setPolicy(config.policy);
+  if(!runs.some(r=>r.ways===config.ways&&r.replacement===config.replacement&&r.policy===config.policy))clear();
+ }
+ async function run(mode:CacheExperimentMode){
   if(!invoke||!prepared||!prepared.events.length||lock.current)return;
   lock.current=true;const id=++serial.current;setBusy(true);setError(false);setSaved(null);
   try{
    const next:ReplayResult[]=[];
-   for(const w of (compare?[1,2,4,8] as const:[ways])){
-    const config={ways:w,replacement,policy};
+   for(const config of cacheExperimentConfigs({ways,replacement,policy},mode)){
     const reply=await invoke<unknown>("replay_cpu_cache",{...config,image:prepared.image,events:prepared.events});
     if(id!==serial.current)return;
     if(!validCpuCacheReply(reply,prepared.events,config))throw Error("Invalid CPU cache replay");
     next.push(reply);
    }
-   if(id===serial.current)setSaved({trace,image,runs:next});
+   if(id===serial.current)setSaved({trace,image,runs:next,mode});
   }catch{if(id===serial.current)setError(true);}
   finally{lock.current=false;if(mounted.current)setBusy(false);}
  }
@@ -48,11 +53,12 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
   {open&&<div className="cpuCacheBody">
    <p>{fa?"رد ثبت‌شدهٔ پردازنده را روی یک کش فرضی بازپخش کنید: حافظهٔ اولیهٔ ۴۰۹۶ کلمه‌ای، ۸ خط چهارکلمه‌ای و آدرس ۱۲ بیتی. واکشی، خواندن و نوشتن با مقادیر واقعی رد تطبیق داده می‌شوند. اجرای اصلی CPU تغییر نمی‌کند.":"Replay the recorded CPU bus stream through a hypothetical cache: its original 4096-word memory image, eight four-word lines and full 12-bit addresses. Fetch/read/write values are cross-checked against the recording. The original CPU execution is unchanged."}</p>
    <div className="cpuDebugControls cpuCacheControls">
-    <label>{fa?"هم‌انجمنی":"Associativity"}<select data-testid="cpu-cache-ways" value={ways} disabled={busy} onChange={e=>{const w=Number(e.target.value) as CacheWays;setWays(w);if(!runs.some(r=>r.ways===w))clear();}}>{[1,2,4,8].map(w=><option key={w} value={w}>{w===1?(fa?"مستقیم":"Direct mapped"):w===8?(fa?"تمام‌انجمنی":"Fully associative"):w+"-way"}</option>)}</select></label>
-    <label>{fa?"جایگزینی":"Replacement"}<select data-testid="cpu-cache-replacement" value={replacement} disabled={busy} onChange={e=>{clear();setReplacement(e.target.value as ReplayConfig["replacement"]);}}><option value="lru">LRU</option><option value="fifo">FIFO</option></select></label>
-    <label>{fa?"سیاست نوشتن":"Write policy"}<select data-testid="cpu-cache-policy" value={policy} disabled={busy} onChange={e=>{clear();setPolicy(e.target.value as ReplayConfig["policy"]);}}><option value="back">{fa?"بازنوشت":"Write-back"}</option><option value="through">{fa?"نوشتن مستقیم":"Write-through"}</option></select></label>
-    <button className="primary" data-testid="cpu-cache-run" disabled={!invoke||!prepared?.events.length||busy} onClick={()=>void run(false)}>{fa?"بازپخش کش":"Replay cache"}</button>
-    <button data-testid="cpu-cache-compare" disabled={!invoke||!prepared?.events.length||busy} onClick={()=>void run(true)}>{fa?"مقایسهٔ چهار نگاشت":"Compare four mappings"}</button>
+    <label>{fa?"هم‌انجمنی":"Associativity"}<select data-testid="cpu-cache-ways" value={ways} disabled={busy} onChange={e=>selectConfig({ways:Number(e.target.value) as CacheWays,replacement,policy})}>{[1,2,4,8].map(w=><option key={w} value={w}>{w===1?(fa?"مستقیم":"Direct mapped"):w===8?(fa?"تمام‌انجمنی":"Fully associative"):w+"-way"}</option>)}</select></label>
+    <label>{fa?"جایگزینی":"Replacement"}<select data-testid="cpu-cache-replacement" value={replacement} disabled={busy} onChange={e=>selectConfig({ways,replacement:e.target.value as ReplayConfig["replacement"],policy})}><option value="lru">LRU</option><option value="fifo">FIFO</option></select></label>
+    <label>{fa?"سیاست نوشتن":"Write policy"}<select data-testid="cpu-cache-policy" value={policy} disabled={busy} onChange={e=>selectConfig({ways,replacement,policy:e.target.value as ReplayConfig["policy"]})}><option value="back">{fa?"بازنوشت":"Write-back"}</option><option value="through">{fa?"نوشتن مستقیم":"Write-through"}</option></select></label>
+    <button className="primary" data-testid="cpu-cache-run" disabled={!invoke||!prepared?.events.length||busy} onClick={()=>void run("single")}>{fa?"بازپخش کش":"Replay cache"}</button>
+    <button data-testid="cpu-cache-compare" disabled={!invoke||!prepared?.events.length||busy} onClick={()=>void run("mapping")}>{fa?"مقایسهٔ چهار نگاشت":"Compare four mappings"}</button>
+    <button data-testid="cpu-cache-compare-policies" disabled={!invoke||!prepared?.events.length||busy} onClick={()=>void run("policy")}>{fa?"مقایسهٔ چهار ترکیب سیاست":"Compare four policy combinations"}</button>
    </div>
    {!invoke&&<p className="hint">{fa?"موتور بومی در نسخهٔ دسکتاپ در دسترس است.":"Native replay requires the desktop application."}</p>}
    {!prepared&&<p role="status">{fa?"تصویر یا رد حافظه نامعتبر است؛ بازپخش انجام نمی‌شود.":"Invalid recorded memory image or access stream; replay is unavailable."}</p>}
@@ -62,7 +68,19 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
    {active&&summary&&<>
     <div className="cpuDebugControls"><label>{fa?"دامنه تحلیل":"Analysis scope"}<select data-testid="cpu-cache-scope" value={scope} onChange={e=>setScope(e.target.value as "prefix"|"all")}><option value="prefix">{fa?"تا چرخه انتخاب شده":"Through selected clock"}</option><option value="all">{fa?"کل رد ثبت شده":"Entire recording"}</option></select></label><span data-testid="cpu-cache-range" dir="ltr">{end} / {trace.last}</span></div>
     <div className="cpuReportMetrics">{metrics.map(([label,value],i)=><div key={i}><small>{label}</small><strong data-testid={"cpu-cache-metric-"+i}>{value}</strong></div>)}</div>
-    {runs.length===4&&<div className="cpuCacheComparison" data-testid="cpu-cache-comparison">{runs.map(run=>{const n=eventPrefixCount(run.frames,end),t=n?run.frames[n-1].totals:empty;return <div key={run.ways} className="cpuCacheCompareRow" data-testid={"cpu-cache-compare-"+run.ways}><button data-testid={"cpu-cache-view-"+run.ways} aria-pressed={ways===run.ways} onClick={()=>setWays(run.ways)} dir="ltr">{run.ways}×</button><div><meter min={0} max={Math.max(n,1)} value={t.hits} aria-label={fa?"اصابت‌ها":"Hits"}/><small dir="ltr">{t.hits} / {n}</small></div><div><small>{fa?"عدم اصابت":"Misses"}</small><strong>{t.misses}</strong></div><div><small>{fa?"خواندن/نوشتن RAM":"RAM R/W"}</small><strong dir="ltr">{t.reads} / {t.writes}</strong></div></div>})}</div>}
+    {comparisonMode==="mapping"&&runs.length===4&&<div className="cpuCacheComparison" data-testid="cpu-cache-comparison">{runs.map(run=>{const n=eventPrefixCount(run.frames,end),t=n?run.frames[n-1].totals:empty;return <div key={run.ways} className="cpuCacheCompareRow" data-testid={"cpu-cache-compare-"+run.ways}><button data-testid={"cpu-cache-view-"+run.ways} aria-pressed={ways===run.ways} onClick={()=>setWays(run.ways)} dir="ltr">{run.ways}×</button><div><meter min={0} max={Math.max(n,1)} value={t.hits} aria-label={fa?"اصابت‌ها":"Hits"}/><small dir="ltr">{t.hits} / {n}</small></div><div><small>{fa?"عدم اصابت":"Misses"}</small><strong>{t.misses}</strong></div><div><small>{fa?"خواندن/نوشتن RAM":"RAM R/W"}</small><strong dir="ltr">{t.reads} / {t.writes}</strong></div></div>})}</div>}
+    {policyRows&&<section className="cpuCachePolicyStudy" data-testid="cpu-cache-policy-study">
+     <h3>{fa?"مقایسهٔ سیاست‌ها با نگاشت ثابت":"Policy comparison at fixed associativity"}</h3>
+     <p className="hint">{fa?"هر چهار ترکیب با تصویر اولیه و رد یکسان اجرا شده‌اند. تعداد کلمه‌های خوانده و نوشته‌شده، و خطوط کثیفِ باقی‌مانده در دامنه تحلیل را مقایسه کنید.":"All four combinations use the same initial image and recording. Compare transferred RAM words and remaining dirty lines within the analysis scope."}</p>
+     <div className="cpuCachePolicyGrid">{policyRows.map(row=><button key={row.replacement+"-"+row.policy} data-testid={"cpu-cache-policy-row-"+row.replacement+"-"+row.policy} aria-pressed={replacement===row.replacement&&policy===row.policy} onClick={()=>selectConfig(row)}>
+      <strong dir="ltr">{row.replacement.toUpperCase()} · {row.policy==="back"?"WB":"WT"}</strong>
+      <span>{fa?"اصابت / دسترسی":"Hits / accesses"} <b dir="ltr">{row.totals.hits} / {row.accesses}</b></span>
+      <meter min={0} max={Math.max(1,row.accesses)} value={row.totals.hits} aria-label={fa?"اصابت‌ها":"Hits"}/>
+      <span>{fa?"خواندن / نوشتن RAM":"RAM read / write"} <b dir="ltr">{row.totals.reads} / {row.totals.writes}</b></span>
+      <span>{fa?"خطوط کثیف":"Dirty lines"} <b data-testid={"cpu-cache-policy-dirty-"+row.replacement+"-"+row.policy}>{row.dirty}</b></span>
+     </button>)}</div>
+     <p className="hint">{fa?"LRU: قدیمی‌ترین دسترسی؛ FIFO: قدیمی‌ترین ورود. در Write-back، خطوط کثیف هنوز ممکن است نوشته نشده باشند؛ این مقایسه تخلیه نهایی را فرض نمی‌کند.":"LRU uses the oldest access; FIFO uses the oldest insertion. Write-back may retain dirty lines; no final flush is assumed."}</p>
+    </section>}
     <div className="cpuCacheKinds">{(["fetch","read","write"] as const).map(k=><div key={k}><small>{kind[k]}</small><strong dir="ltr">{summary.kinds[k].hits} / {summary.kinds[k].hits+summary.kinds[k].misses}</strong><meter min={0} max={Math.max(1,summary.kinds[k].hits+summary.kinds[k].misses)} value={summary.kinds[k].hits} aria-label={kind[k]}/></div>)}</div>
     <h3>{fa?"دسترسی‌های چرخه انتخاب‌شده":"Accesses at selected CPU clock"}</h3>
     <div className="cpuDebugControls"><button data-testid="cpu-cache-prev" disabled={!earlier} onClick={()=>earlier&&onSeek(active.frames[earlier-1].clock)}>{fa?"دسترسی قبلی":"Previous access"}</button><button data-testid="cpu-cache-next" disabled={later>=active.frames.length} onClick={()=>later<active.frames.length&&onSeek(active.frames[later].clock)}>{fa?"دسترسی بعدی":"Next access"}</button></div>
@@ -73,6 +91,7 @@ export function CpuCacheReplay({lang,image,trace,index,onSeek}:{lang:"en"|"fa";i
       <div className="cpuCacheSlotLabel" dir="ltr"><span>S{line.set} · W{line.way}</span><b>{line.block===null?"—":hex(line.block*4)}</b></div>
       <span>{line.block===null?(fa?"خالی":"Empty"):line.dirty?(fa?"کثیف · بازنوشت نشده":"Dirty · not written back"):(fa?"پاک":"Clean")}</span>
       {line.tag!==null&&<small dir="ltr">TAG {line.tag} · T{line.lastClock}</small>}
+      {line.insertedClock!==null&&<small>{fa?"ورود":"Inserted"}: <b dir="ltr">T{line.insertedClock} · #{line.insertedEvent}</b></small>}
       {line.lastClock!==null&&<button onClick={()=>onSeek(line.lastClock!)}>{fa?"آخرین دسترسی":"Last access"}</button>}
      </div>)}</div>
      <p className="hint" data-testid="cpu-cache-dirty-count">{fa?"خطوط کثیف":"Dirty lines"}: <b dir="ltr">{state.dirty}</b></p>

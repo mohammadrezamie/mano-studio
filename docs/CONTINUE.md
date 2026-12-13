@@ -538,3 +538,8 @@ Exact source at `80d98003a9be8ddb90a4ce976bf9d91254d93bfe`: four JS test bodies 
 ## Continuation — CPU cache residency (2026-12-13)
 
 Follow-on to #699: [cache residency and miss literacy](GEN2_CACHE_RESIDENCY.md). Indexed observations, stricter native reply validation, bilingual line-state inspector and miss categories; isolated JS checks executed, exact integrated browser/native qualification remains pending. Preserve frozen release lanes.
+
+
+## Policy experiment and deterministic evidence (2026-12-13)
+
+#699 integrated at `db734986f14667ceb3a1eeac9c1e86fd914bab76` after all six exact-head checks, with zero changed files from its tested head. This follow-on adds a fixed-associativity comparison of LRU/FIFO × write-back/write-through using four actual native requests on the same recorded stream; rows can switch configuration without extra IPC. Shows hit counts, RAM word traffic and pending dirty lines at the selected analysis scope. Adds insertion versus last-access event evidence; deterministic empty-way and LRU/FIFO victim checking uses prior native observations, not a second data simulator. No automatic flush or physical latency claim. No new runtime dependencies or release changes. Focused V8 adapter: 9 test bodies / 36965 assertions; browser regression extended, actual browser/native qualification not yet run. Graphify main a2b6e4f queried and file/test lookups attempted; current forward files absent, exact Rust and workbench sources inspected. Merge-parent ancestry reconciled without removing prior work.
