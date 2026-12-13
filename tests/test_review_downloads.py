@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from scripts.check_review_downloads import RELEASE_URL, targets, validate_links, check
+from scripts.check_review_downloads import RELEASE_URL, targets, validate_links, validate_provenance, check
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,6 +17,8 @@ def fixture():
                         "browser_download_url": RELEASE_URL+tag+"/"+n} for n,d in s["assets"].items()],
         }
         data["/git/ref/tags/" + tag] = {"object": {"type": "commit", "sha": s["head"]}}
+        for revision in (s["head"], s["checkout"]):
+            data["/git/commits/" + revision] = {"sha": revision, "tree": {"sha": s["tree"]}}
     return specs,data
 
 
@@ -41,6 +43,27 @@ def test_reject_changed_publication(defect):
     elif defect == "wrong_latest": data["/releases/latest"]["id"] = specs[1]["id"]
     elif defect == "wrong_head": data["/git/ref/tags/" + specs[1]["tag"]]["object"]["sha"] = "a"*40
     assert check(specs, get=data.__getitem__)
+
+
+def test_public_ledger_distinguishes_tag_from_packaged_checkout():
+    specs = targets(ROOT)
+    ledger = (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8")
+    validate_provenance(specs, ledger)
+    with pytest.raises(ValueError, match="public source provenance row mismatch"):
+        validate_provenance(specs, ledger.replace(specs[1]["head"], specs[0]["head"]))
+    with pytest.raises(ValueError, match="public source provenance row mismatch"):
+        validate_provenance(specs, ledger.replace(specs[1]["checkout"], specs[1]["head"]))
+    row = next(line for line in ledger.splitlines() if line.startswith(f"| `{specs[1]['tag']}` |"))
+    with pytest.raises(ValueError, match="public source provenance row mismatch"):
+        validate_provenance(specs, ledger + "\n" + row)
+
+
+@pytest.mark.parametrize("role", ["head", "checkout"])
+def test_remote_commit_tree_cannot_drift_from_package(role):
+    specs, data = fixture()
+    beta = specs[1]
+    data["/git/commits/" + beta[role]] = {"sha": beta[role], "tree": {"sha": "a"*40}}
+    assert any("tree mismatch" in failure for failure in check(specs, get=data.__getitem__))
 
 
 def test_readme_and_ledger_have_exact_public_links():

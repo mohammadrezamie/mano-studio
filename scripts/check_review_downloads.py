@@ -36,9 +36,11 @@ def targets(root=ROOT):
         raise ValueError("Beta approval mismatch")
     return [
         {"id": 470656723, "tag": stable["tag"], "prerelease": False,
-         "head": stable["head_sha"], "assets": stable["assets"]},
+         "head": stable["head_sha"], "checkout": stable["checkout_sha"],
+         "tree": stable["source_tree"], "assets": stable["assets"]},
         {"id": 470929760, "tag": beta["tag"], "prerelease": True,
-         "head": candidate["candidate_head"], "assets": beta["assets"]},
+         "head": candidate["candidate_head"], "checkout": candidate["checkout"],
+         "tree": candidate["tree"], "assets": beta["assets"]},
     ]
 
 
@@ -49,6 +51,18 @@ def validate_links(specs, *markdown):
             url = RELEASE_URL + tag + "/" + name
             if name not in spec["assets"] or any("(" + url + ")" not in doc for doc in markdown):
                 raise ValueError("Missing canonical public download: " + url)
+
+
+def validate_provenance(specs, ledger):
+    # The public tag and candidate checkout can be different commits with an
+    # identical tree. Require the exact three values for each release row.
+    rows = [tuple(cell.strip() for cell in line.strip("|").split("|"))
+            for line in ledger.splitlines() if line.startswith("|")]
+    for spec in specs:
+        expected = tuple(f"`{spec[key]}`" for key in ("tag", "head", "checkout", "tree"))
+        matching = [row for row in rows if row and row[0] == expected[0]]
+        if matching != [expected]:
+            raise ValueError(spec["tag"] + ": public source provenance row mismatch")
 
 
 def check(specs, get=fetch):
@@ -66,6 +80,10 @@ def check(specs, get=fetch):
         ref = get("/git/ref/tags/" + tag).get("object", {})
         if ref.get("type") != "commit" or ref.get("sha") != s["head"]:
             failures.append(tag + ": tag target mismatch")
+        for source in dict.fromkeys((s["head"], s["checkout"])):
+            commit = get("/git/commits/" + source)
+            if commit.get("sha") != source or commit.get("tree", {}).get("sha") != s["tree"]:
+                failures.append(tag + ": approved source tree mismatch at " + source)
         assets = release.get("assets", [])
         if (len(assets) != len(s["assets"])
                 or {a.get("name"): a.get("digest") for a in assets} != {k:"sha256:"+v for k,v in s["assets"].items()}
@@ -78,12 +96,13 @@ def check(specs, get=fetch):
 
 def main():
     specs = targets()
-    validate_links(specs, (ROOT / "README.md").read_text(encoding="utf-8"),
-                   (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8"))
+    ledger = (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8")
+    validate_links(specs, (ROOT / "README.md").read_text(encoding="utf-8"), ledger)
+    validate_provenance(specs, ledger)
     failures = check(specs)
     if failures:
         raise SystemExit("\n".join(failures))
-    print("Both public release tags, exact asset metadata and download links verified.")
+    print("Both public release tags, approved source trees, exact asset metadata and download links verified.")
 
 
 if __name__ == "__main__":
