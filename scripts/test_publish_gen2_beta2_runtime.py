@@ -29,6 +29,11 @@ class RuntimePromotionTests(unittest.TestCase):
                   "gates":{g:{"approved":True,"distribution_sha256":pair.copy(),"source_tree":p.CANDIDATE_TREE,"reviewer":"synthetic reviewer","scope":"fixture only","evidence":"https://github.com/"+p.REPO+"/issues/1"} for g in p.GATES}}
         return approval,hashes,notes
 
+    def test_retired_publication_cannot_write(self):
+        with patch.object(p, "gh", side_effect=AssertionError("Unexpected GitHub write")), patch.object(p, "api", side_effect=AssertionError("Unexpected network")):
+            with self.assertRaisesRegex(ValueError, "publication retired by owner"):
+                p.publish({}, {}, {}, "")
+
     def test_valid_contract(self):
         p.validate_approval(*self.fixture())
 

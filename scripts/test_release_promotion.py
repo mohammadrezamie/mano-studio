@@ -43,6 +43,14 @@ class CurrentReleaseTests(unittest.TestCase):
                          {k: "sha256:" + v for k, v in approved["assets"].items()})
         self.assertIs(approved["automatic_install_approved"], False)
 
+    def test_retired_runtime_required_workflow_has_no_publication_path(self):
+        workflow = (ROOT / ".github/workflows/publish-gen2-beta2-runtime.yml").read_text(encoding="utf-8")
+        for forbidden in ("contents: write", "  push:", "  publish:", "--publish"):
+            self.assertNotIn(forbidden, workflow)
+        result = subprocess.run([sys.executable, str(ROOT / "scripts/publish_gen2_beta2_runtime.py"), "--publish"], cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("publication retired by owner", result.stderr)
+
     def test_current_stable_publisher_self_test(self):
         subprocess.run([sys.executable, str(ROOT / "scripts/publish_gen2_v1.py"), "--self-test"],
                        cwd=ROOT, check=True, timeout=30)

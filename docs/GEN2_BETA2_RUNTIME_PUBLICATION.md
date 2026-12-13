@@ -1,3 +1,7 @@
+# Historical Beta 2 system-runtime publication route — retired
+
+The owner explicitly rejected the packaging change on 13 December 2026. Preserve the published asset provenance and audit evidence, but do not use this route to publish or recommend a new runtime-dependent package. The write job and push trigger are removed; the script rejects publication. The read-only inspection and historic approval-contract tests remain useful. Follow [binding release policy](RELEASE_POLICY.md) for self-contained Setup.
+
 # Beta 2 publication route (system runtime required)
 
 This adds the independent, exact-byte promotion contract for #713. It does not publish on PR, does not create an approval automatically, does not accept a Microsoft agreement, and does not change existing Stable or Beta1 releases. It validates the exact completed candidate workflow, artifact and archive identity; source tree; all six asset hashes; both native clean/upgrade reports; actual repacked Portable smoke; manifest; SDK and MPL source; manual unsigned distribution and seven independently documented gate decisions. It then verifies the remote draft before making it a prerelease, checks the exact tag and metadata, and re-downloads every public asset. Failed preflight leaves no public release. A failed stage leaves any existing draft for inspection, not overwrite.

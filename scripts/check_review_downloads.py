@@ -34,6 +34,9 @@ def targets(root=ROOT):
     candidate = json.loads((approvals / "gen2-beta-candidate-evidence.json").read_text(encoding="utf-8"))
     if beta["assets"] != candidate["assets"] or beta["source_tree"] != candidate["tree"] or beta["publication_approved"] is not True:
         raise ValueError("Beta approval mismatch")
+    beta2 = json.loads((approvals / "gen2-beta2-runtime-required.json").read_text(encoding="utf-8"))
+    if beta2["tag"] != "v1.1.0-beta.2" or beta2["channel"] != "beta" or beta2["publication_approved"] is not True or beta2["automatic_install_approved"] is not False or beta2["system_runtime_required"] is not True:
+        raise ValueError("Beta 2 approval mismatch")
     return [
         {"id": 470656723, "tag": stable["tag"], "prerelease": False,
          "head": stable["head_sha"], "checkout": stable["checkout_sha"],
@@ -41,6 +44,9 @@ def targets(root=ROOT):
         {"id": 470929760, "tag": beta["tag"], "prerelease": True,
          "head": candidate["candidate_head"], "checkout": candidate["checkout"],
          "tree": candidate["tree"], "assets": beta["assets"]},
+        {"id": 480666313, "tag": beta2["tag"], "prerelease": True,
+         "head": "ed8e2752e3795ece254f13d7ff075404ea9ec755", "checkout": "d4dde09205a9e6dd8f7a0c52aa32e425d7dfb3d9",
+         "tree": beta2["source_tree"], "assets": beta2["assets"]},
     ]
 
 
@@ -102,7 +108,7 @@ def main():
     failures = check(specs)
     if failures:
         raise SystemExit("\n".join(failures))
-    print("Both public release tags, approved source trees, exact asset metadata and download links verified.")
+    print("All monitored public release tags, approved source trees, exact asset metadata and download links verified.")
 
 
 if __name__ == "__main__":
