@@ -36,6 +36,7 @@ const savedRoundTripNotes={
  guided:"# Round-trip notice: these instructions came from a guided sequence, not a single Mano microoperation.",
 } as const;
 const guidedExportTypes = new Set([
+ "# MANO_SEQUENCE_ARITHMETIC_SHIFT_E",
  "# MANO_SEQUENCE_BITWISE_PRESERVES_E",
  "# MANO_SEQUENCE_CLEARS_E",
  "# MANO_SEQUENCE_DATA_STATE_ONLY",
@@ -224,7 +225,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_VALUE_RANGE:"نتیجه باید بین منفی ۳۲۷۶۸ و مثبت ۶۵۵۳۵ باشد؛ سرریز به‌صورت خودکار حذف نمی‌شود.",
  RTL_EXPR_OVERFLOW:"مقدار میانی عبارت از ظرفیت عدد صحیح ۶۴ بیتی بیشتر است.",
  RTL_DIVISOR:"تقسیم و باقی‌مانده زمان اجرا فقط برای مقسوم‌علیه مثبتِ توان دو، از ۱ تا ۳۲۷۶۸، پشتیبانی می‌شود.",
- RTL_SHIFT_COUNT:"تعداد شیفت منطقی AC باید بین صفر تا ۱۶ باشد.",
+ RTL_SHIFT_COUNT:"تعداد شیفت AC باید بین صفر تا ۱۶ باشد.",
  RTL_DIV_ZERO:"تقسیم یا باقی‌مانده بر صفر تعریف نشده است.",
  RTL_EXPR_SYNTAX:"ساختار عبارت ثابت معتبر نیست؛ پرانتزها، اعداد و عملگرها را بررسی کنید.",
  RTL_EXPR_LIMIT:"تعداد اجزای عبارت یا عمق پرانتزها از حد مجاز بیشتر است.",
