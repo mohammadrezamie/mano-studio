@@ -1,6 +1,6 @@
 import json
 import unittest
-from verify_gen2_clean_offline_reports import SPECS, TRUE_FLAGS, FALSE_FLAGS, FIXTURE_HASH, LIMIT, verify
+from scripts.verify_gen2_clean_offline_reports import SPECS, TRUE_FLAGS, FALSE_FLAGS, FIXTURE_HASH, LIMIT, verify
 
 def fixture(channel):
     version, head, setup, exe = SPECS[channel]

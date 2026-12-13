@@ -22,4 +22,4 @@ jobs:
           Write-Host 'Syntax passed only. Guest acceptance NOT performed.'
 
       - name: Verify offline report rejection cases (synthetic only)
-        run: python3 -m unittest discover -s scripts -p test_gen2_clean_offline_reports.py -v
+        run: python3 -m unittest scripts.test_gen2_clean_offline_reports -v
