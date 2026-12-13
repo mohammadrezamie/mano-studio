@@ -18,18 +18,25 @@ export function parseMemoryHierarchy(source){
  return {requests,error:null,reason:null,pages:[...pages]};
 }
 export function mapVirtualFramesToCache(trace,requests){
- if(!trace||!Array.isArray(trace.frames)||!Array.isArray(requests)||requests.length<1||trace.frames.length!==requests.length)return null;
+ if(!trace||!Array.isArray(trace.frames)||!Array.isArray(requests)||requests.length<1||requests.length>256||trace.frames.length!==requests.length)return null;
  const pageFrames=new Map(),framePages=new Map(),physicalAddresses=[],cacheRequests=[];
  for(let i=0;i<requests.length;i++){
   const r=requests[i],f=trace.frames[i];
   if(!r||!f||!uint(r.address,0,255)||!["read","write"].includes(r.kind)||!uint(f.frame,0,3))return null;
   const vpn=Math.floor(r.address/16),offset=r.address%16;
   if(f.address!==r.address||f.vpn!==vpn||f.offset!==offset||f.physical!==f.frame*16+offset||f.evicted!==null)return null;
-  if(!Array.isArray(f.pages)||!Array.isArray(f.owners)||f.pages[vpn]?.frame!==f.frame||f.owners[f.frame]!==vpn)return null;
+  if(!Array.isArray(f.pages)||f.pages.length!==16||!Array.isArray(f.owners)||f.owners.length!==4||f.pages[vpn]?.frame!==f.frame||f.owners[f.frame]!==vpn)return null;
   if(r.kind==="write"&&!uint(r.value,0,65535))return null;
-  if(pageFrames.has(vpn)&&pageFrames.get(vpn)!==f.frame)return null;
+  const first=!pageFrames.has(vpn);
+  if(f.fault!==first||typeof f.hit!=="boolean"||first&&f.hit||f.written_back!==false||f.write!==(r.kind==="write"))return null;
+  if(!first&&pageFrames.get(vpn)!==f.frame)return null;
   if(framePages.has(f.frame)&&framePages.get(f.frame)!==vpn)return null;
-  pageFrames.set(vpn,f.frame);framePages.set(f.frame,vpn);physicalAddresses.push(f.physical);
+  pageFrames.set(vpn,f.frame);framePages.set(f.frame,vpn);
+  // All previously allocated pages must remain mapped, even when they are
+  // not the current request. A future page must not already own a frame.
+  for(let page=0;page<16;page++)if(!f.pages[page]||f.pages[page].frame!==(pageFrames.get(page)??null))return null;
+  for(let frame=0;frame<4;frame++)if(f.owners[frame]!==(framePages.get(frame)??null))return null;
+  physicalAddresses.push(f.physical);
   cacheRequests.push(r.kind==="write"?{kind:"write",address:f.physical,value:r.value}:{kind:"read",address:f.physical});
  }
  return {requests:cacheRequests,physicalAddresses,pageFrames:[...pageFrames].sort((a,b)=>a[0]-b[0])};
@@ -45,7 +52,7 @@ export function validateMemoryHierarchy(virtualTrace,cacheTrace,requests,config)
   if(r.kind==="write"&&(v.value!==r.value||c.value!==r.value))return null;
   if(typeof v.hit!=="boolean"||typeof v.fault!=="boolean"||v.hit&&v.fault)return null;
   if(v.hit)tlbHits++;if(v.fault)pageFaults++;if(c.hit)cacheHits++;else cacheMisses++;
-  if(!uint(c.ram_reads,0,4)||!uint(c.ram_writes,0,32))return null;
+  if(c.ram_reads!==(c.hit?0:4)||!uint(c.ram_writes,0,32))return null;
   ramReads+=c.ram_reads;ramWrites+=c.ram_writes;
   prefix.push({tlbHits,pageFaults,cacheHits,cacheMisses,ramReads,ramWrites});
  }
