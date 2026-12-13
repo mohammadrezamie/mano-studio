@@ -9,3 +9,12 @@
 .wordAuditTable table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
 .wordAuditTable th,.wordAuditTable td{padding:7px;text-align:start;border-bottom:1px solid var(--line);white-space:nowrap}
 .wordAuditTable tr[data-match=false] td:last-child{font-weight:700;text-decoration:underline}
+
+.auditWordSelect{font:inherit;text-decoration:underline;text-underline-offset:3px}
+.auditWordSelect[aria-pressed=true]{border-color:var(--accent)}
+.auditBits{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px}
+.auditBits h4{margin:0;font-size:13px}
+.auditBitRows{display:grid;grid-template-columns:34px repeat(16,minmax(18px,1fr));gap:3px;overflow-x:auto;min-width:0;align-items:center;text-align:center}
+.auditBitLine{display:contents}
+.auditBitRows code{border:1px solid var(--line);border-radius:3px;padding:3px 0;font-size:12px}
+.auditBitRows code[data-changed=true]{border-color:var(--accent);font-weight:750;text-decoration:underline}

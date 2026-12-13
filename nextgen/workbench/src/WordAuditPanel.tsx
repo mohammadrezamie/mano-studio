@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState,useMemo} from "react";
-import {validateWordAudit,auditPage} from "./word-audit.js";
+import {validateWordAudit,auditPage,auditBits} from "./word-audit.js";
 import type {WordAudit,AuditWord} from "./word-audit.js";
 import {diagnostic,localizeDiagnostic} from "./rtl";
 import type {Diagnostic} from "./rtl";
@@ -8,13 +8,15 @@ type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disabled}:{id:"rtl"|"reverse";lang:"en"|"fa";assembly:string;rtl:string|null;program:boolean;guided:boolean;active:boolean;disabled:boolean}){
- const fa=lang==="fa",[result,setResult]=useState<WordAudit|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<{stage:string;diagnostic:Diagnostic}|null>(null),[onlyChanged,setOnlyChanged]=useState(false),[page,setPage]=useState(0);
+ const fa=lang==="fa",[result,setResult]=useState<WordAudit|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState<{stage:string;diagnostic:Diagnostic}|null>(null),[onlyChanged,setOnlyChanged]=useState(false),[page,setPage]=useState(0),[selected,setSelected]=useState<number|null>(null);
  const epoch=useRef(0),lock=useRef(false);
- useLayoutEffect(()=>{epoch.current++;lock.current=false;setResult(null);setBusy(false);setError(null);setOnlyChanged(false);setPage(0);return()=>{epoch.current++;};},[assembly,rtl,program,active]);
+ useLayoutEffect(()=>{epoch.current++;lock.current=false;setResult(null);setBusy(false);setError(null);setOnlyChanged(false);setPage(0);setSelected(null);return()=>{epoch.current++;};},[assembly,rtl,program,active]);
  const view=useMemo(()=>result?auditPage(result.rows,onlyChanged,page):null,[result,onlyChanged,page]);
+ const detail=result?.rows.find(r=>r.key===selected);
+ const bits=detail?auditBits(detail):null;
  async function run(){
   if(!active||disabled||lock.current||!tauri?.core?.invoke)return;
-  const current=++epoch.current;lock.current=true;setBusy(true);setResult(null);setError(null);setPage(0);setOnlyChanged(false);
+  const current=++epoch.current;lock.current=true;setBusy(true);setResult(null);setError(null);setPage(0);setOnlyChanged(false);setSelected(null);
   try{
    const reply=await tauri.core.invoke<unknown>("verify_translation_words",{assembly,rtl,program});
    if(current!==epoch.current)return;
@@ -41,7 +43,15 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
    {program&&<p dir="ltr" data-testid={id+"-audit-entry"}>ENTRY {hex(result.expected_entry!,3)} → {hex(result.actual_entry!,3)}</p>}
    {(result.omitted_data>0||result.omitted_layout)&&<p className="rtlError" data-testid={id+"-audit-omissions"}>{fa?"این تطبیق فقط دستورها را پوشش می‌دهد؛ داده و چیدمان اصلی در این آزمون سنجیده نشده‌اند.":"Match is instruction-only: original data and/or layout were not checked."} ({result.omitted_data} DATA)</p>}
    <label className="wordAuditFilter"><input type="checkbox" checked={onlyChanged} data-testid={id+"-audit-differences"} onChange={e=>{setOnlyChanged(e.target.checked);setPage(0);}}/>{fa?"فقط اختلاف‌ها":"Differences only"}</label>
-   <div className="wordAuditTable" tabIndex={0}><table><thead><tr><th>{program?(fa?"آدرس":"Address"):"#"} </th><th>{fa?"مرجع":"Reference"}</th><th>{fa?"بازسازی":"Rebuilt"}</th><th>{fa?"نتیجه":"Result"}</th></tr></thead><tbody>{view.rows.map(row=><tr key={row.key} data-testid={id+"-audit-row-"+row.key} data-match={row.same}><th dir="ltr">{program?hex(row.key,3):row.key}</th><td dir="ltr">{cell(row.expected)}</td><td dir="ltr">{cell(row.actual)}</td><td>{row.same?(fa?"یکسان":"Match"):(fa?"متفاوت":"Different")}</td></tr>)}</tbody></table></div>
+   <div className="wordAuditTable" tabIndex={0}><table><thead><tr><th>{program?(fa?"آدرس":"Address"):"#"} </th><th>{fa?"مرجع":"Reference"}</th><th>{fa?"بازسازی":"Rebuilt"}</th><th>{fa?"نتیجه":"Result"}</th></tr></thead><tbody>{view.rows.map(row=><tr key={row.key} data-testid={id+"-audit-row-"+row.key} data-match={row.same}><th dir="ltr"><button type="button" className="auditWordSelect" aria-pressed={selected===row.key} data-testid={id+"-audit-select-"+row.key} onClick={()=>setSelected(selected===row.key?null:row.key)}>{program?hex(row.key,3):row.key}</button></th><td dir="ltr">{cell(row.expected)}</td><td dir="ltr">{cell(row.actual)}</td><td>{row.same?(fa?"یکسان":"Match"):(fa?"متفاوت":"Different")}</td></tr>)}</tbody></table></div>
+   {detail&&bits&&<div className="auditBits" data-testid={id+"-audit-bit-detail"}>
+    <h4>{fa?"مقایسه بیت‌به‌بیت":"Bit-by-bit comparison"} · <span dir="ltr">{program?hex(detail.key,3):detail.key}</span></h4>
+    {bits.mask!==null?<><div className="auditBitRows" dir="ltr">
+     <small>{fa?"بیت":"Bit"}</small>{Array.from({length:16},(_,i)=><small key={i}>{15-i}</small>)}
+     {([["REF",detail.expected!.word],["NEW",detail.actual!.word]] as const).map(([name,value])=><div className="auditBitLine" key={name}><small>{name}</small>{Array.from({length:16},(_,i)=><code key={i} data-changed={bits.bits.includes(15-i)}>{(value>>(15-i))&1}</code>)}</div>)}
+    </div><p data-testid={id+"-audit-xor"} dir="ltr">XOR = {hex(bits.mask)} · Δ bits: {bits.bits.length?bits.bits.join(", "):"—"}</p></>:<p>{bits.kind==="added"?(fa?"کلمه فقط در بازسازی موجود است.":"Word exists only in rebuilt output."):(fa?"کلمه در بازسازی موجود نیست.":"Word missing from rebuilt output.")}</p>}
+    {bits.dataKindChanged&&<p>{fa?"نوع داده/دستور متفاوت است؛ حتی اگر بیت‌ها یکسان باشند.":"Data/instruction kind differs, even if the bits match."}</p>}
+   </div>}
    {view.count===0&&<p className="hint">{program&&result.expected_entry!==result.actual_entry?(fa?"ردیف‌ها یکسان‌اند، اما نقطه ورود متفاوت است.":"Rows match, but the entry point differs."):(fa?"ردیف متفاوتی وجود ندارد.":"No differing rows.")}</p>}
    <div className="wordAuditHeading"><button type="button" disabled={view.page===0} onClick={()=>setPage(view.page-1)}>{fa?"قبلی":"Previous"}</button><span dir="ltr">{view.page+1} / {view.pages}</span><button type="button" disabled={view.page+1>=view.pages} onClick={()=>setPage(view.page+1)}>{fa?"بعدی":"Next"}</button></div>
   </>}

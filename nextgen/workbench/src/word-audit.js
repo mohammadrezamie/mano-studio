@@ -28,3 +28,12 @@ export function auditPage(rows,onlyChanged,page){
  const pages=Math.max(1,Math.ceil(visible.length/20)),current=Math.max(0,Math.min(pages-1,page));
  return {rows:visible.slice(current*20,(current+1)*20),pages,page:current,count:visible.length};
 }
+
+/** Bit differences are meaningful only when both allocated words exist. */
+export function auditBits(row){
+ const a=row.expected,b=row.actual;
+ if(a===null||b===null)return {kind:a===null?"added":"missing",mask:null,bits:[],dataKindChanged:false};
+ const mask=a.word^b.word,bits=[];
+ for(let bit=15;bit>=0;bit--)if((mask>>bit)&1)bits.push(bit);
+ return {kind:mask===0?(a.data===b.data?"equal":"kind"):"word",mask,bits,dataKindChanged:a.data!==b.data};
+}

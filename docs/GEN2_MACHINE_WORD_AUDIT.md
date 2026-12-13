@@ -11,3 +11,6 @@ Final grouped review adds 56 literal direct/indirect and boundary address cases,
 
 
 #707 exact integrated 284176fb11bc2439c16ad156a0d6852f61a83f6b passed all six checks, merged to 6c1ecb4e168dc15f5326ec6e395bcb5d1b0882ce; exact tested-to-landed diff empty. Preserve all five independent changed files since the original #708 stack base, including concurrent #709 project migration. Stacked Tests 49119969568 and parity 49119969587 passed. Full integrated qualification required.
+
+
+Post-retarget classroom refinement: inspect exact 16-bit reference/rebuilt values, XOR mask and differing bit positions in either direction, without implying a missing word is zero or equating equal data bits with equal instruction/data kind. Focused V8 5 test bodies / 25018 assertions passed; browser syntax verified, native/Rust/Node/Playwright checks required. No extra native operation or dependency. This coherent refinement triggers qualification against the actual develop base after retarget.

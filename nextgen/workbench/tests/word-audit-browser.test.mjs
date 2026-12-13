@@ -38,6 +38,9 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await page.evaluate(()=>window.auditMode="difference");await get("rtl-audit-run").click();await get("rtl-audit-status").waitFor();
     assert.equal(await get("rtl-audit-status").getAttribute("data-match"),"false");
     await get("rtl-audit-differences").check();assert.match(await get("rtl-audit-row-1").innerText(),/7001/);
+    await get("rtl-audit-select-1").click();await get("rtl-audit-bit-detail").waitFor();
+    assert.match(await get("rtl-audit-xor").innerText(),/0801/);
+    assert.equal(await get("rtl-audit-bit-detail").locator("code[data-changed=true]").count(),4);
     await page.evaluate(()=>window.auditMode="defer");await get("rtl-audit-run").click();await page.waitForFunction(()=>typeof window.finishAudit==="function");
     await get("rtl-source").fill("S ← 0");await page.evaluate(()=>window.finishAudit());assert.equal(await get("rtl-word-audit").count(),0);
     await page.evaluate(()=>window.auditMode="ok");
