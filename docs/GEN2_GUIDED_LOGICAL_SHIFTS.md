@@ -7,3 +7,7 @@ Independent test enumerates 2 directions × 17 counts × 65,536 AC values × 2 i
 ## Classroom integration
 
 Four bilingual Chapter 4 examples cover left/right, zero count and all sixteen bits, including explicit final E effects. The example library searches contiguous shift operators regardless of surrounding whitespace and localized digit aliases, never normalizing a split operator. The RTL symbol keyboard inserts each exact two-character operator at the user's selection and labels them as guided-only. The installed native catalogue smoke already checks every declared example through the actual engine; browser tests check matching, preview, replacement, keyboard insertion, and both locales. The previously tested core implementation is unchanged by this integration; rerun exact head qualification before merging.
+
+## Interactive bit-state mini-lab
+
+All four catalogue lessons now show a bounded local visual data-state model, with editable initial hexadecimal AC and initial E, 17 labeled bits, per-instruction state transitions, changed-bit underlines, exact final state, keyboard-accessible step controls and reset on lesson/input changes. The model is explicitly not native CPU execution, timing or translation. It has no network, persistence, dependency or extra privilege. Independent literal/sampled math tests and bilingual browser checks cover invalid inputs, localized digits, individual clear/rotate states and final 16-bit carry. Native catalogue qualification remains separate.

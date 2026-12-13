@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {chromium} from "playwright";
+test("Logical-shift mini-lab shows real bit changes, reset and locale independently of native IPC",async()=>{
+ const url="http://127.0.0.1:4398",server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4398","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let ready=false;for(let i=0;i<100;i++){try{ready=(await fetch(url)).ok;if(ready)break;}catch{}await new Promise(r=>setTimeout(r,200));}assert.ok(ready);
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:720,height:900}});
+   try{
+    await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-rtl").click();await get("rtl-library-toggle").click();
+    await get("rtl-example-search").fill("AC << 3");await page.locator('[data-example="logical-shift-left"]').click();
+    await get("shift-lesson").waitFor();assert.equal(await get("shift-current").innerText(),"A003 · E=1");assert.equal(await get("shift-final").innerText(),"0018 · E=1");
+    assert.equal(await get("shift-bit-frame").locator("code").count(),17);
+    await get("shift-next").click();assert.match(await get("shift-step-label").innerText(),/1\/6 · CLE/);assert.equal(await get("shift-current").innerText(),"A003 · E=0");assert.equal(await get("shift-bit-frame").locator('code[data-changed="true"]').count(),1);
+    await get("shift-next").click();assert.equal(await get("shift-current").innerText(),"4006 · E=1");
+    await get("shift-last").click();assert.equal(await get("shift-current").innerText(),"0018 · E=1");assert.ok(await get("shift-next").isDisabled());
+    await get("shift-initial-ac").fill("G");await get("shift-invalid").waitFor();assert.equal(await get("shift-current").count(),0);
+    await get("shift-initial-ac").fill("۰۰۰۱");assert.equal(await get("shift-current").innerText(),"0001 · E=1");assert.equal(await get("shift-final").innerText(),"0008 · E=0");
+    await get("shift-initial-e").uncheck();assert.equal(await get("shift-current").innerText(),"0001 · E=0");
+    await get("rtl-example-search").fill("AC >> 16");await page.locator('[data-example="logical-shift-full"]').click();assert.equal(await get("shift-current").innerText(),"A003 · E=1");assert.equal(await get("shift-final").innerText(),"0000 · E=1");
+    await get("shift-last").click();assert.match(await get("shift-step-label").innerText(),/32\/32 · CIR/);
+    await get("shift-reset").click();assert.equal(await get("shift-current").innerText(),"A003 · E=1");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    await get("rtl-example-search").fill("Clear accumulator");assert.equal(await get("shift-lesson").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
