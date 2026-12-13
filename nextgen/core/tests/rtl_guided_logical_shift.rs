@@ -70,9 +70,17 @@ fn explicit_shift_notation_and_diagnostics_never_guess(){
     for source in ["AC ← AC < 2","AC ← AC >>","AC ← AC << DR","E ← AC << 2","T3: AC ← AC << 2, SC ← 0","AC ← AC << 2\nS ← 0"]{
         assert!(translate_guided(source).is_err(),"{source}");
     }
-    let source="  AC ← AC >> 17";
-    let e=translate_guided(source).unwrap_err();
-    assert_eq!(e.column,source.chars().position(|c|c=='1').unwrap()); // offset points to the space before the operand
+    for (source,token) in [
+        ("AC←AC<<17","17"),
+        ("  AC ← AC >> 17","17"),
+        ("AC <- AC <<    ۱۷","۱۷"),
+        ("AC := AC >> −1","−1"),
+        ("AC ← AC >>  (16 + 1)","("),
+    ] {
+        let e=translate_guided(source).unwrap_err();
+        let byte=source.find(token).unwrap();
+        assert_eq!((e.code,e.line,e.column),("RTL_SHIFT_COUNT",1,source[..byte].chars().count()+1),"{source}: {e:?}");
+    }
 }
 
 #[test]

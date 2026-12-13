@@ -63,7 +63,12 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  if let Some(left)=shift{
   if scratch.is_some(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Logical shifts require no scratch word"));}
   let count=expr::evaluate_signed(tail,line,value_offset)?;
-  if !(0..=16).contains(&count){return Err(diag(line,value_offset+1,"RTL_SHIFT_COUNT","Logical AC shift count must be between 0 and 16"));}
+  if !(0..=16).contains(&count){
+   // Diagnostics use one-based character columns, not byte offsets. Point
+   // at the count's first token rather than padding after the shift operator.
+   let column=value_offset+tail.chars().take_while(|c|c.is_whitespace()).count()+1;
+   return Err(diag(line,column,"RTL_SHIFT_COUNT","Logical AC shift count must be between 0 and 16"));
+  }
   // Use two complements for the explicit zero-count identity. Keep both
   // AC and E unchanged, without claiming a non-existent named NOP.
   if count==0{return Ok(Some((vec!["CMA".into(),"CMA".into()],"MANO_SEQUENCE_WRAP16")));}
