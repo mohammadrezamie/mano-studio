@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
 import {moduleLessons,loadModuleLesson} from "./module-lessons.js";
 import {emptyModuleDraft,restoreModuleDraft,rememberModuleDraft,encodeModuleDraft,readModuleDraftFile,MODULE_DRAFT_LIMIT} from "./module-draft.js";
 import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
@@ -23,6 +23,16 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  const blocked=parentBlocked||fileBusy||!!incoming;
  const draft=history.present,diag=moduleDraftDiagnostics(draft),panel=useRef<HTMLDetailsElement>(null);
+ const draftFile=useRef<HTMLInputElement>(null),keepDraft=useRef<HTMLButtonElement>(null),restoreFileFocus=useRef(false);
+ const replacementLabel=useId();
+ useEffect(()=>{
+  if(!panel.current?.open){restoreFileFocus.current=false;return;}
+  if(incoming){keepDraft.current?.focus();return;}
+  if(restoreFileFocus.current&&!fileBusy&&!parentBlocked){
+   restoreFileFocus.current=false;
+   draftFile.current?.focus({preventScroll:true});
+  }
+ },[incoming,fileBusy,parentBlocked]);
  useEffect(()=>{try{setStored(rememberModuleDraft(window.sessionStorage,draft));}catch{setStored(false);}},[draft]);
  const choices=availableModuleLinks(draft);
  const dest=choices.find(p=>p.to+":"+p.input===target);
@@ -46,11 +56,12 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
  async function openDraft(file:File|undefined){
   if(!file||blocked||fileLock.current)return;
   if(file.size>MODULE_DRAFT_LIMIT||!/\.mano$/i.test(file.name)){setFileStatus("invalid");return;}
-  fileLock.current=true;setFileBusy(true);setFileStatus("");
+  restoreFileFocus.current=true;fileLock.current=true;setFileBusy(true);setFileStatus("");
   try{const recipe=readModuleDraftFile(await file.arrayBuffer(),file.name);if(mounted.current)setIncoming({name:file.name,recipe});}
   catch{if(mounted.current)setFileStatus("invalid");}
   finally{fileLock.current=false;if(mounted.current)setFileBusy(false);}
  }
+ function keepCurrentDraft(){setIncoming(null);setFileStatus("cancelled");}
  async function saveDraft(){
   if(blocked||fileLock.current)return;
   fileLock.current=true;setFileBusy(true);setFileStatus("");
@@ -63,8 +74,8 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
   <summary>{tr("Design your own module project","طراحی پروژه ماژولی دلخواه")}</summary>
   <p>{tr("Build a local recipe, connect equal-width ports, then review and apply the expanded circuit. The active project remains unchanged until confirmation.","ابتدا ساختار محلی را بسازید، درگاه‌های هم‌عرض را متصل کنید و سپس مدار بازشده را تأیید کنید. تا زمان تأیید، پروژه فعال تغییر نمی‌کند.")}</p>
   <p role="status" data-testid="module-draft-recovery" data-stored={stored} data-restored={recovery.restored}>{!stored?tr("Session recovery unavailable. Apply or copy your work before leaving.","بازیابی نشست در دسترس نیست. پیش از خروج، کار خود را اعمال یا کپی کنید."):recovery.problem?tr("An invalid draft was discarded. This editor is independent of the active circuit.","پیش‌نویس نامعتبر حذف شد. این ویرایشگر مستقل از مدار فعال است."):recovery.restored?tr("Local draft restored for this session. Undo history is not persisted.","پیش‌نویس محلی این نشست بازیابی شد. تاریخچه واگرد ذخیره نمی‌شود."):tr("Local draft is saved for this session only.","پیش‌نویس محلی فقط برای این نشست ذخیره می‌شود.")}</p>
-  <div className="seqControls"><button data-testid="module-draft-save" disabled={blocked} onClick={saveDraft}>{tr("Save authoring draft","ذخیره پیش‌نویس طراحی")}</button><label>{tr("Open authoring draft (.mano)","بازکردن پیش‌نویس طراحی (.mano)")}<input type="file" accept=".mano" data-testid="module-draft-open" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void openDraft(file);}}/></label></div>
-  {incoming&&<div role="group" className="rtlReplacePrompt" data-testid="module-draft-confirm" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();setIncoming(null);setFileStatus("cancelled");}}}><p>{tr("Replace only this authoring draft with:","فقط پیش‌نویس طراحی جایگزین شود با:")} <bdi>{incoming.name}</bdi> · {incoming.recipe.instances.length} / {incoming.recipe.links.length}</p><button data-testid="module-draft-keep" disabled={parentBlocked} onClick={()=>{setIncoming(null);setFileStatus("cancelled");}}>{tr("Keep current draft","حفظ پیش‌نویس فعلی")}</button><button data-testid="module-draft-replace" disabled={parentBlocked} onClick={()=>{change(incoming.recipe);setIncoming(null);setFileStatus("loaded");}}>{tr("Replace draft only","فقط جایگزینی پیش‌نویس")}</button></div>}
+  <div className="seqControls"><button data-testid="module-draft-save" disabled={blocked} onClick={saveDraft}>{tr("Save authoring draft","ذخیره پیش‌نویس طراحی")}</button><label>{tr("Open authoring draft (.mano)","بازکردن پیش‌نویس طراحی (.mano)")}<input type="file" accept=".mano" ref={draftFile} data-testid="module-draft-open" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void openDraft(file);}}/></label></div>
+  {incoming&&<div role="group" aria-labelledby={replacementLabel} className="rtlReplacePrompt" data-testid="module-draft-confirm" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();keepCurrentDraft();}}}><p id={replacementLabel}>{tr("Replace only this authoring draft with:","فقط پیش‌نویس طراحی جایگزین شود با:")} <bdi>{incoming.name}</bdi> · {incoming.recipe.instances.length} / {incoming.recipe.links.length}</p><button data-testid="module-draft-keep" ref={keepDraft} onClick={keepCurrentDraft}>{tr("Keep current draft","حفظ پیش‌نویس فعلی")}</button><button data-testid="module-draft-replace" disabled={parentBlocked} onClick={()=>{change(incoming.recipe);setIncoming(null);setFileStatus("loaded");}}>{tr("Replace draft only","فقط جایگزینی پیش‌نویس")}</button></div>}
   {fileStatus&&<p role="status" data-testid="module-draft-file-status" data-status={fileStatus}>{{saved:tr("Draft saved.","پیش‌نویس ذخیره شد."),downloaded:tr("Draft downloaded.","پیش‌نویس دانلود شد."),loaded:tr("Draft loaded; active circuit unchanged.","پیش‌نویس باز شد؛ مدار فعال تغییر نکرد."),cancelled:tr("Cancelled; draft unchanged.","لغو شد؛ پیش‌نویس تغییر نکرد."),invalid:tr("Invalid or incompatible authoring draft.","پیش‌نویس نامعتبر یا ناسازگار است."),error:tr("Draft could not be saved.","ذخیره پیش‌نویس انجام نشد.")}[fileStatus as "saved"|"downloaded"|"loaded"|"cancelled"|"invalid"|"error"]}</p>}
   <div className="seqControls">
    <button data-testid="module-load-active" disabled={blocked||!active||!/^\d{1,3}$/.test(steps)||Number(steps)>128} onClick={()=>active&&change({...active,steps:Number(steps)})}>{tr("Copy active recipe","کپی ساختار فعال")}</button>

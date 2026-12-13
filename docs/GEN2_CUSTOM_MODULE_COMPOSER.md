@@ -21,3 +21,15 @@ Save/open `module-draft.mano` separately from runnable architecture project enve
 ## Guided native circuit library
 
 Six bilingual recipes cover register timing, arithmetic flags, decoding/wraparound, serial shifting and memory. Predict the original output before revealing a reference answer, then edit/apply and run the actual native trace. Local draft replacement is undoable; no silent change of the active circuit. A shared tab-separated graph fixture is matched against the compiler in Node and executed with independent literal checkpoints by the existing Rust core. Full integrated tests pending.
+
+
+## Keyboard-safe draft replacement
+
+After opening a valid authoring file, focus lands on **Keep current draft**.
+Escape and the focused Keep action leave both the saved session checkpoint
+and the active circuit unchanged. To load the new draft, move to **Replace
+draft only** and confirm. Focus returns to the file field after either
+decision or a failed read, so students can re-open a file without navigating
+back through the composer. Replacement remains an undoable edit to the
+authoring draft, not an apply or run action. The file format and limits do
+not change.
