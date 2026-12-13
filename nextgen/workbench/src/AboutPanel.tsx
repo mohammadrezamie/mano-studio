@@ -1,5 +1,6 @@
 import {Info} from "lucide-react";
 import {BrandMark} from "./BrandMark";
+import {EvergreenNotice} from "./EvergreenReview";
 const team={en:["Seyed Mohammadreza Miremadi","Radin Zamiri","Aref Alipour","Hamidreza Sedaghi"],fa:["سید محمدرضا میرعمادی","رادین ضمیری","عارف علی‌پور","حمیدرضا صداقی"]};
 export function AboutPanel({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  const fa=lang==="fa";
@@ -9,5 +10,6 @@ export function AboutPanel({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  <h2>{fa?"سپاس و قدردانی":"Acknowledgments"}</h2><p>{fa?"به درخواست استاد سیاوش اسحقی، عضو هیئت علمی دانشگاه آزاد اسلامی، واحد علوم و تحقیقات؛ با سپاس از تعریف پروژه درس معماری کامپیوتر و میکروکنترلر و تشویق به یادگیری عملی.":"At the request of Dr. Siavash Eshaghi, Assistant Professor and faculty member at Islamic Azad University, Science & Research Branch. We thank him for defining the Computer Architecture and Microcontroller course project and encouraging practical learning."}</p>
  <p className="hint">{fa?"این پروژه مستقل دانشجویی است و به معنای تأیید رسمی دانشگاه نیست.":"An independent student project; not an institutional endorsement."}</p>
  <div className="aboutLicense"><Info size={16}/><span>{fa?"© ۲۰۲۶ تیم دانشجویی مانو استودیو · مجوز MIT؛ اعلان‌های حقوقی وابستگی‌ها همراه نرم‌افزار ارائه می‌شوند.":"© 2026 Mano Studio student team · MIT license; dependency notices accompany the software."}</span></div>
+ <EvergreenNotice lang={lang}/>
  <button className="primary" data-testid="about-close" autoFocus onClick={onClose}>{fa?"بستن":"Close"}</button></section></div>;
 }
