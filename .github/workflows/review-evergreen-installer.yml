@@ -176,6 +176,12 @@ jobs:
           $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
           if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
           & ../release-checks/evergreen-guard/test_offline_prerequisite.ps1 -Channel beta -Setup $setups[0].FullName -Evidence evidence
+      - name: Independently extract actual application and agreement from exact Setup
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          & ../release-checks/evergreen-guard/test_setup_payload.ps1 -Channel beta -Setup $setups[0].FullName -Evidence evidence
       - name: Exercise actual built Setup refusal without accepting terms
         shell: pwsh
         run: |
@@ -208,5 +214,6 @@ jobs:
             nextgen/desktop/evidence/setup-sha256.json
             nextgen/desktop/evidence/offline-prerequisite-review.json
             nextgen/desktop/evidence/offline-nsis-listing.txt
+            nextgen/desktop/evidence/guarded-setup-payload-review.json
           if-no-files-found: warn
           retention-days: 7
