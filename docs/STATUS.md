@@ -911,3 +911,8 @@ The exact committed helper and test sources were executed in an isolated V8 adap
 ## PR #698 initial build failure and correction — 2026-12-13
 
 The first exact-head workflow attempt exposed one unmatched JSX closing wrapper at the end of `MemoryHierarchyLab.tsx`. React build failed, so React/browser, Windows Portable and Windows desktop packaging were blocked before their functional stages. Removed the extra wrapper in the next commit; this is a source syntax correction only. The isolated helper check remains 21 assertions; no full Node/browser/Rust/Windows pass is inferred. Re-run all applicable workflows on the corrected exact head. PR #698 remains draft and unmerged.
+
+
+## PR #698 browser fixture correction
+
+The four-way comparison correctly resets the trace cursor to step one; the new Playwright case was adjusted to seek to the last request before asserting the corresponding `010` physical/cache address. This is a test expectation correction, not a production behavior change. Await fresh exact-head CI.

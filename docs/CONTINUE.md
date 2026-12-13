@@ -500,3 +500,8 @@ The three new pure helper test bodies were executed against the exact committed 
 ### JSX qualification correction — 2026-12-13
 
 The first PR #698 build caught one extra closing wrapper in `MemoryHierarchyLab.tsx` (the React workbench parser failed before browser execution). Removed the unmatched wrapper; the failure was a JSX structure issue, not native-engine or model-validation evidence. All four initial workflow attempts were blocked at `npm run build`; the repository Tests workflow was still running when inspected. A new exact-head qualification cycle is required after this fix. The draft PR remains unmerged.
+
+
+### Browser fixture review — 2026-12-13
+
+Manual review caught a test expectation issue: the compare action correctly resets the shared trace cursor to its first step, so the four-way comparison assertion must explicitly seek to the final request before expecting the physical address `010`. Updated the Playwright fixture to reflect that deterministic UI behavior. Await exact-head browser CI; no test pass is claimed yet.
