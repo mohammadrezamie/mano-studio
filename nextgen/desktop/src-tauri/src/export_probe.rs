@@ -10,6 +10,9 @@ use crate::export::write_atomically;
 
 const ASM: &str = "LDA 100\nADD 101\nSTA 102\nHLT\n";
 const GUIDED: &str = "# Mano Studio\n# Guided sequence; not a single Mano instruction\n# MANO_SEQUENCE_STORE_CLOBBERS_AC\n# This is not one named Mano instruction. The sequence reproduces the stated data result using standard instructions; timing, PC, SC and interrupt behavior are not equivalent.\n# The destination must be writable data memory. AC is overwritten.\nCLA\nINC\nSTA 200\n";
+// The production guided export intentionally localizes annotation comments.
+// Keep two independent literal byte oracles, not an instruction-only comparison.
+const GUIDED_FA: &str = "# Mano Studio\n# توالی راهنما؛ خارج از دستور مستقل مانو\n# MANO_SEQUENCE_STORE_CLOBBERS_AC\n# این ریزعملیات یک دستور مستقل مانو نیست. توالی پیشنهادی با دستورهای استاندارد نتیجه داده‌ای موردنظر را ایجاد می‌کند؛ زمان‌بندی، PC، SC و رفتار وقفه معادل نیستند.\n# مقصد باید حافظه داده قابل‌نوشتن باشد. مقدار قبلی AC از بین می‌رود.\nCLA\nINC\nSTA 200\n";
 const RTL: &str = "# LDA 300 | program address 100\nAC ← M[300]\n\n# ADD 301 | program address 101\nAC ← AC + M[301]\n\n# STA 302 | program address 102\nM[302] ← AC\n\n# HLT | program address 103\nS ← 0\n\n# Incomplete program listing: 3 data words and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.\n";
 const MANO: &str = "{\n  \"format\": \"mano-project\",\n  \"version\": 1,\n  \"kind\": \"circuit\",\n  \"payload\": {\n    \"nodes\": [\n      {\n        \"id\": \"A\",\n        \"type\": \"INPUT\",\n        \"x\": 70,\n        \"y\": 110,\n        \"value\": 0\n      },\n      {\n        \"id\": \"B\",\n        \"type\": \"INPUT\",\n        \"x\": 70,\n        \"y\": 250,\n        \"value\": 0\n      },\n      {\n        \"id\": \"X\",\n        \"type\": \"XOR\",\n        \"x\": 300,\n        \"y\": 100\n      },\n      {\n        \"id\": \"G\",\n        \"type\": \"AND\",\n        \"x\": 300,\n        \"y\": 260\n      },\n      {\n        \"id\": \"SUM\",\n        \"type\": \"PROBE\",\n        \"x\": 550,\n        \"y\": 100\n      },\n      {\n        \"id\": \"CARRY\",\n        \"type\": \"PROBE\",\n        \"x\": 550,\n        \"y\": 260\n      }\n    ],\n    \"wires\": [\n      {\n        \"from\": \"A\",\n        \"to\": \"X\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"B\",\n        \"to\": \"X\",\n        \"pin\": 1\n      },\n      {\n        \"from\": \"A\",\n        \"to\": \"G\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"B\",\n        \"to\": \"G\",\n        \"pin\": 1\n      },\n      {\n        \"from\": \"X\",\n        \"to\": \"SUM\",\n        \"pin\": 0\n      },\n      {\n        \"from\": \"G\",\n        \"to\": \"CARRY\",\n        \"pin\": 0\n      }\n    ]\n  }\n}\n";
 
@@ -108,10 +111,14 @@ impl Probe {
                 state.failure = 21;
                 return Err("Guided ASM was exported more than once".into());
             }
-            if content.as_bytes() != GUIDED.as_bytes() {
-                state.failure = 28;
-                return Err("Guided ASM content differs from the literal fixture".into());
-            }
+            let expected = match content {
+                GUIDED => GUIDED,
+                GUIDED_FA => GUIDED_FA,
+                _ => {
+                    state.failure = 28;
+                    return Err("Guided ASM content differs from the English and Persian literal fixtures".into());
+                }
+            };
             let path = self.0.directory.join("program.guided.asm");
             if path.exists() {
                 state.failure = 24;
@@ -122,7 +129,7 @@ impl Probe {
                 return Err(format!("Guided ASM write failed: {error}"));
             }
             match fs::read(&path) {
-                Ok(bytes) if bytes == GUIDED.as_bytes() => {}
+                Ok(bytes) if bytes == expected.as_bytes() => {}
                 _ => {
                     state.failure = 28;
                     return Err("Guided ASM bytes differ after disk readback".into());
@@ -207,7 +214,46 @@ impl Probe {
 
 #[cfg(test)]
 mod tests {
-    use super::{Probe, ASM, RTL, MANO};
+    use super::{Probe, ASM, RTL, MANO, GUIDED, GUIDED_FA};
+
+    #[test]
+    fn exact_bilingual_guided_export_preserves_warnings_and_bytes() {
+        for rtl_first in [false, true] {
+            for fixture in [GUIDED, GUIDED_FA] {
+                let probe = Probe::new(rtl_first).unwrap();
+                let path = probe.save("guided", fixture).unwrap();
+                assert_eq!(std::fs::read(path).unwrap(), fixture.as_bytes());
+                let status = probe.status().unwrap();
+                assert_eq!(status.count, 0);
+                assert_eq!(status.failure, 0);
+                assert!(status.guided);
+                assert!(probe.save("guided", fixture).is_err());
+                assert_eq!(probe.status().unwrap().failure, 21);
+            }
+        }
+    }
+
+    #[test]
+    fn localized_guided_export_rejects_mutated_warnings_instructions_and_line_endings() {
+        for fixture in [GUIDED, GUIDED_FA] {
+            let mutations = [
+                fixture.replace("MANO_SEQUENCE_STORE_CLOBBERS_AC", "MANO_SEQUENCE_WRAP16"),
+                fixture.replace("STA 200", "STA 201"),
+                fixture.replace("# Mano Studio\n", ""),
+                fixture.lines().filter(|line| !line.starts_with("# ")).collect::<Vec<_>>().join("\n") + "\n",
+                fixture.trim_end().to_owned(),
+                fixture.replace('\n', "\r\n"),
+            ];
+            for invalid in mutations {
+                let probe = Probe::new(false).unwrap();
+                assert!(probe.save("guided", &invalid).is_err());
+                let status = probe.status().unwrap();
+                assert_eq!(status.failure, 28);
+                assert!(!status.guided);
+                assert_eq!(status.count, 0);
+            }
+        }
+    }
 
     fn complete_output_exports(probe: &Probe, rtl_first: bool) {
         if !rtl_first {
