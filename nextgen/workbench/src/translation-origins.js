@@ -3,13 +3,15 @@ const positive=n=>Number.isSafeInteger(n)&&n>=1;
 export function physicalRows(text){return text.split(/\r\n|\r|\n/);}
 export function rowSpan(text,first,last=first){
  if(typeof text!=="string"||!positive(first)||!positive(last)||last<first)return null;
- const rows=physicalRows(text);
- if(last>rows.length)return null;
- // Preserve UTF-16 offsets of the exact string (CRLF is two code units).
- const separators=[...text.matchAll(/\r\n|\r|\n/g)];
- const start=first===1?0:separators[first-2].index+separators[first-2][0].length;
- const end=last===rows.length?text.length:separators[last-1].index;
- return {start,end};
+ // Scan only until the selected last row. No full-document offset array
+ // is needed for a single seek, even for a one-MiB source.
+ let row=1,start=first===1?0:null;
+ for(const separator of text.matchAll(/\r\n|\r|\n/g)){
+  if(row===last)return {start,end:separator.index};
+  row++;
+  if(row===first)start=separator.index+separator[0].length;
+ }
+ return row===last?{start,end:text.length}:null;
 }
 export function validateOrigins(raw,lines,source,output){
  if(!Array.isArray(raw)||!Array.isArray(lines)||raw.length!==lines.length||!raw.length||typeof source!=="string"||typeof output!=="string")return null;

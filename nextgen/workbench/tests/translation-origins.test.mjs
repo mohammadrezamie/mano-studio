@@ -41,3 +41,14 @@ test("Large origin listings render bounded pages and deterministic search",()=>{
  assert.equal(originPage(indexed,0,101),null);
  assert.equal(originPage([],0).pages,1);
 });
+
+test("Selection skips no physical row and preserves empty and terminal lines",()=>{
+ for(const source of ["","a","a\n","a\r","a\r\n","a\r\nb\r\n\r\nc\n","🔬\rفارسی\n"]){
+  const rows=physicalRows(source);
+  for(let first=1;first<=rows.length;first++)for(let last=first;last<=rows.length;last++){
+   const span=rowSpan(source,first,last);
+   assert.ok(span);assert.deepEqual(physicalRows(source.slice(span.start,span.end)),rows.slice(first-1,last));
+  }
+  assert.equal(rowSpan(source,rows.length+1),null);
+ }
+});
