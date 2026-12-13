@@ -1,23 +1,15 @@
 // Native-only, opt-in notification scheduler. No fetch, download or install.
+import {readyToCheck,validCheckReply} from "./update-reply.js";
 export const START_DELAY_MS = 15_000;
 export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export function eligibleStatus(s) {
- return s?.supported === true && s.updater_configured === true &&
-  s.package_qualified === true && s.automatic_checks_enabled === true &&
-  (s.installed_channel === "stable" || s.installed_channel === "beta");
+ return readyToCheck(s,s?.installed_channel) && s.automatic_checks_enabled === true;
 }
 
 export function notificationCandidate(status, result) {
- if (!eligibleStatus(status) || result?.ok !== true || result.available !== true ||
-  result.code !== "UPDATE_AVAILABLE" || result.channel !== status.installed_channel ||
-  result.current_version !== status.app_version) return null;
- const v = result.update?.version;
- if (typeof v !== "string" || v.length > 64 ||
-  !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.[1-9][0-9]*)?$/.test(v) ||
-  v === status.app_version || (v.includes("-beta.") !== (status.installed_channel === "beta"))) return null;
- // Version monotonicity and artifact authenticity remain native responsibilities.
- return {channel:status.installed_channel,version:v};
+ if (!eligibleStatus(status) || !validCheckReply(status,result) || result.available !== true) return null;
+ return {channel:status.installed_channel,version:result.update.version};
 }
 
 export function startUpdateNotifications({enabled,invoke,schedule,cancel,readLast,writeLast,onAvailable,visible,now=Date.now,readNextCheck=()=>0,writeNextCheck=()=>{}}) {

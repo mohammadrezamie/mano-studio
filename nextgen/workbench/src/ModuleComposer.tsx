@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState} from "react";
+import {useEffect,useId,useMemo,useRef,useState} from "react";
 import {moduleLessons,loadModuleLesson} from "./module-lessons.js";
 import {emptyModuleDraft,restoreModuleDraft,rememberModuleDraft,encodeModuleDraft,readModuleDraftFile,MODULE_DRAFT_LIMIT} from "./module-draft.js";
 import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
@@ -10,6 +10,19 @@ import {syncLayout,type ArchitectureProject} from "./architectureProject";
 const labels:Record<string,[string,string]>={constant:["Constant","ثابت"],accumulator:["Accumulator","انباشتگر"],address_counter:["Address counter","شمارنده آدرس"],memory_bank:["Memory bank","بانک حافظه"],probe:["Probe","نمایشگر"],register:["Register","ثبات"],add:["Adder","جمع‌کننده"],and:["AND","AND"],xor:["XOR","XOR"],not:["NOT","NOT"],mux:["Multiplexer","مالتی‌پلکسر"],zero:["Zero detector","تشخیص صفر"],alu:["ALU","واحد حساب و منطق"],counter:["Counter","شمارنده"],shift_register:["Shift register","شیفت رجیستر"],decoder:["4-to-16 decoder","دیکدر ۴ به ۱۶"],ram:["RAM","حافظه RAM"],width:["Width (bits)","عرض (بیت)"],initial:["Initial value","مقدار اولیه"],value:["Value","مقدار"]};
 const errors:Record<string,[string,string]>={MODULE_FORMAT:["Check numeric ranges, width and edge count.","محدوده اعداد، عرض و تعداد لبه‌ها را بررسی کنید."],MODULE_UNCONNECTED:["Connect every required input.","تمام ورودی‌های ضروری را متصل کنید."],MODULE_WIDTH:["A connection has mismatched widths.","عرض دو سر یک اتصال برابر نیست."],MODULE_DRIVER:["An input has multiple drivers.","یک ورودی چند منبع دارد."],MODULE_PORT:["An endpoint is no longer valid.","یکی از درگاه‌های اتصال معتبر نیست."],MODULE_LIMIT:["Expanded circuit exceeds its limits.","مدار از محدودیت تعداد قطعات یا سیم‌ها عبور کرده است."],ARCH_CYCLE:["Resolve the combinational cycle before applying.","قبل از اعمال، چرخه ترکیبی را برطرف کنید."]};
 const emptyRecipe=emptyModuleDraft;
+const defaultSteps=emptyRecipe().steps;
+type DraftReplacement={name:string;recipe:ModuleRecipe;kind:"file"|"lesson"|"example"|"active"|"clear"};
+function analyzeDraft(draft:ModuleRecipe){
+ const diagnostics=moduleDraftDiagnostics(draft);
+ const choices=availableModuleLinks(draft);
+ try{
+  const graph=compileModules(draft);
+  const issues=diagnoseGraph(graph);
+  if(issues.length)throw Error(issues[0].code);
+  const project:ArchitectureProject={...graph,layout:syncLayout(graph.parts),recipe:validatedModuleRecipe(draft,graph)};
+  return {diagnostics,choices,project,error:""};
+ }catch(e){return {diagnostics,choices,project:null,error:e instanceof Error?e.message:"MODULE_FORMAT"};}
+}
 function initialDraft(){try{return restoreModuleDraft(window.sessionStorage);}catch{return {recipe:emptyRecipe(),restored:false,problem:true};}}
 export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,onSaveDraft}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void;onSaveDraft:(content:string)=>Promise<"saved"|"cancelled"|"downloaded">}){
  const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
@@ -18,32 +31,26 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
  const [history,setHistory]=useState(()=>beginHistory(recovery.recipe)),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
  const [lessonId,setLessonId]=useState(moduleLessons[0].id),[reveal,setReveal]=useState(false);
  const lesson=moduleLessons.find(l=>l.id===lessonId)!;
- const [fileBusy,setFileBusy]=useState(false),[fileStatus,setFileStatus]=useState(""),[incoming,setIncoming]=useState<{name:string;recipe:ModuleRecipe}|null>(null);
+ const [fileBusy,setFileBusy]=useState(false),[fileStatus,setFileStatus]=useState(""),[incoming,setIncoming]=useState<DraftReplacement|null>(null);
  const fileLock=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  const blocked=parentBlocked||fileBusy||!!incoming;
- const draft=history.present,diag=moduleDraftDiagnostics(draft),panel=useRef<HTMLDetailsElement>(null);
- const draftFile=useRef<HTMLInputElement>(null),keepDraft=useRef<HTMLButtonElement>(null),restoreFileFocus=useRef(false);
+ const draft=history.present,panel=useRef<HTMLDetailsElement>(null);
+ const {diagnostics:diag,choices,project,error}=useMemo(()=>analyzeDraft(draft),[draft]);
+ const draftFile=useRef<HTMLInputElement>(null),keepDraft=useRef<HTMLButtonElement>(null),restoreFocus=useRef<HTMLElement|null>(null);
  const replacementLabel=useId();
  useEffect(()=>{
-  if(!panel.current?.open){restoreFileFocus.current=false;return;}
+  if(!panel.current?.open){restoreFocus.current=null;return;}
   if(incoming){keepDraft.current?.focus();return;}
-  if(restoreFileFocus.current&&!fileBusy&&!parentBlocked){
-   restoreFileFocus.current=false;
-   draftFile.current?.focus({preventScroll:true});
+  if(restoreFocus.current&&!fileBusy&&!parentBlocked){
+   const trigger=restoreFocus.current;
+   restoreFocus.current=null;
+   trigger.focus({preventScroll:true});
   }
  },[incoming,fileBusy,parentBlocked]);
  useEffect(()=>{try{setStored(rememberModuleDraft(window.sessionStorage,draft));}catch{setStored(false);}},[draft]);
- const choices=availableModuleLinks(draft);
  const dest=choices.find(p=>p.to+":"+p.input===target);
  const src=dest?.sources.find(p=>p.from+":"+p.output===source);
- let project:ArchitectureProject|null=null,error="";
- try{
-  const graph=compileModules(draft);
-  const issues=diagnoseGraph(graph);
-  if(issues.length)throw Error(issues[0].code);
-  project={...graph,layout:syncLayout(graph.parts),recipe:validatedModuleRecipe(draft,graph)};
- }catch(e){error=e instanceof Error?e.message:"MODULE_FORMAT";}
  function resetSelection(){setTarget("");setSource("");setRename(null);}
  function change(next:ModuleRecipe){setHistory(h=>commitHistory(h,next,(a,b)=>JSON.stringify(a)===JSON.stringify(b)));resetSelection();}
  function undo(){setHistory(undoHistory);resetSelection();}
@@ -56,12 +63,29 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
  async function openDraft(file:File|undefined){
   if(!file||blocked||fileLock.current)return;
   if(file.size>MODULE_DRAFT_LIMIT||!/\.mano$/i.test(file.name)){setFileStatus("invalid");return;}
-  restoreFileFocus.current=true;fileLock.current=true;setFileBusy(true);setFileStatus("");
-  try{const recipe=readModuleDraftFile(await file.arrayBuffer(),file.name);if(mounted.current)setIncoming({name:file.name,recipe});}
+  restoreFocus.current=draftFile.current;fileLock.current=true;setFileBusy(true);setFileStatus("");
+  try{const recipe=readModuleDraftFile(await file.arrayBuffer(),file.name);if(mounted.current)setIncoming({name:file.name,recipe,kind:"file"});}
   catch{if(mounted.current)setFileStatus("invalid");}
   finally{fileLock.current=false;if(mounted.current)setFileBusy(false);}
  }
- function keepCurrentDraft(){setIncoming(null);setFileStatus("cancelled");}
+ function installDraft(next:DraftReplacement){
+  change(next.recipe);
+  if(next.kind==="lesson")setReveal(false);
+  if(next.kind==="file")setFileStatus("loaded");
+  else setFileStatus("");
+ }
+ function reviewDraft(next:DraftReplacement,trigger:HTMLButtonElement){
+  if(blocked||fileLock.current)return;
+  if(!draft.instances.length&&!draft.links.length&&draft.steps===defaultSteps){installDraft(next);return;}
+  if(JSON.stringify(draft)===JSON.stringify(next.recipe)){if(next.kind==="lesson")setReveal(false);return;}
+  restoreFocus.current=trigger;setIncoming(next);
+ }
+ function resolveDraft(replace:boolean){
+  if(!incoming||replace&&(parentBlocked||fileBusy))return;
+  if(replace)installDraft(incoming);
+  else if(incoming.kind==="file")setFileStatus("cancelled");
+  setIncoming(null);
+ }
  async function saveDraft(){
   if(blocked||fileLock.current)return;
   fileLock.current=true;setFileBusy(true);setFileStatus("");
@@ -75,15 +99,22 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
   <p>{tr("Build a local recipe, connect equal-width ports, then review and apply the expanded circuit. The active project remains unchanged until confirmation.","ابتدا ساختار محلی را بسازید، درگاه‌های هم‌عرض را متصل کنید و سپس مدار بازشده را تأیید کنید. تا زمان تأیید، پروژه فعال تغییر نمی‌کند.")}</p>
   <p role="status" data-testid="module-draft-recovery" data-stored={stored} data-restored={recovery.restored}>{!stored?tr("Session recovery unavailable. Apply or copy your work before leaving.","بازیابی نشست در دسترس نیست. پیش از خروج، کار خود را اعمال یا کپی کنید."):recovery.problem?tr("An invalid draft was discarded. This editor is independent of the active circuit.","پیش‌نویس نامعتبر حذف شد. این ویرایشگر مستقل از مدار فعال است."):recovery.restored?tr("Local draft restored for this session. Undo history is not persisted.","پیش‌نویس محلی این نشست بازیابی شد. تاریخچه واگرد ذخیره نمی‌شود."):tr("Local draft is saved for this session only.","پیش‌نویس محلی فقط برای این نشست ذخیره می‌شود.")}</p>
   <div className="seqControls"><button data-testid="module-draft-save" disabled={blocked} onClick={saveDraft}>{tr("Save authoring draft","ذخیره پیش‌نویس طراحی")}</button><label>{tr("Open authoring draft (.mano)","بازکردن پیش‌نویس طراحی (.mano)")}<input type="file" accept=".mano" ref={draftFile} data-testid="module-draft-open" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void openDraft(file);}}/></label></div>
-  {incoming&&<div role="group" aria-labelledby={replacementLabel} className="rtlReplacePrompt" data-testid="module-draft-confirm" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();keepCurrentDraft();}}}><p id={replacementLabel}>{tr("Replace only this authoring draft with:","فقط پیش‌نویس طراحی جایگزین شود با:")} <bdi>{incoming.name}</bdi> · {incoming.recipe.instances.length} / {incoming.recipe.links.length}</p><button data-testid="module-draft-keep" ref={keepDraft} onClick={keepCurrentDraft}>{tr("Keep current draft","حفظ پیش‌نویس فعلی")}</button><button data-testid="module-draft-replace" disabled={parentBlocked} onClick={()=>{change(incoming.recipe);setIncoming(null);setFileStatus("loaded");}}>{tr("Replace draft only","فقط جایگزینی پیش‌نویس")}</button></div>}
+  {incoming&&<div role="group" aria-labelledby={replacementLabel} aria-describedby={incoming.kind==="file"?undefined:replacementLabel+"-detail"} className="rtlReplacePrompt" data-testid="module-draft-confirm" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();resolveDraft(false);}}}>
+   <p>
+    <strong id={replacementLabel}>{incoming.kind==="clear"?tr("Clear only this authoring draft?","فقط این پیش‌نویس طراحی پاک شود؟"):<>{tr("Replace only this authoring draft with:","فقط پیش‌نویس طراحی جایگزین شود با:")} <bdi>{incoming.name}</bdi></>}</strong>
+    {incoming.kind!=="clear"&&<><br/>{tr("Modules: ","ماژول‌ها: ")}<bdi>{incoming.recipe.instances.length}</bdi> · {tr("Connections: ","اتصال‌ها: ")}<bdi>{incoming.recipe.links.length}</bdi></>}
+    {incoming.kind!=="file"&&<><br/><span id={replacementLabel+"-detail"}>{tr("The active circuit stays unchanged. You can undo this draft edit in this session.","مدار فعال بدون تغییر می‌ماند. این تغییرِ پیش‌نویس را می‌توانید در همین نشست واگرد کنید.")}</span></>}
+   </p>
+   <div className="seqControls"><button type="button" data-testid="module-draft-keep" ref={keepDraft} onClick={()=>resolveDraft(false)}>{tr("Keep current draft","حفظ پیش‌نویس فعلی")}</button><button type="button" data-testid="module-draft-replace" disabled={parentBlocked||fileBusy} onClick={()=>resolveDraft(true)}>{incoming.kind==="clear"?tr("Clear draft only","فقط پاک‌کردن پیش‌نویس"):tr("Replace draft only","فقط جایگزینی پیش‌نویس")}</button></div>
+  </div>}
   {fileStatus&&<p role="status" data-testid="module-draft-file-status" data-status={fileStatus}>{{saved:tr("Draft saved.","پیش‌نویس ذخیره شد."),downloaded:tr("Draft downloaded.","پیش‌نویس دانلود شد."),loaded:tr("Draft loaded; active circuit unchanged.","پیش‌نویس باز شد؛ مدار فعال تغییر نکرد."),cancelled:tr("Cancelled; draft unchanged.","لغو شد؛ پیش‌نویس تغییر نکرد."),invalid:tr("Invalid or incompatible authoring draft.","پیش‌نویس نامعتبر یا ناسازگار است."),error:tr("Draft could not be saved.","ذخیره پیش‌نویس انجام نشد.")}[fileStatus as "saved"|"downloaded"|"loaded"|"cancelled"|"invalid"|"error"]}</p>}
   <div className="seqControls">
-   <button data-testid="module-load-active" disabled={blocked||!active||!/^\d{1,3}$/.test(steps)||Number(steps)>128} onClick={()=>active&&change({...active,steps:Number(steps)})}>{tr("Copy active recipe","کپی ساختار فعال")}</button>
-   <button data-testid="module-load-example" disabled={blocked} onClick={()=>change(accumulatorMemoryRecipe())}>{tr("Load example","بارگذاری نمونه")}</button>
-   <button data-testid="module-clear" disabled={blocked} onClick={()=>change(emptyRecipe())}>{tr("Clear editor only","پاک‌کردن فقط ویرایشگر")}</button>
+   <button data-testid="module-load-active" disabled={blocked||!active||!/^\d{1,3}$/.test(steps)||Number(steps)>128} onClick={e=>active&&reviewDraft({kind:"active",name:tr("Active recipe","ساختار فعال"),recipe:{...active,steps:Number(steps)}},e.currentTarget)}>{tr("Copy active recipe","کپی ساختار فعال")}</button>
+   <button data-testid="module-load-example" disabled={blocked} onClick={e=>reviewDraft({kind:"example",name:tr("Accumulator and memory example","نمونهٔ انباشتگر و حافظه"),recipe:accumulatorMemoryRecipe()},e.currentTarget)}>{tr("Load example","بارگذاری نمونه")}</button>
+   <button data-testid="module-clear" disabled={blocked} onClick={e=>reviewDraft({kind:"clear",name:"",recipe:emptyRecipe()},e.currentTarget)}>{tr("Clear editor only","پاک‌کردن فقط ویرایشگر")}</button>
    <label>{tr("Clock edges","لبه‌های ساعت")}<input type="number" min={0} max={128} data-testid="module-edges" disabled={blocked} value={Number.isNaN(draft.steps)?"":draft.steps} onChange={e=>change({...draft,steps:e.target.valueAsNumber})}/></label>
   </div>
-  <section className="moduleInstance" data-testid="module-lesson-library"><h3>{tr("Guided circuit library","کتابخانه مدارهای آموزشی")}</h3><div className="seqControls"><label>{tr("Lesson","درس")}<select data-testid="module-lesson-select" disabled={blocked} value={lessonId} onChange={e=>{setLessonId(e.target.value);setReveal(false);}}>{moduleLessons.map(l=><option key={l.id} value={l.id}>{l.title[fa?1:0]}</option>)}</select></label><button data-testid="module-lesson-load" disabled={blocked} onClick={()=>{change(loadModuleLesson(lessonId));setReveal(false);}}>{tr("Load into local draft","بارگذاری در پیش‌نویس محلی")}</button></div><p>{lesson.question[fa?1:0]}</p><button data-testid="module-lesson-reveal" onClick={()=>setReveal(v=>!v)}>{reveal?tr("Hide reference answer","پنهان‌کردن پاسخ مرجع"):tr("Reveal reference answer","نمایش پاسخ مرجع")}</button>{reveal&&<p data-testid="module-lesson-answer">{lesson.answer[fa?1:0]}</p>}<p>{tr("Prediction refers to the original lesson values. Edit and apply the recipe, then run the native trace to test your reasoning.","پیش‌بینی مربوط به مقادیر اولیه درس است. ساختار را ویرایش و اعمال کنید و سپس ردگیری واقعی را اجرا کنید.")}</p></section>
+  <section className="moduleInstance" data-testid="module-lesson-library"><h3>{tr("Guided circuit library","کتابخانه مدارهای آموزشی")}</h3><div className="seqControls"><label>{tr("Lesson","درس")}<select data-testid="module-lesson-select" disabled={blocked} value={lessonId} onChange={e=>{setLessonId(e.target.value);setReveal(false);}}>{moduleLessons.map(l=><option key={l.id} value={l.id}>{l.title[fa?1:0]}</option>)}</select></label><button data-testid="module-lesson-load" disabled={blocked} onClick={e=>reviewDraft({kind:"lesson",name:lesson.title[fa?1:0],recipe:loadModuleLesson(lessonId)},e.currentTarget)}>{tr("Load into local draft","بارگذاری در پیش‌نویس محلی")}</button></div><p>{lesson.question[fa?1:0]}</p><button data-testid="module-lesson-reveal" onClick={()=>setReveal(v=>!v)}>{reveal?tr("Hide reference answer","پنهان‌کردن پاسخ مرجع"):tr("Reveal reference answer","نمایش پاسخ مرجع")}</button>{reveal&&<p data-testid="module-lesson-answer">{lesson.answer[fa?1:0]}</p>}<p>{tr("Prediction refers to the original lesson values. Edit and apply the recipe, then run the native trace to test your reasoning.","پیش‌بینی مربوط به مقادیر اولیه درس است. ساختار را ویرایش و اعمال کنید و سپس ردگیری واقعی را اجرا کنید.")}</p></section>
   <div className="seqControls"><label>{tr("Module type","نوع ماژول")}<select data-testid="module-kind" disabled={blocked} value={kind} onChange={e=>setKind(e.target.value)}>{moduleKinds.map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label><button data-testid="module-add" disabled={blocked||draft.instances.length>=32} onClick={()=>change(addModuleInstance(draft,kind))}>{tr("Add module","افزودن ماژول")}</button></div>
   <div className="seqControls"><button data-testid="module-undo" disabled={blocked||!history.past.length} onClick={undo}>{tr("Undo module edit","واگرد تغییر ماژول")}</button><button data-testid="module-redo" disabled={blocked||!history.future.length} onClick={redo}>{tr("Redo module edit","انجام دوباره تغییر ماژول")}</button></div>
   <ModuleTopology recipe={draft} lang={lang} label={label} onInspect={inspect}/>
