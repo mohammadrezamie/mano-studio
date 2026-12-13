@@ -88,4 +88,14 @@ Source `20e5e694befaa6e18906001cb32d9aa865562baa` · [Successful capture run](ht
 
 <img src="assets/gen2-december/forward-brand.svg" width="160" alt="Forward faceted IC/M artwork">
 
-Exact forward source artwork. New module-composer visuals require a subsequent successful capture; no preview is presented as a released feature.
+Exact forward source artwork. The module composer has separate successful browser evidence below; no preview is presented as a released feature.
+
+## Visual module designer — English and Persian
+
+Source `49f79fdf05034783bfee0b1ab8c4f2f17a3ed152` · [Successful capture run](https://github.com/mohammadrezamie/mano-studio/actions/runs/49047450990) · [Image hashes](assets/gen2-module-topology/provenance.json).
+
+Actual module topology element captures from the bilingual regression, not full-window images. The 17-kind module composer is under forward development and not yet a public download.
+
+![English module topology](assets/gen2-module-topology/modules/module-topology-en.png)
+
+![Persian module topology](assets/gen2-module-topology/modules/module-topology-fa.png)
