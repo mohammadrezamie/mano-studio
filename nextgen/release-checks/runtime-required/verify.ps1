@@ -41,7 +41,9 @@ try{
     $scripts=@(Get-ChildItem (Join-Path $tauri 'target') -Recurse -File -Filter 'installer.nsi' | Where-Object{(Get-Content $_.FullName -Raw) -match 'Function ManoRequireSystemRuntime'})
     if($scripts.Count -ne 1){throw 'Expected exact rendered runtime guard'}
     $text=Get-Content $scripts[0].FullName -Raw
-    if($text -match 'NSISdl::download|install_webview2:|update_webview:|MicrosoftEdgeWebView2RuntimeInstaller\.exe|MicrosoftEdgeWebview2Setup\.exe' -or $text -notmatch 'INSTALLWEBVIEW2MODE "skip"'){throw 'Runtime acquisition path or wrong mode'}
+    $cfg=Get-Content (Join-Path $tauri 'tauri.conf.json') -Raw | ConvertFrom-Json
+    if($cfg.bundle.windows.webviewInstallMode.type -cne 'skip'){throw 'Runtime-required config changed'}
+    if($text -match 'NSISdl::download|install_webview2:|update_webview:|MicrosoftEdgeWebView2RuntimeInstaller\.exe|MicrosoftEdgeWebview2Setup\.exe' -or $text -notmatch 'INSTALLWEBVIEW2MODE ""'){throw 'Runtime acquisition path or wrong mode'}
     if(([regex]::Matches($text,'Call ManoRequireSystemRuntime')).Count -ne 4){throw 'Missing early/runtime/install/maintenance guard'}
     $report.rendered_template_sha256=Hash $scripts[0].FullName
     $seven=(Get-Command 7z.exe -ErrorAction Stop).Source
