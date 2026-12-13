@@ -1,5 +1,7 @@
-import {useEffect,useRef,useState} from "react";
-import {CPU_DMA_PROJECT_LIMIT,cpuDmaRecipeToDraft,draftToCpuDmaRecipe,writeCpuDmaProject,type CpuDmaRecipe} from "./cpuDmaProject";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {CPU_DMA_PROJECT_LIMIT,cpuDmaRecipeToDraft,draftToCpuDmaRecipe,writeCpuDmaProject,type CpuDmaDraft,type CpuDmaRecipe} from "./cpuDmaProject";
+import {equalCpuDmaDrafts,readCpuDmaDraft,rememberCpuDmaDraft} from "./cpuDmaSessionDraft";
+import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
 import {readSavedProject} from "./project";
 import {saveExportFile} from "./model";
 import {DmaScheduleDesigner,DmaArchitectureTrace} from "./DmaArchitecture";
@@ -41,16 +43,40 @@ function checked(t:any,schedule:string[],count:number,start:number,mode:string,i
  }
  return !!prior&&same(prior.after,t.registers)&&JSON.stringify(prior.watched)===JSON.stringify(t.watched)&&t.remaining===count-cursor&&JSON.stringify(t.output)===JSON.stringify(out);
 }
-export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:CpuDmaRecipe}){
+type FileRecipe={name:string;recipe:CpuDmaRecipe};
+const exampleDraft:CpuDmaDraft={source:initialSource,start:"200",mode:"burst",direction:"to_memory",payload:"0007 0009",schedule:"D C C D C C",watch:"200 201 202"};
+export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:FileRecipe}){
  const fa=lang==="fa",invoke=tauri?.core?.invoke;
- const [initial]=useState(()=>initialProject?cpuDmaRecipeToDraft(initialProject):{source:initialSource,start:"200",mode:"burst",direction:"to_memory",payload:"0007 0009",schedule:"D C C D C C",watch:"200 201 202"});
+ const [{draft:initial,offer,rememberOnMount}]=useState(()=>{
+  const recovered=readCpuDmaDraft();
+  const incoming=initialProject?cpuDmaRecipeToDraft(initialProject.recipe):null;
+  if(initialProject&&incoming&&recovered&&!equalCpuDmaDrafts(recovered,incoming))
+   return {draft:recovered,offer:initialProject,rememberOnMount:false};
+  return {draft:incoming??recovered??exampleDraft,offer:null,rememberOnMount:incoming!==null&&recovered===null};
+ });
  const [source,setSource]=useState(initial.source),[start,setStart]=useState(initial.start),[mode,setMode]=useState(initial.mode),[direction,setDirection]=useState(initial.direction),[payload,setPayload]=useState(initial.payload),[schedule,setSchedule]=useState(initial.schedule),[watch,setWatch]=useState(initial.watch);
  const [result,setResult]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [comparison,setComparison]=useState<{burst:Trace;interleaved:Trace}|null>(null);
  const rev=useRef(0),lock=useRef(false);useEffect(()=>()=>{rev.current++;},[]);
- const [pending,setPending]=useState<{name:string;recipe:CpuDmaRecipe}|null>(null),[fileStatus,setFileStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
+ const [pending,setPending]=useState<FileRecipe|null>(offer),[fileStatus,setFileStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
  const fileInput=useRef<HTMLInputElement>(null),keep=useRef<HTMLButtonElement>(null),open=useRef<HTMLButtonElement>(null),restoreFocus=useRef(false);
- useEffect(()=>{if(pending)keep.current?.focus();else if(restoreFocus.current){restoreFocus.current=false;open.current?.focus();}},[pending]);
+ useEffect(()=>{
+  if(pending){
+   // Home also focuses the lab section when routing here; the decision button wins.
+   const focus=window.requestAnimationFrame(()=>keep.current?.focus());
+   return ()=>window.cancelAnimationFrame(focus);
+  }
+  if(restoreFocus.current){restoreFocus.current=false;open.current?.focus();}
+ },[pending]);
+ const [recoveryUnavailable,setRecoveryUnavailable]=useState(false);
+ const lastDraft=useRef(rememberOnMount?null:initial);
+ useLayoutEffect(()=>{
+  const current={source,start,mode,direction,payload,schedule,watch};
+  if(lastDraft.current&&equalCpuDmaDrafts(lastDraft.current,current))return;
+  lastDraft.current=current;
+  // The academy unmounts on workspace navigation. Do not lose edits to a pending timer.
+  setRecoveryUnavailable(!rememberCpuDmaDraft(current));
+ },[source,start,mode,direction,payload,schedule,watch]);
  const recipe=draftToCpuDmaRecipe({source,start,mode,direction,payload,schedule,watch});
  const watchList=recipe?.watch,valid=recipe!==null,blocked=busy||pending!==null;
  function reset(){rev.current++;setComparison(null);setResult(null);setIndex(0);setError(false);setFileStatus(null);}
@@ -105,6 +131,7 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  <button data-testid="cpu-dma-save" disabled={blocked||!valid} onClick={()=>void save()}>{fa?"ذخیره پروژه":"Save project"}</button>
  </div>
  <p className="hint">{fa?"فایل .mano ورودی‌ها و برنامه را برای اجرای دوباره ذخیره می‌کند؛ نتیجه یا وضعیت زنده ذخیره نمی‌شود.":"The .mano file stores replay inputs, not results or live state."}</p>
+ <LabDraftRecoveryNotice lab="cpu-dma" lang={lang} unavailable={recoveryUnavailable}/>
  {pending&&<div role="group" data-testid="cpu-dma-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{fa?"جایگزینی تنظیمات فعلی با فایل":"Replace current inputs with"} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="cpu-dma-keep" onClick={cancel}>{fa?"حفظ تنظیمات":"Keep current"}</button><button data-testid="cpu-dma-apply" onClick={apply}>{fa?"باز کردن":"Replace"}</button></div>}
  {fileStatus&&<p role="status" data-testid="cpu-dma-file-status">{(fa?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",limit:"فایل بیش از حد بزرگ است؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",limit:"File too large; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus]}</p>}
  <button className="primary" data-testid="cpu-dma-run" disabled={!invoke||blocked||!valid} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>

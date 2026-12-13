@@ -5,3 +5,18 @@ Stacked on Chapter 13 candidate `30550208784d4c93853c2e4f7a0518033e21dd9b` (PR #
 Bilingual editable program, descriptor, schedule and watch list in the I/O Academy; actual CPU microoperations and transfer traces, watched words, completion and device output. Independent oracle authored for 64 schedules × 2 modes × 16 input pairs = 2,048 scenarios; literal burst/interleaved divergence (16 versus 10), CPU-to-device read after a store, invalid bounds and unsupported instruction rejection. Native IPC and both-locale browser fixture tests plus installed smoke stage 87. Counts are authored, not executed or passed in this session.
 
 Graphify main index `1e1d36aee3ff11c2ffa6b6d68ee2f94c7a120a77`: scoped rank, MicroComputer impact with exact symbol id and tests_for (three weak matches, no direct indexed tests). Reviewed exact branch microcycle and assembler code plus independent microcycle tests. Main-only index is not evidence for Beta; fresh integrated tests required. No dependency, signing, public release, or Stable changes. Remaining: generic module/project persistence, cycle-accurate DMA/IRQ coupling, and formal native visual/accessibility assessment.
+
+## Same-tab draft recovery
+
+The classroom lab keeps editable Assembly, transfer controls, the schedule,
+and watch addresses across workspace navigation and a reload in the same
+tab. Incomplete text such as an empty word count is preserved, but remains
+invalid for execution and file export. Traces, device output, and live CPU
+state are not restored. The checkpoint is neither a project file nor
+permanent or cross-tab storage.
+
+Home asks before a different CPU/DMA project replaces a recoverable draft.
+Keep or Escape leaves the draft unchanged; Replace loads the project inputs
+without running them. An identical draft can reopen without confirmation.
+If the tab cannot keep its recovery copy, the lab warns before the user
+leaves instead of presenting the older saved input as current.
