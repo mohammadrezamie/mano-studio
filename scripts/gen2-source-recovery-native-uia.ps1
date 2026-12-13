@@ -93,7 +93,7 @@ function Activate($e){
         $scroll.ScrollIntoView()
         Start-Sleep -Milliseconds 180
     }
-    $point=[System.Windows.Point]::new()
+    $point=[System.Windows.Point]::new(0.0,0.0)
     $hasPoint=$false
     try{$hasPoint=$e.TryGetClickablePoint([ref]$point)}catch{$hasPoint=$false}
     if($hasPoint -and [ManoReviewPointer]::Click($hwnd,[int][Math]::Round($point.X),[int][Math]::Round($point.Y))){
