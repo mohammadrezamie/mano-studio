@@ -1,0 +1,55 @@
+name: Independently inspect exact Beta 2 candidate
+on:
+  workflow_run:
+    workflows: ['Beta 2 final system-runtime candidate qualification']
+    types: [completed]
+  pull_request:
+    branches: [main]
+    paths: ['release-approvals/gen2-beta2-runtime-audit.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    if: github.repository == 'mohammadrezamie/mano-studio' && ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'release/beta2-system-runtime-final-candidate-20261213') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Independently download candidate and verify exact payload (read only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import publish_gen2_beta2_runtime as p
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_run":
+              run = event["workflow_run"]
+              run_id, head = run["id"], run["head_sha"]
+              rows = p.api(p.API + "/actions/runs/" + str(run_id) + "/artifacts?per_page=100")
+              p.need(rows["total_count"] <= 100, "Ambiguous artifact listing")
+              matches = [a for a in rows["artifacts"] if a["name"] == p.ARTIFACT]
+              p.need(len(matches) == 1, "Missing exact candidate artifact")
+              item = matches[0]
+              p.need(isinstance(item["digest"], str) and item["digest"].startswith("sha256:"), "Missing artifact digest")
+              artifact_id, outer = item["id"], item["digest"][7:]
+          else:
+              pin = json.loads(Path("release-approvals/gen2-beta2-runtime-audit.json").read_text())
+              run_id, artifact_id, outer, head = (pin[k] for k in ("run_id", "artifact_id", "artifact_sha256", "review_head"))
+          _, hashes, q = p.inspect(run_id, artifact_id, outer, head)
+          result = {"run_id":run_id,"artifact_id":artifact_id,"artifact_sha256":outer,"review_head":head,"assets":hashes,"qualification":q,"publication_approved":False,"automatic_install_approved":False}
+          report = json.dumps(result, indent=2)
+          Path("beta2-independent-audit.json").write_text(report+"\n", encoding="utf-8")
+          print(report)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta2-independent-exact-byte-audit
+          path: beta2-independent-audit.json
+          if-no-files-found: error
+          retention-days: 30
