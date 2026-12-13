@@ -1,3 +1,7 @@
+## 2026-12-13 — native translation instruction origins
+
+[Instruction origin explorer](GEN2_TRANSLATION_ORIGINS.md): exact native source anchors and emitted output row ranges in both directions, including guided sequences and full programs. Bilingual search, paging and selection; no inferred mapping or execution claim. Integrated qualification pending.
+
 ## 2026-12-13 — CPU cache data coherence inspector
 
 [Inspect actual cache words and backing RAM](GEN2_CPU_CACHE_DATA_INSPECTOR.md), at any selected clock and 12-bit address, with native accessed/evicted word evidence, bounded history, stale-state explanation and bilingual controls. Exact qualification pending; no public release dependency.
@@ -558,6 +562,7 @@ Follow-on to #699: [cache residency and miss literacy](GEN2_CACHE_RESIDENCY.md).
 The four-run policy study now indexes each validated observation stream once per result identity and performs prefix and slot lookups with binary search. No repeated full observation indexing on each seek. The focused V8 adapter passed 10 test bodies / 106617 assertions including all 4097 clocks across four 8192-event recordings. Added independent literal Rust policy fixture distinguishing LRU/FIFO victim selection, hit totals, RAM traffic and pending dirty data, with both write policies. Native fixture and Playwright acceptance await the single combined exact-head qualification; no performance measurement or native pass claimed.
 
 Final parameter boundary: comparison config objects contain only ways/replacement/policy (not whole observation arrays). Isolated V8: 11 test bodies / 106626 assertions. The exact browser fixture's mocked IPC function accepted all 16 combinations of geometry, replacement and write policy, and comparison rows contain no trace arrays. Fixture compatibility only, not a browser or native execution. #700 was retargeted to develop; the initial edited event showed two workflows queued, so the final synchronized candidate requires all applicable checks rather than relying on the earlier partial run.
+
 
 ## 2026-12-13 — classroom source replacement consent
 

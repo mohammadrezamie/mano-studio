@@ -1,0 +1,21 @@
+.translationOrigins{min-width:0;max-width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface2);padding:10px 12px}
+.translationOrigins summary{cursor:pointer;font-weight:650;overflow-wrap:anywhere}
+.translationOrigins summary span{float:inline-end;font-variant-numeric:tabular-nums}
+.translationOriginsBody,.translationOriginList{display:grid;gap:8px;min-width:0}
+.translationOriginsBody{padding-block-start:10px}
+.translationOriginsBody label{display:grid;gap:5px;font-size:12px;min-width:0}
+.translationOriginRow{display:grid;grid-template-columns:42px minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:7px;min-width:0}
+.translationOriginOrdinal{align-self:center;font-size:12px}
+.translationOriginRow button{display:grid;text-align:start;gap:5px;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
+.translationOriginRow code{display:block;font-size:12px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
+.translationOriginPaging{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.translationOrigins button:focus-visible,.translationOrigins summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:500px){.translationOriginRow{grid-template-columns:32px minmax(0,1fr)}.translationOriginRow button:last-child{grid-column:2}}
+
+.translationOriginMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;min-width:0}
+.translationOriginMetrics>div{display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.translationOriginMetrics small{font-size:11px}.translationOriginMetrics strong{font-variant-numeric:tabular-nums;font-size:16px}
+.translationOriginGaps{min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px}
+.translationOriginGaps>div{display:flex;flex-wrap:wrap;gap:5px}
+.translationOriginRow[data-selected=true] button{border-color:var(--accent)}
+@media(max-width:700px){.translationOriginMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
