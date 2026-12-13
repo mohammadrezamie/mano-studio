@@ -37,8 +37,15 @@ function Find-Install([string]$Version,[string]$ExpectedExe){
 function Run-Checked([string]$File,[string]$Arguments,[int]$Timeout=180000){
   $p=Start-Process -FilePath $File -ArgumentList $Arguments -PassThru
   if(!$p.WaitForExit($Timeout)){Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue;throw "Process timed out: $File"}
+  $diagnostic=Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt"
+  if(Test-Path -LiteralPath $diagnostic -PathType Leaf){
+    $detail=Get-Content -LiteralPath $diagnostic -Raw -Encoding utf8
+    if($detail.Length -gt 4096){$detail=$detail.Substring(0,4096)}
+    $report.smoke_failure_detail=$detail
+    Write-Host "Native smoke failure detail: $detail"
+    throw "Native smoke diagnostic: $File ($($p.ExitCode))"
+  }
   if($p.ExitCode -ne 0){throw "Process failed: $File ($($p.ExitCode))"}
-  if(Test-Path -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt")){throw "Native smoke diagnostic: $File"}
 }
 function Test-Preferences($Item,[string]$Phase){
   if($env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -or $env:WEBVIEW2_USER_DATA_FOLDER){throw 'Unexpected WebView2 override'}
@@ -77,7 +84,7 @@ $report=[ordered]@{
   previous_smoke=$false;in_place_upgrade=$false;upgraded_smoke=$false;external_saved_file_preserved=$false;uninstall_passed=$false
   sampled_settings_preservation_verified=$false;settings_preservation_verified=$false;unsaved_draft_preservation_verified=$false;rollback_verified=$false
   disconnected_vm_performed=$false;missing_webview2_performed=$false;public_release_approved=$false
-  phase='start';primary_error=$null;cleanup_error=$null
+  phase='start';primary_error=$null;cleanup_error=$null;smoke_failure_detail=$null
 }
 $item=$null
 try{
@@ -100,12 +107,14 @@ try{
   if($item.path -ine $previous.path -or $item.registry -ine $previous.registry -or @(Entries).Count -ne 1){throw 'Upgrade changed default install identity'}
   $report.upgraded_exe_sha256=Hash $item.exe
   $report.in_place_upgrade=$true
-  $report.phase='smoke-candidate'
-  Run-Checked $item.exe '--smoke-test'
-  $report.upgraded_smoke=$true
   $report.phase='check-upgraded-preferences'
   Test-Preferences $item 'check-persian'
   $report.sampled_settings_preservation_verified=$true
+  Check-Docs
+  $report.external_saved_file_preserved=$true
+  $report.phase='smoke-candidate'
+  Run-Checked $item.exe '--smoke-test'
+  $report.upgraded_smoke=$true
   Check-Docs
   $report.external_saved_file_preserved=$true
   $report.phase='uninstall-candidate'
