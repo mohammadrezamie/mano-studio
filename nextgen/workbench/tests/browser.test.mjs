@@ -4942,7 +4942,7 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("module-designer").locator("summary").click();
  await get("module-load-active").click();assert.equal(await get("module-edges").inputValue(),"8");
  await mkdir("visual-evidence",{recursive:true});await get("module-topology").screenshot({path:"visual-evidence/module-topology-"+lang+".png",animations:"disabled"});
- await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-clear").click();await get("module-draft-replace").click();assert.equal(await get("module-apply").isDisabled(),true);
  await get("module-add").click();await get("module-kind").selectOption("probe");await get("module-add").click();
  await get("module-param-M1-value").fill("15");assert.equal(await get("module-apply").isDisabled(),true);
  await get("module-target").selectOption("M2:data");await get("module-source").selectOption("M1:value");await get("module-connect").click();
@@ -4963,6 +4963,10 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("module-apply").click();await get("arch-apply").click();assert.equal(await get("arch-node-Source_C").count(),1);assert.equal(await get("arch-node-M2_P").count(),1);
  await get("arch-undo").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
  await get("module-param-Source-value").fill("");assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-load-active").click();
+ await get("module-draft-keep").press("Escape");
+ assert.equal(await get("module-param-Source-value").inputValue(),"");
+ assert.equal(await get("module-load-active").evaluate(el=>document.activeElement===el),true);
  await get("module-draft-save").click();await get("module-draft-file-status").waitFor();assert.equal(await get("module-draft-file-status").getAttribute("data-status"),"saved");
  const draftFile=await page.evaluate(()=>window.archSaves.at(-1));assert.equal(draftFile.fileName,"module-draft.mano");assert.equal(draftFile.format,"mano");assert.equal(JSON.parse(draftFile.content).format,"mano-module-draft");
  assert.equal(await get("arch-node-Acc_Q").count(),1);
@@ -4970,7 +4974,7 @@ test("Spatial architecture project preserves layout and validated topology in bo
  const fileFocused=()=>page.waitForFunction(()=>document.activeElement?.getAttribute("data-testid")==="module-draft-open",null,{timeout:2500});
  await chooser.setInputFiles({name:"bad.mano",mimeType:"application/json",buffer:Buffer.from(composed.content)});await get("module-draft-file-status").waitFor();assert.equal(await get("module-draft-file-status").getAttribute("data-status"),"invalid");
  await fileFocused();
- await get("module-clear").click();
+ await get("module-clear").click();await get("module-draft-replace").click();
  const savedDraftKey="mano.classroom.session-draft.v1.module-composer";
  const beforeDraft=await page.evaluate(key=>sessionStorage.getItem(key),savedDraftKey);
  const openDraft=()=>chooser.setInputFiles({name:"lesson.mano",mimeType:"application/json",buffer:Buffer.from(draftFile.content)});
@@ -5004,8 +5008,8 @@ test("Spatial architecture project preserves layout and validated topology in bo
  assert.equal(await get("module-param-Source-value").inputValue(),"");assert.equal(await get("module-apply").isDisabled(),true);
  assert.equal(await get("module-undo").isDisabled(),true);assert.equal(await get("arch-node-Acc_Q").count(),1);
  await get("module-param-Source-value").fill("15");assert.equal(await get("module-apply").isEnabled(),true);
- await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
- for(const id of ["register_mux","alu_flags","counter_decoder","serial_shift","ram_write","accumulator_memory"]){await get("module-lesson-select").selectOption(id);await get("module-lesson-load").click();assert.equal(await get("module-apply").isEnabled(),true);assert.equal(await get("module-lesson-answer").count(),0);await get("module-lesson-reveal").click();assert.ok((await get("module-lesson-answer").textContent()).length>10);assert.equal(await get("arch-node-Acc_Q").count(),1);}
+ await get("module-clear").click();await get("module-draft-replace").click();assert.equal(await get("module-apply").isDisabled(),true);await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
+ for(const id of ["register_mux","alu_flags","counter_decoder","serial_shift","ram_write","accumulator_memory"]){await get("module-lesson-select").selectOption(id);await get("module-lesson-load").click();await get("module-draft-replace").click();assert.equal(await get("module-apply").isEnabled(),true);assert.equal(await get("module-lesson-answer").count(),0);await get("module-lesson-reveal").click();assert.ok((await get("module-lesson-answer").textContent()).length>10);assert.equal(await get("arch-node-Acc_Q").count(),1);}
  await get("module-undo").click();assert.equal(await get("module-instance-Memory").count(),1);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
@@ -5270,5 +5274,61 @@ test("Guided polling routes every explicit native action and isolates the indepe
    assert.equal(await get("cpu-polling-predictions").count(),0);
    await get("cpu-source").fill("HLT");assert.equal(await get("cpu-polling-next").count(),0);
   }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Module designer protects lesson, example and clear replacements in English and Persian",async()=>{
+ const url="http://127.0.0.1:4393";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4393","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:520,height:900},reducedMotion:"reduce"});
+   try{
+    await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const get=id=>page.getByTestId(id);
+    const key="mano.classroom.session-draft.v1.module-composer";
+    const saved=()=>page.evaluate(k=>sessionStorage.getItem(k),key);
+    await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+    await get("module-designer").locator("summary").click();
+    await get("module-edges").fill("7");
+    await get("module-lesson-load").click();await get("module-draft-keep").press("Escape");
+    assert.equal(await get("module-edges").inputValue(),"7");
+    await get("module-add").click();await get("module-param-M1-value").fill("3");
+    await page.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).recipe.instances[0]?.params.value===3,key);
+    const original=await saved(),prompt=get("module-draft-confirm");
+    for(const action of ["module-lesson-load","module-load-example","module-clear"]){
+     const trigger=get(action);
+     await trigger.click();
+     await prompt.waitFor({timeout:2000});
+     assert.equal(await get("module-draft-keep").evaluate(el=>document.activeElement===el),true);
+     assert.equal(await get("module-param-M1-value").inputValue(),"3");
+     assert.equal(await saved(),original);
+     assert.equal(await get("module-edges").isDisabled(),true);
+     await page.keyboard.press(action==="module-load-example"?"Enter":"Escape");
+     assert.equal(await prompt.count(),0);
+     assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+     assert.equal(await saved(),original);
+    }
+    await get("module-lesson-load").click();
+    await get("module-draft-replace").click();
+    assert.equal(await get("module-instance-M1").count(),0);
+    assert.equal(await get("module-apply").isEnabled(),true);
+    assert.equal(await get("arch-node-Q").count(),1);
+    await get("module-undo").click();
+    assert.equal(await get("module-param-M1-value").inputValue(),"3");
+    assert.equal(await get("module-edges").inputValue(),"7");
+    await get("module-clear").click();await get("module-draft-replace").click();
+    await get("module-lesson-load").click();assert.equal(await prompt.count(),0);
+    assert.equal(await get("module-apply").isEnabled(),true);
+    await get("module-lesson-load").click();assert.equal(await prompt.count(),0);
+    await page.reload();await get("nav-learn").click();await get("jump-academy-capture").click();
+    await get("module-designer").locator("summary").click();
+    assert.equal(await get("module-draft-recovery").getAttribute("data-restored"),"true");
+    assert.equal(await get("module-apply").isEnabled(),true);
+   }finally{await page.close();}
+  }
  }finally{await browser?.close();server.kill();}
 });

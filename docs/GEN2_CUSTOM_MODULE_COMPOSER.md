@@ -37,3 +37,15 @@ not change.
 ## Native checkpoint feedback
 
 After running an unchanged original lesson, the reference panel compares already validated native frames with literal checkpoint values. Hexadecimal values follow native port order and each row selects its clock edge. An edited graph or edge count does not match the reference and the panel disappears. Layout changes alone do not change graph identity. This is an instructional comparison, not a second simulator or a grade. Browser stubs only test UI response handling; native fixture tests independently check the expected values. Full integration pending.
+
+## Reusing lessons without discarding a draft
+
+Loading a lesson or example, copying the active recipe, or clearing the
+authoring editor now asks before replacing an edited draft, even if the only
+edit is the clock edge count. An untouched editor can still load its first
+lesson directly. Keep is the keyboard default, Escape cancels, and focus
+returns to the originating button. Confirming adds an undoable edit to the
+authoring history. It does not apply or run the active circuit.
+
+The composer reuses graph analysis while the recipe is unchanged, so revealing
+an answer or opening a replacement prompt does not recompile the draft.
