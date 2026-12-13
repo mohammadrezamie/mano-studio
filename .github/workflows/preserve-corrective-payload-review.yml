@@ -1,0 +1,35 @@
+name: Preserve exact corrective offline payload evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit_guarded_corrective_payload.py'
+      - 'scripts/test_audit_guarded_corrective_payload.py'
+      - 'docs/release-evidence/guarded-corrective-payload-20261213.json'
+      - 'docs/release-evidence/guarded-corrective-payload-audited-20261213.json'
+      - '.github/workflows/preserve-corrective-payload-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest scripts.test_audit_guarded_corrective_payload -v
+      - run: python3 -m scripts.audit_guarded_corrective_payload
+      - name: Validate exact unexpired artifacts for initial preservation only
+        if: github.head_ref == 'review/corrective-payload-evidence-20261213'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.audit_guarded_corrective_payload --live --output corrective-payload-audit.json
+      - uses: actions/upload-artifact@v4
+        if: github.head_ref == 'review/corrective-payload-evidence-20261213'
+        with:
+          name: corrective-payload-independent-audit
+          path: corrective-payload-audit.json
+          if-no-files-found: error
+          retention-days: 90
