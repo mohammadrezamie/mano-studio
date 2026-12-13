@@ -10,7 +10,8 @@ from scripts.audit_guarded_offline_review import decode, need, hexstr
 
 LIMIT=128*1024
 STAGES=("preflight","install-before","install-after","first-use-before","first-use-after",
-        "native-smoke-before","native-smoke-after","uninstall-before","uninstall-after","complete")
+        "native-smoke-asm-first-before","native-smoke-asm-first-after",
+        "native-smoke-rtl-first-before","native-smoke-rtl-first-after","uninstall-before","uninstall-after","complete")
 IDENTITY=("channel","version","candidate_head","source_tree","candidate_artifact_id","setup_sha256","runtime_sha256","agreement_sha256","review_reference")
 FIXTURE=hashlib.sha256(b"AC <- 0").hexdigest()
 GUID="{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -34,7 +35,7 @@ def timestamp(value):
     try:datetime.fromisoformat(value[:-2]+"+00:00")
     except ValueError:return False
     return True
-TRUE=("non_admin_token_observed","install_passed","native_smoke_passed","uninstall_passed","first_use_operator_reported")
+TRUE=("non_admin_token_observed","install_passed","native_smoke_asm_first_passed","native_smoke_rtl_first_passed","uninstall_passed","first_use_operator_reported")
 FALSE=("external_observer_reviewed","publisher_assent_verified","publication_approved","automatic_install_approved")
 
 def read(path,limit):
@@ -90,7 +91,7 @@ def verify_manifest(raw):
 def verify(raw, m, manifest_hash, state):
     need(0<len(raw)<=LIMIT,"Report size")
     q=decode(raw)
-    need(type(q.get("schema")) is int and q["schema"]==4 and q.get("initial_runtime")==state,"Report identity")
+    need(type(q.get("schema")) is int and q["schema"]==5 and q.get("initial_runtime")==state,"Report identity")
     need(q.get("manifest_sha256")==manifest_hash and all(q.get(k)==m[k] for k in IDENTITY),"Candidate evidence mismatch")
     need(type(q.get("candidate_artifact_id")) is int,"Artifact ID type")
     need(q.get("expected_exe_sha256")==q.get("installed_exe_sha256")==m["exe_sha256"] and q.get("installed_notice_sha256")==m["agreement_sha256"],"Installed identity mismatch")
@@ -121,7 +122,7 @@ def verify_pair(manifest, present, absent):
     h=hashlib.sha256(manifest).hexdigest()
     reports=[verify(present,m,h,"present"),verify(absent,m,h,"absent")]
     need(reports[0]["snapshot_id"]!=reports[1]["snapshot_id"],"Independent snapshots required")
-    return {"schema":4,"manifest_sha256":h,"reports":reports,"offline_gate_approved":False,
+    return {"schema":5,"manifest_sha256":h,"reports":reports,"offline_gate_approved":False,
             "publisher_assent_verified":False,"publication_approved":False,"automatic_install_approved":False}
 
 def main():

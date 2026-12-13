@@ -108,7 +108,7 @@ function AssertRuntime($s){
 }
 $regPaths=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
 function Entries {@(Get-ItemProperty $regPaths -ErrorAction SilentlyContinue|Where-Object {$_.DisplayName -like 'Mano Studio Gen2*'})}
-$report=[ordered]@{schema=4;manifest_sha256=$ManifestSha256;channel=$m.channel;version=$m.version;candidate_head=$m.candidate_head;source_tree=$m.source_tree;candidate_artifact_id=$m.candidate_artifact_id;setup_sha256=$m.setup_sha256;expected_exe_sha256=$m.exe_sha256;runtime_sha256=$m.runtime_sha256;agreement_sha256=$m.agreement_sha256;snapshot_id=$SnapshotId;initial_runtime=$InitialRuntime;review_reference=$m.review_reference;vm_manufacturer=$machine.Manufacturer;vm_model=$machine.Model;windows_build=[Environment]::OSVersion.Version.ToString();non_admin_token_observed=$true;network_checks=@();runtime_before=$null;runtime_after_install=$null;runtime_after_uninstall=$null;operator_observed_branch=$null;first_use_operator_reported=$false;installed_exe_sha256=$null;installed_notice_sha256=$null;registered_version=$null;external_fixture_before=$null;external_fixture_after=$null;install_passed=$false;native_smoke_passed=$false;uninstall_passed=$false;external_observer_reviewed=$false;publisher_assent_verified=$false;publication_approved=$false;automatic_install_approved=$false;phase='preflight';error=$null}
+$report=[ordered]@{schema=5;manifest_sha256=$ManifestSha256;channel=$m.channel;version=$m.version;candidate_head=$m.candidate_head;source_tree=$m.source_tree;candidate_artifact_id=$m.candidate_artifact_id;setup_sha256=$m.setup_sha256;expected_exe_sha256=$m.exe_sha256;runtime_sha256=$m.runtime_sha256;agreement_sha256=$m.agreement_sha256;snapshot_id=$SnapshotId;initial_runtime=$InitialRuntime;review_reference=$m.review_reference;vm_manufacturer=$machine.Manufacturer;vm_model=$machine.Model;windows_build=[Environment]::OSVersion.Version.ToString();non_admin_token_observed=$true;network_checks=@();runtime_before=$null;runtime_after_install=$null;runtime_after_uninstall=$null;operator_observed_branch=$null;first_use_operator_reported=$false;installed_exe_sha256=$null;installed_notice_sha256=$null;registered_version=$null;external_fixture_before=$null;external_fixture_after=$null;install_passed=$false;native_smoke_asm_first_passed=$false;native_smoke_rtl_first_passed=$false;uninstall_passed=$false;external_observer_reviewed=$false;publisher_assent_verified=$false;publication_approved=$false;automatic_install_approved=$false;phase='preflight';error=$null}
 function Network([string]$stage){
  $active=@(Get-NetAdapter -IncludeHidden -ErrorAction Stop | Where-Object {$_.Status -eq 'Up'})
  $routes=@(Get-NetRoute -ErrorAction Stop | Where-Object {$_.DestinationPrefix -in @('0.0.0.0/0','::/0')})
@@ -166,8 +166,10 @@ try{
  $report.first_use_operator_reported=$true
  $report.phase='native-smoke'
  $argsText=if($m.native_package_assertion){'--smoke-test --smoke-expect-package=nsis-registered'}else{'--smoke-test'}
- RunObserved $exe $argsText 'native-smoke' 300000
- $report.native_smoke_passed=$true
+ RunObserved $exe $argsText 'native-smoke-asm-first' 300000
+ $report.native_smoke_asm_first_passed=$true
+ RunObserved $exe ($argsText+' --smoke-rtl-first') 'native-smoke-rtl-first' 300000
+ $report.native_smoke_rtl_first_passed=$true
  $report.phase='uninstall'
  RunObserved $uninstall '/S' 'uninstall' 300000
  $deadline=[DateTime]::UtcNow.AddSeconds(30)
