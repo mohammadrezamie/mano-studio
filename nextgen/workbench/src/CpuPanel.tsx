@@ -137,7 +137,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  function replaceSource(text:string,name=""){editSource(text);setSourceName(name);editor.current?.focus();}
  function requestExample(text=example){
   if(busy||reading||pending||savingRef.current||source===text)return;
-  if(source.trim()){exampleOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setPending({text});return;}
+  if(source.length>0){exampleOrigin.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setPending({text});return;}
   replaceSource(text);
  }
  function keepDraft(){
@@ -157,7 +157,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
    const text=readSourceFile(await file.arrayBuffer(),file.name,"asm");
    if(id!==revision.current)return;
    if(text===source){setSourceName(file.name);return;}
-   if(source.trim())setPending({text,fileName:file.name});
+   if(source.length>0)setPending({text,fileName:file.name});
    else replaceSource(text,file.name);
   }catch(cause){
    if(id===revision.current)setFileError(sourceFileDiagnostic(cause,file.name,"asm"));
