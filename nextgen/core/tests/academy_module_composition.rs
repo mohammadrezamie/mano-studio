@@ -44,3 +44,20 @@ fn shared_clock_accumulator_ram_matches_independent_old_edge_oracle(){
  }
  }}}
 }
+
+#[test]
+fn standalone_module_datapath_shift_select_add_and_decode(){
+ use Kind::*;
+ fn p(id:&str,kind:Kind,width:u8,initial:Option<u16>)->Part{Part{id:id.into(),kind,width,initial}}
+ fn l(from:&str,output:u8,to:&str,input:u8)->Link{Link{from:from.into(),output,to:to.into(),input}}
+ for width in [1u8,4,8,16]{let mask=(1u32<<width)-1;
+ for initial in [0u16,1,mask as u16]{for serial in [0u16,1]{for dir in [0u16,1]{for enabled in [0u16,1]{for select in [0u16,1]{
+ let parts=vec![p("Serial_C",Constant,1,Some(serial)),p("Enable_C",Constant,1,Some(enabled)),p("Direction_C",Constant,1,Some(dir)),p("Select_C",Constant,1,Some(select)),p("One_C",Constant,width,Some(1)),p("Address_C",Constant,4,Some(15)),p("Shift_N",ShiftRegister,width,Some(initial)),p("Mux_N",Mux,width,None),p("Add_N",Add,width,None),p("Zero_N",Zero,width,None),p("Decode_N",Decoder,4,None)];
+ let links=vec![l("Serial_C",0,"Shift_N",0),l("Enable_C",0,"Shift_N",1),l("Direction_C",0,"Shift_N",2),l("Shift_N",0,"Mux_N",0),l("One_C",0,"Mux_N",1),l("Select_C",0,"Mux_N",2),l("Mux_N",0,"Add_N",0),l("One_C",0,"Add_N",1),l("Add_N",0,"Zero_N",0),l("Address_C",0,"Decode_N",0)];
+ let frames=trace(&parts,&links,8).unwrap();let mut q=u32::from(initial);
+ for f in frames{let chosen=if select==0{q}else{1};let sum=chosen+1;
+ assert_eq!(f.outputs["Shift_N"],vec![q as u16]);assert_eq!(f.outputs["Mux_N"],vec![chosen as u16]);assert_eq!(f.outputs["Add_N"],vec![(sum&mask)as u16,(sum>>width)as u16]);assert_eq!(f.outputs["Zero_N"],vec![u16::from(sum&mask==0)]);assert_eq!(f.outputs["Decode_N"],vec![0x8000]);
+ if enabled==1{q=if dir==0{((q<<1)|u32::from(serial))&mask}else{(q>>1)|(u32::from(serial)<<(width-1))};}
+ }
+ }}}}}}
+}

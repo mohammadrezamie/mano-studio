@@ -34,7 +34,7 @@ test("module recipe is canonical, detached from input objects and exact against 
 
 test("custom module editor uses compiler port widths and immutable edits",()=>{
  let recipe={version:1,clock:"single_edge",steps:4,instances:[],links:[]};
- for(const kind of m.moduleKinds)recipe=m.addModuleInstance(recipe,kind);
+ for(const kind of m.moduleKinds.slice(0,5))recipe=m.addModuleInstance(recipe,kind);
  assert.deepEqual(recipe.instances.map(i=>i.id),["M1","M2","M3","M4","M5"]);
  assert.deepEqual(m.describeModule(recipe.instances[3]).inputs,[{name:"address",width:4},{name:"data",width:4},{name:"write",width:1}]);
  const choices=m.availableModuleLinks(recipe);
@@ -53,4 +53,45 @@ test("custom module editor uses compiler port widths and immutable edits",()=>{
  complete=m.connectModulePorts(complete,{from:"M1",output:"value",to:"M2",input:"data"});
  assert.deepEqual(m.compileModules(complete),{parts:[{id:"M1_C",kind:"constant",width:4,initial:0},{id:"M2_P",kind:"probe",width:4,initial:null}],links:[{from:"M1_C",output:0,to:"M2_P",input:0}],steps:0});
  for(const width of [1,4,8,16])for(const value of [0,2**width-1]){const x=structuredClone(complete);x.instances[0].params={width,value};x.instances[1].params={width};assert.equal(m.describeModule(x.instances[0]).outputs[0].width,width);assert.equal(m.compileModules(x).parts[0].initial,value);}
+});
+
+test("complete native catalog: independently specified port widths and exact topology",()=>{
+ const expected={
+ register:[["data",4,"enable",1],["value",4]],
+ add:[["a",4,"b",4],["sum",4,"carry",1]],
+ and:[["a",4,"b",4],["value",4]],xor:[["a",4,"b",4],["value",4]],
+ not:[["data",4],["value",4]],mux:[["a",4,"b",4,"select",1],["value",4]],
+ zero:[["data",4],["zero",1]],alu:[["a",4,"b",4,"operation",4],["value",4,"carry",1,"zero",1]],
+ counter:[["enable",1,"reset",1],["value",4]],shift_register:[["serial",1,"enable",1,"direction",1],["value",4]],
+ decoder:[["address",4],["select",16]],ram:[["address",4,"data",4,"write",1],["data",4]]
+ };
+ assert.equal(m.moduleKinds.length,17);
+ const source=(id,width,value=0)=>({id,kind:"constant",params:{width,value}});
+ for(const [kind,[ins,outs]] of Object.entries(expected)){
+  const instance=m.newModuleInstance(kind,"Unit");
+  const ports=m.describeModule(instance);
+  assert.deepEqual(ports.inputs.flatMap(p=>[p.name,p.width]),ins);
+  assert.deepEqual(ports.outputs.flatMap(p=>[p.name,p.width]),outs);
+  const recipe={version:1,clock:"single_edge",steps:4,instances:[instance],links:[]};
+  ports.inputs.forEach((p,i)=>{recipe.instances.push(source("In"+i,p.width));recipe.links.push({from:"In"+i,output:"value",to:"Unit",input:p.name});});
+  ports.outputs.forEach((p,i)=>{recipe.instances.push({id:"Out"+i,kind:"probe",params:{width:p.width}});recipe.links.push({from:"Unit",output:p.name,to:"Out"+i,input:"data"});});
+  const g=m.compileModules(recipe);
+  assert.equal(g.parts[0].kind,kind);assert.equal(g.parts[0].width,4);
+  ports.inputs.forEach((p,i)=>assert.deepEqual(g.links[i],{from:"In"+i+"_C",output:0,to:"Unit_N",input:i}));
+  ports.outputs.forEach((p,i)=>assert.deepEqual(g.links[ports.inputs.length+i],{from:"Unit_N",output:i,to:"Out"+i+"_P",input:0}));
+  assert.deepEqual(m.compileModules(m.validatedModuleRecipe(recipe,g)),g);
+ }
+});
+test("rename keeps connectivity, duplicate preserves parameters without copying drivers",()=>{
+ const recipe=m.accumulatorMemoryRecipe();
+ const changed=m.renameModuleInstance(recipe,"Acc","RegisterA");
+ assert.ok(changed.links.every(l=>l.to!=="Acc"&&l.from!=="Acc"));
+ assert.ok(m.compileModules(changed).parts.some(p=>p.id==="RegisterA_Q"));
+ assert.ok(m.compileModules(recipe).parts.some(p=>p.id==="Acc_Q"));
+ assert.throws(()=>m.renameModuleInstance(recipe,"Acc","Addr"),/MODULE_ID/);
+ const copy=m.duplicateModuleInstance(changed,"RegisterA");
+ assert.equal(copy.instances.at(-1).kind,"accumulator");
+ assert.deepEqual(copy.instances.at(-1).params,changed.instances.find(i=>i.id==="RegisterA").params);
+ assert.equal(copy.links.length,changed.links.length);
+ assert.throws(()=>m.compileModules(copy),/MODULE_UNCONNECTED/);
 });

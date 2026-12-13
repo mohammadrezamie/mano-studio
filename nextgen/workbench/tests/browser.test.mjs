@@ -4948,8 +4948,12 @@ test("Spatial architecture project preserves layout and validated topology in bo
  assert.equal(await get("module-validation").getAttribute("data-valid"),"true");
  await get("module-param-M1-width").selectOption("8");assert.equal(await get("module-apply").isDisabled(),true);
  await get("module-param-M2-width").selectOption("8");assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-rename-M1").click();await get("module-new-id").fill("M2");assert.equal(await get("module-confirm-id").isDisabled(),true);
+ await get("module-new-id").fill("Source");await get("module-confirm-id").click();assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-duplicate-M2").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-remove-M1").click();assert.equal(await get("module-apply").isEnabled(),true);
  await get("module-apply").click();await get("arch-keep").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
- await get("module-apply").click();await get("arch-apply").click();assert.equal(await get("arch-node-M1_C").count(),1);assert.equal(await get("arch-node-M2_P").count(),1);
+ await get("module-apply").click();await get("arch-apply").click();assert.equal(await get("arch-node-Source_C").count(),1);assert.equal(await get("arch-node-M2_P").count(),1);
  await get("arch-undo").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}

@@ -1,15 +1,15 @@
 import {useState} from "react";
-import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
+import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,renameModuleInstance,duplicateModuleInstance,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
 import {diagnoseGraph} from "./architectureDiagnostics";
 import {syncLayout,type ArchitectureProject} from "./architectureProject";
 
-const labels:Record<string,[string,string]>={constant:["Constant","ثابت"],accumulator:["Accumulator","انباشتگر"],address_counter:["Address counter","شمارنده آدرس"],memory_bank:["Memory bank","بانک حافظه"],probe:["Probe","نمایشگر"],width:["Width (bits)","عرض (بیت)"],initial:["Initial value","مقدار اولیه"],value:["Value","مقدار"]};
+const labels:Record<string,[string,string]>={constant:["Constant","ثابت"],accumulator:["Accumulator","انباشتگر"],address_counter:["Address counter","شمارنده آدرس"],memory_bank:["Memory bank","بانک حافظه"],probe:["Probe","نمایشگر"],register:["Register","ثبات"],add:["Adder","جمع‌کننده"],and:["AND","AND"],xor:["XOR","XOR"],not:["NOT","NOT"],mux:["Multiplexer","مالتی‌پلکسر"],zero:["Zero detector","تشخیص صفر"],alu:["ALU","واحد حساب و منطق"],counter:["Counter","شمارنده"],shift_register:["Shift register","شیفت رجیستر"],decoder:["4-to-16 decoder","دیکدر ۴ به ۱۶"],ram:["RAM","حافظه RAM"],width:["Width (bits)","عرض (بیت)"],initial:["Initial value","مقدار اولیه"],value:["Value","مقدار"]};
 const errors:Record<string,[string,string]>={MODULE_FORMAT:["Check numeric ranges, width and edge count.","محدوده اعداد، عرض و تعداد لبه‌ها را بررسی کنید."],MODULE_UNCONNECTED:["Connect every required input.","تمام ورودی‌های ضروری را متصل کنید."],MODULE_WIDTH:["A connection has mismatched widths.","عرض دو سر یک اتصال برابر نیست."],MODULE_DRIVER:["An input has multiple drivers.","یک ورودی چند منبع دارد."],MODULE_PORT:["An endpoint is no longer valid.","یکی از درگاه‌های اتصال معتبر نیست."],MODULE_LIMIT:["Expanded circuit exceeds its limits.","مدار از محدودیت تعداد قطعات یا سیم‌ها عبور کرده است."],ARCH_CYCLE:["Resolve the combinational cycle before applying.","قبل از اعمال، چرخه ترکیبی را برطرف کنید."]};
 const emptyRecipe=():ModuleRecipe=>({version:1,clock:"single_edge",steps:4,instances:[],links:[]});
 export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void}){
  const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
  const label=(key:string)=>labels[key]?.[fa?1:0]??key;
- const [draft,setDraft]=useState<ModuleRecipe>(emptyRecipe),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState("");
+ const [draft,setDraft]=useState<ModuleRecipe>(emptyRecipe),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
  const choices=availableModuleLinks(draft);
  const dest=choices.find(p=>p.to+":"+p.input===target);
  const src=dest?.sources.find(p=>p.from+":"+p.output===source);
@@ -20,7 +20,7 @@ export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"f
   if(issues.length)throw Error(issues[0].code);
   project={...graph,layout:syncLayout(graph.parts),recipe:validatedModuleRecipe(draft,graph)};
  }catch(e){error=e instanceof Error?e.message:"MODULE_FORMAT";}
- function change(next:ModuleRecipe){setDraft(next);setTarget("");setSource("");}
+ function change(next:ModuleRecipe){setDraft(next);setTarget("");setSource("");setRename(null);}
  function setParam(instance:ModuleInstance,key:string,value:number){
   change({...draft,instances:draft.instances.map(i=>i.id===instance.id?{...i,params:{...i.params,[key]:value}}:i)});
  }
@@ -39,6 +39,11 @@ export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"f
    let ports:ReturnType<typeof describeModule>|null=null;try{ports=describeModule(i);}catch{/* Incomplete local values. */}
    return <article className="moduleInstance" key={i.id} data-testid={"module-instance-"+i.id}>
     <h3><bdi>{i.id}</bdi> · {label(i.kind)}</h3>
+    <div className="seqControls">
+     <button data-testid={"module-rename-"+i.id} disabled={blocked} onClick={()=>setRename({id:i.id,value:i.id})}>{tr("Rename","تغییر نام")}</button>
+     <button data-testid={"module-duplicate-"+i.id} disabled={blocked||draft.instances.length>=32} onClick={()=>change(duplicateModuleInstance(draft,i.id))}>{tr("Duplicate without wires","تکثیر بدون اتصال")}</button>
+    </div>
+    {rename?.id===i.id&&<div className="seqControls"><label>{tr("Module ID","شناسه ماژول")}<input dir="ltr" maxLength={16} data-testid="module-new-id" value={rename.value} disabled={blocked} onChange={e=>setRename({id:i.id,value:e.target.value})}/></label><button data-testid="module-confirm-id" disabled={blocked||!/^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(rename.value)||draft.instances.some(x=>x.id===rename.value)} onClick={()=>change(renameModuleInstance(draft,i.id,rename.value))}>{tr("Apply name","اعمال نام")}</button><button disabled={blocked} onClick={()=>setRename(null)}>{tr("Cancel","لغو")}</button></div>}
     <div className="seqControls">{Object.entries(i.params).map(([key,value])=><label key={key}>{label(key)}{key==="width"?<select data-testid={"module-param-"+i.id+"-"+key} disabled={blocked} value={value} onChange={e=>setParam(i,key,Number(e.target.value))}>{[1,4,8,16].map(w=><option key={w}>{w}</option>)}</select>:<input type="number" min={0} max={2**(i.params.width??4)-1} data-testid={"module-param-"+i.id+"-"+key} disabled={blocked} value={Number.isNaN(value)?"":value} onChange={e=>setParam(i,key,e.target.valueAsNumber)}/>}</label>)}</div>
     {ports?<p dir="ltr" className="modulePorts">{ports.inputs.map(p=>"IN "+p.name+" ("+p.width+")").concat(ports.outputs.map(p=>"OUT "+p.name+" ("+p.width+")")).join(" · ")}</p>:<p role="status">{tr("Invalid parameters","پارامتر نامعتبر")}</p>}
     <button data-testid={"module-remove-"+i.id} disabled={blocked} onClick={()=>change(removeModuleInstance(draft,i.id))}>{tr("Remove module and its wires","حذف ماژول و اتصال‌های آن")}</button>

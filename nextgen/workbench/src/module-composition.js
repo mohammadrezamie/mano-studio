@@ -11,6 +11,30 @@ const pin=(part,port,width)=>({part,port,width});
 const part=(id,kind,width,initial=null)=>({id,kind,width,initial});
 const link=(from,output,to,input)=>({from,output,to,input});
 export const catalogVersion=1;
+// Single-part wrappers expose the existing native port order without a second simulator.
+const primitiveKinds=Object.freeze({
+ register:{initial:true,inputs:[["data","word"],["enable",1]],outputs:[["value","word"]]},
+ add:{inputs:[["a","word"],["b","word"]],outputs:[["sum","word"],["carry",1]]},
+ and:{inputs:[["a","word"],["b","word"]],outputs:[["value","word"]]},
+ xor:{inputs:[["a","word"],["b","word"]],outputs:[["value","word"]]},
+ not:{inputs:[["data","word"]],outputs:[["value","word"]]},
+ mux:{inputs:[["a","word"],["b","word"],["select",1]],outputs:[["value","word"]]},
+ zero:{inputs:[["data","word"]],outputs:[["zero",1]]},
+ alu:{inputs:[["a","word"],["b","word"],["operation",4]],outputs:[["value","word"],["carry",1],["zero",1]]},
+ counter:{initial:true,inputs:[["enable",1],["reset",1]],outputs:[["value","word"]]},
+ shift_register:{initial:true,inputs:[["serial",1],["enable",1],["direction",1]],outputs:[["value","word"]]},
+ decoder:{fixedWidth:4,inputs:[["address",4]],outputs:[["select",16]]},
+ ram:{inputs:[["address",4],["data","word"],["write",1]],outputs:[["data","word"]]}
+});
+function primitiveModule(kind,p){
+ const spec=primitiveKinds[kind];
+ const fields=spec.fixedWidth?[]:spec.initial?["width","initial"]:["width"];
+ check(keys(p,fields),"MODULE_FORMAT");
+ const w=spec.fixedWidth??p.width;
+ check(width(w)&&(!spec.initial||word(p.initial,w)),"MODULE_FORMAT");
+ const bits=v=>v==="word"?w:v;
+ return {parts:[part("N",kind,w,spec.initial?p.initial:null)],links:[],inputs:Object.fromEntries(spec.inputs.map(([name,size],i)=>[name,[pin("N",i,bits(size))]])),outputs:Object.fromEntries(spec.outputs.map(([name,size],i)=>[name,pin("N",i,bits(size))]))};
+}
 function moduleFor(kind,p){
  if(kind==="constant"){
  check(keys(p,["width","value"])&&width(p.width)&&word(p.value,p.width));
@@ -32,6 +56,7 @@ function moduleFor(kind,p){
  if(kind==="probe"){
  check(keys(p,["width"])&&width(p.width));return {parts:[part("P","probe",p.width)],links:[],inputs:{data:[pin("P",0,p.width)]},outputs:{}};
  }
+ if(typeof kind==="string"&&Object.hasOwn(primitiveKinds,kind))return primitiveModule(kind,p);
  fail("MODULE_KIND");
 }
 export function compileModules(recipe){
@@ -68,12 +93,14 @@ export function validatedModuleRecipe(recipe,graph){
  return {version:recipe.version,clock:recipe.clock,steps:recipe.steps,instances:recipe.instances.map(i=>({id:i.id,kind:i.kind,params:Object.fromEntries(Object.keys(i.params).sort().map(k=>[k,i.params[k]]))})),links:recipe.links.map(l=>({from:l.from,output:l.output,to:l.to,input:l.input}))};
 }
 
-export const moduleKinds=Object.freeze(["constant","accumulator","address_counter","memory_bank","probe"]);
+export const moduleKinds=Object.freeze(["constant","accumulator","address_counter","memory_bank","probe",...Object.keys(primitiveKinds)]);
 export function newModuleInstance(kind,idValue){
  check(id(idValue),"MODULE_ID");
  const defaults={constant:{width:4,value:0},accumulator:{width:4,initial:0},address_counter:{initial:0},memory_bank:{width:4},probe:{width:4}};
- check(typeof kind==="string"&&Object.hasOwn(defaults,kind),"MODULE_KIND");
- return {id:idValue,kind,params:{...defaults[kind]}};
+ check(typeof kind==="string"&&moduleKinds.includes(kind),"MODULE_KIND");
+ const spec=Object.hasOwn(primitiveKinds,kind)?primitiveKinds[kind]:null;
+ const params=spec?(spec.fixedWidth?{}:spec.initial?{width:4,initial:0}:{width:4}):defaults[kind];
+ return {id:idValue,kind,params:{...params}};
 }
 export function describeModule(instance){
  check(rec(instance)&&id(instance.id),"MODULE_ID");
@@ -101,4 +128,15 @@ export function connectModulePorts(recipe,connection){
  const target=availableModuleLinks(recipe).find(p=>p.to===connection.to&&p.input===connection.input);
  check(target&&target.sources.some(p=>p.from===connection.from&&p.output===connection.output),"MODULE_PORT");
  return {...recipe,links:[...recipe.links,{...connection}]};
+}
+
+export function renameModuleInstance(recipe,oldId,newId){
+ check(id(newId)&&recipe.instances.some(i=>i.id===oldId)&&!recipe.instances.some(i=>i.id===newId),"MODULE_ID");
+ return {...recipe,instances:recipe.instances.map(i=>i.id===oldId?{...i,id:newId}:i),links:recipe.links.map(l=>({...l,from:l.from===oldId?newId:l.from,to:l.to===oldId?newId:l.to}))};
+}
+export function duplicateModuleInstance(recipe,idValue){
+ const original=recipe.instances.find(i=>i.id===idValue);check(original,"MODULE_ID");
+ const next=addModuleInstance(recipe,original.kind);
+ const copy=next.instances.at(-1);
+ return {...next,instances:[...next.instances.slice(0,-1),{...copy,params:{...original.params}}]};
 }

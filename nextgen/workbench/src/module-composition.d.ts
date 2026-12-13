@@ -14,3 +14,5 @@ export function addModuleInstance(recipe:ModuleRecipe,kind:string):ModuleRecipe;
 export function removeModuleInstance(recipe:ModuleRecipe,id:string):ModuleRecipe;
 export function availableModuleLinks(recipe:ModuleRecipe):{to:string;input:string;width:number;sources:{from:string;output:string}[]}[];
 export function connectModulePorts(recipe:ModuleRecipe,connection:ModuleLink):ModuleRecipe;
+export function renameModuleInstance(recipe:ModuleRecipe,oldId:string,newId:string):ModuleRecipe;
+export function duplicateModuleInstance(recipe:ModuleRecipe,id:string):ModuleRecipe;

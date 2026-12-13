@@ -1,3 +1,7 @@
+## 2026-12-13 — complete native word-module catalog and identity editing
+
+Expand the local composer from five to seventeen types: twelve additional exact native primitive wrappers with explicit typed ports, rename with incident wire preservation, duplicate without implicit drivers, retain positions of surviving expanded nodes, bilingual controls and independent port/order regression tests. No new native execution engine, no release change. Full integrated qualification remains pending.
+
 ## 2026-12-13 — custom typed module composer (stacked forward work)
 
 A local bilingual module editor can create and remove typed catalog instances, edit parameters and edge count, connect only matching free inputs, inspect ports, disconnect and review a complete compiled project before replacing the active graph. Uses the existing module compiler, cycle diagnostic and architecture history/save/recovery path. No second simulator; no arbitrary nested user-defined modules. Focused helper and bilingual browser regressions added; full integrated qualification pending. Graphify main-only index 5ba5a91 consulted and exact stacked source reviewed. No release changes.
