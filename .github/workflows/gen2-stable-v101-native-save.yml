@@ -2,7 +2,7 @@ name: Stable 1.0.1 Persian native Save As
 on:
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/gen2-stable-v101-native-save.yml']
+    paths: ['.github/workflows/gen2-stable-v101-native-save.yml', 'scripts/gen2-stable101-native-save-uia.ps1']
 permissions:
   contents: read
   actions: read

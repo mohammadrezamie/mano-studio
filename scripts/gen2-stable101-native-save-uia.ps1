@@ -8,6 +8,8 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 # Use actual pointer input, but only on the verified foreground application window.
 Add-Type -TypeDefinition @'
 using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Runtime.InteropServices;
 public static class ManoReviewPointer {
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
@@ -18,6 +20,77 @@ public static class ManoReviewPointer {
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left,Top,Right,Bottom; }
+  private delegate bool EnumProc(IntPtr hwnd,IntPtr lParam);
+  [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent,EnumProc callback,IntPtr data);
+  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd,StringBuilder text,int max);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd,StringBuilder text,int max);
+  [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr hwnd,uint command);
+  [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern bool IsChild(IntPtr parent,IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd,out RECT rect);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern IntPtr SendMessageTimeout(IntPtr hwnd,uint msg,UIntPtr wp,StringBuilder lp,uint flags,uint timeout,out UIntPtr result);
+  public static uint Pid(IntPtr hwnd) {uint p;GetWindowThreadProcessId(hwnd,out p);return p;}
+  public static string ClassName(IntPtr hwnd) {var s=new StringBuilder(256);GetClassName(hwnd,s,s.Capacity);return s.ToString();}
+  public static string Caption(IntPtr hwnd) {var s=new StringBuilder(1024);GetWindowText(hwnd,s,s.Capacity);return s.ToString();}
+  public static bool VerifiedDialog(IntPtr hwnd,IntPtr app,int pid,string title) {
+    if(hwnd==IntPtr.Zero || app==IntPtr.Zero || hwnd==app || Pid(app)!=(uint)pid || Pid(hwnd)!=(uint)pid ||
+      GetAncestor(hwnd,2)!=hwnd || ClassName(hwnd)!="#32770" || Caption(hwnd)!=title || !IsWindowVisible(hwnd))return false;
+    // The production GetActiveWindow owner can be null on a worker thread.
+    // If an owner exists, require its chain to reach the original app.
+    IntPtr owner=GetWindow(hwnd,4);
+    if(owner==IntPtr.Zero)return GetForegroundWindow()==hwnd;
+    for(int i=0;i<16 && owner!=IntPtr.Zero;i++) {
+      if(Pid(owner)!=(uint)pid)return false;
+      if(owner==app)return true;
+      owner=GetWindow(owner,4);
+    }
+    return false;
+  }
+  public static IntPtr[] Controls(IntPtr dialog,int id,bool filename) {
+    var found=new List<IntPtr>();
+    EnumChildWindows(dialog,delegate(IntPtr hwnd,IntPtr unused) {
+      if(!IsWindowVisible(hwnd)||!IsWindowEnabled(hwnd)||Pid(hwnd)!=Pid(dialog))return true;
+      int control=GetDlgCtrlID(hwnd);
+      if(filename && ClassName(hwnd).Equals("Edit",StringComparison.OrdinalIgnoreCase)) {
+        bool named=control==1001||control==1152;
+        for(IntPtr parent=GetParent(hwnd);parent!=IntPtr.Zero&&parent!=dialog;parent=GetParent(parent)) {
+          if(GetDlgCtrlID(parent)==1148)named=true;
+          if(!IsChild(dialog,parent))break;
+        }
+        if(named)found.Add(hwnd);
+      } else if(!filename && control==id && ClassName(hwnd).Equals("Button",StringComparison.OrdinalIgnoreCase))found.Add(hwnd);
+      return true;
+    },IntPtr.Zero);
+    return found.ToArray();
+  }
+  public static bool ClickControl(IntPtr dialog,IntPtr control) {
+    RECT r;
+    if(!IsChild(dialog,control)||!IsWindowVisible(control)||!IsWindowEnabled(control)||Pid(control)!=Pid(dialog)||!GetWindowRect(control,out r)||r.Right<=r.Left||r.Bottom<=r.Top)return false;
+    POINT pt=new POINT{X=(r.Left+r.Right)/2,Y=(r.Top+r.Bottom)/2};
+    IntPtr hit=WindowFromPoint(pt);
+    if(hit!=control&&!IsChild(control,hit))return false;
+    return Click(dialog,pt.X,pt.Y);
+  }
+  [StructLayout(LayoutKind.Sequential)] private struct GUITHREADINFO {
+    public uint cbSize,flags;public IntPtr active,focus,capture,menuOwner,moveSize,caret;public RECT caretRect;
+  }
+  [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread,ref GUITHREADINFO info);
+  public static bool HasFocus(IntPtr dialog,IntPtr edit) {
+    uint pid;uint thread=GetWindowThreadProcessId(dialog,out pid);
+    var info=new GUITHREADINFO();info.cbSize=(uint)Marshal.SizeOf(typeof(GUITHREADINFO));
+    return GetForegroundWindow()==dialog&&IsChild(dialog,edit)&&GetGUIThreadInfo(thread,ref info)&&info.focus==edit;
+  }
+  public static string ReadEdit(IntPtr dialog,IntPtr edit) {
+    if(!IsChild(dialog,edit)||Pid(dialog)!=Pid(edit)||!ClassName(edit).Equals("Edit",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Unverified filename edit");
+    var s=new StringBuilder(32768);UIntPtr result;
+    if(SendMessageTimeout(edit,0x000D,(UIntPtr)(uint)s.Capacity,s,2,2000,out result)==IntPtr.Zero)throw new InvalidOperationException("Filename readback timed out");
+    return s.ToString();
+  }
   public static bool Click(IntPtr root, int x, int y) {
     if(root == IntPtr.Zero || GetForegroundWindow()!=root) return false;
     POINT pt = new POINT { X=x, Y=y };
@@ -136,39 +209,58 @@ function Guarded-Paste($element,[string]$Value){
     [System.Windows.Forms.SendKeys]::SendWait('^v')
   }finally{[System.Windows.Forms.Clipboard]::Clear()}
 }
+# The previous UIA tree exposed the real native dialog as a nested Window
+# and native controls as Pane. Use the actual foreground HWND, process,
+# class, title and owner chain rather than inferring them from UIA roles.
+$script:appWindow=[IntPtr]::Zero
 function Wait-Dialog([string]$Title,[int]$Seconds=20){
   $deadline=$clock.Elapsed.TotalSeconds+$Seconds
   do{
-    $root=$A::RootElement
-    $condition=[System.Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty,$AppProcessId)
-    $windows=@($root.FindAll([System.Windows.Automation.TreeScope]::Children,$condition) | Where-Object {$_.Current.Name -ceq $Title -and $_.Current.ClassName -eq '#32770' -and !$_.Current.IsOffscreen})
-    if($windows.Count -gt 1){throw "Ambiguous modal: $Title"}
-    if($windows.Count -eq 1){return $windows[0]}
+    $handle=[ManoReviewPointer]::GetForegroundWindow()
+    if([ManoReviewPointer]::VerifiedDialog($handle,$script:appWindow,$AppProcessId,$Title)){
+      Write-Host "Verified native modal: $Title HWND=$handle PID=$AppProcessId"
+      return $handle
+    }
     Start-Sleep -Milliseconds 250
   }while($clock.Elapsed.TotalSeconds -lt $deadline)
+  $actual=[ManoReviewPointer]::GetForegroundWindow()
+  Write-Host "Foreground diagnostic: PID=$([ManoReviewPointer]::Pid($actual)) class=$([ManoReviewPointer]::ClassName($actual)) title=$([ManoReviewPointer]::Caption($actual))"
   throw "Native dialog unavailable: $Title"
 }
-function Dialog-Control($Dialog,[string]$Name,[string]$Kind){
-  $c=[System.Windows.Automation.PropertyCondition]::new($A::NameProperty,$Name)
-  $items=@($Dialog.FindAll($scope,$c) | Where-Object {$_.Current.IsEnabled -and !$_.Current.IsOffscreen -and $_.Current.ControlType.ProgrammaticName -ceq "ControlType.$Kind"})
-  if($items.Count -ne 1){throw "Ambiguous or missing dialog control: $Name"}
-  return $items[0]
+function Assert-Dialog([IntPtr]$Dialog,[string]$Title){
+  if([ManoReviewPointer]::GetForegroundWindow() -ne $Dialog -or ![ManoReviewPointer]::VerifiedDialog($Dialog,$script:appWindow,$AppProcessId,$Title)){throw 'Native dialog identity or foreground changed'}
 }
-function Dialog-Activate($Dialog,$Control){
-  $handle=[IntPtr]$Dialog.Current.NativeWindowHandle
-  if($Dialog.Current.ProcessId -ne $AppProcessId -or $handle -eq [IntPtr]::Zero){throw 'Unverified native dialog'}
-  [void][ManoReviewPointer]::SetForegroundWindow($handle)
-  Start-Sleep -Milliseconds 150
-  $point=$Control.GetClickablePoint()
-  if(![ManoReviewPointer]::Click($handle,[int][Math]::Round($point.X),[int][Math]::Round($point.Y))){throw 'Native dialog pointer target rejected'}
+function Dialog-Activate([IntPtr]$Dialog,[string]$Title,[int]$Id,[string]$Name){
+  Assert-Dialog $Dialog $Title
+  $items=@([ManoReviewPointer]::Controls($Dialog,$Id,$false))
+  if($items.Count -ne 1){throw "Missing or ambiguous native button: $Name ($Id)"}
+  $caption=[ManoReviewPointer]::Caption($items[0]).Replace('&','')
+  if($caption -cne $Name){throw "Unexpected native button caption: $caption"}
+  Assert-Dialog $Dialog $Title
+  if(![ManoReviewPointer]::ClickControl($Dialog,$items[0])){throw "Native button pointer target rejected: $Name"}
 }
-function Set-DialogPath($Dialog,[string]$Path){
-  $edits=@($Dialog.FindAll($scope,[System.Windows.Automation.Condition]::TrueCondition) | Where-Object {$_.Current.ControlType.ProgrammaticName -ceq 'ControlType.Edit' -and !$_.Current.IsOffscreen -and $_.Current.IsEnabled -and ($_.Current.AutomationId -eq '1001' -or $_.Current.Name -in @('File name:','File name'))})
-  if($edits.Count -ne 1){throw "Missing or ambiguous filename edit ($($edits.Count))"}
-  $pattern=$null
-  if(!$edits[0].TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){throw 'Filename edit has no ValuePattern'}
-  $pattern.SetValue($Path)
-  if($pattern.Current.Value -cne $Path){throw 'Filename readback mismatch'}
+function Set-DialogPath([IntPtr]$Dialog,[string]$Path){
+  $title='Save guided Mano assembly'
+  Assert-Dialog $Dialog $title
+  if(!([IO.Path]::GetFullPath($Path).StartsWith($dir.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Filename outside test output'}
+  $edits=@([ManoReviewPointer]::Controls($Dialog,0,$true))
+  if($edits.Count -ne 1){throw "Missing or ambiguous native filename edit ($($edits.Count))"}
+  $edit=$edits[0]
+  if(![ManoReviewPointer]::ClickControl($Dialog,$edit)){throw 'Filename pointer target rejected'}
+  # UIA may report this edit as a Pane; native class and control ID are
+  # independently verified. Normal paste remains confined to the modal.
+  if(![ManoReviewPointer]::HasFocus($Dialog,$edit)){throw 'Filename edit focus could not be verified'}
+  [System.Windows.Forms.Clipboard]::SetText($Path)
+  try {
+    Assert-Dialog $Dialog $title
+    if(![ManoReviewPointer]::HasFocus($Dialog,$edit)){throw 'Filename focus changed before select'}
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    Assert-Dialog $Dialog $title
+    if(![ManoReviewPointer]::HasFocus($Dialog,$edit)){throw 'Filename focus changed before paste'}
+    [System.Windows.Forms.SendKeys]::SendWait('^v')
+    Start-Sleep -Milliseconds 150
+    if([ManoReviewPointer]::ReadEdit($Dialog,$edit) -cne $Path){throw 'Filename native readback mismatch'}
+  }finally{[System.Windows.Forms.Clipboard]::Clear()}
 }
 # Locate the exact localized control even when the editor layout clips it.
 # ScrollItem is scoped to the verified app accessibility tree; never send global keys.
@@ -204,7 +296,11 @@ function Wait-GuidedExport {
   throw 'Annotated export unavailable after bounded accessibility discovery and scroll'
 }
 function Open-Save([string]$Path){
-  Activate (Wait-GuidedExport)
+  $button=Wait-GuidedExport
+  $proc.Refresh()
+  $script:appWindow=$proc.MainWindowHandle
+  if($script:appWindow -eq [IntPtr]::Zero -or [ManoReviewPointer]::Pid($script:appWindow) -ne $AppProcessId){throw 'Missing verified app window before modal'}
+  Activate $button
   $dialog=Wait-Dialog 'Save guided Mano assembly'
   Set-DialogPath $dialog $Path
   return $dialog
@@ -243,13 +339,13 @@ try{
     $output=Wait-Control 'خروجی اسمبلی' 'Edit'
   }while($true)
   $dialog=Open-Save $target
-  Dialog-Activate $dialog (Dialog-Control $dialog 'Save' 'Button')
+  Dialog-Activate $dialog 'Save guided Mano assembly' 1 'Save'
   Wait-FileBytes
   Actual-Bytes
   $first=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
   # Cancel must not create an alternate target or modify the first file.
   $dialog=Open-Save $cancelTarget
-  Dialog-Activate $dialog (Dialog-Control $dialog 'Cancel' 'Button')
+  Dialog-Activate $dialog 'Save guided Mano assembly' 2 'Cancel'
   $null=Wait-GuidedExport
   if(Test-Path -LiteralPath $cancelTarget){throw 'Cancelled save created a file'}
   Actual-Bytes
@@ -257,9 +353,10 @@ try{
   [IO.File]::WriteAllText($target,'original sentinel',$encoding)
   $before=(Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
   $dialog=Open-Save $target
-  Dialog-Activate $dialog (Dialog-Control $dialog 'Save' 'Button')
+  Dialog-Activate $dialog 'Save guided Mano assembly' 1 'Save'
   $confirm=Wait-Dialog 'Confirm Save As'
-  Dialog-Activate $confirm (Dialog-Control $confirm 'Yes' 'Button')
+  if((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $before){throw 'Sentinel changed before overwrite confirmation'}
+  Dialog-Activate $confirm 'Confirm Save As' 6 'Yes'
   Wait-FileBytes
   Actual-Bytes
   if($before -eq $first){throw 'Sentinel was not distinct'}
