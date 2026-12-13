@@ -1,0 +1,42 @@
+name: Exact Portable source recovery across real Windows restarts
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/verify_source_recovery_portable.py'
+      - 'scripts/gen2-source-recovery-native-uia.ps1'
+      - '.github/workflows/review-source-recovery-native-restart.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/source-recovery-native-restart'
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Stage exact already-qualified no-install artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python scripts/verify_source_recovery_portable.py --stage "$env:RUNNER_TEMP/mano-source-recovery-review"
+          if ($LASTEXITCODE -ne 0) { throw 'Exact artifact staging failed' }
+      - name: Exercise normal application controls across three real launches
+        shell: pwsh
+        run: ./scripts/gen2-source-recovery-native-uia.ps1 -InputDirectory "$env:RUNNER_TEMP/mano-source-recovery-review"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: source-recovery-native-restart-evidence
+          path: |
+            ${{ runner.temp }}/mano-source-recovery-review/provenance.json
+            ${{ runner.temp }}/mano-source-recovery-review/native-recovery-result.json
+          if-no-files-found: warn
+          retention-days: 14
