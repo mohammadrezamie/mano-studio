@@ -4938,6 +4938,7 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await select(bad);await get("arch-file-status").waitFor();assert.equal(await get("arch-replace").count(),0);assert.equal(await node.getAttribute("data-x"),String(x));
  }
  await get("nav-home").click();await get("home-project-input").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(saved.content)});await get("arch-node-Q").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),String(x));assert.equal(await get("arch-position").count(),0);
+ await get("nav-home").click();await get("home-project-input").setInputFiles({name:"composed.mano",mimeType:"application/json",buffer:Buffer.from(composed.content)});await get("home-architecture-confirm").waitFor();await get("home-architecture-confirm").click();await get("arch-node-Acc_Q").waitFor();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");assert.equal(await get("arch-steps").inputValue(),"8");
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
