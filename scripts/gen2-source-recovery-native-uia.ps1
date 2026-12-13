@@ -87,8 +87,24 @@ function Wait-Control([string]$Name,[string]$Kind='',[int]$Seconds=20){
 function Activate($e){
     $hwnd=Foreground
     if($e.Current.IsOffscreen -or !$e.Current.IsEnabled){throw 'Control not interactable'}
-    $point=$e.GetClickablePoint()
-    if(![ManoReviewPointer]::Click($hwnd,[int][Math]::Round($point.X),[int][Math]::Round($point.Y))){throw 'Pointer outside verified app'}
+    # Scroll the exact control, then try its physical point.
+    $scroll=$null
+    if($e.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scroll)){
+        $scroll.ScrollIntoView()
+        Start-Sleep -Milliseconds 180
+    }
+    $point=[System.Windows.Point]::new()
+    $hasPoint=$false
+    try{$hasPoint=$e.TryGetClickablePoint([ref]$point)}catch{$hasPoint=$false}
+    if($hasPoint -and [ManoReviewPointer]::Click($hwnd,[int][Math]::Round($point.X),[int][Math]::Round($point.Y))){
+        Start-Sleep -Milliseconds 220
+        return
+    }
+    if($e.Current.ControlType.ProgrammaticName -cne 'ControlType.Button'){throw 'No verified physical point for non-button control'}
+    $e.SetFocus()
+    Start-Sleep -Milliseconds 180
+    if(!$e.Current.HasKeyboardFocus -or !$e.Current.IsEnabled -or [ManoReviewPointer]::GetForegroundWindow() -ne $hwnd){throw 'Cannot prove button keyboard focus'}
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     Start-Sleep -Milliseconds 220
 }
 function Press-Button([string]$Name){Activate (Wait-Control $Name 'Button')}
