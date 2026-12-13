@@ -2453,7 +2453,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
      if(command==="update_center_status")return {app_version:"0.2.0",installed_channel:"preview",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
      if(command==="simulate_circuit"){
       if(args.nodes.some(node=>node.value===1)&&args.nodes.find(node=>node.id==="B")?.value===1){
-       window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert};
+       window.probeStart={tour:localStorage.getItem("mano.tour"),locked:document.querySelector("main").inert,updateOpen:!!document.querySelector(".updateDialog"),openerFocused:document.activeElement===document.querySelector('button[aria-label="Updates"]')};
        return new Promise(()=>{}); // Stop at the native boundary, not a Windows smoke pass.
       }
       return {SUM:0,CARRY:0};
@@ -2471,7 +2471,7 @@ test("Desktop smoke respects first-run startup while an ordinary launch keeps th
    await page.evaluate(()=>window.releaseStartupSplash());
    if(enabled){
     await page.waitForFunction(()=>window.probeStart);
-    assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false});
+    assert.deepEqual(await page.evaluate(()=>window.probeStart),{tour:null,locked:false,updateOpen:false,openerFocused:true});
     assert.equal(await page.getByRole("dialog",{name:"Quick tour"}).count(),0);
     await page.reload();
     await page.getByTestId("startup-splash").waitFor();
@@ -2863,6 +2863,59 @@ test("Update Center disables cancellation once signature verification begins",as
  }finally{if(browser)await browser.close();server.kill();}
 });
 
+
+test("Update Center keeps the active operation reachable and restores keyboard focus in both locales",async()=>{
+ const url="http://127.0.0.1:4319";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4319","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:520,height:760}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.cancelCount=0;
+     window.__TAURI__={core:{invoke:async command=>{
+      if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
+      if(command==="check_for_update")return {ok:true,code:"UPDATE_AVAILABLE",channel:"stable",current_version:"1.0.0",available:true,update:{version:"1.0.1",notes:"Release notes",published_at:null,size_bytes:1024,sha256:"a".repeat(64)}};
+      if(command==="install_update")return new Promise(resolve=>{window.finishInstall=resolve;});
+      if(command==="cancel_update"){window.cancelCount++;return new Promise(resolve=>{window.finishCancel=resolve;});}
+      return {};
+     }},event:{listen:async(_name,fn)=>{window.progressEvent=fn;return ()=>{};}}};
+    },lang);
+    page.on("dialog",d=>void d.accept());
+    await page.goto(url);
+    const trigger=page.getByRole("button",{name:lang==="fa"?"به‌روزرسانی‌ها":"Updates",exact:true});
+    await trigger.click();
+    const modal=page.locator(".updateDialog"),close=modal.locator(".updateHeader button"),footerClose=modal.locator(".updateFooter button");
+    await modal.waitFor();assert.equal(await close.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await page.locator("main.layout").evaluate(el=>el.inert),true);
+    await page.keyboard.press("Shift+Tab");assert.equal(await footerClose.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press("Tab");assert.equal(await close.evaluate(el=>document.activeElement===el),true);
+    await modal.locator(".updateCheckRow button").click();
+    await modal.locator(".updateCandidate button").click();
+    const cancel=modal.locator(".updateProgress button");
+    await cancel.waitFor();
+    assert.equal(await close.isDisabled(),true);assert.equal(await footerClose.isDisabled(),true);
+    await page.keyboard.press("Escape");assert.equal(await modal.isVisible(),true);
+    await cancel.click();await page.waitForFunction(()=>window.cancelCount===1);
+    assert.equal(await cancel.isDisabled(),true);
+    await page.evaluate(()=>window.finishCancel({ok:true,code:"CANCEL_REQUESTED",message:"Requested"}));
+    assert.equal(await cancel.isDisabled(),true);
+    await page.evaluate(()=>window.progressEvent({payload:{phase:"verifying",downloaded:1024,total:1024}}));
+    await page.evaluate(()=>window.progressEvent({payload:{phase:"download",downloaded:0,total:1024}}));
+    await page.waitForFunction(()=>document.querySelector(".updateProgress progress")?.value===1024);
+    assert.equal(await cancel.isDisabled(),true);
+    await page.evaluate(()=>window.finishInstall({ok:false,code:"DOWNLOAD_CANCELLED",message:"Cancelled"}));
+    await modal.locator("[role=alert]").waitFor();
+    await page.keyboard.press("Escape");await modal.waitFor({state:"detached"});
+    assert.equal(await page.locator("main.layout").evaluate(el=>el.inert),false);
+    assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
 
 test("Update Center localizes release-feed rejection in Persian",async()=>{
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4172","--strictPort"],{stdio:"ignore"});
@@ -4593,6 +4646,12 @@ test("Cache academy validates input and replays bounded native results in both l
     assert.equal(await get("cache-metric-1").textContent(),"1");assert.equal(await get("cache-metric-2").textContent(),"4");
     await get("cache-view-8").click();assert.equal(await get("cache-ways").inputValue(),"8");
     assert.equal(await get("cache-ram-value").textContent(),"0000");assert.equal(await get("cache-lines").locator("tbody tr").count(),8);
+    assert.deepEqual(await get("cache-address-fields").locator("strong").allTextContents(),["00000000","—","00"]);
+    assert.equal(await get("cache-miss-rate").locator("meter").getAttribute("value"),"1");
+    assert.deepEqual(await get("cache-changed-lines").locator("li").allTextContents(),["Set 0 · Way 0"]);
+    await get("cache-jump").fill("0");assert.equal(await get("cache-address-fields").count(),0);
+    assert.equal(await get("cache-hit-rate").locator("meter").count(),0);
+    await get("cache-jump").fill("1");
     await get("cache-prev").click();assert.equal(await get("cache-ram-value").count(),0);
     assert.deepEqual(await page.evaluate(()=>window.cacheCalls.map(x=>x.ways)),[1,2,4,8]);
     await get("cache-policy").selectOption("through");assert.equal(await get("cache-comparison").count(),0);
@@ -4656,16 +4715,25 @@ test("Virtual memory laboratory validates addresses and replays native translati
  if(command!=="trace_virtual_memory")return {};
  window.vmCalls.push(args);
  const pages=Array.from({length:16},()=>({frame:null,dirty:false,loaded:0,used:0}));pages[0]={frame:0,dirty:false,loaded:1,used:1};
- return {policy:args.policy,tlb_size:args.tlbSize,frames:[{address:0,vpn:0,offset:0,physical:0,frame:0,hit:false,fault:true,value:0,write:false,evicted:null,written_back:false,pages,owners:[0,null,null,null],tlb:[[0,0]],ram:Array.from({length:4},()=>Array(16).fill(0)),totals:{accesses:1,hits:0,faults:1,page_ins:1,page_outs:0}}]};
+ const ram=Array.from({length:4},()=>Array(16).fill(0));if(window.vmMalformed)ram[3]=null;
+ return {policy:args.policy,tlb_size:args.tlbSize,frames:[{address:0,vpn:0,offset:0,physical:0,frame:0,hit:false,fault:true,value:0,write:false,evicted:null,written_back:false,pages,owners:[0,null,null,null],tlb:[[0,0]],ram,totals:{accesses:1,hits:0,faults:1,page_ins:1,page_outs:0}}]};
  }}};
  },lang);
  const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
  await get("vm-source").fill("R 100");assert.equal(await get("vm-run").isDisabled(),true);
  await get("vm-source").fill("R 00");await get("vm-compare").click();await get("vm-comparison").waitFor();
  assert.equal(await get("vm-position").textContent(),"1 / 1");assert.match(await get("vm-event").textContent(),/PAGE FAULT/);
+ assert.deepEqual(await get("vm-address-fields").locator("strong").allTextContents(),["0000","0000"]);
+ assert.deepEqual(await get("vm-physical-fields").locator("strong").allTextContents(),["00","0000"]);
+ assert.equal(await get("vm-fault-rate").locator("meter").getAttribute("value"),"1");
+ assert.equal(await get("vm-hit-rate").locator("meter").getAttribute("value"),"0");
+ assert.equal(await get("vm-jump").isDisabled(),true);
+ assert.deepEqual(await get("vm-changed-frames").locator("li").allTextContents(),["Frame 0"]);
  await get("vm-view-lru").click();assert.equal(await get("vm-policy").inputValue(),"lru");
  assert.deepEqual(await page.evaluate(()=>window.vmCalls.map(x=>x.policy)),["fifo","lru"]);
  await get("vm-size").selectOption("2");assert.equal(await get("vm-comparison").count(),0);
+ await page.evaluate(()=>{window.vmMalformed=true});await get("vm-run").click();await get("vm-lab").getByRole("alert").waitFor();
+ assert.equal(await get("vm-ram").count(),0);assert.equal(await get("vm-changed-frames").count(),0);
  }finally{await page.close();}
  }
  }finally{await browser?.close();server.kill();}
@@ -4942,7 +5010,7 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("module-designer").locator("summary").click();
  await get("module-load-active").click();assert.equal(await get("module-edges").inputValue(),"8");
  await mkdir("visual-evidence",{recursive:true});await get("module-topology").screenshot({path:"visual-evidence/module-topology-"+lang+".png",animations:"disabled"});
- await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-clear").click();await get("module-draft-replace").click();assert.equal(await get("module-apply").isDisabled(),true);
  await get("module-add").click();await get("module-kind").selectOption("probe");await get("module-add").click();
  await get("module-param-M1-value").fill("15");assert.equal(await get("module-apply").isDisabled(),true);
  await get("module-target").selectOption("M2:data");await get("module-source").selectOption("M1:value");await get("module-connect").click();
@@ -4963,6 +5031,10 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("module-apply").click();await get("arch-apply").click();assert.equal(await get("arch-node-Source_C").count(),1);assert.equal(await get("arch-node-M2_P").count(),1);
  await get("arch-undo").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
  await get("module-param-Source-value").fill("");assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-load-active").click();
+ await get("module-draft-keep").press("Escape");
+ assert.equal(await get("module-param-Source-value").inputValue(),"");
+ assert.equal(await get("module-load-active").evaluate(el=>document.activeElement===el),true);
  await get("module-draft-save").click();await get("module-draft-file-status").waitFor();assert.equal(await get("module-draft-file-status").getAttribute("data-status"),"saved");
  const draftFile=await page.evaluate(()=>window.archSaves.at(-1));assert.equal(draftFile.fileName,"module-draft.mano");assert.equal(draftFile.format,"mano");assert.equal(JSON.parse(draftFile.content).format,"mano-module-draft");
  assert.equal(await get("arch-node-Acc_Q").count(),1);
@@ -4970,7 +5042,7 @@ test("Spatial architecture project preserves layout and validated topology in bo
  const fileFocused=()=>page.waitForFunction(()=>document.activeElement?.getAttribute("data-testid")==="module-draft-open",null,{timeout:2500});
  await chooser.setInputFiles({name:"bad.mano",mimeType:"application/json",buffer:Buffer.from(composed.content)});await get("module-draft-file-status").waitFor();assert.equal(await get("module-draft-file-status").getAttribute("data-status"),"invalid");
  await fileFocused();
- await get("module-clear").click();
+ await get("module-clear").click();await get("module-draft-replace").click();
  const savedDraftKey="mano.classroom.session-draft.v1.module-composer";
  const beforeDraft=await page.evaluate(key=>sessionStorage.getItem(key),savedDraftKey);
  const openDraft=()=>chooser.setInputFiles({name:"lesson.mano",mimeType:"application/json",buffer:Buffer.from(draftFile.content)});
@@ -5004,8 +5076,8 @@ test("Spatial architecture project preserves layout and validated topology in bo
  assert.equal(await get("module-param-Source-value").inputValue(),"");assert.equal(await get("module-apply").isDisabled(),true);
  assert.equal(await get("module-undo").isDisabled(),true);assert.equal(await get("arch-node-Acc_Q").count(),1);
  await get("module-param-Source-value").fill("15");assert.equal(await get("module-apply").isEnabled(),true);
- await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
- for(const id of ["register_mux","alu_flags","counter_decoder","serial_shift","ram_write","accumulator_memory"]){await get("module-lesson-select").selectOption(id);await get("module-lesson-load").click();assert.equal(await get("module-apply").isEnabled(),true);assert.equal(await get("module-lesson-answer").count(),0);await get("module-lesson-reveal").click();assert.ok((await get("module-lesson-answer").textContent()).length>10);assert.equal(await get("arch-node-Acc_Q").count(),1);}
+ await get("module-clear").click();await get("module-draft-replace").click();assert.equal(await get("module-apply").isDisabled(),true);await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
+ for(const id of ["register_mux","alu_flags","counter_decoder","serial_shift","ram_write","accumulator_memory"]){await get("module-lesson-select").selectOption(id);await get("module-lesson-load").click();await get("module-draft-replace").click();assert.equal(await get("module-apply").isEnabled(),true);assert.equal(await get("module-lesson-answer").count(),0);await get("module-lesson-reveal").click();assert.ok((await get("module-lesson-answer").textContent()).length>10);assert.equal(await get("arch-node-Acc_Q").count(),1);}
  await get("module-undo").click();assert.equal(await get("module-instance-Memory").count(),1);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
@@ -5309,5 +5381,61 @@ test("Guided polling routes every explicit native action and isolates the indepe
    assert.equal(await get("cpu-polling-predictions").count(),0);
    await get("cpu-source").fill("HLT");assert.equal(await get("cpu-polling-next").count(),0);
   }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Module designer protects lesson, example and clear replacements in English and Persian",async()=>{
+ const url="http://127.0.0.1:4393";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4393","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:520,height:900},reducedMotion:"reduce"});
+   try{
+    await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const get=id=>page.getByTestId(id);
+    const key="mano.classroom.session-draft.v1.module-composer";
+    const saved=()=>page.evaluate(k=>sessionStorage.getItem(k),key);
+    await page.goto(url);await get("nav-learn").click();await get("jump-academy-capture").click();
+    await get("module-designer").locator("summary").click();
+    await get("module-edges").fill("7");
+    await get("module-lesson-load").click();await get("module-draft-keep").press("Escape");
+    assert.equal(await get("module-edges").inputValue(),"7");
+    await get("module-add").click();await get("module-param-M1-value").fill("3");
+    await page.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k)).recipe.instances[0]?.params.value===3,key);
+    const original=await saved(),prompt=get("module-draft-confirm");
+    for(const action of ["module-lesson-load","module-load-example","module-clear"]){
+     const trigger=get(action);
+     await trigger.click();
+     await prompt.waitFor({timeout:2000});
+     assert.equal(await get("module-draft-keep").evaluate(el=>document.activeElement===el),true);
+     assert.equal(await get("module-param-M1-value").inputValue(),"3");
+     assert.equal(await saved(),original);
+     assert.equal(await get("module-edges").isDisabled(),true);
+     await page.keyboard.press(action==="module-load-example"?"Enter":"Escape");
+     assert.equal(await prompt.count(),0);
+     assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+     assert.equal(await saved(),original);
+    }
+    await get("module-lesson-load").click();
+    await get("module-draft-replace").click();
+    assert.equal(await get("module-instance-M1").count(),0);
+    assert.equal(await get("module-apply").isEnabled(),true);
+    assert.equal(await get("arch-node-Q").count(),1);
+    await get("module-undo").click();
+    assert.equal(await get("module-param-M1-value").inputValue(),"3");
+    assert.equal(await get("module-edges").inputValue(),"7");
+    await get("module-clear").click();await get("module-draft-replace").click();
+    await get("module-lesson-load").click();assert.equal(await prompt.count(),0);
+    assert.equal(await get("module-apply").isEnabled(),true);
+    await get("module-lesson-load").click();assert.equal(await prompt.count(),0);
+    await page.reload();await get("nav-learn").click();await get("jump-academy-capture").click();
+    await get("module-designer").locator("summary").click();
+    assert.equal(await get("module-draft-recovery").getAttribute("data-restored"),"true");
+    assert.equal(await get("module-apply").isEnabled(),true);
+   }finally{await page.close();}
+  }
  }finally{await browser?.close();server.kill();}
 });

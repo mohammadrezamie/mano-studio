@@ -28,3 +28,7 @@ Owner directive, 10 December 2026. Scope: Mano Studio only; all development agen
 - Are the applicable exact-source test evidence, known limitations and independent release gates preserved?
 
 A documentation-only owner-governance change does not require an artificial application build or new release. Validate the policy text and exact repository diff, preserve branch histories and record the affected branches. This exception does not apply to runtime changes.
+
+## Owner clarification — continuation means sustained execution (13 December 2026)
+
+For every continuation request, pursue the most impactful feasible coherent milestone through implementation, evidence and safe integration, rather than returning after the first minor edit or routine test poll. If external qualification is running, advance compatible work or resolve a different concrete blocker; preserve the active exact head and avoid redundant full builds. Keep a durable English continuation record in a milestone document, issue or PR with outcomes, source identity, actual checks, blockers and next action. Do not pad the record with repeated status-only entries or manufacture changes merely to appear busy. Session/tool limitations and external gates must be reported honestly. The owner expects high-quality progress, not a promised duration or asynchronous assistant activity.

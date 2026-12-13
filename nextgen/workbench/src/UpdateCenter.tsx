@@ -1,5 +1,7 @@
 import {readPreference,writePreference} from "./preferences";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import type {KeyboardEvent} from "react";
+import {readyToCheck,validOffer,validCheckReply,validProgress} from "./update-reply.js";
 import {CheckCircle2,Download,RefreshCw,ShieldCheck,X} from "lucide-react";
 
 type UpdateStatus={app_version:string;installed_channel:string;target:string;supported:boolean;updater_configured:boolean;package_qualified:boolean;automatic_checks_enabled:boolean;package_evidence?:string};
@@ -12,16 +14,6 @@ const copy={
  en:{title:"Update Center",close:"Close Update Center",installed:"Installed version",channel:"Release channel",target:"Package target",lastChecked:"Last successful check",never:"Not checked yet",check:"Check for updates",checking:"Checking…",install:"Install and restart",installing:"Preparing installer…",cancel:"Cancel download",stable:"Stable",beta:"Beta",preview:"Preview",browserOnly:"Update checks are available only in the installed desktop application.",unsupported:"This package is not a supported Windows x64 NSIS installation. Updates are disabled for this target.",keyMissing:"Secure updates are disabled in this build because the owner-controlled Minisign public key has not been provisioned. No network request was made.",packageUnqualified:"Updates remain disabled until installed package identity and channel isolation are verified.",channelSwitch:"Changing channels requires a verified backup and rollback path. This build only checks its installed channel.",noUpdate:"You are already using the latest qualified version for this channel.",available:"A new version is available.",notes:"Release notes",size:"Download size",sha:"SHA-256",safety:"The installer is re-checked against the selected channel, signed version, exact asset URL, digest and package size before it can run.",confirm:"Install version {version} now? Save your work first. Mano Studio will close while the verified installer runs.",cancelled:"Cancellation requested.",download:"Downloading",verify:"Verifying signature and digest",launch:"Launching installer",failed:"Update could not be completed.",desktop:"Desktop application",notReady:"The update service is not configured for this preview build.",codes:{SIGNING_KEY_NOT_CONFIGURED:"The owner-controlled update verification key is not configured.",UNSUPPORTED_TARGET:"Only installed Windows x64 NSIS builds are supported.",CHANNEL_SWITCH_REQUIRES_BACKUP:"Channel switching is not enabled until backup and rollback are ready.",UPDATE_AVAILABLE:"A new version is available.",UP_TO_DATE:"No update is available.",NETWORK_OR_SIGNATURE:"The feed could not be checked or was rejected.",UPDATE_CHANGED:"The candidate changed. Check again before installing.",UPDATE_SIGNATURE_INVALID:"The installer signature or signed version did not verify.",UPDATE_DIGEST_MISMATCH:"The installer digest did not match.",DOWNLOAD_CANCELLED:"The download was cancelled.",UPDATE_NOT_DOWNLOADING:"The update is no longer in its download phase.",CANCEL_NOT_AVAILABLE:"Verification or installation has started, so the download can no longer be cancelled.",CANCEL_ALREADY_REQUESTED:"Cancellation has already been requested.",NO_UPDATE_RUNNING:"There is no active download to cancel.",UPDATE_NO_LONGER_AVAILABLE:"The offered update is no longer available. Check again before installing.",UPDATE_BUSY:"An update operation is already in progress.",INVALID_CHANNEL:"Only the installed Stable or Beta channel can be checked.",INVALID_RELEASE:"The release feed or installer details did not pass validation.",FEED_FAILED:"The update feed could not be checked. Try again later.",DOWNLOAD_FAILED:"The installer could not be downloaded or verified. No update was installed.",INSTALL_FAILED:"The verified installer could not be started. The current version was not changed.",GENERIC_ERROR:"The update operation could not be completed. Try checking again."}},
  fa:{title:"مرکز به‌روزرسانی",close:"بستن مرکز به‌روزرسانی",installed:"نسخه نصب‌شده",channel:"کانال انتشار",target:"نوع بسته",lastChecked:"آخرین بررسی موفق",never:"هنوز بررسی نشده",check:"بررسی به‌روزرسانی",checking:"در حال بررسی…",install:"نصب و راه‌اندازی مجدد",installing:"آماده‌سازی نصب‌کننده…",cancel:"لغو دانلود",stable:"پایدار",beta:"بتا",preview:"پیش‌نمایش",browserOnly:"بررسی به‌روزرسانی فقط در نسخه دسکتاپ نصب‌شده در دسترس است.",unsupported:"این بسته، نصب ویندوز ۶۴ بیتی NSIS پشتیبانی‌شده نیست؛ به‌روزرسانی غیرفعال است.",keyMissing:"به‌روزرسانی امن در این ساخت غیرفعال است؛ کلید عمومی امضای Minisign که باید توسط مالک پروژه تأمین شود هنوز تنظیم نشده است. هیچ درخواست شبکه‌ای ارسال نشد.",packageUnqualified:"تا تأیید هویت بستهٔ نصب‌شده و جداسازی کانال‌ها، به‌روزرسانی غیرفعال است.",channelSwitch:"تغییر کانال به نسخه پشتیبان و مسیر بازگشت تأییدشده نیاز دارد. این ساخت فقط کانال نصب‌شده را بررسی می‌کند.",noUpdate:"در حال حاضر آخرین نسخه تأییدشده این کانال را دارید.",available:"نسخه جدیدی در دسترس است.",notes:"یادداشت‌های انتشار",size:"حجم دانلود",sha:"اثر انگشت SHA-256",safety:"پیش از اجرا، کانال، نسخه امضاشده، نشانی دقیق فایل، هش و اندازه بسته دوباره اعتبارسنجی می‌شوند.",confirm:"نسخه {version} نصب شود؟ ابتدا کارتان را ذخیره کنید. هنگام اجرای نصب‌کننده تأییدشده، مانو استودیو بسته می‌شود.",cancelled:"درخواست لغو ثبت شد.",download:"در حال دانلود",verify:"بررسی امضا و هش",launch:"اجرای نصب‌کننده",failed:"به‌روزرسانی انجام نشد.",desktop:"برنامه دسکتاپ",notReady:"سرویس به‌روزرسانی برای این نسخه پیش‌نمایش پیکربندی نشده است.",codes:{SIGNING_KEY_NOT_CONFIGURED:"کلید تأیید به‌روزرسانی که باید توسط مالک پروژه تأمین شود تنظیم نشده است.",UNSUPPORTED_TARGET:"فقط نسخه نصب‌شده ویندوز ۶۴ بیتی NSIS پشتیبانی می‌شود.",CHANNEL_SWITCH_REQUIRES_BACKUP:"تغییر کانال تا آماده‌شدن پشتیبان و بازیابی فعال نیست.",UPDATE_AVAILABLE:"نسخه جدیدی در دسترس است.",UP_TO_DATE:"نسخه جدیدی موجود نیست.",NETWORK_OR_SIGNATURE:"بررسی فید ناموفق بود یا پاسخ آن رد شد.",UPDATE_CHANGED:"نسخه پیشنهادی تغییر کرده است؛ پیش از نصب دوباره بررسی کنید.",UPDATE_SIGNATURE_INVALID:"امضای نصب‌کننده یا نسخه امضاشده تأیید نشد.",UPDATE_DIGEST_MISMATCH:"هش نصب‌کننده مطابقت ندارد.",DOWNLOAD_CANCELLED:"دانلود لغو شد.",UPDATE_NOT_DOWNLOADING:"به‌روزرسانی دیگر در مرحله دانلود نیست.",CANCEL_NOT_AVAILABLE:"بررسی امضا یا نصب آغاز شده است و دیگر نمی‌توان دانلود را لغو کرد.",CANCEL_ALREADY_REQUESTED:"درخواست لغو قبلاً ثبت شده است.",NO_UPDATE_RUNNING:"دانلود فعالی برای لغو وجود ندارد.",UPDATE_NO_LONGER_AVAILABLE:"به‌روزرسانی پیشنهادی دیگر در دسترس نیست؛ دوباره بررسی کنید.",UPDATE_BUSY:"عملیات به‌روزرسانی دیگری در حال اجراست.",INVALID_CHANNEL:"فقط کانال نصب‌شده پایدار یا بتا قابل بررسی است.",INVALID_RELEASE:"اطلاعات انتشار یا فایل نصب با سیاست اعتبارسنجی مطابقت ندارد.",FEED_FAILED:"دریافت یا بررسی فید به‌روزرسانی ناموفق بود. بعداً دوباره تلاش کنید.",DOWNLOAD_FAILED:"دانلود یا بررسی فایل نصب‌کننده ناموفق بود؛ نسخه فعلی تغییری نکرد.",INSTALL_FAILED:"اجرای نصب‌کننده تأییدشده ناموفق بود؛ نسخه فعلی حفظ شد.",GENERIC_ERROR:"عملیات به‌روزرسانی انجام نشد. دوباره بررسی کنید."}}
 };
-function validOffer(value:unknown,channel:"stable"|"beta",installed:string):value is UpdateCandidate{
- if(typeof value!=="object"||value===null)return false;
- const v=value as Partial<UpdateCandidate>;
- if(typeof v.version!=="string"||v.version.length>64||v.version===installed||
-    !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.[1-9][0-9]*)?$/.test(v.version)||
-    v.version.includes("-beta.")!==(channel==="beta"))return false;
- return typeof v.sha256==="string"&&/^[a-f0-9]{64}$/.test(v.sha256)&&
-    typeof v.size_bytes==="number"&&Number.isSafeInteger(v.size_bytes)&&v.size_bytes>0&&v.size_bytes<=512*1024*1024&&
-    typeof v.notes==="string"&&(v.published_at===null||typeof v.published_at==="string");
-}
 function formatBytes(n:number,lang:"en"|"fa"){return new Intl.NumberFormat(lang==="fa"?"fa-IR":"en-US",{maximumFractionDigits:1}).format(n/1024/1024)+(lang==="fa"?" مگابایت":" MB");}
 function errorText(code:string,fallback:string,lang:"en"|"fa"){
  const codes=copy[lang].codes as Record<string,string>;
@@ -44,24 +36,54 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  const [notice,setNotice]=useState("");
  const [progress,setProgress]=useState<Progress|null>(null);
  const [lastChecked,setLastChecked]=useState("");
- const canCheck=status?.supported===true&&status.updater_configured===true&&status.package_qualified===true&&status.target==="windows-x86_64-nsis"&&status.installed_channel===channel;
+ const canCheck=readyToCheck(status,channel);
+ const installTotal=useRef<number|null>(null);
+ const installProgress=useRef<Progress|null>(null);
+ const [loadingStatus,setLoadingStatus]=useState(Boolean(invoke));
  // Old lastChecked recorded attempts, including failures. Do not migrate it as success.
  const successKey=status&&(status.installed_channel==="stable"||status.installed_channel==="beta")?"mano.update.lastSuccess.v1."+status.installed_channel+"."+status.app_version:null;
  useEffect(()=>{
   const saved=successKey?readPreference(successKey):null;
   setLastChecked(saved&&Number.isFinite(Date.parse(saved))?saved:"");
  },[successKey]);
- const channelLabel=useMemo(()=>channel==="stable"?t.stable:t.beta,[channel,t]);
+ const dialogRef=useRef<HTMLElement>(null),closeRef=useRef<HTMLButtonElement>(null),phaseRef=useRef<HTMLHeadingElement>(null);
+ const installSequence=useRef(0),cancelInFlight=useRef(false);
+ const [cancelling,setCancelling]=useState(false),[cancelRequested,setCancelRequested]=useState(false);
+ useLayoutEffect(()=>{closeRef.current?.focus();},[]);
+ useLayoutEffect(()=>{
+  const dialog=dialogRef.current,focused=document.activeElement;
+  if(!dialog)return;
+  if(!focused||!dialog.contains(focused)||(focused instanceof HTMLButtonElement&&focused.disabled)||(focused instanceof HTMLSelectElement&&focused.disabled)){
+   if(busy)phaseRef.current?.focus();else closeRef.current?.focus();
+  }
+ },[busy,progress?.phase,cancelling,cancelRequested]);
+ function close(){if(!busy)onClose();}
+ function keyboard(event:KeyboardEvent<HTMLElement>){
+  if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();return;}
+  if(event.key!=="Tab")return;
+  const items=Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), summary")).filter(el=>el.getClientRects().length>0);
+  const first=items[0],last=items.at(-1),focused=event.currentTarget.ownerDocument.activeElement;
+  if(!first){event.preventDefault();phaseRef.current?.focus();return;}
+  if(event.shiftKey&&(focused===first||!items.includes(focused as HTMLElement))){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey&&(focused===last||!items.includes(focused as HTMLElement))){event.preventDefault();first.focus();}
+ }
  useEffect(()=>{
   let alive=true,unlisten:(()=>void)|undefined;
   if(!invoke)return;
   void invoke<UpdateStatus>("update_center_status").then(value=>{
    if(!alive)return;
+   if(!value||typeof value.app_version!=="string"||typeof value.installed_channel!=="string"||typeof value.target!=="string"){setError(copy[lang].codes.INVALID_RELEASE);return;}
    setStatus(value);
    if(value.installed_channel==="stable"||value.installed_channel==="beta")setChannel(value.installed_channel);
-  }).catch(()=>{if(alive)setError(copy[lang].codes.GENERIC_ERROR);});
+  }).catch(()=>{if(alive)setError(copy[lang].codes.GENERIC_ERROR);}).finally(()=>{if(alive)setLoadingStatus(false);});
   const listen=api?.event?.listen;
-  if(listen)void listen<Progress>("mano-update-progress",event=>{if(alive){setProgress(event.payload);setBusy(true);}}).then(stop=>{if(alive)unlisten=stop;else stop();}).catch(()=>{if(alive)setError(copy[lang].codes.GENERIC_ERROR);});
+  if(listen)void listen<Progress>("mano-update-progress",event=>{
+   if(!alive||!validProgress(event.payload,installTotal.current))return;
+   const previous=installProgress.current,next=event.payload;
+   const phases=["download","verifying","installing"];
+   if(previous&&(next.downloaded<previous.downloaded||phases.indexOf(next.phase)<phases.indexOf(previous.phase)))return;
+   installProgress.current=next;setProgress(next);
+  }).then(stop=>{if(alive)unlisten=stop;else stop();}).catch(()=>{if(alive)setError(copy[lang].codes.GENERIC_ERROR);});
   return()=>{alive=false;unlisten?.();};
  },[lang]);
  async function check(){
@@ -73,9 +95,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
     setError(errorText(typeof response?.code==="string"?response.code:"GENERIC_ERROR","",lang));
     return;
    }
-   if(response.channel!==status.installed_channel||response.current_version!==status.app_version||
-      (response.available===false?(response.code!=="UP_TO_DATE"||response.update!=null):
-       (response.available!==true||response.code!=="UPDATE_AVAILABLE"||!validOffer(response.update,channel,status.app_version)))){
+   if(!validCheckReply(status,response)){
     setError(t.codes.INVALID_RELEASE);return;
    }
    const stamp=new Date().toISOString();setLastChecked(stamp);writePreference(successKey,stamp);
@@ -86,7 +106,11 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  async function install(){
   if(!invoke||!status||!canCheck||busy||!result?.update||result.ok!==true||result.available!==true||!validOffer(result.update,channel,status.app_version))return;
   if(!window.confirm(t.confirm.replace("{version}",result.update.version)))return;
-  setBusy(true);setError("");setNotice("");setProgress({phase:"download",downloaded:0,total:result.update.size_bytes});
+  setBusy(true);setError("");setNotice("");
+  installSequence.current++;cancelInFlight.current=false;setCancelling(false);setCancelRequested(false);
+  installTotal.current=result.update.size_bytes;
+  installProgress.current={phase:"download",downloaded:0,total:result.update.size_bytes};
+  setProgress(installProgress.current);
   try{
    const response=await invoke<ActionResult>("install_update",{channel,expectedVersion:result.update.version,expectedSha256:result.update.sha256,expectedSizeBytes:result.update.size_bytes});
    if(!response.ok){
@@ -94,12 +118,18 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
     setError(errorText(response.code,response.message,lang));
    }else setNotice(response.message);
   }catch{setError(t.codes.GENERIC_ERROR);}
-  finally{setBusy(false);}
+  finally{installTotal.current=null;installProgress.current=null;installSequence.current++;cancelInFlight.current=false;setCancelling(false);setCancelRequested(false);setBusy(false);}
  }
  async function cancel(){
-  if(!invoke)return;
-  try{const response=await invoke<ActionResult>("cancel_update");if(!response.ok)setError(errorText(response.code,response.message,lang));else setNotice(t.cancelled);}
-  catch{setError(t.codes.GENERIC_ERROR);}
+  if(!invoke||installTotal.current===null||installProgress.current?.phase!=="download"||cancelRequested||cancelInFlight.current)return;
+  const sequence=installSequence.current;cancelInFlight.current=true;setCancelling(true);
+  try{
+   const response=await invoke<ActionResult>("cancel_update");
+   if(sequence!==installSequence.current)return;
+   if(!response.ok)setError(errorText(response.code,response.message,lang));
+   else{setCancelRequested(true);setNotice(t.cancelled);}
+  }catch{if(sequence===installSequence.current)setError(t.codes.GENERIC_ERROR);}
+  finally{if(sequence===installSequence.current){cancelInFlight.current=false;setCancelling(false);}}
  }
  const progressText=progress?.phase==="download"?t.download:progress?.phase==="verifying"?t.verify:progress?.phase==="installing"?t.launch:"";
  const desktopAvailable=Boolean(invoke);
@@ -112,14 +142,14 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
    observed==="unsupported"?(fa?"بررسی ثبت نصب پشتیبانی نمی‌شود":"Registration observation unsupported"):
    observed==="unverified"?(fa?"ثبت نصب تأیید نشده":"Registration unverified"):(fa?"اطلاعات ثبت نصب در دسترس نیست":"Registration evidence unavailable");
  const condition=(value:boolean)=>value?(fa?"تأیید شده":"Confirmed"):(fa?"تأیید نشده":"Not confirmed");
- return <div className="overlay updateOverlay" onKeyDown={e=>{if(e.key==="Escape")onClose();}}>
-  <section className="glass dialog updateDialog" role="dialog" aria-modal="true" aria-label={t.title}>
-   <header className="updateHeader"><div><span className="eyebrow">MANO STUDIO · GEN 2</span><h2>{t.title}</h2></div><button className="icon" aria-label={t.close} onClick={onClose}><X size={18}/></button></header>
+ return <div className="overlay updateOverlay">
+  <section ref={dialogRef} className="glass dialog updateDialog" role="dialog" aria-modal="true" aria-label={t.title} aria-busy={busy} onKeyDown={keyboard}>
+   <header className="updateHeader"><div><span className="eyebrow">MANO STUDIO · GEN 2</span><h2 ref={phaseRef} tabIndex={-1}>{t.title}</h2></div><button ref={closeRef} className="icon" aria-label={t.close} disabled={busy} onClick={close}><X size={18}/></button></header>
    {desktopAvailable&&status?<div className="updateMeta">
     <div><span>{t.installed}</span><strong dir="ltr">{status.app_version}</strong></div>
     <div><span>{t.channel}</span><strong>{status.installed_channel==="stable"?t.stable:status.installed_channel==="beta"?t.beta:t.preview}</strong></div>
     <div><span>{t.target}</span><strong dir="ltr">{status.target}</strong></div>
-   </div>:<p className="updateNotice">{t.browserOnly}</p>}
+   </div>:<p className="updateNotice" role="status">{!desktopAvailable?t.browserOnly:loadingStatus?(fa?"در حال خواندن وضعیت نصب…":"Reading installed package status…"):(fa?"وضعیت نصب در دسترس نیست؛ بررسی به‌روزرسانی غیرفعال است.":"Installed package status is unavailable; update checks are disabled.")}</p>}
    {desktopAvailable&&status&&<details className="updateDigest" data-testid="update-readiness">
     <summary>{fa?"جزئیات آمادگی و امنیت به‌روزرسانی":"Update readiness and security details"}</summary>
     <div className="updateMeta">
@@ -144,11 +174,12 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
     <details className="updateDigest"><summary>{t.sha}</summary><code>{result.update.sha256}</code></details>
     <button className="primary" onClick={()=>void install()} disabled={!canCheck||busy}><Download size={15}/>{busy?t.installing:t.install}</button>
    </div>}
-   {progress&&<div className="updateProgress"><div><span>{progressText}</span><span dir="ltr">{formatBytes(progress.downloaded,lang)} / {formatBytes(progress.total,lang)}</span></div><progress max={progress.total||1} value={progress.downloaded}/><button className="secondary" onClick={()=>void cancel()} disabled={!busy||progress?.phase!=="download"}>{t.cancel}</button></div>}
+   {progress&&<div className="updateProgress"><div><span>{progressText}</span><span dir="ltr">{formatBytes(progress.downloaded,lang)} / {formatBytes(progress.total,lang)}</span></div><progress aria-label={progressText} max={progress.total||1} value={progress.downloaded}/><button className="secondary" onClick={()=>void cancel()} disabled={!busy||progress?.phase!=="download"||cancelling||cancelRequested}>{cancelling?(fa?"در حال درخواست لغو…":"Requesting cancellation…"):cancelRequested?t.cancelled:t.cancel}</button></div>}
    {error&&<p className="updateNotice" role="alert">{error}</p>}
    {notice&&<p className="updateNotice" role="status">{notice}</p>}
    <p className="updateSafety"><ShieldCheck size={16}/>{t.safety}</p>
-   <div className="updateFooter"><span>{t.desktop}</span><button onClick={onClose}>{t.close}</button></div>
+   {busy&&<p className="hint" role="status">{fa?"این پنجره تا پایان عملیات باز می‌ماند. دانلود را می‌توانید پیش از مرحله بررسی امضا لغو کنید.":"This window stays open until the operation finishes. A download can be cancelled before signature verification."}</p>}
+   <div className="updateFooter"><span>{t.desktop}</span><button disabled={busy} onClick={close}>{t.close}</button></div>
   </section>
  </div>;
 }

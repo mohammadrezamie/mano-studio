@@ -1,0 +1,17 @@
+# Chapter 12 trace literacy — memory learning checkpoint
+
+Build on the native CacheLab and VirtualMemoryLab, not a second simulator. Show exact address-bit partitions (10-bit cache word address, 8-bit virtual address, 6-bit physical address); for fully associative cache the set field has zero bits. Physical page translation uses the validated native frame. Rates use only recorded prefix counters, never timing guesses; flush is not a cache access, TLB miss is not necessarily page fault. A shared keyboard-operable range seeks recorded steps without additional IPC, and each comparison remains synchronized. Source parsing is memoized on source changes; no timing benchmark claimed. Keep browser preview native execution disabled. Original bilingual labels and scoped responsive styling.
+
+Tests: 4096 cache address/mapping combinations and 1024 page/frame combinations, bounds and rate behavior; extend both existing bilingual native-response browser fixtures. Pure presentation tests and exact integrated browser/native checks required before merge. Graphify 23ac478 main index queried for LearnIndex and CacheLab; current CacheLab is not indexed, so exact forward code and existing native-response fixtures determine scope. This branch is stacked on the in-flight #694, not a public release or a substitute for its qualification.
+
+## Integrated native startup regression repair
+
+The #694 browser run 49083143693 failed its original startup readiness assertion: the installed readiness script clicked Close Update Center and immediately invoked the nonzero circuit probe while the React workspace was still inert. Preserve the existing assertion and require the actual modal to detach, the workspace to unlock and the opener to regain focus before proceeding. Add those observable conditions to the startup browser fixture. This is a real readiness sequencing repair, not a bypass of inert or a relaxed test. Include the repair in this stacked memory learning candidate instead of repeating a separate full package build. Graphify 23ac478 Workbench impact and actual desktop readiness script inspected. Native package qualification remains pending.
+
+## Per-step changes
+
+Compare consecutive validated native frames to expose changed cache lines (tag, dirty bit or valid words) and physical frames (owner or resident data). Initial state is the documented cold/zero state; timestamp-only hits are not presented as data changes. Paging metadata/TLB updates are deliberately not counted as physical RAM changes. The UI presents bounded compact summaries rather than an extra engine. Added focused synthetic transition checks; no native IPC is added by moving the trace position.
+
+## Focused evidence and final boundary checks
+
+All five pure presentation test bodies ran from the exact committed helper and test source in an isolated JavaScript runtime with a minimal assertion adapter: 19,496 assertions passed, covering 5,120 address/mapping combinations, rates and semantic snapshot changes. This is not the Node/browser/native CI result. The revised desktop readiness script parsed successfully. Reject malformed unallocated physical RAM rows before rendering, bound programmatic source length, and add accessible scrollable tables and bilingual browser assertions for both per-step summaries and malformed IPC rejection. Full integrated qualification remains required. Owner policy #696 is carried into this branch; main product roadmap is canonical. No release gate is waived.
