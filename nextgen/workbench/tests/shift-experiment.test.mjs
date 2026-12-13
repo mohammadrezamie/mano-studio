@@ -40,9 +40,10 @@ function reply(ex){
 }
 test("Verifier rejects malformed native replies, changed word, skip, boundary and incomplete halt",()=>{
  for(const dir of ["left","right","arithmetic"])for(const n of [0,1,16])for(const ac of [0,1,0x8000,0xffff])for(const e of [0,1]){
-  const ex=shiftExperiment(ac,e,dir,n),translation={assembly:ex.assembly},trace=reply(ex);
+  const ex=shiftExperiment(ac,e,dir,n),translation={assembly:ex.assembly,guidance:ex.guidance},trace=reply(ex);
   assert.deepEqual(verifyShiftExecution(ex,translation,trace),{clocks:trace.frames.length,executed:ex.steps,...ex.final});
-  assert.equal(verifyShiftExecution(ex,{assembly:"HLT"},trace),null);
+  assert.equal(verifyShiftExecution(ex,{assembly:"HLT",guidance:ex.guidance},trace),null);
+  assert.equal(verifyShiftExecution(ex,{assembly:ex.assembly,guidance:null},trace),null);
   for(const mutate of [t=>t.image[0][1]^=1,t=>t.image.push(t.image[0]),t=>t.frames.pop(),t=>t.stop="LIMIT",t=>t.initial.pc=0,t=>t.frames.at(-1).registers.e=2,t=>t.frames.at(-1).registers.pc=0,t=>t.frames.at(-1).registers.ac^=1,t=>t.frames.at(-1).source_line++,t=>t.frames[0].memory_write=[512,1],t=>t.frames[0].interrupt=true,t=>t.frames[0].registers.sc=0,t=>t.device_events=[{}]]){
    const bad=reply(ex);mutate(bad);assert.equal(verifyShiftExecution(ex,translation,bad),null);
   }

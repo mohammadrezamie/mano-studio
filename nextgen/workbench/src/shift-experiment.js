@@ -46,12 +46,13 @@ export function shiftExperiment(ac,e,direction,count){
  const final=frames.at(-1);
  boundaries.push({line:ops.length+1,ac:final.ac,e:final.e,pc:pc+1,clock:clock+4,running:false});
  return {rtl:"AC ← AC "+operator+" "+count,assembly:block.join("\n"),
+  guidance:count===0?"MANO_SEQUENCE_WRAP16":direction==="arithmetic"?"MANO_SEQUENCE_ARITHMETIC_SHIFT_E":"MANO_SEQUENCE_SHIFT_E",
   program:["ORG 100",...ops,"ORG 200","HEX "+hex(ac),"END"].join("\n"),
   image:expectedImage,boundaries,steps:frames.length-1,final:{ac:final.ac,e:final.e}};
 }
 const record=x=>typeof x==="object"&&x!==null&&!Array.isArray(x);
 export function verifyShiftExecution(experiment,translation,trace){
- if(!experiment||!record(translation)||translation.assembly!==experiment.assembly||
+ if(!experiment||!record(translation)||translation.assembly!==experiment.assembly||translation.guidance!==experiment.guidance||
    !record(trace)||trace.stop!=="HALT"||!Array.isArray(trace.frames)||!Array.isArray(trace.image)||
    trace.image.length!==experiment.image.length||trace.frames.length!==experiment.boundaries.at(-1).clock||
    !record(trace.initial)||trace.initial.pc!==0x100||trace.initial.ac!==0||trace.initial.e!==false||trace.initial.running!==true||trace.initial.sc!==0)return null;

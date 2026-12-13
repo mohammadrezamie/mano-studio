@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {chromium} from "playwright";
+import {shiftExperiment} from "../src/shift-experiment.js";
 test("Logical-shift mini-lab shows real bit changes, reset and locale independently of native IPC",async()=>{
  const url="http://127.0.0.1:4398",server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4398","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -56,6 +57,49 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     await get("rtl-example-search").fill("Clear accumulator");assert.equal(await get("shift-lesson").count(),0);
    }finally{await page.close();}
+   // Synthetic IPC responses test UI cancellation/mismatch handling only.
+   // Native success is separately exercised by the installed desktop probe.
+   const nativePage=await browser.newPage({viewport:{width:720,height:900}});
+   try{
+    const ex=shiftExperiment(0xa003,1,"arithmetic",1);
+    const frames=[];
+    for(const b of ex.boundaries){
+     const first=frames.length===0;
+     while(frames.length+1<b.clock)frames.push({registers:{sc:1,running:true},memory_write:null});
+     frames.push({timing:first?5:3,source_line:b.line,memory_write:null,registers:{ac:b.ac,e:b.e===1,pc:b.pc,sc:0,running:b.running}});
+    }
+    await nativePage.addInitScript(({lang,ex,frames})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.shiftMode="defer";window.shiftCalls=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="translate_rtl"){
+       window.shiftCalls.push(command);
+       if(window.shiftMode==="defer")await new Promise(resolve=>window.finishShift=resolve);
+       return {assembly:window.shiftMode==="wrong"?"HLT":ex.assembly,lines:[1],guidance:ex.guidance};
+      }
+      if(command==="trace_cpu"){window.shiftCalls.push(command);return {stop:"HALT",initial:{pc:256,ac:0,e:false,running:true,sc:0},image:ex.image,frames};}
+      return null;
+     }}};
+    },{lang,ex,frames});
+    const get=id=>nativePage.getByTestId(id);
+    await nativePage.goto(url);await get("nav-rtl").click();await get("rtl-library-toggle").click();
+    await get("rtl-example-search").fill("AC ASR 1");await nativePage.locator('[data-example="arithmetic-shift-right"]').click();
+    await get("shift-native-verify").click();await nativePage.waitForFunction(()=>typeof window.finishShift==="function");
+    await get("shift-initial-ac").fill("0001");
+    assert.equal(await get("shift-native-verify").isDisabled(),true);
+    await nativePage.evaluate(()=>window.finishShift());
+    await nativePage.waitForFunction(()=>!document.querySelector('[data-testid="shift-native-verify"]').disabled);
+    assert.deepEqual(await nativePage.evaluate(()=>window.shiftCalls),["translate_rtl"]);
+    assert.equal(await get("shift-native-status").getAttribute("data-status"),"idle");
+    await get("shift-initial-ac").fill("A003");
+    await nativePage.evaluate(()=>window.shiftMode="wrong");await get("shift-native-verify").click();
+    await nativePage.waitForFunction(()=>document.querySelector('[data-testid="shift-native-status"]').dataset.status==="mismatch");
+    assert.deepEqual(await nativePage.evaluate(()=>window.shiftCalls),["translate_rtl","translate_rtl"]);
+    await nativePage.evaluate(()=>window.shiftMode="ok");await get("shift-native-verify").click();
+    await nativePage.waitForFunction(()=>document.querySelector('[data-testid="shift-native-status"]').dataset.status==="match");
+    assert.deepEqual(await nativePage.evaluate(()=>window.shiftCalls),["translate_rtl","translate_rtl","translate_rtl","trace_cpu"]);
+    await get("shift-predict").check();assert.equal(await get("shift-native-status").count(),0);
+   }finally{await nativePage.close();}
   }
  }finally{await browser?.close();server.kill();}
 });

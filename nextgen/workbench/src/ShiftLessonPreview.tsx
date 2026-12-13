@@ -1,4 +1,4 @@
-import {useState,useMemo,useRef} from "react";
+import {useState,useMemo,useRef,useEffect} from "react";
 import {native,traceShiftProgram} from "./model";
 import {translate} from "./rtl";
 import {shiftComparison,shiftPrediction,shiftExperiment,verifyShiftExecution,shiftDirections} from "./shift-experiment.js";
@@ -12,6 +12,8 @@ export function ShiftLessonPreview({lang,lesson}:{lang:"en"|"fa";lesson:ShiftLes
  const [explore,setExplore]=useState(false),[predict,setPredict]=useState(false),[guess,setGuess]=useState(""),[guessE,setGuessE]=useState(0),[graded,setGraded]=useState(false);
  const [nativeStatus,setNativeStatus]=useState<"idle"|"running"|"match"|"mismatch"|"error">("idle"),[verified,setVerified]=useState<{clocks:number;executed:number;ac:number;e:number}|null>(null);
  const generation=useRef(0),flight=useRef(false);
+ const [nativeBusy,setNativeBusy]=useState(false);
+ useEffect(()=>()=>{generation.current++;},[]);
  const activeDirection=explore?direction:lesson.direction,activeCount=explore?count:lesson.count;
  const ac=parseShiftHex(input);
  const frames=useMemo(()=>ac===null?null:shiftLessonTrace(ac,initialE,activeDirection,activeCount),[ac,initialE,activeDirection,activeCount]);
@@ -22,19 +24,19 @@ export function ShiftLessonPreview({lang,lesson}:{lang:"en"|"fa";lesson:ShiftLes
  function invalidate(){generation.current++;setNativeStatus("idle");setVerified(null);setGraded(false);setGuess("");setGuessE(0);setStep(0);}
  async function verifyNative(){
   if(!native||!experiment||hidden||flight.current)return;
-  flight.current=true;const ticket=++generation.current;setNativeStatus("running");setVerified(null);
+  flight.current=true;setNativeBusy(true);const ticket=++generation.current;setNativeStatus("running");setVerified(null);
   try{
    const translation=await translate(experiment.rtl,"guided");
    if(ticket!==generation.current)return;
    // Do not execute arbitrary or altered translator output. The known
    // generated program must match the validated translated block bytewise.
-   if(translation.assembly!==experiment.assembly){setNativeStatus("mismatch");return;}
+   if(translation.assembly!==experiment.assembly||translation.guidance!==experiment.guidance){setNativeStatus("mismatch");return;}
    const trace=await traceShiftProgram(experiment.program);
    if(ticket!==generation.current)return;
    const result=verifyShiftExecution(experiment,translation,trace);
    setVerified(result);setNativeStatus(result?"match":"mismatch");
   }catch{if(ticket===generation.current)setNativeStatus("error");}
-  finally{flight.current=false;}
+  finally{flight.current=false;setNativeBusy(false);}
  }
  const directionLabel=(d:ShiftDirection)=>d==="left"?(fa?"منطقی چپ":"Logical left"):d==="right"?(fa?"منطقی راست":"Logical right"):(fa?"حسابی راست":"Arithmetic right");
  const last=frames?frames.length-1:0,position=Math.min(step,last);
@@ -67,7 +69,7 @@ export function ShiftLessonPreview({lang,lesson}:{lang:"en"|"fa";lesson:ShiftLes
    <input type="range" dir="ltr" data-testid="shift-step-range" aria-label={fa?"گام دستور اجراشده":"Executed instruction step"} min={0} max={last} step={1} value={position} onChange={e=>setStep(Number(e.target.value))}/>
    <div className="shiftActions"><button type="button" disabled={position===0} data-testid="shift-reset" onClick={()=>setStep(0)}>{fa?"ابتدا":"First"}</button><button type="button" disabled={position===0} data-testid="shift-prev" onClick={()=>setStep(position-1)}>{fa?"قبلی":"Previous"}</button><button type="button" disabled={position===last} data-testid="shift-next" onClick={()=>setStep(position+1)}>{fa?"بعدی":"Next"}</button><button type="button" disabled={position===last} data-testid="shift-last" onClick={()=>setStep(last)}>{fa?"نتیجه":"Result"}</button></div>
    {comparison&&<div className="shiftCompare" data-testid="shift-comparison"><strong>{fa?"مقایسه سه نوع شیفت با ورودی یکسان":"Compare three shifts on the same input"}</strong><table><thead><tr><th>{fa?"عملیات":"Operation"}</th><th dir="ltr">AC</th><th dir="ltr">E</th></tr></thead><tbody>{comparison.map(row=><tr key={row.direction} data-selected={row.direction===activeDirection} data-testid={"shift-compare-"+row.direction}><td>{directionLabel(row.direction)}</td><td dir="ltr">{hex(row.ac)}</td><td dir="ltr">{row.e}</td></tr>)}</tbody></table><p className="hint">{fa?"شیفت حسابی علامت را حفظ می‌کند؛ شیفت منطقی صفر وارد می‌کند. در تعداد صفر، AC و E ثابت‌اند.":"Arithmetic right shift preserves the sign; logical shifts insert zero. Count zero preserves both AC and E."}</p></div>}
-   <div className="shiftNative"><button type="button" data-testid="shift-native-verify" disabled={!native||nativeStatus==="running"||!experiment} onClick={verifyNative}>{fa?"تطبیق با موتور بومی":"Verify with native engine"}</button><p className="hint">{native?(fa?"تبدیل واقعی RTL و رد اجرای مستقل پردازنده، بدون تغییر پروژه یا نشست اشکال‌زدایی.":"Actual RTL translation and a separate CPU trace, without changing your project or debug session."):(fa?"تطبیق بومی در برنامه نصب‌شده در دسترس است.":"Native verification is available in the installed app.")}</p><p role="status" data-testid="shift-native-status" data-status={nativeStatus}>{nativeStatus==="running"?(fa?"در حال تطبیق…":"Verifying…"):nativeStatus==="match"&&verified?(fa?"همه مرزهای دستور منطبق‌اند.":"All instruction boundaries match.")+" "+verified.executed+" "+(fa?"دستور شیفت؛ ":"shift instructions; ")+verified.clocks+" "+(fa?"چرخه شامل آماده‌سازی و توقف":"clocks including setup and halt"):nativeStatus==="mismatch"?(fa?"عدم تطابق؛ نتیجه بومی تأیید نشد.":"Mismatch; native result not verified."):nativeStatus==="error"?(fa?"اجرای بومی موفق نبود.":"Native execution failed."):""}</p></div>
+   <div className="shiftNative"><button type="button" data-testid="shift-native-verify" disabled={!native||nativeBusy||!experiment} onClick={verifyNative}>{fa?"تطبیق با موتور بومی":"Verify with native engine"}</button><p className="hint">{native?(fa?"تبدیل واقعی RTL و رد اجرای مستقل پردازنده، بدون تغییر پروژه یا نشست اشکال‌زدایی.":"Actual RTL translation and a separate CPU trace, without changing your project or debug session."):(fa?"تطبیق بومی در برنامه نصب‌شده در دسترس است.":"Native verification is available in the installed app.")}</p><p role="status" data-testid="shift-native-status" data-status={nativeStatus}>{nativeStatus==="running"?(fa?"در حال تطبیق…":"Verifying…"):nativeBusy?(fa?"در حال پایان دادن به بررسی قبلی…":"Finishing previous verification…"):nativeStatus==="match"&&verified?(fa?"همه مرزهای دستور منطبق‌اند.":"All instruction boundaries match.")+" "+verified.executed+" "+(fa?"دستور شیفت؛ ":"shift instructions; ")+verified.clocks+" "+(fa?"چرخه شامل آماده‌سازی و توقف":"clocks including setup and halt"):nativeStatus==="mismatch"?(fa?"عدم تطابق؛ نتیجه بومی تأیید نشد.":"Mismatch; native result not verified."):nativeStatus==="error"?(fa?"اجرای بومی موفق نبود.":"Native execution failed."):""}</p></div>
    </>}
   </>}
  </section>;
