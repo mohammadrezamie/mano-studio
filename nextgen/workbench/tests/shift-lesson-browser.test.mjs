@@ -40,6 +40,20 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     await get("rtl-example-search").fill("AC ASR 16");await page.locator('[data-example="arithmetic-shift-full"]').click();
     assert.equal(await get("shift-final").innerText(),"FFFF · E=1");
     await get("shift-last").click();assert.match(await get("shift-step-label").innerText(),/64\/64 · CIR/);
+    await get("shift-explore").check();await get("shift-count").selectOption("1");await get("shift-direction").selectOption("right");
+    assert.equal(await get("shift-explore-rtl").innerText(),"AC ← AC >> 1");
+    assert.equal(await get("shift-final").innerText(),"5001 · E=1");
+    assert.equal(await get("shift-compare-arithmetic").locator("td").nth(1).innerText(),"D001");
+    await get("shift-predict").check();assert.equal(await get("shift-final").count(),0);assert.equal(await get("shift-comparison").count(),0);assert.equal(await get("shift-last").count(),0);
+    await get("shift-guess-ac").fill("D001");await get("shift-guess-e").selectOption("1");await get("shift-grade").click();assert.equal(await get("shift-feedback").getAttribute("data-correct"),"false");
+    assert.equal(await get("shift-final").innerText(),"5001 · E=1");
+    await get("shift-retry").click();assert.equal(await get("shift-final").count(),0);
+    await get("shift-guess-ac").fill("۵۰۰۱");await get("shift-guess-e").selectOption("1");await get("shift-grade").click();assert.equal(await get("shift-feedback").getAttribute("data-correct"),"true");
+    await get("shift-count").selectOption("0");assert.equal(await get("shift-feedback").count(),0);assert.equal(await get("shift-final").count(),0);
+    await get("shift-predict").uncheck();assert.equal(await get("shift-final").innerText(),"A003 · E=1");
+    assert.equal(await get("shift-native-verify").isDisabled(),true);
+    await get("shift-explore").uncheck();assert.equal(await get("shift-final").innerText(),"FFFF · E=1");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     await get("rtl-example-search").fill("Clear accumulator");assert.equal(await get("shift-lesson").count(),0);
    }finally{await page.close();}
   }

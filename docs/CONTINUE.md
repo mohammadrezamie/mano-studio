@@ -1,3 +1,7 @@
+## 2026-12-14 — configurable shift experiments and native instruction-boundary verification
+
+Extend the six integrated shift examples with adjustable direction/count, side-by-side results, prediction-first exercises and stateless real translator/CPU verification. [Details](GEN2_SHIFT_EXPERIMENT.md). Forward qualification pending; no released asset changes.
+
 ## 2026-12-14 — signed arithmetic right shift
 
 Explicit standalone guided ASR preserves two’s-complement sign with CLE/SPA/CME/CIR and reports final discarded bit. Two bilingual examples, symbol key, executed-step preview, signed decimal values, exhaustive semantic and round-trip tests. [Details](GEN2_GUIDED_ARITHMETIC_SHIFT.md). Qualification pending; frozen releases unchanged.

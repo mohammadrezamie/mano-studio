@@ -585,7 +585,23 @@ async function ready(){
     const result=await invoke("translate_rtl",{source,mode:preview.dataset.previewMode});
     if(result.assembly!==expected)throw Error("Catalog mismatch: "+button.dataset.example+" got "+result.assembly);
    }
+   // Real native translation and isolated CPU trace, via the actual lesson UI.
    stage=13;
+   for(const [id,expected] of [["logical-shift-zero","A003 · E=1"],["arithmetic-shift-full","FFFF · E=1"]]){
+    document.querySelector('[data-example="'+id+'"]').click();
+    await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample===id);
+    document.querySelector('[data-testid="shift-native-verify"]').click();
+    await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="shift-native-status"]')?.dataset.status));
+    if(document.querySelector('[data-testid="shift-native-status"]').dataset.status!=="match"||document.querySelector('[data-testid="shift-final"]').textContent!==expected)throw Error("Native shift lesson mismatch: "+id);
+   }
+   document.querySelector('[data-example="arithmetic-shift-right"]').click();
+   await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample==="arithmetic-shift-right");
+   const shiftInput=document.querySelector('[data-testid="shift-initial-ac"]');
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(shiftInput,"0001");shiftInput.dispatchEvent(new Event("input",{bubbles:true}));
+   await wait(()=>document.querySelector('[data-testid="shift-final"]')?.textContent==="0000 · E=1");
+   document.querySelector('[data-testid="shift-native-verify"]').click();
+   await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="shift-native-status"]')?.dataset.status));
+   if(document.querySelector('[data-testid="shift-native-status"]').dataset.status!=="match")throw Error("Native positive SPA skip lesson mismatch");
    document.querySelector('[data-testid="nav-cpu"]').click();
    await wait(()=>!document.querySelector('[data-testid="cpu-panel"]')?.hidden);
    document.querySelector('[data-testid="cpu-run"]').click();

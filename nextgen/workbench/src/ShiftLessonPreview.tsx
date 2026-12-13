@@ -1,15 +1,45 @@
-import {useState,useMemo} from "react";
+import {useState,useMemo,useRef} from "react";
+import {native,traceShiftProgram} from "./model";
+import {translate} from "./rtl";
+import {shiftComparison,shiftPrediction,shiftExperiment,verifyShiftExecution,shiftDirections} from "./shift-experiment.js";
 import {shiftLessonTrace,parseShiftHex} from "./shift-lesson.js";
-import type {ShiftLesson,ShiftFrame} from "./shift-lesson.js";
+import type {ShiftLesson,ShiftFrame,ShiftDirection} from "./shift-lesson.js";
 import "./shift-lesson.css";
 const hex=(n:number)=>n.toString(16).toUpperCase().padStart(4,"0");
 export function ShiftLessonPreview({lang,lesson}:{lang:"en"|"fa";lesson:ShiftLesson}){
  const fa=lang==="fa",[input,setInput]=useState("A003"),[initialE,setInitialE]=useState(1),[step,setStep]=useState(0);
+ const [direction,setDirection]=useState<ShiftDirection>(lesson.direction),[count,setCount]=useState(lesson.count);
+ const [explore,setExplore]=useState(false),[predict,setPredict]=useState(false),[guess,setGuess]=useState(""),[guessE,setGuessE]=useState(0),[graded,setGraded]=useState(false);
+ const [nativeStatus,setNativeStatus]=useState<"idle"|"running"|"match"|"mismatch"|"error">("idle"),[verified,setVerified]=useState<{clocks:number;executed:number;ac:number;e:number}|null>(null);
+ const generation=useRef(0),flight=useRef(false);
+ const activeDirection=explore?direction:lesson.direction,activeCount=explore?count:lesson.count;
  const ac=parseShiftHex(input);
- const frames=useMemo(()=>ac===null?null:shiftLessonTrace(ac,initialE,lesson.direction,lesson.count),[ac,initialE,lesson.direction,lesson.count]);
+ const frames=useMemo(()=>ac===null?null:shiftLessonTrace(ac,initialE,activeDirection,activeCount),[ac,initialE,activeDirection,activeCount]);
+ const comparison=useMemo(()=>ac===null?null:shiftComparison(ac,initialE,activeCount),[ac,initialE,activeCount]);
+ const experiment=useMemo(()=>ac===null?null:shiftExperiment(ac,initialE,activeDirection,activeCount),[ac,initialE,activeDirection,activeCount]);
+ const grade=graded&&ac!==null?shiftPrediction(ac,initialE,activeDirection,activeCount,guess,guessE):null;
+ const hidden=predict&&!graded;
+ function invalidate(){generation.current++;setNativeStatus("idle");setVerified(null);setGraded(false);setGuess("");setGuessE(0);setStep(0);}
+ async function verifyNative(){
+  if(!native||!experiment||hidden||flight.current)return;
+  flight.current=true;const ticket=++generation.current;setNativeStatus("running");setVerified(null);
+  try{
+   const translation=await translate(experiment.rtl,"guided");
+   if(ticket!==generation.current)return;
+   // Do not execute arbitrary or altered translator output. The known
+   // generated program must match the validated translated block bytewise.
+   if(translation.assembly!==experiment.assembly){setNativeStatus("mismatch");return;}
+   const trace=await traceShiftProgram(experiment.program);
+   if(ticket!==generation.current)return;
+   const result=verifyShiftExecution(experiment,translation,trace);
+   setVerified(result);setNativeStatus(result?"match":"mismatch");
+  }catch{if(ticket===generation.current)setNativeStatus("error");}
+  finally{flight.current=false;}
+ }
+ const directionLabel=(d:ShiftDirection)=>d==="left"?(fa?"منطقی چپ":"Logical left"):d==="right"?(fa?"منطقی راست":"Logical right"):(fa?"حسابی راست":"Arithmetic right");
  const last=frames?frames.length-1:0,position=Math.min(step,last);
  const current=frames?.[position],previous=frames?.[Math.max(0,position-1)],final=frames?.[last];
- const arithmetic=lesson.direction==="arithmetic";
+ const arithmetic=activeDirection==="arithmetic";
  const signed=(n:number)=>n>=32768?n-65536:n;
  const opNote=(op:ShiftFrame["op"])=>op==="SPA"?(current&&!(current.ac&0x8000)?(fa?"علامت صفر است؛ CME اجرا نمی‌شود.":"Sign is zero; CME is skipped."):(fa?"علامت یک است؛ CME اجرا می‌شود.":"Sign is one; CME is executed.")):op==="CME"?(fa?"علامت یک در E قرار می‌گیرد.":"E is complemented to one, copying the sign."):op==="CLE"?(fa?"E صفر می‌شود؛ AC ثابت می‌ماند.":"E is cleared; AC is unchanged."):op==="CIL"?(fa?"چرخش چپ E:AC؛ چون E صفر بود، صفر وارد AC می‌شود.":"Rotate E:AC left; the cleared E inserts zero."):op==="CIR"?(arithmetic?(fa?"چرخش راست؛ علامت از E وارد AC می‌شود.":"Rotate right; E inserts the sign bit."):(fa?"چرخش راست E:AC؛ چون E صفر بود، صفر وارد AC می‌شود.":"Rotate E:AC right; the cleared E inserts zero.")):op==="CMA"?(fa?"هر ۱۶ بیت AC معکوس می‌شوند؛ E ثابت است.":"All 16 AC bits are complemented; E is unchanged."):(fa?"وضعیت اولیه":"Initial state");
  function bitrow(value:ShiftFrame,compare?:ShiftFrame){
@@ -19,17 +49,26 @@ export function ShiftLessonPreview({lang,lesson}:{lang:"en"|"fa";lesson:ShiftLes
   </div>;
  }
  return <section className="shiftLesson" data-testid="shift-lesson">
-  <header><h4>{arithmetic?(fa?"آزمایشگاه شیفت حسابی راست":"Arithmetic right shift mini-lab"):(fa?"آزمایشگاه کوچک شیفت منطقی":"Logical shift mini-lab")}</h4><span className="chip" dir="ltr">{arithmetic?"ASR":lesson.direction==="left"?"<<":">>"} {lesson.count}</span></header>
+  <header><h4>{arithmetic?(fa?"آزمایشگاه شیفت حسابی راست":"Arithmetic right shift mini-lab"):(fa?"آزمایشگاه کوچک شیفت منطقی":"Logical shift mini-lab")}</h4><span className="chip" dir="ltr">{arithmetic?"ASR":activeDirection==="left"?"<<":">>"} {activeCount}</span></header>
   <p className="hint">{fa?"مدل آموزشی محلیِ وضعیت داده؛ نه اجرای موتور بومی، چرخه ساعت یا زمان‌بندی پردازنده.":"Local data-state teaching model; not native engine execution, clock cycles or CPU timing."}</p>
-  <div className="shiftInputs"><label>{fa?"AC اولیه (هگزادسیمال)":"Initial AC (hex)"}<input data-testid="shift-initial-ac" dir="ltr" spellCheck={false} autoComplete="off" maxLength={8} value={input} aria-invalid={ac===null} onChange={e=>{setInput(e.target.value);setStep(0);}}/></label><label className="shiftInitialE"><input type="checkbox" data-testid="shift-initial-e" checked={initialE===1} onChange={e=>{setInitialE(e.target.checked?1:0);setStep(0);}}/>E = {initialE}</label></div>
+  <div className="shiftInputs"><label>{fa?"AC اولیه (هگزادسیمال)":"Initial AC (hex)"}<input data-testid="shift-initial-ac" dir="ltr" spellCheck={false} autoComplete="off" maxLength={8} value={input} aria-invalid={ac===null} onChange={e=>{setInput(e.target.value);invalidate();}}/></label><label className="shiftInitialE"><input type="checkbox" data-testid="shift-initial-e" checked={initialE===1} onChange={e=>{setInitialE(e.target.checked?1:0);invalidate();}}/>E = {initialE}</label></div>
+  <div className="shiftOptions">
+   <label><input type="checkbox" checked={explore} data-testid="shift-explore" onChange={e=>{setExplore(e.target.checked);setDirection(lesson.direction);setCount(lesson.count);invalidate();}}/>{fa?"آزمایش آزاد":"Explore other shifts"}</label>
+   <label><input type="checkbox" checked={predict} data-testid="shift-predict" onChange={e=>{setPredict(e.target.checked);invalidate();}}/>{fa?"پیش‌بینی قبل از پاسخ":"Predict before reveal"}</label>
+  </div>
+  {explore&&<div className="shiftExplore"><label>{fa?"نوع شیفت":"Shift type"}<select data-testid="shift-direction" value={direction} onChange={e=>{setDirection(e.target.value as ShiftDirection);invalidate();}}>{shiftDirections.map(d=><option key={d} value={d}>{directionLabel(d)}</option>)}</select></label><label>{fa?"تعداد شیفت":"Shift count"}<select data-testid="shift-count" dir="ltr" value={count} onChange={e=>{setCount(Number(e.target.value));invalidate();}}>{Array.from({length:17},(_,n)=><option key={n}>{n}</option>)}</select></label><code dir="ltr" data-testid="shift-explore-rtl">{experiment?.rtl??"—"}</code><p className="hint">{fa?"این آزمایش مستقل از مثال ثابت بالا است و متن ویرایشگر را تغییر نمی‌دهد.":"This experiment is independent of the fixed example above and does not change the editor."}</p></div>}
+  {predict&&frames&&<form className="shiftPrediction" onSubmit={e=>{e.preventDefault();if(parseShiftHex(guess)!==null){setGraded(true);setStep(0);}}}><strong>{fa?"AC و E نهایی را پیش‌بینی کنید":"Predict final AC and E"}</strong><div className="shiftExplore"><label>{fa?"AC نهایی (هگز)":"Final AC (hex)"}<input dir="ltr" data-testid="shift-guess-ac" value={guess} maxLength={8} disabled={graded} onChange={e=>setGuess(e.target.value)}/></label><label>E<select dir="ltr" data-testid="shift-guess-e" value={guessE} disabled={graded} onChange={e=>setGuessE(Number(e.target.value))}><option value={0}>0</option><option value={1}>1</option></select></label></div><div className="shiftActions"><button type="submit" data-testid="shift-grade" disabled={graded||parseShiftHex(guess)===null}>{fa?"بررسی پاسخ":"Check prediction"}</button>{graded&&<button type="button" data-testid="shift-retry" onClick={invalidate}>{fa?"تلاش دوباره":"Try again"}</button>}</div>{grade&&<p role="status" data-testid="shift-feedback" data-correct={grade.acCorrect&&grade.eCorrect}>{grade.acCorrect&&grade.eCorrect?(fa?"هر دو پاسخ درست است.":"Both values are correct."):(fa?"پاسخ کامل نیست؛ نتیجه و بیت خارج‌شده را جداگانه بررسی کنید.":"Not quite: check the resulting word and the last discarded bit separately.")} <span dir="ltr">AC {grade.acCorrect?"✓":"×"} · E {grade.eCorrect?"✓":"×"}</span></p>}</form>}
   {!frames&&<p role="status" className="hint" data-testid="shift-invalid">{fa?"یک تا چهار رقم هگزادسیمال وارد کنید.":"Enter one to four hexadecimal digits."}</p>}
   {current&&previous&&final&&<>
-   <div className="shiftSummary"><div><small>{fa?"وضعیت فعلی":"Current state"}</small><strong dir="ltr" data-testid="shift-current">{hex(current.ac)} · E={current.e}</strong></div><div><small>{fa?"نتیجه پس از همه دستورها":"Final result"}</small><strong dir="ltr" data-testid="shift-final">{hex(final.ac)} · E={final.e}</strong></div></div>
-   {arithmetic&&<p className="hint" data-testid="shift-signed-values" dir="ltr">{signed(ac!)} → {signed(final.ac)} ({fa?"مکمل دو":"two’s complement"})</p>}
+   <div className="shiftSummary"><div><small>{fa?"وضعیت فعلی":"Current state"}</small><strong dir="ltr" data-testid="shift-current">{hex(current.ac)} · E={current.e}</strong></div><div><small>{fa?"نتیجه پس از همه دستورها":"Final result"}</small>{hidden?<strong data-testid="shift-hidden">{fa?"پس از پیش‌بینی":"After prediction"}</strong>:<strong dir="ltr" data-testid="shift-final">{hex(final.ac)} · E={final.e}</strong>}</div></div>
+   {!hidden&&arithmetic&&<p className="hint" data-testid="shift-signed-values" dir="ltr">{signed(ac!)} → {signed(final.ac)} ({fa?"مکمل دو":"two’s complement"})</p>}
    <div className="shiftBitFrame" data-testid="shift-bit-frame">{bitrow(current,position>0?previous:undefined)}</div>
-   <div className="shiftStep" role="status"><code dir="ltr" data-testid="shift-step-label">{position}/{last} · {current.op??"START"}</code><span>{opNote(current.op)}</span></div>
+   {!hidden&&<><div className="shiftStep" role="status"><code dir="ltr" data-testid="shift-step-label">{position}/{last} · {current.op??"START"}</code><span>{opNote(current.op)}</span></div>
    <input type="range" dir="ltr" data-testid="shift-step-range" aria-label={fa?"گام دستور اجراشده":"Executed instruction step"} min={0} max={last} step={1} value={position} onChange={e=>setStep(Number(e.target.value))}/>
    <div className="shiftActions"><button type="button" disabled={position===0} data-testid="shift-reset" onClick={()=>setStep(0)}>{fa?"ابتدا":"First"}</button><button type="button" disabled={position===0} data-testid="shift-prev" onClick={()=>setStep(position-1)}>{fa?"قبلی":"Previous"}</button><button type="button" disabled={position===last} data-testid="shift-next" onClick={()=>setStep(position+1)}>{fa?"بعدی":"Next"}</button><button type="button" disabled={position===last} data-testid="shift-last" onClick={()=>setStep(last)}>{fa?"نتیجه":"Result"}</button></div>
+   {comparison&&<div className="shiftCompare" data-testid="shift-comparison"><strong>{fa?"مقایسه سه نوع شیفت با ورودی یکسان":"Compare three shifts on the same input"}</strong><table><thead><tr><th>{fa?"عملیات":"Operation"}</th><th dir="ltr">AC</th><th dir="ltr">E</th></tr></thead><tbody>{comparison.map(row=><tr key={row.direction} data-selected={row.direction===activeDirection} data-testid={"shift-compare-"+row.direction}><td>{directionLabel(row.direction)}</td><td dir="ltr">{hex(row.ac)}</td><td dir="ltr">{row.e}</td></tr>)}</tbody></table><p className="hint">{fa?"شیفت حسابی علامت را حفظ می‌کند؛ شیفت منطقی صفر وارد می‌کند. در تعداد صفر، AC و E ثابت‌اند.":"Arithmetic right shift preserves the sign; logical shifts insert zero. Count zero preserves both AC and E."}</p></div>}
+   <div className="shiftNative"><button type="button" data-testid="shift-native-verify" disabled={!native||nativeStatus==="running"||!experiment} onClick={verifyNative}>{fa?"تطبیق با موتور بومی":"Verify with native engine"}</button><p className="hint">{native?(fa?"تبدیل واقعی RTL و رد اجرای مستقل پردازنده، بدون تغییر پروژه یا نشست اشکال‌زدایی.":"Actual RTL translation and a separate CPU trace, without changing your project or debug session."):(fa?"تطبیق بومی در برنامه نصب‌شده در دسترس است.":"Native verification is available in the installed app.")}</p><p role="status" data-testid="shift-native-status" data-status={nativeStatus}>{nativeStatus==="running"?(fa?"در حال تطبیق…":"Verifying…"):nativeStatus==="match"&&verified?(fa?"همه مرزهای دستور منطبق‌اند.":"All instruction boundaries match.")+" "+verified.executed+" "+(fa?"دستور شیفت؛ ":"shift instructions; ")+verified.clocks+" "+(fa?"چرخه شامل آماده‌سازی و توقف":"clocks including setup and halt"):nativeStatus==="mismatch"?(fa?"عدم تطابق؛ نتیجه بومی تأیید نشد.":"Mismatch; native result not verified."):nativeStatus==="error"?(fa?"اجرای بومی موفق نبود.":"Native execution failed."):""}</p></div>
+   </>}
   </>}
  </section>;
 }

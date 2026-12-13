@@ -52,3 +52,9 @@ export async function saveExportFile(content:string,fileName:string,format:Expor
  if(!native)return null;
  return tauri!.core!.invoke!<string|null>("save_export_file",{content,fileName,format});
 }
+
+// Stateless bounded native CPU trace; never replaces a live debug session.
+export async function traceShiftProgram(source:string):Promise<unknown>{
+ if(!native||!tauri?.core?.invoke)throw Error("NATIVE_REQUIRED");
+ return tauri.core.invoke<unknown>("trace_cpu",{source,limit:512});
+}
