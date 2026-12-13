@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+from offline_contract import enforce_offline
 
 ROOT = Path(__file__).resolve().parent
 UPSTREAM = ROOT / "upstream-installer.nsi"
@@ -44,7 +45,7 @@ def patch(text):
         if text.count(old) != 1:
             raise ValueError("Missing or ambiguous upstream anchor: " + old[:80])
         text = text.replace(old, new, 1)
-    return text
+    return enforce_offline(text)
 
 def generate(data):
     # Check exact bytes; support Windows checkout newline conversion only by
@@ -58,7 +59,7 @@ def fixture(template):
     def between(start, end):
         i = template.index(start)
         return template[i:template.index(end, i)]
-    functions = between("Function ManoLicensePre\n", "Function .onInit\n")
+    functions = between("Function ManoLicensePre\n", "Function ManoVersionPresent\n")
     init = between("Function .onInit\n", '  !if "${DISPLAYLANGUAGESELECTOR}"') + "FunctionEnd\n"
     page = between('!if "${LICENSE}" == ""', "; 3. Install mode")
     return "Unicode true\n!include MUI2.nsh\n!include FileFunc.nsh\n!include LogicLib.nsh\nName \"Mano Synthetic Agreement Test\"\nOutFile \"guard-fixture.exe\"\nRequestExecutionLevel user\nInstallDir \"$TEMP\\ManoAgreementFixture\"\nVar PassiveMode\nVar UpdateMode\nVar NoShortcutMode\nVar ManoAgreementAccepted\n!define LICENSE \"synthetic-terms.txt\"\n" + page + "!insertmacro MUI_PAGE_INSTFILES\n!insertmacro MUI_LANGUAGE \"English\"\n\n" + functions + init + "\nSection\n  Call ManoRequireAgreement\n  CreateDirectory \"$INSTDIR\"\n  FileOpen $0 \"$INSTDIR\\accepted.marker\" w\n  FileWrite $0 \"synthetic acceptance\"\n  FileClose $0\nSectionEnd\n"

@@ -32,7 +32,7 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(s.count("Call ManoRequireAgreement"),3)
     def test_uninstaller_and_vendor_runtime_untouched(self):
         self.assertEqual(self.original.split("Function un.onInit",1)[1],self.guarded.split("Function un.onInit",1)[1])
-        self.assertIn('File "/oname=$TEMP\\MicrosoftEdgeWebView2RuntimeInstaller.exe" "${WEBVIEW2INSTALLERPATH}"',self.guarded)
+        self.assertIn('File "/oname=$PLUGINSDIR\\MicrosoftEdgeWebView2RuntimeInstaller.exe" "${WEBVIEW2INSTALLERPATH}"',self.guarded)
     def test_fixture_uses_same_actual_functions(self):
         f=fixture(self.guarded)
         for marker in ("Function ManoLicensePre","Function ManoLicenseLeave","Function ManoRequireAgreement"):
@@ -40,5 +40,26 @@ class GuardTests(unittest.TestCase):
             self.assertIn(marker+fn+"FunctionEnd",f)
         self.assertIn("Call ManoRequireAgreement",f)
         self.assertNotIn("{{",f)
+        self.assertNotIn("ManoFindRuntime",f)
+        self.assertNotIn("MINIMUMWEBVIEW2VERSION",f)
+
+    def test_offline_runtime_contract(self):
+        from offline_contract import FUNCTIONS, SECTION, COMPILE_GUARD, fixture as decision_fixture
+        s=self.guarded
+        self.assertIn(COMPILE_GUARD,s)
+        self.assertIn(SECTION,s)
+        self.assertIn(FUNCTIONS,s)
+        self.assertEqual(SECTION.count("ExecWait"),1)
+        self.assertEqual(SECTION.count("Call ManoFindRuntime"),2)
+        self.assertLess(SECTION.index("Call ManoRequireAgreement"),SECTION.index("Call ManoFindRuntime"))
+        self.assertLess(SECTION.index("$5 = 1"),SECTION.index("File "))
+        self.assertLess(SECTION.index("ExecWait"),SECTION.rindex("Call ManoFindRuntime"))
+        for token in ("NSISdl::download","install_webview2:","update_webview:","MicrosoftEdgeWebview2Setup.exe","needsadmin=true"):
+            self.assertNotIn(token,s)
+        f=decision_fixture()
+        self.assertIn(FUNCTIONS.split("Function ManoFindRuntime",1)[0],f)
+        self.assertNotIn("ReadRegStr",f)
+        self.assertNotIn("ExecWait",f)
+
 if __name__ == "__main__":
     unittest.main()
