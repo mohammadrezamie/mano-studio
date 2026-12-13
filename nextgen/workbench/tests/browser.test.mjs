@@ -5156,3 +5156,35 @@ test("Browser source backups keep the full extension on long multilingual names"
   }
  }finally{await browser?.close();server.kill();}
 });
+
+
+test("Bilingual polling lesson loads explicitly and starts native session without auto-run",async()=>{
+ const url="http://127.0.0.1:4331";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4331","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+ for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+ browser=await chromium.launch();
+ for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+ await page.addInitScript(lang=>{
+  localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.pollingCalls=[];
+  window.__TAURI__={core:{invoke:async(command,args)=>{
+   if(command!=="cpu_debug_start")return {};
+   window.pollingCalls.push(args);
+   return {session:1,revision:0,trace:{initial:{ar:0,dr:0,ir:0,ac:0xa500,pc:0x100,sc:0,i:false,e:true,running:true,fgi:false,fgo:true,ien:false,input:0,output:0,r:false,tr:0},image:[],frames:[],stop:"READY"}};
+  }}};
+ },lang);
+ const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-cpu").click();
+ const prior=await get("cpu-source").inputValue();await get("cpu-polling-lesson").locator("summary").click();
+ assert.equal(await get("cpu-start-polling-lesson").isDisabled(),true);
+ await get("cpu-load-polling-example").click();await get("cpu-example-cancel").click();assert.equal(await get("cpu-source").inputValue(),prior);
+ await get("cpu-load-polling-example").click();await get("cpu-example-confirm").click();
+ assert.match(await get("cpu-source").inputValue(),/WAIT1, SKI/);assert.match(await get("cpu-source").inputValue(),/DRAIN, SKO/);
+ assert.equal(await page.evaluate(()=>window.pollingCalls.length),0);
+ await get("cpu-start-polling-lesson").click();await get("cpu-live-controls").locator("summary").click();await get("cpu-live-status").waitFor();
+ const calls=await page.evaluate(()=>window.pollingCalls);assert.equal(calls.length,1);assert.deepEqual(calls[0].config,{ac:0xa500,e:true,input:0,fgi:false,fgo:true});
+ for(let i=0;i<4;i++)assert.equal(await get("cpu-polling-event-"+i).getAttribute("data-result"),"pending");
+ await get("cpu-source").fill("HLT");assert.equal(await get("cpu-start-polling-lesson").isDisabled(),true);
+ }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});

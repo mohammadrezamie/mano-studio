@@ -1,3 +1,7 @@
+## 2026-12-13 — native two-byte polling device lab (stacked)
+
+Original sparse assembly example, bilingual interactive lab using the actual live debugger, explicit source replacement and guided native initial state. Device-event order is reviewed at the selected clock, not a grade. Independent Rust matrix runs the literal image and RTL round-trip image through both input and output polling loops, unread-byte rejection, mid-instruction device refusal, acknowledgments and final drain. 1,024 scenario executions per image are defined, not yet tested by native CI. Graphify 78db0e9 main-only consulted; exact forward CPU and UI code inspected. No candidate release changes.
+
 ## 2026-12-13 — native lesson trace feedback
 
 The exact original lesson graph and edge count now identify a reference trace; native recorded output is compared with literal checkpoints. Shows matched/different values and jumps to each observed edge, with no second simulation or grade. Any changed topology, input or edge count is not labeled as an original lesson. Existing native response validation and invalidation remain authoritative. Focused mutation checks and bilingual browser regression added. Integrated qualification pending. Graphify 92ff61d main-only consulted; exact forward architecture and lesson sources inspected.

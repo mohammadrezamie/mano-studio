@@ -1,0 +1,25 @@
+import type {InitialConfig} from "./CpuLiveControls";
+import pollingSource from "../../../examples/cpu_polling_echo.asm?raw";
+export const pollingExample=pollingSource.replace(/\r\n?/g,"\n").trimEnd();
+export const pollingConfig:InitialConfig={ac:0xa500,e:true,input:0,fgi:false,fgo:true};
+type Registers={ac:number;e:boolean;input:number;fgi:boolean;fgo:boolean;ien:boolean;sc:number;running:boolean;pc:number;output:number};
+type Event={clock:number;kind:"input"|"output_ack";byte:number};
+type Trace={initial:Registers;frames:unknown[];device_events?:Event[];stop:string};
+export function CpuPollingLesson({lang,sourceLoaded,disabled,canStart,trace,index,onLoad,onStart,onSeek}:{lang:"en"|"fa";sourceLoaded:boolean;disabled:boolean;canStart:boolean;trace:Trace|null;index:number;onLoad:()=>void;onStart:()=>void;onSeek:(clock:number)=>void}){
+ const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
+ const initial=trace?.initial;
+ const reference=!!initial&&initial.pc===0x100&&initial.ac===pollingConfig.ac&&initial.e===pollingConfig.e&&initial.input===0&&!initial.fgi&&initial.fgo&&!initial.ien;
+ const events=reference?(trace?.device_events??[]):[];
+ const expected=[{kind:"input",byte:0x41},{kind:"input",byte:0x42},{kind:"output_ack",byte:0x41},{kind:"output_ack",byte:0x42}];
+ return <details className="cpuTraceDebugger" data-testid="cpu-polling-lesson">
+  <summary>{tr("Polling lab: two-byte echo","آزمایشگاه سرکشی: بازتاب دو بایت")}</summary>
+  <p>{tr("SKI and SKO check device readiness; BUN repeats the check. INP replaces only the low AC byte, OUT clears FGO, and the final loop waits for acknowledgment before HLT.","دستورهای SKI و SKO آمادگی دستگاه را می‌سنجند؛ BUN بررسی را تکرار می‌کند. INP فقط بایت پایین AC را جایگزین می‌کند، OUT پرچم FGO را صفر می‌کند و حلقه پایانی پیش از HLT منتظر تأیید خروجی می‌ماند.")}</p>
+  <div className="cpuDebugControls"><button data-testid="cpu-load-polling-example" disabled={disabled||sourceLoaded} onClick={onLoad}>{tr("Load polling program","بارگذاری برنامه سرکشی")}</button><button className="primary" data-testid="cpu-start-polling-lesson" disabled={disabled||!canStart} onClick={onStart}>{tr("Start native polling session","شروع نشست واقعی سرکشی")}</button></div>
+  <p className="hint">{tr("Open Live execution and use its instruction, input and acknowledgment controls. Start with AC=A500, E=1 and interrupts off. Follow these checkpoints; other bytes are valid experiments.","بخش اجرای زنده را باز کنید و از کنترل‌های دستور، ورودی و تأیید خروجی استفاده کنید. شروع با AC=A500، E=1 و وقفه غیرفعال است. مراحل زیر را دنبال کنید؛ بایت‌های دیگر نیز آزمایش معتبر هستند.")}</p>
+  <ol><li>{tr("Step SKI/BUN once with no input (PC returns to 100). At the boundary, send 41; unread input cannot be replaced.","یک بار SKI/BUN را بدون ورودی اجرا کنید (PC به 100 بازمی‌گردد). در مرز دستور 41 را بفرستید؛ ورودی خوانده‌نشده جایگزین نمی‌شود.")}</li><li>{tr("Step SKI, INP, SKO, OUT. AC=A541 and OUTR=41; do not acknowledge yet.","SKI، INP، SKO و OUT را اجرا کنید. AC=A541 و OUTR=41؛ هنوز تأیید نکنید.")}</li><li>{tr("Send 42; step SKI and INP, then SKO/BUN. AC=A542, but OUTR remains 41. Acknowledge 41 and step SKO/OUT.","42 را بفرستید؛ SKI و INP و سپس SKO/BUN را اجرا کنید. AC=A542 است ولی OUTR هنوز 41 است. 41 را تأیید و SKO/OUT را اجرا کنید.")}</li><li>{tr("Step the final SKO/BUN loop before acknowledging 42, then SKO/HLT. AC=A542 and E=1.","پیش از تأیید 42 حلقه پایانی SKO/BUN را اجرا کنید، سپس SKO/HLT. AC=A542 و E=1 است.")}</li></ol>
+  <h3>{tr("Recorded device events against reference sequence","رخدادهای ثبت‌شده دستگاه در مقایسه با توالی مرجع")}</h3>
+  <p className="hint">{tr("This compares event order only, not instruction correctness or a grade. Events are recorded by the native session; they do not consume clocks. Select an observed event to review its clock.","این بخش فقط ترتیب رخدادها را مقایسه می‌کند، نه صحت دستور یا نمره. رخدادها در نشست واقعی ثبت می‌شوند و سیکل مصرف نمی‌کنند. با انتخاب رخداد، سیکل آن را مرور کنید.")}</p>
+  <div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{tr("Reference","مرجع")}</th><th>{tr("Observed","ثبت‌شده")}</th><th>{tr("Status","وضعیت")}</th></tr></thead><tbody>{expected.map((x,i)=>{const e=events[i],observed=e&&e.clock<=index,match=observed&&e.kind===x.kind&&e.byte===x.byte;const label=(kind:string,byte:number)=>(kind==="input"?tr("Input","ورودی"):tr("Ack","تأیید"))+" "+byte.toString(16).toUpperCase().padStart(2,"0");return <tr key={i} data-testid={"cpu-polling-event-"+i} data-result={!observed?"pending":match?"match":"experiment"}><td><bdi>{label(x.kind,x.byte)}</bdi></td><td>{e?<button disabled={disabled} onClick={()=>onSeek(e.clock)}><bdi>{observed?label(e.kind,e.byte):tr("Go to recorded event","رفتن به رخداد ثبت‌شده")}</bdi> · {e.clock}</button>:"—"}</td><td>{!observed?tr("Not reviewed","مرور نشده"):match?tr("Matches","منطبق"):tr("Different experiment","آزمایش متفاوت")}</td></tr>;})}</tbody></table></div>
+  {events.length>4&&<p role="status">{tr("Additional device events are available in the full device history.","رخدادهای بیشتر در تاریخچه کامل دستگاه موجود است.")}</p>}
+ </details>;
+}

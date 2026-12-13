@@ -42,3 +42,7 @@ The initial stacked head `fbeabd7557dd189ceb864569a7ae9b03fa24b97a` passed the [
 - Native normal-launch, manual/offline installation, publisher and Update Center signing acceptance remain separate from engine tests. No release or installer promotion is authorized by this ledger alone.
 
 Graphify: scoped repository `mohammadrezamie/mano-studio`, indexed main `c6d3b2fe0d2e5424853ba37f9858aba60a51cc85`, not Beta. Computer impact and micro.rs tests-for identify both execution models and weak baseline test links; index results do not prove execution. The exact branch, PR metadata and CI logs above are authoritative.
+
+## Two-byte polling program follow-up
+
+A new independent matrix covers 256 first bytes and four second-byte choices (1,024 configurations, duplicates intentional) using the same editable polling example shipped in the live debugger. Original and RTL-round-tripped images must match all 15 literal machine words. Both native executions check SKI/SKO/BUN polling, old output preservation under backpressure, input overwrite refusal, mid-cycle device refusal, AC upper byte and E preservation, final acknowledgment and halt with unchanged memory. This is separate from the earlier single-instruction matrices; Rust CI is still required. No runtime source changes.
