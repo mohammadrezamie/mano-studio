@@ -1,6 +1,7 @@
 //! Bounded IPC for the independent Chapter 12 teaching model.
 use mano_core::cache::{self,Config,Replacement,WritePolicy,Request,Error};
 use serde_json::{json,Value};
+use mano_core::cpu_cache::{self,Event,Kind};
 #[derive(serde::Deserialize)]
 #[serde(tag="kind",rename_all="snake_case",deny_unknown_fields)]
 pub enum Input{Read{address:u16},Write{address:u16,value:u16},Flush}
@@ -20,6 +21,32 @@ pub fn trace_cache(ways:u8,replacement:String,policy:String,requests:Vec<Input>)
  })).collect();
  Ok(json!({"ways":ways,"replacement":match replacement{Replacement::Lru=>"lru",Replacement::Fifo=>"fifo"},"policy":match policy{WritePolicy::Back=>"back",WritePolicy::Through=>"through"},"frames":frames,"ram":trace.ram}))
 }
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all="snake_case")]
+enum CpuEventKind{Fetch,Read,Write}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CpuEvent{clock:u16,kind:CpuEventKind,address:u16,word:u16}
+#[tauri::command]
+pub fn replay_cpu_cache(ways:u8,replacement:String,policy:String,image:Vec<(u16,u16)>,events:Vec<CpuEvent>)->Result<Value,&'static str>{
+ let replacement=match replacement.as_str(){"lru"=>Replacement::Lru,"fifo"=>Replacement::Fifo,_=>return Err("CACHE_CONFIG")};
+ let policy=match policy.as_str(){"back"=>WritePolicy::Back,"through"=>WritePolicy::Through,_=>return Err("CACHE_CONFIG")};
+ if image.len()>4096||events.len()>cpu_cache::MAX_EVENTS{return Err("CPU_CACHE_LIMIT");}
+ let events:Vec<Event>=events.into_iter().map(|e|Event{clock:e.clock,kind:match e.kind{CpuEventKind::Fetch=>Kind::Fetch,CpuEventKind::Read=>Kind::Read,CpuEventKind::Write=>Kind::Write},address:e.address,word:e.word}).collect();
+ let trace=cpu_cache::replay(Config{ways,replacement,policy},&image,&events).map_err(|e|match e{
+  cpu_cache::Error::Image=>"CPU_CACHE_IMAGE",cpu_cache::Error::Event=>"CPU_CACHE_EVENT",cpu_cache::Error::Value=>"CPU_CACHE_VALUE",cpu_cache::Error::Cache(_)=>"CACHE_CONFIG"
+ })?;
+ // Only selected-access evidence crosses IPC, not 8192 full RAM/line snapshots.
+ let frames:Vec<_>=trace.frames.iter().zip(events).map(|(f,e)|json!({
+  "clock":e.clock,"kind":match e.kind{Kind::Fetch=>"fetch",Kind::Read=>"read",Kind::Write=>"write"},
+  "address":e.address,"word":f.value,"hit":f.hit,"tag":f.tag,"set":f.set,"offset":f.offset,"way":f.way,
+  "evicted_block":f.evicted_block,"written_back":f.written_back,"ram_reads":f.ram_reads,"ram_writes":f.ram_writes,
+  "totals":{"hits":f.totals.hits,"misses":f.totals.misses,"reads":f.totals.reads,"writes":f.totals.writes}
+ })).collect();
+ Ok(json!({"ways":ways,"replacement":match replacement{Replacement::Lru=>"lru",Replacement::Fifo=>"fifo"},"policy":match policy{WritePolicy::Back=>"back",WritePolicy::Through=>"through"},"frames":frames}))
+}
+
 #[cfg(test)]
 mod tests{
  use super::*;

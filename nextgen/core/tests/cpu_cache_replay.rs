@@ -1,0 +1,59 @@
+use mano_core::{cache::{self,Config,Replacement,WritePolicy,Request},cpu_cache::{self,Event,Kind,Error}};
+fn config(ways:u8,policy:WritePolicy)->Config{Config{ways,replacement:Replacement::Lru,policy}}
+fn e(clock:u16,kind:Kind,address:u16,word:u16)->Event{Event{clock,kind,address,word}}
+#[test]
+fn full_cpu_address_space_and_dirty_eviction_preserve_recorded_words(){
+ let image=[(0xfff,0x7001),(0x7ff,0xabcd),(0x3ff,0x1234)];
+ let events=[e(2,Kind::Fetch,0xfff,0x7001),e(5,Kind::Read,0x7ff,0xabcd),e(6,Kind::Write,0xfff,0xcafe),e(8,Kind::Read,0x3ff,0x1234),e(11,Kind::Fetch,0xfff,0xcafe)];
+ for policy in [WritePolicy::Back,WritePolicy::Through]{for ways in [1,2,4,8]{
+  let t=cpu_cache::replay(config(ways,policy),&image,&events).unwrap();
+  assert_eq!(t.frames.last().unwrap().value,Some(0xcafe));
+  assert_eq!(t.ram.len(),4096);
+  assert_eq!(t.frames[0].tag,Some(1023/(8/u16::from(ways))));
+  if ways==1{assert_eq!(t.frames[4].totals.hits,0);assert_eq!(t.ram[4095],0xcafe);}
+  if ways>=4{assert_eq!(t.frames[4].totals.hits,2);}
+  if policy==WritePolicy::Through{assert_eq!(t.ram[4095],0xcafe);}
+ }}
+ assert_eq!(cache::decode(config(1,WritePolicy::Back),1024),Err(cache::Error::Address));
+ assert_eq!(cache::trace(config(1,WritePolicy::Back),&[Request::Read(4095)]).unwrap_err(),cache::Error::Address);
+}
+#[test]
+fn rejects_duplicate_image_order_address_and_inconsistent_reads(){
+ let c=config(1,WritePolicy::Back);
+ assert_eq!(cpu_cache::replay(c,&[(0,1),(0,2)],&[]).unwrap_err(),Error::Image);
+ assert_eq!(cpu_cache::replay(c,&[(4096,1)],&[]).unwrap_err(),Error::Image);
+ assert_eq!(cpu_cache::replay(c,&[],&[e(0,Kind::Read,0,0)]).unwrap_err(),Error::Event);
+ assert_eq!(cpu_cache::replay(c,&[],&[e(4097,Kind::Read,0,0)]).unwrap_err(),Error::Event);
+ assert_eq!(cpu_cache::replay(c,&[],&[e(1,Kind::Read,4096,0)]).unwrap_err(),Error::Event);
+ assert_eq!(cpu_cache::replay(c,&[],&[e(2,Kind::Read,0,0),e(1,Kind::Read,0,0)]).unwrap_err(),Error::Event);
+ assert_eq!(cpu_cache::replay(c,&[],&[e(1,Kind::Write,0,1),e(1,Kind::Read,0,1)]).unwrap_err(),Error::Event);
+ assert_eq!(cpu_cache::replay(c,&[],&[e(1,Kind::Fetch,0,1)]).unwrap_err(),Error::Value);
+ assert!(cpu_cache::replay(c,&[],&[e(1,Kind::Read,0,0),e(1,Kind::Write,0,1)]).is_ok());
+ assert_eq!(cpu_cache::replay(c,&[],&vec![e(1,Kind::Read,0,0);8193]).unwrap_err(),Error::Event);
+}
+#[test]
+fn seeded_full_capacity_streams_match_independent_word_oracle(){
+ for seed in 0..8u32{
+  let image:Vec<_>=(0..4096u16).map(|a|(a,a^0xace1)).collect();
+  let mut ram:Vec<_>=image.iter().map(|&(_,w)|w).collect();
+  let mut rng=seed+1;
+  let mut events=Vec::new();
+  for clock in 1..=4096u16{
+   rng=rng.wrapping_mul(1664525).wrapping_add(1013904223);
+   let a=((rng>>12)&4095) as u16;
+   events.push(e(clock,if clock%3==0{Kind::Fetch}else{Kind::Read},a,ram[usize::from(a)]));
+   if clock%2==0{let w=(rng>>16) as u16;ram[usize::from(a)]=w;events.push(e(clock,Kind::Write,a,w));}
+  }
+  for replacement in [Replacement::Lru,Replacement::Fifo]{for policy in [WritePolicy::Back,WritePolicy::Through]{for ways in [1,2,4,8]{
+   let t=cpu_cache::replay(Config{ways,replacement,policy},&image,&events).unwrap();
+   let last=t.frames.last().unwrap();
+   assert_eq!(usize::from(last.totals.hits+last.totals.misses),events.len());
+   let mut effective=t.ram.clone();let sets=8/usize::from(ways);
+   for (i,line) in last.lines.iter().enumerate(){if let Some(tag)=line.tag{
+    let base=(usize::from(tag)*sets+i/usize::from(ways))*4;
+    effective[base..base+4].copy_from_slice(&line.data);
+   }}
+   assert_eq!(effective,ram);
+  }}}
+ }
+}
