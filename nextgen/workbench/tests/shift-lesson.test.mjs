@@ -21,5 +21,23 @@ test("every count and direction matches independent unsigned arithmetic across b
   assert.equal(actual.ac,expected);assert.equal(actual.e,carry);assert.equal(frames.length,count===0?3:2*count+1);
  }
  for(const v of [[-1,0,"left",0],[65536,0,"right",1],[1,2,"left",0],[1,0,"other",1],[1,0,"left",17],[1,0,"left",0.5]])assert.equal(shiftLessonTrace(...v),null);
- assert.equal(Object.keys(shiftLessons).length,4);
+ assert.equal(Object.keys(shiftLessons).length,6);
+});
+
+test("Signed shift shows only executed SPA/CME steps and preserves the sign",()=>{
+ assert.deepEqual(shiftLessonTrace(0x8001,1,"arithmetic",1),[
+  {op:null,ac:0x8001,e:1},{op:"CLE",ac:0x8001,e:0},{op:"SPA",ac:0x8001,e:0},
+  {op:"CME",ac:0x8001,e:1},{op:"CIR",ac:0xc000,e:1}
+ ]);
+ assert.deepEqual(shiftLessonTrace(1,1,"arithmetic",1),[
+  {op:null,ac:1,e:1},{op:"CLE",ac:1,e:0},{op:"SPA",ac:1,e:0},{op:"CIR",ac:0,e:1}
+ ]);
+ for(let n=0;n<=16;n++)for(let ac=0;ac<=65535;ac+=257)for(const e of [0,1]){
+  const signed=ac>=32768?ac-65536:ac;
+  const expected=(Math.floor(signed/2**n)+65536)%65536;
+  const trace=shiftLessonTrace(ac,e,"arithmetic",n);
+  assert.equal(trace.at(-1).ac,expected);
+  assert.equal(trace.at(-1).e,n===0?e:Math.floor(ac/2**(n-1))%2);
+  assert.equal(trace.length,n===0?3:1+n*(ac>=32768?4:3));
+ }
 });

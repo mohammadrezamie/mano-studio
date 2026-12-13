@@ -785,6 +785,8 @@ test("RTL library search matches the accepted Unicode assignment arrows without 
   for(const [query,id,expected] of [["AC := AC<<۳","logical-shift-left","CLE\nCIL\nCLE\nCIL\nCLE\nCIL"],["AC <- AC >> ٢","logical-shift-right","CLE\nCIR\nCLE\nCIR"],["AC ← AC << 0","logical-shift-zero","CMA\nCMA"],["AC ⇐ AC >> ۱۶","logical-shift-full","CLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR"]]){
    await search.fill(query);const preview=page.locator(`[data-preview-example="${id}"]`);assert.equal(await preview.getAttribute("data-preview-mode"),"guided");assert.equal(await preview.locator(".rtlExampleCode pre").last().textContent(),expected);
   }
+  await search.fill("AC := AC ASR ۱");
+  assert.equal(await page.locator('[data-preview-example="arithmetic-shift-right"] .rtlExampleCode pre').last().textContent(),"CLE\nSPA\nCME\nCIR");
   await search.fill("AC ← AC < < 3");assert.equal(await page.locator("[data-example]").count(),0);
   await search.fill("A C ⟸ M[100]");
   assert.equal(await page.locator("[data-example]").count(),0);
@@ -1518,7 +1520,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
   await rtlLibraryToggle.click();
   const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
-  assert.equal(declaredCatalogCount,29);
+  assert.equal(declaredCatalogCount,31);
   assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){

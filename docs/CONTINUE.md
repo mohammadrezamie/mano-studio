@@ -1,3 +1,7 @@
+## 2026-12-14 — signed arithmetic right shift
+
+Explicit standalone guided ASR preserves two’s-complement sign with CLE/SPA/CME/CIR and reports final discarded bit. Two bilingual examples, symbol key, executed-step preview, signed decimal values, exhaustive semantic and round-trip tests. [Details](GEN2_GUIDED_ARITHMETIC_SHIFT.md). Qualification pending; frozen releases unchanged.
+
 ## 2026-12-14 — classroom audit navigation and export integration
 
 Locate exact instruction rows or allocated addresses, navigate classified differences, compare entry points and save complete unfiltered evidence. Combined shift and audit qualification pending. [Details](GEN2_MACHINE_WORD_AUDIT.md#navigate-large-audits).

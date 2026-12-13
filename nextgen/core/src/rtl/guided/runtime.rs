@@ -38,11 +38,13 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
  let Some(op)=rest.chars().next() else{return Ok(None);};
  // Two-character logical shifts are guided-only. A lone angle bracket
  // is not a shift, and an extra bracket is rejected by the constant parser.
- let shift=if rest.starts_with("<<"){Some(true)}else if rest.starts_with(">>"){Some(false)}else{None};
+ let arithmetic=spaces>0&&rest.get(..3).is_some_and(|word|word.eq_ignore_ascii_case("ASR"))
+  &&rest[3..].chars().next().is_some_and(char::is_whitespace);
+ let shift=if rest.starts_with("<<"){Some(true)}else if rest.starts_with(">>")||arithmetic{Some(false)}else{None};
  if shift.is_none()&&!matches!(op,'+'|'-'|'−'|'*'|'×'|'/'|'÷'|'%'|'&'|'∧'|'|'|'∨'|'^'|'⊕'){return Ok(None);}
- let op_bytes=if shift.is_some(){2}else{op.len_utf8()};
+ let op_bytes=if arithmetic{3}else if shift.is_some(){2}else{op.len_utf8()};
  let tail=&rest[op_bytes..];
- let value_offset=offset+lead+2+spaces+if shift.is_some(){2}else{1};
+ let value_offset=offset+lead+2+spaces+if arithmetic{3}else if shift.is_some(){2}else{1};
  // An unparenthesized operand must be a single literal, not a trailing
  // expression whose precedence could change AC - 2 + 3 into AC - (2 + 3).
  let (tail,scratch)=scratch_operand(tail,line,value_offset)?;
@@ -61,18 +63,28 @@ pub(super) fn lower(rhs:&str,line:usize,offset:usize)->Result<Option<(Vec<String
   return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Use AC arithmetic with one literal or a fully parenthesized constant expression"));
  }
  if let Some(left)=shift{
-  if scratch.is_some(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Logical shifts require no scratch word"));}
+  if scratch.is_some(){return Err(diag(line,value_offset+1,"RTL_RUNTIME_FORM","Shifts require no scratch word"));}
   let count=expr::evaluate_signed(tail,line,value_offset)?;
   if !(0..=16).contains(&count){
    // Diagnostics use one-based character columns, not byte offsets. Point
    // at the count's first token rather than padding after the shift operator.
    let column=value_offset+tail.chars().take_while(|c|c.is_whitespace()).count()+1;
-   return Err(diag(line,column,"RTL_SHIFT_COUNT","Logical AC shift count must be between 0 and 16"));
+   return Err(diag(line,column,"RTL_SHIFT_COUNT","AC shift count must be between 0 and 16"));
   }
   // Use two complements for the explicit zero-count identity. Keep both
   // AC and E unchanged, without claiming a non-existent named NOP.
   if count==0{return Ok(Some((vec!["CMA".into(),"CMA".into()],"MANO_SEQUENCE_WRAP16")));}
-  // Clear E before every rotation. This inserts zero rather than the
+  // Explicit arithmetic right shift uses SPA to skip CME when AC is
+  // nonnegative (including zero). Otherwise CME copies sign=1 into
+  // cleared E. CIR then inserts that sign and returns the discarded bit.
+  // The skip is local to this four-word sequence; no branch address or
+  // scratch memory is synthesized. The expansion must execute contiguously.
+  if arithmetic{
+   let mut seq=Vec::with_capacity(4*count as usize);
+   for _ in 0..count{seq.extend(["CLE".into(),"SPA".into(),"CME".into(),"CIR".into()]);}
+   return Ok(Some((seq,"MANO_SEQUENCE_ARITHMETIC_SHIFT_E")));
+  }
+  // Clear E before every logical rotation. This inserts zero rather than the
   // previous carry; final E is exactly the last bit discarded from AC.
   let mut seq=Vec::with_capacity(2*count as usize);
   for _ in 0..count{seq.extend(["CLE".into(),if left{"CIL".into()}else{"CIR".into()}]);}

@@ -38,7 +38,8 @@ fn has_guided_export_header(body: &str) -> bool {
   return false;
  }
  matches!(lines.next(),
-   Some("# MANO_SEQUENCE_BITWISE_PRESERVES_E")
+   Some("# MANO_SEQUENCE_ARITHMETIC_SHIFT_E")
+   | Some("# MANO_SEQUENCE_BITWISE_PRESERVES_E")
    | Some("# MANO_SEQUENCE_CLEARS_E")
    | Some("# MANO_SEQUENCE_DATA_STATE_ONLY")
    | Some("# MANO_SEQUENCE_SCRATCH_WRAP16")

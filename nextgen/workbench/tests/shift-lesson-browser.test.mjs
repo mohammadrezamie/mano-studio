@@ -27,6 +27,19 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     await get("shift-last").click();assert.match(await get("shift-step-label").innerText(),/32\/32 · CIR/);
     await get("shift-reset").click();assert.equal(await get("shift-current").innerText(),"A003 · E=1");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    
+    await get("rtl-example-search").fill("AC ASR 1");await page.locator('[data-example="arithmetic-shift-right"]').click();
+    assert.equal(await get("shift-final").innerText(),"D001 · E=1");
+    assert.match(await get("shift-signed-values").innerText(),/-24573 → -12287/);
+    await get("shift-next").click();await get("shift-next").click();
+    assert.match(await get("shift-step-label").innerText(),/2\/4 · SPA/);
+    await get("shift-next").click();assert.match(await get("shift-step-label").innerText(),/3\/4 · CME/);
+    await get("shift-initial-ac").fill("0001");assert.equal(await get("shift-final").innerText(),"0000 · E=1");
+    await get("shift-next").click();await get("shift-next").click();await get("shift-next").click();
+    assert.match(await get("shift-step-label").innerText(),/3\/3 · CIR/);
+    await get("rtl-example-search").fill("AC ASR 16");await page.locator('[data-example="arithmetic-shift-full"]').click();
+    assert.equal(await get("shift-final").innerText(),"FFFF · E=1");
+    await get("shift-last").click();assert.match(await get("shift-step-label").innerText(),/64\/64 · CIR/);
     await get("rtl-example-search").fill("Clear accumulator");assert.equal(await get("shift-lesson").count(),0);
    }finally{await page.close();}
   }
