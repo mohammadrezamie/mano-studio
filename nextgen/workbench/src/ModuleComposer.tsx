@@ -1,4 +1,5 @@
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
+import {emptyModuleDraft,restoreModuleDraft,rememberModuleDraft} from "./module-draft.js";
 import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
 import {ModuleTopology} from "./ModuleTopology";
 import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,renameModuleInstance,duplicateModuleInstance,moduleDraftDiagnostics,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
@@ -7,12 +8,15 @@ import {syncLayout,type ArchitectureProject} from "./architectureProject";
 
 const labels:Record<string,[string,string]>={constant:["Constant","ثابت"],accumulator:["Accumulator","انباشتگر"],address_counter:["Address counter","شمارنده آدرس"],memory_bank:["Memory bank","بانک حافظه"],probe:["Probe","نمایشگر"],register:["Register","ثبات"],add:["Adder","جمع‌کننده"],and:["AND","AND"],xor:["XOR","XOR"],not:["NOT","NOT"],mux:["Multiplexer","مالتی‌پلکسر"],zero:["Zero detector","تشخیص صفر"],alu:["ALU","واحد حساب و منطق"],counter:["Counter","شمارنده"],shift_register:["Shift register","شیفت رجیستر"],decoder:["4-to-16 decoder","دیکدر ۴ به ۱۶"],ram:["RAM","حافظه RAM"],width:["Width (bits)","عرض (بیت)"],initial:["Initial value","مقدار اولیه"],value:["Value","مقدار"]};
 const errors:Record<string,[string,string]>={MODULE_FORMAT:["Check numeric ranges, width and edge count.","محدوده اعداد، عرض و تعداد لبه‌ها را بررسی کنید."],MODULE_UNCONNECTED:["Connect every required input.","تمام ورودی‌های ضروری را متصل کنید."],MODULE_WIDTH:["A connection has mismatched widths.","عرض دو سر یک اتصال برابر نیست."],MODULE_DRIVER:["An input has multiple drivers.","یک ورودی چند منبع دارد."],MODULE_PORT:["An endpoint is no longer valid.","یکی از درگاه‌های اتصال معتبر نیست."],MODULE_LIMIT:["Expanded circuit exceeds its limits.","مدار از محدودیت تعداد قطعات یا سیم‌ها عبور کرده است."],ARCH_CYCLE:["Resolve the combinational cycle before applying.","قبل از اعمال، چرخه ترکیبی را برطرف کنید."]};
-const emptyRecipe=():ModuleRecipe=>({version:1,clock:"single_edge",steps:4,instances:[],links:[]});
+const emptyRecipe=emptyModuleDraft;
+function initialDraft(){try{return restoreModuleDraft(window.sessionStorage);}catch{return {recipe:emptyRecipe(),restored:false,problem:true};}}
 export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void}){
  const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
  const label=(key:string)=>labels[key]?.[fa?1:0]??key;
- const [history,setHistory]=useState(()=>beginHistory(emptyRecipe())),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
+ const [recovery]=useState(initialDraft),[stored,setStored]=useState(true);
+ const [history,setHistory]=useState(()=>beginHistory(recovery.recipe)),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
  const draft=history.present,diag=moduleDraftDiagnostics(draft),panel=useRef<HTMLDetailsElement>(null);
+ useEffect(()=>{try{setStored(rememberModuleDraft(window.sessionStorage,draft));}catch{setStored(false);}},[draft]);
  const choices=availableModuleLinks(draft);
  const dest=choices.find(p=>p.to+":"+p.input===target);
  const src=dest?.sources.find(p=>p.from+":"+p.output===source);
@@ -36,6 +40,7 @@ export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"f
  return <details className="architectureHelp moduleComposer" data-testid="module-designer" ref={panel} onKeyDown={e=>{if(blocked||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=="z"&&e.key.toLowerCase()!=="y"||(e.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]"))return;e.preventDefault();e.stopPropagation();if(e.shiftKey||e.key.toLowerCase()==="y")redo();else undo();}}>
   <summary>{tr("Design your own module project","طراحی پروژه ماژولی دلخواه")}</summary>
   <p>{tr("Build a local recipe, connect equal-width ports, then review and apply the expanded circuit. The active project remains unchanged until confirmation.","ابتدا ساختار محلی را بسازید، درگاه‌های هم‌عرض را متصل کنید و سپس مدار بازشده را تأیید کنید. تا زمان تأیید، پروژه فعال تغییر نمی‌کند.")}</p>
+  <p role="status" data-testid="module-draft-recovery" data-stored={stored} data-restored={recovery.restored}>{!stored?tr("Session recovery unavailable. Apply or copy your work before leaving.","بازیابی نشست در دسترس نیست. پیش از خروج، کار خود را اعمال یا کپی کنید."):recovery.problem?tr("An invalid draft was discarded. This editor is independent of the active circuit.","پیش‌نویس نامعتبر حذف شد. این ویرایشگر مستقل از مدار فعال است."):recovery.restored?tr("Local draft restored for this session. Undo history is not persisted.","پیش‌نویس محلی این نشست بازیابی شد. تاریخچه واگرد ذخیره نمی‌شود."):tr("Local draft is saved for this session only.","پیش‌نویس محلی فقط برای این نشست ذخیره می‌شود.")}</p>
   <div className="seqControls">
    <button data-testid="module-load-active" disabled={blocked||!active||!/^\d{1,3}$/.test(steps)||Number(steps)>128} onClick={()=>active&&change({...active,steps:Number(steps)})}>{tr("Copy active recipe","کپی ساختار فعال")}</button>
    <button data-testid="module-load-example" disabled={blocked} onClick={()=>change(accumulatorMemoryRecipe())}>{tr("Load example","بارگذاری نمونه")}</button>

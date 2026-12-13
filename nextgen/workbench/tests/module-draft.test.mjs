@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as d from "../src/module-draft.js";
+import * as m from "../src/module-composition.js";
+test("draft recovery retains every supported kind and incomplete edits",()=>{
+ for(const kind of m.moduleKinds)for(const value of [0,1,-1,65536,1.5,NaN]){
+  const i=m.newModuleInstance(kind,"M1");
+  for(const key of Object.keys(i.params))i.params[key]=value;
+  const recipe={...d.emptyModuleDraft(),steps:value,instances:[i]};
+  const raw=d.encodeModuleDraft(recipe);
+  assert.deepEqual(d.decodeModuleDraft(raw),recipe);
+  assert.equal(d.encodeModuleDraft(d.decodeModuleDraft(raw)),raw);
+ }
+ const recipe=m.accumulatorMemoryRecipe();
+ recipe.instances.find(i=>i.id==="Operand").params.width=8;
+ assert.deepEqual(d.decodeModuleDraft(d.encodeModuleDraft(recipe)),recipe);
+ assert.throws(()=>m.compileModules(recipe),/MODULE_WIDTH/);
+});
+test("reject noncanonical, oversized, malformed and alien draft data",()=>{
+ const raw=d.encodeModuleDraft(m.accumulatorMemoryRecipe());
+ for(const bad of ["",raw+" ",raw.replace('"version":1','"version":1,"version":1'),raw.replace('"format":"mano-module-draft"','"format":"mano-project"'),raw.replace('"steps":16','"steps":"16"'),raw.replace('"id":"Reset"','"id":"Enable"'),raw.replace('"kind":"constant"','"kind":"unknown"'),raw.replace('"from":"Enable"','"from":"Missing"'),"x".repeat(d.MODULE_DRAFT_LIMIT+1)])assert.throws(()=>d.decodeModuleDraft(bad));
+});
+test("storage recovery is isolated, bounded and fails closed",()=>{
+ const data=new Map([["mano.classroom.session-draft.v1.architecture","unchanged"]]);
+ const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ assert.equal(d.restoreModuleDraft(storage).restored,false);
+ const recipe={...d.emptyModuleDraft(),steps:NaN};
+ assert.equal(d.rememberModuleDraft(storage,recipe),true);
+ assert.deepEqual(d.restoreModuleDraft(storage),{recipe,restored:true,problem:false});
+ data.set(d.MODULE_DRAFT_KEY,"malformed");
+ assert.equal(d.restoreModuleDraft(storage).problem,true);
+ assert.equal(data.has(d.MODULE_DRAFT_KEY),false);
+ assert.equal(data.get("mano.classroom.session-draft.v1.architecture"),"unchanged");
+ assert.equal(d.rememberModuleDraft({...storage,setItem(){throw Error("quota");}},recipe),false);
+ assert.equal(d.restoreModuleDraft({...storage,getItem(){throw Error("disabled");}}).problem,true);
+});

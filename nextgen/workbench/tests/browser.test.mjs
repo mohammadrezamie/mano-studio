@@ -4962,6 +4962,14 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("module-apply").click();await get("arch-keep").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
  await get("module-apply").click();await get("arch-apply").click();assert.equal(await get("arch-node-Source_C").count(),1);assert.equal(await get("arch-node-M2_P").count(),1);
  await get("arch-undo").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
+ await get("module-param-Source-value").fill("");assert.equal(await get("module-apply").isDisabled(),true);
+ assert.equal(await get("module-draft-recovery").getAttribute("data-stored"),"true");
+ await page.reload();await get("nav-learn").click();await get("jump-academy-capture").click();await get("arch-node-Acc_Q").waitFor();
+ await get("module-designer").locator("summary").click();assert.equal(await get("module-draft-recovery").getAttribute("data-restored"),"true");
+ assert.equal(await get("module-param-Source-value").inputValue(),"");assert.equal(await get("module-apply").isDisabled(),true);
+ assert.equal(await get("module-undo").isDisabled(),true);assert.equal(await get("arch-node-Acc_Q").count(),1);
+ await get("module-param-Source-value").fill("15");assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
