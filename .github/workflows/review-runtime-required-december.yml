@@ -1,0 +1,72 @@
+name: December runtime-required Setup from frozen application bytes
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'nextgen/release-checks/runtime-required/**'
+      - '.github/workflows/review-runtime-required-december.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/runtime-required-december-setup'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: stable
+            head: 3a75c796d972e60a9c43f4604350f97c568194df
+          - channel: beta
+            head: ed8e2752e3795ece254f13d7ff075404ea9ec755
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.head }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned template and stage existing executable and notices
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          Push-Location nextgen/release-checks/runtime-required
+          try {
+            python -m unittest -v test_runtime_template
+            if ($LASTEXITCODE -ne 0) { throw 'Template tests failed' }
+          } finally { Pop-Location }
+          python nextgen/release-checks/runtime-required/stage.py --channel ${{ matrix.channel }} --source candidate --evidence "$env:RUNNER_TEMP/runtime-review"
+          if ($LASTEXITCODE -ne 0) { throw 'Exact candidate staging failed' }
+      - name: Bundle only with locked Tauri CLI (no binary patch or signing)
+        working-directory: candidate/nextgen/desktop
+        shell: pwsh
+        run: |
+          $env:CARGO_TARGET_DIR = Join-Path (Resolve-Path src-tauri).Path 'target'
+          npx --yes @tauri-apps/cli@2.12.6 bundle --bundles nsis --no-sign --no-binary-patching --ci
+          if ($LASTEXITCODE -ne 0) { throw 'Bundle-only review failed' }
+          git diff --exit-code -- src-tauri/Cargo.lock ../workbench/package-lock.json
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
+      - name: Inspect exact Setup and exercise installed application on existing runtime
+        shell: pwsh
+        run: ./nextgen/release-checks/runtime-required/verify.ps1 -Source candidate -Evidence "$env:RUNNER_TEMP/runtime-review"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-required-${{ matrix.channel }}-review-evidence
+          path: |
+            ${{ runner.temp }}/runtime-review/stage.json
+            ${{ runner.temp }}/runtime-review/runtime-required-result.json
+            ${{ runner.temp }}/runtime-review/nsis-listing.txt
+          if-no-files-found: warn
+          retention-days: 14
