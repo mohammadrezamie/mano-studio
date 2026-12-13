@@ -1,0 +1,39 @@
+name: Publish owner-directed exact full offline Setup
+on:
+  push:
+    branches: [main]
+    paths: ['release-approvals/owner-manual-offline-20261214.json']
+permissions: {}
+concurrency:
+  group: mano-owner-manual-offline-release-20261214
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        channel: [stable, beta]
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Publish retained Setup and verify public readback
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          $seven=Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          if (!(Test-Path -LiteralPath $seven)) { $seven=(Get-Command 7z.exe -ErrorAction Stop).Source }
+          python -m scripts.publish_owner_offline_20261214 --channel $env:CHANNEL --seven $seven
+          if ($LASTEXITCODE -ne 0) { throw 'Publication or exact public readback failed; inspect before retrying' }
