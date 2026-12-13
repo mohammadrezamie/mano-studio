@@ -5156,3 +5156,33 @@ test("Browser source backups keep the full extension on long multilingual names"
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Guided polling loads safely and advances only on explicit native actions in both languages",async()=>{
+ const url="http://127.0.0.1:4307";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4307","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const {pollingImage}=await import("../src/polling-lesson.js");
+  for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+   await page.addInitScript(({lang,image})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.pollCalls=[];
+    const initial={pc:256,ar:0,dr:0,ir:0,ac:0,sc:0,i:false,e:true,input:0,output:0,fgi:false,fgo:false,ien:false,r:false,tr:0,running:true};
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     window.pollCalls.push({command,args});
+     if(command==="cpu_debug_start")return {session:1,revision:0,trace:{image,initial,frames:[],stop:"READY"}};
+     if(command==="cpu_debug_advance")return {session:1,revision:1,trace:{image,initial,frames:Array.from({length:6},(_,i)=>({timing:i,rtl:"—",source_line:2,memory_read:i===1?[256,0x2300]:i===4?[0x300,0xa5c3]:null,memory_write:null,registers:{...initial,ir:i>=1?0x2300:0,pc:i>=1?257:256,ac:i===5?0xa5c3:0,sc:(i+1)%6}})),stop:"INSTRUCTION"}};
+     return {};
+    }}};
+   },{lang,image:pollingImage});
+   const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-cpu").click();await get("cpu-polling-lesson").locator("summary").click();
+   const original=await get("cpu-source").inputValue();await get("cpu-polling-load").click();await get("cpu-example-cancel").click();assert.equal(await get("cpu-source").inputValue(),original);
+   await get("cpu-polling-load").click();await get("cpu-example-confirm").click();assert.match(await get("cpu-source").inputValue(),/WAITIN, SKI/);assert.equal(await get("cpu-polling-start").isEnabled(),true);
+   await get("cpu-polling-start").click();await get("cpu-polling-next").waitFor();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"0");
+   await get("cpu-polling-next").click();await get("cpu-polling-progress").filter({hasText:"1 / 26"}).waitFor();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"1");
+   const calls=await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")));assert.equal(calls.length,2);assert.equal(calls[0].args.config.fgo,false);assert.equal(calls[0].args.config.e,true);assert.equal(calls[1].args.untilBoundary,true);
+   await get("cpu-source").fill("HLT");assert.equal(await get("cpu-polling-next").count(),0);
+  }finally{await page.close();}}
+ }finally{await browser?.close();server.kill();}
+});

@@ -1,3 +1,7 @@
+## 2026-12-13 — interactive Basic Computer polling lesson
+
+A bilingual native-session guide loads an original two-byte polling program only after existing source replacement confirmation. Learners explicitly execute instruction boundaries and device actions, with 26 literal checkpoints across 97 clocks and five non-clock device events. Reference comparison rejects changed image, wrong device event, wrong memory write and divergent outcomes. Shared fixture connects JS observation checks and the native RTL/Assembly round-trip test across the byte domain. No duplicate CPU or automatic device action. Focused JS checks performed; integrated native and browser qualification pending. Graphify 92ff61d main-only consulted, exact forward debugger/core inspected.
+
 ## 2026-12-13 — native lesson trace feedback
 
 The exact original lesson graph and edge count now identify a reference trace; native recorded output is compared with literal checkpoints. Shows matched/different values and jumps to each observed edge, with no second simulation or grade. Any changed topology, input or edge count is not labeled as an original lesson. Existing native response validation and invalidation remain authoritative. Focused mutation checks and bilingual browser regression added. Integrated qualification pending. Graphify 92ff61d main-only consulted; exact forward architecture and lesson sources inspected.

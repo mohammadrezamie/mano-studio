@@ -13,6 +13,7 @@ import {CpuRegisterDetail} from "./CpuRegisterDetail";
 import {CpuTraceDebugger} from "./CpuTraceDebugger";
 import {CpuLiveControls} from "./CpuLiveControls";
 import {CpuInterruptLesson,interruptExample,interruptConfig} from "./CpuInterruptLesson";
+import {CpuPollingLesson,pollingExample,pollingConfig} from "./CpuPollingLesson";
 import {CpuTraceReport} from "./CpuTraceReport";
 import type {InitialConfig,LiveCursor,LiveWatch,DeviceAction} from "./CpuLiveControls";
 import {indexCpuTrace,replayMatches,parseTraceAddress} from "./trace-navigation.js";
@@ -69,7 +70,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  const [reviewedIncomplete,setReviewedIncomplete]=useState(false);
  const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(500);
  const [live,setLive]=useState<LiveCursor|null>(null);
- const [guidedInterrupt,setGuidedInterrupt]=useState(false);
+ const [guidedInterrupt,setGuidedInterrupt]=useState(false),[guidedPolling,setGuidedPolling]=useState(false);
  const liveRequest=useRef(false);
  const [markers,setMarkers]=useState<ReplayMarkers>({fetch:"",watch:"",mode:"both"});
  const indexedTrace=useMemo(()=>trace?indexCpuTrace(trace):null,[trace]);
@@ -107,7 +108,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  }
 
  function invalidate(){
-  setGuidedInterrupt(false);setLive(null);setPlaying(false);revision.current++;setSaveStatus("");setTrace(null);setIndex(0);setBusy(false);setError(null);
+  setGuidedInterrupt(false);setGuidedPolling(false);setLive(null);setPlaying(false);revision.current++;setSaveStatus("");setTrace(null);setIndex(0);setBusy(false);setError(null);
   setReading(false);setFileError(null);setPending(null);
  }
  function editSource(text:string){invalidate();setReviewedIncomplete(false);setSource(text);}
@@ -160,17 +161,17 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
  async function run(){
   if(!native||desktopSourceBlocked||busy||reading||pending||savingRef.current||traceBlocked||!source.trim()||!tauri?.core?.invoke)return;
   if(liveRequest.current)return;
-  const id=++revision.current;setGuidedInterrupt(false);setLive(null);setPlaying(false);setBusy(true);setError(null);setTrace(null);setIndex(0);
+  const id=++revision.current;setGuidedInterrupt(false);setGuidedPolling(false);setLive(null);setPlaying(false);setBusy(true);setError(null);setTrace(null);setIndex(0);
   try{const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});if(id===revision.current)setTrace(t);}
   catch(e){if(id===revision.current)setError(readCpuFault(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
  // Live execution is a native session; replay never sends execution requests.
  const liveBlocked=!active||!native||busy||reading||saving||!!pending||traceBlocked||sourceOverLimit||!source.trim();
- async function startLive(config:InitialConfig,guided=false){
+ async function startLive(config:InitialConfig,guided:"interrupt"|"polling"|false=false){
   if(liveBlocked||liveRequest.current||!tauri?.core?.invoke)return;
   const id=++revision.current;liveRequest.current=true;
-  setGuidedInterrupt(guided);setPlaying(false);setBusy(true);setError(null);setLive(null);setTrace(null);setIndex(0);
+  setGuidedInterrupt(guided==="interrupt");setGuidedPolling(guided==="polling");setPlaying(false);setBusy(true);setError(null);setLive(null);setTrace(null);setIndex(0);
   try{
    const result=await tauri.core.invoke<LiveResponse>("cpu_debug_start",{source,config});
    if(id!==revision.current)return;
@@ -303,7 +304,8 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly}:{lang:"
   {errorLine&&<button data-testid="cpu-jump-error" onClick={()=>jumpToSource(errorLine,error.column??undefined,error.code)}>{fa?"رفتن به خط ":"Go to source line "}{errorLine}</button>}
  </div>}
  </div></div>
- <CpuInterruptLesson lang={lang} sourceLoaded={source===interruptExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===interruptExample} trace={guidedInterrupt?trace:null} index={index} onLoad={()=>requestExample(interruptExample)} onStart={()=>void startLive(interruptConfig,true)} onSeek={seekClock}/>
+ <CpuInterruptLesson lang={lang} sourceLoaded={source===interruptExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===interruptExample} trace={guidedInterrupt?trace:null} index={index} onLoad={()=>requestExample(interruptExample)} onStart={()=>void startLive(interruptConfig,"interrupt")} onSeek={seekClock}/>
+ <CpuPollingLesson lang={lang} sourceLoaded={source===pollingExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===pollingExample} canAct={!liveBlocked&&!!live&&!!trace&&index===frameCount&&["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT","INTERRUPT_COMPLETE"].includes(trace.stop)} trace={guidedPolling&&source===pollingExample?trace:null} index={index} onLoad={()=>requestExample(pollingExample)} onStart={()=>void startLive(pollingConfig,"polling")} onNext={s=>{if(s.kind==="step")void advanceLive(7,null,true);else if(s.kind==="input"&&s.byte!==null)void deviceLive({kind:"input",byte:s.byte});else if(s.kind==="output_ack")void deviceLive({kind:"acknowledge_output"});}} onSeek={seekClock}/>
  {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} registers={regs??null} onAdvance={(budget,breakpoint,boundary,watch)=>void advanceLive(budget,breakpoint,boundary,watch)} onDevice={action=>void deviceLive(action)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
  {deviceEvents.length>0&&<details className="cpuTraceDebugger" data-testid="cpu-device-history"><summary>{fa?"تاریخچه رخدادهای دستگاه":"Device event history"} ({deviceEvents.length})</summary><p className="hint">{fa?"رخدادها پس از سیکل شماره‌دار و پیش از سیکل بعدی اعمال می‌شوند؛ در یک مرز، آخرین وضعیت نمایش داده می‌شود.":"Events occur after the numbered clock and before the next clock; the last state at a boundary is displayed."}</p><div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{fa?"مرز سیکل":"Clock boundary"}</th><th>{fa?"رخداد":"Event"}</th><th>{fa?"بایت":"Byte"}</th></tr></thead><tbody>{deviceEvents.map((event,i)=><tr key={i} data-current={event.clock===index}><td><button onClick={()=>seekClock(event.clock)}>{event.clock}</button></td><td>{event.kind==="input"?(fa?"ورودی دستگاه":"Device input"):(fa?"تأیید خروجی":"Output acknowledged")}</td><td dir="ltr">{hex(event.byte,2)}</td></tr>)}</tbody></table></div></details>}
  {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
