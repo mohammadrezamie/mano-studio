@@ -23,3 +23,22 @@ The focused report tests passed 49051601312, but general pytest collection 49051
 ## Schema 2 — evidence boundaries and exact guest provenance
 
 The current kit supersedes the older expired December 5 preview runbook (#348); use the exact two candidate inputs above, each in a separate clean guest. The report now pins the candidate source tree and artifact ID in addition to the candidate head and Setup/installed executable SHA-256. It records the guest manufacturer/model and eight ordered read-only network observations (preflight, immediately before/after install, native smoke and uninstall, and final completion). A nonzero adapter or default-route count fails the run. The report verifier rejects missing, reordered, nonzero or non-integer observations, wrong provenance, unrecognized guest identity and obsolete schema 1. It still cannot independently prove hypervisor isolation, actual account membership, or the absence of all network traffic. Do not edit the report to make it pass. Preserve failed reports as well as operator evidence. No real guest run, runtime mutation, release or installer approval is performed by the synthetic checks.
+
+## Frozen archive retrieval and independent preflight — 13 December 2026
+
+Both exact artifact records were read back from their successful candidate workflows on 13 December. They are review artifacts, not public Releases; GitHub authentication may be required.
+
+| Channel | Exact artifact | Archive bytes | GitHub expiry (UTC) |
+|---|---|---:|---|
+| Stable | [16645148990](https://github.com/mohammadrezamie/mano-studio/actions/runs/49040225524/artifacts/16645148990) | 311694821 | 2026-12-26 23:48:36 |
+| Beta | [16644522670](https://github.com/mohammadrezamie/mano-studio/actions/runs/49037999888/artifacts/16644522670) | 312745393 | 2027-01-11 23:21:13 |
+
+Both were non-expired at observation. Preserve the exact original outer archives before expiry in an authorized private review location, not a public mirror. Verify on a trusted review machine from the repository root:
+
+```text
+python -m scripts.verify_gen2_frozen_archives --stable stable-artifact.zip --beta beta-artifact.zip
+````
+
+This streams the pinned archive length/digest, requires each exact named Setup and Portable member and verifies each pinned inner digest, without extracting or running any file. The outer archive identity is checked again after member inspection. A re-zipped directory is not the original artifact and must be rejected. The output is integrity evidence, not authenticity, independent guest evidence, legal clearance or release permission. Only then stage the exact Setup for the disposable guest test described above. Keep the original archive and report; never substitute a rebuild when an artifact expires. Synthetic unit tests exercise duplicate, missing, wrong and empty members, and outer identity failures; they do not prove a real archive was read in this turn.
+
+Microsoft's current deployment documentation still describes offline standalone bundling (https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution and https://learn.microsoft.com/microsoft-edge/webview2/concepts/platform-components). This is not a substitute for the applicable first-party license text; #677 remains blocked. Graphify 23ac478 main index consulted for the existing offline report verifier; exact candidate workflows, API artifact metadata and historical independently recorded digests reviewed. No UI change is warranted for this release-evidence-only package.
