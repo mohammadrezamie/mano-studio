@@ -1,11 +1,16 @@
-MANO STUDIO — DRAFT INSTALLATION AGREEMENT FOR REVIEW
+MANO STUDIO — INSTALLATION AGREEMENT
 
 Mano Studio is an independent application. Its original project code remains
-under the MIT license. The separate Microsoft Edge WebView2 Runtime is governed
-by Microsoft's terms, reproduced below for review. Microsoft does not endorse
-Mano Studio. If this agreement is approved for the distribution in question,
-the end user must affirmatively accept the applicable Microsoft terms before
-continuing. Declining must leave the existing installation and files unchanged.
+under the separate MIT license reproduced below. The Microsoft Edge WebView2
+Runtime is governed by the Microsoft terms reproduced below, not the MIT
+license. Microsoft does not endorse Mano Studio.
+
+To install or use this distribution, external end users must affirmatively
+agree to the applicable Microsoft terms below. Distributors of Mano Studio
+must comply with those terms, including the distribution requirements and
+restrictions in section 2. If you do not agree, decline and discontinue
+installation or first use. Your existing documents are not deleted by
+declining.
 
 IMPORTANT PRIVACY NOTICE
 Mano Studio uses Microsoft Edge WebView2, which includes Microsoft Defender
@@ -18,11 +23,7 @@ The Microsoft runtime may independently check for, download and install its
 own updates. Mano Studio's local workspaces do not require a connection.
 Windows 7 and 8.1 are not supported application targets.
 
-DRAFT ONLY: this file is not a published agreement, evidence of publisher or
-end-user assent, or legal approval. The production agreement and distribution
-mechanism require separate review. Do not use this draft to authorize installs.
-
---- Microsoft terms (owner-supplied review transcription) ---
+--- Microsoft terms ---
 
 MICROSOFT SOFTWARE LICENSE TERMS
 
