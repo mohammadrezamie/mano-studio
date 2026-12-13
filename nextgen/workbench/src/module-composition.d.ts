@@ -3,3 +3,17 @@ export type ModuleRecipe={version:number;clock:string;steps:number;instances:{id
 export const catalogVersion:number;
 export function compileModules(recipe:ModuleRecipe):Graph&{steps:number};
 export function accumulatorMemoryRecipe(initial?:number,increment?:number,enabled?:boolean,steps?:number):ModuleRecipe;
+export function validatedModuleRecipe(recipe:unknown,graph:Graph&{steps:number}):ModuleRecipe;
+export type ModuleInstance=ModuleRecipe["instances"][number];
+export type ModuleLink=ModuleRecipe["links"][number];
+export type ModulePort={name:string;width:number};
+export const moduleKinds:readonly string[];
+export function newModuleInstance(kind:string,id:string):ModuleInstance;
+export function describeModule(instance:ModuleInstance):{inputs:ModulePort[];outputs:ModulePort[]};
+export function addModuleInstance(recipe:ModuleRecipe,kind:string):ModuleRecipe;
+export function removeModuleInstance(recipe:ModuleRecipe,id:string):ModuleRecipe;
+export function availableModuleLinks(recipe:ModuleRecipe):{to:string;input:string;width:number;sources:{from:string;output:string}[]}[];
+export function connectModulePorts(recipe:ModuleRecipe,connection:ModuleLink):ModuleRecipe;
+export function renameModuleInstance(recipe:ModuleRecipe,oldId:string,newId:string):ModuleRecipe;
+export function duplicateModuleInstance(recipe:ModuleRecipe,id:string):ModuleRecipe;
+export function moduleDraftDiagnostics(recipe:ModuleRecipe):{invalid:string[];missing:{id:string;port:string;width:number}[];wires:{link:ModuleLink;reason:string|null;width:number|null}[]};

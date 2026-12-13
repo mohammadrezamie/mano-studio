@@ -1,3 +1,15 @@
+## 2026-12-13 — visual module map and local transaction recovery
+
+The custom module composer now renders an inspectable module-level connection map, shows invalid wires and precise missing inputs, and has independent bounded undo/redo for local edits (including clearing or loading examples). Module-level map never executes or changes the active graph; existing native graph confirmation remains the only apply path. Keyboard activation locates the corresponding editor and local shortcuts do not undo the active project. Focused diagnostics and browser checks authored; full qualification pending.
+
+## 2026-12-13 — complete native word-module catalog and identity editing
+
+Expand the local composer from five to seventeen types: twelve additional exact native primitive wrappers with explicit typed ports, rename with incident wire preservation, duplicate without implicit drivers, retain positions of surviving expanded nodes, bilingual controls and independent port/order regression tests. No new native execution engine, no release change. Full integrated qualification remains pending.
+
+## 2026-12-13 — custom typed module composer (stacked forward work)
+
+A local bilingual module editor can create and remove typed catalog instances, edit parameters and edge count, connect only matching free inputs, inspect ports, disconnect and review a complete compiled project before replacing the active graph. Uses the existing module compiler, cycle diagnostic and architecture history/save/recovery path. No second simulator; no arbitrary nested user-defined modules. Focused helper and bilingual browser regressions added; full integrated qualification pending. Graphify main-only index 5ba5a91 consulted and exact stacked source reviewed. No release changes.
+
 ## Gen 2 compatibility with portable logic exercises
 
 Home's **Open saved project** can inspect the original Gen 1 `mano-exercise` v1 JSON files: Karnaugh maps retain their stored minterms, don't-care cells and SOP/POS form; finite-state designs retain their exact Moore/Mealy model, flip-flop choice and transition/output table. The same read-only previews are used for their corresponding Qt `.mano` files. The portable codec keeps the 32 KiB limit including a UTF-8 BOM, rejects duplicate keys, non-integer numeric spellings and invalid values, and does not change any workbench draft or the previous valid preview on rejection. Circuit Lab still accepts circuits only. Exercise editing/export and public downloads are unchanged.

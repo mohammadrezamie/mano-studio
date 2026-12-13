@@ -4914,14 +4914,54 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("arch-arrange").click();assert.equal(await node.getAttribute("data-x"),"40");
  await get("arch-composition").locator("summary").click();await get("arch-compose").click();await get("arch-replace").waitFor();await get("arch-keep").click();assert.equal(await get("arch-node-Q").count(),1);
  await get("arch-compose").click();await get("arch-apply").click();assert.equal(await get("arch-node-Acc_Q").count(),1);assert.equal(await get("arch-steps").inputValue(),"16");assert.equal(await get("arch-dirty").getAttribute("data-dirty"),"true");
+ assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");
+ assert.equal(await get("arch-module-recipe").locator("li").count(),19);
+ await get("arch-steps").fill("8");await get("arch-save").click();await get("arch-file-status").waitFor();
+ const composed=await page.evaluate(()=>window.archSaves.at(-1));const composedDoc=JSON.parse(composed.content);
+ assert.equal(composedDoc.version,2);assert.equal(composedDoc.payload.recipe.steps,8);assert.equal(composedDoc.payload.recipe.instances.length,9);
+ assert.equal(composedDoc.payload.parts.length,11);assert.equal(composedDoc.payload.links.length,13);
+ assert.equal(JSON.parse(await page.evaluate(()=>sessionStorage.getItem("mano.classroom.session-draft.v1.architecture"))).payload.recipe.steps,8);
+ await get("arch-undo").click();assert.equal(await get("arch-steps").inputValue(),"16");
+ await get("arch-unlink-0").click();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"flat");
+ await get("arch-undo").click();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");
  await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);
  const select=content=>get("arch-file").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(content)});
+ for(const bad of [JSON.stringify({...composedDoc,version:1}),JSON.stringify({...composedDoc,payload:{...composedDoc.payload,recipe:{...composedDoc.payload.recipe,steps:9}}}),JSON.stringify({...composedDoc,payload:{...composedDoc.payload,parts:composedDoc.payload.parts.map((p,i)=>i===0?{...p,initial:0}:p)}})]){
+  await select(bad);await get("arch-file-status").waitFor();assert.equal(await get("arch-replace").count(),0);assert.equal(await get("arch-node-Q").count(),1);
+ }
+ await select(composed.content);await get("arch-replace").waitFor();await get("arch-apply").click();
+ assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");assert.equal(await get("arch-steps").inputValue(),"8");
+ await get("arch-undo").click();assert.equal(await get("arch-node-Q").count(),1);
  await select(saved.content);await get("arch-replace").waitFor();await get("arch-keep").press("Escape");assert.equal(await node.getAttribute("data-x"),"40");
  await select(saved.content);await get("arch-replace").waitFor();await get("arch-apply").click();assert.equal(await node.getAttribute("data-x"),String(x));
  for(const bad of [JSON.stringify({...doc,version:2}),JSON.stringify({...doc,payload:{...doc.payload,layout:{...doc.payload.layout,Q:{x:-1,y:0}}}}),JSON.stringify({...doc,payload:{...doc.payload,links:[...doc.payload.links,doc.payload.links[0]]}}),JSON.stringify({...doc,payload:{...doc.payload,frames:[]}}),saved.content.replace('"steps": 4','"steps": 4, "steps": 4')]){
  await select(bad);await get("arch-file-status").waitFor();assert.equal(await get("arch-replace").count(),0);assert.equal(await node.getAttribute("data-x"),String(x));
  }
  await get("nav-home").click();await get("home-project-input").setInputFiles({name:"architecture.mano",mimeType:"application/json",buffer:Buffer.from(saved.content)});await get("arch-node-Q").waitFor();assert.equal(await get("arch-node-Q").getAttribute("data-x"),String(x));assert.equal(await get("arch-position").count(),0);
+ await get("nav-home").click();await get("home-project-input").setInputFiles({name:"composed.mano",mimeType:"application/json",buffer:Buffer.from(composed.content)});await get("home-architecture-confirm").waitFor();await get("home-architecture-confirm").click();await get("arch-node-Acc_Q").waitFor();assert.equal(await get("arch-module-state").getAttribute("data-mode"),"composed");assert.equal(await get("arch-steps").inputValue(),"8");
+ await get("module-designer").locator("summary").click();
+ await get("module-load-active").click();assert.equal(await get("module-edges").inputValue(),"8");
+ await mkdir("visual-evidence",{recursive:true});await get("module-topology").screenshot({path:"visual-evidence/module-topology-"+lang+".png",animations:"disabled"});
+ await get("module-clear").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-add").click();await get("module-kind").selectOption("probe");await get("module-add").click();
+ await get("module-param-M1-value").fill("15");assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-target").selectOption("M2:data");await get("module-source").selectOption("M1:value");await get("module-connect").click();
+ assert.equal(await get("module-validation").getAttribute("data-valid"),"true");
+ await get("module-param-M1-width").selectOption("8");assert.equal(await get("module-apply").isDisabled(),true);
+ assert.equal(await get("module-map-wire-0").getAttribute("data-invalid"),"true");
+ assert.equal(await get("module-wire-status-0").getAttribute("data-invalid"),"true");
+ await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-redo").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-map-node-M1").focus();await get("module-map-node-M1").press("Enter");assert.equal(await get("module-instance-M1").evaluate(el=>document.activeElement===el),true);
+ 
+ await get("module-param-M2-width").selectOption("8");assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-rename-M1").click();await get("module-new-id").fill("M2");assert.equal(await get("module-confirm-id").isDisabled(),true);
+ await get("module-new-id").fill("Source");await get("module-confirm-id").click();assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-duplicate-M2").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-remove-M1").click();assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-apply").click();await get("arch-keep").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
+ await get("module-apply").click();await get("arch-apply").click();assert.equal(await get("arch-node-Source_C").count(),1);assert.equal(await get("arch-node-M2_P").count(),1);
+ await get("arch-undo").click();assert.equal(await get("arch-node-Acc_Q").count(),1);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
