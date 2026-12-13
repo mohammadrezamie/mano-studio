@@ -33,6 +33,15 @@ class GuardTests(unittest.TestCase):
     def test_uninstaller_and_vendor_runtime_untouched(self):
         self.assertEqual(self.original.split("Function un.onInit",1)[1],self.guarded.split("Function un.onInit",1)[1])
         self.assertIn('File "/oname=$TEMP\\MicrosoftEdgeWebView2RuntimeInstaller.exe" "${WEBVIEW2INSTALLERPATH}"',self.guarded)
+    def test_interactive_driver_uses_literal_type_and_never_toggles_actual_terms(self):
+        driver = (UPSTREAM.parent / "test_interactive_agreement.ps1").read_text(encoding="utf-8")
+        self.assertNotRegex(driver, r"(?i)\$w::")
+        self.assertIn("[ManoAgreementWindows]::Children", driver)
+        for case in ("synthetic-toggle-decline", "synthetic-accept"):
+            start = driver.index("if($case -eq '"+case+"')")
+            block = driver[start:driver.index("if(![ManoAgreementWindows]::Click", start)]
+            self.assertIn("if($Mode -cne 'synthetic')", block)
+        self.assertIn("actual_terms_accepted=$false", driver)
     def test_fixture_uses_same_actual_functions(self):
         f=fixture(self.guarded)
         for marker in ("Function ManoLicensePre","Function ManoLicenseLeave","Function ManoRequireAgreement"):

@@ -44,17 +44,22 @@ public static class ManoAgreementWindows {
       if(ClassName(h)=="Button"&&(style==2||style==3||style==5||style==6))a.Add(h);
     }return a.ToArray();
   }
-  public static bool Checked(IntPtr h){return SendMessage(h,0x00F0,IntPtr.Zero,IntPtr.Zero).ToInt64()==1;}
+  public static bool Checked(IntPtr h){
+    UIntPtr result;
+    if(SendMessageTimeout(h,0x00F0,UIntPtr.Zero,null,2,1000,out result)==IntPtr.Zero)
+      throw new InvalidOperationException("Checkbox state query timed out");
+    return result.ToUInt64()==1;
+  }
   public static bool Click(IntPtr root,IntPtr h,int pid){
     if(h==IntPtr.Zero||root==IntPtr.Zero||Pid(root)!=(uint)pid||Pid(h)!=(uint)pid||GetAncestor(h,2)!=root||!IsChild(root,h)||!IsWindowVisible(h)||!IsWindowEnabled(h)||ClassName(h)!="Button")return false;
     return PostMessage(h,0x00F5,IntPtr.Zero,IntPtr.Zero);
   }
 }
 '@
-$W=[ManoAgreementWindows]
+# Use the literal type; PowerShell variable names are case-insensitive.
 $root=Join-Path $env:RUNNER_TEMP ('mano-interactive-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
-$report=[ordered]@{schema=1;mode=$Mode;setup_sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant();cases=@();completed=$false;publisher_assent=$false;publication_approved=$false}
+$report=[ordered]@{schema=2;mode=$Mode;setup_sha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant();cases=@();current_case=$null;stage='preflight';failure=$null;completed=$false;publisher_assent=$false;publication_approved=$false}
 $keys=@('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mano Studio Gen2','HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mano Studio Gen2 Beta','HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}','HKLM:\Software\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}')
 function Snapshot {
     $rows=[ordered]@{}
@@ -80,19 +85,19 @@ function Wait-Until([scriptblock]$probe,[string]$failure,[int]$seconds=20){
 function Main-Dialog($process){
     $process.Refresh()
     if($process.HasExited){return}
-    $windows=@($W::Roots($process.Id)|Where-Object {$W::GetDlgItem($_,1) -ne [IntPtr]::Zero -and $W::GetDlgItem($_,2) -ne [IntPtr]::Zero})
+    $windows=@([ManoAgreementWindows]::Roots($process.Id)|Where-Object {[ManoAgreementWindows]::GetDlgItem($_,1) -ne [IntPtr]::Zero -and [ManoAgreementWindows]::GetDlgItem($_,2) -ne [IntPtr]::Zero})
     if($windows.Count -eq 1){return $windows[0]}
 }
 function Click-Native($process,$window,[int]$id){
-    if(!$W::Click($window,$W::GetDlgItem($window,$id),$process.Id)){throw "Verified native button $id not available"}
+    if(![ManoAgreementWindows]::Click($window,[ManoAgreementWindows]::GetDlgItem($window,$id),$process.Id)){throw "Verified native button $id not available"}
 }
 function Captions($window){
-    return (@($W::Children($window)|ForEach-Object {$W::Text($_)}) -join ' ')
+    return (@([ManoAgreementWindows]::Children($window)|ForEach-Object {[ManoAgreementWindows]::Text($_)}) -join ' ')
 }
 function License-Page($process){
     $window=Main-Dialog $process
     if(!$window){return}
-    $checks=@($W::Checks($window))
+    $checks=@([ManoAgreementWindows]::Checks($window))
     if($checks.Count -ne 1){return}
     $text=Captions $window
     $expected=if($Mode -eq 'synthetic'){'Synthetic review fixture only'}else{'MICROSOFT SOFTWARE LICENSE TERMS'}
@@ -102,24 +107,24 @@ function License-Page($process){
 function Open-License($process){
     $window=Wait-Until {Main-Dialog $process} 'Installer welcome dialog not found'
     if((Captions $window) -notmatch '(?i)welcome'){throw 'Expected English welcome page; refusing to guess controls'}
-    if(@($W::Checks($window)).Count -ne 0){throw 'Unexpected agreement on welcome page'}
+    if(@([ManoAgreementWindows]::Checks($window)).Count -ne 0){throw 'Unexpected agreement on welcome page'}
     Click-Native $process $window 1
     return (Wait-Until {License-Page $process} 'Expected exact license page not found')
 }
 function Assert-Locked($page){
-    if($W::Checked($page.check)){throw 'Agreement was prechecked'}
-    if($W::IsWindowEnabled($W::GetDlgItem($page.window,1))){throw 'Forward button enabled without agreement'}
+    if([ManoAgreementWindows]::Checked($page.check)){throw 'Agreement was prechecked'}
+    if([ManoAgreementWindows]::IsWindowEnabled([ManoAgreementWindows]::GetDlgItem($page.window,1))){throw 'Forward button enabled without agreement'}
 }
 function Cancel-Dialog($process,$page){
     Click-Native $process $page.window 2
     [void](Wait-Until {
         $process.Refresh()
         if($process.HasExited){return $true}
-        foreach($w in $W::Roots($process.Id)){
+        foreach($w in [ManoAgreementWindows]::Roots($process.Id)){
             if($w -eq $page.window){continue}
-            $yes=$W::GetDlgItem($w,6)
-            if($yes -ne [IntPtr]::Zero -and $W::GetDlgItem($w,7) -ne [IntPtr]::Zero -and (Captions $w) -match '(?i)cancel|quit|exit'){
-                if(!$W::Click($w,$yes,$process.Id)){throw 'Cannot confirm verified cancel dialog'}
+            $yes=[ManoAgreementWindows]::GetDlgItem($w,6)
+            if($yes -ne [IntPtr]::Zero -and [ManoAgreementWindows]::GetDlgItem($w,7) -ne [IntPtr]::Zero -and (Captions $w) -match '(?i)cancel|quit|exit'){
+                if(![ManoAgreementWindows]::Click($w,$yes,$process.Id)){throw 'Cannot confirm verified cancel dialog'}
             }
         }
         return $false
@@ -130,31 +135,49 @@ try{
     [IO.File]::WriteAllText($sentinel,'synthetic existing document')
     $hash=(Get-FileHash -LiteralPath $sentinel).Hash
     $before=Snapshot
-    $cases=if($Mode -eq 'synthetic'){@('decline','back-reenter-decline','synthetic-accept')}else{@('decline')}
+    $cases=if($Mode -eq 'synthetic'){@('decline','back-reenter-decline','synthetic-toggle-decline','synthetic-accept')}else{@('decline','back-reenter-decline')}
     foreach($case in $cases){
+        $report.current_case=$case
+        $report.stage='launch'
         $dest=Join-Path $root $case
         $p=Start-Process -FilePath $exe -ArgumentList "/D=$dest" -PassThru
         try{
+            $report.stage='open-license'
             $page=Open-License $p
+            $report.stage='initial-unchecked'
             Assert-Locked $page
             if($case -eq 'back-reenter-decline'){
+                $report.stage='back-reenter'
                 Click-Native $p $page.window 3
                 [void](Wait-Until {$w=Main-Dialog $p;if($w -and (Captions $w) -match '(?i)welcome'){return $true}} 'Back did not return to welcome')
                 $page=Open-License $p
                 Assert-Locked $page
             }
+            if($case -eq 'synthetic-toggle-decline'){
+                if($Mode -cne 'synthetic'){throw 'Actual agreement checkbox interaction forbidden'}
+                $report.stage='synthetic-toggle-on'
+                if(![ManoAgreementWindows]::Click($page.window,$page.check,$p.Id)){throw 'Synthetic checkbox interaction failed'}
+                [void](Wait-Until {[ManoAgreementWindows]::Checked($page.check) -and [ManoAgreementWindows]::IsWindowEnabled([ManoAgreementWindows]::GetDlgItem($page.window,1))} 'Synthetic agreement did not enable next')
+                $report.stage='synthetic-toggle-off'
+                if(![ManoAgreementWindows]::Click($page.window,$page.check,$p.Id)){throw 'Synthetic uncheck failed'}
+                [void](Wait-Until {![ManoAgreementWindows]::Checked($page.check) -and ![ManoAgreementWindows]::IsWindowEnabled([ManoAgreementWindows]::GetDlgItem($page.window,1))} 'Unchecking did not disable next')
+                Assert-Locked $page
+            }
             if($case -eq 'synthetic-accept'){
+                $report.stage='synthetic-accept'
                 if($Mode -cne 'synthetic'){throw 'Actual agreement acceptance forbidden in this test'}
-                if(!$W::Click($page.window,$page.check,$p.Id)){throw 'Synthetic checkbox interaction failed'}
-                [void](Wait-Until {$W::Checked($page.check) -and $W::IsWindowEnabled($W::GetDlgItem($page.window,1))} 'Synthetic agreement did not enable next')
+                if(![ManoAgreementWindows]::Click($page.window,$page.check,$p.Id)){throw 'Synthetic checkbox interaction failed'}
+                [void](Wait-Until {[ManoAgreementWindows]::Checked($page.check) -and [ManoAgreementWindows]::IsWindowEnabled([ManoAgreementWindows]::GetDlgItem($page.window,1))} 'Synthetic agreement did not enable next')
                 Click-Native $p $page.window 1
                 [void](Wait-Until {Test-Path -LiteralPath (Join-Path $dest 'accepted.marker')} 'Synthetic accepted marker missing')
-                [void](Wait-Until {$p.Refresh();if($p.HasExited){return $true};$w=Main-Dialog $p;if($w -and $W::IsWindowEnabled($W::GetDlgItem($w,1)) -and $W::Text($W::GetDlgItem($w,1)) -match '(?i)close|finish'){Click-Native $p $w 1};return $false} 'Synthetic installer did not finish')
+                [void](Wait-Until {$p.Refresh();if($p.HasExited){return $true};$w=Main-Dialog $p;if($w -and [ManoAgreementWindows]::IsWindowEnabled([ManoAgreementWindows]::GetDlgItem($w,1)) -and [ManoAgreementWindows]::Text([ManoAgreementWindows]::GetDlgItem($w,1)) -match '(?i)close|finish'){Click-Native $p $w 1};return $false} 'Synthetic installer did not finish')
                 if($p.ExitCode -ne 0){throw 'Synthetic acceptance exit nonzero'}
             }else{
+                $report.stage='cancel'
                 Cancel-Dialog $p $page
                 if(Test-Path -LiteralPath $dest){throw 'Cancellation created target directory'}
             }
+            $report.stage='verify-no-side-effects'
             $same=((Snapshot) -ceq $before)
             $document=((Get-FileHash -LiteralPath $sentinel).Hash -ceq $hash)
             if(!$same -or !$document){throw 'Unexpected sampled registry or document changes'}
@@ -166,6 +189,11 @@ try{
         }
     }
     $report.completed=$true
+    $report.stage='complete'
+}catch{
+    $report.failure=[ordered]@{message=$_.Exception.Message;line=$_.InvocationInfo.ScriptLineNumber;position=$_.InvocationInfo.PositionMessage;stack=$_.ScriptStackTrace}
+    Write-Host ('FAILED stage: '+$report.stage+' case: '+$report.current_case)
+    throw
 }finally{
     $report|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $Evidence -Encoding utf8
     if($report.completed){Remove-Item -LiteralPath $root -Recurse -Force}
