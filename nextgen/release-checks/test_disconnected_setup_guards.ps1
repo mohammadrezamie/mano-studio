@@ -10,7 +10,7 @@ if ($wrapperErrors.Count -ne 0) { throw ($wrapperErrors | Out-String) }
 $tokens = $null
 $parseErrors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($target,[ref]$tokens,[ref]$parseErrors)
-if ($parseErrors.Count -ne 0) { throw ($parseErrors | Out-String) }
+if ($parseErrors.Count -ne 0) { throw (($parseErrors | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }) -join '; ') }
 function Expect-Failure([scriptblock]$action,[string]$message) {
     $observed = $false
     try { & $action | Out-Null }

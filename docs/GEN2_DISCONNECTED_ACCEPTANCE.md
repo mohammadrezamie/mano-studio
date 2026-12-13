@@ -144,3 +144,5 @@ tests cover absent/present/incomplete registry observations and missing/duplicat
 versioned Setup names, and parse the wrapper. Actual PowerShell CI and a real
 missing-runtime VM execution are pending; no installation claim. Graphify main
 a2b6e4f queried and exact source and release evidence inspected.
+
+The first exact guard run 49107001235 stopped at PowerShell parsing because a source transformation accidentally inserted a duplicate suffix at the new filename parameter regex. The corrected file contains one parameter block and one copy of each guard, and future parser failures report line/message explicitly. No installer ran. A fresh exact guard run is required.
