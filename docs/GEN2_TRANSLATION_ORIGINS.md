@@ -8,3 +8,6 @@ Tests: independent Rust full-program range fixture (including data, ORG and inhe
 
 
 Final integrated review adds actual Monaco row selection and switch-back to plain editor, full-program fixtures in both directions, data/layout gap checks, and mixed empty/terminal row offset cases. Selection now scans only through the requested final row rather than allocating all line offsets. Isolated V8 4 test bodies / 8703 assertions passed; browser module parses. No actual Playwright run claimed. Full qualification remains required.
+
+
+#705 exact integrated head c4fb12a1d71a1ba3f95be3e8620f040102ad2a76 passed all six workflows (Tests 49116408809, Rust 49116408808, parity 49116408818, React 49116408840 with 251/251, Portable 49116408791, NSIS 49116408783 including actual install, local WebView launch and uninstall). Merged to 95c92d5fa70e63aa3fac9dd07a52776e42daadd9; exact tested-to-landed diff empty. #707 stacked parity 49117883427 passed. Reconcile actual ancestry without altering the implemented product code, and qualify the resulting exact head once against develop.
