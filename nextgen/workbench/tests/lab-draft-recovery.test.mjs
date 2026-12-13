@@ -248,3 +248,84 @@ test("DMA keeps incomplete work across navigation and asks before a Home project
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Microprogram drafts survive reload and only explicit replacement or reset changes them",async()=>{
+ const url="http://127.0.0.1:4298";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4298","--strictPort"],{stdio:"ignore"});
+ const key="mano.classroom.session-draft.v1.microprogram";
+ const draft={symbolic:"# Draft 🔬 ریزبرنامه\nunfinished ?",control:"00:not a complete word",memory:"100:0007\ntrailing ?",registers:{car:"G",sbr:"00",ac:"0042",dr:"0000",ar:"000",pc:"000"},steps:"",watch:"100 ?"};
+ const replacement={...draft,symbolic:"NEXT",control:"00:60000",steps:"6"};
+ const pack=project=>JSON.stringify({format:"mano-project",version:1,kind:"microprogram",payload:project});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1280,height:900}});
+   try{
+    page.setDefaultTimeout(7500);
+    await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const get=id=>page.getByTestId(id),lab=get("micro-lab");
+    const go=async()=>{await get("nav-learn").click();await lab.waitFor();};
+    const symbolic=async()=>{await get("micro-symbolic").evaluate(el=>el.closest("details").open=true);return get("micro-symbolic");};
+    const memory=lab.getByLabel(lang==="fa"?/حافظه داده/:/Data memory/);
+    const fields={car:/^CAR$/,ac:/^AC$/,steps:lang==="fa"?/حداکثر لبه‌ها/:/Maximum edges/,watch:lang==="fa"?/آدرس‌های دیده‌بانی/:/Watch addresses/};
+    const assertDraft=async p=>{
+     assert.equal(await (await symbolic()).inputValue(),p.symbolic);
+     assert.equal(await get("micro-control").inputValue(),p.control);
+     assert.equal(await memory.inputValue(),p.memory);
+     for(const name of ["car","ac"])assert.equal(await lab.getByLabel(fields[name],{exact:true}).inputValue(),p.registers[name]);
+     for(const name of ["steps","watch"])assert.equal(await lab.getByLabel(fields[name]).inputValue(),p[name]);
+     assert.equal(await get("micro-stop").count(),0);
+    };
+    const blob=(name,content)=>({name,mimeType:"application/json",buffer:Buffer.from(content)});
+    const openFromHome=async file=>{await get("nav-home").click();await get("home-project-input").setInputFiles(file);};
+    await page.goto(url);await go();
+    await (await symbolic()).fill(draft.symbolic);
+    await get("micro-control").fill(draft.control);
+    await memory.fill(draft.memory);
+    for(const name of ["car","ac"])await lab.getByLabel(fields[name],{exact:true}).fill(draft.registers[name]);
+    for(const name of ["steps","watch"])await lab.getByLabel(fields[name]).fill(draft[name]);
+    await get("nav-home").click();
+    await go();await assertDraft(draft);
+    await page.reload();await go();await assertDraft(draft);
+    const saved=await page.evaluate(key=>sessionStorage.getItem(key),key);
+    assert.deepEqual(JSON.parse(saved).payload,draft);
+    await openFromHome(blob("invalid.mano","{}"));
+    await get("home-project-status").filter({hasText:lang==="fa"?/معتبر/:/valid/}).waitFor();
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),key),saved);
+    await get("home-project-input").setInputFiles(blob("new.mano",pack(replacement)));
+    const keep=get("micro-keep"),replace=get("micro-replace");
+    await keep.waitFor();await page.waitForFunction(()=>document.activeElement?.dataset.testid==="micro-keep");
+    await assertDraft(draft);
+    assert(await get("micro-save").isDisabled());
+    await page.keyboard.press("Escape");
+    assert.equal(await keep.count(),0);
+    assert.equal(await get("micro-open").evaluate(el=>el===document.activeElement),true);
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),key),saved);
+    const reset=lab.getByRole("button",{name:lang==="fa"?"بازنشانی مثال":"Reset example",exact:true});
+    await reset.click();await keep.waitFor();
+    await keep.press("Enter");await assertDraft(draft);
+    await openFromHome(blob("new.mano",pack(replacement)));
+    await replace.click();await assertDraft(replacement);
+    assert.deepEqual(JSON.parse(await page.evaluate(key=>sessionStorage.getItem(key),key)).payload,replacement);
+    await reset.click();await replace.click();
+    assert.notEqual(await get("micro-control").inputValue(),replacement.control);
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),key),null);
+    await get("micro-control").fill("00:60000");
+    assert.ok(await page.evaluate(key=>sessionStorage.getItem(key),key));
+    await page.evaluate(key=>{
+     const write=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(name,value){
+      if(this===sessionStorage&&name===key)throw new DOMException("Synthetic quota","QuotaExceededError");
+      return write.call(this,name,value);
+     };
+    },key);
+    await get("micro-control").fill("00:unfinished");
+    await get("lab-recovery-microprogram").waitFor();
+    assert.equal(await get("micro-control").inputValue(),"00:unfinished");
+    assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),key),null);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

@@ -1,5 +1,5 @@
 import {useEffect} from "react";
-import type {SavedCpuDmaProject} from "./project";
+import type {SavedCpuDmaProject,SavedMicroProject} from "./project";
 import type {ArchitectureProject} from "./architectureProject";
 import {CaptureLesson} from "./CaptureLesson";
 import {ArchitectureLab} from "./ArchitectureLab";
@@ -21,14 +21,13 @@ import {CpuOrganizationLab} from "./CpuOrganizationLab";
 import {PipelineLab} from "./PipelineLab";
 import {FloatingPipelineLab} from "./FloatingPipelineLab";
 import {LearningPractice} from "./LearningPractice";
-import type {MicroProject} from "./microProject";
 import {MicroprogramLab} from "./MicroprogramLab";
 import {experiments} from "./circuitExamples";
 const foundations={
  en:[["Data representation","A memory address is 12 bits; an AC value is 16 bits. In RTL shorthand 100 is a hexadecimal address; in guided constant arithmetic 100 is decimal. Negative 16-bit values use two's complement."],["RTL and instruction semantics","RTL describes register transfers. One named instruction may need several clock cycles. For ADD the carry is copied into E; a trace without a concrete address produces X, not zero."],["Basic Computer programming","LDA loads a memory word, ADD updates AC and E, STA stores AC, HLT stops execution. Guided sequences can change extra state and are not single Mano instructions."]],
  fa:[["نمایش داده","آدرس حافظه ۱۲ بیتی و مقدار AC شانزده‌بیتی است. در RTL فشرده ۱۰۰ آدرس هگزادسیمال است؛ در عبارت عددی راهنما ۱۰۰ ده‌دهی است. اعداد منفی ۱۶ بیتی با مکمل دو نمایش داده می‌شوند."],["RTL و معنای دستور","RTL انتقال بین ثبات‌ها را توصیف می‌کند. یک دستور می‌تواند چند چرخه ساعت نیاز داشته باشد. در ADD نقلی به E منتقل می‌شود؛ اگر آدرس مشخص نباشد خروجی X است، نه صفر."],["برنامه‌نویسی کامپیوتر پایه","LDA کلمه حافظه را می‌خواند، ADD مقدار AC و E را تغییر می‌دهد، STA مقدار AC را ذخیره می‌کند و HLT اجرا را متوقف می‌کند. توالی راهنما ممکن است اثر جانبی داشته باشد و یک دستور مستقل مانو نیست."]]
 };
-export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential,cpuDmaProject,architectureProject,microProject,architectureJump=0}:{lang:"en"|"fa";cpuDmaProject?:SavedCpuDmaProject;microProject?:MicroProject;architectureProject?:ArchitectureProject;architectureJump?:number;onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
+export function LearnIndex({lang,onRtl,onCpu,onExperiment,onSequential,cpuDmaProject,architectureProject,microProject,architectureJump=0}:{lang:"en"|"fa";cpuDmaProject?:SavedCpuDmaProject;microProject?:SavedMicroProject;architectureProject?:ArchitectureProject;architectureJump?:number;onRtl:()=>void;onCpu:()=>void;onExperiment:(kind:"mux"|"decoder")=>void;onSequential:()=>void}){
  const fa=lang==="fa";
  const jump=(id:string)=>{const target=document.getElementById(id);if(!target)return;target.focus({preventScroll:true});target.scrollIntoView({block:"start",behavior:"auto"});};
  useEffect(()=>{if(cpuDmaProject){const target=document.getElementById("academy-io");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start",behavior:"auto"});}},[cpuDmaProject]);

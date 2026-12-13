@@ -1630,9 +1630,32 @@ async function ready(){
    { stage=97;
    const content={format:"mano-project",version:1,kind:"microprogram",payload:{symbolic:"INCAC U JMP 0",control:"00:60000",memory:"",registers:{car:"00",sbr:"00",ac:"0007",dr:"0000",ar:"000",pc:"000"},steps:"3",watch:""}};
    const file=new File([JSON.stringify(content)],"microprogram.mano",{type:"application/json"});
-   await clickWhenEnabled('[data-testid="nav-home"]',97);
-   const transfer=new DataTransfer();transfer.items.add(file);const input=sourceNode("home-project-input");input.files=transfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+   // Make an unmistakable unfinished source edit after the earlier native trace.
+   const symbolic=sourceNode("micro-symbolic"),unsaved=symbolic.value+"\n# Unfinished classroom note";
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(symbolic,unsaved);
+   symbolic.dispatchEvent(new Event("input",{bubbles:true}));
+   const microRecovery="mano.classroom.session-draft.v1.microprogram";
+   await wait(()=>JSON.parse(sessionStorage.getItem(microRecovery)||"null")?.payload.symbolic===unsaved,"Checkpoint native microprogram draft");
+   const priorMicro=sourceNode("micro-control").value;
+   const priorCheckpoint=sessionStorage.getItem(microRecovery);
+   async function offerMicroProject(){
+    await clickWhenEnabled('[data-testid="nav-home"]',97);
+    const transfer=new DataTransfer();transfer.items.add(file);
+    const input=sourceNode("home-project-input");input.files=transfer.files;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+    await wait(()=>!!sourceNode("micro-keep")&&document.activeElement===sourceNode("micro-keep"),"Focus safe microprogram replacement choice");
+    if(sourceNode("micro-control")?.value!==priorMicro||sourceNode("micro-symbolic")?.value!==unsaved||sourceNode("micro-stop"))
+     throw Error("Home replaced or ran the existing microprogram before consent");
+   }
+   await offerMicroProject();
+   await clickWhenEnabled('[data-testid="micro-keep"]',97);
+   await wait(()=>!sourceNode("micro-replace"),"Keep existing microprogram");
+   if(sessionStorage.getItem(microRecovery)!==priorCheckpoint)
+    throw Error("Keeping the draft changed its recovery copy");
+   await offerMicroProject();
+   await clickWhenEnabled('[data-testid="micro-replace"]',97);
    await wait(()=>sourceNode("micro-control")?.value==="00:60000","Microprogram project opened");
+   if(sourceNode("micro-stop")||sourceNode("micro-run")?.disabled)throw Error("Opening the microprogram ran the trace without consent");
    await clickWhenEnabled('[data-testid="micro-run"]',97);
    await wait(()=>sourceNode("micro-final-ac")?.textContent==="AC 000A"&&sourceNode("micro-stop")?.textContent==="STEP_LIMIT · 3","Reopened native microprogram increments");
    }
