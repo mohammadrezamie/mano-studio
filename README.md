@@ -98,8 +98,8 @@ These are original Chromium screenshots from successful workbench tests, not gen
 ### Beta 2 candidate · not released
 
 <table>
-<tr><td width="50%"><a href="docs/assets/gen2-december/beta2/home-dark.png"><img src="docs/assets/gen2-december/beta2/home-dark.png" alt="Beta 2 candidate dark workbench"></a><br><strong>Beta 2 · Dark theme</strong></td><td width="50%"><a href="docs/assets/gen2-december/beta2/home-light.png"><img src="docs/assets/gen2-december/beta2/home-light.png" alt="Beta 2 candidate light workbench"></a><br><strong>Beta 2 · Light theme</strong></td></tr>
-<tr><td><a href="docs/assets/gen2-december/beta2/refined-rtl-fa.png"><img src="docs/assets/gen2-december/beta2/refined-rtl-fa.png" alt="Beta 2 Persian RTL editor"></a><br><strong>RTL editor · فارسی</strong></td><td><a href="docs/assets/gen2-december/beta2/refined-sequential-fa.png"><img src="docs/assets/gen2-december/beta2/refined-sequential-fa.png" alt="Beta 2 sequential logic laboratory"></a><br><strong>Sequential logic · فارسی</strong></td></tr>
+<tr><td width="50%"><a href="docs/assets/gen2-december/beta2/home-light.png"><img src="docs/assets/gen2-december/beta2/home-light.png" alt="Beta 2 candidate light workbench"></a><br><strong>Beta 2 · Light theme</strong></td><td width="50%"><a href="docs/assets/gen2-december/beta2/refined-rtl-fa.png"><img src="docs/assets/gen2-december/beta2/refined-rtl-fa.png" alt="Beta 2 Persian RTL editor"></a><br><strong>RTL editor · فارسی</strong></td></tr>
+<tr><td><a href="docs/assets/gen2-december/beta2/refined-sequential-fa.png"><img src="docs/assets/gen2-december/beta2/refined-sequential-fa.png" alt="Beta 2 sequential logic laboratory"></a><br><strong>Sequential logic · فارسی</strong></td><td><a href="docs/assets/gen2-december/beta2/representation-live.png"><img src="docs/assets/gen2-december/beta2/representation-live.png" alt="Beta 2 number representation lesson"></a><br><strong>Number representation</strong></td></tr>
 </table>
 
 ### Forward Academy · development preview, not released
