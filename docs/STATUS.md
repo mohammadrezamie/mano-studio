@@ -1,3 +1,7 @@
+## 2026-12-13 — consolidated polling learning milestone
+
+The guided 26-checkpoint ISZ polling lesson and independent two-byte backpressure exercise now share one bilingual panel, source replacement confirmation and existing native live controls. The free experiment loads a distinct original program and never claims the fixed guided comparison. Both native matrices are retained: 257 byte pairs for the counter program and 1,024 configurations for the drain-loop program, each original and RTL-rebuilt. Full native/React qualification pending. Graphify 78db0e9 main-only consulted; exact stacked branch sources reviewed.
+
 ## 2026-12-13 — interactive Basic Computer polling lesson
 
 A bilingual native-session guide loads an original two-byte polling program only after existing source replacement confirmation. Learners explicitly execute instruction boundaries and device actions, with 26 literal checkpoints across 97 clocks and five non-clock device events. Reference comparison rejects changed image, wrong device event, wrong memory write and divergent outcomes. Shared fixture connects JS observation checks and the native RTL/Assembly round-trip test across the byte domain. No duplicate CPU or automatic device action. Focused JS checks performed; integrated native and browser qualification pending. Graphify 92ff61d main-only consulted, exact forward debugger/core inspected.

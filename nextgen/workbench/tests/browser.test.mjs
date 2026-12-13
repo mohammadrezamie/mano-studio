@@ -5182,6 +5182,9 @@ test("Guided polling loads safely and advances only on explicit native actions i
    await get("cpu-polling-start").click();await get("cpu-polling-next").waitFor();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"0");
    await get("cpu-polling-next").click();await get("cpu-polling-progress").filter({hasText:"1 / 26"}).waitFor();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"1");
    const calls=await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")));assert.equal(calls.length,2);assert.equal(calls[0].args.config.fgo,false);assert.equal(calls[0].args.config.e,true);assert.equal(calls[1].args.untilBoundary,true);
+   const guided=await get("cpu-source").inputValue();await get("cpu-polling-challenge-load").click();await get("cpu-example-cancel").click();assert.equal(await get("cpu-source").inputValue(),guided);
+   await get("cpu-polling-challenge-load").click();await get("cpu-example-confirm").click();assert.match(await get("cpu-source").inputValue(),/DRAIN, SKO/);assert.equal(await get("cpu-polling-next").count(),0);assert.equal(await get("cpu-polling-start").isDisabled(),true);
+   await get("cpu-polling-challenge-start").click();await get("cpu-polling-challenge-start").isEnabled();const challengeCalls=await page.evaluate(()=>window.pollCalls.filter(x=>x.command==="cpu_debug_start"));assert.equal(challengeCalls.length,2);assert.deepEqual(challengeCalls[1].args.config,{ac:0xa500,e:true,input:0,fgi:false,fgo:true});assert.equal(await get("cpu-polling-next").count(),0);
    await get("cpu-source").fill("HLT");assert.equal(await get("cpu-polling-next").count(),0);
   }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
