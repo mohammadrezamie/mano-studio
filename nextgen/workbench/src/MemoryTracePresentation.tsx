@@ -14,5 +14,5 @@ export function TraceRate({lang,label,count,total,testId}:{lang:Lang;label:strin
 
 export function TraceChangeSummary({lang,label,changed,testId}:{lang:Lang;label:string;changed:string[];testId:string}){
  const fa=lang==="fa";
- return <section className="memoryTraceChanges" data-testid={testId} aria-label={label}><h3>{label}</h3>{changed.length?<ul>{changed.map(value=><li key={value} dir="ltr">{value}</li>)}</ul>:<p>{fa?"در این مرحله تغییری در داده یا تخصیص مشاهده نشد.":"No data or allocation change at this step."}</p>}</section>;
+ return <section className="memoryTraceChanges" data-testid={testId} aria-label={label}><h3>{label}</h3>{changed.length?<ul>{changed.map(value=><li key={value} dir="ltr">{value}</li>)}</ul>:<p>{fa?"در این مرحله تغییری در وضعیت نمایش‌داده‌شده مشاهده نشد.":"No change in the displayed state at this step."}</p>}</section>;
 }

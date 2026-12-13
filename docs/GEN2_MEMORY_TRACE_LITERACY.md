@@ -11,3 +11,7 @@ The #694 browser run 49083143693 failed its original startup readiness assertion
 ## Per-step changes
 
 Compare consecutive validated native frames to expose changed cache lines (tag, dirty bit or valid words) and physical frames (owner or resident data). Initial state is the documented cold/zero state; timestamp-only hits are not presented as data changes. Paging metadata/TLB updates are deliberately not counted as physical RAM changes. The UI presents bounded compact summaries rather than an extra engine. Added focused synthetic transition checks; no native IPC is added by moving the trace position.
+
+## Focused evidence and final boundary checks
+
+All five pure presentation test bodies ran from the exact committed helper and test source in an isolated JavaScript runtime with a minimal assertion adapter: 19,496 assertions passed, covering 5,120 address/mapping combinations, rates and semantic snapshot changes. This is not the Node/browser/native CI result. The revised desktop readiness script parsed successfully. Reject malformed unallocated physical RAM rows before rendering, bound programmatic source length, and add accessible scrollable tables and bilingual browser assertions for both per-step summaries and malformed IPC rejection. Full integrated qualification remains required. Owner policy #696 is carried into this branch; main product roadmap is canonical. No release gate is waived.

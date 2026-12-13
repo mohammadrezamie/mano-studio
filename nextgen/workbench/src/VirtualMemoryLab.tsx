@@ -10,7 +10,7 @@ const tauri=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 const hex=(n:number,d:number)=>n.toString(16).toUpperCase().padStart(d,"0");
 const examples=["W 00 CAFE\nR 10\nR 20\nR 30\nR 00\nR 40\nR 00","R 00\nR 01\nR 10\nR 11\nR 20\nR 00"];
 function parse(source:string){
- const requests:Request[]=[];const rows=source.split(/\r?\n/);
+ const requests:Request[]=[];if(source.length>8192)return {requests:[],error:1};const rows=source.split(/\r?\n/);
  for(let i=0;i<rows.length;i++){
  const t=rows[i].trim().toUpperCase().split(/\s+/);if(!t[0])continue;
  if(requests.length>=256||!/^[0-9A-F]{1,2}$/.test(t[1]??""))return {requests:[],error:i+1};
@@ -29,6 +29,9 @@ function valid(t:Trace,policy:Trace["policy"],size:Trace["tlb_size"],requests:Re
  if(r.kind==="write")words[r.address]=r.value;
  if(f.value!==words[r.address]||!Array.isArray(f.pages)||f.pages.length!==16||!Array.isArray(f.owners)||f.owners.length!==4||!Array.isArray(f.ram)||f.ram.length!==4||!Array.isArray(f.tlb)||f.tlb.length>size)return false;
  if(f.owners[f.frame]!==vpn||f.pages[vpn]?.frame!==f.frame)return false;
+ // Every row is rendered, including unallocated frames; reject malformed IPC before publication.
+ if(f.ram.some(row=>!Array.isArray(row)||row.length!==16||row.some(w=>!Number.isInteger(w)||w<0||w>65535)))return false;
+ if(typeof f.written_back!=="boolean"||(f.evicted!==null&&(!Number.isInteger(f.evicted)||f.evicted<0||f.evicted>=16)))return false;
  for(let v=0;v<16;v++){
  const p=f.pages[v];if(!p||typeof p.dirty!=="boolean")return false;
  if(p.frame===null){if(p.dirty)return false;continue;}
@@ -81,9 +84,9 @@ export function VirtualMemoryLab({lang}:{lang:"en"|"fa"}){
  <p data-testid="vm-value" dir="ltr">Value = {hex(f.value,4)}</p>
  <div className="cpuReportMetrics">{Object.entries(f.totals).map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
  <TraceChangeSummary lang={lang} label={fa?"قاب‌های فیزیکی تغییرکرده":"Changed physical frames"} changed={changed.map(i=>"Frame "+i)} testId="vm-changed-frames"/>
- <div className="cpuTraceTable"><table data-testid="vm-pages"><thead><tr><th>VPN</th><th>Frame</th><th>Dirty</th><th>Loaded</th><th>Used</th></tr></thead><tbody>{f.pages.map((p,i)=><tr key={i} data-current={i===f.vpn}><td>{hex(i,1)}</td><td>{p.frame??"—"}</td><td>{Number(p.dirty)}</td><td>{p.loaded||"—"}</td><td>{p.used||"—"}</td></tr>)}</tbody></table></div>
+ <div className="cpuTraceTable" tabIndex={0} role="region" aria-label={fa?"جدول صفحه‌ها":"Page table"}><table data-testid="vm-pages"><thead><tr><th>VPN</th><th>Frame</th><th>Dirty</th><th>Loaded</th><th>Used</th></tr></thead><tbody>{f.pages.map((p,i)=><tr key={i} data-current={i===f.vpn}><td>{hex(i,1)}</td><td>{p.frame??"—"}</td><td>{Number(p.dirty)}</td><td>{p.loaded||"—"}</td><td>{p.used||"—"}</td></tr>)}</tbody></table></div>
  <p data-testid="vm-tlb" dir="ltr">TLB (LRU → MRU): {f.tlb.map(([v,j])=>hex(v,1)+"→"+j).join(" · ")}</p>
- <div className="cpuTraceTable"><table data-testid="vm-ram"><thead><tr><th>Frame / VPN</th>{Array.from({length:16},(_,i)=><th key={i}>{hex(i,1)}</th>)}</tr></thead><tbody>{f.ram.map((row,i)=><tr key={i}><td>{i} / {f.owners[i]===null?"—":hex(f.owners[i]!,1)}</td>{row.map((v,j)=><td key={j} dir="ltr">{hex(v,4)}</td>)}</tr>)}</tbody></table></div>
+ <div className="cpuTraceTable" tabIndex={0} role="region" aria-label={fa?"جدول قاب‌های حافظه":"Physical frame table"}><table data-testid="vm-ram"><thead><tr><th>Frame / VPN</th>{Array.from({length:16},(_,i)=><th key={i}>{hex(i,1)}</th>)}</tr></thead><tbody>{f.ram.map((row,i)=><tr key={i}><td>{i} / {f.owners[i]===null?"—":hex(f.owners[i]!,1)}</td>{row.map((v,j)=><td key={j} dir="ltr">{hex(v,4)}</td>)}</tr>)}</tbody></table></div>
  </div>}
  </section>;
 }

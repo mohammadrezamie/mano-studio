@@ -4648,6 +4648,7 @@ test("Cache academy validates input and replays bounded native results in both l
     assert.equal(await get("cache-ram-value").textContent(),"0000");assert.equal(await get("cache-lines").locator("tbody tr").count(),8);
     assert.deepEqual(await get("cache-address-fields").locator("strong").allTextContents(),["00000000","—","00"]);
     assert.equal(await get("cache-miss-rate").locator("meter").getAttribute("value"),"1");
+    assert.deepEqual(await get("cache-changed-lines").locator("li").allTextContents(),["Set 0 · Way 0"]);
     await get("cache-jump").fill("0");assert.equal(await get("cache-address-fields").count(),0);
     assert.equal(await get("cache-hit-rate").locator("meter").count(),0);
     await get("cache-jump").fill("1");
@@ -4714,7 +4715,8 @@ test("Virtual memory laboratory validates addresses and replays native translati
  if(command!=="trace_virtual_memory")return {};
  window.vmCalls.push(args);
  const pages=Array.from({length:16},()=>({frame:null,dirty:false,loaded:0,used:0}));pages[0]={frame:0,dirty:false,loaded:1,used:1};
- return {policy:args.policy,tlb_size:args.tlbSize,frames:[{address:0,vpn:0,offset:0,physical:0,frame:0,hit:false,fault:true,value:0,write:false,evicted:null,written_back:false,pages,owners:[0,null,null,null],tlb:[[0,0]],ram:Array.from({length:4},()=>Array(16).fill(0)),totals:{accesses:1,hits:0,faults:1,page_ins:1,page_outs:0}}]};
+ const ram=Array.from({length:4},()=>Array(16).fill(0));if(window.vmMalformed)ram[3]=null;
+ return {policy:args.policy,tlb_size:args.tlbSize,frames:[{address:0,vpn:0,offset:0,physical:0,frame:0,hit:false,fault:true,value:0,write:false,evicted:null,written_back:false,pages,owners:[0,null,null,null],tlb:[[0,0]],ram,totals:{accesses:1,hits:0,faults:1,page_ins:1,page_outs:0}}]};
  }}};
  },lang);
  const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-cache").click();
@@ -4726,9 +4728,12 @@ test("Virtual memory laboratory validates addresses and replays native translati
  assert.equal(await get("vm-fault-rate").locator("meter").getAttribute("value"),"1");
  assert.equal(await get("vm-hit-rate").locator("meter").getAttribute("value"),"0");
  assert.equal(await get("vm-jump").isDisabled(),true);
+ assert.deepEqual(await get("vm-changed-frames").locator("li").allTextContents(),["Frame 0"]);
  await get("vm-view-lru").click();assert.equal(await get("vm-policy").inputValue(),"lru");
  assert.deepEqual(await page.evaluate(()=>window.vmCalls.map(x=>x.policy)),["fifo","lru"]);
  await get("vm-size").selectOption("2");assert.equal(await get("vm-comparison").count(),0);
+ await page.evaluate(()=>{window.vmMalformed=true});await get("vm-run").click();await get("vm-lab").getByRole("alert").waitFor();
+ assert.equal(await get("vm-ram").count(),0);assert.equal(await get("vm-changed-frames").count(),0);
  }finally{await page.close();}
  }
  }finally{await browser?.close();server.kill();}
