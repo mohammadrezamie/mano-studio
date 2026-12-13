@@ -1,13 +1,13 @@
-"""Offline frozen Beta 2 identity checks; does not grant release approval."""
+"""Offline frozen Beta 3 identity checks; does not grant release approval."""
 import json
 from pathlib import Path
 import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "1.1.0-beta.2"
+VERSION = "1.1.0-beta.3"
 
-class BetaIdentityTests(unittest.TestCase):
+class Beta3IdentityTests(unittest.TestCase):
     def test_exact_native_identity_and_closed_update_gate(self):
         cfg = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
         cargo = tomllib.loads((ROOT / "src-tauri/Cargo.toml").read_text(encoding="utf-8"))

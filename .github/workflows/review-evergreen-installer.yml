@@ -1,13 +1,13 @@
-name: Evergreen beta installer agreement engineering review
+name: Beta 3 offline corrective installer engineering review
 on:
   pull_request:
-    branches: ['release/gen2-v1.1.0-beta.2-candidate']
+    branches: ['review/beta2-agreement-integration']
     paths: ['nextgen/**', '.github/workflows/review-evergreen-installer.yml']
 permissions:
   contents: read
 jobs:
   package:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta2-agreement-integration'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta3-offline-corrective-candidate'
     runs-on: windows-latest
     timeout-minutes: 55
     defaults:
@@ -116,13 +116,13 @@ jobs:
 
           cargo test --locked --manifest-path src-tauri/Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Desktop native export tests failed' }
-      - name: Verify frozen Beta 2 identity and blocked updater
-        run: python -m unittest -v test_beta2_identity
+      - name: Verify frozen Beta 3 identity and blocked updater
+        run: python -m unittest -v test_beta3_identity
       - name: Verify offline WebView2 configuration
         shell: pwsh
         run: |
           $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
-          if ($config.identifier -cne 'io.manostudio.gen2.beta' -or $config.productName -cne 'Mano Studio Gen2 Beta' -or $config.version -cne '1.1.0-beta.2' -or $config.bundle.windows.nsis.startMenuFolder -cne 'Mano Studio Gen2 Beta') { throw 'Beta identity mismatch' }
+          if ($config.identifier -cne 'io.manostudio.gen2.beta' -or $config.productName -cne 'Mano Studio Gen2 Beta' -or $config.version -cne '1.1.0-beta.3' -or $config.bundle.windows.nsis.startMenuFolder -cne 'Mano Studio Gen2 Beta') { throw 'Beta identity mismatch' }
           if ($config.bundle.windows.webviewInstallMode.type -cne 'offlineInstaller' -or $config.bundle.windows.webviewInstallMode.silent -ne $true) { throw 'Offline WebView2 installer configuration required' }
       - name: Verify the exact tested early-guard template before build
         shell: pwsh
@@ -200,7 +200,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evergreen-beta-guarded-agreement-review-evidence
+          name: evergreen-beta3-guarded-agreement-review-evidence
           path: |
             nextgen/desktop/evidence/evergreen-agreement-review.json
             nextgen/desktop/evidence/evergreen-setup-refusal.json

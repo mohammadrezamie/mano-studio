@@ -30,7 +30,7 @@ async function ready(){
    // The installed Beta candidate must expose native updater status but fail closed
    // before any network request while the owner-controlled public key is absent.
    const updaterStatus=await invoke("update_center_status");
-   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!=="beta"||updaterStatus.app_version!=="1.1.0-beta.2"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned Beta 2 candidate with automatic checks disabled");
+   if(!updaterStatus.supported||updaterStatus.updater_configured||updaterStatus.package_qualified!==false||updaterStatus.installed_channel!=="beta"||updaterStatus.app_version!=="1.1.0-beta.3"||updaterStatus.automatic_checks_enabled!==false)throw Error("Native Update Center must report a supported, unsigned Beta 3 candidate with automatic checks disabled");
    const updateTrigger=document.querySelector('button[aria-label="Updates"],button[aria-label="به‌روزرسانی‌ها"]');
    if(!updateTrigger)throw Error("Update Center entry point is missing");
    updateTrigger.click();

@@ -1670,6 +1670,8 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("nav-about").click();
   assert.equal(await page.locator(".aboutTeam>div").count(),4);
   assert.match(await page.getByRole("dialog",{name:"درباره مانو استودیو"}).textContent(),/سیاوش اسحقی/);
+  assert.equal(await page.getByTestId("about-version").textContent(),"۱.۱.۰-beta.۳");
+  assert.equal(await page.getByTestId("about-version").getAttribute("dir"),"ltr");
   await page.getByTestId("about-close").click();
   await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
   await page.getByTestId("practice-option-0").click();
