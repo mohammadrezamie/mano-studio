@@ -4646,6 +4646,11 @@ test("Cache academy validates input and replays bounded native results in both l
     assert.equal(await get("cache-metric-1").textContent(),"1");assert.equal(await get("cache-metric-2").textContent(),"4");
     await get("cache-view-8").click();assert.equal(await get("cache-ways").inputValue(),"8");
     assert.equal(await get("cache-ram-value").textContent(),"0000");assert.equal(await get("cache-lines").locator("tbody tr").count(),8);
+    assert.deepEqual(await get("cache-address-fields").locator("strong").allTextContents(),["00000000","—","00"]);
+    assert.equal(await get("cache-miss-rate").locator("meter").getAttribute("value"),"1");
+    await get("cache-jump").fill("0");assert.equal(await get("cache-address-fields").count(),0);
+    assert.equal(await get("cache-hit-rate").locator("meter").count(),0);
+    await get("cache-jump").fill("1");
     await get("cache-prev").click();assert.equal(await get("cache-ram-value").count(),0);
     assert.deepEqual(await page.evaluate(()=>window.cacheCalls.map(x=>x.ways)),[1,2,4,8]);
     await get("cache-policy").selectOption("through");assert.equal(await get("cache-comparison").count(),0);
@@ -4716,6 +4721,11 @@ test("Virtual memory laboratory validates addresses and replays native translati
  await get("vm-source").fill("R 100");assert.equal(await get("vm-run").isDisabled(),true);
  await get("vm-source").fill("R 00");await get("vm-compare").click();await get("vm-comparison").waitFor();
  assert.equal(await get("vm-position").textContent(),"1 / 1");assert.match(await get("vm-event").textContent(),/PAGE FAULT/);
+ assert.deepEqual(await get("vm-address-fields").locator("strong").allTextContents(),["0000","0000"]);
+ assert.deepEqual(await get("vm-physical-fields").locator("strong").allTextContents(),["00","0000"]);
+ assert.equal(await get("vm-fault-rate").locator("meter").getAttribute("value"),"1");
+ assert.equal(await get("vm-hit-rate").locator("meter").getAttribute("value"),"0");
+ assert.equal(await get("vm-jump").isDisabled(),true);
  await get("vm-view-lru").click();assert.equal(await get("vm-policy").inputValue(),"lru");
  assert.deepEqual(await page.evaluate(()=>window.vmCalls.map(x=>x.policy)),["fifo","lru"]);
  await get("vm-size").selectOption("2");assert.equal(await get("vm-comparison").count(),0);

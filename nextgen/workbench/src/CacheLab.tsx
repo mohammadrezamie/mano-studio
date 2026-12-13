@@ -1,4 +1,6 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {cacheAddressFields} from "./memory-trace-presentation.js";
+import {AddressFields,TracePosition,TraceRate} from "./MemoryTracePresentation";
 type Ways=1|2|4|8;
 type Replacement="lru"|"fifo";
 type Policy="back"|"through";
@@ -62,7 +64,7 @@ export function CacheLab({lang}:{lang:"en"|"fa"}){
  const [source,setSource]=useState<string>(examples[0][2]),[ways,setWays]=useState<Ways>(1),[replacement,setReplacement]=useState<Replacement>("lru"),[policy,setPolicy]=useState<Policy>("back");
  const [runs,setRuns]=useState<Trace[]>([]),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false),[ramAddress,setRamAddress]=useState("000");
  const revision=useRef(0),lock=useRef(false);useEffect(()=>()=>{revision.current++;},[]);
- const parsed=parse(source);
+ const parsed=useMemo(()=>parse(source),[source]);
  function reset(){revision.current++;setRuns([]);setIndex(0);setError(false);setBusy(false);}
  async function run(compare:boolean){
   if(!invoke||busy||lock.current||parsed.error!==null||!parsed.requests.length)return;
@@ -75,6 +77,7 @@ export function CacheLab({lang}:{lang:"en"|"fa"}){
   }catch{if(id===revision.current)setError(true);}finally{lock.current=false;if(id===revision.current)setBusy(false);}
  }
  const trace=runs.find(t=>t.ways===ways)??runs[0],frame=trace&&index>0?trace.frames[index-1]:null,total=frame?.totals??emptyTotals;
+ const addressFields=frame?.address!=null&&trace?cacheAddressFields(frame.address,trace.ways):null;
  const lines=frame?.lines??Array.from({length:8},():Line=>({tag:null,data:[0,0,0,0],dirty:false,inserted:0,used:0}));
  const ramIndex=/^[0-3]?[0-9a-f]{1,2}$/i.test(ramAddress)?parseInt(ramAddress,16):null;
  const final=!!trace&&index===trace.frames.length;
@@ -92,9 +95,13 @@ export function CacheLab({lang}:{lang:"en"|"fa"}){
   {trace&&<div className="cpuTraceDebugger">
    {runs.length===4&&<div className="cpuTraceTable"><table data-testid="cache-comparison"><thead><tr><th>{fa?"راه":"Ways"}</th><th>Hit</th><th>Miss</th><th>{fa?"خواندن RAM":"RAM reads"}</th><th>{fa?"نوشتن RAM":"RAM writes"}</th></tr></thead><tbody>{runs.map(t=>{const v=index?t.frames[index-1].totals:emptyTotals;return <tr key={t.ways}><td><button data-testid={"cache-view-"+t.ways} onClick={()=>setWays(t.ways)}>{t.ways}</button></td><td>{v.hits}</td><td>{v.misses}</td><td>{v.reads}</td><td>{v.writes}</td></tr>;})}</tbody></table></div>}
    <div className="seqControls"><button disabled={index===0} onClick={()=>setIndex(0)}>{fa?"ابتدا":"First"}</button><button data-testid="cache-prev" disabled={index===0} onClick={()=>setIndex(i=>i-1)}>{fa?"قبل":"Previous"}</button><span data-testid="cache-position" dir="ltr">{index} / {trace.frames.length}</span><button data-testid="cache-next" disabled={final} onClick={()=>setIndex(i=>i+1)}>{fa?"بعد":"Next"}</button><button data-testid="cache-last" disabled={final} onClick={()=>setIndex(trace.frames.length)}>{fa?"پایان":"Last"}</button></div>
+   <TracePosition lang={lang} prefix="cache" min={0} max={trace.frames.length} value={index} onChange={setIndex}/>
+   <div className="memoryTraceRates"><TraceRate lang={lang} label={fa?"نسبت اصابت":"Cache hit rate"} count={total.hits} total={total.hits+total.misses} testId="cache-hit-rate"/><TraceRate lang={lang} label={fa?"نسبت عدم اصابت":"Cache miss rate"} count={total.misses} total={total.hits+total.misses} testId="cache-miss-rate"/></div>
    <div className="cpuReportMetrics">{([["Hit",total.hits],["Miss",total.misses],["RAM reads",total.reads],["RAM writes",total.writes]] as const).map(([label,v],i)=><div key={label}><small>{label}</small><strong data-testid={"cache-metric-"+i}>{v}</strong></div>)}</div>
+   {addressFields&&<AddressFields lang={lang} testId="cache-address-fields" fields={[{label:"Tag",value:addressFields.tag},{label:"Set",value:addressFields.set},{label:"Offset",value:addressFields.offset}]}/>}
    {frame&&<p data-testid="cache-access" dir="ltr">{frame.kind.toUpperCase()} {frame.address===null?"":hex(frame.address,3)} · {frame.hit===null?"FLUSH":frame.hit?"HIT":"MISS"} {frame.tag!==null&&" · Tag "+hex(frame.tag,2)+" · Set "+frame.set+" · Offset "+frame.offset+" · Way "+frame.way}{frame.value!==null&&" · Value "+hex(frame.value)}{frame.evicted_block!==null&&" · Evicted block "+hex(frame.evicted_block,2)}{frame.written_back&&" · WRITE-BACK"}</p>}
    <div className="cpuTraceTable" tabIndex={0}><table data-testid="cache-lines"><thead><tr><th>Set</th><th>Way</th><th>Tag</th><th>{fa?"معتبر":"Valid"}</th><th>Dirty</th><th>W0</th><th>W1</th><th>W2</th><th>W3</th></tr></thead><tbody>{lines.map((l,i)=><tr key={i} data-current={frame?.set===Math.floor(i/trace.ways)&&frame?.way===i%trace.ways}><td>{Math.floor(i/trace.ways)}</td><td>{i%trace.ways}</td><td>{l.tag===null?"—":hex(l.tag,2)}</td><td>{Number(l.tag!==null)}</td><td>{Number(l.dirty)}</td>{l.data.map((v,j)=><td key={j} dir="ltr">{l.tag===null?"—":hex(v)}</td>)}</tr>)}</tbody></table></div>
+   <p className="hint">{fa?"نسبت‌ها فقط خواندن و نوشتن تا مرحله انتخاب‌شده را می‌شمارند؛ FLUSH دسترسی جدید نیست.":"Rates count only reads and writes through the selected step; FLUSH is not a new access."}</p>
    <p className="hint">{fa?"RAM نهایی فقط در انتهای رد نمایش داده می‌شود. خط کثیف تا تخلیه یا جایگزینی ممکن است با RAM تفاوت داشته باشد.":"Final backing RAM is shown only at the end of the trace. Dirty cached words can differ from RAM until flush or eviction."}</p>
    {final&&<label>{fa?"آدرس RAM نهایی":"Final RAM address"}<input data-testid="cache-ram-address" dir="ltr" value={ramAddress} maxLength={3} onChange={e=>setRamAddress(e.target.value)}/><output data-testid="cache-ram-value" dir="ltr">{ramIndex===null?"—":hex(trace.ram[ramIndex])}</output></label>}
   </div>}
