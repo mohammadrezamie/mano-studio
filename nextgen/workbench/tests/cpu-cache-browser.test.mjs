@@ -62,9 +62,9 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
     await get("cpu-cache-address").fill("7FF");
     assert.equal(await get("cpu-cache-word-7FF").getAttribute("data-stale"),"false");
     assert.match(await get("cpu-cache-word-7FF").innerText(),/CAFE/);
-    await get("cpu-cache-block-prev").click();assert.match(await get("cpu-clock").textContent(),/^11 //);
+    await get("cpu-cache-block-prev").click();assert.match(await get("cpu-clock").textContent(),/^11 \//);
     assert.equal(await get("cpu-cache-word-7FF").getAttribute("data-stale"),"true");
-    await get("cpu-cache-block-next").click();assert.match(await get("cpu-clock").textContent(),/^21 //);
+    await get("cpu-cache-block-next").click();assert.match(await get("cpu-clock").textContent(),/^21 \//);
     assert.equal(await get("cpu-cache-word-7FF").getAttribute("data-stale"),"false");
     assert.equal(await get("cpu-cache-block-event-7-evict").getAttribute("aria-current"),"step");
     await get("cpu-cache-view-4").click();assert.equal(await get("cpu-cache-resident-count").textContent(),"3 / 8");
