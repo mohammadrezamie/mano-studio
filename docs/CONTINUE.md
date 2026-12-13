@@ -528,3 +528,8 @@ The cross-layer boundary now rejects preallocated future pages, loss of a previo
 ## Continuation — CPU recorded-bus cache replay (2026-12-13)
 
 PR #698 remains in qualification at `b348daf2a6fccf94442a8273c76511a5768fb37b` (Rust core and cross-engine RTL parity already successful at inspection). New stacked branch `milestone/cpu-cache-replay-20261213` extends the existing native cache engine to replay the full 12-bit CPU memory image and exact recorded memory events without changing standalone cache limits or CPU execution. Added native bounded IPC, read-value validation, explicit prefix/full comparison, hit rates by access kind, selected-clock evidence, hotspots, responsive bilingual UI, native and browser tests. See [GEN2_CPU_CACHE_REPLAY.md](GEN2_CPU_CACHE_REPLAY.md). Graphify snapshot `a2b6e4f` is incomplete for current branch, so exact source was checked. Native and browser qualification not yet complete; no public release changes.
+
+
+### Focused verification and handoff
+
+Exact source at `80d98003a9be8ddb90a4ce976bf9d91254d93bfe`: four JS test bodies passed 4,146 assertions in an isolated V8 test adapter, including every prefix of the 8,192-event maximum. The standalone new Playwright file parsed and registered its test in the adapter; it was not run in Chromium. Added native IPC shape/value rejection and exact maximum-capacity tests. Upstream #698 at `b348daf2a6fccf94442a8273c76511a5768fb37b`: repository Tests, cross-engine parity, Rust core and Portable succeeded; React and Windows desktop still running at inspection. The new dependent branch must remain separate until both upstream and combined exact-head checks pass. No version promotion.

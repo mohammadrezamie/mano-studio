@@ -51,6 +51,14 @@ pub fn replay_cpu_cache(ways:u8,replacement:String,policy:String,image:Vec<(u16,
 mod tests{
  use super::*;
  #[test]
+ fn cpu_cache_ipc_is_compact_and_bound_to_recorded_words(){
+  let events=vec![CpuEvent{clock:2,kind:CpuEventKind::Fetch,address:4095,word:0x7001},CpuEvent{clock:4,kind:CpuEventKind::Write,address:4095,word:0xcafe},CpuEvent{clock:5,kind:CpuEventKind::Read,address:4095,word:0xcafe}];
+  let v=replay_cpu_cache(1,"lru".into(),"back".into(),vec![(4095,0x7001)],events).unwrap();
+  assert_eq!(v["frames"][0]["clock"],2);assert_eq!(v["frames"][0]["tag"],127);assert_eq!(v["frames"][0]["set"],7);assert_eq!(v["frames"][0]["offset"],3);
+  assert_eq!(v["frames"][2]["word"],0xcafe);assert_eq!(v["frames"][2]["totals"]["hits"],2);assert!(v.get("ram").is_none());assert!(v["frames"][0].get("lines").is_none());
+  assert_eq!(replay_cpu_cache(1,"lru".into(),"back".into(),vec![],vec![CpuEvent{clock:1,kind:CpuEventKind::Read,address:0,word:1}]).err(),Some("CPU_CACHE_VALUE"));
+ }
+ #[test]
  fn native_cache_dirty_eviction_and_flush_are_real_ram_writes(){
   let v=trace_cache(1,"lru".into(),"back".into(),vec![Input::Write{address:0,value:0x1234},Input::Read{address:32},Input::Write{address:33,value:0xabcd},Input::Flush]).unwrap();
   assert_eq!(v["frames"][1]["ram_writes"],4);assert_eq!(v["frames"][1]["evicted_block"],0);

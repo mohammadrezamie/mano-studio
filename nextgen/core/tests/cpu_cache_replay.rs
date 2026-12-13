@@ -79,3 +79,16 @@ fn actual_basic_computer_program_replays_its_fetch_read_and_write_values(){
   assert!(trace.frames.iter().zip(&events).all(|(f,e)|f.value==Some(e.word)));
  }}
 }
+
+#[test]
+fn full_event_capacity_and_same_clock_order_are_admitted(){
+ let mut events=Vec::new();
+ for clock in 1..=4096u16{
+  events.push(e(clock,Kind::Read,4095,clock-1));
+  events.push(e(clock,Kind::Write,4095,clock));
+ }
+ let result=cpu_cache::replay(config(1,WritePolicy::Back),&[],&events).unwrap();
+ assert_eq!(result.frames.len(),8192);
+ assert_eq!(result.frames.last().unwrap().totals.hits,8191);
+ assert_eq!(result.frames.last().unwrap().value,Some(4096));
+}

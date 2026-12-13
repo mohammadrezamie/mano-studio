@@ -939,3 +939,8 @@ The cross-layer boundary now rejects preallocated future pages, loss of a previo
 ## Gen 2 — CPU recorded-bus cache replay (2026-12-13)
 
 A separate stacked transformation on PR #698 connects the Computer workspace to the existing native cache engine. It seeds the full 4096-word CPU image, replays up to 8192 exact recorded accesses with value validation, and preserves the standalone 1024-word model. New compact IPC and a lazy bilingual UI expose prefix/full scope, four mappings, access-kind hit rates, traffic, selected-clock address fields and hotspots. Authored native independent word-oracle and actual CPU integration tests, JS mutation/boundary tests and bilingual Playwright coverage. Qualification pending; not hardware timing or CPU state modification. Graphify consulted, stale main-only index documented. No installer or public release changes.
+
+
+### Focused verification and handoff
+
+Exact source at `80d98003a9be8ddb90a4ce976bf9d91254d93bfe`: four JS test bodies passed 4,146 assertions in an isolated V8 test adapter, including every prefix of the 8,192-event maximum. The standalone new Playwright file parsed and registered its test in the adapter; it was not run in Chromium. Added native IPC shape/value rejection and exact maximum-capacity tests. Upstream #698 at `b348daf2a6fccf94442a8273c76511a5768fb37b`: repository Tests, cross-engine parity, Rust core and Portable succeeded; React and Windows desktop still running at inspection. The new dependent branch must remain separate until both upstream and combined exact-head checks pass. No version promotion.

@@ -34,7 +34,7 @@ test("CPU cache replay uses exact original image and recorded bus events; prefix
         const evicted=direct?(i===3?1023:i===6?511:null):null;
         const written_back=direct&&i===6&&args.policy==="back",ram_reads=hit?0:4,ram_writes=(written_back?4:0)+(args.policy==="through"&&e.kind==="write"?1:0);
         if(hit)hits++;else misses++;reads+=ram_reads;writes+=ram_writes;
-        return {...e,tag:Math.floor(block/sets),set:block%sets,offset:e.address%4,way:!direct&&[3].includes(i)?1:0,hit,evicted_block:evicted,written_back,ram_reads,ram_writes,totals:{hits,misses,reads,writes}};
+        return {...e,tag:Math.floor(block/sets),set:block%sets,offset:e.address%4,way:args.ways===8?(i===3?2:[1,6].includes(i)?1:0):!direct&&i===3?1:0,hit,evicted_block:evicted,written_back,ram_reads,ram_writes,totals:{hits,misses,reads,writes}};
        });
        if(window.cacheCorrupt)rows[0].word^=1;
        return {ways:args.ways,replacement:args.replacement,policy:args.policy,frames:rows};
