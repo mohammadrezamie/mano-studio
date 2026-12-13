@@ -1,0 +1,65 @@
+name: Offline prerequisite dependency and vendor provenance audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit_windows_prerequisite_imports.py'
+      - 'scripts/review_webview2_vendor_acquisition.py'
+      - 'scripts/test_offline_prerequisite_audits.py'
+      - '.github/workflows/audit-offline-prerequisites.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  imports:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest scripts.test_offline_prerequisite_audits -v
+      - name: Inspect retained application PE imports without execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.audit_windows_prerequisite_imports --output prerequisite-imports.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-prerequisite-import-inventory
+          path: prerequisite-imports.json
+          if-no-files-found: error
+          retention-days: 30
+  vendor:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Direct first-party engineering acquisition and signature verification (no execution)
+        shell: pwsh
+        run: |
+          $runtime=Join-Path $env:RUNNER_TEMP 'review-MicrosoftEdgeWebView2RuntimeInstallerX64.exe'
+          python -m scripts.review_webview2_vendor_acquisition --runtime $runtime --report vendor-acquisition.json
+          if($LASTEXITCODE -ne 0){throw 'Vendor acquisition failed'}
+          try {
+            $r=Get-Content vendor-acquisition.json -Raw | ConvertFrom-Json
+            $sig=Get-AuthenticodeSignature -FilePath $runtime
+            if($sig.Status.ToString() -cne 'Valid' -or !$sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch '(^|,\s*)O=Microsoft Corporation(,|$)'){throw 'Invalid vendor signature'}
+            if((Get-FileHash $runtime -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.sha256){throw 'Vendor digest changed'}
+            $r | Add-Member -NotePropertyName microsoft_signature_verified -NotePropertyValue $true
+            $r | Add-Member -NotePropertyName signer -NotePropertyValue $sig.SignerCertificate.Subject
+            $r | Add-Member -NotePropertyName signer_thumbprint -NotePropertyValue $sig.SignerCertificate.Thumbprint
+            $r | ConvertTo-Json -Depth 10 | Set-Content vendor-acquisition.json -Encoding utf8
+            if(!$r.matches_guarded_review_runtime){throw 'Microsoft currently serves different bytes; new exact comparison required'}
+            Get-Content vendor-acquisition.json -Raw
+          } finally {Remove-Item -LiteralPath $runtime -Force}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-vendor-acquisition-review
+          path: vendor-acquisition.json
+          if-no-files-found: warn
+          retention-days: 30
