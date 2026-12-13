@@ -92,6 +92,15 @@ function Activate($e){
     Start-Sleep -Milliseconds 220
 }
 function Press-Button([string]$Name){Activate (Wait-Control $Name 'Button')}
+function Press-Nav([string]$Name){
+    # The activity rail intentionally duplicates some navigation captions.
+    # Select only a unique button under the named Main menu group.
+    $menu=Wait-Control 'Main menu' 'Group'
+    $condition=[System.Windows.Automation.PropertyCondition]::new($A::NameProperty,$Name)
+    $items=@($menu.FindAll($scope,$condition)|Where-Object {$_.Current.ControlType.ProgrammaticName -ceq 'ControlType.Button' -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen})
+    if($items.Count -ne 1){throw "Ambiguous main-menu control: $Name"}
+    Activate $items[0]
+}
 function Guarded-Keys([string]$Keys){
     if([ManoReviewPointer]::GetForegroundWindow() -ne $script:proc.MainWindowHandle){throw 'Verified app lost foreground'}
     [System.Windows.Forms.SendKeys]::SendWait($Keys)
@@ -140,8 +149,8 @@ $workspaces=@(
     @{kind='cpu';editor='Assembly program';mode='Clock limit';first='32';last='512';text=('ORG 200'+$nl+'; incomplete فارسی'+$nl+'?')}
 )
 function Go-Workspace($spec){
-    if($spec.kind -eq 'cpu'){Press-Button 'Computer';$null=Wait-Control $spec.editor 'Edit';return}
-    Press-Button 'RTL / ASM'
+    if($spec.kind -eq 'cpu'){Press-Nav 'Computer';$null=Wait-Control $spec.editor 'Edit';return}
+    Press-Nav 'RTL / ASM'
     if($spec.kind -eq 'rtl'){
         if(@(Find-Named 'Assembly source' 'Edit').Count -eq 1){Press-Button 'RTL to assembly'}
         if(@(Find-Named 'Use plain text editor' 'Button' $false).Count -eq 1){Press-Button 'Use plain text editor'}
@@ -185,7 +194,11 @@ try{
         Wait-Label 'No recovery copy yet.'
         Confirm-Action 'Keep recovery copy'
         Wait-Label 'Matches active source'
-        $report.cases+= [ordered]@{phase='seed';kind=$spec.kind;exact_source=$true;mode=$spec.last;explicit_keep=$true}
+        # Leave a different live draft before closing so ordinary session
+        # recovery cannot be mistaken for automatic restoration of the copy.
+        Paste-Editor $spec.editor ("live before close "+$spec.kind)
+        Wait-Label 'Different from active source'
+        $report.cases+= [ordered]@{phase='seed';kind=$spec.kind;exact_source=$true;mode=$spec.last;explicit_keep=$true;live_changed_after_keep=$true}
     }
     Stop-App
     $report.phase='restart'
