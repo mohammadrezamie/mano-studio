@@ -114,3 +114,19 @@ fn literal_policy_experiment_distinguishes_recency_insertion_and_pending_writes(
   }
  }
 }
+
+#[test]
+fn literal_four_word_block_data_and_dirty_eviction_are_independent_of_ui(){
+ let image=[(0xffc,1),(0xffd,2),(0xffe,3),(0xfff,4),(0x7ff,5)];
+ let events=[e(1,Kind::Read,0xfff,4),e(2,Kind::Write,0xffe,9),e(3,Kind::Read,0x7ff,5),e(4,Kind::Read,0xffe,9)];
+ for policy in [WritePolicy::Back,WritePolicy::Through]{
+  let t=cpu_cache::replay(config(1,policy),&image,&events).unwrap();
+  assert_eq!(t.frames[0].lines[7].data,[1,2,3,4]);
+  assert_eq!(t.frames[1].lines[7].data,[1,2,9,4]);
+  assert_eq!(t.frames[1].lines[7].dirty,policy==WritePolicy::Back);
+  assert_eq!(t.frames[2].lines[7].data,[0,0,0,5]);
+  assert_eq!(t.frames[2].written_back,policy==WritePolicy::Back);
+  assert_eq!(t.frames[3].lines[7].data,[1,2,9,4]);
+  assert_eq!(&t.ram[4092..4096],&[1,2,9,4]);
+ }
+}

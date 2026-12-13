@@ -40,3 +40,18 @@
 .cpuCachePolicyGrid button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .cpuCachePolicyGrid button span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:12px;overflow-wrap:anywhere}
 .cpuCachePolicyGrid meter{width:100%;accent-color:var(--accent)}
+
+.cpuCacheAddressLink{font:inherit;font-weight:650;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:4px 7px;text-align:start}
+.cpuCacheData{display:grid;gap:8px;min-width:0;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--canvas)}
+.cpuCacheData h3,.cpuCacheData p{margin:0}
+.cpuCacheDataHeading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.cpuCacheData input{max-width:100%;width:7em;font-variant-numeric:tabular-nums}
+.cpuCacheData tr[data-stale=true] td:last-child{font-weight:700;text-decoration:underline;text-decoration-style:dotted}
+.cpuCacheData tr[data-selected=true] th{box-shadow:inset 3px 0 var(--accent)}
+.cpuCacheData table{font-variant-numeric:tabular-nums}
+
+.cpuCacheBlockTimeline{display:grid;gap:8px;min-width:0;border-top:1px solid var(--line);padding-block-start:10px}
+.cpuCacheBlockTimeline h4{margin:0;font-size:13px}
+.cpuCacheBlockRows{display:grid;gap:4px}
+.cpuCacheBlockRows button{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:7px;align-items:center;text-align:start;white-space:normal;overflow-wrap:anywhere;min-width:0;font-size:12px}
+.cpuCacheBlockRows button[data-current=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
