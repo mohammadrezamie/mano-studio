@@ -170,8 +170,41 @@ function Set-DialogPath($Dialog,[string]$Path){
   $pattern.SetValue($Path)
   if($pattern.Current.Value -cne $Path){throw 'Filename readback mismatch'}
 }
+# Locate the exact localized control even when the editor layout clips it.
+# ScrollItem is scoped to the verified app accessibility tree; never send global keys.
+function Wait-GuidedExport {
+  $name='خروجی راهنما همراه هشدار'
+  $deadline=$clock.Elapsed.TotalSeconds+25
+  $condition=[System.Windows.Automation.PropertyCondition]::new($A::NameProperty,$name)
+  do {
+    $window=Root
+    if($window){
+      $items=@($window.FindAll($scope,$condition) | Where-Object {$_.Current.ControlType.ProgrammaticName -ceq 'ControlType.Button'})
+      if($items.Count -gt 1){throw 'Ambiguous annotated export controls'}
+      if($items.Count -eq 1){
+        $e=$items[0]
+        Write-Host ("Guided export: enabled={0} offscreen={1} bounds={2}" -f $e.Current.IsEnabled,$e.Current.IsOffscreen,$e.Current.BoundingRectangle)
+        if($e.Current.IsEnabled){
+          if(!$e.Current.IsOffscreen){return $e}
+          $pattern=$null
+          if($e.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$pattern)){
+            $proc.Refresh()
+            $hwnd=$proc.MainWindowHandle
+            [void][ManoReviewPointer]::SetForegroundWindow($hwnd)
+            if([ManoReviewPointer]::GetForegroundWindow() -ne $hwnd){throw 'Cannot foreground verified app for accessibility scroll'}
+            $pattern.ScrollIntoView()
+          }else{
+            Write-Host 'Annotated export does not expose ScrollItemPattern'
+          }
+        }
+      }
+    }
+    Start-Sleep -Milliseconds 500
+  }while($clock.Elapsed.TotalSeconds -lt $deadline)
+  throw 'Annotated export unavailable after bounded accessibility discovery and scroll'
+}
 function Open-Save([string]$Path){
-  Activate (Wait-Control 'خروجی راهنما همراه هشدار' 'Button')
+  Activate (Wait-GuidedExport)
   $dialog=Wait-Dialog 'Save guided Mano assembly'
   Set-DialogPath $dialog $Path
   return $dialog
@@ -217,7 +250,7 @@ try{
   # Cancel must not create an alternate target or modify the first file.
   $dialog=Open-Save $cancelTarget
   Dialog-Activate $dialog (Dialog-Control $dialog 'Cancel' 'Button')
-  $null=Wait-Control 'خروجی راهنما همراه هشدار' 'Button'
+  $null=Wait-GuidedExport
   if(Test-Path -LiteralPath $cancelTarget){throw 'Cancelled save created a file'}
   Actual-Bytes
   # A separate synthetic sentinel tests the real native overwrite prompt.
@@ -235,7 +268,7 @@ try{
 }catch{
   try {
     $window=Root
-    if($window){$window.FindAll($scope,[System.Windows.Automation.Condition]::TrueCondition) | Where-Object {!$_.Current.IsOffscreen} | Select-Object -First 100 | ForEach-Object {Write-Host ($_.Current.ControlType.ProgrammaticName+' '+$_.Current.Name+' '+$_.Current.AutomationId)}}
+    if($window){$window.FindAll($scope,[System.Windows.Automation.Condition]::TrueCondition) | Where-Object {!$_.Current.IsOffscreen -or $_.Current.Name -ceq 'خروجی راهنما همراه هشدار'} | Select-Object -First 150 | ForEach-Object {Write-Host ($_.Current.ControlType.ProgrammaticName+' '+$_.Current.Name+' '+$_.Current.AutomationId+' enabled='+$_.Current.IsEnabled+' offscreen='+$_.Current.IsOffscreen)}}
   }catch{}
   throw
 }finally{[System.Windows.Forms.Clipboard]::Clear()}
