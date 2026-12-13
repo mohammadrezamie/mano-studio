@@ -1,0 +1,43 @@
+name: Offline prerequisite process and failure-path execution
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/test_offline_prerequisite_process.py'
+      - 'scripts/test_offline_prerequisite_process.ps1'
+      - '.github/workflows/offline-prerequisite-process.yml'
+permissions:
+  contents: read
+jobs:
+  processes:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '5c4428175e8070729603c542a3a42679487d16eb'
+          path: exact-source
+          persist-credentials: false
+      - name: Locate NSIS compiler or install official package on disposable runner
+        shell: pwsh
+        run: |
+          $path=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS/makensis.exe'
+          if(!(Test-Path -LiteralPath $path) -and !(Get-Command makensis.exe -ErrorAction SilentlyContinue)){
+            choco install nsis --version=3.11 --yes --no-progress
+            if($LASTEXITCODE -ne 0){throw 'NSIS tooling installation failed'}
+          }
+      - name: Compile exact section into synthetic-only process harness
+        shell: pwsh
+        run: |
+          ./scripts/test_offline_prerequisite_process.ps1 -Source exact-source/nextgen/release-checks/evergreen-guard -Output offline-process-review.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-prerequisite-process-review
+          path: offline-process-review.json
+          if-no-files-found: warn
+          retention-days: 30
