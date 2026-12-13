@@ -94,6 +94,13 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
    else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="architecture.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setStatus("downloaded");}
   }catch{if(id===rev.current)setStatus("error");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
  }
+ async function saveAuthoringDraft(content:string):Promise<"saved"|"cancelled"|"downloaded">{
+  if(lock.current||pending)throw Error("ARCH_BUSY");
+  lock.current=true;const id=++rev.current;setBusy(true);
+  try{if(invoke)return await saveExportFile(content,"module-draft.mano","mano")?"saved":"cancelled";
+   const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="module-draft.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return "downloaded";
+  }finally{lock.current=false;if(id===rev.current)setBusy(false);}
+ }
  function add(){if(blocked||parts.length>=64)return;setFilter("");edit({...graph,parts:[...parts,part(nextPartId(parts),kind,kind==="decoder"?4:width,initial(kind)?0:null)]});}
  function duplicate(p:Part){if(blocked||parts.length>=64)return;setFilter("");edit({...graph,parts:[...parts,{...p,id:nextPartId(parts)}]});}
  function applyRename(){if(blocked||!rename||!renameValid)return;const next=renamePart(graph,layout,rename.id,rename.value);if(!next)return;setFilter("");commit({...next,steps});}
@@ -148,7 +155,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  <input ref={file} data-testid="arch-file" type="file" accept=".mano" hidden onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/>
  <button data-testid="arch-save" disabled={blocked||!validSteps} onClick={()=>void save()}>{fa?"ذخیره مدار":"Save project"}</button></div>
  <p className="hint">{fa?"ساختار، چیدمان و تعداد لبه‌ها ذخیره می‌شوند؛ نتایج باید دوباره محاسبه شوند. مدار ناقص نیز قابل ذخیره است.":"Topology, layout and edge count are saved; results must be recomputed. Incomplete drafts can be saved."}</p>
- <ModuleComposer lang={lang} active={recipe} steps={steps} blocked={blocked} onApply={project=>setPending({name:fa?"پروژه ماژولی دلخواه":"Custom module project",project:{...project,layout:syncLayout(project.parts,historyRef.current.present.layout)},template:true})}/>
+ <ModuleComposer lang={lang} active={recipe} steps={steps} blocked={blocked} onSaveDraft={saveAuthoringDraft} onApply={project=>setPending({name:fa?"پروژه ماژولی دلخواه":"Custom module project",project:{...project,layout:syncLayout(project.parts,historyRef.current.present.layout)},template:true})}/>
  {pending&&<div role="group" data-testid="arch-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{pending.template?(fa?"جایگزینی مدار با الگو":"Replace graph with template"):(fa?"جایگزینی مدار با فایل":"Replace graph with")} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="arch-keep" onClick={cancel}>{fa?"حفظ مدار فعلی":"Keep current"}</button><button data-testid="arch-apply" onClick={apply}>{fa?"جایگزینی":"Replace"}</button></div>}
  {status&&<p role="status" data-testid="arch-file-status">{(fa?{saved:"ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ مدار حفظ شد.",limit:"فایل بزرگ است؛ مدار حفظ شد.",error:"ذخیره ناموفق بود.",loaded:"مدار باز شد."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; graph preserved.",limit:"File too large; graph preserved.",error:"Save failed.",loaded:"Project opened."})[status]}</p>}
  <div className="archAnchor archInspectorHead" tabIndex={-1} data-testid="arch-inspector-section"><div className="architectureHeading"><h3>{fa?"مدیریت قطعات":"Component inspector"}</h3><span dir="ltr">{visible.length} / {parts.length}</span></div>

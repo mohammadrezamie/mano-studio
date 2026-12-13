@@ -1,3 +1,11 @@
+## 2026-12-13 — portable incomplete module authoring
+
+Explicit save/open of a separate canonical `.mano` authoring envelope, including incomplete numeric edits and invalid wires. Native Save As uses the existing atomic project export with the parent architecture lock; browser fallback is a download. Opening a bounded fatal-UTF8 file requires local replacement confirmation and is reversible, never applied or simulated implicitly. Runnable architecture files are rejected by the draft importer. New codec/browser tests authored; full installed qualification pending.
+
+## 2026-12-13 — independent local module draft recovery
+
+The module authoring draft now survives navigation and reload within the same tab/session, even with missing numeric values or temporarily invalid connections. A bounded canonical recovery codec rejects malformed or oversized data and never applies it to the active graph. Undo history is intentionally not persisted. Storage failures are visible; explicit apply/save remains necessary for durable projects. Focused codec and bilingual reload tests added; integrated qualification pending. Graphify 27b64ac main-only consulted; exact forward composer and recovery source reviewed.
+
 ## 2026-12-13 — visual module map and local transaction recovery
 
 The custom module composer now renders an inspectable module-level connection map, shows invalid wires and precise missing inputs, and has independent bounded undo/redo for local edits (including clearing or loading examples). Module-level map never executes or changes the active graph; existing native graph confirmation remains the only apply path. Keyboard activation locates the corresponding editor and local shortcuts do not undo the active project. Focused diagnostics and browser checks authored; full qualification pending.

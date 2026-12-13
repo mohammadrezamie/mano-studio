@@ -9,3 +9,11 @@ All fourteen native architecture kinds are available directly or through the ini
 ## Module topology and local editing history
 
 The module composer has an SVG connectivity map (not a physical schematic or an alternate simulator), keyboard-accessible module inspection, per-wire validation reasons and selectable missing required inputs. A separate bounded 64-entry undo/redo history protects in-progress edits including reset/example/copy-active operations. Local keyboard shortcuts stop propagation so they cannot accidentally undo the active circuit. Unapplied drafts are still session-component-local, not persisted; the explicit apply boundary and active project file codec are unchanged. Graphify 5ba5a91 main-only rank and test lookup consulted (ArchitectureCanvas unresolved); exact forward source and shared history implementation reviewed. Browser checks authored; no native pass claimed.
+
+## Session-only authoring recovery
+
+Separate `mano.classroom.session-draft.v1.module-composer` key preserves editable incomplete recipes independently of the active architecture snapshot. Empty numbers round trip as explicit null/NaN; invalid finite values and mismatched wires remain editable and cannot bypass compile/diagnose/confirm. Canonical 32 KiB envelope, bounded instances/links, exact parameter keys and known IDs, malformed storage discarded. History restarts at the recovered draft; no durable file save or cross-session guarantee. Storage failure is visible. Graphify main-only consulted; exact source reviewed. Native execution unchanged.
+
+## Portable authoring files
+
+Save/open `module-draft.mano` separately from runnable architecture project envelopes. The canonical `mano-module-draft` v1 payload is bounded to 32 KiB and decoded with fatal UTF-8; no BOM, alternate whitespace, executable project format or renamed non-.mano files. Explicit local replacement confirmation, cancellation and undo protect incomplete work; the active graph stays unchanged. Native export shares the existing architecture busy lock and atomic Save As. Browser fallback downloads the file. Home's runnable project opener does not accept draft envelopes; use the module editor. Graphify 27b64ac main-only export analysis consulted. Full browser/native test pending.
