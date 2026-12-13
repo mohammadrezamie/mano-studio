@@ -27,7 +27,10 @@ export function decodeRecoveryCopy(raw,kind,modes){
  try{
   const value=JSON.parse(raw);
   if(!value||Array.isArray(value)||Object.keys(value).length!==6||!["version","kind","source","mode","sourceName","savedAt"].every(k=>Object.hasOwn(value,k))||value.version!==1||value.kind!==kind)return null;
-  return createRecoveryCopy(kind,value,modes,value.savedAt);
+  const copy=createRecoveryCopy(kind,value,modes,value.savedAt);
+  // Only accept records produced by our writer. Canonical encoding also rejects
+  // duplicate fields, alternate shapes and whitespace-corrupted records.
+  return copy&&JSON.stringify(copy)===raw?copy:null;
  }catch{return null;}
 }
 export function readRecoveryCopy(storage,kind,modes){

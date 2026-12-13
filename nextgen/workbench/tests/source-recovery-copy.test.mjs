@@ -25,6 +25,9 @@ test("Reject unrelated kind, malformed schema, modes, paths, huge data and dates
  }
  for(const bad of [null,"", "{", "[]","null"," ".repeat(7*RECOVERY_LIMIT)])assert.equal(decodeRecoveryCopy(bad,"rtl",modes),null);
  assert.throws(()=>recoveryKey("other"));
+ const raw=JSON.stringify(copy);
+ assert.equal(decodeRecoveryCopy(" "+raw,"rtl",modes),null);
+ assert.equal(decodeRecoveryCopy(raw.replace('"version":1','"version":1,"version":1'),"rtl",modes),null);
 });
 test("Explicit compare-before-change, independent kinds and corrupt data not overwritten",()=>{
  const storage=memory(),key=recoveryKey("rtl"),copy=createRecoveryCopy("rtl",draft,modes,1);

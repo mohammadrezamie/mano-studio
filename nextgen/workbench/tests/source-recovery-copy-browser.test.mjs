@@ -12,6 +12,7 @@ test("Explicit source recovery across fresh pages, both locales, three workspace
   for(const [lang,width] of [["en",1280],["fa",390]]){
    const context=await browser.newContext({viewport:{width,height:840}});
    try{
+    const egress=[];await context.route("**/*",route=>{if(new URL(route.request().url()).origin===url)return route.continue();egress.push(route.request().url());return route.abort();});
     await context.addInitScript(lang=>{
      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
      const write=Storage.prototype.setItem;
@@ -19,7 +20,13 @@ test("Explicit source recovery across fresh pages, both locales, three workspace
       if(this===localStorage&&key.startsWith("mano.classroom.recovery-copy.v1.")&&window.failRecovery)throw new DOMException("Synthetic quota","QuotaExceededError");
       return write.call(this,key,value);
      };
-     window.__TAURI__={core:{invoke:async(command)=>command==="translate_rtl"?{assembly:"CLA",lines:[1],guidance:null}:command==="translate_assembly"?{rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false}:{}}};
+     const initial={ar:0,dr:0,ir:0,ac:0,pc:0,sc:0,i:false,e:false,running:true,fgi:false,fgo:true,ien:false,input:0,output:0,r:false,tr:0};
+     window.__TAURI__={core:{invoke:async(command)=>{
+      if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+      if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+      if(command==="trace_cpu")return {image:[[0,0x7001]],initial,stop:"LIMIT",frames:[{timing:0,registers:{...initial,sc:1},memory_read:null,memory_write:null,rtl:"AR ← PC",source_line:null}]};
+      return {};
+     }}};
     },lang);
     let page=await context.newPage();page.setDefaultTimeout(7000);
     const get=id=>page.getByTestId(id);
@@ -40,22 +47,38 @@ test("Explicit source recovery across fresh pages, both locales, three workspace
     ];
     await page.goto(url);
     for(const d of defs){
-     await go(d.k);await get(d.source).fill(d.text);await get(d.mode).selectOption(d.value);
+     await go(d.k);
+     const fileId=d.k==="rtl"?"rtl-file-input":d.k==="asm"?"reverse-file":"cpu-file";
+     const confirmId=d.k==="rtl"?"rtl-file-confirm":d.k==="asm"?"reverse-file-confirm":"cpu-file-confirm";
+     const filename="درس-"+d.k+(d.k==="rtl"?".rtl":".asm");
+     await get(fileId).setInputFiles({name:filename,mimeType:"text/plain",buffer:Buffer.from(d.text)});
+     await get(confirmId).click();await get(d.mode).selectOption(d.value);
+     assert.equal(await get(d.source).inputValue(),d.text);
      assert.equal(await read(d.k),null,"no automatic persistent copy");
      await open(d.k);await action(d.k,"save");
      await get("recovery-copy-"+d.k+"-stored").waitFor();
      const saved=JSON.parse(await read(d.k));
-     assert.equal(saved.source,d.text);assert.equal(String(saved.mode),d.value);
+     assert.equal(saved.source,d.text);assert.equal(String(saved.mode),d.value);assert.equal(saved.sourceName,filename);
     }
     await page.close();page=await context.newPage();page.setDefaultTimeout(7000);await page.goto(url);
     for(const d of defs){
      await go(d.k);assert.notEqual(await get(d.source).inputValue(),d.text,"fresh tab must not silently restore");
-     await get(d.source).fill("live unsaved "+d.k);
+     const liveText=d.k==="rtl"?"AC ← 0":d.k==="asm"?"CLA":"HLT";
+     await get(d.source).fill(liveText);
+     if(d.k==="rtl"){await get("rtl-mode").selectOption("auto");await get("rtl-convert").click();await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLA");}
+     if(d.k==="asm"){await get("reverse-mode").selectOption("compact");await get("reverse-convert").click();await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="AC ← 0");}
+     if(d.k==="cpu"){await get("cpu-run").click();await get("cpu-trace-endpoint").waitFor();}
      await open(d.k);await get("recovery-copy-"+d.k+"-restore").click();
      await get("recovery-copy-"+d.k+"-cancel").press("Escape");
-     assert.equal(await get(d.source).inputValue(),"live unsaved "+d.k);
+     assert.equal(await get(d.source).inputValue(),liveText);
+     assert.equal(await get("recovery-copy-"+d.k+"-restore").evaluate(e=>e===document.activeElement),true);
      await action(d.k,"restore");
      assert.equal(await get(d.source).inputValue(),d.text);assert.equal(await get(d.mode).inputValue(),d.value);
+     if(d.k==="rtl")assert.equal(await get("rtl-output").inputValue(),"");
+     if(d.k==="asm")assert.equal(await get("reverse-output").inputValue(),"");
+     if(d.k==="cpu")assert.equal(await get("cpu-trace-endpoint").count(),0);
+     await action(d.k,"save");
+     assert.equal(JSON.parse(await read(d.k)).sourceName,"درس-"+d.k+(d.k==="rtl"?".rtl":".asm"));
      const old=await read(d.k);
      await get(d.source).fill("new draft "+d.k);
      await page.evaluate(()=>window.failRecovery=true);
@@ -69,6 +92,13 @@ test("Explicit source recovery across fresh pages, both locales, three workspace
      await action(d.k,"discard");
      assert.equal(await read(d.k),null);assert.equal(await get(d.source).inputValue(),"new draft "+d.k);
     }
+    await go("rtl");await open("rtl");
+    await page.evaluate(key=>localStorage.setItem(key,"damaged"),key("rtl"));
+    await get("recovery-copy-rtl-refresh").click();
+    assert.equal(await get("recovery-copy-rtl-save").isDisabled(),true);
+    assert.equal(await get("recovery-copy-rtl-restore").isDisabled(),true);
+    await action("rtl","discard");assert.equal(await read("rtl"),null);
+    assert.deepEqual(egress,[]);
    }finally{await context.close();}
   }
  }finally{await browser?.close();server.kill();}
