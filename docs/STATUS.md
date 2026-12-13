@@ -934,3 +934,8 @@ Previous exact head `310720a3b887c324d6add1f9db888cdf694c6934` passed repository
 
 
 The cross-layer boundary now rejects preallocated future pages, loss of a previously resident frame, inconsistent first-access fault/write/writeback flags, malformed owner/page arrays, more than 256 requests and inconsistent hit/read traffic. Its four pure test bodies passed 300 assertions in a V8 adapter against the exact authored sources (JSON cloning for plain fixture values). The adapter is not Node, Rust, React or Chromium; full exact-head qualification remains required.
+
+
+## Gen 2 — CPU recorded-bus cache replay (2026-12-13)
+
+A separate stacked transformation on PR #698 connects the Computer workspace to the existing native cache engine. It seeds the full 4096-word CPU image, replays up to 8192 exact recorded accesses with value validation, and preserves the standalone 1024-word model. New compact IPC and a lazy bilingual UI expose prefix/full scope, four mappings, access-kind hit rates, traffic, selected-clock address fields and hotspots. Authored native independent word-oracle and actual CPU integration tests, JS mutation/boundary tests and bilingual Playwright coverage. Qualification pending; not hardware timing or CPU state modification. Graphify consulted, stale main-only index documented. No installer or public release changes.
