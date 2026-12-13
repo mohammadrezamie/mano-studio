@@ -1,3 +1,9 @@
+# Binding owner instruction — explicit publication without additional test delays (14 December 2026)
+
+The owner directs publication when explicitly requested, without holding the release for additional ordinary acceptance testing. [Recorded instruction](https://github.com/mohammadrezamie/mano-studio/issues/719#issuecomment-7682164681). For the already built, independently byte-audited full offline Stable 1.0.1 and Beta 1.1.0-beta.3 Setup packages, the owner accepts the residual risk of the unfinished actual disconnected install, runtime-present skip, upgrade, coexistence, rollback and data-preservation observations. Record each as not performed/verified; never mark it passed. This supersedes those test-completion prerequisites for these two manual releases only, not the actual self-contained Setup design requirement. Publish the exact retained bytes, without rebuilding or offering a runtime-dependent Portable. Preserve security fixes, vendor license/consent guards, publisher assent record, corresponding source, integrity and provenance checks, honest unsigned manual-only notes, distinct channel identity and immutable history. Automatic installation remains disabled. For future explicit publication instructions, prioritize publication over optional ordinary tests and record any accepted residual risk, while retaining security, redistribution, integrity and authenticity boundaries. Do not infer end-user assent or fake acceptance results.
+
+---
+
 # Binding owner correction — offline self-contained installation (13 December 2026)
 
 The owner explicitly rejects replacing the required offline Setup with a runtime-dependent lightweight package. The prior broad release authorization did not authorize changing this product requirement. This directive supersedes conflicting packaging-scope decisions. Beta 2 (release ID 480666313) is a published historical packaging deviation, not an accepted precedent or compliant recommended installer.

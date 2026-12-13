@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "scope": "owner-directed-exact-offline-manual-publication",
+  "date": "2026-12-14",
+  "owner_instruction_ref": "https://github.com/mohammadrezamie/mano-studio/issues/719#issuecomment-7682164681",
+  "publisher_assent_ref": "https://github.com/mohammadrezamie/mano-studio/issues/719#issuecomment-7680790180",
+  "manual_publication_authorized": true,
+  "automatic_install_authorized": false,
+  "ordinary_guest_acceptance_waived": true,
+  "actual_clean_offline_install_verified": false,
+  "actual_runtime_present_skip_verified": false,
+  "actual_upgrade_verified": false,
+  "actual_coexistence_verified": false,
+  "actual_rollback_verified": false,
+  "full_data_preservation_verified": false,
+  "actual_application_executed_in_exact_package_review": false,
+  "independent_legal_opinion": false,
+  "official_dialog_byte_identity_verified": false,
+  "end_user_assent": false,
+  "channels": {
+    "stable": {
+      "version": "1.0.1",
+      "artifact": 16699401987,
+      "head": "a8af1d7f35e7b6e72d465f4ec8409deb963b4e1d",
+      "setup_sha256": "7daf9047c4d1bf1861a380781b9f5d1308962ce965c3a440dfd837523ef09ce9"
+    },
+    "beta": {
+      "version": "1.1.0-beta.3",
+      "artifact": 16699645068,
+      "head": "65da62566e5b12f92a25997e4c4e2db279dc509f",
+      "setup_sha256": "9534bbe316ff038c420cce01063ce12be42507b327eda21a2cadf144abda26ac"
+    }
+  }
+}
