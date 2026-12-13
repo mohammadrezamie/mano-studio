@@ -21,3 +21,7 @@ Save/open `module-draft.mano` separately from runnable architecture project enve
 ## Guided native circuit library
 
 Six bilingual recipes cover register timing, arithmetic flags, decoding/wraparound, serial shifting and memory. Predict the original output before revealing a reference answer, then edit/apply and run the actual native trace. Local draft replacement is undoable; no silent change of the active circuit. A shared tab-separated graph fixture is matched against the compiler in Node and executed with independent literal checkpoints by the existing Rust core. Full integrated tests pending.
+
+## Native checkpoint feedback
+
+After running an unchanged original lesson, the reference panel compares already validated native frames with literal checkpoint values. Hexadecimal values follow native port order and each row selects its clock edge. An edited graph or edge count does not match the reference and the panel disappears. Layout changes alone do not change graph identity. This is an instructional comparison, not a second simulator or a grade. Browser stubs only test UI response handling; native fixture tests independently check the expected values. Full integration pending.
