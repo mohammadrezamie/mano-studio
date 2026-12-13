@@ -2,7 +2,7 @@ name: Observe official WebView2 Evergreen license dialog
 on:
   pull_request:
     branches: [main]
-    paths: ['nextgen/workbench/review-webview2-license.mjs','.github/workflows/review-webview2-official-license.yml']
+    paths: ['nextgen/workbench/review-webview2-license.mjs','nextgen/workbench/review-webview2-terms.js','nextgen/workbench/review-webview2-terms.test.mjs','.github/workflows/review-webview2-official-license.yml']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
+      - run: node --test review-webview2-terms.test.mjs
       - run: npx --no-install playwright install --with-deps chromium
       - name: Observe license terms without accepting them
         run: node review-webview2-license.mjs

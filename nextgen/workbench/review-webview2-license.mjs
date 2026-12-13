@@ -1,5 +1,6 @@
 // Read-only capture of the first-party license dialog. No acceptance or installer download.
 import {chromium} from "playwright";
+import {classifyTerms,officialOrigin,blockDownload} from "./review-webview2-terms.js";
 import {createHash} from "node:crypto";
 import {mkdir,writeFile} from "node:fs/promises";
 const url="https://developer.microsoft.com/en-us/microsoft-edge/webview2/";
@@ -10,15 +11,20 @@ const browser=await chromium.launch();
 let page;
 const report={schema:1,source:url,phase:"open",official_terms_observed:false,acceptance_clicked:false,installer_downloaded:false,publication_approved:false};
 try{
- const context=await browser.newContext({locale:"en-US",acceptDownloads:false});
- let downloads=0;
+ const context=await browser.newContext({locale:"en-US",acceptDownloads:false,serviceWorkers:"block"});
+ let downloads=0;const failures=[],blocked=[];
+ const shortAddress=address=>{try{const u=new URL(address);return u.origin+u.pathname;}catch{return "unparseable";}};
+ context.on("page",p=>{
+  p.on("download",d=>{downloads++;void d.cancel().catch(()=>{});});
+  p.on("pageerror",e=>{if(failures.length<20)failures.push(String(e.message).slice(0,250));});
+ });
  await context.route("**/*",route=>{
-  const u=new URL(route.request().url());
-  if(/\.(exe|msi|cab|zip)(?:$|\/)/i.test(u.pathname)||/^(go\.microsoft\.com|msedge\.api\.cdp\.microsoft\.com)$/i.test(u.hostname))return route.abort();
+  const req=route.request();
+  if(blockDownload(req.url(),req.method())){if(blocked.length<40)blocked.push({url:shortAddress(req.url()),method:req.method()});return route.abort();}
   return route.continue();
  });
  page=await context.newPage();
- page.on("download",d=>{downloads++;void d.cancel().catch(()=>{});});
+ report.blocked_requests=blocked;report.page_errors=failures;
  await page.goto(url,{waitUntil:"domcontentloaded",timeout:60000});
  if(new URL(page.url()).hostname!=="developer.microsoft.com")throw Error("Unexpected initial origin");
  await page.getByText("Evergreen Standalone Installer",{exact:true}).waitFor({timeout:30000});
@@ -51,25 +57,44 @@ try{
  if(matches.length!==1)throw Error("Exclusive standalone x64 control not established");
  const target=candidates.nth(matches[0].index);
  report.phase="open-terms-only";
+ const baseline=new Set();
+ for(const frame of page.frames())if(officialOrigin(frame.url())){
+  const body=await frame.locator("body").innerText({timeout:3000}).catch(()=>"");baseline.add(sha(body));
+ }
  await target.click({timeout:15000});
  // Only the architecture selection is activated. Never click any further button.
- let result;
- for(let i=0;i<40;i++){
-  const frames=page.frames();
-  for(const frame of frames){
-   const address=frame.url();
-   let host;try{host=new URL(address).hostname;}catch{continue;}
-   if(!/(^|\.)microsoft\.com$/i.test(host)&&!/(^|\.)microsoftedge\.com$/i.test(host))continue;
-   const body=await frame.locator("body").innerText({timeout:3000}).catch(()=>"");
-   const marker=body.search(/MICROSOFT SOFTWARE LICENSE TERMS/i);
-   if(marker<0)continue;
-   const content=body.slice(marker);
-   if(!/MICROSOFT EDGE WEBVIEW2 RUNTIME/i.test(content)||/MICROSOFT EDGE WEBVIEW2 RUNTIME\s*\(FIXED VERSION\)/i.test(content)||!/DISTRIBUTABLE CODE/i.test(content)||!/REQUIRED NOTICES TO END USERS/i.test(content))continue;
-   result={address,content};break;
+ let result;const observed=new Map(),diagnostics=new Map();
+ for(let i=0;i<30;i++){
+  for(const p of context.pages()){
+   for(const frame of p.frames()){
+    const address=frame.url();if(!officialOrigin(address))continue;
+    const candidates=await frame.evaluate(()=>{
+     const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
+     const dialogs=[...document.querySelectorAll('dialog[open],[role="dialog"],[aria-modal="true"]')].filter(visible).slice(0,8);
+     return [...dialogs.map(e=>({kind:"dialog",text:e.innerText??""})),{kind:"body",text:document.body?.innerText??""}];
+    }).catch(()=>[]);
+    for(const entry of candidates){
+     if(!entry.text||entry.text.length>100000)continue;
+     const digest=sha(entry.text);if(baseline.has(digest))continue;
+     const parsed=classifyTerms(entry.text);
+     const key=shortAddress(address)+":"+entry.kind;
+     diagnostics.set(key,{url:shortAddress(address),kind:entry.kind,characters:entry.text.length,flags:parsed.flags});
+     if(parsed.plausible&&observed.size<8)observed.set(digest,{address:shortAddress(address),kind:entry.kind,text:entry.text,flags:parsed.flags});
+     if(parsed.recognized){result={address:shortAddress(address),content:entry.text,kind:entry.kind};break;}
+    }
+    if(result)break;
+   }
+   if(result)break;
   }
   if(result)break;
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(700);
  }
+ report.observed_frames=[...diagnostics.values()].slice(0,20);
+ report.download_attempts=downloads;
+ let n=0;for(const value of observed.values()){
+  n++;await writeFile(new URL("partial-terms-"+n+".txt",out),value.text);
+ }
+ report.partial_captures=[...observed.entries()].map(([digest,v])=>({sha256:digest,url:v.address,kind:v.kind,flags:v.flags}));
  if(downloads)throw Error("Unexpected download attempted");
  if(!result)throw Error("Current official Evergreen terms not observed");
  if(result.content.length>100000)throw Error("Unexpected terms size");
@@ -77,7 +102,7 @@ try{
  const bytes=Buffer.from(result.content,"utf8");
  await writeFile(new URL("official-dialog-text.txt",out),bytes);
  report.phase="observed";report.official_terms_observed=true;
- report.terms_frame_url=result.address;report.capture_sha256=sha(bytes);report.capture_bytes=bytes.length;
+ report.capture_kind=result.kind;report.terms_frame_url=result.address;report.capture_sha256=sha(bytes);report.capture_bytes=bytes.length;
  report.distributable_code_section=/DISTRIBUTABLE CODE/i.test(result.content);
  report.required_notice_section=/REQUIRED NOTICES TO END USERS/i.test(result.content);
  report.smart_screen_reference=/SmartScreen/i.test(result.content);
