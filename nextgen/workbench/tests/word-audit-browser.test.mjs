@@ -18,7 +18,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
       if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
       if(command==="translate_assembly"&&args.mode==="program")return {rtl:"MANO-PROGRAM 1\nENTRY 100\nWORD 100 7800\nT3: AC ← 0, SC ← 0\nDATA 200 0001\nEND-PROGRAM",lines:[2],data_words:0,symbolic:true,layout_omitted:false,program:{entry:256,words:2,data_words:1}};
       if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:1,symbolic:true,layout_omitted:true};
-      if(command==="save_export_file"){window.savedReports.push(args);if(window.saveMode==="cancel")return null;if(window.saveMode==="fail")throw Error("save failed");return "C:/reports/"+args.fileName;}
+      if(command==="save_export_file"){window.savedReports.push(args);if(window.saveMode==="cancel")return null;if(window.saveMode==="fail")throw Error("save failed");if(window.saveMode==="defer")await new Promise(resolve=>window.finishSave=resolve);return "C:/reports/"+args.fileName;}
       if(command==="verify_translation_words"){
        window.auditCalls.push(args);
        if(window.auditMode==="block")throw {stage:"encode",line:1,column:1,code:"ASM_UNRESOLVED",message:"Unresolved operand"};
@@ -66,6 +66,12 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     assert.match(await get("reverse-audit-row-512").innerText(),/0001 · DATA/);
     await get("reverse-audit-copy-report").click();await page.waitForFunction(()=>window.copiedReports.length===2);const full=JSON.parse(await page.evaluate(()=>window.copiedReports[1]));assert.equal(full.scope,"allocated-memory-image");assert.equal(full.expected_entry,"100");assert.equal(full.rows[1].reference.data,true);
     await get("reverse-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===4);const savedFull=await page.evaluate(()=>window.savedReports[3]);assert.equal(savedFull.format,"audit_json");assert.equal(savedFull.fileName,"mano-assembly-audit.json");assert.deepEqual(JSON.parse(savedFull.content),full);
+    await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-audit-save-report"]')?.disabled===false);
+    await page.evaluate(()=>window.saveMode="defer");await get("reverse-audit-save-report").click();await page.waitForFunction(()=>typeof window.finishSave==="function");
+    assert.equal(await get("reverse-audit-save-report").isDisabled(),true);assert.equal(await get("reverse-audit-report-format").isDisabled(),true);assert.equal(await get("reverse-audit-run").isDisabled(),true);
+    await get("reverse-source").fill("CLA");await page.evaluate(()=>{window.finishSave();window.saveMode="ok";});assert.equal(await get("reverse-word-audit").count(),0);
+    await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0001\nEND");await get("reverse-convert").click();await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();
+    assert.equal(await get("reverse-audit-save-status").innerText(),"");
     await page.evaluate(()=>window.auditMode="bad");await get("reverse-audit-run").click();await get("reverse-audit-error").waitFor();
     assert.equal(await get("reverse-audit-status").count(),0);
    }finally{await page.close();}
