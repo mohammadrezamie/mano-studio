@@ -1,0 +1,4 @@
+export type HierarchyRequest={kind:"read";address:number}|{kind:"write";address:number;value:number};
+export function parseMemoryHierarchy(source:string):{requests:HierarchyRequest[];error:number|null;reason:string|null;pages:number[]};
+export function mapVirtualFramesToCache(trace:unknown,requests:HierarchyRequest[]):{requests:HierarchyRequest[];physicalAddresses:number[];pageFrames:[number,number][]}|null;
+export function validateMemoryHierarchy(virtualTrace:unknown,cacheTrace:unknown,requests:HierarchyRequest[],config:{ways:number;replacement:string;policy:string}):{physicalAddresses:number[];pageFrames:[number,number][];prefix:{tlbHits:number;pageFaults:number;cacheHits:number;cacheMisses:number;ramReads:number;ramWrites:number}[];totals:{tlbHits:number;pageFaults:number;cacheHits:number;cacheMisses:number;ramReads:number;ramWrites:number}}|null;

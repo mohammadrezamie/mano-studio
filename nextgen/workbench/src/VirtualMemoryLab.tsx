@@ -90,3 +90,8 @@ export function VirtualMemoryLab({lang}:{lang:"en"|"fa"}){
  </div>}
  </section>;
 }
+
+export type VirtualMemoryTrace=Trace;
+export function validateVirtualMemoryTrace(trace:unknown,policy:Trace["policy"],size:Trace["tlb_size"],requests:Request[]):trace is VirtualMemoryTrace{
+ return valid(trace as Trace,policy,size,requests);
+}

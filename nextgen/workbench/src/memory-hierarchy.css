@@ -1,0 +1,23 @@
+.memoryHierarchy{min-width:0}
+.mhExamples{display:flex;flex-wrap:wrap;gap:7px;margin-block:12px}
+.mhExamples button{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:var(--surface2);color:var(--text)}
+.mhControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.mhPipeline{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:7px;margin-block:14px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--surface2);min-width:0}
+.mhPipeline>div{display:grid;gap:5px;min-width:0}
+.mhPipeline small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.mhPipeline strong{font:600 16px var(--mono,monospace);overflow-wrap:anywhere}
+.mhPipeline>span{color:var(--accent);font-size:18px}
+.mhEvents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin-block:12px}
+.mhEvents>div{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);min-width:0}
+.mhEvents small{font-size:11px;color:var(--muted)}
+.mhEvents strong{font:600 15px var(--mono,monospace);overflow-wrap:anywhere}
+.memoryHierarchy .memoryTraceRates{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+.memoryHierarchy .cpuTraceTable{max-width:100%;overflow-x:auto}
+.memoryHierarchy .cpuReportMetrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+@media(max-width:620px){.mhPipeline{grid-template-columns:1fr;gap:6px}.mhPipeline>span{transform:rotate(90deg);justify-self:center}.mhPipeline strong{font-size:15px}}
+
+/* Replay and whole-run comparison are deliberately separate scopes. */
+.mhComparison,.mhMapping{border:1px solid var(--line);border-radius:13px;padding:12px;min-width:0;margin-block:12px;background:var(--surface2)}
+.mhComparison h3,.mhMapping h3{margin:0 0 8px;font-size:15px;overflow-wrap:anywhere}.mhCompareHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mhCompareHead .seqControls{margin:0}.mhCompareBars{display:grid;gap:7px}.mhCompareBar{display:grid;grid-template-columns:minmax(0,145px) minmax(0,1fr) auto;align-items:center;gap:9px;padding:6px;border:1px solid transparent;border-radius:9px;min-width:0}.mhCompareBar[data-selected=true]{border-color:var(--accent)}.mhCompareBar button{white-space:normal;overflow-wrap:anywhere;text-align:start}.mhBarTrack{height:12px;display:flex;overflow:hidden;border-radius:5px;background:var(--canvas)}.mhHit{background:var(--accent)}.mhMiss{background:var(--muted);opacity:.65}.mhBarLegend{display:flex;gap:14px;flex-wrap:wrap;margin-block:8px;font-size:12px;color:var(--muted)}.mhBarLegend span{display:inline-flex;align-items:center;gap:6px}.mhBarLegend i{width:10px;height:10px;border-radius:2px}.mhFrameGrid,.mhWordGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.mhFrameGrid>div,.mhWordGrid>div{display:grid;gap:5px;min-width:0;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--canvas);overflow-wrap:anywhere}.mhFrameGrid [data-active=true],.mhWordGrid [data-active=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.mhFrameGrid small,.mhWordGrid small{color:var(--muted);font-size:11px}.mhSelectedLine{margin-block-start:13px;display:grid;gap:8px}.mhSelectedLine>div:first-child{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px}.mhSelectedLine h3{margin:0}.mhComparison [tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.mhComparison button[aria-pressed=true]{border-color:var(--accent)}
+@media(max-width:620px){.mhFrameGrid,.mhWordGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.mhCompareBar{grid-template-columns:minmax(0,1fr) auto}.mhCompareBar button{grid-column:1/-1}.mhCompareBar>span{font-size:12px}.mhComparison,.mhMapping{padding:9px}.mhPipeline>span{transform:rotate(90deg)}[dir=rtl] .mhPipeline>span{transform:rotate(90deg)}}
+@media(min-width:621px){[dir=rtl] .mhPipeline>span{transform:rotate(180deg)}}

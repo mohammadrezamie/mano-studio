@@ -475,3 +475,51 @@ Project scope for this checkpoint is **Mano Studio only**.
 4. Publish the first Stable/Beta release only after the required manual acceptance, dependency/license notices, signing and release-byte verification are complete.
 
 Do not remove the Python generation or label the Rust preview as a public Stable release until the complete desktop acceptance gates pass.
+
+
+## Gen 2 continuation checkpoint — 2026-12-13 (cross-layer memory)
+
+- PR #697 was merged after its exact head completed all four workflows successfully: repository tests, React workbench, Windows x64 Portable and Windows desktop packaging. Merge commit: `17f05a70462a4e5a317acb7b4abed5606fc7b68b`.
+- The multiprocessor package remains on `milestone/multiprocessor-comparison-20261213`, rebased onto the merged development branch at `d888c2235462916229ed1f28ca15a9bf9cc136cd`. It is not yet merged or released; focused pure JS evidence is recorded in its technical doc.
+- Current transformation: add a composed native learning lab that passes stable virtual-to-physical addresses from Chapter 12 paging into the existing native cache engine, validates values across both traces, compares four cache associativities and visualizes TLB/page/cache outcomes. The composition deliberately caps the trace at four distinct resident pages because the VM model has four physical frames and the cache model has no frame-invalidation protocol. Each engine has independent zero-initialized RAM; do not describe it as a unified hardware memory system.
+- Graphify was queried for LearnIndex, learning routes, cache/memory patterns and test linkage. The promoted index is partial/stale at commit `a2b6e4f` and does not index all current Gen 2 components; direct current-source inspection remains necessary. Do not claim Graphify refreshed the index.
+- Owner continuation rule: every continuation prompt is logged as a substantive transformation checkpoint; batch related work, then run consolidated tests. See AGENTS.md.
+- Next: complete pure validation tests and bilingual browser coverage; run exact-head React/build/repository and Windows packaging workflows; update the curriculum coverage only after those checks pass. No public release action is authorized.
+
+
+### Cross-layer memory pipeline implementation checkpoint
+
+The new `MemoryHierarchyLab` now chains the validated native paging result into the existing native cache engine, with stable 4-frame mapping, per-access value checks and four-way associativity comparison. Existing CacheLab/VirtualMemoryLab validators are exposed as reusable pure validation boundaries; no second simulator was added. The new bilingual academy route, quick navigation, focused helper tests and Playwright coverage were added. The test fixture exercises TLB/page/cache outcomes, all four cache configurations, five-page rejection without IPC, and corrupted native cache evidence. Exact-head test/build/browser/Windows workflows have not yet run; review the new component and mock fixtures before qualification. Scientific limitation: separate zero-initialized RAM models, max four virtual pages, no physical timing claim.
+
+
+### Exact helper evidence — cross-layer pipeline
+
+The three new pure helper test bodies were executed against the exact committed `memory-hierarchy.js` and `memory-hierarchy.test.mjs` source in an isolated V8 adapter: 21 assertions passed. The adapter is not the repository's Node test runner and does not qualify React, browser, native Rust or Windows behavior. A bilingual Playwright test was added to the existing browser suite; exact-head Actions are still required. Current feature head before documentation update: `99bb22de4f053f6ccdba2f06eb551e99f2daecc1`.
+
+
+### JSX qualification correction — 2026-12-13
+
+The first PR #698 build caught one extra closing wrapper in `MemoryHierarchyLab.tsx` (the React workbench parser failed before browser execution). Removed the unmatched wrapper; the failure was a JSX structure issue, not native-engine or model-validation evidence. All four initial workflow attempts were blocked at `npm run build`; the repository Tests workflow was still running when inspected. A new exact-head qualification cycle is required after this fix. The draft PR remains unmerged.
+
+
+### Browser fixture review — 2026-12-13
+
+Manual review caught a test expectation issue: the compare action correctly resets the shared trace cursor to its first step, so the four-way comparison assertion must explicitly seek to the final request before expecting the physical address `010`. Updated the Playwright fixture to reflect that deterministic UI behavior. Await exact-head browser CI; no test pass is claimed yet.
+
+
+### Exact-head qualification findings — PR #698
+
+At head `6cdfba4d69e21030e98f0ed44eb1d099a8a832d6`, repository tests completed successfully on Windows and Ubuntu, the React TypeScript/Vite build succeeded, and the Windows x64 Portable preview passed. The browser suite ran 229 tests: 228 passed, including the new cross-layer pipeline in both locales and the new multiprocessor cases. Its sole failure was a pre-existing academy navigation assertion still expecting 13 quick-nav entries after the deliberate addition of entry 14. The Windows NSIS package job was still running at inspection. Correct the stale count to 14 and strengthen the pipeline fixture to demonstrate real direct-map conflict misses versus 4/8-way hits, while localizing all technical labels/statuses in Persian. Re-run the exact-head qualification; do not merge on the partial result.
+
+
+### Associativity proof and Persian parity — PR #698
+
+The new browser fixture now uses a deliberate conflict sequence (`00`, `20`, `40`, `00` virtual addresses), which maps to physical words `00`, `10`, `20`, `00` with stable frames. The expected model outcome is four misses for direct-mapped and 2-way caches, versus three misses and a final hit for 4-way and 8-way caches. Comparison-row assertions verify cumulative hit/miss and RAM word-read counts. New Persian UI text now localizes cache associativity/replacement/write-policy labels, address-field names, event statuses, cache terminology and changed-frame/line summaries. The stale academy quick-nav expectation is updated to 14; the textbook chapter count remains 13. Fresh exact-head CI is pending.
+
+
+### Continuation: native cross-layer verification and comparison scope — 2026-12-13
+
+PR #698 exact head `310720a3b887c324d6add1f9db888cdf694c6934`: Tests (49101356854), Windows Portable (49101356845) and Windows desktop (49101356873) succeeded; React (49101356834) had 228/229 passes. The sole failure compared whole-run totals with a cursor intentionally reset to request one, not an engine failure. The follow-up provides explicitly separate prefix and whole-run comparison scopes, comparison bars, selected physical frame ownership/TLB state and cache line words/traffic, with shared cursor preserved. The old browser fixture now checks both scopes, reverse stepping, all four policies, compact layout and the actual final conflict. Type guards share the existing trace types without `any`. Added an independent Rust integration test file exercising both real native engines: literal dirty eviction and 1,024 seeded policy/associativity combinations of 256 requests with final effective cache contents checked against an independent virtual word oracle. These tests are authored, not yet executed at this head; no native pass claimed. Graphify was queried (main index `a2b6e4f58107cd175c4b54f9346552b5a7a6fc69`, LearnIndex caller and test-link discovery); current Gen 2 memory files unresolved, so exact source/tests were inspected. No release changes. Keep PR draft until exact-head qualification.
+
+
+The cross-layer boundary now rejects preallocated future pages, loss of a previously resident frame, inconsistent first-access fault/write/writeback flags, malformed owner/page arrays, more than 256 requests and inconsistent hit/read traffic. Its four pure test bodies passed 300 assertions in a V8 adapter against the exact authored sources (JSON cloning for plain fixture values). The adapter is not Node, Rust, React or Chromium; full exact-head qualification remains required.

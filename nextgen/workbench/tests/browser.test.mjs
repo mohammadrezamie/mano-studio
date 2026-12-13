@@ -1048,7 +1048,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByRole("button",{name:"Undo",exact:true}).click();assert.equal(await path.getAttribute("d"),before);
   await page.getByRole("button",{name:"Learn",exact:true}).first().click();
   await page.getByTestId("academy-nav").waitFor();
-  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),13);
+  assert.equal(await page.getByTestId("academy-nav").getByRole("button").count(),14);
   await page.getByTestId("jump-academy-logic").click();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-logic");
   assert.equal(await page.locator(".learnChapters > div").count(),13);
@@ -4808,7 +4808,10 @@ test("Multiprocessor lab replays native fabric and MSI evidence and rejects inva
  await page.addInitScript(lang=>{
  localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.mpCalls=[];window.badMp=false;
  window.__TAURI__={core:{invoke:async(command,args)=>{
- if(command==="trace_fabric"){window.mpCalls.push(args);const ram=Array(64).fill(0);ram[0]=7;ram[16]=9;return {frames:[{pending:[1,1,0,0],waiting:[],priority:[1,2,0,0],transfers:[{master:0,bank:0,address:0,write:7,old:0,value:7},{master:1,bank:1,address:16,write:9,old:0,value:9}]}],ram,served:[1,1,0,0],waited:[0,0,0,0]};}
+ if(command==="trace_fabric"){window.mpCalls.push(args);const ram=Array(64).fill(0);ram[0]=7;ram[16]=9;const a={master:0,bank:0,address:0,write:7,old:0,value:7},b={master:1,bank:1,address:16,write:9,old:0,value:9};
+ const frames=args.fabric==="bus"?[{pending:[1,1,0,0],waiting:[1],priority:[1,0,0,0],transfers:[a]},{pending:[0,1,0,0],waiting:[],priority:[2,0,0,0],transfers:[b]}]:[{pending:[1,1,0,0],waiting:[],priority:[1,2,0,0],transfers:[a,b]}];
+ return {frames,ram,served:[1,1,0,0],waited:args.fabric==="bus"?[0,1,0,0]:[0,0,0,0]};}
+ if(command==="trace_synchronization"){window.mpCalls.push(args);const w=(phase,local,remaining=1)=>({phase,local,remaining});const f=(processor,event,shared,owner,a,b)=>({processor,event,shared,owner,workers:[a,b]});const frames=args.locked?[f(0,"Acquire",0,0,w("Read",null),w("Acquire",null)),f(1,"Wait",0,0,w("Read",null),w("Acquire",null))]:[f(0,"Read",0,null,w("Increment",0),w("Read",null)),f(1,"Read",0,null,w("Increment",0),w("Increment",0))];return {frames,final_value:0,expected:2,complete:false};}
  if(command==="trace_coherence"){window.mpCalls.push(args);return {frames:[{bus:"ReadExclusive",value:7,lines:[{state:"Modified",address:0,value:7},{state:"Invalid",address:null,value:0}],ram:Array(16).fill(0),writebacks:[],invalidated:false},{bus:"Read",value:7,lines:[{state:window.badMp?"Modified":"Shared",address:0,value:7},{state:"Shared",address:0,value:7}],ram:[7,...Array(15).fill(0)],writebacks:[0],invalidated:false}]};}
  return {};
  }}};
@@ -4816,9 +4819,16 @@ test("Multiprocessor lab replays native fabric and MSI evidence and rejects inva
  const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-multiprocessor").click();
  await get("mp-source").fill("4 R 00");assert.equal(await get("mp-run").isDisabled(),true);
  await get("mp-source").fill("0 W 00 0007\n1 W 10 0009");await get("mp-fabric").selectOption("crossbar");await get("mp-run").click();await get("mp-position").waitFor();assert.match(await get("mp-event").textContent(),/P0, P1/);
+ assert.equal(await get("mp-path-0-0").getAttribute("data-granted"),"true");assert.equal(await get("mp-path-1-1").getAttribute("data-granted"),"true");assert.equal(await get("mp-path-0-1").getAttribute("data-granted"),"false");
+ await get("mp-compare").click();await get("mp-comparison").waitFor();assert.equal(await get("mp-cycles-bus").textContent(),"2");assert.equal(await get("mp-cycles-crossbar").textContent(),"1");
+ await get("mp-view-bus").click();assert.equal(await get("mp-position").textContent(),"1 / 2");assert.match(await get("mp-event").textContent(),/Wait: P1/);assert.equal(await get("mp-path-1-1").getAttribute("data-granted"),"false");await get("mp-jump").fill("2");assert.equal(await get("mp-position").textContent(),"2 / 2");assert.equal(await get("mp-path-0-0").getAttribute("data-granted"),"false");assert.equal(await get("mp-path-1-1").getAttribute("data-granted"),"true");
+ await get("mp-view-crossbar").click();assert.equal(await get("mp-position").textContent(),"1 / 1");assert.deepEqual(await page.evaluate(()=>window.mpCalls.map(x=>x.fabric)),["crossbar","bus","crossbar"]);
+ await get("mp-mode-sync").click();await get("mp-source").fill("0 1");await get("mp-compare-lock").click();await get("mp-sync-comparison").waitFor();await get("mp-view-locked").click();await get("mp-next").click();assert.match(await get("mp-event").textContent(),/P1 · Wait/);assert.match(await get("mp-sync-prefix").textContent(),/1/);
+ await get("mp-view-unlocked").click();assert.equal(await get("mp-position").textContent(),"1 / 2");assert.equal(await page.evaluate(()=>window.mpCalls.filter(x=>typeof x.locked==="boolean").length),2);
  await get("mp-mode-msi").click();await get("mp-source").fill("0 R 10");assert.equal(await get("mp-run").isDisabled(),true);
- await get("mp-source").fill("0 W 0 0007\n1 R 0");await get("mp-run").click();await get("mp-position").waitFor();await get("mp-next").click();assert.match(await get("mp-event").textContent(),/Value 0007.*Writeback 0/);
+ await get("mp-source").fill("0 W 0 0007\n1 R 0");await get("mp-run").click();await get("mp-position").waitFor();assert.equal(await get("mp-stale-ram").textContent(),"0");await get("mp-next").click();assert.match(await get("mp-event").textContent(),/Value 0007.*Writeback 0/);assert.equal(await get("mp-stale-ram").textContent(),"—");
  await page.evaluate(()=>window.badMp=true);await get("mp-run").click();await get("mp-error").waitFor();assert.equal(await get("mp-position").count(),0);
+ await get("mp-mode-fabric").click();assert.equal(await get("mp-source").inputValue(),"0 W 00 0007\n1 W 10 0009");await get("mp-mode-sync").click();assert.equal(await get("mp-source").inputValue(),"0 1");await get("mp-mode-msi").click();assert.equal(await get("mp-source").inputValue(),"0 W 0 0007\n1 R 0");
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
@@ -5435,6 +5445,102 @@ test("Module designer protects lesson, example and clear replacements in English
     await get("module-designer").locator("summary").click();
     assert.equal(await get("module-draft-recovery").getAttribute("data-restored"),"true");
     assert.equal(await get("module-apply").isEnabled(),true);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Cross-layer memory pipeline chains native paging into four cache mappings in both locales",async()=>{
+ const url="http://127.0.0.1:4290";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4290","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage();
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang", lang);localStorage.setItem("mano.tour","done");window.hierarchyCalls=[];window.hierarchyCorrupt=false;
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      window.hierarchyCalls.push({command,args});
+      if(command==="trace_virtual_memory"){
+       const pages=Array.from({length:16},()=>({frame:null,dirty:false,loaded:0,used:0}));
+       const owners=Array(4).fill(null),ram=Array.from({length:4},()=>Array(16).fill(0)),words=Array(256).fill(0),tlb=[];
+       let hits=0,faults=0;const frames=[];
+       for(let i=0;i<args.requests.length;i++){
+        const q=args.requests[i],vpn=Math.floor(q.address/16),offset=q.address%16,time=i+1;
+        const ti=tlb.findIndex(e=>e[0]===vpn),hit=ti>=0;
+        if(hit){hits++;const entry=tlb.splice(ti,1)[0];tlb.push(entry);}
+        const fault=pages[vpn].frame===null;
+        if(fault){faults++;const frame=owners.indexOf(null);if(frame<0)throw Error("unexpected page replacement");owners[frame]=vpn;pages[vpn]={frame,dirty:false,loaded:time,used:time};}
+        const frame=pages[vpn].frame;pages[vpn].used=time;
+        if(!hit){tlb.push([vpn,frame]);if(tlb.length>args.tlbSize)tlb.shift();}
+        if(q.kind==="write"){words[q.address]=q.value;ram[frame][offset]=q.value;pages[vpn].dirty=true;}
+        frames.push({address:q.address,vpn,offset,physical:frame*16+offset,frame,hit,fault,value:ram[frame][offset],write:q.kind==="write",evicted:null,written_back:false,pages:pages.map(p=>({...p})),owners:owners.slice(),tlb:tlb.map(e=>e.slice()),ram:ram.map(row=>row.slice()),totals:{accesses:i+1,hits,faults,page_ins:faults,page_outs:0}});
+       }
+       return {policy:args.policy,tlb_size:args.tlbSize,frames};
+      }
+      if(command==="trace_cache"){
+       const ways=args.ways,sets=8/ways,lines=Array.from({length:8},()=>({tag:null,data:[0,0,0,0],dirty:false,inserted:0,used:0})),ram=Array(1024).fill(0);
+       let hits=0,misses=0,reads=0,writes=0;const frames=[];
+       for(let i=0;i<args.requests.length;i++){
+        const q=args.requests[i],block=Math.floor(q.address/4),tag=Math.floor(block/sets),set=block%sets,offset=q.address%4,start=set*ways,group=lines.slice(start,start+ways);
+        const found=group.findIndex(line=>line.tag===tag);const hit=found>=0;let way,ram_reads=0,ram_writes=0,evicted_block=null,written_back=false;
+        if(hit){hits++;way=found;}else{
+         misses++;way=group.findIndex(line=>line.tag===null);
+         if(way<0){way=0;for(let j=1;j<ways;j++){const a=group[j],b=group[way];if(args.replacement==="lru"?a.used<b.used:a.inserted<b.inserted)way=j;}}
+         const line=lines[start+way];evicted_block=line.tag===null?null:line.tag*sets+set;
+         if(line.dirty){const base=(line.tag*sets+set)*4;for(let j=0;j<4;j++)ram[base+j]=line.data[j];ram_writes+=4;written_back=true;}
+         const base=q.address-offset;lines[start+way]={tag,data:ram.slice(base,base+4),dirty:false,inserted:i+1,used:i+1};ram_reads=4;
+        }
+        const line=lines[start+way];line.used=i+1;
+        if(q.kind==="write"){line.data[offset]=q.value;if(args.policy==="back")line.dirty=true;else{ram[q.address]=q.value;ram_writes++;}}
+        const value=line.data[offset];reads+=ram_reads;writes+=ram_writes;
+        frames.push({kind:q.kind,address:q.address,tag,set,offset,way,hit,value,evicted_block,written_back,ram_reads,ram_writes,lines:lines.map(l=>({...l,data:l.data.slice()})),totals:{hits,misses,reads,writes}});
+       }
+       if(window.hierarchyCorrupt)frames[0].value^=1;
+       return {ways,replacement:args.replacement,policy:args.policy,frames,ram};
+      }
+      throw Error("Unexpected native command "+command);
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-memory-hierarchy").click();
+    await get("mh-source").fill("R 00\nR 20\nR 40\nR 00");await get("mh-run").click();await get("mh-position").waitFor();
+    assert.equal(await get("mh-va").textContent(),"00");assert.equal(await get("mh-pa").textContent(),"00");assert.equal(await get("mh-tlb-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");assert.equal(await get("mh-page-event").textContent(),lang==="fa"?"خطای صفحه":"FAULT");assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");
+    assert.match(await get("mh-physical-fields").textContent(),lang==="fa"?/افست فیزیکی/:/Physical offset/);
+    await get("mh-next").click();assert.equal(await get("mh-va").textContent(),"20");assert.equal(await get("mh-pa").textContent(),"10");assert.equal(await get("mh-page-event").textContent(),lang==="fa"?"خطای صفحه":"FAULT");
+    await get("mh-last").click();assert.equal(await get("mh-va").textContent(),"00");assert.equal(await get("mh-pa").textContent(),"00");assert.equal(await get("mh-tlb-event").textContent(),lang==="fa"?"اصابت":"HIT");assert.equal(await get("mh-page-event").textContent(),lang==="fa"?"مقیم":"RESIDENT");assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");
+    await get("mh-compare").click();await get("mh-comparison").waitFor();
+    assert.equal(await get("mh-comparison").locator("tbody tr").count(),4);
+    assert.equal(await get("mh-position").textContent(),"1 / 4");
+    const cells=w=>get("mh-comparison-row-"+w).locator("td").allTextContents();
+    for(const w of [1,2,4,8])assert.deepEqual(await cells(w),[String(w),"0","1","4","0"]);
+    await get("mh-scope-full").click();
+    assert.equal(await get("mh-position").textContent(),"1 / 4");
+    assert.match(await get("mh-comparison-scope").textContent(),/4 \/ 4/);
+    for(const w of [1,2])assert.deepEqual(await cells(w),[String(w),"0","4","16","0"]);
+    for(const w of [4,8])assert.deepEqual(await cells(w),[String(w),"1","3","12","0"]);
+    assert.match(await get("mh-comparison").textContent(),lang==="fa"?/خواندن RAM/:/RAM reads/);
+    assert.equal(await get("mh-frame-0").getAttribute("data-active"),"true");
+    assert.match(await get("mh-frame-1").textContent(),lang==="fa"?/آزاد/:/Free/);
+    await get("mh-scope-prefix").click();await get("mh-last").click();
+    assert.deepEqual(await cells(4),["4","1","3","12","0"]);
+    await get("mh-view-4").click();assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"اصابت":"HIT");
+    await get("mh-view-1").click();assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"عدم اصابت":"MISS");
+    await get("mh-view-8").click();assert.equal(await get("mh-cache-event").textContent(),lang==="fa"?"اصابت":"HIT");
+    assert.equal(await get("mh-cache-address").textContent(),"000");
+    assert.equal(await get("mh-selected-line").locator(".mhWordGrid [data-active=true]").count(),1);
+    assert.match(await get("mh-frame-2").textContent(),/VPN 4/);
+    await get("mh-prev").click();assert.equal(await get("mh-position").textContent(),"3 / 4");
+    assert.deepEqual(await cells(4),["4","0","3","12","0"]);
+    await page.setViewportSize({width:520,height:900});
+    await get("mh-comparison").scrollIntoViewIfNeeded();
+    assert.equal(await get("memory-hierarchy-lab").evaluate(el=>el.getBoundingClientRect().right<=window.innerWidth+1&&el.getBoundingClientRect().left>=-1),true);
+    await page.setViewportSize({width:1280,height:720});
+    assert.deepEqual(await page.evaluate(()=>window.hierarchyCalls.filter(c=>c.command==="trace_cache").map(c=>c.args.ways)),[1,1,2,4,8]);
+    const before=await page.evaluate(()=>window.hierarchyCalls.length);await get("mh-source").fill("R 00\nR 10\nR 20\nR 30\nR 40");assert.equal(await get("mh-run").isDisabled(),true);await get("mh-input-error").waitFor();assert.equal(await page.evaluate(()=>window.hierarchyCalls.length),before);
+    await get("mh-source").fill("R 00");await page.evaluate(()=>window.hierarchyCorrupt=true);await get("mh-run").click();await get("mh-error").waitFor();assert.equal(await get("mh-position").count(),0);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}

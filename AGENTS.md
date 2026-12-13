@@ -88,3 +88,6 @@ Owner rejects M monogram as generic. Brand must be distinctive, non-letter, code
 Owner reconfirmed bilingual parity: new user-facing labels, explanations, errors and accessibility text must ship in English and Persian together; persist language, RTL shell/LTR technical data. Include regression in both locales; native visual review remains separate.
 
 Post-merge 2026-11-25 override: PR #9 is closed and merged; never resume its old branch. Inspect main and current open PRs, continue separate focused branches. Main 9eb19971 verified 928 tests each Windows/Ubuntu and both screenshot artifacts. Continue quality/beta-visual-review while open. No implicit authorization for another merge or publication.
+
+
+Owner continuation protocol (2026-12-13): each explicit continuation prompt (including a simple continue prompt) is a request for one sustained, coherent, outcome-driven transformation batch, not a cosmetic micro-edit. Record every continuation checkpoint in docs/CONTINUE.md and the relevant project status/technical document; preserve exact evidence, blockers and next gate. Work through a substantial related scope before one consolidated qualification cycle. Never claim background work, tests, release readiness or completion that has not been directly verified. Keep all GitHub documentation in English.

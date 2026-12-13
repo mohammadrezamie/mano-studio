@@ -891,3 +891,46 @@ The guided expression parser accepts Persian and Arabic-Indic decimal digits alo
 ### Gen 2 compact BSA and I/O transfer order, 8 December 2026
 
 Compact RTL accepts either textual order for BSA's branch/save pair and for the INP/OUT data-and-flag pair, provided the transfers share one comma-separated group. BSA's repeated addresses still have to agree and the I/O instructions still need the corresponding flag clear. Canonical Assembly-to-RTL output and timed control rules are unchanged. The Rust suite includes all 8,192 BSA address/mode combinations and rejects mixed addressing, wrong flag controls and sequential splits. Offline Chromium exercised the real Rust conversion and export in both directions. Fresh Windows CI is required; no public release changes.
+
+
+## Gen 2 — cross-layer virtual-to-cache pipeline (2026-12-13)
+
+Merged checkpoint #697 (`17f05a7`) completed all four exact-head workflows: Tests, React workbench, Windows x64 Portable and Windows desktop packaging. A new forward transformation extends Chapter 12: a single virtual request sequence is run through the native paging engine; its validated stable physical-address sequence is passed to the existing native cache engine. Each request's address and resulting word are checked across the two traces. The learning view exposes VA/VPN/offset/PFN/PA and cache tag/set/word-offset, TLB hits, page faults, cache hits/misses, RAM word traffic and semantic frame/line changes; it can compare 1/2/4/8-way caches. It caps inputs at four unique resident pages because only four physical frames exist and the cache engine has no frame invalidation protocol. The two engines have separate zero-initialized RAM, so this is a chained educational model, not a single unified memory or physical timing simulator. The feature branch includes focused helper tests and bilingual browser tests; exact-head CI remains pending. Graphify was queried, but its promoted snapshot is partial and predates the current source. No release or installer changes.
+
+
+## Gen 2 — cross-layer pipeline implementation details
+
+Added `MemoryHierarchyLab` in the existing Learning Academy. It composes the current native `trace_virtual_memory` and `trace_cache` commands: validates the VM trace with the same validator as the standalone lab, derives stable physical addresses, feeds those exact addresses into the cache engine, validates the cache trace with the existing CacheLab validator, then cross-checks the observed word per access. A pure helper rejects syntax/range errors, more than four distinct VPNs, page eviction/frame reuse and cross-layer address/value drift. The bilingual UI shows VA→VPN/PFN→PA→tag/set/offset, TLB/page/cache outcomes, hit/fault rates, RAM word traffic and semantic page/cache changes; comparison runs all 1/2/4/8-way configurations against the same translated stream. Tests added to the existing test command and browser suite. Qualification is pending exact-head CI. This is chained educational modeling with separate zeroed memories, not unified physical RAM or real CPU timing.
+
+
+## Cross-layer pipeline — focused helper check
+
+The exact committed helper and test sources were executed in an isolated V8 adapter: 3 test bodies, 21 assertions passed. This is a focused JavaScript check only, not the Node test command, browser suite, Rust core, or Windows package. The browser suite now includes an English/Persian Playwright case using native IPC fixtures for the virtual-to-cache chain, four associativity runs, page-limit rejection without IPC, and corrupted-cache-response rejection. Full exact-head CI remains pending. No release changes.
+
+
+## PR #698 initial build failure and correction — 2026-12-13
+
+The first exact-head workflow attempt exposed one unmatched JSX closing wrapper at the end of `MemoryHierarchyLab.tsx`. React build failed, so React/browser, Windows Portable and Windows desktop packaging were blocked before their functional stages. Removed the extra wrapper in the next commit; this is a source syntax correction only. The isolated helper check remains 21 assertions; no full Node/browser/Rust/Windows pass is inferred. Re-run all applicable workflows on the corrected exact head. PR #698 remains draft and unmerged.
+
+
+## PR #698 browser fixture correction
+
+The four-way comparison correctly resets the trace cursor to step one; the new Playwright case was adjusted to seek to the last request before asserting the corresponding `010` physical/cache address. This is a test expectation correction, not a production behavior change. Await fresh exact-head CI.
+
+
+## PR #698 — exact-head first functional results
+
+On head `6cdfba4d69e21030e98f0ed44eb1d099a8a832d6`, complete repository regression passed on both Windows and Ubuntu; React TypeScript/Vite build passed; Windows x64 Portable preview passed. Browser suite result: 228/229 passed. The new composed memory pipeline browser test passed in both English and Persian, as did multiprocessor tests. The only browser failure was an existing academy quick-navigation count hard-coded to 13; the new memory-hierarchy entry correctly makes it 14. Windows NSIS preview packaging was still running at inspection. Follow-up fixes update the stale expectation, add a conflict trace proving associativity changes cache outcomes, and localize the new technical labels and status values in Persian. A fresh exact-head CI cycle is required.
+
+
+## PR #698 — strengthened cache-associativity evidence
+
+Updated the browser fixture to use a deterministic conflict trace: VA `00`, `20`, `40`, `00` maps to PA `00`, `10`, `20`, `00`. Under the current eight-line/four-word-block model, direct-mapped and 2-way have four misses; 4-way and 8-way have three misses then a hit. Assertions read the exact comparison cells rather than parsing concatenated row text. Persian parity was improved for cache terminology, address-field names, hit/miss/fault/resident statuses and changed-state labels. The existing quick-nav count assertion is corrected from 13 to 14; chapter count remains 13. Run a fresh full exact-head qualification.
+
+
+## PR #698 — comparison scope and actual native integration evidence
+
+Previous exact head `310720a3b887c324d6add1f9db888cdf694c6934` passed repository, Portable and Windows desktop workflows; React had 228/229 successful tests and the only failure was the comparison cursor mismatch (run 49101356834). Added explicit prefix/whole-run scope, labeled hit/miss bars, physical frame mapping and selected cache-line/word inspection without new IPC calls. Strengthened bilingual replay tests and added actual Rust cross-layer integration tests (literal conflict/dirty writeback, 1,024 seeded configuration/trace combinations with 256 requests and independent effective-memory oracle). This exercises both existing native engines, not the browser fixture. Exact-head tests pending; no claim of unified RAM or page replacement coherence. Graphify index stale/partial; current code verified directly.
+
+
+The cross-layer boundary now rejects preallocated future pages, loss of a previously resident frame, inconsistent first-access fault/write/writeback flags, malformed owner/page arrays, more than 256 requests and inconsistent hit/read traffic. Its four pure test bodies passed 300 assertions in a V8 adapter against the exact authored sources (JSON cloning for plain fixture values). The adapter is not Node, Rust, React or Chromium; full exact-head qualification remains required.
