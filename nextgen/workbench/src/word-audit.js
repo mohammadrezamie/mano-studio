@@ -79,7 +79,7 @@ export function parseAuditKey(input,program){
  if(typeof input!=="string"||input.length>32)return null;
  const s=input.trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x6f0?0x6f0:0x660)));
  const digits=program?s.replace(/^0x/i,""):s;
- if(!(program?/^[0-9a-f]{1,3}$/i:/^[0-9]{1,4}$/.test(digits)))return null;
+ if(!(program?/^[0-9a-f]{1,3}$/i:/^[0-9]{1,4}$/).test(digits))return null;
  const key=Number.parseInt(digits,program?16:10);
  return integer(key,program?0:1,program?4095:4096)?key:null;
 }

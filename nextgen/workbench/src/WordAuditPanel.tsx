@@ -51,9 +51,12 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
   const found=auditLocate(result.rows,key,filter);
   if(!found){setJumpProblem("missing");return;}
   if(onlyChanged&&allowMatching)setOnlyChanged(false);
-  setJumpProblem(null);setJump(program?hex(key,3):String(key));focusRow.current=key;
+  setJumpProblem(null);setJump(program?hex(key,3):String(key));
+  if(view?.page===found.page&&filter===onlyChanged&&selected===key){
+   focusRow.current=null;
+   tableRef.current?.querySelector<HTMLButtonElement>('[data-testid="'+id+'-audit-select-'+key+'"]')?.focus();
+  }else focusRow.current=key;
   setPage(found.page);setSelected(key);
-  tableRef.current?.querySelector<HTMLButtonElement>('[data-testid="'+id+'-audit-select-'+key+'"]')?.focus();
  }
  function submitJump(){if(!active||disabled)return;const key=parseAuditKey(jump,program);if(key===null){setJumpProblem("invalid");return;}locate(key,true);}
  function changePage(next:number){focusRow.current=null;setPage(next);setSelected(null);setJumpProblem(null);}

@@ -72,7 +72,7 @@ test("Exact decimal row and hex address input, including Persian and Arabic digi
   assert.equal(parseAuditKey("0x"+n.toString(16).toUpperCase(),true),n);
   assert.equal(parseAuditKey(String(n+1),false),n+1);
  }
- for(const [input,program,value] of [["۴۰۹۶",false,4096],["١٢٣",false,123],["۰xFf",true,255],[" ۰۰۰ ",true,0],["0000",true,null],["0",false,null],["4097",false,null],["1000",true,null],["1.2",false,null],["0x12",false,null],["-1",true,null],["1 2",true,null],["+",false,null],["".padEnd(33,"0"),false,null]])assert.equal(parseAuditKey(input,program),value);
+ for(const [input,program,value] of [["۴۰۹۶",false,4096],["١٢٣",false,123],["۰xFf",true,255],[" ۰۰۰ ",true,0],["0000",true,null],["12junk",true,null],["0x",true,null],["1g",true,null],["0",false,null],["4097",false,null],["1000",true,null],["1.2",false,null],["0x12",false,null],["-1",true,null],["1 2",true,null],["+",false,null],["".padEnd(33,"0"),false,null]])assert.equal(parseAuditKey(input,program),value);
 });
 test("Navigation crosses page boundaries, respects filters, and never invents sparse addresses",()=>{
  const rows=Array.from({length:4096},(_,i)=>({key:i,expected:word(i),actual:word(i%3===0?i^1:i),same:i%3!==0}));
