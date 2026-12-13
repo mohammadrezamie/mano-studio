@@ -43,7 +43,7 @@ try {
         Write-Host 'Administrator refusal not exercised: hosted account is not an administrator.'
     }
     & {
-        foreach ($name in @('Assert-Disconnected','Assert-Digest','Run-Checked','Find-ExactSetup','Assert-RuntimeState')) {
+        foreach ($name in @('Assert-Disconnected','Assert-Digest','Run-Checked','Find-ExactSetup','Assert-RuntimeState','Assert-ReviewedAgreement','Get-SetupArguments','Assert-HumanObservation','Assert-ExternalFixtures')) {
             $definition = @($ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -51,8 +51,8 @@ try {
             if ($definition.Count -ne 1) { throw "Missing or ambiguous function: $name" }
             . ([scriptblock]::Create($definition[0].Extent.Text))
         }
-        $state = @{adapters=@();routes=@();exit=0;timeout=$false;started=0;networkAfterStart=$false}
-        $report = [ordered]@{network_checks=@();runtime_checks=@();stage='preflight'}
+        $state = @{adapters=@();routes=@();exit=0;timeout=$false;started=0;networkAfterStart=$false;args=@();answer='';prompts=0}
+        $report = [ordered]@{network_checks=@();runtime_checks=@();external_fixture_checks=@();stage='preflight';setup_agreement_human_observed=$false;first_use_agreement_human_observed=$false}
         $EvidenceDirectory = Join-Path $root 'mock-evidence'
         # These functions shadow OS cmdlets only inside this test scope.
         function Get-NetAdapter {
@@ -67,6 +67,7 @@ try {
         function Start-Process {
             [CmdletBinding()]param([string]$FilePath,[string[]]$ArgumentList,[switch]$PassThru)
             $state.started++
+            $state.args=@($ArgumentList)
             $result = [pscustomobject]@{Id=$PID;ExitCode=$state.exit;TimedOut=$state.timeout}
             $result | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($ms) return !$this.TimedOut }
             return $result
@@ -138,7 +139,46 @@ try {
         New-Item -ItemType Directory -Path $duplicate | Out-Null
         [IO.File]::WriteAllText((Join-Path $duplicate $expectedName),'fixture only')
         Expect-Failure { Find-ExactSetup $fixtureDir $expectedName } 'Expected exactly one Setup'
-        Write-Host 'Pass: isolated function tests (network, hashes, process exits, timeout, diagnostic).'
+        $targetDir = Join-Path $root 'target with spaces'
+        $interactiveArgs = @(Get-SetupArguments $targetDir $true)
+        if ($interactiveArgs.Count -ne 1 -or $interactiveArgs[0] -cne "/D=$targetDir") { throw 'Interactive path must not use silent or acceptance flags.' }
+        $legacyArgs = @(Get-SetupArguments $targetDir $false)
+        if ($legacyArgs.Count -ne 2 -or $legacyArgs[0] -cne '/S' -or $legacyArgs[1] -cne "/D=$targetDir") { throw 'Historical legacy route changed.' }
+        Expect-Failure { Get-SetupArguments '' $true } 'Invalid isolated'
+        Expect-Failure { Get-SetupArguments 'x"bad' $true } 'Invalid isolated'
+        Run-Checked 'never-execute.exe' @() 1 'human_first_use'
+        if ($state.args.Count -ne 0) { throw 'Normal first-use launch had hidden arguments.' }
+        $agreement = Join-Path $root 'agreement-fixture.txt'
+        $terms = "MICROSOFT SOFTWARE LICENSE TERMS`nMICROSOFT EDGE WEBVIEW2 RUNTIME`nDISTRIBUTABLE CODE`nREQUIRED NOTICES TO END USERS"
+        [IO.File]::WriteAllText($agreement,$terms)
+        $agreementHash = (Get-FileHash -LiteralPath $agreement -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ((Assert-ReviewedAgreement $agreement $agreementHash) -cne $agreementHash) { throw 'Agreement digest mismatch.' }
+        Expect-Failure { Assert-ReviewedAgreement $agreement ('0' * 64) } 'Input artifact digest mismatch'
+        Expect-Failure { Assert-ReviewedAgreement '' $agreementHash } 'Exact reviewed agreement'
+        [IO.File]::WriteAllText($agreement,"DRAFT ONLY`n$terms")
+        $draftHash = (Get-FileHash -LiteralPath $agreement -Algorithm SHA256).Hash.ToLowerInvariant()
+        Expect-Failure { Assert-ReviewedAgreement $agreement $draftHash } 'Draft agreement'
+        [IO.File]::WriteAllText($agreement,'unrelated fixture')
+        $badHash = (Get-FileHash -LiteralPath $agreement -Algorithm SHA256).Hash.ToLowerInvariant()
+        Expect-Failure { Assert-ReviewedAgreement $agreement $badHash } 'Required agreement markers'
+        function Read-Host { param([string]$Prompt) $state.prompts++; return $state.answer }
+        $state.answer = 'NO'
+        Expect-Failure { Assert-HumanObservation 'setup_agreement_human_observed' 'Synthetic observation only' } 'human observation not confirmed'
+        if ($report.setup_agreement_human_observed) { throw 'Failed observation marked true.' }
+        $state.answer = 'OBSERVED'
+        Assert-HumanObservation 'setup_agreement_human_observed' 'Synthetic observation only'
+        if (!$report.setup_agreement_human_observed -or $state.prompts -ne 2) { throw 'Observation not recorded.' }
+        $state.adapters = @(@{Status='Up'})
+        Expect-Failure { Assert-HumanObservation 'first_use_agreement_human_observed' 'Synthetic observation only' } 'Network isolation not established'
+        if ($report.first_use_agreement_human_observed) { throw 'Network failure marked observation true.' }
+        $state.adapters = @()
+        $fixtureHashes = @{}
+        $fixtureHashes[$fixture] = $known
+        Assert-ExternalFixtures 'sample-before' $fixtureHashes
+        [IO.File]::WriteAllText($fixture,'changed')
+        Expect-Failure { Assert-ExternalFixtures 'sample-after' $fixtureHashes } 'Input artifact digest mismatch'
+        if ($report.external_fixture_checks.Count -ne 1) { throw 'Failed fixture verification recorded success.' }
+        Write-Host 'Pass: network, hashes, process exits, diagnostics, runtime state, exact Setup selection, guarded human path, draft refusal and external fixture checks.'
     }
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force

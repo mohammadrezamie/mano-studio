@@ -8,6 +8,10 @@ param(
     [Parameter(Mandatory=$true)][string]$EvidenceDirectory,
     [ValidatePattern('^[A-Za-z0-9._-]+\.exe$')][string]$SetupName,
     [switch]$RequireMissingRuntime,
+    [switch]$InteractiveAgreement,
+    [string]$ReviewedAgreementFile,
+    [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$AgreementSha256,
+    [ValidatePattern('^notices[/\\][A-Za-z0-9_-][A-Za-z0-9_.-]*\.txt$')][string]$InstalledAgreementRelativePath='notices/Evergreen-Agreement.txt',
     [switch]$ConfirmDisposableDisconnectedVm
 )
 $ErrorActionPreference = 'Stop'
@@ -26,7 +30,14 @@ if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) {
     throw 'Windows 11 client is required.'
 }
 $report = [ordered]@{
-    schema = 2
+    schema = 3
+    interactive_agreement_path = [bool]$InteractiveAgreement
+    reviewed_agreement_sha256 = $null
+    setup_agreement_human_observed = $false
+    first_use_agreement_human_observed = $false
+    human_observation_only = $true
+    publisher_assent = $false
+    external_fixture_checks = @()
     runtime_checks = @()
     require_missing_runtime = [bool]$RequireMissingRuntime
     missing_runtime_bootstrap_verified = $false
@@ -68,7 +79,8 @@ function Assert-Digest([string]$path,[string]$expected) {
 function Run-Checked([string]$file,[string[]]$arguments,[int]$seconds,[string]$stage) {
     $report.stage = $stage
     Assert-Disconnected "$stage-before"
-    $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+    if ($arguments.Count -gt 0) { $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru }
+    else { $process = Start-Process -FilePath $file -PassThru }
     if (!$process.WaitForExit($seconds * 1000)) {
         throw "$stage timed out; discard the disposable VM instead of retrying a partial installation."
     }
@@ -86,6 +98,40 @@ function Run-Checked([string]$file,[string[]]$arguments,[int]$seconds,[string]$s
     }
     if ($process.ExitCode -ne 0) { throw "$stage failed." }
 }
+# Agreement identity is a separate input from executable identity. This is
+# a fail-closed engineering check, not an interpretation of contractual terms.
+function Assert-ReviewedAgreement([string]$path,[string]$expected) {
+    if (!$path -or $expected -notmatch '^[0-9a-fA-F]{64}$') { throw 'Exact reviewed agreement file and digest required.' }
+    $item = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($item.PSIsContainer -or $item.Length -lt 1 -or $item.Length -gt 1048576) { throw 'Invalid reviewed agreement file size.' }
+    $actual = Assert-Digest $item.FullName $expected
+    $text = [IO.File]::ReadAllText($item.FullName)
+    if ($text -match '(?i)DRAFT ONLY|ENGINEERING REVIEW BUILD|DRAFT INSTALLATION AGREEMENT|AGREEMENT FOR REVIEW') { throw 'Draft agreement is not a production acceptance input.' }
+    if ($text -notmatch 'MICROSOFT SOFTWARE LICENSE TERMS' -or $text -notmatch 'MICROSOFT EDGE WEBVIEW2 RUNTIME' -or $text -notmatch 'DISTRIBUTABLE CODE' -or $text -notmatch 'REQUIRED NOTICES TO END USERS') { throw 'Required agreement markers missing.' }
+    return $actual
+}
+function Get-SetupArguments([string]$target,[bool]$interactive) {
+    # NSIS /D must be the final argument; there is deliberately no assent
+    # switch or automation of the actual agreement checkbox.
+    if (!$target -or $target -match '[\r\n"]') { throw 'Invalid isolated install destination.' }
+    if ($interactive) { return @("/D=$target") }
+    return @('/S',"/D=$target")
+}
+function Assert-HumanObservation([string]$stage,[string]$instruction) {
+    Write-Host $instruction
+    $answer = Read-Host 'Type OBSERVED only if you personally observed the stated behavior; otherwise stop'
+    if ($answer -cne 'OBSERVED') { throw "$stage human observation not confirmed." }
+    Assert-Disconnected "$stage-observed"
+    $report[$stage] = $true
+}
+function Assert-ExternalFixtures([string]$stage,[hashtable]$expected) {
+    foreach ($path in $expected.Keys) {
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "External test fixture missing at $stage." }
+        [void](Assert-Digest $path $expected[$path])
+    }
+    $report.external_fixture_checks += [ordered]@{stage=$stage;count=$expected.Count;unchanged=$true}
+}
+
 # Read the official Evergreen client ID in both registry views, without changing the registry.
 function Read-EvergreenRuntime {
     $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
@@ -130,29 +176,64 @@ $expanded = Join-Path $workspace 'artifact'
 $originalProfile = $env:WEBVIEW2_USER_DATA_FOLDER
 try {
     Assert-Disconnected 'preflight'
+    if ($InteractiveAgreement) {
+        $report.reviewed_agreement_sha256 = Assert-ReviewedAgreement $ReviewedAgreementFile $AgreementSha256
+    } elseif ($ReviewedAgreementFile -or $AgreementSha256) {
+        throw 'Reviewed agreement inputs require InteractiveAgreement.'
+    }
     Assert-RuntimeState 'before-install' $(if ($RequireMissingRuntime) { 'absent' } else { 'observe' })
     $report['artifact_sha256'] = Assert-Digest $ArtifactZip $ArtifactSha256
     New-Item -ItemType Directory -Path $workspace | Out-Null
+    $fixtureDir = Join-Path $workspace 'external-documents'
+    New-Item -ItemType Directory -Path $fixtureDir | Out-Null
+    $fixtures = @{}
+    foreach ($name in @('synthetic.rtl','synthetic.asm','synthetic.mano')) {
+        $path = Join-Path $fixtureDir $name
+        [IO.File]::WriteAllText($path,"Mano isolated synthetic external fixture: $name")
+        $fixtures[$path] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    Assert-ExternalFixtures 'before-install' $fixtures
     Expand-Archive -LiteralPath $ArtifactZip -DestinationPath $expanded
     $setup = Find-ExactSetup $expanded $SetupName
     $report['setup_name'] = [IO.Path]::GetFileName($setup)
     $report['setup_sha256'] = Assert-Digest $setup $SetupSha256
     $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $workspace 'fresh-webview-profile'
-    Run-Checked $setup @('/S',"/D=$installRoot") 600 'install'
+    if ($InteractiveAgreement) {
+        Write-Host 'Review the actual installer terms personally. Decline or cancel if you do not agree; no automation will accept them. Keep the shown isolated destination and do not launch the app from Setup.'
+        Run-Checked $setup @(Get-SetupArguments $installRoot $true) 1200 'install'
+        Assert-HumanObservation 'setup_agreement_human_observed' 'Confirm that the actual Setup showed an initially unchecked agreement, forward navigation was disabled before your choice, and the installation completed through the normal visible UI. This records test observation, not publisher assent.'
+    } else {
+        Run-Checked $setup @(Get-SetupArguments $installRoot $false) 600 'install'
+    }
     $exe = Join-Path $installRoot 'mano-studio-gen2.exe'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installed executable missing.' }
     $report['installed_executable_sha256'] = Assert-Digest $exe $InstalledExecutableSha256
     Assert-RuntimeState 'after-install' 'present'
     $report.install_passed = $true
+    Assert-ExternalFixtures 'after-install' $fixtures
+    if ($InteractiveAgreement) {
+        $installedAgreement = Join-Path $installRoot $InstalledAgreementRelativePath
+        $report['installed_agreement_sha256'] = Assert-ReviewedAgreement $installedAgreement $AgreementSha256
+        # The installed smoke has its own 60-second timeout. Review first use in
+        # a normal launch, using the same fresh isolated profile, before smoke.
+        Write-Host 'Open the installed app normally. Review the first-use terms yourself if presented, inspect the workspace, then close the app. Do not accept if you disagree.'
+        Run-Checked $exe @() 1200 'human_first_use'
+        Assert-HumanObservation 'first_use_agreement_human_observed' 'Confirm you personally observed first-use terms before the workbench, chose through the visible UI, saw the workspace and closed the app normally.'
+        Assert-ExternalFixtures 'after-human-first-use' $fixtures
+    }
     Run-Checked $exe @('--smoke-test') 120 'normal_order_smoke'
     $report.normal_order_smoke_passed = $true
+    Assert-ExternalFixtures 'after-normal-smoke' $fixtures
     Run-Checked $exe @('--smoke-test','--smoke-rtl-first') 120 'rtl_first_smoke'
     $report.rtl_first_smoke_passed = $true
+    Assert-ExternalFixtures 'after-rtl-first-smoke' $fixtures
     $uninstaller = Join-Path $installRoot 'uninstall.exe'
     if (!(Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Uninstaller missing.' }
     Run-Checked $uninstaller @('/S') 180 'uninstall'
     if (Test-Path -LiteralPath $exe) { throw 'Executable remained after uninstall.' }
     $report.uninstall_passed = $true
+    Assert-ExternalFixtures 'after-uninstall' $fixtures
+    if ($InteractiveAgreement -and (!$report.setup_agreement_human_observed -or !$report.first_use_agreement_human_observed)) { throw 'Missing human agreement-path observation.' }
     $report.stage = 'final-network-check'
     Assert-Disconnected 'complete'
     $report.stage = 'complete'
