@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "scope": "owner-publisher-distribution-decision",
+  "date": "2026-12-14",
+  "review_reference": "https://github.com/mohammadrezamie/mano-studio/issues/719#issuecomment-7680790180",
+  "owner_statement_english_paraphrase": "The owner confirmed having read and accepted the previously supplied Microsoft Edge WebView2 Runtime license as publisher, including the distribution requirements and clause 2(b)(iv) indemnity.",
+  "review_draft_sha256": "c87a4fbdbb310752be66f0ec733e8da8756084c904b23900d46069dfc04c2a8c",
+  "channels": [
+    {
+      "channel": "stable",
+      "version": "1.0.1",
+      "review_head": "3ef9c5ddd13d1ce7ae3e102cd02e1357b88f7d2a"
+    },
+    {
+      "channel": "beta",
+      "version": "1.1.0-beta.3",
+      "review_head": "30afb3d9352a2a4b65849844ccf5fc8c77dda3d0"
+    }
+  ],
+  "owner_publisher_assent_recorded": true,
+  "independent_legal_opinion": false,
+  "official_dialog_byte_identity_verified": false,
+  "end_user_assent": false,
+  "clean_offline_install_verified": false,
+  "publication_approved": false,
+  "automatic_install_approved": false
+}
