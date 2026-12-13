@@ -7,3 +7,5 @@ The independent live verifier validates all seven members per review (including 
 Both application executables and Setup files were unsigned. Neither candidate has a production agreement, publisher assent, affirmative actual WebView2 install/skip, independently disconnected clean Windows acceptance, or publication approval. No license acceptance or release action is performed by this audit.
 
 Graphify Mano index a2b6e4f and current exact branch/workflow sources consulted.
+
+The initial independent audit succeeded in [run 49163494585](https://github.com/mohammadrezamie/mano-studio/actions/runs/49163494585), artifact 16697505211, SHA-256 `d37657850c52640a2e428ea2334121dd93a40b08e5c390b92738b1a6af817c4b`, retained until 13 March 2027. Its complete JSON output, including each of the 14 archive member hashes, extracted application import inventories and negative acceptance flags, is preserved verbatim from successful job logs in [audited snapshot](guarded-corrective-payload-audited-20261213.json). The subsequent live audit must match that snapshot exactly. Offline validation checks identity/negative flags only; it is not a new binary audit.

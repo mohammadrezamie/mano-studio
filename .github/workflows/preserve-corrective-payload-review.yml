@@ -6,6 +6,7 @@ on:
       - 'scripts/audit_guarded_corrective_payload.py'
       - 'scripts/test_audit_guarded_corrective_payload.py'
       - 'docs/release-evidence/guarded-corrective-payload-20261213.json'
+      - 'docs/release-evidence/guarded-corrective-payload-audited-20261213.json'
       - '.github/workflows/preserve-corrective-payload-review.yml'
 permissions:
   contents: read

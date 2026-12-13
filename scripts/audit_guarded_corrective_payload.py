@@ -10,6 +10,7 @@ from scripts.audit_guarded_offline_review import (
 )
 RECORD = ROOT / "docs/release-evidence/guarded-corrective-payload-20261213.json"
 PAYLOAD = "guarded-setup-payload-review.json"
+SNAPSHOT = RECORD.with_name("guarded-corrective-payload-audited-20261213.json")
 
 def load_record():
     r=decode(RECORD.read_bytes())
@@ -83,11 +84,22 @@ def main():
     parser.add_argument("--output",type=Path)
     a=parser.parse_args()
     r=load_record()
+    snapshot=decode(SNAPSHOT.read_bytes())
+    flags(snapshot,(),("actual_install_verified","physical_disconnected_verified","publisher_assent","publication_approved","automatic_install_approved"))
+    need(snapshot["schema"]==1 and snapshot["scope"]==r["scope"] and len(snapshot["reports"])==2,"Historical snapshot scope")
+    for c,report in zip(("stable","beta"),snapshot["reports"]):
+        pin=r["channels"][c]
+        need(report["channel"]==c and report["head"]==pin["head"] and report["tree"]==pin["tree"] and report["checkout"]==pin["checkout"] and report["archive_sha256"]==pin["outer"] and report["run"]==pin["run"] and report["artifact"]==pin["artifact"],"Historical snapshot identity")
+        need(set(report["member_sha256"])==NAMES|{PAYLOAD} and all(hexstr(h) for h in report["member_sha256"].values()),"Historical member inventory")
+        flags(report["payload"],("completed",),("publication_approved","automatic_install_approved","actual_application_executed","actual_terms_accepted"))
+        flags(report["guard"],(),("actual_missing_runtime_install_verified","actual_skip_verified","publisher_assent","publication_approved","automatic_install_approved"))
+        need(report["payload"]["setup_sha256"]==pin["setup"] and report["payload"]["application"]["exe_sha256"]==pin["exe"] and report["guard"]["setup_sha256"]==pin["setup"],"Historical payload identity")
     if not a.live:
-        print("Historical record structure checked only; no live artifact or installation verified.")
+        print("Historical record and preserved audit snapshot identity checked only; no live artifact or installation verified.")
         return
     q={"schema":1,"scope":r["scope"],"reports":[live(r,c) for c in ("stable","beta")],
        "actual_install_verified":False,"physical_disconnected_verified":False,"publisher_assent":False,"publication_approved":False,"automatic_install_approved":False}
+    need(q==snapshot,"Live evidence differs from preserved independent audit snapshot")
     data=json.dumps(q,indent=2)+"\n"
     if a.output:a.output.write_text(data,encoding="utf-8")
     print(data)
