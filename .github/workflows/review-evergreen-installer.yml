@@ -1,13 +1,13 @@
-name: Beta 3 offline corrective installer engineering review
+name: Beta 3 publisher-reviewed offline candidate
 on:
   pull_request:
-    branches: ['review/beta2-agreement-integration']
+    branches: ['review/beta3-offline-corrective-candidate']
     paths: ['nextgen/**', '.github/workflows/review-evergreen-installer.yml']
 permissions:
   contents: read
 jobs:
   package:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta3-offline-corrective-candidate'
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/guarded-beta3-production-candidate'
     runs-on: windows-latest
     timeout-minutes: 55
     defaults:
@@ -25,6 +25,8 @@ jobs:
           python-version: '3.13'
       - name: Verify canonical logo and deterministic installer artwork
         run: node --test test-brand-geometry.mjs
+      - name: Verify publisher decision and preserved full terms
+        run: python -m unittest -v test_production_agreement
       - name: Build React workbench
         working-directory: nextgen/workbench
         run: |
@@ -72,7 +74,7 @@ jobs:
           Upstream: https://crates.io/crates/option-ext/0.2.0
           License: https://www.mozilla.org/MPL/2.0/
           DOMPurify 3.5.1 is used under the Apache-2.0 alternative in its dual license.
-          Setup embeds the unmodified Microsoft WebView2 Evergreen Standalone Installer and installs it only when needed. Portable requires the installed shared runtime. See Microsoft distribution guidance: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+          Setup embeds the unmodified Microsoft WebView2 Evergreen Standalone Installer and installs it only when needed. No new Portable package is offered. See Microsoft distribution guidance: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
           '@ | Set-Content -Encoding utf8 (Join-Path $mpl 'SOURCES.txt')
           node stage-assets.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Frontend staging or Rust notice lock verification failed' }
@@ -152,7 +154,7 @@ jobs:
         run: |
           $cfg = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $src = Join-Path 'src-tauri' $cfg.bundle.licenseFile
-          $notice = 'src-tauri/notices/Evergreen-Agreement-REVIEW.txt'
+          $notice = 'src-tauri/notices/Evergreen-Agreement.txt'
           if (!(Test-Path $src) -or !(Test-Path $notice)) { throw 'Agreement source or staged notice missing' }
           if ((Get-FileHash $src).Hash -cne (Get-FileHash $notice).Hash) { throw 'Agreement notice differs from source' }
           $scripts = @(Get-ChildItem src-tauri/target -Recurse -File -Filter 'installer.nsi' | Where-Object { (Get-Content $_.FullName -Raw) -match 'MUI_PAGE_LICENSE' })
@@ -169,13 +171,18 @@ jobs:
           }
           $init = $text.Substring($text.IndexOf('Function .onInit'))
           if ($init.IndexOf('SetErrorLevel 2') -lt 0 -or $init.IndexOf('SetErrorLevel 2') -gt $init.IndexOf('!insertmacro SetContext')) { throw 'Rendered early refusal missing' }
-          @{channel='beta';agreement_sha256=(Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant();rendered_guard=$true;publisher_assent=$false;publication_approved=$false} | ConvertTo-Json | Set-Content -Encoding utf8 evidence/evergreen-agreement-review.json
+          @{channel='beta';agreement_sha256=(Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant();rendered_guard=$true;publisher_assent=$true;publisher_review_reference='https://github.com/mohammadrezamie/mano-studio/issues/719#issuecomment-7680790180';actual_end_user_assent=$false;publication_approved=$false} | ConvertTo-Json | Set-Content -Encoding utf8 evidence/evergreen-agreement-review.json
       - name: Verify offline prerequisite member and compiled synthetic skip/install decision
         shell: pwsh
         run: |
           $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
           if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
           & ../release-checks/evergreen-guard/test_offline_prerequisite.ps1 -Channel beta -Setup $setups[0].FullName -Evidence evidence
+      - name: Require exact independently reviewed Microsoft payload
+        shell: pwsh
+        run: |
+          $runtime=Get-Content evidence/offline-prerequisite-review.json -Raw | ConvertFrom-Json
+          if ($runtime.runtime_sha256 -cne '00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb' -or $runtime.runtime_bytes -ne 295406344) { throw 'New vendor payload requires separate review' }
       - name: Independently extract actual application and agreement from exact Setup
         shell: pwsh
         run: |
@@ -206,7 +213,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evergreen-beta3-guarded-agreement-review-evidence
+          name: beta3-publisher-reviewed-offline-evidence
           path: |
             nextgen/desktop/evidence/evergreen-agreement-review.json
             nextgen/desktop/evidence/evergreen-setup-refusal.json
@@ -217,3 +224,26 @@ jobs:
             nextgen/desktop/evidence/guarded-setup-payload-review.json
           if-no-files-found: warn
           retention-days: 7
+      - name: Retain exact successful candidate for manual guest qualification (not a release)
+        if: success()
+        shell: pwsh
+        run: |
+          $payload=Get-Content evidence/guarded-setup-payload-review.json -Raw | ConvertFrom-Json
+          $setups=@(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1 -or !$payload.completed) { throw 'Incomplete candidate' }
+          $hash=(Get-FileHash $setups[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -cne $payload.setup_sha256) { throw 'Candidate changed after review' }
+          New-Item -ItemType Directory -Path candidate-review | Out-Null
+          $name='ManoStudio-Setup-v1.1.0-beta.3-x64.exe'
+          Copy-Item -LiteralPath $setups[0].FullName -Destination (Join-Path candidate-review $name)
+          "$hash  $name" | Set-Content -Encoding ascii (Join-Path candidate-review "$name.sha256")
+          Copy-Item evidence/guarded-setup-payload-review.json candidate-review/
+          Copy-Item evidence/offline-prerequisite-review.json candidate-review/
+          'REVIEW CANDIDATE ONLY. Not a public release. Unsigned. Real disconnected missing/present-runtime guest acceptance and upgrade/data preservation are pending. Do not install on an ordinary workstation. User must personally accept the agreement; no automatic installation.' | Set-Content -Encoding utf8 candidate-review/REVIEW-ONLY.txt
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: beta3-offline-manual-guest-candidate-not-release
+          path: nextgen/desktop/candidate-review/
+          if-no-files-found: error
+          retention-days: 14

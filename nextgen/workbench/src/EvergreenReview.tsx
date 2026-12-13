@@ -32,13 +32,13 @@ export function ReviewAgreementGate({channel,required,children}:{channel:Channel
   <section className="evergreenReviewCard">
    <div className="evergreenReviewHead"><div><span className="eyebrow">MANO STUDIO · {channel.toUpperCase()}</span><h1>{fa?"شرایط استفاده از مؤلفه مایکروسافت":"Microsoft component agreement"}</h1></div>
     <div className="evergreenLanguages"><button aria-pressed={!fa} onClick={()=>setLang("en")}>English</button><button aria-pressed={fa} onClick={()=>setLang("fa")}>فارسی</button></div></div>
-   <p role="status">{fa?"این نسخه صرفاً برای بررسی مهندسی است. ادامه دادن در این نمونه به معنای تأیید حقوقی انتشار یا پذیرش تعهد ناشر نیست.":"Engineering review build only. Continuing this prototype is not publisher assent or release authorization."}</p>
+   <p role="status">{fa?"برای استفاده از این برنامه، شرایط کامل مؤلفه مایکروسافت را بخوانید و در صورت موافقت آن‌ها را بپذیرید.":"Read the full Microsoft component terms and agree only if you choose to continue using the application."}</p>
    <EvergreenNotice lang={lang}/>
    {declined?<><p role="alert" data-testid="evergreen-declined">{fa?"شرایط را نپذیرفتید. محیط کار باز نشده و فایل‌ها و تنظیمات قبلی تغییر نکرده‌اند. می‌توانید برنامه را ببندید یا دوباره متن را بررسی کنید.":"You declined. The workspace has not opened and existing documents and preferences were not changed. Close the app or review the text again."}</p><button autoFocus onClick={()=>{setDeclined(false);setError(false);}}>{fa?"بررسی دوباره":"Review again"}</button></>:<>
-    <h2>{fa?"متن کامل توافق‌نامه (نسخه بررسی)":"Full agreement (review copy)"}</h2>
+    <h2>{fa?"متن کامل توافق‌نامه":"Full agreement"}</h2>
     <pre className="evergreenTerms" tabIndex={0} dir="ltr" data-testid="evergreen-terms" aria-label={fa?"متن کامل توافق‌نامه":"Full agreement text"}>{agreement}</pre>
     {error&&<p role="alert">{fa?"ذخیره انتخاب ممکن نبود؛ محیط کار باز نشد.":"Your choice could not be saved; the workspace remains closed."}</p>}
-    <div className="evergreenActions"><button autoFocus data-testid="evergreen-decline" onClick={()=>{setDeclined(true);setError(false);}}>{fa?"نمی‌پذیرم":"Decline"}</button><button className="primary" data-testid="evergreen-accept" onClick={accept}>{fa?"پذیرش برای ادامه بررسی":"Agree to continue review"}</button></div>
+    <div className="evergreenActions"><button autoFocus data-testid="evergreen-decline" onClick={()=>{setDeclined(true);setError(false);}}>{fa?"نمی‌پذیرم":"Decline"}</button><button className="primary" data-testid="evergreen-accept" onClick={accept}>{fa?"می‌پذیرم و ادامه می‌دهم":"Agree and continue"}</button></div>
    </>}
   </section>
  </main>;
