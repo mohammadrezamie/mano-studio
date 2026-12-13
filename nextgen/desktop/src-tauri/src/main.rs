@@ -175,7 +175,24 @@ fn translate_assembly(source:String,mode:String)->Result<ReverseOutput,RtlDiagno
  Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),origins,data_words:result.data_words,symbolic:result.symbolic,layout_omitted:result.layout_omitted,program:None})
 }
 #[tauri::command]
-fn verify_translation_words(assembly:String,rtl:Option<String>,program:bool)->Result<serde_json::Value,serde_json::Value>{
+async fn verify_translation_words(assembly:String,rtl:Option<String>,program:bool)->Result<serde_json::Value,serde_json::Value>{
+ // Keep the bounded, potentially multi-pass compiler off the UI thread.
+ tauri::async_runtime::spawn_blocking(move||verify_translation_words_inner(assembly,rtl,program)).await
+  .map_err(|_|serde_json::json!({"stage":"unknown","line":1,"column":1,"code":"AUDIT_INTERNAL","message":"Machine-word audit worker did not complete"}))?
+}
+#[cfg(test)]
+mod audit_ipc_tests{
+ use super::*;
+ #[test]
+ fn audit_ipc_reports_literals_and_blocked_operands(){
+  let a=verify_translation_words_inner("CLA\nINC".into(),Some("AC ← 0\nS ← 0".into()),false).unwrap();
+  assert_eq!(a["matches"],false);assert_eq!(a["rows"][1]["expected"]["word"],0x7020);
+  assert_eq!(a["rows"][1]["actual"]["word"],0x7001);
+  let e=verify_translation_words_inner("LDA X".into(),None,false).unwrap_err();
+  assert_eq!(e["stage"],"reference");assert_eq!(e["code"],"ASM_UNRESOLVED");
+ }
+}
+fn verify_translation_words_inner(assembly:String,rtl:Option<String>,program:bool)->Result<serde_json::Value,serde_json::Value>{
  use mano_core::rtl::audit::{verify,AuditWord};
  let value=verify(&assembly,rtl.as_deref(),program).map_err(|e|serde_json::json!({"stage":e.stage,"line":e.diagnostic.line,"column":e.diagnostic.column,"code":e.diagnostic.code,"message":e.diagnostic.message}))?;
  let word=|w:Option<AuditWord>|w.map(|w|serde_json::json!({"word":w.word,"data":w.data}));

@@ -41,3 +41,33 @@ fn full_image_reports_entry_and_missing_addresses_separately(){
  let a=verify("ORG 100\nCLA\nHLT\nEND",Some(&b.rtl),true).unwrap();
  assert!(!a.matches());assert_ne!(a.expected_entry,a.actual_entry);assert_eq!(a.rows.len(),4);assert!(a.rows[0].actual.is_none());assert!(a.rows[3].expected.is_none());
 }
+
+#[test]
+fn seven_memory_operations_both_address_forms_and_boundary_addresses(){
+ let mnemonics=["AND","ADD","LDA","STA","BUN","BSA","ISZ"];
+ let mut cases=Vec::new();
+ for (op,name) in mnemonics.iter().enumerate(){
+  for indirect in [false,true]{
+   for address in [0u16,1,0x7ff,0xfff]{
+    cases.push((format!("{name} {}{address:03X}",if indirect{"I "}else{""}),((op as u16)<<12)|address|if indirect{0x8000}else{0}));
+   }
+  }
+ }
+ let asm=cases.iter().map(|(s,_)|s.as_str()).collect::<Vec<_>>().join("\n");
+ let a=verify(&asm,None,false).unwrap();assert!(a.matches());
+ assert_eq!(a.rows.len(),56);
+ for (row,(_,word)) in a.rows.iter().zip(cases){assert_eq!(row.expected.unwrap().word,word);assert_eq!(row.actual.unwrap().word,word);}
+}
+#[test]
+fn matching_allocated_words_can_still_have_data_kind_or_entry_difference(){
+ let asm="ORG 100\nHLT\nORG 300\nHEX 7800\nEND";
+ let rt=assembly_to_program_rtl("ORG 100\nHLT\nORG 300\nCLA\nEND").unwrap();
+ let a=verify(asm,Some(&rt.rtl),true).unwrap();
+ assert!(!a.matches());assert_eq!(a.expected_entry,a.actual_entry);
+ assert_eq!(a.rows[1].expected.unwrap().word,a.rows[1].actual.unwrap().word);
+ assert!(a.rows[1].expected.unwrap().data);assert!(!a.rows[1].actual.unwrap().data);
+ let rt=assembly_to_program_rtl("ORG 300\nCLA\nORG 100\nHLT\nEND").unwrap();
+ let a=verify("ORG 100\nHLT\nORG 300\nCLA\nEND",Some(&rt.rtl),true).unwrap();
+ assert!(!a.matches());assert!(a.rows.iter().all(|r|r.expected==r.actual));
+ assert_eq!(a.expected_entry,Some(0x100));assert_eq!(a.actual_entry,Some(0x300));
+}

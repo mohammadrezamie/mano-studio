@@ -7,10 +7,14 @@ export function validateWordAudit(value,program,provided){
  if(!object(value)||value.program!==program||value.provided_rtl!==provided||typeof value.matches!=="boolean"||!integer(value.omitted_data,0,4096)||typeof value.omitted_layout!=="boolean"||!Array.isArray(value.rows)||!value.rows.length||value.rows.length>4096)return null;
  const entry=v=>program?integer(v,0,4095):v===null;
  if(!entry(value.expected_entry)||!entry(value.actual_entry)||program&&(value.omitted_data!==0||value.omitted_layout))return null;
- let prior=program?-1:0,expected=0,actual=0,changed=0;
+ let prior=program?-1:0,expected=0,actual=0,changed=0,expectedEnded=false,actualEnded=false;
  const rows=[];
  for(const r of value.rows){
   if(!object(r)||!integer(r.key,program?0:1,program?4095:4096)||r.key<=prior||!program&&r.key!==prior+1||!validWord(r.expected,program)||!validWord(r.actual,program)||r.expected===null&&r.actual===null)return null;
+  if(!program){
+   if(expectedEnded&&r.expected!==null||actualEnded&&r.actual!==null)return null;
+   expectedEnded ||= r.expected===null;actualEnded ||= r.actual===null;
+  }
   prior=r.key;expected+=r.expected===null?0:1;actual+=r.actual===null?0:1;
   const same=equalAuditWord(r.expected,r.actual);if(!same)changed++;
   rows.push({key:r.key,expected:r.expected,actual:r.actual,same});

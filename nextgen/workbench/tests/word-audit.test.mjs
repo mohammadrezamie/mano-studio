@@ -22,3 +22,11 @@ test("Every word and page in a maximum-sized listing",()=>{
  assert.equal(auditPage(a.rows,true,0).count,0);
  for(let i=0;i<4096;i++){assert.equal(a.rows[i].expected.word,i);assert.equal(a.rows[i].same,true);}
 });
+
+test("Sequence sides cannot contain holes; entry-only differences remain differences",()=>{
+ const hole={...listing,rows:[{key:1,expected:null,actual:word(1)},{key:2,expected:word(2),actual:word(2)}]};
+ assert.equal(validateWordAudit(hole,false,true),null);
+ const rows=[{key:256,expected:word(0x7800),actual:word(0x7800)},{key:512,expected:word(0x7001),actual:word(0x7001)}];
+ const a=validateWordAudit({program:true,provided_rtl:true,matches:false,expected_entry:256,actual_entry:512,omitted_data:0,omitted_layout:false,rows},true,true);
+ assert.ok(a);assert.equal(a.changed,0);assert.equal(a.matches,false);
+});

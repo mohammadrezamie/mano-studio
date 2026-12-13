@@ -15,11 +15,13 @@ test("Both translator audits preserve scope, distinguish differences and suppres
      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.auditCalls=[];window.auditMode="ok";
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
+      if(command==="translate_assembly"&&args.mode==="program")return {rtl:"MANO-PROGRAM 1\nENTRY 100\nWORD 100 7800\nT3: AC ← 0, SC ← 0\nDATA 200 0001\nEND-PROGRAM",lines:[2],data_words:0,symbolic:true,layout_omitted:false,program:{entry:256,words:2,data_words:1}};
       if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:1,symbolic:true,layout_omitted:true};
       if(command==="verify_translation_words"){
        window.auditCalls.push(args);
        if(window.auditMode==="block")throw {stage:"encode",line:1,column:1,code:"ASM_UNRESOLVED",message:"Unresolved operand"};
        if(window.auditMode==="defer")await new Promise(resolve=>window.finishAudit=resolve);
+       if(args.program)return {program:true,provided_rtl:true,matches:window.auditMode!=="bad",expected_entry:256,actual_entry:256,omitted_data:0,omitted_layout:false,rows:[{key:256,expected:{word:0x7800,data:false},actual:{word:0x7800,data:false}},{key:512,expected:{word:1,data:true},actual:{word:1,data:true}}]};
        const reverse=args.rtl!==null,changed=window.auditMode==="difference";
        return {program:false,provided_rtl:reverse,matches:!changed,expected_entry:null,actual_entry:null,omitted_data:reverse?1:0,omitted_layout:reverse,rows:[{key:1,expected:{word:0x7800,data:false},actual:{word:changed?0x7001:0x7800,data:false}}]};
       }
@@ -43,6 +45,13 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     assert.deepEqual(await page.evaluate(()=>window.auditCalls.at(-1)),{assembly:"CLA\nHEX 0001",rtl:"AC ← 0",program:false});
     await page.evaluate(()=>window.auditMode="block");await get("reverse-audit-run").click();await get("reverse-audit-error").waitFor();assert.match(await get("reverse-audit-error").innerText(),/ASM_UNRESOLVED/);
     assert.equal(await get("reverse-audit-status").count(),0);assert.equal(await get("reverse-output").inputValue(),"AC ← 0");
+    await page.evaluate(()=>window.auditMode="ok");
+    await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0001\nEND");await get("reverse-mode").selectOption("program");await get("reverse-convert").click();
+    await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();
+    assert.equal(await get("reverse-audit-entry").innerText(),"ENTRY 100 → 100");
+    assert.match(await get("reverse-audit-row-512").innerText(),/0001 · DATA/);
+    await page.evaluate(()=>window.auditMode="bad");await get("reverse-audit-run").click();await get("reverse-audit-error").waitFor();
+    assert.equal(await get("reverse-audit-status").count(),0);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}
