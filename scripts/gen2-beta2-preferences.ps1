@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') { throw 'Disposable GitHub-hosted Windows runner required' }
 $root = (Resolve-Path -LiteralPath $InputDirectory).Path
 $r = Get-Content -LiteralPath (Join-Path $root 'evidence.json') -Raw -Encoding utf8 | ConvertFrom-Json
-if ($r.tag -cne 'v1.1.0-beta.2' -or $r.publication_approved -ne $false -or $r.automatic_install_approved -ne $false) { throw 'Wrong staged evidence' }
+if ($r.candidate_head -cne 'ed8e2752e3795ece254f13d7ff075404ea9ec755' -or $r.artifact_id -ne 16644522670 -or $r.tag -cne 'v1.1.0-beta.2' -or $r.publication_approved -ne $false -or $r.automatic_install_approved -ne $false) { throw 'Wrong staged evidence' }
 $spec = @{
  stable = @{name='Mano Studio Gen2';version='1.0.0';setup=$r.prior.stable.setup_sha256;exe=$r.prior.stable.exe_sha256}
  beta1 = @{name='Mano Studio Gen2 Beta';version='1.1.0-beta.1';setup=$r.prior.beta1.setup_sha256;exe=$r.prior.beta1.exe_sha256}

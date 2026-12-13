@@ -24,9 +24,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $r=Get-Content release-approvals/gen2-beta2-preferences-input.json -Raw | ConvertFrom-Json
-          if ($r.publication_approved -ne $false -or $r.head -cne 'ec431af0781a88e1d36db0409d47e514bbb7b313') { throw 'Wrong review input' }
+          if ($r.publication_approved -ne $false -or $r.head -cne 'ed8e2752e3795ece254f13d7ff075404ea9ec755') { throw 'Wrong review input' }
           python scripts/verify_gen2_beta2_candidate.py --head $r.head --run $r.run --artifact $r.artifact --stage beta2-preferences-input
           if ($LASTEXITCODE -ne 0) { throw 'Candidate verification failed' }
+          $verified=Get-Content beta2-preferences-input/evidence.json -Raw | ConvertFrom-Json
+          if($verified.artifact_sha256 -cne $r.artifact_sha256 -or $verified.tree -cne '4b95dc9184072e8eda75de9a4e059e3e5fe31c1a'){throw 'Exact artifact identity mismatch'}
       - name: Exercise real installed settings and cross-channel isolation across restart and upgrade
         shell: pwsh
         run: ./scripts/gen2-beta2-preferences.ps1 -InputDirectory beta2-preferences-input

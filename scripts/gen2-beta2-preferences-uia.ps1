@@ -1,8 +1,38 @@
-# Windows accessibility-only driver, test profile, no debugging flags.
+﻿# Windows accessibility-only driver, test profile, no debugging flags.
 param([Parameter(Mandatory=$true)][int]$AppProcessId,[Parameter(Mandatory=$true)][ValidateSet('seed-stable','check-stable','seed-beta','check-beta')][string]$Phase)
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows'){throw 'Disposable hosted Windows required'}
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+
+# UIA InvokePattern returned without activating the WebView2 tour in the prior run.
+# Use actual pointer input, but only on the verified foreground application window.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ManoReviewPointer {
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flag);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+  public static bool Click(IntPtr root, int x, int y) {
+    if(root == IntPtr.Zero || GetForegroundWindow()!=root) return false;
+    POINT pt = new POINT { X=x, Y=y };
+    IntPtr target=WindowFromPoint(pt);
+    if(target==IntPtr.Zero || GetAncestor(target,2)!=root) return false;
+    if(!SetCursorPos(x,y)) return false;
+    if(GetForegroundWindow()!=root || GetAncestor(WindowFromPoint(pt),2)!=root) return false;
+    mouse_event(2,0,0,0,UIntPtr.Zero);
+    mouse_event(4,0,0,0,UIntPtr.Zero);
+    return true;
+  }
+}
+'@
+[void][ManoReviewPointer]::SetProcessDPIAware()
+
 $A=[System.Windows.Automation.AutomationElement]
 $scope=[System.Windows.Automation.TreeScope]::Descendants
 $invokeId=[System.Windows.Automation.InvokePattern]::Pattern
@@ -33,10 +63,24 @@ function Wait-Control([string]$Name,[string]$Kind='', [int]$Seconds=20) {
   throw "UI Automation control unavailable: $Name [$Kind]"
 }
 function Activate($e){
-  $pattern=$null
-  if($e.TryGetCurrentPattern($invokeId,[ref]$pattern)){ $pattern.Invoke();return }
-  if($e.TryGetCurrentPattern($toggleId,[ref]$pattern)){ $pattern.Toggle();return }
-  throw 'Accessible control does not expose a supported action'
+  $proc.Refresh()
+  $hwnd=$proc.MainWindowHandle
+  if($proc.HasExited -or $hwnd -eq [IntPtr]::Zero){throw 'Missing verified application window'}
+  [void][ManoReviewPointer]::SetForegroundWindow($hwnd)
+  Start-Sleep -Milliseconds 150
+  if([ManoReviewPointer]::GetForegroundWindow() -ne $hwnd){throw 'Hosted desktop cannot foreground the verified app'}
+  $point=$e.GetClickablePoint()
+  if($e.Current.IsOffscreen -or !$e.Current.IsEnabled){throw 'Control is not interactable'}
+  if(![ManoReviewPointer]::Click($hwnd,[int][Math]::Round($point.X),[int][Math]::Round($point.Y))){throw 'Pointer target outside the verified app'}
+  Start-Sleep -Milliseconds 250
+}
+function Wait-Gone([string]$Name,[string]$Kind='Button'){
+  $until=$clock.Elapsed.TotalSeconds+12
+  do{
+    if(@(Find $Name $Kind).Count -eq 0){return}
+    Start-Sleep -Milliseconds 250
+  }while($clock.Elapsed.TotalSeconds -lt $until)
+  throw "Control remained after activation: $Name"
 }
 function Toggle-State($e){
   $pattern=$null
@@ -67,6 +111,7 @@ function Check-Settings($l,[bool]$Light,[bool]$Reduce,[bool]$Motion){
 try{
   if($Phase.StartsWith('seed-')){
     Activate (Wait-Control $en.skip 'Button' 45)
+    Wait-Gone $en.skip
     Open-Settings $en
     Check-Settings $en $false $false $true
     if($Phase -eq 'seed-beta'){
@@ -77,11 +122,13 @@ try{
       Set-State $fa.motion $false
       Check-Settings $fa $true $false $false
       Activate (Wait-Control $fa.finish 'Button')
+      Wait-Gone $fa.finish
       $null=Wait-Control $fa.settings 'Button'
     }else{
       Set-State $en.reduce $true
       Check-Settings $en $false $true $true
       Activate (Wait-Control $en.finish 'Button')
+      Wait-Gone $en.finish
     }
   }else{
     $l=if($Phase -eq 'check-beta'){$fa}else{$en}
@@ -92,6 +139,7 @@ try{
     if($Phase -eq 'check-beta'){Check-Settings $fa $true $false $false}
     else{Check-Settings $en $false $true $true}
     Activate (Wait-Control $l.finish 'Button')
+    Wait-Gone $l.finish
   }
   Write-Host "UIA preference phase passed: $Phase"
 }catch{
