@@ -8,3 +8,6 @@ Independent literal Rust tests cover all 25 named instruction mnemonics, direct/
 
 
 Final grouped review adds 56 literal direct/indirect and boundary address cases, equal machine words with different data kind, entry-only differences, native IPC literal/blocked tests, and a background-thread (request-scoped) native worker so the UI thread is not blocked by multiple compiler passes. The UI validates contiguous listing sides without holes, identifies entry-only differences, and exercises full-program memory/data and contradictory status in both locales. Isolated V8 4 test bodies / 8627 assertions passed; browser syntax verified. Actual integrated native and browser qualification still required.
+
+
+#707 exact integrated 284176fb11bc2439c16ad156a0d6852f61a83f6b passed all six checks, merged to 6c1ecb4e168dc15f5326ec6e395bcb5d1b0882ce; exact tested-to-landed diff empty. Preserve all five independent changed files since the original #708 stack base, including concurrent #709 project migration. Stacked Tests 49119969568 and parity 49119969587 passed. Full integrated qualification required.
