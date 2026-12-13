@@ -1,3 +1,7 @@
+## 2026-12-13 — explicit cross-session source recovery
+
+[Local recovery copies](GEN2_SOURCE_RECOVERY_COPY.md) for all three source editors; preserve exact incomplete source, mode and filename through explicit save/restore/remove and invalidate stale results. No automatic persistence, no claim of native upgrade or full-profile migration. Exact integrated qualification pending.
+
 ## 2026-12-13 — legacy CPU source recovery
 
 [Recover a separate Assembly copy](GEN2_LEGACY_CPU_CHECKPOINT.md#recover-an-assembly-source-copy) directly from a validated Qt CPU snapshot. Export preserves the stored text without restoring or executing the snapshot, replacing drafts, changing the original, or publishing new binaries. Native dialog and package qualification are separate from browser and IPC-boundary tests.
