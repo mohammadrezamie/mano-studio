@@ -175,6 +175,14 @@ fn translate_assembly(source:String,mode:String)->Result<ReverseOutput,RtlDiagno
  Ok(ReverseOutput{rtl:result.rtl,lines:result.blocks.iter().map(|b|b.line).collect(),origins,data_words:result.data_words,symbolic:result.symbolic,layout_omitted:result.layout_omitted,program:None})
 }
 #[tauri::command]
+fn verify_translation_words(assembly:String,rtl:Option<String>,program:bool)->Result<serde_json::Value,serde_json::Value>{
+ use mano_core::rtl::audit::{verify,AuditWord};
+ let value=verify(&assembly,rtl.as_deref(),program).map_err(|e|serde_json::json!({"stage":e.stage,"line":e.diagnostic.line,"column":e.diagnostic.column,"code":e.diagnostic.code,"message":e.diagnostic.message}))?;
+ let word=|w:Option<AuditWord>|w.map(|w|serde_json::json!({"word":w.word,"data":w.data}));
+ Ok(serde_json::json!({"program":value.program,"provided_rtl":value.provided_rtl,"matches":value.matches(),"expected_entry":value.expected_entry,"actual_entry":value.actual_entry,"omitted_data":value.omitted_data,"omitted_layout":value.omitted_layout,
+  "rows":value.rows.iter().map(|r|serde_json::json!({"key":r.key,"expected":word(r.expected),"actual":word(r.actual)})).collect::<Vec<_>>() }))
+}
+#[tauri::command]
 async fn save_export_file(
     app: tauri::AppHandle,
     content: String,
@@ -250,7 +258,7 @@ fn main() {
         .manage(StartupProbe { enabled, completed: AtomicBool::new(false) })
         .manage(updater::UpdateRuntimeState::default())
         .manage(cpu::DebugRuntime::default())
-        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device, arithmetic::trace_arithmetic, cache::trace_cache, cache::replay_cpu_cache, karnaugh::minimize_karnaugh, memory::trace_memory, memory::search_cam, virtual_memory::trace_virtual_memory, io_transfer::trace_dma, io_transfer::trace_fifo, io_control::trace_handshake, io_control::trace_interrupts, databus::replay_databus, multiprocessor::trace_fabric, multiprocessor::trace_synchronization, multiprocessor::trace_coherence, cpu_dma::trace_cpu_dma, architecture::trace_architecture, microprogram::trace_microprogram, microprogram::assemble_microprogram])
+        .invoke_handler(tauri::generate_handler![frontend_ready, frontend_failed, simulate_circuit, capture_circuit, circuit_truth_table, trace_flip_flop, trace_register, translate_rtl, translate_assembly, verify_translation_words, smoke_enabled, save_export_file, export_count, updater::update_center_status, updater::check_for_update, updater::install_update, updater::cancel_update, cpu::trace_cpu, cpu::cpu_debug_start, cpu::cpu_debug_advance, cpu::cpu_debug_watch, cpu::cpu_debug_device, arithmetic::trace_arithmetic, cache::trace_cache, cache::replay_cpu_cache, karnaugh::minimize_karnaugh, memory::trace_memory, memory::search_cam, virtual_memory::trace_virtual_memory, io_transfer::trace_dma, io_transfer::trace_fifo, io_control::trace_handshake, io_control::trace_interrupts, databus::replay_databus, multiprocessor::trace_fabric, multiprocessor::trace_synchronization, multiprocessor::trace_coherence, cpu_dma::trace_cpu_dma, architecture::trace_architecture, microprogram::trace_microprogram, microprogram::assemble_microprogram])
         .setup(move |app| {
             if enabled {
                 if let Some(expected) = args.iter().find_map(|arg| arg.strip_prefix("--smoke-expect-package=")) {

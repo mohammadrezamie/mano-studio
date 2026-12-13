@@ -84,7 +84,7 @@ fn append_export_note(rtl:&mut String,note:&str,line:usize)->Result<(),Diagnosti
  rtl.push_str(note);
  Ok(())
 }
-fn opcode(raw:&str)->String{
+pub(super) fn opcode(raw:&str)->String{
  let clean=assembly_body(raw);
  let text=assembly_label_separator(clean).map_or(clean,|at|clean[at+1..].trim());
  text.split_whitespace().next().unwrap_or("").to_ascii_uppercase()
