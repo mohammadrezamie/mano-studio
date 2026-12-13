@@ -28,3 +28,15 @@ Owner directive, 10 December 2026. Scope: Mano Studio only; all development agen
 - Are the applicable exact-source test evidence, known limitations and independent release gates preserved?
 
 A documentation-only owner-governance change does not require an artificial application build or new release. Validate the policy text and exact repository diff, preserve branch histories and record the affected branches. This exception does not apply to runtime changes.
+
+## Binding escalation — execution and reporting cadence (13 December 2026)
+
+The owner rejected the repeated short continuation cycle even though earlier substantial-batch rules were already recorded. This is an execution correction, not a request for more status documents.
+
+**Session completion rule.** Before closing a continuation, assess whether more related work is actually executable in the available session. If so, continue with the highest-value compatible task. A single completed commit, test dispatch, green check, or waiting workflow is not by itself a completion condition. Do not return just because an arbitrary short interval has elapsed. Do not promise to work after the session ends.
+
+**One coherent package.** Group related implementation, failure investigation, tests, acceptance evidence and UX improvements. During external qualification, retain the exact head; pursue independent blockers or another justified part of the roadmap instead of rebuilding the same application after each small harness edit. When a release package is eligible for retention, preserve its exact bytes and SHA-256 with the evidence so independent reviews can use the same artifact. Do not publish unapproved review bytes or conflate a review result with production qualification.
+
+**Decision at session end.** The final record must distinguish implemented, verified, merged, downloadable, and publicly released. Identify the real product outcome, the substantive tasks completed together, and concrete remaining gates. If no further meaningful execution is possible, record the actual tool/access, owner-only, or external blocker; do not invent duration, percentages, or progress. A narrow repair may be necessary, but it does not excuse a return after the first minor step when independent work remains.
+
+**Priority and enforcement.** This clarification applies to main, forward Beta, Stable maintenance, and active review/candidate branches. Frozen exact candidate commits and running jobs are not rewritten solely to carry governance prose. Current owner-authorized legal, native, offline, security, authenticity and data-preservation gates remain mandatory. No paid services or unrelated repository work. The canonical rule is mandatory even if an older branch copy has not yet been refreshed.
