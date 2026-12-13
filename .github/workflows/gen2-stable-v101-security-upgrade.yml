@@ -1,0 +1,40 @@
+name: Stable 1.0.1 security exact hosted upgrade
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/gen2-stable-v101-security-upgrade.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/stable-v101-security-exact-upgrade'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify exact candidate archive, all assets and prior public Setup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/verify_gen2_stable101_candidate.py --head 3a75c796d972e60a9c43f4604350f97c568194df --run 49040225524 --artifact 16645148990 --stage stable101-input
+      - name: Run native default registered installation upgrade probe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $r=Get-Content stable101-input/evidence.json -Raw | ConvertFrom-Json
+          if($r.candidate_head -cne '3a75c796d972e60a9c43f4604350f97c568194df' -or $r.publication_approved -ne $false -or $r.automatic_install_approved -ne $false){throw 'Wrong staged identity'}
+          ./scripts/gen2-stable101-upgrade.ps1 -PreviousSetup stable101-input/stable.exe -CandidateSetup stable101-input/candidate.exe -CandidateSha256 $r.assets.'ManoStudio-Setup-v1.0.1-x64.exe' -CandidateExeSha256 $r.candidate_exe_sha256 -Evidence stable101-input/upgrade.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-stable101-security-exact-upgrade
+          path: |
+            stable101-input/evidence.json
+            stable101-input/upgrade.json
+          if-no-files-found: warn
+          retention-days: 14
