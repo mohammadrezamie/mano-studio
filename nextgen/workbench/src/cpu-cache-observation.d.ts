@@ -1,0 +1,10 @@
+import type {TraceEvent} from "./trace-navigation.js";
+export type CacheWays=1|2|4|8;
+export type ReplayConfig={ways:CacheWays;replacement:"lru"|"fifo";policy:"back"|"through"};
+export type ReplayTotals={hits:number;misses:number;reads:number;writes:number};
+export type ReplayFrame=TraceEvent&{hit:boolean;tag:number;set:number;offset:number;way:number;evicted_block:number|null;written_back:boolean;ram_reads:number;ram_writes:number;totals:ReplayTotals};
+export type ReplayResult=ReplayConfig&{frames:ReplayFrame[]};
+export function prepareCpuCache(image:readonly [number,number][],events:readonly TraceEvent[],last:number):{image:[number,number][];events:TraceEvent[]}|null;
+export function eventPrefixCount(events:readonly {clock:number}[],clock:number):number;
+export function validCpuCacheReply(reply:unknown,events:readonly TraceEvent[],config:ReplayConfig):reply is ReplayResult;
+export function cpuCacheSummary(frames:readonly ReplayFrame[],count:number):{totals:ReplayTotals;kinds:Record<TraceEvent["kind"],{hits:number;misses:number}>;distinctWords:number;distinctBlocks:number;hotspots:{address:number;accesses:number;misses:number;lastClock:number}[]};

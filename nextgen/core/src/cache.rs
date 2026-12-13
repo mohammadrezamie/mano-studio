@@ -1,5 +1,6 @@
 //! Ideal single-level word-addressed cache for Chapter 12.
-//! 1024 zero-initialized RAM words, eight four-word lines; write allocate.
+//! Eight four-word lines; write allocate. Standalone RAM: 1024 zero words.
+//! CPU replay may seed a separate 4096-word image; it never changes the CPU.
 //! Traffic counts words, not processor clocks or physical latency.
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Replacement{Lru,Fifo}
@@ -28,8 +29,11 @@ fn valid(c:Config)->bool{matches!(c.ways,1|2|4|8)}
 pub fn decode(c:Config,address:u16)->Result<(u16,u8,u8),Error>{
  if !valid(c){return Err(Error::Config);}
  if address>=1024{return Err(Error::Address);}
+ Ok(decode_word(c,address))
+}
+fn decode_word(c:Config,address:u16)->(u16,u8,u8){
  let sets=8/u16::from(c.ways);let block=address/4;
- Ok((block/sets,(block%sets) as u8,(address%4) as u8))
+ (block/sets,(block%sets) as u8,(address%4) as u8)
 }
 fn writeback(line:&mut Line,set:usize,sets:usize,ram:&mut [u16])->u8{
  if !line.dirty{return 0;}
@@ -37,11 +41,20 @@ fn writeback(line:&mut Line,set:usize,sets:usize,ram:&mut [u16])->u8{
  ram[base..base+4].copy_from_slice(&line.data);line.dirty=false;4
 }
 pub fn trace(c:Config,requests:&[Request])->Result<Trace,Error>{
+ run(c,requests,vec![0;1024],MAX_REQUESTS)
+}
+/// Full 12-bit Basic Computer word-address space, with a bounded recorded stream.
+/// The original standalone API retains its 1024-word/256-request contract.
+pub(crate) fn trace_cpu_image(c:Config,requests:&[Request],ram:Vec<u16>)->Result<Trace,Error>{
+ if ram.len()!=4096{return Err(Error::Config);}
+ run(c,requests,ram,crate::cpu_cache::MAX_EVENTS)
+}
+fn run(c:Config,requests:&[Request],mut ram:Vec<u16>,limit:usize)->Result<Trace,Error>{
  if !valid(c){return Err(Error::Config);}
- if requests.len()>MAX_REQUESTS{return Err(Error::Limit);}
- for &request in requests{match request{Request::Read(a)|Request::Write(a,_) if a>=1024=>return Err(Error::Address),_=>{}}}
+ if requests.len()>limit{return Err(Error::Limit);}
+ for &request in requests{match request{Request::Read(a)|Request::Write(a,_) if usize::from(a)>=ram.len()=>return Err(Error::Address),_=>{}}}
  let ways=usize::from(c.ways);let sets=8/ways;
- let mut ram=vec![0u16;1024];let mut lines=[Line::default();8];let mut totals=Totals::default();
+ let mut lines=[Line::default();8];let mut totals=Totals::default();
  let mut frames=Vec::with_capacity(requests.len());
  for (i,&request) in requests.iter().enumerate(){
   let time=(i+1) as u16;
@@ -51,7 +64,7 @@ pub fn trace(c:Config,requests:&[Request])->Result<Trace,Error>{
    f.written_back=f.ram_writes>0;
   }else{
    let (address,write)=match request{Request::Read(a)=>(a,None),Request::Write(a,v)=>(a,Some(v)),Request::Flush=>unreachable!()};
-   let (tag,set,offset)=decode(c,address)?;
+   let (tag,set,offset)=decode_word(c,address);
    let set_i=usize::from(set);let start=set_i*ways;
    let group=&mut lines[start..start+ways];
    let hit=group.iter().position(|line|line.tag==Some(tag));

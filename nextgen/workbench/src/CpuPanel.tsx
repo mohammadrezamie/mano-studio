@@ -15,6 +15,7 @@ import {CpuLiveControls} from "./CpuLiveControls";
 import {CpuInterruptLesson,interruptExample,interruptConfig} from "./CpuInterruptLesson";
 import {CpuPollingLesson,pollingExample,pollingConfig,pollingChallenge,pollingChallengeConfig} from "./CpuPollingLesson";
 import {CpuTraceReport} from "./CpuTraceReport";
+import {CpuCacheReplay} from "./CpuCacheReplay";
 import type {InitialConfig,LiveCursor,LiveWatch,DeviceAction} from "./CpuLiveControls";
 import {indexCpuTrace,replayMatches,parseTraceAddress} from "./trace-navigation.js";
 import type {ReplayMarkers} from "./trace-navigation.js";
@@ -329,6 +330,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} registers={regs??null} onAdvance={(budget,breakpoint,boundary,watch)=>void advanceLive(budget,breakpoint,boundary,watch)} onDevice={action=>void deviceLive(action)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
  {deviceEvents.length>0&&<details className="cpuTraceDebugger" data-testid="cpu-device-history"><summary>{fa?"تاریخچه رخدادهای دستگاه":"Device event history"} ({deviceEvents.length})</summary><p className="hint">{fa?"رخدادها پس از سیکل شماره‌دار و پیش از سیکل بعدی اعمال می‌شوند؛ در یک مرز، آخرین وضعیت نمایش داده می‌شود.":"Events occur after the numbered clock and before the next clock; the last state at a boundary is displayed."}</p><div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{fa?"مرز سیکل":"Clock boundary"}</th><th>{fa?"رخداد":"Event"}</th><th>{fa?"بایت":"Byte"}</th></tr></thead><tbody>{deviceEvents.map((event,i)=><tr key={i} data-current={event.clock===index}><td><button onClick={()=>seekClock(event.clock)}>{event.clock}</button></td><td>{event.kind==="input"?(fa?"ورودی دستگاه":"Device input"):(fa?"تأیید خروجی":"Output acknowledged")}</td><td dir="ltr">{hex(event.byte,2)}</td></tr>)}</tbody></table></div></details>}
  {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
+ {trace&&indexedTrace&&<CpuCacheReplay lang={lang} image={trace.image} trace={indexedTrace} index={index} onSeek={seekClock}/>}
  {trace&&<CpuTraceReport lang={lang} trace={trace} source={source} index={index} blocked={busy||reading||saving||!!pending} onSave={async(content,name,format)=>{
   if(savingRef.current||busy||reading||pending)return null;
   savingRef.current=true;setSaving(true);setPlaying(false);
