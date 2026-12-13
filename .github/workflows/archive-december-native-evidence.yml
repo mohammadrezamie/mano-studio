@@ -1,0 +1,68 @@
+name: Archive independently verified December release evidence
+on:
+  push:
+    branches: ['docs/december-release-evidence-archive']
+    paths: ['.github/workflows/archive-december-native-evidence.yml']
+permissions: {}
+jobs:
+  archive:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.ref == 'refs/heads/docs/december-release-evidence-archive'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify and preserve original audit bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, json, subprocess, zipfile
+          from pathlib import Path
+          def need(ok, msg):
+              if not ok: raise ValueError(msg)
+          def gh(path):
+              return subprocess.check_output(["gh","api","repos/mohammadrezamie/mano-studio/"+path])
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+          head="ad60142c61c6d8acec67b9ef50ed7ddab4f2fecb"
+          run=49048160014
+          aid=16648415655
+          archive_hash="128147bc78da791d6bc49cc8f1e7dd6e363fbeb7ad6118942e0927e1562a9f41"
+          r=json.loads(gh(f"actions/runs/{run}"))
+          need(r["head_sha"]==head and r["name"]=="December independent release evidence audit" and r["conclusion"]=="success" and r["event"]=="pull_request","Wrong exact review run")
+          a=json.loads(gh(f"actions/artifacts/{aid}"))
+          need(a["name"]=="december-release-evidence-audit" and a["workflow_run"]["id"]==run and not a["expired"] and a["digest"]=="sha256:"+archive_hash,"Wrong artifact")
+          raw=gh(f"actions/artifacts/{aid}/zip")
+          need(len(raw)<65536 and sha(raw)==archive_hash,"Wrong archive bytes")
+          member="december-release-evidence.json"
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              need(z.namelist()==[member] and z.testzip() is None,"Wrong archive inventory")
+              b=z.read(member)
+          q=json.loads(b)
+          need(q["schema"]==1 and q["publication_approved"] is False and q["automatic_install_approved"] is False,"Unexpected authorization")
+          reports=q["evidence"]
+          need([x["tag"] for x in reports]==["v1.0.1","v1.1.0-beta.2","v1.0.1"],"Wrong reports")
+          need([x["review_run"] for x in reports]==[49046692063,49047308619,49047714987],"Wrong review evidence")
+          need([x["manual_rollback_verified"] for x in reports]==[False,True,True],"Unexpected rollback claims")
+          for x in reports:
+              need(all(x[k] is True for k in ("native_persian_verified","sampled_preferences_verified")),"Missing acceptance")
+              need(all(x[k] is False for k in ("full_settings_verified","disconnected_verified","publication_approved","automatic_install_approved")),"Inflated acceptance")
+          need(reports[2]["runtime"]["runtime_sha256"]=="00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb","Wrong runtime")
+          need(reports[2]["runtime"]["microsoft_signature_verified"] is True and reports[2]["runtime"]["publisher_signature_verified"] is False,"Unexpected signer")
+          root=Path("docs/release-evidence")
+          root.mkdir(parents=True,exist_ok=True)
+          target=root/"december-2026-native-audit.json"
+          target.write_bytes(b)
+          p=dict(schema=1,run=run,head=head,artifact=aid,archive_sha256=archive_hash,member=member,file_sha256=sha(b),publication_approved=False)
+          (root/"december-2026-provenance.json").write_text(json.dumps(p,indent=2)+"\n",encoding="utf-8")
+          PY
+      - name: Commit only audited report and provenance
+        run: |
+          git add -- docs/release-evidence/december-2026-native-audit.json docs/release-evidence/december-2026-provenance.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "docs: preserve original verified December native acceptance report"
+          git push origin HEAD:refs/heads/docs/december-release-evidence-archive
