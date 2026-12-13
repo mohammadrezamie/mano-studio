@@ -171,6 +171,21 @@ jobs:
           $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
           if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
           & ../release-checks/evergreen-guard/test_actual_setup_refusal.ps1 -Channel stable -Setup $setups[0].FullName -Evidence evidence/evergreen-setup-refusal.json
+      - name: Verify actual Setup interactive cancellation and back navigation
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          $exe = $setups[0].FullName
+          $prior = Get-Content evidence/evergreen-setup-refusal.json -Raw | ConvertFrom-Json
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (!$prior.completed -or $prior.setup_sha256 -cne $sha) { throw 'Setup differs from refusal-tested bytes' }
+          & ../release-checks/evergreen-guard/test_interactive_agreement.ps1 -Mode actual-cancel -Installer $exe -Evidence evidence/evergreen-interactive-cancel.json
+          $result = Get-Content evidence/evergreen-interactive-cancel.json -Raw | ConvertFrom-Json
+          if (!$result.completed -or $result.setup_sha256 -cne $sha -or $result.cases.Count -ne 2) { throw 'Incomplete interactive cancellation evidence' }
+          foreach ($case in $result.cases) {
+            if (!$case.unchecked_initially -or !$case.forward_disabled -or $case.target_created -or !$case.sampled_registry_unchanged -or !$case.document_unchanged -or $case.actual_terms_accepted) { throw 'Unexpected cancellation outcome' }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -178,6 +193,7 @@ jobs:
           path: |
             nextgen/desktop/evidence/evergreen-agreement-review.json
             nextgen/desktop/evidence/evergreen-setup-refusal.json
+            nextgen/desktop/evidence/evergreen-interactive-cancel.json
             nextgen/desktop/evidence/setup-sha256.json
           if-no-files-found: warn
           retention-days: 7
