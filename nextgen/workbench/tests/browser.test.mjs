@@ -5275,15 +5275,30 @@ test("Guided polling routes every explicit native action and isolates the indepe
      assert.equal(await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length),i+2);
      await mkdir("visual-evidence",{recursive:true});await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-guide-"+lang+".png",animations:"disabled"});
      await page.setViewportSize({width:1024,height:768});await page.emulateMedia({reducedMotion:"reduce"});
-     assert.equal(await get("cpu-polling-snapshot").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+     const assertPollingLayout=async()=>{
+      const measurements=await get("cpu-polling-lesson").evaluate(el=>{
+       const selectors=["[data-testid=cpu-polling-body]",".pollingSnapshot",".pollingRegisterGrid",".pollingProgressCard",".pollingPractice",".pollingAction",".pollingChallenge"];
+       const root=el.getBoundingClientRect();
+       return {viewport:document.documentElement.clientWidth,root:{left:root.left,right:root.right,client:el.clientWidth,scroll:el.scrollWidth},children:selectors.map(selector=>{const node=el.querySelector(selector);if(!node)return null;const rect=node.getBoundingClientRect();return {selector,left:rect.left,right:rect.right,client:node.clientWidth,scroll:node.scrollWidth};}).filter(Boolean)};
+      });
+      const {root,viewport,children}=measurements;
+      assert.ok(root.scroll<=root.client+1&&root.left>=-1&&root.right<=viewport+1,`${lang} polling panel overflow: ${JSON.stringify(measurements)}`);
+      for(const child of children)assert.ok(child.scroll<=child.client+1&&child.left>=root.left-1&&child.right<=root.right+1,`${lang} ${child.selector} overflow: ${JSON.stringify(measurements)}`);
+      const table=await get("cpu-polling-lesson").locator(".cpuTraceTable").evaluate(el=>({overflow:getComputedStyle(el).overflowX,client:el.clientWidth,scroll:el.scrollWidth,tabIndex:el.tabIndex}));
+      assert.ok(["auto","scroll"].includes(table.overflow)&&table.client>0&&table.tabIndex===0,"History remains keyboard-scrollable");
+     };
+     await assertPollingLayout();
      assert.equal(await get("cpu-polling-return-live").count(),0);
      await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-compact-"+lang+".png",animations:"disabled"});
-     await page.setViewportSize({width:390,height:844});assert.equal(await get("cpu-polling-lesson").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-mobile-"+lang+".png",animations:"disabled"});
+     await page.setViewportSize({width:390,height:844});await assertPollingLayout();await get("cpu-polling-lesson").screenshot({path:"visual-evidence/polling-mobile-"+lang+".png",animations:"disabled"});
      await get("nav-learn").click();await get("jump-academy-io").click();await get("learn-io-polling").click();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"3");assert.equal(await get("cpu-polling-next").isEnabled(),true);
     }
    }
    assert.equal(await get("cpu-polling-progress").getAttribute("data-status"),"complete");assert.equal(await get("cpu-polling-next").count(),0);
    assert.equal(await get("cpu-polling-prediction-score").getAttribute("data-answered"),"2");assert.equal(await get("cpu-polling-prediction-score").getAttribute("data-correct"),"1");
+   await get("cpu-polling-answer-review").locator("summary").click();assert.equal(await get("cpu-polling-feedback-1").isVisible(),true);
+   assert.ok(await get("cpu-polling-lesson").evaluate(el=>el.scrollWidth<=el.clientWidth+1),`${lang} expanded feedback must fit compact lesson`);
+   await get("cpu-polling-answer-review").locator("summary").click();
    const calls=await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")));assert.equal(calls.length,27);assert.equal(calls[0].args.config.fgo,false);assert.equal(calls[0].args.config.e,true);assert.equal(calls.filter(x=>x.command==="cpu_debug_device").length,5);
    assert.deepEqual(await page.evaluate(()=>window.pollFaults),[]);
    const guided=await get("cpu-source").inputValue();await get("nav-learn").click();await get("chapter-11").locator("summary").click();await get("chapter-io-challenge").click();assert.equal(await get("cpu-source").inputValue(),guided);assert.equal(await get("cpu-polling-challenge-heading").evaluate(el=>document.activeElement===el),true);
