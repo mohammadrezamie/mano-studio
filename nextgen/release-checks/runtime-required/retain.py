@@ -1,4 +1,4 @@
-"""Retain the exact passed review pair; never publish a GitHub Release."""
+"""Retain the exact candidate pair; never publish a GitHub Release."""
 import argparse
 import json
 from pathlib import Path
@@ -37,7 +37,7 @@ def main():
     binary=(tauri/"target/release"/EXE).read_bytes()
     need(digest(binary)==exe==clean["installed_exe_sha256"]==up["exe_sha256"],"Application changed")
     notices=tauri/"notices"
-    payload={EXE:binary,"OPEN-FIRST.txt":("Mano Studio "+v.VERSION+" — SYSTEM RUNTIME REQUIRED, ENGINEERING REVIEW ONLY\n\nExtract the entire ZIP into a writable folder and run "+EXE+".\nMicrosoft Edge WebView2 Evergreen Runtime must already be installed.\nNo runtime installer is included, downloaded or launched. Core workspaces run locally.\nThe shared runtime can update independently and SmartScreen may send data to Microsoft.\nSee https://aka.ms/privacy and https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper#smartscreen.\nThe application is unsigned. Keep Windows protections enabled; do not treat these review artifacts as a public release or automated update.\nSee notices/ for license and source details. Preserve your original documents.\n").encode("utf-8")}
+    payload={EXE:binary,"OPEN-FIRST.txt":("Mano Studio "+v.VERSION+" — WINDOWS X64, SYSTEM RUNTIME REQUIRED\n\nExtract the entire ZIP into a writable folder and run "+EXE+".\nMicrosoft Edge WebView2 Evergreen Runtime must already be installed.\nNo runtime installer is included, downloaded or launched. If absent, get it directly from https://developer.microsoft.com/en-us/microsoft-edge/webview2/. Core workspaces run locally.\nThe shared runtime can update independently and SmartScreen may send data to Microsoft.\nSee https://aka.ms/privacy and https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper#smartscreen.\nThe application is unsigned. Keep Windows protections enabled; verify the official release origin and SHA-256 checksums before use. Manual installation only; not an authenticated automatic update.\nSee notices/ for license and source details. Preserve your original documents.\n").encode("utf-8")}
     for path in sorted(notices.rglob("*")):
         need(not path.is_symlink(),"Unexpected notice symlink")
         if path.is_file():
@@ -46,11 +46,10 @@ def main():
             payload[rel]=path.read_bytes()
     need(sum(n.startswith("notices/") for n in payload)==stage["notice_files"],"Notice count mismatch")
     manifest={"schema":1,"channel":stage["channel"],"version":v.VERSION,"platform":"windows-x64","source_commit":checkout,"source_tree":tree,"review_head":a.review_head,"requires_system_webview2":True,"includes_runtime_redistributable":False,"public_release_approved":False,"automatic_install_approved":False,"files":[{"path":n,"bytes":len(b),"sha256":digest(b)} for n,b in sorted(payload.items())]}
-    payload["review-manifest.json"]=(json.dumps(manifest,indent=2)+"\n").encode()
+    payload["release-manifest.json"]=(json.dumps(manifest,indent=2)+"\n").encode()
     a.output.mkdir(parents=True,exist_ok=False)
-    prefix="ManoStudio-"+v.TAG+"-RuntimeRequired-REVIEW"
-    pzip=a.output/(prefix+"-Windows-x64.zip")
-    psetup=a.output/(prefix+"-Setup-x64.exe")
+    pzip=a.output/("ManoStudio-"+v.TAG+"-Windows-x64.zip")
+    psetup=a.output/("ManoStudio-Setup-"+v.TAG+"-x64.exe")
     shutil.copyfile(setup[0],psetup)
     with zipfile.ZipFile(pzip,"x",compression=zipfile.ZIP_DEFLATED) as z:
         for n,b in sorted(payload.items()):
@@ -65,6 +64,6 @@ def main():
     shutil.copyfile(source_file,a.output/source_file.name)
     assets[source_file.name]={"sha256":digest(source_file.read_bytes()),"bytes":source_file.stat().st_size}
     result={"schema":1,"channel":stage["channel"],"version":v.VERSION,"review_head":a.review_head,"review_checkout":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),"original_candidate":head,"source_commit":checkout,"source_tree":tree,"original_artifact":artifact,"original_artifact_sha256":outer,"exe_sha256":exe,"assets":assets,"clean_install":clean,"upgrade":up,"requires_system_webview2":True,"public_release_approved":False,"automatic_install_approved":False}
-    (a.output/"review-qualification.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
-    print("Retained exact passed review Setup and matching Portable. No public release.")
+    (a.output/"qualification.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
+    print("Retained exact candidate Setup and matching Portable. No public release.")
 if __name__=="__main__":main()

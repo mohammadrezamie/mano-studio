@@ -21,16 +21,19 @@ PINS = {
  "beta": (beta,"ed8e2752e3795ece254f13d7ff075404ea9ec755","4b95dc9184072e8eda75de9a4e059e3e5fe31c1a","d4dde09205a9e6dd8f7a0c52aa32e425d7dfb3d9",49037999888,16644522670,"87c88729349982514e923d0d018b7ec4bc4c32c7103e3aca0bbca7608ded9bd7","d91b921b756dc43eed7a9d839751ca73dc9a3530852b9c0111857ea14ff573f1","0c6e339ad88da6419c75a2f8ed5b41ad1dffba5989f72d17ab88c99744d25ca7","b6b5c28b2947e5ce77ba257ba962b17f63d038f3390f3b9f5e160fa07c8dfef9")
 }
 EXE = "mano-studio-gen2.exe"
-NOTICE = """Mano Studio — system-runtime-dependent engineering review
-This unsigned review Setup contains the application and notices, not the
-Microsoft WebView2 runtime redistributable. WebView2 Evergreen must already
-be installed. The Setup does not download, install or update that runtime.
+NOTICE = """Mano Studio — system-runtime-dependent Windows x64 distribution
+This unsigned manual-download Setup contains the application and notices,
+not the Microsoft WebView2 Runtime redistributable. WebView2 Evergreen must
+already be installed. Setup does not download, install or update that runtime.
+If absent, obtain it directly from Microsoft's official download page:
+https://developer.microsoft.com/en-us/microsoft-edge/webview2/
 The installed app uses the system WebView2 runtime. Its SmartScreen feature
 may send information to Microsoft as described in Microsoft's Privacy
-Statement and Edge privacy whitepaper (SmartScreen section). The shared
-runtime may update independently of Mano Studio. Keep Windows protections
-enabled. No publisher approval, legal clearance, offline missing-runtime
-bootstrap or automatic installer trust is established by this review.
+Statement (https://aka.ms/privacy) and Edge privacy whitepaper (SmartScreen
+section). The shared runtime may update independently of Mano Studio.
+Keep Windows protections enabled; verify the official repository and SHA-256.
+Manual distribution only; not a signed automatic update or offline runtime
+bootstrap. Preserve your original documents.
 """
 def safe(name):
     return all(re.fullmatch(r"[A-Za-z0-9@_. +\-]+",p) and not p.endswith((".", " ")) and not PureWindowsPath(p).is_reserved() for p in name.split("/"))
@@ -88,9 +91,9 @@ def main():
     text=original.decode("utf-8-sig")
     matches=[line for line in text.splitlines() if "Setup embeds" in line and "WebView2" in line]
     need(len(matches)==1,"Packaging notice line not uniquely recognized")
-    updated=text.replace(matches[0],"This review Setup and Portable require the existing system WebView2 runtime. Neither includes or installs the runtime redistributable.")
+    updated=text.replace(matches[0],"This Setup and Portable require the existing system WebView2 runtime. Neither includes or installs the runtime redistributable.")
     source_notice.write_text(updated,encoding="utf-8",newline="\n")
-    (notices/"SYSTEM-RUNTIME-REVIEW.txt").write_text(NOTICE,encoding="utf-8",newline="\n")
+    (notices/"SYSTEM-RUNTIME.txt").write_text(NOTICE,encoding="utf-8",newline="\n")
     (notices/"TAURI-NSIS-TEMPLATE-MIT.txt").write_bytes((ROOT/"UPSTREAM-LICENSE-MIT.txt").read_bytes())
     cfgpath=tauri/"tauri.conf.json"
     cfg=json.loads(cfgpath.read_text(encoding="utf-8"))

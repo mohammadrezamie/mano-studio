@@ -1,4 +1,4 @@
-name: December runtime-required Setup from frozen application bytes
+name: Beta 2 final system-runtime candidate qualification
 on:
   pull_request:
     branches: [main]
@@ -10,15 +10,13 @@ permissions:
   actions: read
 jobs:
   review:
-    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/runtime-required-december-setup'
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/beta2-system-runtime-final-candidate-20261213'
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - channel: stable
-            head: 3a75c796d972e60a9c43f4604350f97c568194df
           - channel: beta
             head: ed8e2752e3795ece254f13d7ff075404ea9ec755
     steps:
@@ -70,17 +68,41 @@ jobs:
       - name: Verify upgrade from exact public version, rollback and Beta coexistence
         shell: pwsh
         run: ./nextgen/release-checks/runtime-required/upgrade.ps1 -Source candidate -Evidence "$env:RUNNER_TEMP/runtime-review"
-      - name: Retain exact reviewed Setup and matching Portable (not public Release)
+      - name: Retain exact final candidate Setup and matching Portable (not public Release)
         shell: pwsh
         run: |
           python nextgen/release-checks/runtime-required/retain.py --source candidate --evidence "$env:RUNNER_TEMP/runtime-review" --output "$env:RUNNER_TEMP/runtime-review-pair" --review-head ${{ github.event.pull_request.head.sha }}
           if ($LASTEXITCODE -ne 0) { throw 'Review retention failed' }
+      - name: Launch actual repacked Portable in both native smoke orders
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'runtime-review-pair'
+          $qPath = Join-Path $root 'qualification.json'
+          $q = Get-Content -LiteralPath $qPath -Raw | ConvertFrom-Json
+          $zip = @(Get-ChildItem -LiteralPath $root -File -Filter '*.zip')
+          if ($zip.Count -ne 1) { throw 'Expected one Portable' }
+          $hash = (Get-FileHash -LiteralPath $zip[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = $q.assets.PSObject.Properties[$zip[0].Name].Value.sha256
+          if ($hash -cne $expected) { throw 'Portable hash mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'candidate-portable'
+          Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath $folder
+          $exe = Join-Path $folder 'mano-studio-gen2.exe'
+          if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $q.exe_sha256) { throw 'Portable executable mismatch' }
+          if ((Get-AuthenticodeSignature -FilePath $exe).Status.ToString() -cne 'NotSigned') { throw 'Unexpected app signature state' }
+          foreach ($arg in @('--smoke-test','--smoke-test --smoke-rtl-first')) {
+            $p = Start-Process -FilePath $exe -WorkingDirectory $folder -ArgumentList $arg -PassThru
+            if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Portable smoke timed out' }
+            if ($p.ExitCode -ne 0 -or (Test-Path (Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt"))) { throw "Portable smoke failed: $arg" }
+          }
+          $q | Add-Member -NotePropertyName portable_smoke -NotePropertyValue $true
+          $q | Add-Member -NotePropertyName portable_smoke_sha256 -NotePropertyValue $hash
+          $q | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $qPath -Encoding utf8
       - uses: actions/upload-artifact@v4
         with:
-          name: runtime-required-${{ matrix.channel }}-qualified-review-pair-NOT-PUBLIC-RELEASE
+          name: mano-studio-v1.1.0-beta.2-system-runtime-release-candidate
           path: ${{ runner.temp }}/runtime-review-pair/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
