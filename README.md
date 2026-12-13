@@ -15,7 +15,15 @@ Design circuits, translate register-transfer notation, inspect processor executi
 [![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#workspaces)
 [![License](https://img.shields.io/badge/Source-MIT-287D65?style=flat-square)](LICENSE)
 
-[Download](#download) · [Workspaces](#workspaces) · [Gallery](docs/GEN2_GALLERY.md) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md)
+[Download](#download) · [Workspaces](#workspaces) · [Gallery](#visual-tour) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md)
+
+</div>
+
+<div align="center">
+
+<a href="docs/GEN2_GALLERY.md"><img src="docs/assets/gen2-v1/home-dark.png" width="900" alt="Mano Studio Stable 1.0.0 workbench in dark theme"></a>
+
+<sub>Actual public Stable 1.0.0 browser capture · <a href="docs/GEN2_GALLERY.md">Original gallery and provenance</a></sub>
 
 </div>
 
@@ -34,7 +42,21 @@ Setup includes the offline WebView2 Evergreen installer and reuses an existing r
 
 Beta installs separately from Stable. Hosted coexistence and independent uninstall passed for the published Beta 1; full settings isolation is not yet verified. Both public channels require manual updates. Existing release artwork and binaries are immutable.
 
-## Next release — Beta 2
+## Release roadmap
+
+| Version | Availability | Milestone |
+|---|---|---|
+| Stable 1.0.0 | Public | Current manual download |
+| Stable 1.0.1 | Internal candidate | Security maintenance, hosted upgrade and Persian native export acceptance |
+| Beta 1.1.0-beta.1 | Public prerelease | Current separate Beta download |
+| Beta 1.1.0-beta.2 | Internal candidate | Eight exact qualification workflows passed; final release gates remain |
+| Forward Academy | Development | Modular architecture, guided curriculum and interactive design |
+
+### Stable 1.0.1
+
+The frozen security-maintenance candidate passed its exact build and hosted upgrade. The separate [real installed Persian Save As acceptance](https://github.com/mohammadrezamie/mano-studio/actions/runs/49046692063) passed literal UTF-8 output, cancel and confirmed overwrite. Sampled preference persistence passed. The earlier internal localized smoke failure remains recorded; disconnected bootstrap, rollback and final release/authenticity gates are not all cleared. No public 1.0.1 download yet.
+
+### Beta 2
 
 The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build/regression workflows, independent artifact verification and hosted in-place Beta 1 upgrade/coexistence. The reviewed replacement lock has zero known RustSec vulnerabilities and zero yanked entries at the recorded database revision. One whole-lock maintenance advisory remains tracked; Chrono is absent from the candidate's active Windows dependency graph scopes. A real installed Windows interaction test also passed sampled language, theme, transparency, motion and onboarding persistence across restarts and Beta 1 → Beta 2 upgrade, with sampled Stable/Beta settings isolation. Full data preservation, rollback, clean disconnected bootstrap and final redistribution/authenticity acceptance remain incomplete. The candidate is not yet a public download. [Exact evidence and limitations](docs/GEN2_SECURITY_AND_UPGRADE_CHECKPOINT.md).
 
@@ -46,7 +68,7 @@ The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build
 | Academy and simulation | [Guided learning and cross-chapter composition #648](https://github.com/mohammadrezamie/mano-studio/pull/648) |
 | Future visual identity | [Faceted IC/M orbit design #652](https://github.com/mohammadrezamie/mano-studio/pull/652), integrated in forward development only |
 
-### Highlights of the frozen Beta 2 candidate
+### Candidate highlights
 
 - Bidirectional RTL/Assembly conversion, improved diagnostics, classroom examples and protection against accidental project replacement.
 - Microprogram control, CPU organization, instruction/vector and binary16 pipeline laboratories.
@@ -54,6 +76,31 @@ The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build
 - Typed reusable ALU/register, counter and RAM composition with shared-clock execution. Saved projects contain the expanded graph, not editable module hierarchy.
 
 These features describe the internal candidate, not all capabilities of the current public downloads. [Current product roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md) · [Release policy](docs/RELEASE_POLICY.md).
+
+## Visual tour
+
+### Current public Stable
+
+<table>
+<tr><td width="50%"><a href="docs/assets/gen2-v1/refined-rtl-dark.png"><img src="docs/assets/gen2-v1/refined-rtl-dark.png" alt="English RTL workbench"></a><br><b>RTL to Assembly</b></td><td width="50%"><a href="docs/assets/gen2-v1/workbench-reverse-fa.png"><img src="docs/assets/gen2-v1/workbench-reverse-fa.png" alt="Persian reverse translator"></a><br><b>Assembly to RTL</b></td></tr>
+<tr><td><a href="docs/assets/gen2-v1/refined-lab-dark.png"><img src="docs/assets/gen2-v1/refined-lab-dark.png" alt="Digital circuit lab"></a><br><b>Digital logic</b></td><td><a href="docs/assets/gen2-v1/refined-cpu-fa.png"><img src="docs/assets/gen2-v1/refined-cpu-fa.png" alt="Persian processor lab"></a><br><b>Basic Computer</b></td></tr>
+</table>
+
+### Next-generation preview — not released
+
+<div align="center">
+<img src="docs/assets/gen2-december/forward-brand.svg" width="100" alt="Future faceted IC/M orbit identity">
+<p><b>Forward visual identity</b> · development artwork, not the public Stable icon</p>
+</div>
+
+<a href="docs/GEN2_DECEMBER_GALLERY.md"><img src="docs/assets/gen2-december/forward/home-dark.png" width="900" alt="Forward development workbench dark theme"></a>
+
+<table>
+<tr><td width="50%"><a href="docs/assets/gen2-december/beta2/refined-rtl-fa.png"><img src="docs/assets/gen2-december/beta2/refined-rtl-fa.png" alt="Beta 2 Persian translator preview"></a><br><b>Beta 2 · Persian translation</b></td><td width="50%"><a href="docs/assets/gen2-december/beta2/refined-sequential-fa.png"><img src="docs/assets/gen2-december/beta2/refined-sequential-fa.png" alt="Beta 2 sequential logic preview"></a><br><b>Beta 2 · Sequential logic</b></td></tr>
+<tr><td><a href="docs/assets/gen2-december/forward/refined-learn-fa.png"><img src="docs/assets/gen2-december/forward/refined-learn-fa.png" alt="Forward learning workspace"></a><br><b>Forward · Learning</b></td><td><a href="docs/assets/gen2-december/forward/refined-lab-dark.png"><img src="docs/assets/gen2-december/forward/refined-lab-dark.png" alt="Forward circuit workspace"></a><br><b>Forward · Circuit design</b></td></tr>
+</table>
+
+[18 new verified workbench captures](docs/GEN2_DECEMBER_GALLERY.md) · [12 historical Stable captures](docs/GEN2_GALLERY.md). Browser-test screenshots, not installed Windows screenshots. Desktop-only actions may use test substitutes. New custom module composer screenshots are not included until its own visual acceptance succeeds.
 
 ## Workspaces
 

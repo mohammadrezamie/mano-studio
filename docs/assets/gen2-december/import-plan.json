@@ -1,0 +1,40 @@
+[
+  {
+    "folder": "beta2",
+    "source": "ed8e2752e3795ece254f13d7ff075404ea9ec755",
+    "base": "c497c46365fbbc63f4d3b0e23936a2a00df8ba46",
+    "run": 49037999864,
+    "artifact": 16644715648,
+    "sha256": "ae436a3dcdd7ac2767f216d5d5acaa6b502cf5a36205d6042e1eeb1c6c59a3f2",
+    "files": [
+      "home-dark.png",
+      "home-light.png",
+      "refined-rtl-dark.png",
+      "refined-rtl-fa.png",
+      "workbench-reverse-fa.png",
+      "refined-lab-dark.png",
+      "refined-cpu-fa.png",
+      "refined-learn-fa.png",
+      "refined-sequential-fa.png",
+      "workbench-truth-table.png",
+      "half-adder-lesson.png",
+      "representation-live.png"
+    ]
+  },
+  {
+    "folder": "forward",
+    "source": "20e5e694befaa6e18906001cb32d9aa865562baa",
+    "base": "7a090220abd25e7b0e480525a463d0d390a630d6",
+    "run": 49045707511,
+    "artifact": 16647481129,
+    "sha256": "06108542d760e9bbf528ab8aa82c41e3244feaf95f4ac91ee5ae4835822abfef",
+    "files": [
+      "home-dark.png",
+      "home-light.png",
+      "refined-rtl-dark.png",
+      "refined-lab-dark.png",
+      "refined-cpu-fa.png",
+      "refined-learn-fa.png"
+    ]
+  }
+]
