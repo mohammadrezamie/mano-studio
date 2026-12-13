@@ -396,3 +396,47 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 @media(max-width:1050px){.circuitViewport{height:clamp(260px,48vh,520px)}}
 /* The detail view must not cover an edge component with an overlay. */
 .canvasWrap:has(.circuitViewport[data-camera=detail]) > :is(.canvasHud,.canvasLegend){display:none}
+
+/* Polling learning studio: scoped semantic surfaces, no additional animation or dependency. */
+.pollingStudio{display:block;min-inline-size:0;max-inline-size:100%;padding:clamp(12px,2vw,20px);background:var(--canvas)}
+/* Keep the native details disclosure, but give its visible content an explicit
+   shrinkable grid instead of relying on the implicit details grid track. */
+.pollingStudioBody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-inline-size:0;max-inline-size:100%;margin-block-start:10px;overflow-wrap:anywhere}
+.pollingStudioBody>*{min-inline-size:0;max-inline-size:100%}
+.pollingStudio :is(.pollingProgressCard,.pollingSnapshot,.pollingPractice,.pollingAction,.pollingChallenge,.pollingReplay,.pollingFeedback,.pollingFeedback details,.pollingFeedback article){grid-template-columns:minmax(0,1fr);min-inline-size:0;max-inline-size:100%}
+.pollingStudio :is(button,progress){min-inline-size:0;max-inline-size:100%}
+.pollingStudio .cpuTraceTable{max-inline-size:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.pollingStudio .cpuTraceTable:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.pollingStudio>summary{font-size:15px;line-height:1.55}
+.pollingHero,.pollingAcademyCard{display:grid;gap:12px;padding:clamp(14px,2vw,22px);border:1px solid var(--line);border-radius:16px;background:linear-gradient(125deg,var(--accent-soft),transparent 72%),var(--surface2);min-width:0}
+.pollingHero{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.pollingHero h2,.pollingAcademyCard h2{font-size:clamp(17px,2vw,22px);line-height:1.4;margin-block:5px}
+.pollingHeroMetric{display:grid;justify-items:center;gap:3px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);text-align:center;max-width:140px}
+.pollingHeroMetric bdi{font:650 30px/1.2 var(--code-font);color:var(--accent)}
+.pollingHeroMetric span,.pollingSnapshotHead span,.pollingRegisterGrid span{font-size:11px;color:var(--muted)}
+.pollingStart button,.pollingAction button,.pollingChallenge button,.pollingReplay button,.pollingChoices button{min-height:44px;white-space:normal}
+.pollingProgressCard,.pollingSnapshot{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.pollingProgressCard progress{width:100%;height:9px;accent-color:var(--accent)}
+.pollingProgressCard [data-status=complete]{color:var(--high)}
+.pollingProgressCard [data-status=different]{color:var(--unknown)}
+.pollingSnapshotHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pollingRegisterGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,92px),1fr));gap:7px;direction:ltr}
+.pollingRegisterGrid>div{display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--canvas);min-width:0}
+.pollingRegisterGrid bdi{font:600 17px/1.3 var(--code-font);color:var(--accent)}
+.pollingPractice,.pollingAction,.pollingChallenge,.pollingReplay{display:grid;gap:10px;padding:14px}
+.pollingAction{border-inline-start:3px solid var(--accent)}
+.pollingAction button{justify-self:start}
+.pollingReplay{border-inline-start:3px solid var(--unknown)}
+.pollingChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block-start:8px}
+.pollingChoices button{font:600 18px/1.3 var(--code-font);background:var(--canvas)}
+.pollingChoices button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft);color:var(--accent)}
+.pollingFeedback,.pollingFeedback details{display:grid;gap:8px}
+.pollingFeedback article{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-inline-start:3px solid var(--unknown);border-radius:9px;background:var(--canvas);overflow-wrap:anywhere}
+.pollingFeedback article[data-correct=true]{border-inline-start-color:var(--high)}
+.pollingFeedback article[data-correct=true]>strong{color:var(--high)}
+.pollingFeedback article[data-correct=false]>strong{color:var(--unknown)}
+.pollingFeedback details article+article{margin-block-start:6px}
+.pollingAcademyCard .cpuDebugControls button{min-height:44px;white-space:normal}
+@media(max-width:700px){.shell{grid-template-columns:minmax(0,1fr)}.cpuPanel{grid-template-columns:minmax(0,1fr);padding:12px}}
+@media(max-width:600px){.pollingHero{grid-template-columns:minmax(0,1fr)}.pollingHeroMetric{display:flex;align-items:center;max-width:none;justify-content:flex-start;flex-wrap:wrap}.pollingStudioBody{gap:10px}.pollingStudio :is(.pollingHero,.pollingPractice,.pollingAction,.pollingChallenge,.pollingReplay,.pollingSnapshot,.pollingProgressCard){padding:10px}.pollingStart button,.pollingAction button,.pollingChallenge button,.pollingReplay button,.pollingAcademyCard .cpuDebugControls button{flex:1 1 100%;width:100%}.pollingStudio .pollingRegisterGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.pollingStudio .pollingRegisterGrid>div{padding:8px}.pollingStudio .pollingRegisterGrid bdi{font-size:clamp(13px,4vw,17px)}}
+@media(forced-colors:active){.pollingChoices button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}.pollingFeedback article{border-inline-start:3px solid CanvasText}}

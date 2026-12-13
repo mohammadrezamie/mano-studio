@@ -1,3 +1,11 @@
+## 2026-12-13 — polling compact-layout regression repair
+
+Browser run 49080119595 rejected horizontal overflow at 390px. Bounded the disclosure content grid and nested cards, improved compact register layout, preserved a keyboard-scrollable history and expanded geometry/feedback checks without removing existing semantic assertions. General/Portable passed on the prior head; fresh integrated qualification pending. Graphify 23ac478 main-only consulted; exact forward CSS, component and failed test logs inspected. No public release changes.
+
+## 2026-12-13 — polling visual and interaction quality package
+
+Scoped native polling lesson dashboard, observed selected-clock registers, accessible prediction choices, compact feedback history, stronger Academy entry hierarchy, and memoized reference comparison. No new runtime or external dependencies, no simulated values, no claimed timing gains. Bilingual compact-layout and trace-display regression authored; stacked on #686 to preserve in-flight qualification. Full browser/native gates pending. Graphify main 7dc0264 and actual forward source consulted.
+
 ## 2026-12-13 — polling prediction, execution and feedback milestone
 
 Eight optional bilingual checkpoint predictions now accompany the native I/O lesson. Answers reveal only after matching actual observed checkpoints; no extra native calls or second simulator, no score on divergent trace, and session-local reset. Consolidated with Academy navigation and safe replay; focused literal key comparison performed, unit and bilingual browser tests authored, full exact-head qualification pending. Graphify 7dc0264 main-only and exact forward source consulted. No frozen release changes.
