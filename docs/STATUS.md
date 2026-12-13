@@ -1,3 +1,7 @@
+## 2026-12-13 — six guided native module recipes
+
+Bilingual original lesson catalog with accumulator/memory, mux/register, ALU carry and zero, counter/decoder, shift register, and RAM write/read. Editable recipes load into the independent authoring history, not the active graph; answers are explicitly for original lesson inputs. Shared exact flattened graph fixture binds JS compiler and native Rust tests with 24 literal checkpoints. No new runtime or simulator. Focused graph checks executed; integrated native/browser gates pending. Graphify 25a8c28 main-only consulted and exact forward source reviewed.
+
 ## 2026-12-13 — portable incomplete module authoring
 
 Explicit save/open of a separate canonical `.mano` authoring envelope, including incomplete numeric edits and invalid wires. Native Save As uses the existing atomic project export with the parent architecture lock; browser fallback is a download. Opening a bounded fatal-UTF8 file requires local replacement confirmation and is reversible, never applied or simulated implicitly. Runnable architecture files are rejected by the draft importer. New codec/browser tests authored; full installed qualification pending.

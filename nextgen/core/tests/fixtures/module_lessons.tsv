@@ -1,0 +1,114 @@
+# Exact compiled lesson graph and independently authored native checkpoints; tab-separated.
+case	accumulator_memory	16
+part	Enable_C	constant	1	1
+part	Reset_C	constant	1	0
+part	Operand_C	constant	16	1
+part	Operation_C	constant	4	0
+part	Acc_Q	register	16	65534
+part	Acc_ALU	alu	16	-
+part	Addr_Q	counter	4	0
+part	Bank_RAM	ram	16	-
+part	Bank_DEC	decoder	4	-
+part	Read_P	probe	16	-
+part	Carry_P	probe	1	-
+link	Acc_Q	0	Acc_ALU	0
+link	Acc_ALU	0	Acc_Q	0
+link	Enable_C	0	Acc_Q	1
+link	Enable_C	0	Addr_Q	0
+link	Enable_C	0	Bank_RAM	2
+link	Reset_C	0	Addr_Q	1
+link	Operand_C	0	Acc_ALU	1
+link	Operation_C	0	Acc_ALU	2
+link	Addr_Q	0	Bank_RAM	0
+link	Addr_Q	0	Bank_DEC	0
+link	Acc_Q	0	Bank_RAM	1
+link	Bank_RAM	0	Read_P	0
+link	Acc_ALU	1	Carry_P	0
+expect	0	Acc_Q	65534
+expect	1	Acc_ALU	0,1,1
+expect	2	Acc_Q	0
+expect	16	Bank_RAM	65534
+end
+case	register_mux	4
+part	A_C	constant	4	3
+part	B_C	constant	4	12
+part	Select_C	constant	1	1
+part	Enable_C	constant	1	1
+part	Mux_N	mux	4	-
+part	Register_N	register	4	0
+part	Display_P	probe	4	-
+link	A_C	0	Mux_N	0
+link	B_C	0	Mux_N	1
+link	Select_C	0	Mux_N	2
+link	Mux_N	0	Register_N	0
+link	Enable_C	0	Register_N	1
+link	Register_N	0	Display_P	0
+expect	0	Mux_N	12
+expect	0	Register_N	0
+expect	1	Register_N	12
+expect	4	Display_P	12
+end
+case	alu_flags	0
+part	A_C	constant	8	255
+part	B_C	constant	8	1
+part	Op_C	constant	4	0
+part	ALU_N	alu	8	-
+part	Value_P	probe	8	-
+part	Carry_P	probe	1	-
+part	Zero_P	probe	1	-
+link	A_C	0	ALU_N	0
+link	B_C	0	ALU_N	1
+link	Op_C	0	ALU_N	2
+link	ALU_N	0	Value_P	0
+link	ALU_N	1	Carry_P	0
+link	ALU_N	2	Zero_P	0
+expect	0	ALU_N	0,1,1
+expect	0	Value_P	0
+expect	0	Carry_P	1
+expect	0	Zero_P	1
+end
+case	counter_decoder	4
+part	Enable_C	constant	1	1
+part	Reset_C	constant	1	0
+part	Counter_N	counter	4	15
+part	Decoder_N	decoder	4	-
+part	SelectLines_P	probe	16	-
+link	Enable_C	0	Counter_N	0
+link	Reset_C	0	Counter_N	1
+link	Counter_N	0	Decoder_N	0
+link	Decoder_N	0	SelectLines_P	0
+expect	0	Decoder_N	32768
+expect	1	Counter_N	0
+expect	1	Decoder_N	1
+expect	4	SelectLines_P	8
+end
+case	serial_shift	4
+part	Serial_C	constant	1	1
+part	Enable_C	constant	1	1
+part	Direction_C	constant	1	0
+part	Shift_N	shift_register	4	8
+part	Display_P	probe	4	-
+link	Serial_C	0	Shift_N	0
+link	Enable_C	0	Shift_N	1
+link	Direction_C	0	Shift_N	2
+link	Shift_N	0	Display_P	0
+expect	0	Shift_N	8
+expect	1	Shift_N	1
+expect	2	Shift_N	3
+expect	3	Shift_N	7
+expect	4	Display_P	15
+end
+case	ram_write	2
+part	Address_C	constant	4	5
+part	Data_C	constant	8	165
+part	Write_C	constant	1	1
+part	Memory_N	ram	8	-
+part	Read_P	probe	8	-
+link	Address_C	0	Memory_N	0
+link	Data_C	0	Memory_N	1
+link	Write_C	0	Memory_N	2
+link	Memory_N	0	Read_P	0
+expect	0	Memory_N	0
+expect	1	Memory_N	165
+expect	2	Read_P	165
+end

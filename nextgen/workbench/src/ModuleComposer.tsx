@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {moduleLessons,loadModuleLesson} from "./module-lessons.js";
 import {emptyModuleDraft,restoreModuleDraft,rememberModuleDraft,encodeModuleDraft,readModuleDraftFile,MODULE_DRAFT_LIMIT} from "./module-draft.js";
 import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
 import {ModuleTopology} from "./ModuleTopology";
@@ -15,6 +16,8 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
  const label=(key:string)=>labels[key]?.[fa?1:0]??key;
  const [recovery]=useState(initialDraft),[stored,setStored]=useState(true);
  const [history,setHistory]=useState(()=>beginHistory(recovery.recipe)),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
+ const [lessonId,setLessonId]=useState(moduleLessons[0].id),[reveal,setReveal]=useState(false);
+ const lesson=moduleLessons.find(l=>l.id===lessonId)!;
  const [fileBusy,setFileBusy]=useState(false),[fileStatus,setFileStatus]=useState(""),[incoming,setIncoming]=useState<{name:string;recipe:ModuleRecipe}|null>(null);
  const fileLock=useRef(false),mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -69,6 +72,7 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
    <button data-testid="module-clear" disabled={blocked} onClick={()=>change(emptyRecipe())}>{tr("Clear editor only","پاک‌کردن فقط ویرایشگر")}</button>
    <label>{tr("Clock edges","لبه‌های ساعت")}<input type="number" min={0} max={128} data-testid="module-edges" disabled={blocked} value={Number.isNaN(draft.steps)?"":draft.steps} onChange={e=>change({...draft,steps:e.target.valueAsNumber})}/></label>
   </div>
+  <section className="moduleInstance" data-testid="module-lesson-library"><h3>{tr("Guided circuit library","کتابخانه مدارهای آموزشی")}</h3><div className="seqControls"><label>{tr("Lesson","درس")}<select data-testid="module-lesson-select" disabled={blocked} value={lessonId} onChange={e=>{setLessonId(e.target.value);setReveal(false);}}>{moduleLessons.map(l=><option key={l.id} value={l.id}>{l.title[fa?1:0]}</option>)}</select></label><button data-testid="module-lesson-load" disabled={blocked} onClick={()=>{change(loadModuleLesson(lessonId));setReveal(false);}}>{tr("Load into local draft","بارگذاری در پیش‌نویس محلی")}</button></div><p>{lesson.question[fa?1:0]}</p><button data-testid="module-lesson-reveal" onClick={()=>setReveal(v=>!v)}>{reveal?tr("Hide reference answer","پنهان‌کردن پاسخ مرجع"):tr("Reveal reference answer","نمایش پاسخ مرجع")}</button>{reveal&&<p data-testid="module-lesson-answer">{lesson.answer[fa?1:0]}</p>}<p>{tr("Prediction refers to the original lesson values. Edit and apply the recipe, then run the native trace to test your reasoning.","پیش‌بینی مربوط به مقادیر اولیه درس است. ساختار را ویرایش و اعمال کنید و سپس ردگیری واقعی را اجرا کنید.")}</p></section>
   <div className="seqControls"><label>{tr("Module type","نوع ماژول")}<select data-testid="module-kind" disabled={blocked} value={kind} onChange={e=>setKind(e.target.value)}>{moduleKinds.map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label><button data-testid="module-add" disabled={blocked||draft.instances.length>=32} onClick={()=>change(addModuleInstance(draft,kind))}>{tr("Add module","افزودن ماژول")}</button></div>
   <div className="seqControls"><button data-testid="module-undo" disabled={blocked||!history.past.length} onClick={undo}>{tr("Undo module edit","واگرد تغییر ماژول")}</button><button data-testid="module-redo" disabled={blocked||!history.future.length} onClick={redo}>{tr("Redo module edit","انجام دوباره تغییر ماژول")}</button></div>
   <ModuleTopology recipe={draft} lang={lang} label={label} onInspect={inspect}/>
