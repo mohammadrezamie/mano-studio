@@ -105,25 +105,81 @@ function Guarded-Keys([string]$Keys){
     if([ManoReviewPointer]::GetForegroundWindow() -ne $script:proc.MainWindowHandle){throw 'Verified app lost foreground'}
     [System.Windows.Forms.SendKeys]::SendWait($Keys)
 }
+function Normalize-Editor([string]$Text){
+    return $Text.Replace(([string][char]13+[char]10),[string][char]10).Replace([char]13,[char]10)
+}
+function Focus-Editor([string]$Name){
+    $e=Wait-Control $Name 'Edit'
+    Activate $e
+    $e=Wait-Control $Name 'Edit'
+    if(!$e.Current.HasKeyboardFocus){
+        [void](Foreground)
+        $e.SetFocus()
+        Start-Sleep -Milliseconds 180
+        $e=Wait-Control $Name 'Edit'
+    }
+    if(!$e.Current.HasKeyboardFocus -or [ManoReviewPointer]::GetForegroundWindow() -ne $script:proc.MainWindowHandle){throw "Verified editor lacks keyboard focus: $Name"}
+    return $e
+}
 function Read-Editor([string]$Name){
     $e=Wait-Control $Name 'Edit'
     $pattern=$null
-    if(!$e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){throw "No editor value readback: $Name"}
-    return $pattern.Current.Value.Replace(([string][char]13+[char]10),[string][char]10).Replace([char]13,[char]10)
+    if($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){return (Normalize-Editor $pattern.Current.Value)}
+    $pattern=$null
+    if($e.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern,[ref]$pattern)){return (Normalize-Editor $pattern.DocumentRange.GetText(-1))}
+    throw "No editor value readback: $Name"
+}
+function Copy-Editor([string]$Name){
+    $null=Focus-Editor $Name
+    # A unique sentinel prevents an unchanged clipboard from passing readback.
+    $sentinel='mano-native-copy-sentinel-'+[Guid]::NewGuid().ToString('N')
+    [System.Windows.Forms.Clipboard]::SetText($sentinel)
+    try{
+        Guarded-Keys '^a'
+        Guarded-Keys '^c'
+        $until=$clock.Elapsed.TotalSeconds+4
+        do{
+            $copied=[System.Windows.Forms.Clipboard]::GetText()
+            if($copied -cne $sentinel){return (Normalize-Editor $copied)}
+            Start-Sleep -Milliseconds 150
+        }while($clock.Elapsed.TotalSeconds -lt $until)
+        throw "Editor clipboard readback did not complete: $Name"
+    }finally{[System.Windows.Forms.Clipboard]::Clear()}
 }
 function Assert-Editor([string]$Name,[string]$Expected){
-    $deadline=$clock.Elapsed.TotalSeconds+8
+    $deadline=$clock.Elapsed.TotalSeconds+5
+    $actual=''
     do{
-        if((Read-Editor $Name) -ceq $Expected){return}
+        $actual=Read-Editor $Name
+        if($actual -ceq $Expected){return}
         Start-Sleep -Milliseconds 200
     }while($clock.Elapsed.TotalSeconds -lt $deadline)
+    $copied=Copy-Editor $Name
+    if($copied -ceq $Expected){
+        Write-Host "Exact synthetic editor text verified through real copy: $Name"
+        return
+    }
+    # The runner has only our synthetic source. Preserve diagnostic bytes,
+    # including invisible marks/newlines, instead of guessing why UIA differs.
+    $report.editor_diagnostic=[ordered]@{
+        name=$Name;expected_utf8=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Expected))
+        uia_utf8=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($actual))
+        copied_utf8=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($copied))
+    }
+    Write-Host ('Synthetic editor mismatch: '+($report.editor_diagnostic|ConvertTo-Json -Compress))
     throw "Exact editor text did not match: $Name"
 }
 function Paste-Editor([string]$Name,[string]$Text){
-    Activate (Wait-Control $Name 'Edit')
+    $null=Focus-Editor $Name
     [System.Windows.Forms.Clipboard]::SetText($Text)
-    try{Guarded-Keys '^a';Guarded-Keys '^v'}finally{[System.Windows.Forms.Clipboard]::Clear()}
-    Assert-Editor $Name $Text
+    try{
+        Guarded-Keys '^a'
+        Guarded-Keys '^v'
+        # WebView paste can finish asynchronously after SendWait returns.
+        # Keep the synthetic clipboard value alive until text is read back.
+        Start-Sleep -Milliseconds 500
+        Assert-Editor $Name $Text
+    }finally{[System.Windows.Forms.Clipboard]::Clear()}
 }
 function Read-Mode([string]$Name){
     $e=Wait-Control $Name 'ComboBox'
@@ -206,7 +262,7 @@ try{
     foreach($spec in $workspaces){
         $report.phase='restore-'+$spec.kind
         Go-Workspace $spec
-        if((Read-Editor $spec.editor) -ceq $spec.text){throw 'Source automatically restored; cannot establish explicit-only recovery'}
+        if((Read-Editor $spec.editor) -ceq $spec.text -or (Copy-Editor $spec.editor) -ceq $spec.text){throw 'Source automatically restored; cannot establish explicit-only recovery'}
         $live="live unsaved "+$spec.kind
         Select-Mode $spec.mode $false $spec.first
         Paste-Editor $spec.editor $live
