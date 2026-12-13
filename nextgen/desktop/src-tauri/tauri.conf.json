@@ -46,6 +46,7 @@
     },
     "resources": {
       "notices/": "notices/"
-    }
+    },
+    "licenseFile": "../../workbench/src/evergreen-review.txt"
   }
 }

@@ -15,6 +15,8 @@ import {HomePanel} from "./HomePanel";
 import type {Workspace} from "./HomePanel";
 import {Home} from "lucide-react";
 import {AboutPanel} from "./AboutPanel";
+import {ReviewAgreementGate} from "./EvergreenReview";
+import {nativeAgreementContext} from "./evergreen-agreement.js";
 import {BrandMark} from "./BrandMark";
 import {GateGraphic} from "./GateGraphic";
 import {readProject,writeProject,PROJECT_LIMIT} from "./project";
@@ -189,4 +191,4 @@ function Workbench({mount}:{mount:HTMLElement}){
  </div>
 }
 const mount=document.getElementById("root")!;
-createRoot(mount).render(<Workbench mount={mount}/>);
+createRoot(mount).render(<ReviewAgreementGate channel="stable" required={nativeAgreementContext(native,location.protocol,location.hostname)}><Workbench mount={mount}/></ReviewAgreementGate>);
