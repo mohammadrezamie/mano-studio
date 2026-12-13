@@ -4808,7 +4808,10 @@ test("Multiprocessor lab replays native fabric and MSI evidence and rejects inva
  await page.addInitScript(lang=>{
  localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.mpCalls=[];window.badMp=false;
  window.__TAURI__={core:{invoke:async(command,args)=>{
- if(command==="trace_fabric"){window.mpCalls.push(args);const ram=Array(64).fill(0);ram[0]=7;ram[16]=9;return {frames:[{pending:[1,1,0,0],waiting:[],priority:[1,2,0,0],transfers:[{master:0,bank:0,address:0,write:7,old:0,value:7},{master:1,bank:1,address:16,write:9,old:0,value:9}]}],ram,served:[1,1,0,0],waited:[0,0,0,0]};}
+ if(command==="trace_fabric"){window.mpCalls.push(args);const ram=Array(64).fill(0);ram[0]=7;ram[16]=9;const a={master:0,bank:0,address:0,write:7,old:0,value:7},b={master:1,bank:1,address:16,write:9,old:0,value:9};
+ const frames=args.fabric==="bus"?[{pending:[1,1,0,0],waiting:[1],priority:[1,0,0,0],transfers:[a]},{pending:[0,1,0,0],waiting:[],priority:[2,0,0,0],transfers:[b]}]:[{pending:[1,1,0,0],waiting:[],priority:[1,2,0,0],transfers:[a,b]}];
+ return {frames,ram,served:[1,1,0,0],waited:args.fabric==="bus"?[0,1,0,0]:[0,0,0,0]};}
+ if(command==="trace_synchronization"){window.mpCalls.push(args);const w=(phase,local,remaining=1)=>({phase,local,remaining});const f=(processor,event,shared,owner,a,b)=>({processor,event,shared,owner,workers:[a,b]});const frames=args.locked?[f(0,"Acquire",0,0,w("Read",null),w("Acquire",null)),f(1,"Wait",0,0,w("Read",null),w("Acquire",null))]:[f(0,"Read",0,null,w("Increment",0),w("Read",null)),f(1,"Read",0,null,w("Increment",0),w("Increment",0))];return {frames,final_value:0,expected:2,complete:false};}
  if(command==="trace_coherence"){window.mpCalls.push(args);return {frames:[{bus:"ReadExclusive",value:7,lines:[{state:"Modified",address:0,value:7},{state:"Invalid",address:null,value:0}],ram:Array(16).fill(0),writebacks:[],invalidated:false},{bus:"Read",value:7,lines:[{state:window.badMp?"Modified":"Shared",address:0,value:7},{state:"Shared",address:0,value:7}],ram:[7,...Array(15).fill(0)],writebacks:[0],invalidated:false}]};}
  return {};
  }}};
@@ -4816,9 +4819,16 @@ test("Multiprocessor lab replays native fabric and MSI evidence and rejects inva
  const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-multiprocessor").click();
  await get("mp-source").fill("4 R 00");assert.equal(await get("mp-run").isDisabled(),true);
  await get("mp-source").fill("0 W 00 0007\n1 W 10 0009");await get("mp-fabric").selectOption("crossbar");await get("mp-run").click();await get("mp-position").waitFor();assert.match(await get("mp-event").textContent(),/P0, P1/);
+ assert.equal(await get("mp-path-0-0").getAttribute("data-granted"),"true");assert.equal(await get("mp-path-1-1").getAttribute("data-granted"),"true");assert.equal(await get("mp-path-0-1").getAttribute("data-granted"),"false");
+ await get("mp-compare").click();await get("mp-comparison").waitFor();assert.equal(await get("mp-cycles-bus").textContent(),"2");assert.equal(await get("mp-cycles-crossbar").textContent(),"1");
+ await get("mp-view-bus").click();assert.equal(await get("mp-position").textContent(),"1 / 2");assert.match(await get("mp-event").textContent(),/Wait: P1/);assert.equal(await get("mp-path-1-1").getAttribute("data-granted"),"false");await get("mp-jump").fill("2");assert.equal(await get("mp-position").textContent(),"2 / 2");assert.equal(await get("mp-path-0-0").getAttribute("data-granted"),"false");assert.equal(await get("mp-path-1-1").getAttribute("data-granted"),"true");
+ await get("mp-view-crossbar").click();assert.equal(await get("mp-position").textContent(),"1 / 1");assert.deepEqual(await page.evaluate(()=>window.mpCalls.map(x=>x.fabric)),["crossbar","bus","crossbar"]);
+ await get("mp-mode-sync").click();await get("mp-source").fill("0 1");await get("mp-compare-lock").click();await get("mp-sync-comparison").waitFor();await get("mp-view-locked").click();await get("mp-next").click();assert.match(await get("mp-event").textContent(),/P1 · Wait/);assert.match(await get("mp-sync-prefix").textContent(),/1/);
+ await get("mp-view-unlocked").click();assert.equal(await get("mp-position").textContent(),"1 / 2");assert.equal(await page.evaluate(()=>window.mpCalls.filter(x=>typeof x.locked==="boolean").length),2);
  await get("mp-mode-msi").click();await get("mp-source").fill("0 R 10");assert.equal(await get("mp-run").isDisabled(),true);
- await get("mp-source").fill("0 W 0 0007\n1 R 0");await get("mp-run").click();await get("mp-position").waitFor();await get("mp-next").click();assert.match(await get("mp-event").textContent(),/Value 0007.*Writeback 0/);
+ await get("mp-source").fill("0 W 0 0007\n1 R 0");await get("mp-run").click();await get("mp-position").waitFor();assert.equal(await get("mp-stale-ram").textContent(),"0");await get("mp-next").click();assert.match(await get("mp-event").textContent(),/Value 0007.*Writeback 0/);assert.equal(await get("mp-stale-ram").textContent(),"—");
  await page.evaluate(()=>window.badMp=true);await get("mp-run").click();await get("mp-error").waitFor();assert.equal(await get("mp-position").count(),0);
+ await get("mp-mode-fabric").click();assert.equal(await get("mp-source").inputValue(),"0 W 00 0007\n1 W 10 0009");await get("mp-mode-sync").click();assert.equal(await get("mp-source").inputValue(),"0 1");await get("mp-mode-msi").click();assert.equal(await get("mp-source").inputValue(),"0 W 0 0007\n1 R 0");
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
