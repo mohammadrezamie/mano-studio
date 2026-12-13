@@ -314,6 +314,10 @@ test("React workbench: real interaction, separate lesson, persisted language and
   assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
   assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 13px "Inter Variable"',"Mano Studio");return f.length>0&&f.every(x=>x.status==="loaded")&&getComputedStyle(document.documentElement).fontFamily.includes("Inter");}));
   assert.ok(await page.evaluate(async()=>{const f=await document.fonts.load('400 14px "JetBrains Mono Variable"',"AC 123");return f.length>0&&f.every(x=>x.status==="loaded");}));
+  const desktopVersion=JSON.parse(await readFile(new URL("../../desktop/src-tauri/tauri.conf.json",import.meta.url),"utf8")).version;
+  await page.getByTestId("nav-about").click();
+  assert.equal(await page.getByTestId("about-version").textContent(),desktopVersion);
+  await page.getByTestId("about-close").click();
   await mkdir("visual-evidence",{recursive:true});
   await page.getByTestId("home-panel").waitFor();
   assert.equal(await page.locator(".homeTile").count(),5);
@@ -947,6 +951,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.screenshot({path:"visual-evidence/workbench-register-fa.png"});
   await page.getByTestId("nav-about").click();
   assert.equal(await page.locator(".aboutTeam>div").count(),4);
+  assert.equal(await page.getByTestId("about-version").textContent(),desktopVersion.replace(/[0-9]/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]));
   assert.match(await page.getByRole("dialog",{name:"درباره مانو استودیو"}).textContent(),/سیاوش اسحقی/);
   await page.getByTestId("about-close").click();
   await page.getByRole("button",{name:"آموزش",exact:true}).first().click();
