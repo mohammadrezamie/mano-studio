@@ -74,3 +74,16 @@ fn explicit_shift_notation_and_diagnostics_never_guess(){
     let e=translate_guided(source).unwrap_err();
     assert_eq!(e.column,source.chars().position(|c|c=='1').unwrap()); // offset points to the space before the operand
 }
+
+#[test]
+fn classroom_shift_previews_match_independent_engine_outputs(){
+    for (source,expected) in [
+        ("AC ← AC << 3","CLE\nCIL\nCLE\nCIL\nCLE\nCIL"),
+        ("AC ← AC >> 2","CLE\nCIR\nCLE\nCIR"),
+        ("AC ← AC << 0","CMA\nCMA"),
+        ("AC ← AC >> 16","CLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR\nCLE\nCIR"),
+    ]{
+        let r=translate_guided(source).unwrap();assert!(r.guidance.is_some());
+        assert_eq!(r.lines.iter().map(|l|l.assembly.as_str()).collect::<Vec<_>>().join("\n"),expected);
+    }
+}
