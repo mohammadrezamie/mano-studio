@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "scope": "log-transcribed-independent-byte-audit-not-approval",
+  "run_id": 49171673107,
+  "head": "d5479288f02e9cb1d3cf9783ca706aa8d7590568",
+  "channels": {
+    "stable": {
+      "job_id": 151263687613,
+      "artifact_id": 16700555609,
+      "archive_sha256": "4a19e24974eb73c270b31717f17a262535b09e900a91488d53d7a3b491c806a9",
+      "archive_bytes": 1108,
+      "report": {
+        "schema": 1,
+        "runtime_sha256": "00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb",
+        "runtime_bytes": 295406344,
+        "agreement_sha256": "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460",
+        "mpl_sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+        "channel": "stable",
+        "version": "1.0.1",
+        "identifier": "io.manostudio.gen2",
+        "product_name": "Mano Studio Gen2",
+        "branch": "release/guarded-stable101-production-candidate",
+        "head": "a8af1d7f35e7b6e72d465f4ec8409deb963b4e1d",
+        "checkout": "0bdb0bd85ae2752471b370e8ae2a3ed1d5485023",
+        "tree": "b5446826d69a8bceab8e0a0aa8e5546cfb02ed63",
+        "run": 49167056246,
+        "run_name": "Stable 1.0.1 publisher-reviewed offline candidate",
+        "artifact": 16699401987,
+        "artifact_name": "stable101-offline-manual-guest-candidate-not-release",
+        "archive_bytes": 305083232,
+        "archive_sha256": "89a37d3da93193193bc961eeafe3f49e7802b2c87672de922b22e83ccd0d9fdc",
+        "setup_bytes": 305004303,
+        "setup_sha256": "7daf9047c4d1bf1861a380781b9f5d1308962ce965c3a440dfd837523ef09ce9",
+        "exe_bytes": 13270016,
+        "exe_sha256": "0673112a6b1e74e391c602cde2d737212bb5b012501d7133bc1fb3b0d3fa3655",
+        "verified_members": {
+          "MicrosoftEdgeWebView2RuntimeInstaller.exe": {
+            "bytes": 295406344,
+            "sha256": "00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb"
+          },
+          "mano-studio-gen2.exe": {
+            "bytes": 13270016,
+            "sha256": "0673112a6b1e74e391c602cde2d737212bb5b012501d7133bc1fb3b0d3fa3655"
+          },
+          "Evergreen-Agreement.txt": {
+            "bytes": 19475,
+            "sha256": "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460"
+          },
+          "option-ext-0.2.0.crate": {
+            "bytes": 7345,
+            "sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+          }
+        },
+        "archive_and_setup_bytes_verified": true,
+        "source_tree_verified": true,
+        "embedded_member_hashes_verified": true,
+        "fresh_authenticode_verification": false,
+        "actual_application_executed": false,
+        "actual_terms_accepted": false,
+        "manual_guest_test_authorized": false,
+        "offline_gate_approved": false,
+        "publication_approved": false,
+        "automatic_install_approved": false
+      }
+    },
+    "beta": {
+      "job_id": 151263687761,
+      "artifact_id": 16700237188,
+      "archive_sha256": "abf501a0b47d6ab32ee117a35c0d92e18dec8c2d9f3632bdeda4f283207e0297",
+      "archive_bytes": 1108,
+      "report": {
+        "schema": 1,
+        "runtime_sha256": "00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb",
+        "runtime_bytes": 295406344,
+        "agreement_sha256": "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460",
+        "mpl_sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+        "channel": "beta",
+        "version": "1.1.0-beta.3",
+        "identifier": "io.manostudio.gen2.beta",
+        "product_name": "Mano Studio Gen2 Beta",
+        "branch": "release/guarded-beta3-production-candidate",
+        "head": "65da62566e5b12f92a25997e4c4e2db279dc509f",
+        "checkout": "d4194a57430b4e63c996cc9534b53cb5ae5cf947",
+        "tree": "23d7d7c08138f23a3b3073b60a1e12bc209cc3b8",
+        "run": 49167139226,
+        "run_name": "Beta 3 publisher-reviewed offline candidate",
+        "artifact": 16699645068,
+        "artifact_name": "beta3-offline-manual-guest-candidate-not-release",
+        "archive_bytes": 305152901,
+        "archive_sha256": "6aa151702e4d0e21ffde4161a29accd7fd6456fb1715a0abc258d4a75e6dd8b6",
+        "setup_bytes": 305075605,
+        "setup_sha256": "9534bbe316ff038c420cce01063ce12be42507b327eda21a2cadf144abda26ac",
+        "exe_bytes": 17497088,
+        "exe_sha256": "cec45eacc3afb6a2d36c1ecc31a1e49cc043911e10df9cf6eb173f74083efe87",
+        "verified_members": {
+          "MicrosoftEdgeWebView2RuntimeInstaller.exe": {
+            "bytes": 295406344,
+            "sha256": "00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb"
+          },
+          "mano-studio-gen2.exe": {
+            "bytes": 17497088,
+            "sha256": "cec45eacc3afb6a2d36c1ecc31a1e49cc043911e10df9cf6eb173f74083efe87"
+          },
+          "Evergreen-Agreement.txt": {
+            "bytes": 19475,
+            "sha256": "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460"
+          },
+          "option-ext-0.2.0.crate": {
+            "bytes": 7345,
+            "sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+          }
+        },
+        "archive_and_setup_bytes_verified": true,
+        "source_tree_verified": true,
+        "embedded_member_hashes_verified": true,
+        "fresh_authenticode_verification": false,
+        "actual_application_executed": false,
+        "actual_terms_accepted": false,
+        "manual_guest_test_authorized": false,
+        "offline_gate_approved": false,
+        "publication_approved": false,
+        "automatic_install_approved": false
+      }
+    }
+  }
+}

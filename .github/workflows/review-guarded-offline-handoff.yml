@@ -1,0 +1,61 @@
+name: Stage reviewed offline inputs without execution
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/prepare_guarded_offline_review_kit.py'
+      - 'scripts/test_prepare_guarded_offline_review_kit.py'
+      - 'docs/release-evidence/retained-offline-byte-audit-20261214.json'
+      - 'docs/release-evidence/guarded-upgrade-prior-pins.json'
+      - '.github/workflows/review-guarded-offline-handoff.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stage:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Synthetic staging contracts
+        run: python -m unittest scripts.test_prepare_guarded_offline_review_kit
+      - name: Stage exact retained and prior inputs; never execute
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, tempfile
+          from pathlib import Path
+          from scripts.prepare_guarded_offline_review_kit import PINS, AUDITS, PRIORS, stage
+          channel=os.environ["CHANNEL"]
+          pin=json.loads(PINS.read_bytes())[channel]
+          audit=json.loads(AUDITS.read_bytes())["channels"][channel]
+          prior=json.loads(PRIORS.read_bytes())[channel]
+          repo="mohammadrezamie/mano-studio"
+          with tempfile.TemporaryDirectory() as tmp:
+              root=Path(tmp)
+              for artifact,name in ((pin["artifact"],"candidate.zip"),(audit["artifact_id"],"audit.zip")):
+                  with (root/name).open("xb") as out:
+                      subprocess.run(["gh","api",f"repos/{repo}/actions/artifacts/{artifact}/zip"],stdout=out,check=True,timeout=600)
+              name="ManoStudio-Setup-v"+prior["version"]+"-x64.exe"
+              subprocess.run(["gh","release","download","v"+prior["version"],"--repo",repo,"--pattern",name,"--output",str(root/"prior.exe")],check=True,timeout=600)
+              result=stage(root/"candidate.zip",root/"audit.zip",root/"prior.exe",root/"staged",pin,audit,prior)
+              Path("staging-record.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guarded-${{ matrix.channel }}-staging-record-not-approval
+          path: staging-record.json
+          if-no-files-found: error
+          retention-days: 30
