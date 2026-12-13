@@ -82,7 +82,14 @@ Both channels' three independent native reports were cross-checked in [run 49048
 
 ### Candidate highlights
 
-- Bidirectional RTL/Assembly conversion, improved diagnostics, classroom examples and protection against ac## Visual tour
+- Bidirectional RTL/Assembly conversion, improved diagnostics, classroom examples and protection against accidental project replacement.
+- Microprogram control, CPU organization, instruction/vector and binary16 pipeline laboratories.
+- Thirteen introductory bilingual guided units, 26 prediction exercises and 39 independent assessment questions; full textbook coverage remains in progress.
+- Typed reusable ALU/register, counter and RAM composition with shared-clock execution. Saved projects contain the expanded graph, not editable module hierarchy.
+
+These features describe the internal candidate, not all capabilities of the current public downloads. [Current product roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md) · [Release policy](docs/RELEASE_POLICY.md).
+
+## Visual tour
 
 These are original Chromium screenshots from successful workbench tests, not generated mockups. Development images are labeled separately from public release captures. Open the linked galleries for full-size screenshots and capture provenance.
 
