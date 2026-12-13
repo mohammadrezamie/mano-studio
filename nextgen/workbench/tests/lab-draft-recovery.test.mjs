@@ -171,3 +171,80 @@ test("Hiding the classroom window immediately checkpoints the latest unsaved dra
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("DMA keeps incomplete work across navigation and asks before a Home project replaces it",async()=>{
+ const url="http://127.0.0.1:4264";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4264","--strictPort"],{stdio:"ignore"});
+ const key="mano.classroom.session-draft.v1.cpu-dma";
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const recipe={source:"ORG 100\nCLA\nHLT\nEND",start:513,mode:"interleaved",
+   direction:{kind:"to_memory",words:[17]},schedule:["D","C"],watch:[513]};
+  const incoming={name:"replacement.mano",mimeType:"application/json",
+   buffer:Buffer.from(JSON.stringify({format:"mano-project",version:1,kind:"cpu-dma",payload:recipe}))};
+  for(const [lang,width] of [["en",1280],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:840}});
+   try{
+    const page=await context.newPage();page.setDefaultTimeout(5000);
+    const errors=[],egress=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await context.route("**/*",route=>{if(new URL(route.request().url()).origin===url)return route.continue();egress.push(route.request().url());return route.abort();});
+    await page.addInitScript(({lang,key})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const write=Storage.prototype.setItem;
+     Storage.prototype.setItem=function(name,value){
+      if(this===sessionStorage&&name===key&&window.failDmaStorage)throw new DOMException("Synthetic write failure","QuotaExceededError");
+      return write.call(this,name,value);
+     };
+    },{lang,key});
+    const get=id=>page.getByTestId(id);
+    const home=()=>get("nav-home").click();
+    const go=async()=>{await get("nav-learn").click();await get("jump-academy-io").click();};
+    const open=()=>get("home-project-input").setInputFiles(incoming);
+    const stored=()=>page.evaluate(key=>sessionStorage.getItem(key),key);
+    const source="ORG 100\n; یادداشت "+lang+"\n  INC";
+    await page.goto(url);await go();
+    await get("cpu-dma-source").fill(source);
+    await get("cpu-dma-direction").selectOption("from_memory");
+    await get("cpu-dma-payload").fill("");
+    await get("cpu-dma-schedule").fill("D ?");
+    await home();await go();
+    assert.equal(await get("cpu-dma-source").inputValue(),source);
+    assert.equal(await get("cpu-dma-direction").inputValue(),"from_memory");
+    assert.equal(await get("cpu-dma-payload").inputValue(),"");
+    assert.equal(await get("cpu-dma-schedule").inputValue(),"D ?");
+    assert.equal(await get("cpu-dma-save").isDisabled(),true);
+    await page.reload();await go();
+    assert.equal(await get("cpu-dma-schedule").inputValue(),"D ?");
+    const before=await stored();
+    await home();await open();
+    const keep=get("cpu-dma-keep");
+    await keep.waitFor();await page.waitForFunction(()=>document.activeElement?.dataset.testid==="cpu-dma-keep");
+    assert.equal(await get("cpu-dma-source").inputValue(),source);
+    assert.equal(await stored(),before);
+    await keep.press("Escape");
+    assert.equal(await get("cpu-dma-replace").count(),0);
+    assert.equal(await stored(),before);
+    await home();await open();await get("cpu-dma-apply").click();
+    assert.equal(await get("cpu-dma-source").inputValue(),recipe.source);
+    assert.equal(await get("cpu-dma-position").count(),0);
+    await home();await open();await get("cpu-dma-source").waitFor();
+    assert.equal(await get("cpu-dma-replace").count(),0,"same recipe must not create a replacement prompt");
+    assert.equal(await get("cpu-dma-schedule").inputValue(),"D C");
+
+    await page.evaluate(()=>{window.failDmaStorage=true;});
+    await get("cpu-dma-schedule").fill("C D C");
+    await get("lab-recovery-cpu-dma").waitFor();
+    assert.equal(await stored(),null,"failed checkpoint must not advertise older data");
+    assert.equal(await get("cpu-dma-schedule").inputValue(),"C D C");
+    await page.evaluate(()=>{window.failDmaStorage=false;});
+    await get("cpu-dma-schedule").fill("C D");
+    await get("lab-recovery-cpu-dma").waitFor({state:"hidden"});
+    assert.equal(JSON.parse(await stored()).draft.schedule,"C D");
+    assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
