@@ -1,3 +1,15 @@
+## 2026-12-13 — consolidated polling learning milestone
+
+The guided 26-checkpoint ISZ polling lesson and independent two-byte backpressure exercise now share one bilingual panel, source replacement confirmation and existing native live controls. The free experiment loads a distinct original program and never claims the fixed guided comparison. Both native matrices are retained: 257 byte pairs for the counter program and 1,024 configurations for the drain-loop program, each original and RTL-rebuilt. Full native/React qualification pending. Graphify 78db0e9 main-only consulted; exact stacked branch sources reviewed.
+
+## 2026-12-13 — interactive Basic Computer polling lesson
+
+A bilingual native-session guide loads an original two-byte polling program only after existing source replacement confirmation. Learners explicitly execute instruction boundaries and device actions, with 26 literal checkpoints across 97 clocks and five non-clock device events. Reference comparison rejects changed image, wrong device event, wrong memory write and divergent outcomes. Shared fixture connects JS observation checks and the native RTL/Assembly round-trip test across the byte domain. No duplicate CPU or automatic device action. Focused JS checks performed; integrated native and browser qualification pending. Graphify 92ff61d main-only consulted, exact forward debugger/core inspected.
+
+## 2026-12-13 — native lesson trace feedback
+
+The exact original lesson graph and edge count now identify a reference trace; native recorded output is compared with literal checkpoints. Shows matched/different values and jumps to each observed edge, with no second simulation or grade. Any changed topology, input or edge count is not labeled as an original lesson. Existing native response validation and invalidation remain authoritative. Focused mutation checks and bilingual browser regression added. Integrated qualification pending. Graphify 92ff61d main-only consulted; exact forward architecture and lesson sources inspected.
+
 ## 2026-12-13 — six guided native module recipes
 
 Bilingual original lesson catalog with accumulator/memory, mux/register, ALU carry and zero, counter/decoder, shift register, and RAM write/read. Editable recipes load into the independent authoring history, not the active graph; answers are explicitly for original lesson inputs. Shared exact flattened graph fixture binds JS compiler and native Rust tests with 24 literal checkpoints. No new runtime or simulator. Focused graph checks executed; integrated native/browser gates pending. Graphify 25a8c28 main-only consulted and exact forward source reviewed.

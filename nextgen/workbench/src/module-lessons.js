@@ -1,5 +1,5 @@
 // Original guided module recipes. The native architecture engine remains the only executor.
-import {accumulatorMemoryRecipe,compileModules} from "./module-composition.js";
+import {accumulatorMemoryRecipe,compileModules,validatedModuleRecipe} from "./module-composition.js";
 const c=(id,width,value)=>({id,kind:"constant",params:{width,value}});
 const p=(id,kind,params)=>({id,kind,params});
 const w=(from,output,to,input)=>({from,output,to,input});
@@ -39,4 +39,24 @@ export function moduleLessonCheckpoints(id){
  const item=library.find(l=>l.id===id);
  if(!item)throw Error("MODULE_LESSON");
  return item.checkpoints.map(([edge,part,values])=>({edge,part,values:[...values]}));
+}
+
+
+// Match the exact original native graph and edge count, not a title or a
+// mutable draft. Layout is presentation-only; edited graphs are experiments.
+export function matchModuleLesson(graph){
+ for(const item of moduleLessons){
+  try{validatedModuleRecipe(loadModuleLesson(item.id),graph);return item;}catch{/* Not the exact reference graph. */}
+ }
+ return null;
+}
+export function reviewModuleLessonTrace(graph,frames){
+ const lesson=matchModuleLesson(graph);
+ if(!lesson||!Array.isArray(frames)||frames.length!==graph.steps+1||!frames.every((f,i)=>f&&f.edge===i&&f.outputs&&typeof f.outputs==="object"))return null;
+ const checkpoints=moduleLessonCheckpoints(lesson.id).map(c=>{
+  const output=Object.hasOwn(frames[c.edge].outputs,c.part)?frames[c.edge].outputs[c.part]:null;
+  const actual=Array.isArray(output)&&output.every(x=>Number.isInteger(x)&&x>=0&&x<=65535)?[...output]:null;
+  return {...c,actual,passed:actual!==null&&actual.length===c.values.length&&actual.every((v,i)=>v===c.values[i])};
+ });
+ return {lesson,checkpoints,passed:checkpoints.filter(c=>c.passed).length,total:checkpoints.length};
 }

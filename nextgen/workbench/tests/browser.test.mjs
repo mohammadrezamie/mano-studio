@@ -5024,6 +5024,7 @@ test("Expanded word-component catalog, three-output ALU and RAM native replay",a
  window.__TAURI__={core:{invoke:async(command,args)=>{
  if(command!=="trace_architecture")return {};
  window.expandedCalls.push(args);
+ if(args.parts.some(p=>p.id==="ALU_N"))return {frames:[{edge:0,outputs:{A_C:[255],B_C:[1],Op_C:[0],ALU_N:[window.expandedBad?1:0,1,1],Value_P:[0],Carry_P:[1],Zero_P:[1]}}]};
  if(args.parts.some(p=>p.kind==="alu"))return {frames:[{edge:0,outputs:{A:[255],B:[1],Op:[0],ALU:[0,1,window.expandedBad?2:1],Flag:[1]}}]};
  return {frames:Array.from({length:17},(_,edge)=>({edge,outputs:{Count:[edge%16],En:[1],Reset:[0],Data:[165],Mem:[edge===16?165:0],Decode:[1<<(edge%16)],Display:[edge===16?165:0]}}))};
  }}};
@@ -5036,6 +5037,9 @@ test("Expanded word-component catalog, three-output ALU and RAM native replay",a
  await page.evaluate(()=>window.expandedBad=true);await get("arch-run").click();await get("arch-error").waitFor();assert.equal(await get("arch-position").count(),0);
  await get("arch-memory").click();await get("arch-steps").fill("16");await get("arch-run").click();await get("arch-position").waitFor();assert.equal(await get("arch-value-Mem").textContent(),"OUT 00");
  await get("arch-last").click();assert.equal(await get("arch-value-Mem").textContent(),"OUT A5");assert.equal(await get("arch-value-Decode").textContent(),"Y 0001");
+ await page.evaluate(()=>window.expandedBad=false);await get("module-designer").locator("summary").click();await get("module-lesson-select").selectOption("alu_flags");await get("module-lesson-load").click();await get("module-apply").click();await get("arch-apply").click();await get("arch-run").click();await get("module-lesson-trace").waitFor();assert.equal(await get("module-lesson-trace").getAttribute("data-passed"),"4");await get("module-lesson-edge-0").click();assert.equal(await get("arch-position").textContent(),"0 / 0");
+ await page.evaluate(()=>window.expandedBad=true);await get("arch-run").click();await get("module-lesson-trace").waitFor();assert.equal(await get("module-lesson-trace").getAttribute("data-passed"),"3");assert.equal(await get("module-lesson-check-0").getAttribute("data-passed"),"false");
+ await get("arch-steps").fill("1");assert.equal(await get("module-lesson-trace").count(),0);
  await get("arch-empty").click();await get("arch-kind").selectOption("decoder");assert.equal(await get("arch-width").inputValue(),"4");assert.equal(await get("arch-width").isDisabled(),true);await get("arch-add").click();assert.match(await get("arch-canvas-out-P1-0").getAttribute("aria-label"),/16 bit output/);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
@@ -5178,5 +5182,71 @@ test("Browser source backups keep the full extension on long multilingual names"
    assert.equal(download.suggestedFilename(),suggested);
    assert.equal(await readFile(await download.path(),"utf8"),item.input);
   }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Guided polling routes every explicit native action and isolates the independent challenge in both languages",async()=>{
+ const url="http://127.0.0.1:4307";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4307","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const {pollingImage,pollingStages}=await import("../src/polling-lesson.js");
+  for(const lang of ["en","fa"]){const page=await browser.newPage();try{
+   await page.addInitScript(({lang,image,stages})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.pollCalls=[];window.pollFaults=[];
+    let session=0,revision=0,stageIndex=0,trace=null;
+    const current=()=>trace.device_events.at(-1)?.clock===trace.frames.length?trace.device_events.at(-1).registers:trace.frames.at(-1)?.registers??trace.initial;
+    const need=(condition,message)=>{if(!condition){window.pollFaults.push(message);throw Error(message);}};
+    // This stub returns literal reference observations, not a simulator. Native Rust tests execute the real programs independently.
+    window.__TAURI__={core:{invoke:async(command,args)=>{
+     window.pollCalls.push({command,args});
+     if(command==="cpu_debug_start"){
+      session++;revision=0;stageIndex=0;
+      const c=args.config,initial={pc:256,ar:0,dr:0,ir:0,ac:c.ac,sc:0,i:false,e:c.e,input:c.input,output:0,fgi:c.fgi,fgo:c.fgo,ien:false,r:false,tr:0,running:true};
+      trace={image:c.ac===0?image:[],initial,frames:[],device_events:[],stop:"READY"};
+      return {session,revision,trace:structuredClone(trace)};
+     }
+     if(command!=="cpu_debug_advance"&&command!=="cpu_debug_device")return {};
+     need(!!trace&&session===1&&args.session===session&&args.expectedRevision===revision&&args.expectedClocks===trace.frames.length,"wrong session, revision or clock");
+     const s=stages[stageIndex++];need(!!s,"extra action");
+     const before=current();
+     const final={...before,pc:s.pc,ir:s.ir,ac:s.ac,sc:0,fgi:s.fgi,fgo:s.fgo,output:s.output,running:s.running,input:s.kind==="input"?s.byte:before.input};
+     if(s.kind==="step"){
+      need(command==="cpu_debug_advance"&&args.untilBoundary===true&&args.budget===7&&args.breakpoint===null,"wrong instruction advance");
+      const clocks=s.clock-trace.frames.length;need(clocks>=4&&clocks<=7,"wrong literal checkpoint distance");
+      for(let i=0;i<clocks;i++){
+       const last=i===clocks-1;
+       trace.frames.push({timing:i,rtl:"—",source_line:null,memory_read:i===1?[before.pc,s.ir]:null,memory_write:last&&s.write!==null?[0x301,s.write]:null,registers:last?final:{...before,sc:i+1,ir:i>=1?s.ir:before.ir,pc:i>=1?(before.pc+1)&0xfff:before.pc}});
+      }
+      trace.stop=s.running?"INSTRUCTION":"HALT";
+     }else{
+      need(command==="cpu_debug_device"&&args.action?.kind===(s.kind==="input"?"input":"acknowledge_output")&&(s.kind!=="input"||args.action.byte===s.byte)&&trace.frames.length===s.clock,"wrong explicit device action");
+      trace.device_events.push({clock:s.clock,kind:s.kind,byte:s.byte,registers:final});
+     }
+     revision++;
+     return {session,revision,trace:structuredClone(trace)};
+    }}};
+   },{lang,image:pollingImage,stages:pollingStages});
+   const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-cpu").click();await get("cpu-polling-lesson").locator("summary").click();
+   const original=await get("cpu-source").inputValue();await get("cpu-polling-load").click();await get("cpu-example-cancel").click();assert.equal(await get("cpu-source").inputValue(),original);
+   await get("cpu-polling-load").click();await get("cpu-example-confirm").click();assert.match(await get("cpu-source").inputValue(),/WAITIN, SKI/);assert.equal(await get("cpu-polling-start").isEnabled(),true);
+   assert.equal(await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length),0);
+   await get("cpu-polling-start").click();await get("cpu-polling-next").waitFor();assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),"0");
+   for(let i=0;i<pollingStages.length;i++){
+    await get("cpu-polling-next").click();
+    await page.waitForFunction(n=>document.querySelector('[data-testid="cpu-polling-progress"]')?.getAttribute("data-completed")===String(n),i+1);
+    assert.equal(await get("cpu-polling-progress").getAttribute("data-completed"),String(i+1));
+    assert.equal(await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")).length),i+2);
+   }
+   assert.equal(await get("cpu-polling-progress").getAttribute("data-status"),"complete");assert.equal(await get("cpu-polling-next").count(),0);
+   const calls=await page.evaluate(()=>window.pollCalls.filter(x=>x.command.startsWith("cpu_debug_")));assert.equal(calls.length,27);assert.equal(calls[0].args.config.fgo,false);assert.equal(calls[0].args.config.e,true);assert.equal(calls.filter(x=>x.command==="cpu_debug_device").length,5);
+   assert.deepEqual(await page.evaluate(()=>window.pollFaults),[]);
+   const guided=await get("cpu-source").inputValue();await get("cpu-polling-challenge-load").click();await get("cpu-example-cancel").click();assert.equal(await get("cpu-source").inputValue(),guided);assert.equal(await get("cpu-polling-progress").getAttribute("data-status"),"complete");
+   await get("cpu-polling-challenge-load").click();await get("cpu-example-confirm").click();assert.match(await get("cpu-source").inputValue(),/DRAIN, SKO/);assert.equal(await get("cpu-polling-next").count(),0);assert.equal(await get("cpu-polling-start").isDisabled(),true);
+   await get("cpu-polling-challenge-start").click();await page.waitForFunction(()=>window.pollCalls.filter(x=>x.command==="cpu_debug_start").length===2);const challengeCalls=await page.evaluate(()=>window.pollCalls.filter(x=>x.command==="cpu_debug_start"));assert.deepEqual(challengeCalls[1].args.config,{ac:0xa500,e:true,input:0,fgi:false,fgo:true});assert.equal(await get("cpu-polling-progress").getAttribute("data-status"),"waiting");assert.equal(await get("cpu-polling-next").count(),0);
+   await get("cpu-source").fill("HLT");assert.equal(await get("cpu-polling-next").count(),0);
+  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
