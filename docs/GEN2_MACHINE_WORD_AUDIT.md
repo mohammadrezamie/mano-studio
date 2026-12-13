@@ -14,3 +14,8 @@ Final grouped review adds 56 literal direct/indirect and boundary address cases,
 
 
 Post-retarget classroom refinement: inspect exact 16-bit reference/rebuilt values, XOR mask and differing bit positions in either direction, without implying a missing word is zero or equating equal data bits with equal instruction/data kind. Focused V8 5 test bodies / 25018 assertions passed; browser syntax verified, native/Rust/Node/Playwright checks required. No extra native operation or dependency. This coherent refinement triggers qualification against the actual develop base after retarget.
+
+
+## Classroom evidence export (forward development)
+
+Both audit panels now offer explicit complete JSON/CSV report copy, including all validated rows rather than the visible filtered page, exact hexadecimal words, missing values, entry, omissions, data kind, XOR and bit positions. The report states that original RTL semantics, execution, timing and interrupt equivalence are not proven, and identifies the generated-versus-displayed RTL method. No user source text, network, automatic clipboard write, file-system capability or new dependency. Clipboard rejection exposes the full text for manual copy, with request invalidation when a translation changes or leaves the active panel. Tests include 4096 rows, entry-only mismatch, invalid replies and both UI languages. Graphify Mano a2b6e4f and current exact forward source consulted. Qualification pending; frozen release candidates untouched.

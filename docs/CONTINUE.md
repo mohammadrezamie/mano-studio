@@ -1,3 +1,7 @@
+## 2026-12-13 — classroom audit report copy
+
+Copy complete JSON or CSV from either machine-word audit, with explicit scope, omissions, entry, XOR and bit differences. See [audit report](GEN2_MACHINE_WORD_AUDIT.md#classroom-evidence-export-forward-development). Frozen releases unaffected; integrated checks pending.
+
 ## 2026-12-13 — cancel a pending Circuit Lab import
 
 Circuit Lab keeps deliberate background imports. Use Cancel import while a read or evaluation is pending to retain the current diagram and restore keyboard focus to Open. See [status](STATUS.md#2026-12-13--explicit-cancellation-of-a-pending-circuit-lab-import). The offline installer qualification remains separately tracked in #719.

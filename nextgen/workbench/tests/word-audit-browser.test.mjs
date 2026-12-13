@@ -12,7 +12,8 @@ test("Both translator audits preserve scope, distinguish differences and suppres
    const page=await browser.newPage({viewport:{width:1024,height:768}});
    try{
     await page.addInitScript(lang=>{
-     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.auditCalls=[];window.auditMode="ok";
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.auditCalls=[];window.auditMode="ok";window.copiedReports=[];
+     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{if(window.blockClipboard)throw Error("blocked");window.copiedReports.push(text);}}});
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
       if(command==="translate_assembly"&&args.mode==="program")return {rtl:"MANO-PROGRAM 1\nENTRY 100\nWORD 100 7800\nT3: AC ← 0, SC ← 0\nDATA 200 0001\nEND-PROGRAM",lines:[2],data_words:0,symbolic:true,layout_omitted:false,program:{entry:256,words:2,data_words:1}};
@@ -41,6 +42,10 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("rtl-audit-select-1").click();await get("rtl-audit-bit-detail").waitFor();
     assert.match(await get("rtl-audit-xor").innerText(),/0801/);
     assert.equal(await get("rtl-audit-bit-detail").locator("code[data-changed=true]").count(),4);
+    await get("rtl-audit-copy-report").click();await page.waitForFunction(()=>window.copiedReports.length===1);
+    const report=JSON.parse(await page.evaluate(()=>window.copiedReports[0]));assert.equal(report.rows[0].xor,"0801");assert.equal(report.matches,false);assert.equal(report.cpu_execution_equivalence_proven,false);
+    await get("rtl-audit-report-format").selectOption("csv");await page.evaluate(()=>window.blockClipboard=true);await get("rtl-audit-copy-report").click();await get("rtl-audit-report-fallback").waitFor();assert.match(await get("rtl-audit-report-fallback").inputValue(),/7800,false,7001,false,false,word,0801/);
+    await page.evaluate(()=>window.blockClipboard=false);
     await page.evaluate(()=>window.auditMode="defer");await get("rtl-audit-run").click();await page.waitForFunction(()=>typeof window.finishAudit==="function");
     await get("rtl-source").fill("S ← 0");await page.evaluate(()=>window.finishAudit());assert.equal(await get("rtl-word-audit").count(),0);
     await page.evaluate(()=>window.auditMode="ok");
@@ -53,6 +58,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();
     assert.equal(await get("reverse-audit-entry").innerText(),"ENTRY 100 → 100");
     assert.match(await get("reverse-audit-row-512").innerText(),/0001 · DATA/);
+    await get("reverse-audit-copy-report").click();await page.waitForFunction(()=>window.copiedReports.length===2);const full=JSON.parse(await page.evaluate(()=>window.copiedReports[1]));assert.equal(full.scope,"allocated-memory-image");assert.equal(full.expected_entry,"100");assert.equal(full.rows[1].reference.data,true);
     await page.evaluate(()=>window.auditMode="bad");await get("reverse-audit-run").click();await get("reverse-audit-error").waitFor();
     assert.equal(await get("reverse-audit-status").count(),0);
    }finally{await page.close();}
