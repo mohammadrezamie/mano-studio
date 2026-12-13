@@ -95,3 +95,18 @@ test("rename keeps connectivity, duplicate preserves parameters without copying 
  assert.equal(copy.links.length,changed.links.length);
  assert.throws(()=>m.compileModules(copy),/MODULE_UNCONNECTED/);
 });
+
+test("draft diagnostics locate missing inputs and invalid wires without touching recipe",()=>{
+ const recipe=m.accumulatorMemoryRecipe();
+ const missing={...recipe,links:recipe.links.slice(1)};
+ assert.deepEqual(m.moduleDraftDiagnostics(missing).missing,[{id:"Acc",port:"enable",width:1}]);
+ const mismatch=structuredClone(recipe);mismatch.instances.find(i=>i.id==="Operand").params.width=8;
+ const d=m.moduleDraftDiagnostics(mismatch);assert.equal(d.wires.find(w=>w.link.to==="Acc"&&w.link.input==="operand").reason,"MODULE_WIDTH");
+ assert.ok(d.missing.some(p=>p.id==="Acc"&&p.port==="operand"&&p.width===16));
+ const dup={...recipe,links:[...recipe.links,recipe.links[0]]};
+ assert.equal(m.moduleDraftDiagnostics(dup).wires.at(-1).reason,"MODULE_DRIVER");
+ const invalid=structuredClone(recipe);invalid.instances[0].params.value=2;
+ assert.deepEqual(m.moduleDraftDiagnostics(invalid).invalid,["Enable"]);
+ assert.equal(m.moduleDraftDiagnostics(invalid).wires[0].reason,"MODULE_PORT");
+ assert.equal(m.moduleDraftDiagnostics(recipe).missing.length,0);assert.equal(recipe.links.length,10);
+});

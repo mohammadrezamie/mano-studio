@@ -1,3 +1,7 @@
+## 2026-12-13 — visual module map and local transaction recovery
+
+The custom module composer now renders an inspectable module-level connection map, shows invalid wires and precise missing inputs, and has independent bounded undo/redo for local edits (including clearing or loading examples). Module-level map never executes or changes the active graph; existing native graph confirmation remains the only apply path. Keyboard activation locates the corresponding editor and local shortcuts do not undo the active project. Focused diagnostics and browser checks authored; full qualification pending.
+
 ## 2026-12-13 — complete native word-module catalog and identity editing
 
 Expand the local composer from five to seventeen types: twelve additional exact native primitive wrappers with explicit typed ports, rename with incident wire preservation, duplicate without implicit drivers, retain positions of surviving expanded nodes, bilingual controls and independent port/order regression tests. No new native execution engine, no release change. Full integrated qualification remains pending.

@@ -140,3 +140,19 @@ export function duplicateModuleInstance(recipe,idValue){
  const copy=next.instances.at(-1);
  return {...next,instances:[...next.instances.slice(0,-1),{...copy,params:{...original.params}}]};
 }
+
+/** Explain incomplete drafts without modifying or executing them. */
+export function moduleDraftDiagnostics(recipe){
+ const valid=new Map(),invalid=[],missing=[],wires=[],driven=new Set();
+ for(const instance of recipe.instances){
+  try{valid.set(instance.id,describeModule(instance));}catch{invalid.push(instance.id);}
+ }
+ for(const l of recipe.links){
+  const out=valid.get(l.from)?.outputs.find(p=>p.name===l.output),input=valid.get(l.to)?.inputs.find(p=>p.name===l.input),key=l.to+":"+l.input;
+  const reason=!out||!input?"MODULE_PORT":out.width!==input.width?"MODULE_WIDTH":driven.has(key)?"MODULE_DRIVER":null;
+  if(!reason)driven.add(key);
+  wires.push({link:l,reason,width:out?.width??null});
+ }
+ for(const [id,ports] of valid)for(const p of ports.inputs)if(!driven.has(id+":"+p.name))missing.push({id,port:p.name,width:p.width});
+ return {invalid,missing,wires};
+}

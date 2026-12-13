@@ -4947,6 +4947,12 @@ test("Spatial architecture project preserves layout and validated topology in bo
  await get("module-target").selectOption("M2:data");await get("module-source").selectOption("M1:value");await get("module-connect").click();
  assert.equal(await get("module-validation").getAttribute("data-valid"),"true");
  await get("module-param-M1-width").selectOption("8");assert.equal(await get("module-apply").isDisabled(),true);
+ assert.equal(await get("module-map-wire-0").getAttribute("data-invalid"),"true");
+ assert.equal(await get("module-wire-status-0").getAttribute("data-invalid"),"true");
+ await get("module-undo").click();assert.equal(await get("module-apply").isEnabled(),true);
+ await get("module-redo").click();assert.equal(await get("module-apply").isDisabled(),true);
+ await get("module-map-node-M1").focus();await get("module-map-node-M1").press("Enter");assert.equal(await get("module-instance-M1").evaluate(el=>document.activeElement===el),true);
+ 
  await get("module-param-M2-width").selectOption("8");assert.equal(await get("module-apply").isEnabled(),true);
  await get("module-rename-M1").click();await get("module-new-id").fill("M2");assert.equal(await get("module-confirm-id").isDisabled(),true);
  await get("module-new-id").fill("Source");await get("module-confirm-id").click();assert.equal(await get("module-apply").isEnabled(),true);

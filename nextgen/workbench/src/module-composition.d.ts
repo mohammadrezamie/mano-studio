@@ -16,3 +16,4 @@ export function availableModuleLinks(recipe:ModuleRecipe):{to:string;input:strin
 export function connectModulePorts(recipe:ModuleRecipe,connection:ModuleLink):ModuleRecipe;
 export function renameModuleInstance(recipe:ModuleRecipe,oldId:string,newId:string):ModuleRecipe;
 export function duplicateModuleInstance(recipe:ModuleRecipe,id:string):ModuleRecipe;
+export function moduleDraftDiagnostics(recipe:ModuleRecipe):{invalid:string[];missing:{id:string;port:string;width:number}[];wires:{link:ModuleLink;reason:string|null;width:number|null}[]};

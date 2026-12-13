@@ -1,5 +1,7 @@
-import {useState} from "react";
-import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,renameModuleInstance,duplicateModuleInstance,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
+import {useRef,useState} from "react";
+import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
+import {ModuleTopology} from "./ModuleTopology";
+import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,renameModuleInstance,duplicateModuleInstance,moduleDraftDiagnostics,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
 import {diagnoseGraph} from "./architectureDiagnostics";
 import {syncLayout,type ArchitectureProject} from "./architectureProject";
 
@@ -9,7 +11,8 @@ const emptyRecipe=():ModuleRecipe=>({version:1,clock:"single_edge",steps:4,insta
 export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void}){
  const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
  const label=(key:string)=>labels[key]?.[fa?1:0]??key;
- const [draft,setDraft]=useState<ModuleRecipe>(emptyRecipe),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
+ const [history,setHistory]=useState(()=>beginHistory(emptyRecipe())),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
+ const draft=history.present,diag=moduleDraftDiagnostics(draft),panel=useRef<HTMLDetailsElement>(null);
  const choices=availableModuleLinks(draft);
  const dest=choices.find(p=>p.to+":"+p.input===target);
  const src=dest?.sources.find(p=>p.from+":"+p.output===source);
@@ -20,12 +23,17 @@ export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"f
   if(issues.length)throw Error(issues[0].code);
   project={...graph,layout:syncLayout(graph.parts),recipe:validatedModuleRecipe(draft,graph)};
  }catch(e){error=e instanceof Error?e.message:"MODULE_FORMAT";}
- function change(next:ModuleRecipe){setDraft(next);setTarget("");setSource("");setRename(null);}
+ function resetSelection(){setTarget("");setSource("");setRename(null);}
+ function change(next:ModuleRecipe){setHistory(h=>commitHistory(h,next,(a,b)=>JSON.stringify(a)===JSON.stringify(b)));resetSelection();}
+ function undo(){setHistory(undoHistory);resetSelection();}
+ function redo(){setHistory(redoHistory);resetSelection();}
+ function inspect(id:string){const element=panel.current?.querySelector<HTMLElement>('[data-testid="module-instance-'+id+'"]');element?.focus({preventScroll:true});element?.scrollIntoView({block:"nearest"});}
+
  function setParam(instance:ModuleInstance,key:string,value:number){
   change({...draft,instances:draft.instances.map(i=>i.id===instance.id?{...i,params:{...i.params,[key]:value}}:i)});
  }
  function addLink(){if(!dest||!src||blocked)return;change(connectModulePorts(draft,{from:src.from,output:src.output,to:dest.to,input:dest.input}));}
- return <details className="architectureHelp moduleComposer" data-testid="module-designer">
+ return <details className="architectureHelp moduleComposer" data-testid="module-designer" ref={panel} onKeyDown={e=>{if(blocked||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=="z"&&e.key.toLowerCase()!=="y"||(e.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]"))return;e.preventDefault();e.stopPropagation();if(e.shiftKey||e.key.toLowerCase()==="y")redo();else undo();}}>
   <summary>{tr("Design your own module project","طراحی پروژه ماژولی دلخواه")}</summary>
   <p>{tr("Build a local recipe, connect equal-width ports, then review and apply the expanded circuit. The active project remains unchanged until confirmation.","ابتدا ساختار محلی را بسازید، درگاه‌های هم‌عرض را متصل کنید و سپس مدار بازشده را تأیید کنید. تا زمان تأیید، پروژه فعال تغییر نمی‌کند.")}</p>
   <div className="seqControls">
@@ -35,9 +43,11 @@ export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"f
    <label>{tr("Clock edges","لبه‌های ساعت")}<input type="number" min={0} max={128} data-testid="module-edges" disabled={blocked} value={Number.isNaN(draft.steps)?"":draft.steps} onChange={e=>change({...draft,steps:e.target.valueAsNumber})}/></label>
   </div>
   <div className="seqControls"><label>{tr("Module type","نوع ماژول")}<select data-testid="module-kind" disabled={blocked} value={kind} onChange={e=>setKind(e.target.value)}>{moduleKinds.map(k=><option key={k} value={k}>{label(k)}</option>)}</select></label><button data-testid="module-add" disabled={blocked||draft.instances.length>=32} onClick={()=>change(addModuleInstance(draft,kind))}>{tr("Add module","افزودن ماژول")}</button></div>
+  <div className="seqControls"><button data-testid="module-undo" disabled={blocked||!history.past.length} onClick={undo}>{tr("Undo module edit","واگرد تغییر ماژول")}</button><button data-testid="module-redo" disabled={blocked||!history.future.length} onClick={redo}>{tr("Redo module edit","انجام دوباره تغییر ماژول")}</button></div>
+  <ModuleTopology recipe={draft} lang={lang} label={label} onInspect={inspect}/>
   <div className="moduleInstanceGrid">{draft.instances.map(i=>{
    let ports:ReturnType<typeof describeModule>|null=null;try{ports=describeModule(i);}catch{/* Incomplete local values. */}
-   return <article className="moduleInstance" key={i.id} data-testid={"module-instance-"+i.id}>
+   return <article className="moduleInstance" key={i.id} tabIndex={-1} data-testid={"module-instance-"+i.id}>
     <h3><bdi>{i.id}</bdi> · {label(i.kind)}</h3>
     <div className="seqControls">
      <button data-testid={"module-rename-"+i.id} disabled={blocked} onClick={()=>setRename({id:i.id,value:i.id})}>{tr("Rename","تغییر نام")}</button>
@@ -54,7 +64,8 @@ export function ModuleComposer({lang,active,steps,blocked,onApply}:{lang:"en"|"f
    <label>{tr("Compatible output","خروجی هم‌عرض")}<select data-testid="module-source" value={source} disabled={blocked||!dest} onChange={e=>setSource(e.target.value)}><option value="">{tr("Choose output","انتخاب خروجی")}</option>{dest?.sources.map(p=><option key={p.from+":"+p.output} value={p.from+":"+p.output}>{p.from}.{p.output}</option>)}</select></label>
    <button data-testid="module-connect" disabled={blocked||!dest||!src||draft.links.length>=192} onClick={addLink}>{tr("Connect","اتصال")}</button>
   </div>
-  <div className="moduleWireList">{draft.links.map((l,n)=><div key={l.to+":"+l.input}><bdi>{l.from}.{l.output} → {l.to}.{l.input}</bdi><button data-testid={"module-unlink-"+n} disabled={blocked} onClick={()=>change({...draft,links:draft.links.filter((_,index)=>index!==n)})}>{tr("Disconnect","قطع اتصال")}</button></div>)}</div>
+  <div className="moduleWireList">{diag.wires.map(({link:l,reason,width},n)=><div key={n} data-invalid={!!reason} data-testid={"module-wire-status-"+n}><bdi>{l.from}.{l.output} → {l.to}.{l.input} {width===null?"":" · "+width+" bit"}</bdi>{reason&&<span>{errors[reason]?.[fa?1:0]??reason}</span>}<button data-testid={"module-unlink-"+n} disabled={blocked} onClick={()=>change({...draft,links:draft.links.filter((_,index)=>index!==n)})}>{tr("Disconnect","قطع اتصال")}</button></div>)}</div>
+  {diag.missing.length>0&&<div className="moduleMissing" data-testid="module-missing"><strong>{tr("Required inputs","ورودی‌های ضروری")}</strong>{diag.missing.map(p=><button key={p.id+":"+p.port} data-testid={"module-missing-"+p.id+"-"+p.port} disabled={blocked} onClick={()=>{setTarget(p.id+":"+p.port);setSource("");panel.current?.querySelector<HTMLElement>('[data-testid="module-target"]')?.focus();}}><bdi>{p.id}.{p.port} · {p.width} bit</bdi></button>)}</div>}
   <p role="status" data-testid="module-validation" data-valid={!!project}>{project?tr("Ready: "+project.parts.length+" components, "+project.links.length+" wires.","آماده: "+project.parts.length+" قطعه، "+project.links.length+" اتصال."):(errors[error]?.[fa?1:0]??tr("Add valid modules and connect all inputs.","ماژول معتبر اضافه و همه ورودی‌ها را متصل کنید."))}</p>
   <button data-testid="module-apply" disabled={blocked||!project} onClick={()=>project&&onApply(project)}>{tr("Review and apply project","بررسی و اعمال پروژه")}</button>
  </details>;
