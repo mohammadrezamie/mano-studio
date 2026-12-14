@@ -196,3 +196,58 @@ test("Far-away origin and diagnostic jumps reveal the selected text through soft
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("All translator gaps are reachable with bounded pages and localized row search",async()=>{
+ const url="http://127.0.0.1:4398";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4398","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let ready=false;for(let i=0;i<100;i++){try{ready=(await fetch(url)).ok;if(ready)break;}catch{}await new Promise(r=>setTimeout(r,200));}assert.ok(ready);
+  browser=await chromium.launch();
+  const lines=Array.from({length:45},(_,i)=>i+1);
+  const origins=lines.map(n=>[n,2*n,2*n]);
+  const assembly=lines.flatMap(n=>["# unmapped "+n,"CLA"]).join("\n")+"\n# last gap";
+  const rtl=lines.flatMap(n=>["# unmapped "+n,"AC ← 0"]).join("\n")+"\n# last gap";
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:520,height:790}});
+   try{
+    await page.addInitScript(({lang,lines,origins,assembly,rtl})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.__TAURI__={core:{invoke:async(command)=>{
+      if(command==="translate_rtl")return {assembly,lines,guidance:null,origins};
+      if(command==="translate_assembly")return {rtl,lines,data_words:0,symbolic:false,layout_omitted:false,origins};
+      return {};
+     }}};
+    },{lang,lines,origins,assembly,rtl});
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);await get("nav-rtl").click();
+    if(!await get("rtl-source").isVisible())await get("rtl-editor-toggle").click();
+    for(const id of ["rtl","reverse"]){
+     if(id==="reverse")await get("direction-reverse").click();
+     await get(id+"-source").fill(Array(45).fill(id==="rtl"?"AC ← 0":"CLA").join("\n"));
+     await get(id+"-convert").click();
+     await get(id+"-origins").locator("summary").first().click();
+     await get(id+"-origin-gaps").locator("summary").click();
+     const search=get(id+"-gap-search"),next=get(id+"-gap-next"),prev=get(id+"-gap-prev");
+     assert.match(await get(id+"-gap-page").textContent(),/1 \/ 3 · 46 \/ 46/);
+     assert.equal(await get(id+"-gap-results").getByRole("button").count(),20);
+     await next.press("Enter");await next.press("Enter");
+     assert.match(await get(id+"-gap-page").textContent(),/3 \/ 3/);
+     assert.equal(await next.getAttribute("aria-disabled"),"true");
+     assert.equal(await next.evaluate(el=>document.activeElement===el),true);
+     assert.equal(await get(id+"-gap-results").getByRole("button").count(),6);
+     await get(id+"-origin-gap-91").click();
+     assert.equal(await get(id+"-output").evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),"# last gap");
+     await search.fill(lang==="fa"?"۸۷–٩١":"87–91");
+     assert.equal(await get(id+"-gap-results").getByRole("button").count(),3);
+     await search.fill("90");assert.equal(await get(id+"-gap-results").getByRole("button").count(),0);
+     await search.press("Escape");assert.equal(await search.inputValue(),"");
+     assert.equal(await search.evaluate(el=>document.activeElement===el),true);
+     assert.match(await get(id+"-gap-page").textContent(),/1 \/ 3/);
+     assert.equal(await prev.getAttribute("aria-disabled"),"true");
+     assert.equal(await get(id+"-origins").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+    }
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

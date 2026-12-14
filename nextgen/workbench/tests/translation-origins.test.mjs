@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {sourceScalarSpan,physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage,originCoverage,originAnchorPage} from "../src/translation-origins.js";
+import {sourceScalarSpan,physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage,originCoverage,originAnchorPage,filterOriginGaps} from "../src/translation-origins.js";
 test("Physical source rows preserve mixed CRLF, Unicode and BOM offsets",()=>{
  const text="\uFEFF# فارسی 🔬\r\nAC ← 0\rAC ← AC + 1\n";
  assert.deepEqual(physicalRows(text),["\uFEFF# فارسی 🔬","AC ← 0","AC ← AC + 1",""]);
@@ -175,4 +175,26 @@ test("Matched excerpts preserve their original spelling after length-changing ca
  assert.ok(outputHit.outputMatch.preview.length<=182);
  const insideExpansion=filterOrigins(indexOrigins([{line:1,ordinal:1,first:1,last:1}],"🧪".repeat(100)+"İtem","CLA"),"\u0307tem")[0];
  assert.match(insideExpansion.sourceMatchPreview,/İtem/);
+});
+
+
+test("Every unmapped range can be paged and located by localized inclusive coordinates",()=>{
+ const gaps=Array.from({length:4095},(_,i)=>({first:3*i+2,last:3*i+3}));
+ for(let i=0;i<205;i++){
+  const page=originPage(gaps,i);assert.ok(page.rows.length<=20);
+  assert.deepEqual(page.rows,gaps.slice(i*20,i*20+20));
+ }
+ for(let i=0;i<gaps.length;i++){
+  const gap=gaps[i],fa=String(gap.last).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[d]);
+  assert.deepEqual(filterOriginGaps(gaps,fa),[gap]);
+  assert.deepEqual(filterOriginGaps(gaps,String(gap.first-1)),[]);
+ }
+ for(let i=0;i<180;i++){
+  const first=(i*79)%12286+1,last=first+(i*13)%70;
+  assert.deepEqual(filterOriginGaps(gaps,first+"–"+last),gaps.filter(g=>g.last>=first&&g.first<=last));
+ }
+ assert.equal(filterOriginGaps(gaps," "),gaps);
+ for(const q of ["0","۲–۱","-1","1.5","9e3","9007199254740992","s:2","۲-","abc"])assert.deepEqual(filterOriginGaps(gaps,q),[]);
+ assert.deepEqual(filterOriginGaps(gaps,"٢–۳"),[gaps[0]]);
+ assert.deepEqual(filterOriginGaps([],"2"),[]);
 });
