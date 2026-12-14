@@ -15,3 +15,11 @@
 .fixedBinary{font-family:var(--code-font);font-weight:650;font-size:clamp(14px,2.4vw,24px);overflow-wrap:anywhere;letter-spacing:.04em;border:1px solid var(--line);border-radius:8px;background:var(--canvas);padding:10px}
 .fixedBinary span{color:var(--accent);font-weight:800;margin-inline:3px}
 .fixedQuantize{border:1px solid var(--line);border-radius:10px;padding:12px;margin-block:12px}
+
+.halfFieldLegend{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px;font-size:12px}
+.halfFieldLegend span{border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.halfBits button.halfSign{border-block-start:3px solid #e8a34c}
+.halfBits button.halfExponent{border-block-start:3px solid var(--accent)}
+.halfBits button.halfFraction{border-block-start:3px solid #67a98e}
+.halfPresets{flex-wrap:wrap}
+.binary16Inspector .codeRows dd{min-width:0;overflow-wrap:anywhere}
