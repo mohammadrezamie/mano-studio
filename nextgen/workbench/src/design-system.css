@@ -452,3 +452,11 @@ body{background:radial-gradient(ellipse at 9% 0%,var(--ambient-a),transparent 52
 .aboutBuild dt{font-size:.8rem}
 .aboutBuild dd{margin:0;font-weight:650;overflow-wrap:anywhere}
 .aboutBuild bdi{user-select:text;font-variant-numeric:tabular-nums}
+
+/* Search is confined to the navigation cards; the labs remain mounted. */
+.academyDiscovery{display:grid;gap:8px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
+.academyDiscoveryHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.academyDiscoveryHeader h2,.academyDiscovery p{margin:0}
+.academySearchControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%}
+.academySearchControls .homeSearch{width:min(310px,100%)}
+.academySearchControls .homeSearch:focus-within{outline:2px solid var(--focus);outline-offset:2px}
