@@ -46,3 +46,12 @@ replacement at desktop and narrow widths. Graphify's indexed main
 architecture and Home replacement symbols; the exact workbench, decoder,
 draft lifecycle and original browser tests were inspected directly. Native
 Windows release and offline installer gates remain separate.
+
+## Cancel a module authoring draft read
+
+The module editor offers Cancel while reading a local authoring draft. Cancel
+returns focus to its picker and leaves both the authoring draft and active
+architecture circuit intact. The cancelled operating-system read may still
+settle; it cannot clear a newer read, show an old error, replace either editor
+or move focus. A new successful read still requires explicit confirmation
+before replacing the authoring draft. It never applies an active circuit.
