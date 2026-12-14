@@ -11,7 +11,7 @@ import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {CopyTranslation} from "./CopyTranslation";
 import {TranslationOrigins,selectTextareaRows} from "./TranslationOrigins";
 import {WordAuditPanel} from "./WordAuditPanel";
-import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,focusDiagnosticRow} from "./rtl";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan,focusDiagnosticRow} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
 const assemblyLineFaults=new Set([
