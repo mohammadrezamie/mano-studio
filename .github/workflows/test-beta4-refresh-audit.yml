@@ -7,12 +7,14 @@ on:
       - 'scripts/collect_beta4_refresh_pins.py'
       - 'scripts/test_audit_beta4_refresh_review.py'
       - 'scripts/test_collect_beta4_refresh_pins.py'
+      - 'scripts/stage_beta4_refresh_payload.py'
+      - 'scripts/test_stage_beta4_refresh_payload.py'
       - '.github/workflows/test-beta4-refresh-audit.yml'
 permissions:
   contents: read
 jobs:
   contracts:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta4-refresh-independent-byte-audit'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'review/beta4-refresh-independent-byte-audit' || github.head_ref == 'review/beta4-local-publication-staging')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -23,4 +25,4 @@ jobs:
         with:
           python-version: '3.13'
       - name: Validate read-only audit contracts without package access
-        run: python -m unittest -v scripts.test_audit_beta4_refresh_review scripts.test_collect_beta4_refresh_pins scripts.test_audit_beta4_review scripts.test_audit_retained_offline_candidate scripts.test_review_public_signing_metadata
+        run: python -m unittest -v scripts.test_audit_beta4_refresh_review scripts.test_collect_beta4_refresh_pins scripts.test_audit_beta4_review scripts.test_audit_retained_offline_candidate scripts.test_review_public_signing_metadata scripts.test_stage_beta4_refresh_payload

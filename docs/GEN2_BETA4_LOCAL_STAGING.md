@@ -1,0 +1,7 @@
+# Refreshed Beta 4 local staging
+
+The independent audit and its exact small evidence are verified; public distribution still awaits a version-specific owner decision. This tool prepares a local review-only payload from the three retained archives, never invokes Setup, never writes to GitHub Releases and never creates an approval. It validates the exact audit JSON digest and its false acceptance flags, rechecks evidence and Setup bytes, extracts the four pinned NSIS members with trusted 7-Zip, and retains only Setup, checksum, agreement and MPL source in a directory explicitly marked review-only. It refuses to overwrite a directory and leaves an incomplete marker on failure. The qualification record for a real public release is separate.
+
+Run `python -m scripts.stage_beta4_refresh_payload --candidate candidate.zip --evidence evidence.zip --audit audit.zip --output new-review-directory --seven <trusted-7z>` locally only after obtaining exact retained files. The audit archive 16816504256 and evidence archive 16818920697 were independently read back in this session. No fresh package staging or guest execution has been performed by this change. Synthetic tests cover scope, source, member and signature drift. Graphify 5580de6 consulted; exact sources reviewed.
+
+Do not publish or distribute the staged review payload without the explicit scoped publisher and manual-publication decision. Keep original artifacts immutable, Stable Latest unchanged, and automated installation disabled.
