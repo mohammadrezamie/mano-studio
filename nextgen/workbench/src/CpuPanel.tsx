@@ -1,3 +1,4 @@
+import {ReplayBoundaryButton} from "./ReplayBoundaryButton";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
@@ -63,6 +64,7 @@ function readCpuFault(value:unknown):CpuFault{
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 const example="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND";
 const clockLimits=[32,128,256,512] as const;
+const replayClockFa=new Intl.NumberFormat("fa-IR");
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingTarget,onConsumePolling}:{lang:"en"|"fa";active:boolean;assemblyHandoff:string|null;onConsumeAssembly:(value:null)=>void;pollingTarget:"guided"|"challenge"|null;onConsumePolling:(value:null)=>void}){
  const fa=lang==="fa";
@@ -282,6 +284,11 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  const registers=regs?[["PC",hex(regs.pc,3),prev?.pc!==regs.pc],["AR",hex(regs.ar,3),prev?.ar!==regs.ar],["IR",hex(regs.ir),prev?.ir!==regs.ir],["DR",hex(regs.dr),prev?.dr!==regs.dr],["AC",hex(regs.ac),prev?.ac!==regs.ac],["E",String(Number(regs.e)),prev?.e!==regs.e],["I",String(Number(regs.i)),prev?.i!==regs.i],["SC",String(regs.sc),prev?.sc!==regs.sc]] as const:[];
  const stopLabels:Record<string,string>={INTERRUPT_COMPLETE:fa?"پایان چرخه وقفه":"Interrupt cycle complete",WATCHPOINT:fa?"توقف پس از دسترسی حافظه":"Stopped after memory access",READY:fa?"آماده اجرا":"Ready",PAUSED:fa?"مکث اجرای زنده":"Live execution paused",INSTRUCTION:fa?"مرز دستور":"Instruction boundary",BREAKPOINT:fa?"توقف پیش از واکشی":"Stopped before fetch",CAPACITY:fa?"سقف نشست؛ اجرا کامل نشده":"Session capacity reached; execution incomplete",HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ حالت سرویس وقفه فعال نیست":"Pending interrupt; service mode is disabled",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
  const stopLabel=trace?(stopLabels[trace.stop]??trace.stop):"";
+ const tracePhase=frame?(frame.interrupt?"RT":"T")+frame.timing:"READY";
+ const readableClock=fa
+  ?"چرخهٔ "+replayClockFa.format(index)+" از "+replayClockFa.format(frameCount)+"، "+(frame?tracePhase:"آماده")
+  :"Clock "+index+" of "+frameCount+", "+(frame?tracePhase:"Ready");
+
  const errorLine=error?.line&&error.line<=source.split("\n").length?error.line:null;
  const errorPosition=errorLine?(fa?"خط ":"Line ")+errorLine+(error?.column
   ?`, ${fa?"ستون":"column"} ${error.column}`:""):"";
@@ -319,9 +326,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  <button data-testid={pending.fromRtl?"cpu-rtl-confirm":pending.fileName?"cpu-file-confirm":"cpu-example-confirm"} className="primary" onClick={()=>{if(pending.fromRtl&&pending.text===source)keepDraft();else replaceSource(pending.text,pending.fileName);}}>{fa?"جایگزینی":"Replace"}</button>
  </div>}</div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>
- {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>moveClock(-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?(frame.interrupt?"RT":"T")+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>moveClock(1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>seekClock(frameCount)}>{fa?"پایان رد":"Last frame"}</button></div>
- <div className="rtlActions"><button type="button" data-testid="cpu-playback" disabled={playbackBlocked} onClick={togglePlayback}>{playing?<Pause size={16}/>:<Play size={16}/>} {playing?(fa?"مکث":"Pause"):index>=frameCount?(fa?"پخش دوباره":"Replay"):(fa?"پخش چرخه‌ها":"Play clocks")}</button><button type="button" data-testid="cpu-first" onClick={()=>seekClock(0)} disabled={index===0}>{fa?"ابتدای رد":"First frame"}</button><label><span>{fa?"سرعت نمایش":"Playback speed"}</span><select data-testid="cpu-speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1000}>0.5×</option><option value={500}>1×</option><option value={250}>2×</option><option value={125}>4×</option></select></label></div>
- <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>seekClock(Number(e.target.value))}/>
+ {regs?<><div className="cpuTraceControls"><ReplayBoundaryButton aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" unavailable={index===0} onClick={()=>moveClock(-1)}>{fa?<ChevronRight size={17} aria-hidden="true"/>:<ChevronLeft size={17} aria-hidden="true"/>}</ReplayBoundaryButton><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {tracePhase}</span><ReplayBoundaryButton aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" unavailable={index===trace!.frames.length} onClick={()=>moveClock(1)}>{fa?<ChevronLeft size={17} aria-hidden="true"/>:<ChevronRight size={17} aria-hidden="true"/>}</ReplayBoundaryButton><button data-testid="cpu-last" onClick={()=>seekClock(frameCount)}>{fa?"پایان رد":"Last frame"}</button></div>
+ <div className="rtlActions"><button type="button" data-testid="cpu-playback" disabled={playbackBlocked} onClick={togglePlayback}>{playing?<Pause size={16}/>:<Play size={16}/>} {playing?(fa?"مکث":"Pause"):index>=frameCount?(fa?"پخش دوباره":"Replay"):(fa?"پخش چرخه‌ها":"Play clocks")}</button><ReplayBoundaryButton data-testid="cpu-first" onClick={()=>seekClock(0)} unavailable={index===0}>{fa?"ابتدای رد":"First frame"}</ReplayBoundaryButton><label><span>{fa?"سرعت نمایش":"Playback speed"}</span><select data-testid="cpu-speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1000}>0.5×</option><option value={500}>1×</option><option value={250}>2×</option><option value={125}>4×</option></select></label></div>
+ <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} aria-valuetext={readableClock} onChange={e=>seekClock(Number(e.target.value))}/>
  <div className="cpuRegisters" dir="ltr">{registers.map(([name,value,changed])=><div key={name} data-register={name} className={prev&&changed?"cpuChanged":""}><small>{name}</small><strong>{value}</strong>{prev&&changed&&<span aria-label={fa?"تغییر کرده":"Changed"}>•</span>}</div>)}</div>
  <CpuRegisterDetail lang={lang} current={regs} previous={prev}/>
  {typeof regs.r==="boolean"&&typeof regs.tr==="number"&&<div className="cpuFlags" dir="ltr" data-testid="cpu-interrupt-registers"><span>R = {Number(regs.r)}</span><span>TR = {hex(regs.tr)}</span></div>}

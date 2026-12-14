@@ -60,3 +60,21 @@ The installed WebView test also opens both histories for the actual native
 103 fetch records, a final 39-row page in both tables and the selected fetch
 at clock 512. This is separate from build, live session and public release
 qualification. It does not publish an artifact.
+
+## 14 December: replay boundaries and keyboard continuity
+
+Previous/next clock, first clock, instruction boundaries and marker matches
+retain keyboard focus when a seek makes that same direction unavailable. The
+boundary buttons expose an unavailable state and ignore another activation;
+neither a duplicate action nor inspection of an old clock executes the CPU.
+The native clock slider reports a bilingual clock/phase value, and history rows
+provide a current-state marker beyond color. The previous/next arrows follow
+the layout direction while the underlying clock order is unchanged.
+
+Browser acceptance exercises both locales with recorded native-engine
+fixtures, including reverse movement from the last clock, the marker with no
+earlier match and an inert repeat activation. The existing installed-WebView
+smoke also tests focus at the initial clock of a real native trace. This is
+inspection only; native execution, trace contents, save formats and public
+release policy are unchanged. Graphify Mano main `a2b6e4f` located CpuPanel;
+forward debugger symbols were inspected directly against the landed source.
