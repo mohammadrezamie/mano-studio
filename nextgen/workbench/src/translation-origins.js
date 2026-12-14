@@ -13,6 +13,15 @@ export function rowSpan(text,first,last=first){
  }
  return row===last?{start,end:text.length}:null;
 }
+/** Convert one-based engine scalar columns to a browser UTF-16 span. */
+export function sourceScalarSpan(row,line,column){
+ // The engine consumes one document-initial BOM before numbering columns.
+ let start=line===1&&row.startsWith("\uFEFF")?1:0;
+ const width=at=>row.codePointAt(at)>0xffff?2:1;
+ // Do not materialize the suffix after the target, even on a very long row.
+ for(let index=1;index<column&&start<row.length;index++)start+=width(start);
+ return {start,end:start<row.length?start+width(start):start};
+}
 export function validateOrigins(raw,lines,source,output){
  if(!Array.isArray(raw)||!Array.isArray(lines)||raw.length!==lines.length||!raw.length||typeof source!=="string"||typeof output!=="string")return null;
  const src=physicalRows(source),out=physicalRows(output);

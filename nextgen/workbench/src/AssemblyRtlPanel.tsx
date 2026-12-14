@@ -11,7 +11,7 @@ import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {CopyTranslation} from "./CopyTranslation";
 import {TranslationOrigins,selectTextareaRows} from "./TranslationOrigins";
 import {WordAuditPanel} from "./WordAuditPanel";
-import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan} from "./rtl";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan,focusDiagnosticRow} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
 const assemblyLineFaults=new Set([
@@ -121,15 +121,10 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
   const a=document.createElement("a");a.href=url;a.download=exportName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function focusError(){
-  const element=editor.current;
-  if(destinationLine===null||!element)return;
-  const rows=element.value.split("\n"),index=destinationLine-1;
-  if(rows[index]===undefined)return;
-  const offset=rows.slice(0,index).reduce((n,s)=>n+s.length+1,0);
-  const selected=column!==undefined
-   ? assemblyDiagnosticSpan(rows[index],destinationLine,column,faultCode)
-   : {start:0,end:outputLimit?0:rows[index].length};
-  element.focus();element.setSelectionRange(offset+selected.start,offset+selected.end);
+  if(destinationLine===null)return;
+  focusDiagnosticRow(editor.current,destinationLine,row=>column!==undefined
+   ? assemblyDiagnosticSpan(row,destinationLine,column,faultCode)
+   : {start:0,end:outputLimit?0:row.length});
  }
  return <section className="glass rtlPanel" hidden={!active} data-testid="reverse-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{fa?"تبدیل اسمبلی به RTL":"Assembly to RTL"}</h1><p className="hint">{fa?"نمایش ریزعملیات استاندارد کامپیوتر پایه مانو":"Canonical Mano Basic Computer microoperations"}</p></div></div>
