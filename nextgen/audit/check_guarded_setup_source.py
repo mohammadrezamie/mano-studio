@@ -35,7 +35,7 @@ def digest(data):
 def unique_object(pairs):
     result = {}
     for key, value in pairs:
-        require(key not in result, "Duplicate Tauri configuration key: " + key)
+        require(key not in result, "Duplicate JSON key: " + key)
         result[key] = value
     return result
 
