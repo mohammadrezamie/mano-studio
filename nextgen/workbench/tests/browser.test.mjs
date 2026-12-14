@@ -498,6 +498,9 @@ test("Assembly BOM diagnostics keep their exact position while changing the app 
   await page.getByTestId("nav-rtl").click();
   await page.getByTestId("direction-reverse").click();
   const reverse=page.getByTestId("reverse-source");
+  const numericNote=page.getByTestId("reverse-numeric-input-note");
+  assert.match(await numericNote.textContent(),/Persian and Arabic-Indic digits/);
+  assert.match(await reverse.getAttribute("aria-describedby"),/mano-asm-numeric-input/);
   await reverse.fill(malformed);
   await page.getByTestId("reverse-convert").click();
   const reverseError=page.getByTestId("reverse-error");
@@ -510,6 +513,9 @@ test("Assembly BOM diagnostics keep their exact position while changing the app 
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await numericNote.textContent(),/رقم‌های فارسی و عربی/);
+  assert.match(await reverse.getAttribute("aria-describedby"),/mano-asm-numeric-input/);
+  assert.match(await reverse.getAttribute("aria-describedby"),/mano-asm-source-diagnostic/);
   assert.match(await reverseError.textContent(),/خط 2, ستون 1.*ASM_BOM.*فقط یک نشانگر در ابتدای متن/);
   assert.doesNotMatch(await reverseError.textContent(),/خطای ناشناخته|Remove this byte-order marker/);
   assert.equal(await reverse.inputValue(),malformed);
@@ -1589,7 +1595,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-example-search").fill("nonexistent fixture");
   assert.equal(await page.locator("[data-example]").count(),0);
   await page.getByTestId("rtl-example-search").fill("ضرب");
-  assert.equal(await page.locator("[data-example]").count(),1);
+  assert.deepEqual(await page.locator("[data-example]").evaluateAll(rows=>rows.map(row=>row.dataset.example).sort()),["multiply","multiply-scratch-full","multiply-scratch-zero"]);
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
@@ -5620,6 +5626,132 @@ test("About identifies the exact build and channel in both locales without a net
     await dialog.waitFor({state:"detached"});
     assert.deepEqual(outgoing,[]);assert.deepEqual(pageErrors,[]);
    }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("RTL and Assembly direction switches preserve keyboard focus and separate project drafts",async()=>{
+ const url="http://127.0.0.1:4339";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4339","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const rtlFile=await readFile(new URL("./fixtures/qt-beta-source-rtl.mano",import.meta.url));
+  const asmFile=await readFile(new URL("./fixtures/qt-beta-source-asm.mano",import.meta.url));
+  const rtlText=JSON.parse(rtlFile).payload.replace(/\r\n?/g,"\n");
+  const asmText=JSON.parse(asmFile).payload.replace(/\r\n?/g,"\n");
+  const rtlDraft="S ← 0";
+  for(const [lang,asmDraft] of [["en","CLA\nHLT"],["en",""],["fa","INC\nHLT"],["fa",""]]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
+   try{
+    await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);
+    await get("nav-rtl").click();
+    await get("rtl-editor-toggle").click();
+    await get("rtl-source").fill(rtlDraft);
+    await get("direction-reverse").press("Enter");
+    const reverseTab=get("direction-reverse-active"),forwardTab=get("direction-forward-active");
+    const hasFocus=locator=>locator.evaluate(element=>element===document.activeElement);
+    assert.equal(await hasFocus(reverseTab),true,lang+": switching direction must not lose keyboard focus");
+    assert.equal(await reverseTab.getAttribute("aria-pressed"),"true");
+    assert.equal(await get("direction-forward").getAttribute("aria-pressed"),"false");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await hasFocus(get("direction-forward")),true);
+    await page.keyboard.press("Space");
+    assert.equal(await hasFocus(forwardTab),true);
+    await page.keyboard.press("Tab");
+    assert.equal(await hasFocus(get("direction-reverse")),true);
+    await page.keyboard.press("Enter");
+    await get("reverse-source").fill(asmDraft);
+    const open=async(name,buffer)=>{
+     await get("nav-home").click();
+     await get("home-project-input").setInputFiles({name,mimeType:"application/json",buffer});
+    };
+    await open("class-rtl.mano",rtlFile);
+    await get("rtl-file-cancel").click();
+    assert.equal(await get("rtl-source").inputValue(),rtlDraft);
+    await get("direction-reverse").click();
+    assert.equal(await get("reverse-source").inputValue(),asmDraft,lang+": RTL handoff must not write into the Assembly editor");
+    assert.equal(await get("reverse-file-confirm").count(),0,lang+": RTL handoff must not queue an Assembly replacement");
+    await open("class-rtl.mano",rtlFile);
+    await get("rtl-file-confirm").click();
+    assert.equal(await get("rtl-source").inputValue(),rtlText);
+    assert.equal(await get("reverse-source").inputValue(),asmDraft);
+    assert.equal(await get("reverse-file-confirm").count(),0);
+    await open("class-asm.mano",asmFile);
+    await get("reverse-source").waitFor();
+    if(asmDraft){
+     await get("reverse-file-confirm").waitFor();
+     assert.equal(await get("reverse-source").inputValue(),asmDraft);
+     await get("reverse-file-confirm").click();
+    }
+    await page.waitForFunction(text=>document.querySelector('[data-testid="reverse-source"]')?.value===text,asmText);
+    assert.equal(await get("rtl-source").inputValue(),rtlText);
+    assert.equal(await get("rtl-file-confirm").count(),0);
+
+    // Re-entering either panel with a pending file must prioritize Keep source.
+    await get("reverse-file").setInputFiles({name:"keep-assembly.asm",mimeType:"text/plain",buffer:Buffer.from("HLT")});
+    await get("reverse-file-cancel").waitFor();
+    await get("direction-forward").press("Enter");
+    await get("rtl-file-input").setInputFiles({name:"keep-rtl.rtl",mimeType:"text/plain",buffer:Buffer.from(rtlDraft)});
+    await get("rtl-file-cancel").waitFor();
+    await get("direction-reverse").press("Enter");
+    assert.equal(await hasFocus(get("reverse-file-cancel")),true);
+    await page.keyboard.press("Escape");
+    assert.equal(await get("reverse-source").inputValue(),asmText);
+    await get("direction-forward").press("Enter");
+    assert.equal(await hasFocus(get("rtl-file-cancel")),true);
+    await page.keyboard.press("Escape");
+    assert.equal(await get("rtl-source").inputValue(),rtlText);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("Home keyboard file picker focuses the opened translator or its safe replacement action",async()=>{
+ const url="http://127.0.0.1:4340";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4340","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const kind of ["rtl","asm"]){
+   const buffer=await readFile(new URL("./fixtures/qt-beta-source-"+kind+".mano",import.meta.url));
+   const imported=JSON.parse(buffer).payload.replace(/\r\n?/g,"\n");
+   for(const fromReverse of [false,true])for(const [lang,shape] of [["en","empty"],["en","same"],["en","different"],["fa","empty"],["fa","same"],["fa","different"]]){
+    const draft=shape==="empty"?"":shape==="same"?imported:kind==="rtl"?"S ← 0":"HLT";
+    const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
+    try{
+     await page.addInitScript(({lang,kind,draft})=>{
+      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+      sessionStorage.setItem("mano.classroom.session-draft.v1."+kind,JSON.stringify({version:1,source:draft,mode:kind==="rtl"?"auto":"compact"}));
+     },{lang,kind,draft});
+     const get=id=>page.getByTestId(id);
+     await page.goto(url);
+     if(fromReverse){
+      await get("nav-rtl").click();
+      await get("direction-reverse").press("Enter");
+      await get("nav-home").click();
+     }
+     // A real keyboard-initiated file chooser leaves focus on the opener until the active panel changes.
+     const chooser=page.waitForEvent("filechooser");
+     await get("home-project-open").press("Enter");
+     await (await chooser).setFiles({name:"class-"+kind+".mano",mimeType:"application/json",buffer});
+     const isRtl=kind==="rtl",panel=isRtl?"rtl-panel":"reverse-panel",target=shape==="different"
+      ?isRtl?"rtl-file-cancel":"reverse-file-cancel":isRtl?"direction-forward-active":"direction-reverse-active";
+     await get(panel).waitFor();
+     await get(target).waitFor();
+     assert.equal(await get(target).evaluate(el=>el===document.activeElement),true,`${lang}/${kind}/${shape}/${fromReverse?"reverse":"forward"}: focus stays with the opened workspace`);
+     if(shape==="different")await page.keyboard.press("Escape");
+     const wanted=shape==="different"?draft:imported;
+     if(isRtl){
+      if(!(await get("rtl-source").isVisible()))await get("rtl-editor-toggle").click();
+      assert.equal(await get("rtl-source").inputValue(),wanted);
+     }else assert.equal(await get("reverse-source").inputValue(),wanted);
+    }finally{await page.close();}
+   }
   }
  }finally{await browser?.close();server.kill();}
 });

@@ -1,6 +1,7 @@
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useLayoutEffect,useMemo,useRef,useState} from "react";
+import type {RefObject} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
@@ -15,6 +16,7 @@ import {WordAuditPanel} from "./WordAuditPanel";
 import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,reverseOutputOmitsOperands,assemblyDiagnosticColumn,assemblyDiagnosticSpan,focusDiagnosticRow} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
+const NUMERIC_INPUT_ID="mano-asm-numeric-input";
 const OPERAND_LOSS_ID="mano-reverse-operands-note";
 const PROGRAM_LOSS_ID="mano-reverse-data-note";
 const INHERITED_NOTICE_ID="mano-reverse-inherited-note";
@@ -23,7 +25,7 @@ const assemblyLineFaults=new Set([
  "ASM_OPCODE","ASM_OPERAND","ASM_OVERLAP","ASM_RANGE","ASM_UNDEFINED_LABEL","ASM_UNRESOLVED",
 ]);
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
-export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
+export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUseRtl,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;onForward:(trigger:HTMLButtonElement)=>void;directionButtonRef:RefObject<HTMLButtonElement|null>;onUseRtl:(text:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
  const fa=lang==="fa";
  const rtlOutput=useRef<HTMLTextAreaElement>(null);
  const formatControl=useRef<HTMLSelectElement>(null);
@@ -77,9 +79,10 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
   if(replace)accept(pending);else setPending(null);
   editor.current?.focus();
  }
- function offerFile(value:{name:string;text:string}){
-  if(value.text===source){setName(value.name);return;}
-  if(source.length>0)setPending(value);else accept(value);
+ function offerFile(value:{name:string;text:string}):"opened"|"confirmation"{
+  if(value.text===source){setName(value.name);return "opened";}
+  if(source.length>0){setPending(value);return "confirmation";}
+  accept(value);return "opened";
  }
  function startFileRequest(){
   const id=++revision.current;
@@ -88,7 +91,9 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  }
  useLayoutEffect(()=>{
   if(!active||!sourceProject)return;
-  startFileRequest();offerFile(sourceProject);onConsumeSourceProject(null);
+  startFileRequest();
+  if(offerFile(sourceProject)==="opened")directionButtonRef.current?.focus({preventScroll:true});
+  onConsumeSourceProject(null);
  },[active,sourceProject,onConsumeSourceProject]);
  function cancelSourceRead(){
   if(!active||!reading)return;
@@ -154,7 +159,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  }
  return <section className="glass rtlPanel" hidden={!active} data-testid="reverse-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{fa?"تبدیل اسمبلی به RTL":"Assembly to RTL"}</h1><p className="hint">{fa?"نمایش ریزعملیات استاندارد کامپیوتر پایه مانو":"Canonical Mano Basic Computer microoperations"}</p></div></div>
- <div className="rtlDirection"><button data-testid="direction-forward" onClick={onForward}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
+ <div className="rtlDirection"><button type="button" aria-pressed="false" data-testid="direction-forward" onClick={event=>onForward(event.currentTarget)}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button type="button" ref={directionButtonRef} aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  <div className="rtlActions"><label><span>{fa?"نوع خروجی":"Output format"}</span><select ref={formatControl} data-testid="reverse-mode" value={mode} onChange={e=>{invalidate();setMode(e.target.value as ReverseMode);}}><option value="compact">{fa?"فشرده، با آدرس دقیق":"Compact, exact operands"}</option><option value="program">{fa?"برنامه کامل؛ حفظ داده و چیدمان":"Full program; preserve data and layout"}</option><option value="addressed">{fa?"زمان‌دار، با حفظ آدرس":"Timed, preserve operands"}</option><option value="timed">{fa?"زمان‌دار، همراه واکشی":"Timed, with fetch"}</option><option value="execution">{fa?"زمان‌دار، فقط اجرا":"Timed execution only"}</option><option value="untimed">{fa?"ریزعملیات بدون زمان":"Untimed microoperations"}</option></select></label>
  <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button ref={fileButton} type="button" data-testid="reverse-open-source" onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button>{reading&&<CancelSourceRead scope="reverse" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="reverse-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget,true)}><Download size={16}/>{fa?"ذخیره ورودی اسمبلی":"Save assembly source"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
  <button className="primary" data-testid="reverse-convert" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={!native||desktopSourceBlocked||conversionBlocked||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
@@ -162,7 +167,8 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  {pending&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی متن اسمبلی":"Replace Assembly source"} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveReplacement(false);}
  }}><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button ref={keep} data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
- <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" aria-invalid={sourceInvalid||undefined} aria-describedby={desktopSourceBlocked?"source-recovery-asm":sourceDiagnostic?SOURCE_DIAGNOSTIC_ID:undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea ref={rtlOutput} data-testid="reverse-output" aria-describedby={outputNotes} dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
+ <p className="hint" id={NUMERIC_INPUT_ID} data-testid="reverse-numeric-input-note">{fa?"رقم‌های فارسی و عربی در داده و آدرس عددی مجازند. برای آدرس شروع‌شونده با حرف، پیشوند 0x را بنویسید؛ نام برچسب‌ها تغییر نمی‌کند.":"Persian and Arabic-Indic digits are supported in numeric data and addresses. Use 0x for letter-led localized addresses; label names are unchanged."} <bdi dir="ltr">{fa?"LDA 0xA۱ · DEC -۱۲":"LDA 0xA۱ · DEC -۱۲"}</bdi></p>
+ <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" aria-invalid={sourceInvalid||undefined} aria-describedby={[NUMERIC_INPUT_ID,desktopSourceBlocked?"source-recovery-asm":sourceDiagnostic?SOURCE_DIAGNOSTIC_ID:""].filter(Boolean).join(" ")} dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea ref={rtlOutput} data-testid="reverse-output" aria-describedby={outputNotes} dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
  {result&&native&&<WordAuditPanel id="reverse" lang={lang} assembly={source} rtl={result.rtl} program={!!result.program} guided={!!inherited?.guided} active={active} disabled={busy||reading||exporting||!!pending}/>}
  {result?.origins&&<TranslationOrigins id="reverse" lang={lang} source={source} output={result.rtl} rows={result.origins} active={active} disabled={busy||reading||exporting||!!pending} guided={!!inherited?.guided} program={!!result.program} onSource={line=>selectTextareaRows(editor.current,line)} onOutput={(first,last)=>selectTextareaRows(rtlOutput.current,first,last)}/>}
  {losesOperands&&<p id={OPERAND_LOSS_ID} className="rtlError" role="status" data-testid="reverse-operands-note">

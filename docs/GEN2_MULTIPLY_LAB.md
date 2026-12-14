@@ -9,3 +9,7 @@ Prediction hides outputs and replay until grading. Changing inputs invalidates p
 ## Scratch addition and subtraction
 
 The same isolated workspace also accepts arbitrary 16-bit add/subtract operands. For subtraction it constructs the two's-complement offset, then adds the original saved input. The final ADD carry is checked separately from mathematical underflow, including subtract-zero (E clears). All clocks and memory reads/writes use the same exact verifier. Two new catalogue entries and a selectable arithmetic operation preserve existing multiplication examples. The earlier #767 browser run passed 313/314 tests; its sole failure was a stale one-result assertion for the now-expanded scratch search. Assert the exact five expected identities and select the intended example explicitly. Combined qualification pending.
+
+## Integrated catalogue regression (14 December 2026)
+
+The subsequent broad browser run found another obsolete one-result assertion for the Persian multiplication query. The exact three expected IDs are `multiply`, `multiply-scratch-full`, and `multiply-scratch-zero`; retain the exact five-ID English scratch query and explicit selection as well. Integrate with current forward source, preserving all newer keyboard-focus, local numeric input and draft lifecycle regressions and package test entries. Graphify index 57524bc consulted; `rtlExamples` resolves, but direct component test lookup returns zero links, so the exact catalogue and browser assertions are authoritative. Integrated qualification pending.

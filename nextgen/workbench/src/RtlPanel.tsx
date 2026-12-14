@@ -52,6 +52,21 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
  const forwardVisible=active&&direction==="forward";
+ const forwardDirectionButton=useRef<HTMLButtonElement>(null),reverseDirectionButton=useRef<HTMLButtonElement>(null);
+ const focusDirectionAfterSwitch=useRef(false);
+ function switchDirection(next:"forward"|"reverse",trigger:HTMLButtonElement){
+  focusDirectionAfterSwitch.current=document.activeElement===trigger;
+  setDirection(next);
+ }
+ useLayoutEffect(()=>{
+  if(!focusDirectionAfterSwitch.current)return;
+  focusDirectionAfterSwitch.current=false;
+  if(!active)return;
+  const destination=(direction==="forward"?forwardDirectionButton:reverseDirectionButton).current;
+  // A pending file replacement focuses its safe action before this effect.
+  // Leave that focus in place rather than letting navigation steal it.
+  if(destination&&!destination.closest("section")?.contains(document.activeElement))destination.focus({preventScroll:true});
+ },[active,direction]);
  const [hasOpenedEditor,setHasOpenedEditor]=useState(false);
  useEffect(()=>{
   if(forwardVisible)setHasOpenedEditor(true);
@@ -252,9 +267,10 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   const link=document.createElement("a");link.href=url;link.download=exportName;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function acceptFile(value:{name:string;text:string}){edit(value.text);setFileName(value.name);}
- function offerFile(value:{name:string;text:string}){
-  if(value.text===source){setFileName(value.name);return;}
-  if(source.length>0)setPendingFile(value);else acceptFile(value);
+ function offerFile(value:{name:string;text:string}):"opened"|"confirmation"{
+  if(value.text===source){setFileName(value.name);return "opened";}
+  if(source.length>0){setPendingFile(value);return "confirmation";}
+  acceptFile(value);return "opened";
  }
  function startFileRequest(){
   const id=++revision.current;
@@ -265,7 +281,14 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   if(!active||!sourceProject)return;
   if(sourceProject.kind==="asm"){setDirection("reverse");return;}
   setDirection("forward");
-  startFileRequest();offerFile(sourceProject);onConsumeSourceProject(null);
+  startFileRequest();
+  if(offerFile(sourceProject)==="opened"){
+   // Home disappears on a successful open. Keep focus in the destination
+   // without raising the virtual keyboard for a touch user.
+   if(forwardVisible)forwardDirectionButton.current?.focus({preventScroll:true});
+   else focusDirectionAfterSwitch.current=true;
+  }
+  onConsumeSourceProject(null);
  },[active,sourceProject,onConsumeSourceProject]);
  function cancelSourceRead(){
   if(!forwardVisible||!reading)return;
@@ -291,7 +314,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  }
  return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
- <div className="rtlDirection"><button aria-pressed="true" data-testid="direction-forward-active">{lang==="fa"?"RTL به اسمبلی":"RTL to assembly"}</button><button data-testid="direction-reverse" onClick={()=>setDirection("reverse")}>{lang==="fa"?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
+ <div className="rtlDirection"><button type="button" ref={forwardDirectionButton} aria-pressed="true" data-testid="direction-forward-active">{lang==="fa"?"RTL به اسمبلی":"RTL to assembly"}</button><button type="button" aria-pressed="false" data-testid="direction-reverse" onClick={event=>switchDirection("reverse",event.currentTarget)}>{lang==="fa"?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  {pendingReverse!==null&&<RtlReplacePrompt id="reverse-transfer" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با خروجی مبدل معکوس":"Replace with reverse translation"} onResolve={resolveReplacement}>
   {lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}
  </RtlReplacePrompt>}
@@ -351,5 +374,5 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
     ? <button className="rtlError" data-testid="rtl-error" onClick={focusError} title={error?.message}>{sourceDiagnostic}</button>
     : <p className="rtlError" data-testid="rtl-error" title={error?.message}>{sourceDiagnostic}</p>)}
  {result?.guidance&&<p role="alert" data-testid="rtl-guidance" className="rtlError">{t.guidance} {result.guidance.startsWith("MANO_SEQUENCE_UNSIGNED_")&&t.guidanceUnsigned} {result.guidance==="MANO_SEQUENCE_UNSIGNED_PRESERVES_E"&&t.guidancePreserveE} {result.guidance==="MANO_SEQUENCE_UNSIGNED_SHIFT_E"&&t.guidanceUnsignedShift} {result.guidance==="MANO_SEQUENCE_UNSIGNED_CLEARS_E"&&t.guidanceClearsE} {(result.guidance==="MANO_SEQUENCE_CLEARS_E"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceClearsE} {result.guidance==="MANO_SEQUENCE_WRAP16"&&t.guidanceWrap} {result.guidance==="MANO_SEQUENCE_BITWISE_PRESERVES_E"&&t.guidanceBitwise} {result.guidance==="MANO_SEQUENCE_SCRATCH_WRAP16"&&t.guidanceScratch} {result.guidance==="MANO_SEQUENCE_SHIFT_E"&&t.guidanceShift} {result.guidance==="MANO_SEQUENCE_ARITHMETIC_SHIFT_E"&&t.guidanceArithmeticShift} {result.guidance==="MANO_SEQUENCE_ROTATE_E_AC"&&t.guidanceRotate} {(result.guidance==="MANO_SEQUENCE_STORE_CLOBBERS_AC"||result.guidance==="MANO_SEQUENCE_STORE_CLEARS_E")&&t.guidanceStore} · {result.guidance}</p>}
- <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={()=>setDirection("forward")} onUseRtl={requestReverseTransfer} sourceProject={sourceProject?.kind==="asm"?sourceProject:null} onConsumeSourceProject={onConsumeSourceProject}/></>;
+ <p className="hint">{t.scope}</p></section><AssemblyRtlPanel lang={lang} active={active&&direction==="reverse"} onForward={trigger=>switchDirection("forward",trigger)} directionButtonRef={reverseDirectionButton} onUseRtl={requestReverseTransfer} sourceProject={sourceProject?.kind==="asm"?sourceProject:null} onConsumeSourceProject={onConsumeSourceProject}/></>;
 }
