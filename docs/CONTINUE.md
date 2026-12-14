@@ -1,3 +1,11 @@
+## 2026-12-14 — guided 17-bit carry rotations
+
+Explicit RCL/RCR count 0–17 rotate the full E:AC ring. The strict ISA remains unchanged; every requested nonzero rotation is emitted. Eight shift/rotation lessons, five-way comparison, localized warnings and native replay. [Details](GEN2_GUIDED_CARRY_ROTATION.md). Consolidated with #740 and landed reverse recovery #757; direct bit editing and initial presets added. Original stacked parity/general passed; full combined qualification pending.
+
+## 2026-12-14 — configurable shift experiments and native instruction-boundary verification
+
+Extend the six integrated shift examples with adjustable direction/count, side-by-side results, prediction-first exercises, stateless real translator/CPU verification and annotated reproducible transfer to the CPU workspace with draft protection. The original #740 head passed all five integrated checks; the combined head preserves concurrent work and adds the transfer path. [Details](GEN2_SHIFT_EXPERIMENT.md). Combined qualification pending; no released asset changes.
+
 ## 2026-12-14 — recover exact Assembly-to-RTL output from the original source
 
 [Output fidelity and recovery](GEN2_FULL_PROGRAM_RTL.md#recover-a-complete-result-from-the-current-assembly) separates omissions in the new listing from older input warnings. Convert with exact operands or the full program without replacing the draft. A failed or superseded retry cannot relabel or overwrite the prior result. Engineering validation only; public downloads do not change.

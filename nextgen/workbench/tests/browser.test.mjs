@@ -1520,7 +1520,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
   await rtlLibraryToggle.click();
   const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
-  assert.equal(declaredCatalogCount,31);
+  assert.equal(declaredCatalogCount,33);
   assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
@@ -1558,7 +1558,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   await exampleSearch.fill("");
   await page.getByTestId("rtl-example-category").selectOption("guided");
-  assert.equal(await page.locator("[data-example]").count(),12);
+  assert.equal(await page.locator("[data-example]").count(),14);
   await page.getByTestId("rtl-example-search").fill("scratch");
   assert.equal(await page.locator("[data-example]").count(),1);
   await page.getByTestId("rtl-library-load").click();
@@ -1581,6 +1581,9 @@ test("React workbench: real interaction, separate lesson, persisted language and
   await page.getByTestId("rtl-source").evaluate(el=>{el.focus();const start=el.value.indexOf(" << ");el.setSelectionRange(start,start+4);});
   const asr=page.locator('[data-symbol=" ASR "]');assert.match(await asr.getAttribute("aria-label"),/guided/);await asr.press("Enter");
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC ASR 2");
+  await page.getByTestId("rtl-source").evaluate(el=>{el.focus();const start=el.value.indexOf(" ASR ");el.setSelectionRange(start,start+5);});
+  const rcl=page.locator('[data-symbol=" RCL "]');assert.match(await rcl.getAttribute("aria-label"),/guided/);await rcl.press("Enter");
+  assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← AC RCL 2");
   await page.getByTestId("rtl-pad-toggle").click();
   await page.getByTestId("rtl-example-search").fill("nonexistent fixture");
   assert.equal(await page.locator("[data-example]").count(),0);

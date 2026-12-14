@@ -21,7 +21,7 @@ test("every count and direction matches independent unsigned arithmetic across b
   assert.equal(actual.ac,expected);assert.equal(actual.e,carry);assert.equal(frames.length,count===0?3:2*count+1);
  }
  for(const v of [[-1,0,"left",0],[65536,0,"right",1],[1,2,"left",0],[1,0,"other",1],[1,0,"left",17],[1,0,"left",0.5]])assert.equal(shiftLessonTrace(...v),null);
- assert.equal(Object.keys(shiftLessons).length,6);
+ assert.equal(Object.keys(shiftLessons).length,8);
 });
 
 test("Signed shift shows only executed SPA/CME steps and preserves the sign",()=>{
@@ -39,5 +39,15 @@ test("Signed shift shows only executed SPA/CME steps and preserves the sign",()=
   assert.equal(trace.at(-1).ac,expected);
   assert.equal(trace.at(-1).e,n===0?e:Math.floor(ac/2**(n-1))%2);
   assert.equal(trace.length,n===0?3:1+n*(ac>=32768?4:3));
+ }
+});
+
+
+test("Carry rotations move the old E into AC without losing any bit",()=>{
+ assert.deepEqual(shiftLessonTrace(0x8001,1,"rotate-left",1),[{op:null,ac:0x8001,e:1},{op:"CIL",ac:3,e:1}]);
+ assert.deepEqual(shiftLessonTrace(0x8001,1,"rotate-right",1).at(-1),{op:"CIR",ac:0xc000,e:1});
+ for(const d of ["rotate-left","rotate-right"])for(let ac=0;ac<=65535;ac+=257)for(const e of [0,1]){
+  const full=shiftLessonTrace(ac,e,d,17);assert.equal(full.length,18);assert.equal(full.at(-1).ac,ac);assert.equal(full.at(-1).e,e);
+  assert.equal(shiftLessonTrace(ac,e,d,18),null);
  }
 });
