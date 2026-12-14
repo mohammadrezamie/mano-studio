@@ -4,14 +4,14 @@ import {shiftComparison,shiftExperiment,shiftPrediction,verifyShiftExecution,shi
 import {shiftLessonTrace} from "../src/shift-lesson.js";
 
 test("All count/direction comparison formulas match step model across sampled words",()=>{
- for(let ac=0;ac<=65535;ac+=257)for(const e of [0,1])for(let n=0;n<=16;n++){
+ for(let ac=0;ac<=65535;ac+=257)for(const e of [0,1])for(let n=0;n<=17;n++){
   for(const result of shiftComparison(ac,e,n)){
    const f=shiftLessonTrace(ac,e,result.direction,n).at(-1);
    assert.equal(result.ac,f.ac);assert.equal(result.e,f.e);
   }
  }
  assert.equal(shiftComparison(-1,0,1),null);
- assert.deepEqual(shiftComparison(0x8001,0,1).map(x=>[x.ac,x.e]),[[2,1],[0x4000,1],[0xc000,1]]);
+ assert.deepEqual(shiftComparison(0x8001,0,1).map(x=>[x.ac,x.e]),[[2,1],[0x4000,1],[0xc000,1],[2,1],[0x4000,1]]);
 });
 test("Prediction independently grades word and carry, including localized digits and zero count",()=>{
  assert.deepEqual(shiftPrediction(0x8001,0,"arithmetic",1,"C۰۰۰",1),{acCorrect:true,eCorrect:true,expectedAc:0xc000,expectedE:1});
@@ -39,7 +39,7 @@ function reply(ex){
  return {stop:"HALT",initial:{pc:256,ac:0,e:false,running:true,sc:0},image:ex.image.map(x=>[...x]),frames};
 }
 test("Verifier rejects malformed native replies, changed word, skip, boundary and incomplete halt",()=>{
- for(const dir of ["left","right","arithmetic"])for(const n of [0,1,16])for(const ac of [0,1,0x8000,0xffff])for(const e of [0,1]){
+ for(const dir of ["left","right","arithmetic","rotate-left","rotate-right"])for(const n of (dir.startsWith("rotate")?[0,1,16,17]:[0,1,16]))for(const ac of [0,1,0x8000,0xffff])for(const e of [0,1]){
   const ex=shiftExperiment(ac,e,dir,n),translation={assembly:ex.assembly,guidance:ex.guidance},trace=reply(ex);
   assert.deepEqual(verifyShiftExecution(ex,translation,trace),{clocks:trace.frames.length,executed:ex.steps,...ex.final});
   assert.equal(verifyShiftExecution(ex,{assembly:"HLT",guidance:ex.guidance},trace),null);
@@ -52,7 +52,7 @@ test("Verifier rejects malformed native replies, changed word, skip, boundary an
 
 
 test("Annotated replay preserves exact generated instruction and data body in both languages",()=>{
- for(const dir of ["left","right","arithmetic"])for(let n=0;n<=16;n++)for(const e of [0,1]){
+ for(const dir of ["left","right","arithmetic","rotate-left","rotate-right"])for(let n=0;n<=(dir.startsWith("rotate")?17:16);n++)for(const e of [0,1]){
   const ex=shiftExperiment(0x8001,e,dir,n);
   for(const lang of ["en","fa"]){
    const replay=shiftReplayProgram(ex,lang);
@@ -63,4 +63,21 @@ test("Annotated replay preserves exact generated instruction and data body in bo
   }
  }
  assert.equal(shiftReplayProgram(null,"en"),null);
+});
+
+
+test("Full carry revolution and zero-fill distinction across every ring value",()=>{
+ for(let ring=0;ring<131072;ring++){
+  const ac=ring%65536,e=Math.floor(ring/65536);
+  const rows=shiftComparison(ac,e,17);assert.equal(rows.length,2);
+  for(const row of rows){assert.equal(row.ac,ac);assert.equal(row.e,e);}
+  const one=shiftComparison(ac,e,1);
+  assert.equal(one[3].ac,(ac*2+e)%65536);assert.equal(one[3].e,Math.floor(ac/32768));
+  assert.equal(one[4].ac,Math.floor(ac/2)+e*32768);assert.equal(one[4].e,ac%2);
+ }
+ assert.equal(shiftComparison(1,1,18),null);
+ assert.equal(shiftPrediction(0x8001,1,"left",17,"8001",1),null);
+ const ex=shiftExperiment(0x8001,1,"rotate-right",17);
+ assert.equal(ex.assembly,Array(17).fill("CIR").join("\n"));assert.equal(ex.boundaries.at(-1).clock,86);
+ assert.equal(ex.final.ac,0x8001);assert.equal(ex.final.e,1);
 });

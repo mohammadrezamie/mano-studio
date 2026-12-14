@@ -25,7 +25,7 @@ fn every_ring_state_direction_and_count(){
       _=>panic!("Unexpected instruction {word:04X}"),
      };
     }
-    let expected=(ring*2u32.pow(k))%131072+ring/2u32.pow(17-k);
+    let expected=((u64::from(ring)*2u64.pow(k))%131072) as u32+ring/2u32.pow(17-k);
     assert_eq!(actual,expected,"{source}: {ring:05X}");
     cases+=1;
    }
@@ -35,7 +35,7 @@ fn every_ring_state_direction_and_count(){
      cpu.load_words(0x100,&words).unwrap();cpu.set_pc(0x100).unwrap();
      for _ in &words{cpu.step().unwrap();}
      let ring=(u32::from(e)<<16)|u32::from(ac);
-     let expected=(ring*2u32.pow(k))%131072+ring/2u32.pow(17-k);
+     let expected=((u64::from(ring)*2u64.pow(k))%131072) as u32+ring/2u32.pow(17-k);
      assert_eq!((u32::from(cpu.e)<<16)|u32::from(cpu.ac),expected);
      assert_eq!(cpu.pc(),0x100+words.len() as u16);
     }

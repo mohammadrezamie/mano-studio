@@ -65,6 +65,16 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     }
     assert.equal(await get("rtl-source").inputValue(),"AC ← AC >> 0");assert.equal(await get("rtl-mode").inputValue(),"guided");
     await get("shift-explore").uncheck();assert.equal(await get("shift-final").innerText(),"FFFF · E=1");
+    await get("rtl-example-search").fill("AC RCR 17");await page.locator('[data-example="rotate-carry-full"]').click();
+    assert.equal(await get("shift-final").innerText(),"A003 · E=1");
+    assert.equal(await get("shift-comparison").locator("tbody tr").count(),2);
+    await get("shift-last").click();assert.match(await get("shift-step-label").innerText(),/17\/17 · CIR/);
+    await get("shift-explore").check();await get("shift-direction").selectOption("left");
+    assert.equal(await get("shift-count").inputValue(),"16");assert.equal(await get("shift-comparison").locator("tbody tr").count(),5);
+    await get("shift-direction").selectOption("rotate-left");await get("shift-count").selectOption("1");
+    assert.equal(await get("shift-final").innerText(),"4007 · E=1");
+    assert.equal(await get("shift-compare-left").locator("td").nth(1).innerText(),"4006");
+    await get("shift-initial-e").uncheck();assert.equal(await get("shift-final").innerText(),"4006 · E=1");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     await get("rtl-example-search").fill("Clear accumulator");assert.equal(await get("shift-lesson").count(),0);
    }finally{await page.close();}

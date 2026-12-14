@@ -1,3 +1,7 @@
+## 2026-12-14 — guided 17-bit carry rotations
+
+Explicit RCL/RCR count 0–17 rotate the full E:AC ring. The strict ISA remains unchanged; every requested nonzero rotation is emitted. Eight shift/rotation lessons, five-way comparison, localized warnings and native replay. [Details](GEN2_GUIDED_CARRY_ROTATION.md). Stacked on #740; qualification pending.
+
 ## 2026-12-14 — configurable shift experiments and native instruction-boundary verification
 
 Extend the six integrated shift examples with adjustable direction/count, side-by-side results, prediction-first exercises, stateless real translator/CPU verification and annotated reproducible transfer to the CPU workspace with draft protection. The original #740 head passed all five integrated checks; the combined head preserves concurrent work and adds the transfer path. [Details](GEN2_SHIFT_EXPERIMENT.md). Combined qualification pending; no released asset changes.

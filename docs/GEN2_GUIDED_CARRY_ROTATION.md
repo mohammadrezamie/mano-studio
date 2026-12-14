@@ -1,0 +1,9 @@
+# Guided 17-bit carry rotation
+
+The standalone guided extensions `AC <- AC RCL n` and `AC <- AC RCR n` rotate the complete 17-bit ring E:AC left and right. E is an implicit input/output, not an independent flag preserved by the sequence. Keywords are whitespace-delimited and case-insensitive; n is one literal or a fully parenthesized constant expression, from 0 to 17. The existing logical and arithmetic shifts remain restricted to 0–16. No new strict instruction template, arbitrary runtime count, scratch memory or timing equivalence.
+
+Nonzero counts emit exactly n CIL or CIR instructions, including all 17 steps of a full revolution. Zero emits CMA twice and preserves AC/E. The native guidance marker MANO_SEQUENCE_ROTATE_E_AC propagates into localized display, annotated export, reverse notice and CPU warning. The generated sequence changes PC/SC timing and has no interrupt equivalence promise.
+
+Two original bilingual catalogue entries, both symbol keys, and the same configurable experiment allow direct comparison of five operations for counts 0–16; only the rotations are applicable at count 17. Switching to a shift at count 17 clamps the selection to 16. The displayed step sequence uses the prior E, without a CLE. Independent arithmetic computes the complete 17-bit result; prediction grading, exact native trace comparison and annotated reproducible transfer retain both values.
+
+Qualification includes 2 directions × 18 counts × 131072 ring values = 4,718,592 independently interpreted encoded-word cases, real CPU boundary cases, diagnostic/strict-mode/reverse tests, localized browser interaction and installed native UI probes. The JavaScript model tests include all ring values for full revolution and one-step arithmetic. These are planned until exact integrated runs complete. Graphify Mano index a2b6e4f was consulted; exact source directly inspected. Stacked on #740; public releases unchanged.

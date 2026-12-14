@@ -587,7 +587,7 @@ async function ready(){
    }
    // Real native translation and isolated CPU trace, via the actual lesson UI.
    stage=13;
-   for(const [id,expected] of [["logical-shift-zero","A003 · E=1"],["arithmetic-shift-full","FFFF · E=1"]]){
+   for(const [id,expected] of [["logical-shift-zero","A003 · E=1"],["arithmetic-shift-full","FFFF · E=1"],["rotate-carry-left","001E · E=1"],["rotate-carry-full","A003 · E=1"]]){
     document.querySelector('[data-example="'+id+'"]').click();
     await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample===id);
     document.querySelector('[data-testid="shift-native-verify"]').click();
