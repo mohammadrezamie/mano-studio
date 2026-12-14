@@ -90,11 +90,15 @@ pub(super) fn opcode(raw:&str)->String{
  let text=assembly_label_separator(clean).map_or(clean,|at|clean[at+1..].trim());
  text.split_whitespace().next().unwrap_or("").to_ascii_uppercase()
 }
-/// Numeric listings retain exact addresses in compact mode. Full symbolic
-/// programs are assembled with the same two-pass assembler used by the CPU.
-/// Data/directives are not translated as instructions. Timed/untimed generic
-/// traces retain original operands in comments only; forward matching emits X.
-pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,Diagnostic>{
+pub(super) struct ParsedAssembly<'a>{
+ pub words:Vec<(usize,Option<u16>,u16)>,
+ pub data_words:usize,
+ pub symbolic:bool,
+ pub layout_omitted:bool,
+ body:&'a str,
+}
+/// Parse and classify once, independently of any generated RTL size or mode.
+pub(super) fn parse_assembly_for_rtl(source:&str)->Result<ParsedAssembly<'_>,Diagnostic>{
  if source.len()>1_048_576{return Err(diag(1,1,"ASM_LIMIT","Assembly input exceeds one MiB"));}
  // Inspect the BOM-stripped view, but pass the original bytes to the assembler.
  // Each assembler already removes one initial BOM; stripping twice accepts malformed input.
@@ -117,10 +121,22 @@ pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,
  // consecutive words. Explanatory address comments are not ORG directives.
  let layout_differs=input.iter().enumerate().any(|(index,(_,address,_))|
   address.is_some_and(|address|usize::from(address)!=index));
+ Ok(ParsedAssembly{words:input,data_words,symbolic,layout_omitted:layout_differs,body})
+}
+/// Numeric listings retain exact addresses in compact mode. Full symbolic
+/// programs are assembled with the same two-pass assembler used by the CPU.
+/// Data/directives are not translated as instructions. Timed/untimed generic
+/// traces retain original operands in comments only; forward matching emits X.
+pub fn assembly_to_rtl(source:&str,mode:ReverseMode)->Result<ReverseTranslation,Diagnostic>{
+ render_parsed_assembly(&parse_assembly_for_rtl(source)?,mode)
+}
+pub(super) fn render_parsed_assembly(parsed:&ParsedAssembly<'_>,mode:ReverseMode)->Result<ReverseTranslation,Diagnostic>{
+ let ParsedAssembly{words:input,data_words,symbolic,layout_omitted:layout_differs,body}=parsed;
+ let (data_words,symbolic,layout_differs)=(*data_words,*symbolic,*layout_differs);
  let operands_omitted=matches!(mode,ReverseMode::Timed|ReverseMode::Execution|ReverseMode::Untimed)
   && input.iter().any(|(_,_,word)|(word>>12)&7<7);
  let mut blocks=Vec::new();let mut rtl=String::new();
- for (line,address,word) in input{
+ for &(line,address,word) in input{
   let (name,operand,indirect)=decode_named(word,line)?;
   let assembly=named_assembly(name,operand,indirect);
   let text=if mode==ReverseMode::Compact{
