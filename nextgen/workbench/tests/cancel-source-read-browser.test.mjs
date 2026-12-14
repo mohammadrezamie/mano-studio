@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {chromium} from "playwright";
 
-test("Cancelling a source read protects each editor from late success or errors",async()=>{
+test("Source read cancellation and completion preserve drafts and keyboard focus",async()=>{
  const url="http://127.0.0.1:4333";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4333","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -57,6 +57,24 @@ test("Cancelling a source read protects each editor from late success or errors"
       assert.equal(await get(id+"-source").inputValue(),draft);
       assert.equal(await get(id+"-file-confirm").count(),0);
       assert.equal(await get(id==="cpu"?"cpu-file-error":id+"-error").count(),0);
+      if(output)assert.equal(await get(output).inputValue(),expected);
+     }
+     for(const scenario of ["identical","unreadable","moved-focus","replacement"]){
+      const another= scenario==="replacement";
+      await file.setInputFiles({name:"pending-complete."+extension,mimeType:"text/plain",buffer:Buffer.from(another?record:draft)});
+      await page.waitForFunction(()=>window.delayedSourceReads.length===1);
+      const focus=get(scenario==="moved-focus"?id+"-source":id+"-cancel-source-read");
+      await focus.focus();
+      assert.equal(await focus.evaluate(el=>document.activeElement===el),true);
+      await page.evaluate(reject=>window.completeSourceRead(reject),scenario==="unreadable");
+      await get(id+"-cancel-source-read").waitFor({state:"detached"});
+      const destination=get(another?id+"-file-cancel":scenario==="moved-focus"?id+"-source":id+"-open-source");
+      assert.equal(await destination.evaluate(el=>document.activeElement===el),true,id+": focus after "+scenario);
+      const diagnostic=get(id==="cpu"?"cpu-file-error":id+"-error");
+      assert.equal(await diagnostic.count(),scenario==="unreadable"?1:0);
+      if(scenario==="unreadable")assert.equal(await diagnostic.getAttribute("role"),"alert");
+      if(another)await destination.click();
+      assert.equal(await get(id+"-source").inputValue(),draft);
       if(output)assert.equal(await get(output).inputValue(),expected);
      }
      await file.setInputFiles({name:"new-example."+extension,mimeType:"text/plain",buffer:Buffer.from(record)});
