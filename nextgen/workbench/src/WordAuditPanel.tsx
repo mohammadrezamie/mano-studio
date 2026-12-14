@@ -4,6 +4,7 @@ import type {WordAudit,AuditWord} from "./word-audit.js";
 import {diagnostic,localizeDiagnostic} from "./rtl";
 import {saveExportFile} from "./model";
 import type {Diagnostic} from "./rtl";
+import {beginClipboardWrite,clipboardWaitMessage,useClipboardWritePending} from "./clipboard-write";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import "./word-audit.css";
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
@@ -14,6 +15,7 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
  const [reportFormat,setReportFormat]=useState<"json"|"csv">("json"),[reportState,setReportState]=useState<"idle"|"pending"|"copied"|"manual">("idle");
  const [saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState<"idle"|"saved"|"cancelled"|"failed">("idle");
  const [copying,setCopying]=useState(false);
+ const clipboardPending=useClipboardWritePending();
  const [jump,setJump]=useState(""),[jumpProblem,setJumpProblem]=useState<"invalid"|"missing"|null>(null);
  const focusRow=useRef<number|null>(null),tableRef=useRef<HTMLDivElement|null>(null);
  const saveLock=useRef(false),copyLock=useRef(false),reportEpoch=useRef(0);
@@ -25,10 +27,11 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
  const trackReportFocus=useNativeSaveFocus(active&&!disabled&&result!==null,saving||copying);
  async function copyReport(button:HTMLButtonElement){
   if(!active||disabled||!result||copyLock.current||saveLock.current)return;
+  const write=beginClipboardWrite(report);
+  if(!write)return;
   const finishFocus=trackReportFocus(button);
   const request=++reportEpoch.current;copyLock.current=true;setCopying(true);setReportState("pending");
-  try{if(typeof navigator.clipboard?.writeText!=="function")throw Error("Clipboard unavailable");await navigator.clipboard.writeText(report);if(request===reportEpoch.current)setReportState("copied");}
-  catch{if(request===reportEpoch.current)setReportState("manual");}
+  try{const success=await write;if(request===reportEpoch.current)setReportState(success?"copied":"manual");}
   finally{finishFocus();copyLock.current=false;setCopying(false);}
  }
  async function saveReport(button:HTMLButtonElement){
@@ -97,10 +100,10 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
    <section className="wordAuditReport" data-testid={id+"-audit-report"}>
     <h4>{fa?"گزارش کامل آزمون":"Complete audit report"}</h4>
     <p className="hint">{fa?"همه ردیف‌ها و محدودیت‌های آزمون؛ مستقل از فیلتر و صفحه فعلی. متن ورودی در گزارش درج نمی‌شود.":"All rows and audit limitations, independent of the current filter and page. Source text is not included."}</p>
-    <div className="wordAuditHeading"><label>{fa?"قالب گزارش":"Report format"} <select aria-label={fa?"قالب گزارش":"Report format"} data-testid={id+"-audit-report-format"} disabled={saving||copying} value={reportFormat} onChange={e=>setReportFormat(e.target.value as "json"|"csv")}><option value="json">JSON</option><option value="csv">CSV</option></select></label><button type="button" disabled={!active||disabled||saving||copying} data-testid={id+"-audit-copy-report"} onClick={event=>void copyReport(event.currentTarget)}>{fa?"کپی گزارش":"Copy report"}</button><button type="button" disabled={!active||disabled||saving||copying} data-testid={id+"-audit-save-report"} onClick={event=>void saveReport(event.currentTarget)}>{saving?(fa?"در حال ذخیره…":"Saving…"):(fa?"ذخیره گزارش":"Save report")}</button></div>
+    <div className="wordAuditHeading"><label>{fa?"قالب گزارش":"Report format"} <select aria-label={fa?"قالب گزارش":"Report format"} data-testid={id+"-audit-report-format"} disabled={saving||copying} value={reportFormat} onChange={e=>setReportFormat(e.target.value as "json"|"csv")}><option value="json">JSON</option><option value="csv">CSV</option></select></label><button type="button" disabled={!active||disabled||saving||copying} data-testid={id+"-audit-copy-report"} aria-disabled={clipboardPending||undefined} onClick={event=>void copyReport(event.currentTarget)}>{fa?"کپی گزارش":"Copy report"}</button><button type="button" disabled={!active||disabled||saving||copying} data-testid={id+"-audit-save-report"} onClick={event=>void saveReport(event.currentTarget)}>{saving?(fa?"در حال ذخیره…":"Saving…"):(fa?"ذخیره گزارش":"Save report")}</button></div>
     <p className="hint" role="status" data-testid={id+"-audit-save-status"}>{saveStatus==="saved"?(fa?"گزارش ذخیره شد.":"Report saved."):saveStatus==="cancelled"?(fa?"ذخیره لغو شد.":"Save cancelled."):saveStatus==="failed"?(fa?"ذخیره ناموفق بود؛ کپی گزارش همچنان ممکن است.":"Save failed; you can still copy the report."):""}</p>
-    <p className="hint" role="status" data-testid={id+"-audit-report-status"}>{reportState==="copied"?(fa?"گزارش کپی شد.":"Report copied."):reportState==="manual"?(fa?"متن کامل گزارش را دستی کپی کنید.":"Copy the complete report manually."):reportState==="pending"?(fa?"در حال کپی…":"Copying…"):""}</p>
-    {reportState==="manual"&&active&&!disabled&&<textarea data-testid={id+"-audit-report-fallback"} aria-label={fa?"متن گزارش":"Report text"} readOnly dir="ltr" spellCheck={false} value={report} onFocus={e=>e.currentTarget.select()}/>}
+    <p className="hint" role="status" data-testid={id+"-audit-report-status"}>{reportState==="pending"?(fa?"در حال کپی…":"Copying…"):clipboardPending?clipboardWaitMessage(lang):reportState==="copied"?(fa?"گزارش کپی شد.":"Report copied."):reportState==="manual"?(fa?"متن کامل گزارش را دستی کپی کنید.":"Copy the complete report manually."):""}</p>
+    {reportState==="manual"&&!clipboardPending&&active&&!disabled&&<textarea data-testid={id+"-audit-report-fallback"} aria-label={fa?"متن گزارش":"Report text"} readOnly dir="ltr" spellCheck={false} value={report} onFocus={e=>e.currentTarget.select()}/>}
    </section>
    {breakdown&&targets&&<section className="wordAuditNavigator" aria-label={fa?"پیمایش مقایسه":"Comparison navigation"}>
     <h4>{fa?"پیدا کردن اختلاف‌ها":"Find differences"}</h4>

@@ -15,16 +15,18 @@ test("Both translators copy complete annotated output and handle clipboard denia
    try{
     await page.addInitScript(lang=>{
      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
-     window.copies=[];window.saves=[];window.clipMode="ok";
+     window.copies=[];window.saves=[];window.clipMode="ok";window.clipboardValue=null;
      Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{
       window.copies.push(text);
       if(window.clipMode==="deny")throw Error("denied");
       if(window.clipMode==="defer")await new Promise((resolve,reject)=>{window.finishCopy=resolve;window.failCopy=()=>reject(Error("denied"));});
+      window.clipboardValue=text;
      }}});
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="translate_rtl")return args.mode==="guided"?{assembly:"CLA\nINC",lines:[1,1],guidance:"MANO_SEQUENCE_DATA_STATE_ONLY"}:{assembly:"HLT",lines:[1],guidance:null};
       if(command==="translate_assembly")return {rtl:"# Round-trip notice: the original memory layout is not reproduced.\nS ← 0",lines:[1],data_words:0,symbolic:true,layout_omitted:true};
       if(command==="save_export_file"){window.saves.push(args.content);return "review";}
+      if(command==="update_center_status")return {app_version:"1.1.0-beta.3",installed_channel:"beta",target:"windows-x86_64-nsis",supported:true,updater_configured:false,package_qualified:false,automatic_checks_enabled:false};
       return {};
      }}};
     },lang);
@@ -58,10 +60,20 @@ test("Both translators copy complete annotated output and handle clipboard denia
     await rtlKeyboard.dispatchEvent("click");
     assert.equal(await page.evaluate(()=>window.copies.length),countBeforeRepeat,"Pending clipboard must suppress duplicate keyboard and click activation");
     assert.match(await page.evaluate(()=>window.copies.at(-1)),/# Round-trip notice: the original memory layout is not reproduced\./);
-    await get("rtl-source").fill("S ← 0");await page.evaluate(()=>{window.finishCopy();window.clipMode="ok";});
+    await get("rtl-source").fill("S ← 0");
     assert.equal(await get("rtl-copy-status").count(),0);
     await get("rtl-convert").click();await get("rtl-copy-output").waitFor();
+    const newerCopy=get("rtl-copy-output");
+    assert.equal(await newerCopy.getAttribute("aria-disabled"),"true","A rebuilt result must not race an older in-flight clipboard write");
+    assert.match(await get("rtl-copy-status").innerText(),lang==="fa"?/تا پایان/:/Wait for/);
+    await newerCopy.focus();await page.keyboard.press("Enter");await newerCopy.dispatchEvent("click");
+    assert.equal(await page.evaluate(()=>window.copies.length),countBeforeRepeat);
+    await page.evaluate(()=>{window.finishCopy();window.clipMode="ok";});
+    await page.waitForFunction(()=>!document.querySelector('[data-testid="rtl-copy-output"]')?.hasAttribute("aria-disabled"));
     assert.equal(await get("rtl-copy-status").innerText(),"");
+    assert.equal(await newerCopy.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(()=>window.clipboardValue==="HLT\n");
     await get("rtl-example").click();await get("rtl-example-cancel").waitFor();assert.equal(await get("rtl-copy-output").isDisabled(),true);
     await get("rtl-example-cancel").click();
     await get("direction-reverse").click();await get("reverse-source").fill("HLT");await get("reverse-convert").click();
@@ -89,13 +101,38 @@ test("Both translators copy complete annotated output and handle clipboard denia
     await reverseKeyboard.focus();await page.keyboard.press("Enter");
     await page.waitForFunction(()=>typeof window.finishCopy==="function");
     await get("direction-forward").click();
+    const acrossCopyCount=await page.evaluate(()=>window.copies.length);
+    assert.equal(await get("rtl-copy-output").getAttribute("aria-disabled"),"true","A different translator must wait for the pending write");
+    await get("rtl-copy-output").focus();await page.keyboard.press("Space");await get("rtl-copy-output").dispatchEvent("click");
+    assert.equal(await page.evaluate(()=>window.copies.length),acrossCopyCount);
     await get("rtl-convert").focus();
     assert.equal(await get("rtl-convert").evaluate(el=>document.activeElement===el),true);
-    await page.evaluate(async()=>{window.finishCopy();await new Promise(resolve=>requestAnimationFrame(resolve));});
+    await page.evaluate(async()=>{window.clipMode="ok";window.finishCopy();await new Promise(resolve=>requestAnimationFrame(resolve));});
     assert.equal(await get("rtl-convert").evaluate(el=>document.activeElement===el),true,"Late copy completion must not steal focus");
     await get("direction-reverse").click();
     assert.equal(await get("reverse-copy-status").innerText(),"");
     assert.equal(await get("reverse-copy-fallback").count(),0);
+    await get("direction-forward").click();
+    await get("rtl-copy-output").click();
+    await page.waitForFunction(()=>window.clipboardValue==="HLT\n");
+    assert.equal(await page.evaluate(()=>window.copies.length),acrossCopyCount+1);
+
+    // A copy in the dialog owns the write even after the dialog is closed.
+    await page.getByRole("button",{name:lang==="fa"?"به‌روزرسانی‌ها":"Updates",exact:true}).click();
+    const updateCopy=get("update-manual-copy");
+    await updateCopy.waitFor();
+    await page.evaluate(()=>{window.finishCopy=null;window.clipMode="defer";});
+    await updateCopy.press("Enter");
+    await page.waitForFunction(()=>typeof window.finishCopy==="function");
+    const updateCount=await page.evaluate(()=>window.copies.length);
+    await page.getByRole("button",{name:lang==="fa"?"بستن مرکز به‌روزرسانی":"Close Update Center",exact:true}).first().click();
+    assert.equal(await get("rtl-copy-output").getAttribute("aria-disabled"),"true");
+    await get("rtl-copy-output").dispatchEvent("click");
+    assert.equal(await page.evaluate(()=>window.copies.length),updateCount);
+    await page.evaluate(()=>{window.clipMode="ok";window.finishCopy();});
+    await get("rtl-copy-output").click();
+    await page.waitForFunction(()=>window.clipboardValue==="HLT\n");
+    assert.equal(await page.evaluate(()=>window.copies.length),updateCount+1);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}
