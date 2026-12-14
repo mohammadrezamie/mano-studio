@@ -125,3 +125,22 @@ export function originAnchorPage(rows,ordinal,size=20){
  const index=rows.findIndex(row=>row.ordinal===ordinal);
  return index<0?null:Math.floor(index/size);
 }
+
+/** Find existing unmapped ranges by an inclusive, localized output coordinate. */
+export function filterOriginGaps(gaps,query){
+ const q=query.trim();
+ if(!q)return gaps;
+ const m=/^([0-9\u0660-\u0669\u06f0-\u06f9]+)(?:\s*[-–−]\s*([0-9\u0660-\u0669\u06f0-\u06f9]+))?$/u.exec(q);
+ if(!m)return [];
+ const numeral=value=>Number(value.replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>{
+  const code=c.charCodeAt(0);return String(code-(code>=0x6f0?0x6f0:0x660));
+ }));
+ const first=numeral(m[1]),last=m[2]===undefined?first:numeral(m[2]);
+ if(!positive(first)||!positive(last)||last<first)return [];
+ // Gaps are sorted and disjoint. Seek to the first possible intersection.
+ let low=0,high=gaps.length;
+ while(low<high){const mid=Math.floor((low+high)/2);if(gaps[mid].last<first)low=mid+1;else high=mid;}
+ const result=[];
+ for(let i=low;i<gaps.length&&gaps[i].first<=last;i++)result.push(gaps[i]);
+ return result;
+}
