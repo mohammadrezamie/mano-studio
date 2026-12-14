@@ -1,3 +1,7 @@
+## 2026-12-14 — Assembly-to-RTL output fidelity and recovery
+
+The bilingual reverse editor identifies when the new listing leaves operand addresses in comments, distinct from inherited warnings. Explicit Addressed and Full Program retries use the original Assembly, preserve the prior output/format until a valid reply, and keep copied/saved warning bytes identical. See the [verification scope](GEN2_FULL_PROGRAM_RTL.md#recover-a-complete-result-from-the-current-assembly). No change to RTL semantics or downloaded releases.
+
 ## 2026-12-13 — explicit cancellation of a pending Circuit Lab import
 
 Circuit Lab now offers a bilingual Cancel import action while reading or evaluating a selected file. Cancellation restores focus to Open, preserves the current diagram and dismisses late results, then allows a fresh import. An import still completes in the background if the user switches workspaces without cancelling; it must not redirect or change work in the foreground. Preserve the existing exact browser test for that behavior, ordinary errors, confirmation and Undo. The earlier automatic navigation cancellation candidate conflicted with this regression and is superseded. The new browser case covers cancellation after returning to the lab, delayed valid and invalid files, and simulated desktop evaluation; IPC fixture evidence is not an installed Windows run. Graphify main `a2b6e4f` Workbench symbol and exact forward source consulted. No release changes.
