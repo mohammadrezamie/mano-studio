@@ -1,4 +1,5 @@
 import {useEffect} from "react";
+import {AcademyNavigation} from "./AcademyNavigation";
 import type {SavedCpuDmaProject,SavedMicroProject} from "./project";
 import type {ArchitectureProject} from "./architectureProject";
 import {CaptureLesson} from "./CaptureLesson";
@@ -35,23 +36,24 @@ export function LearnIndex({lang,onRtl,onCpu,onPolling,onExperiment,onSequential
  useEffect(()=>{if(architectureProject||architectureJump){const target=document.getElementById("academy-capture");target?.focus({preventScroll:true});target?.scrollIntoView({block:"start",behavior:"auto"});}},[architectureProject,architectureJump]);
  useEffect(()=>{if(microProject)jump("academy-micro");},[microProject]);
  const sections=[
- ["academy-guide","01",fa?"راهنمای برنامه":"App guide",fa?"تبدیل، شبیه‌سازی و ذخیره":"Translate, simulate and export"],
- ["academy-logic","02",fa?"منطق دیجیتال":"Digital logic",fa?"نیم‌جمع‌کننده و جدول درستی":"Half adder and truth table"],
- ["academy-capture","03",fa?"ترکیب مدار و ثبات":"Circuit and register",fa?"نمونه‌برداری با لبه ساعت":"Capture on a clock edge"],
- ["academy-representation","04",fa?"نمایش داده‌ها":"Data representation",fa?"بیت، مبنا و مکمل دو":"Bits, radices and signed words"],
- ["academy-arithmetic","05",fa?"آزمایشگاه محاسبات":"Arithmetic lab",fa?"ضرب Booth و الگوریتم‌های تقسیم":"Booth and division algorithms"],
- ["academy-io","06",fa?"آزمایشگاه ورودی و خروجی":"I/O laboratory",fa?"سرکشی، DMA، صف و وقفه":"Polling, DMA, FIFO and interrupts"],
- ["academy-cache","07",fa?"آزمایشگاه حافظه نهان":"Cache laboratory",fa?"کش، تراشه‌های RAM و حافظه انجمنی":"Cache, RAM chips and associative memory"],
- ["academy-memory-hierarchy","08",fa?"مسیر ترکیبی حافظه":"Memory hierarchy pipeline",fa?"ترجمهٔ آدرس تا کش":"Address translation to cache"],
- ["academy-multiprocessor","09",fa?"آزمایشگاه چندپردازنده‌ای":"Multiprocessor laboratory",fa?"گذرگاه، همگام‌سازی و انسجام":"Interconnect, synchronization and coherence"],
- ["academy-micro","10",fa?"کنترل ریزبرنامه‌ای":"Microprogrammed control",fa?"حافظه کنترل و ترتیب‌دهنده":"Control store and sequencer"],
- ["academy-cpu-organization","11",fa?"سازمان پردازنده":"CPU organization",fa?"ثبات‌ها، پشته و آدرس‌دهی":"Registers, stacks and addressing"],
- ["academy-pipeline","12",fa?"خط لوله و بردار":"Pipeline and vectors",fa?"خط لوله دستور، بردار و ممیز شناور":"Instruction, vector and floating-point pipelines"],
- ["academy-practice","13",fa?"آزمون و تمرین":"Practice and assessment",fa?"مرور و ارزیابی":"Review and assess"],
- ["academy-chapters","14",fa?"فهرست فصل‌های مانو":"Mano chapter index",fa?"۱۳ فصل؛ وضعیت هر درس":"13 chapters with coverage status"],
+ ["academy-guide","01",fa?"راهنمای برنامه":"App guide",fa?"تبدیل، شبیه‌سازی و ذخیره":"Translate, simulate and export","RTL ASM assembly translator converter import export تبدیل مترجم اسمبلي فایل"],
+ ["academy-logic","02",fa?"منطق دیجیتال":"Digital logic",fa?"نیم‌جمع‌کننده و جدول درستی":"Half adder and truth table","AND OR XOR gate truth table boolean half adder chapter 1 فصل 1 گیت بول جبر جدول درستی نیم جمع کننده"],
+ ["academy-capture","03",fa?"ترکیب مدار و ثبات":"Circuit and register",fa?"نمونه‌برداری با لبه ساعت":"Capture on a clock edge","register clock datapath architecture modules chapter 2 4 فصل 2 4 ثبات معماری گذرگاه لبه ساعت"],
+ ["academy-representation","04",fa?"نمایش داده‌ها":"Data representation",fa?"بیت، مبنا و مکمل دو":"Bits, radices and signed words","chapter 3 فصل 3 binary hexadecimal octal radix two complement signed مکمل دو باینری دودویی هگز هشت هشتی علامت دار Gray BCD parity data code error detection گری کدگذاری توازن تشخیص خطا"],
+ ["academy-addition","05",fa?"جمع، نقلی و سرریز":"Addition, carry and overflow",fa?"مقایسهٔ حساب علامت‌دار و بدون علامت":"Compare signed and unsigned arithmetic","chapter 10 فصل 10 carry overflow subtraction signed unsigned جمع تفریق نقلی سرریز"],
+ ["academy-arithmetic","06",fa?"آزمایشگاه محاسبات":"Arithmetic lab",fa?"ضرب Booth و الگوریتم‌های تقسیم":"Booth and division algorithms","chapter 10 فصل 10 Booth multiply multiplication divide division restoring non-restoring scratch ضرب تقسیم بوث"],
+ ["academy-io","07",fa?"آزمایشگاه ورودی و خروجی":"I/O laboratory",fa?"سرکشی، DMA، صف و وقفه":"Polling, DMA, FIFO and interrupts","chapter 11 فصل 11 DMA FGI FGO SKI SKO polling FIFO interrupt وقفه سرکشی ورودی خروجی صف"],
+ ["academy-cache","08",fa?"آزمایشگاه حافظه نهان":"Cache laboratory",fa?"کش، تراشه‌های RAM و حافظه انجمنی":"Cache, RAM chips and associative memory","chapter 12 فصل 12 RAM CAM cache associative virtual memory paging حافظه نهان کش انجمنی مجازی صفحه بندی"],
+ ["academy-memory-hierarchy","09",fa?"مسیر ترکیبی حافظه":"Memory hierarchy pipeline",fa?"ترجمهٔ آدرس تا کش":"Address translation to cache","chapter 12 فصل 12 MMU TLB virtual physical address translation cache سلسله مراتب حافظه آدرس مجازی فیزیکی"],
+ ["academy-multiprocessor","10",fa?"آزمایشگاه چندپردازنده‌ای":"Multiprocessor laboratory",fa?"گذرگاه، همگام‌سازی و انسجام":"Interconnect, synchronization and coherence","chapter 13 فصل 13 coherence synchronization bus arbitration چند پردازنده انسجام همگام سازی داوری"],
+ ["academy-micro","11",fa?"کنترل ریزبرنامه‌ای":"Microprogrammed control",fa?"حافظه کنترل و ترتیب‌دهنده":"Control store and sequencer","chapter 7 فصل 7 microinstruction control store microprogram ریز دستور ریز برنامه حافظه کنترل"],
+ ["academy-cpu-organization","12",fa?"سازمان پردازنده":"CPU organization",fa?"ثبات‌ها، پشته و آدرس‌دهی":"Registers, stacks and addressing","chapter 8 فصل 8 CPU ALU addressing stack registers سازمان پردازنده پشته ثبات آدرس دهی"],
+ ["academy-pipeline","13",fa?"خط لوله و بردار":"Pipeline and vectors",fa?"خط لوله دستور، بردار و ممیز شناور":"Instruction, vector and floating-point pipelines","chapter 9 فصل 9 pipeline vector floating point hazards forwarding stalls خط لوله برداری ممیز شناور مخاطره"],
+ ["academy-practice","14",fa?"آزمون و تمرین":"Practice and assessment",fa?"مرور و ارزیابی":"Review and assess","quiz exam score assessment practice آزمون امتحان نمره تمرین"],
+ ["academy-chapters","15",fa?"فهرست فصل‌های مانو":"Mano chapter index",fa?"۱۳ فصل؛ وضعیت هر درس":"13 chapters with coverage status","Mano third edition textbook curriculum 13 chapters فصل کتاب مانو درسنامه"],
  ] as const;
  return <section className="learnIndex" aria-label={fa?"مسیر یادگیری":"Learning path"}>
- <nav className="academyNav" aria-label={fa?"دسترسی سریع آموزش":"Academy quick navigation"} data-testid="academy-nav">{sections.map(([id,n,title,description])=><button key={id} data-testid={"jump-"+id} onClick={()=>jump(id)}><span className="academyNavNumber" dir="ltr">{n}</span><span><strong>{title}</strong><small>{description}</small></span><span aria-hidden="true" className="academyNavArrow">{fa?"←":"→"}</span></button>)}</nav>
+ <AcademyNavigation lang={lang} sections={sections} onJump={jump}/>
  <section id="academy-guide" tabIndex={-1} className="appGuide academyAnchor" data-testid="app-guide"><h2>{fa?"راهنمای استفاده از برنامه":"Using the application"}</h2><div className="guideSteps">{(fa?[["۱. تبدیل","متن RTL یا اسمبلی را وارد کنید؛ جهت تبدیل، حالت خودکار و سپس تبدیل را انتخاب کنید."],["۲. بررسی","در خروجی X آدرس نامشخص است. توالی راهنما معادل زمانی دستور مستقل نیست."],["۳. آزمایش","در کامپیوتر پایه رد اجرا را بسازید؛ در مدار و ترتیبی جدول درستی یا نمودار زمانی را بررسی کنید."],["۴. ذخیره","فایل متنی را وارد کنید؛ پس از تبدیل خروجی بگیرید. هشدارهای خروجی راهنما را حفظ کنید."]]:[["1. Translate","Enter RTL or assembly; choose the direction, automatic mode and Translate."],["2. Inspect","X means an unresolved address. Guided sequences do not promise instruction timing equivalence."],["3. Experiment","Generate a CPU trace; explore truth tables and sequential waveforms."],["4. Export","Import text and export the converted file. Keep the guided output annotations."]]).map(([title,body])=><article key={title}><strong>{title}</strong><p>{body}</p></article>)}</div><button onClick={onRtl}>{fa?"رفتن به مترجم":"Open translator"}</button><button data-testid="jump-guided-academy" onClick={()=>jump("academy-guided")}>{fa?"شروع مسیر یادگیری":"Start guided learning"}</button></section>
  <div id="academy-logic" className="academyAnchor" tabIndex={-1}><HalfAdderLesson lang={lang}/></div>
  <div id="academy-capture" className="academyAnchor" tabIndex={-1}><CaptureLesson lang={lang}/><ArchitectureLab lang={lang} initialProject={architectureProject}/></div>

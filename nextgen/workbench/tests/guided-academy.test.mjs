@@ -1,3 +1,4 @@
+import "./data-code-lesson.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../src/guided-academy.js";

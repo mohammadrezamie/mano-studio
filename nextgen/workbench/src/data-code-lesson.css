@@ -1,0 +1,10 @@
+.dataCodeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.dataCodeLesson article{min-width:0;display:grid;gap:8px}
+.dataCodeLesson article label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;min-width:0}
+.dataCodeLesson input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.codeRows{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);font-family:var(--code-font);font-size:12px;overflow-wrap:anywhere}
+.codeRows dd{margin:0;color:var(--accent)}
+.dataCodeBits{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.dataCodeBits button{min-width:0;padding:6px 1px;display:grid;justify-items:center;gap:3px;font-family:var(--code-font)}
+.dataCodeBits small{font-size:9px}
+.dataCodeBits .codeFlipped{outline:2px solid var(--accent);outline-offset:-2px}
