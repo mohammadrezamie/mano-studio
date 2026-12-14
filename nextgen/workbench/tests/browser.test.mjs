@@ -5628,3 +5628,83 @@ test("About identifies the exact build and channel in both locales without a net
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("RTL and Assembly direction switches preserve keyboard focus and separate project drafts",async()=>{
+ const url="http://127.0.0.1:4339";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4339","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const rtlFile=await readFile(new URL("./fixtures/qt-beta-source-rtl.mano",import.meta.url));
+  const asmFile=await readFile(new URL("./fixtures/qt-beta-source-asm.mano",import.meta.url));
+  const rtlText=JSON.parse(rtlFile).payload.replace(/\r\n?/g,"\n");
+  const asmText=JSON.parse(asmFile).payload.replace(/\r\n?/g,"\n");
+  const rtlDraft="S ← 0";
+  for(const [lang,asmDraft] of [["en","CLA\nHLT"],["en",""],["fa","INC\nHLT"],["fa",""]]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
+   try{
+    await page.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const get=id=>page.getByTestId(id);
+    await page.goto(url);
+    await get("nav-rtl").click();
+    await get("rtl-editor-toggle").click();
+    await get("rtl-source").fill(rtlDraft);
+    await get("direction-reverse").press("Enter");
+    const reverseTab=get("direction-reverse-active"),forwardTab=get("direction-forward-active");
+    const hasFocus=locator=>locator.evaluate(element=>element===document.activeElement);
+    assert.equal(await hasFocus(reverseTab),true,lang+": switching direction must not lose keyboard focus");
+    assert.equal(await reverseTab.getAttribute("aria-pressed"),"true");
+    assert.equal(await get("direction-forward").getAttribute("aria-pressed"),"false");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await hasFocus(get("direction-forward")),true);
+    await page.keyboard.press("Space");
+    assert.equal(await hasFocus(forwardTab),true);
+    await page.keyboard.press("Tab");
+    assert.equal(await hasFocus(get("direction-reverse")),true);
+    await page.keyboard.press("Enter");
+    await get("reverse-source").fill(asmDraft);
+    const open=async(name,buffer)=>{
+     await get("nav-home").click();
+     await get("home-project-input").setInputFiles({name,mimeType:"application/json",buffer});
+    };
+    await open("class-rtl.mano",rtlFile);
+    await get("rtl-file-cancel").click();
+    assert.equal(await get("rtl-source").inputValue(),rtlDraft);
+    await get("direction-reverse").click();
+    assert.equal(await get("reverse-source").inputValue(),asmDraft,lang+": RTL handoff must not write into the Assembly editor");
+    assert.equal(await get("reverse-file-confirm").count(),0,lang+": RTL handoff must not queue an Assembly replacement");
+    await open("class-rtl.mano",rtlFile);
+    await get("rtl-file-confirm").click();
+    assert.equal(await get("rtl-source").inputValue(),rtlText);
+    assert.equal(await get("reverse-source").inputValue(),asmDraft);
+    assert.equal(await get("reverse-file-confirm").count(),0);
+    await open("class-asm.mano",asmFile);
+    await get("reverse-source").waitFor();
+    if(asmDraft){
+     await get("reverse-file-confirm").waitFor();
+     assert.equal(await get("reverse-source").inputValue(),asmDraft);
+     await get("reverse-file-confirm").click();
+    }
+    await page.waitForFunction(text=>document.querySelector('[data-testid="reverse-source"]')?.value===text,asmText);
+    assert.equal(await get("rtl-source").inputValue(),rtlText);
+    assert.equal(await get("rtl-file-confirm").count(),0);
+
+    // Re-entering either panel with a pending file must prioritize Keep source.
+    await get("reverse-file").setInputFiles({name:"keep-assembly.asm",mimeType:"text/plain",buffer:Buffer.from("HLT")});
+    await get("reverse-file-cancel").waitFor();
+    await get("direction-forward").press("Enter");
+    await get("rtl-file-input").setInputFiles({name:"keep-rtl.rtl",mimeType:"text/plain",buffer:Buffer.from(rtlDraft)});
+    await get("rtl-file-cancel").waitFor();
+    await get("direction-reverse").press("Enter");
+    assert.equal(await hasFocus(get("reverse-file-cancel")),true);
+    await page.keyboard.press("Escape");
+    assert.equal(await get("reverse-source").inputValue(),asmText);
+    await get("direction-forward").press("Enter");
+    assert.equal(await hasFocus(get("rtl-file-cancel")),true);
+    await page.keyboard.press("Escape");
+    assert.equal(await get("rtl-source").inputValue(),rtlText);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

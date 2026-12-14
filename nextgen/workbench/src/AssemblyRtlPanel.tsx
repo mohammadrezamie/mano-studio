@@ -1,6 +1,7 @@
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useLayoutEffect,useMemo,useRef,useState} from "react";
+import type {RefObject} from "react";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
@@ -24,7 +25,7 @@ const assemblyLineFaults=new Set([
  "ASM_OPCODE","ASM_OPERAND","ASM_OVERLAP","ASM_RANGE","ASM_UNDEFINED_LABEL","ASM_UNRESOLVED",
 ]);
 const sample="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, DEC 5\nB, DEC 2\nSUM, DEC 0\nEND";
-export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;onForward:()=>void;onUseRtl:(text:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
+export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUseRtl,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;onForward:(trigger:HTMLButtonElement)=>void;directionButtonRef:RefObject<HTMLButtonElement|null>;onUseRtl:(text:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
  const fa=lang==="fa";
  const rtlOutput=useRef<HTMLTextAreaElement>(null);
  const formatControl=useRef<HTMLSelectElement>(null);
@@ -155,7 +156,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  }
  return <section className="glass rtlPanel" hidden={!active} data-testid="reverse-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{fa?"تبدیل اسمبلی به RTL":"Assembly to RTL"}</h1><p className="hint">{fa?"نمایش ریزعملیات استاندارد کامپیوتر پایه مانو":"Canonical Mano Basic Computer microoperations"}</p></div></div>
- <div className="rtlDirection"><button data-testid="direction-forward" onClick={onForward}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
+ <div className="rtlDirection"><button type="button" aria-pressed="false" data-testid="direction-forward" onClick={event=>onForward(event.currentTarget)}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button type="button" ref={directionButtonRef} aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  <div className="rtlActions"><label><span>{fa?"نوع خروجی":"Output format"}</span><select ref={formatControl} data-testid="reverse-mode" value={mode} onChange={e=>{invalidate();setMode(e.target.value as ReverseMode);}}><option value="compact">{fa?"فشرده، با آدرس دقیق":"Compact, exact operands"}</option><option value="program">{fa?"برنامه کامل؛ حفظ داده و چیدمان":"Full program; preserve data and layout"}</option><option value="addressed">{fa?"زمان‌دار، با حفظ آدرس":"Timed, preserve operands"}</option><option value="timed">{fa?"زمان‌دار، همراه واکشی":"Timed, with fetch"}</option><option value="execution">{fa?"زمان‌دار، فقط اجرا":"Timed execution only"}</option><option value="untimed">{fa?"ریزعملیات بدون زمان":"Untimed microoperations"}</option></select></label>
  <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button ref={fileButton} type="button" data-testid="reverse-open-source" onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button>{reading&&<CancelSourceRead scope="reverse" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="reverse-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget,true)}><Download size={16}/>{fa?"ذخیره ورودی اسمبلی":"Save assembly source"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
  <button className="primary" data-testid="reverse-convert" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={!native||desktopSourceBlocked||conversionBlocked||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
