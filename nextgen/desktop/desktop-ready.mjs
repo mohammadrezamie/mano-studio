@@ -48,6 +48,20 @@ async function ready(){
    for(let i=0;i<100&&(updateDialog.isConnected||shell.querySelector(":scope > [inert]"));i++)await new Promise(r=>setTimeout(r,50));
    if(updateDialog.isConnected||shell.querySelector(":scope > [inert]"))throw Error("Update Center did not restore the interactive workspace");
    if(document.activeElement!==updateTrigger)throw Error("Update Center did not restore its opener focus");
+   // Compare the actual installed native package's metadata with the renderer.
+   const aboutTrigger=document.querySelector('[data-testid="nav-about"]');
+   if(!(aboutTrigger instanceof HTMLButtonElement))throw Error("Installed About entry is missing");
+   aboutTrigger.click();
+   for(let i=0;i<100&&!document.querySelector('[data-testid="about-build-version"]');i++)await new Promise(r=>setTimeout(r,50));
+   const aboutVersion=document.querySelector('[data-testid="about-build-version"]');
+   const aboutChannel=document.querySelector('[data-testid="about-build-channel"]');
+   if(aboutVersion?.textContent!==updaterStatus.app_version||aboutChannel?.dataset.channel!==updaterStatus.installed_channel)
+     throw Error("About build identity differs from native package metadata");
+   const aboutClose=document.querySelector('[data-testid="about-close"]');
+   if(!(aboutClose instanceof HTMLButtonElement))throw Error("Installed About close control is missing");
+   aboutClose.click();
+   for(let i=0;i<100&&(aboutClose.isConnected||shell.querySelector(':scope > [inert]'));i++)await new Promise(r=>setTimeout(r,50));
+   if(aboutClose.isConnected||shell.querySelector(':scope > [inert]'))throw Error("About did not restore the interactive workspace");
    // A non-zero independent literal case distinguishes a constant-zero response.
    const values=await invoke("simulate_circuit",{nodes:[{id:"A",type:"INPUT",value:1},{id:"B",type:"INPUT",value:1},{id:"SUM",type:"XOR"},{id:"CARRY",type:"AND"}],wires:[{from:"A",to:"SUM",pin:0},{from:"B",to:"SUM",pin:1},{from:"A",to:"CARRY",pin:0},{from:"B",to:"CARRY",pin:1}]});
    if(values.SUM!==0||values.CARRY!==1)throw Error("Native nonzero probe failed");
