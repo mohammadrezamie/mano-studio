@@ -1,5 +1,44 @@
 {
   "schema": 1,
   "scope": "subsequent-manual-offline-publications",
-  "releases": []
+  "releases": [
+    {
+      "tag": "v1.1.0-beta.4",
+      "channel": "beta",
+      "release_id": 482429000,
+      "previous_tag": "v1.1.0-beta.3",
+      "head": "8e07b9eaf2b44eb99c1013739e120d8932dcb827",
+      "checkout": "e062986382179ef127d6c5045c7ae8f291847a0e",
+      "tree": "9abfe38f6b788effe2a082c00683978dde2b5964",
+      "assets": {
+        "Evergreen-Agreement.txt": [
+          19475,
+          "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460"
+        ],
+        "ManoStudio-Setup-v1.1.0-beta.4-x64.exe": [
+          305203816,
+          "adb922572892be338f861db2e9078d94e72d7f59ae3732eda787c05c6e08a50e"
+        ],
+        "ManoStudio-Setup-v1.1.0-beta.4-x64.exe.sha256": [
+          105,
+          "3501afff7d2966d484d3d3ebc76d4fc4f31afc24f4556e48ae5d03584143cdf3"
+        ],
+        "option-ext-0.2.0.crate": [
+          7345,
+          "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
+        ],
+        "qualification.json": [
+          8958,
+          "d23f5f4f3d58d25d956718a368fc8c2afb4c2ba3b201cdcd95c847f7b967505f"
+        ]
+      },
+      "publication_run_id": 49416229770,
+      "readback_job_id": 152104386697,
+      "owner_approval": "https://github.com/mohammadrezamie/mano-studio/issues/719#issuecomment-7716985111",
+      "full_offline_setup": true,
+      "public_readback_verified": true,
+      "automatic_install_approved": false,
+      "distribution": "unsigned-manual-only"
+    }
+  ]
 }
