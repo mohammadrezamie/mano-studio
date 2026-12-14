@@ -10,7 +10,7 @@ Minisign/Tauri updater signatures are a distinct, free mechanism. They bind the 
 
 ## SignPath application preparation — evidence and remaining decisions
 
-This is an internal preflight, not a submitted application, acceptance of provider terms or proof of service eligibility.
+The owner reports that the SignPath Foundation application was submitted and acknowledged; the provider review is pending. This preflight is not provider acceptance or proof of eligibility. The 15 December review of [official conditions](https://signpath.org/terms) found no express prohibition on accurately disclosed unsigned manual releases before enrollment; the bundled Microsoft runtime exception and signing scope still require the provider's decision. Never claim SignPath sponsorship, re-sign third-party binaries, or bypass signing controls.
 
 | Requirement | Current evidence / remaining action |
 |---|---|
@@ -30,7 +30,7 @@ The [Windows metadata preflight](../.github/workflows/review-public-signing-meta
 
 Use the evidence to resolve the provider's acceptable artifact metadata and bundled component exception. This is not a signing job, approval of future bytes, or a request for owner secrets. For future releases, use a separately reviewed exact candidate pin; do not overwrite historical assets or pin a new release merely to make this check pass. Graphify index bb55b8d: existing retained audit had 12 linked tests and `verify_zip` impact resolved; reused `verify_nsis` and strict evidence parser after reviewing exact GitHub source. New synthetic mutation tests and live Windows read-only inspection are separate. No runtime or UI change.
 
-### Application summary (draft, to be reviewed before submission)
+### Application preparation summary (historical pre-submission draft)
 
 - Project: Mano Studio, a public MIT-licensed desktop engineering and educational workbench for Morris Mano's Basic Computer and digital architecture.
 - Repository: https://github.com/mohammadrezamie/mano-studio
@@ -47,4 +47,4 @@ Use the evidence to resolve the provider's acceptable artifact metadata and bund
 4. Publish a new properly versioned signed **manual bridge**, never alter historical tags/assets. Existing unsigned clients cannot automatically acquire a trusted key. No new runtime-dependent Portable unless separately authorized; the full offline Setup remains mandatory.
 5. Establish independent Stable and Beta feed publication, preserve previous qualified feed on failure, and prove a real two-version installed Windows update for each lane, including save-work confirmation, cancellation/recovery, data preservation, wrong/tampered/cross-channel package rejection and offline prerequisite behavior. Do not enable automatic checks/installation by changing a readiness flag without evidence. Use the existing opt-in and offline-default contract.
 
-No owner action requested at this checkpoint. The next actionable owner step is the reviewed free-provider application or secure local key provisioning, only when its respective preflight is complete. Record each action and confirmation in #412 without credentials or recovery codes. No provider acceptance, signer profile, actual signed release, working public update feed or verified end-to-end automatic installation is claimed.
+No new owner action requested at this checkpoint. The submitted application is awaiting review. Respond to any provider question, particularly about the unmodified bundled Microsoft runtime and channel metadata, before enrolling or signing. Secure local key provisioning remains separately gated. Record each action and confirmation in #412 without credentials or recovery codes. No provider acceptance, signer profile, actual signed release, working public update feed or verified end-to-end automatic installation is claimed.
