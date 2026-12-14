@@ -37,15 +37,37 @@ export function validateOrigins(raw,lines,source,output){
  }
  return rows;
 }
+const highSurrogate=c=>/^[\uD800-\uDBFF]$/.test(c);
+const lowSurrogate=c=>/^[\uDC00-\uDFFF]$/.test(c);
+function boundedPreview(text,around=0){
+ if(text.length<=180)return text;
+ let start=Math.max(0,around-40);
+ if(start&&highSurrogate(text[start-1])&&lowSurrogate(text[start]))start--;
+ let end=Math.min(text.length,start+180);
+ if(end<text.length&&highSurrogate(text[end-1])&&lowSurrogate(text[end]))end--;
+ return (start?"…":"")+text.slice(start,end)+(end<text.length?"…":"");
+}
+const toSearchRow=text=>({text,folded:text.toLowerCase()});
+function matchedPreview(row,offset){
+ // Most case folds preserve UTF-16 width. On an expanding fold (such as
+ // U+0130), map the offset back to the original scalar, even when the match
+ // starts inside its folded representation. Display the original spelling.
+ if(row.folded.length===row.text.length)return boundedPreview(row.text,offset);
+ let original=0,folded=0;
+ for(const scalar of row.text){
+  folded+=scalar.toLowerCase().length;
+  if(offset<folded)break;
+  original+=scalar.length;
+ }
+ return boundedPreview(row.text,original);
+}
 export function indexOrigins(rows,source,output){
- const src=physicalRows(source),out=physicalRows(output);
- // Copy only row previews, not full multi-line output blocks per record.
- const preview=text=>{
-  if(text.length<=180)return text;
-  // Do not display a lone half of a supplementary character at the boundary.
-  return text.slice(0,/^[\uD800-\uDBFF]$/.test(text[179])&&/^[\uDC00-\uDFFF]$/.test(text[180])?179:180)+"…";
- };
- return rows.map(row=>({...row,sourcePreview:preview(src[row.line-1]??""),outputPreview:preview(out[row.first-1]??"")}));
+ const src=physicalRows(source).map(toSearchRow),out=physicalRows(output).map(toSearchRow);
+ const empty=toSearchRow("");
+ // Reuse each anchor's folded row, even when guided expansion repeats it.
+ // Validated output ranges are disjoint, so the slices hold each mapped row at most once.
+ return rows.map(row=>({...row,sourcePreview:boundedPreview(src[row.line-1]?.text??""),outputPreview:boundedPreview(out[row.first-1]?.text??""),
+  sourceSearch:src[row.line-1]??empty,outputSearch:out.slice(row.first-1,row.last)}));
 }
 export function filterOrigins(rows,query){
  const q=query.trim().toLowerCase();
@@ -61,7 +83,22 @@ export function filterOrigins(rows,query){
   if(!positive(first)||!positive(last)||last<first)return [];
   return rows.filter(r=>range[1]==="s"?first<=r.line&&r.line<=last:r.first<=last&&first<=r.last);
  }
- return rows.filter(r=>r.sourcePreview.toLowerCase().includes(q)||r.outputPreview.toLowerCase().includes(q));
+ const matches=[],sourceMatches=new Map();
+ for(const row of rows){
+  let anchorPreview=sourceMatches.get(row.sourceSearch);
+  if(anchorPreview===undefined){
+   const offset=row.sourceSearch.folded.indexOf(q);
+   anchorPreview=offset<0?null:matchedPreview(row.sourceSearch,offset);
+   sourceMatches.set(row.sourceSearch,anchorPreview);
+  }
+  const outputIndex=row.outputSearch.findIndex(part=>part.folded.includes(q));
+  if(anchorPreview===null&&outputIndex<0)continue;
+  const output=outputIndex<0?null:row.outputSearch[outputIndex];
+  matches.push({...row,sourceMatch:anchorPreview!==null,
+   sourceMatchPreview:anchorPreview??undefined,
+   outputMatch:output?{line:row.first+outputIndex,preview:matchedPreview(output,output.folded.indexOf(q))}:undefined});
+ }
+ return matches;
 }
 export function originPage(rows,page,size=20){
  if(!positive(size)||size>100||!Number.isSafeInteger(page))return null;

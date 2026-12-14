@@ -944,3 +944,89 @@ test("Explicitly cancelling a pending Circuit Lab import preserves the circuit a
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Home returns focus after an unsuccessful project read only if Cancel owned it",async()=>{
+ const url="http://127.0.0.1:4341";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4341","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const read=File.prototype.arrayBuffer;
+     File.prototype.arrayBuffer=function(){
+      if(this.name!=="deferred.mano")return read.call(this);
+      return new Promise((ok,no)=>{window.finishBrokenRead=async reject=>{
+       delete window.finishBrokenRead;
+       if(reject)no(new Error("synthetic read failure"));
+       else ok(await read.call(this));
+      };});
+     };
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const hasFocus=locator=>locator.evaluate(element=>element===document.activeElement);
+    await page.goto(url);
+    const editor=get("home-search"),opener=get("home-project-open"),cancel=get("home-project-cancel"),status=get("home-project-status");
+    await open(page,await fixture("qt-karnaugh-two-sop.mano"));
+    const preview=get("karnaugh-preview");
+    await preview.waitFor();
+    const previous=await preview.innerText();
+    for(const [reject,moveFocus] of [[false,false],[true,false],[false,true]]){
+     const chooser=page.waitForEvent("filechooser");
+     await opener.press("Enter");
+     await (await chooser).setFiles(payload("deferred.mano","{not valid JSON"));
+     await page.waitForFunction(()=>typeof window.finishBrokenRead==="function");
+     await page.keyboard.press("Tab");
+     assert.equal(await hasFocus(cancel),true,lang+": pending action is reachable by Tab");
+     if(moveFocus){await editor.fill("Mano");await editor.focus();}
+     await page.evaluate(reject=>window.finishBrokenRead(reject),reject);
+     await status.waitFor();await cancel.waitFor({state:"detached"});
+     assert.equal(await status.getAttribute("role"),"alert");
+     assert.equal(await status.getAttribute("data-state"),"invalid");
+     assert.equal(await hasFocus(moveFocus?editor:opener),true,lang+": recover only focus that would have vanished");
+     if(moveFocus)assert.equal(await editor.inputValue(),"Mano");
+     assert.equal(await get("home-panel").isVisible(),true);
+     assert.equal(await preview.innerText(),previous,lang+": verified preview survives a failed read");
+    }
+    const chooser=page.waitForEvent("filechooser");
+    await opener.press("Enter");
+    await (await chooser).setFiles({...await fixture("qt-databus-checkpoint.mano"),name:"deferred.mano"});
+    await page.waitForFunction(()=>typeof window.finishBrokenRead==="function");
+    await page.keyboard.press("Tab");
+    assert.equal(await hasFocus(cancel),true);
+    await page.keyboard.press("Escape");
+    assert.equal(await status.getAttribute("data-state"),"cancelled");
+    assert.equal(await hasFocus(opener),true);
+    await page.evaluate(async()=>{
+     await window.finishBrokenRead(false);
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.equal(await get("databus-preview").count(),0);
+    assert.equal(await preview.innerText(),previous);
+    assert.equal(await hasFocus(opener),true,lang+": late completion cannot take focus");
+
+    const nextChooser=page.waitForEvent("filechooser");
+    await opener.press("Enter");
+    await (await nextChooser).setFiles({...await fixture("qt-beta-source-rtl.mano"),name:"deferred.mano"});
+    await page.waitForFunction(()=>typeof window.finishBrokenRead==="function");
+    await page.keyboard.press("Tab");
+    assert.equal(await hasFocus(cancel),true);
+    await page.evaluate(()=>{
+     window.successFocus=[];
+     document.addEventListener("focusin",event=>window.successFocus.push(event.target.getAttribute("data-testid")));
+     return window.finishBrokenRead(false);
+    });
+    const keep=get("rtl-file-cancel");
+    await keep.waitFor();
+    assert.equal(await hasFocus(keep),true,lang+": successful navigation leaves focus with the safe replacement action");
+    assert.equal(await page.evaluate(()=>window.successFocus.includes("home-project-open")),false,lang+": do not restore focus into a disappearing Home panel");
+    await page.keyboard.press("Escape");
+    assert.equal(await get("rtl-file-confirm").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

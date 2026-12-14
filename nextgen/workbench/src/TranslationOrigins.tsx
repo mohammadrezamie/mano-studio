@@ -43,20 +43,20 @@ export function TranslationOrigins({id,lang,source,output,rows,active,disabled,o
    </details>}
    {guided&&<p className="hint">{fa?"چند دستور ممکن است از یک خط ایجاد شوند؛ توالی راهنما معادل یک دستور مستقل مانو نیست.":"Several instructions may share one source anchor. A guided sequence is not one Mano instruction."}</p>}
    {program&&<p className="hint">{fa?"داده‌ها، اعلان‌های چیدمان و توضیحات خارج از بازه دستورها در این فهرست نیستند.":"Data, layout directives and notes outside instruction ranges are not listed here."}</p>}
-   <label>{fa?"جست‌وجو در پیش‌نمایش (s:خط مبدأ، o:خط خروجی)":"Search previews (s:source line, o:output line)"}
+   <label>{fa?"جست‌وجو در متن مبدأ و خروجی نگاشت‌شده":"Search mapped source and output"}
     <input ref={searchInput} data-testid={id+"-origin-search"} aria-describedby={id+"-origin-query-help"} dir="auto" maxLength={180} value={query} onChange={e=>changeQuery(e.target.value)} onKeyDown={e=>{
      if(e.key==="Escape"&&query&&!e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();clearQuery();}
     }}/></label>
    <div className="translationOriginPaging">
-    <small id={id+"-origin-query-help"}>{fa?"یک خط یا بازه:":"One line or a range:"} <bdi dir="ltr">s:2</bdi> · <bdi dir="ltr">o:2–4</bdi></small>
+    <small id={id+"-origin-query-help"}>{fa?"متن، شمارهٔ خط مبدأ یا خروجی، یا بازه:":"Search text, or a source/output line or range:"} <bdi dir="ltr">s:2</bdi> · <bdi dir="ltr">o:2–4</bdi></small>
     {query&&<button type="button" data-testid={id+"-origin-clear"} onClick={clearQuery}>{fa?"پاک‌کردن جست‌وجو":"Clear search"}</button>}
    </div>
    <p role="status" aria-atomic="true" className="visuallyHidden" data-testid={id+"-origin-search-status"}>{query.trim()&&(fa?filtered.length.toLocaleString("fa-IR")+" دستور پیدا شد.":filtered.length+(filtered.length===1?" instruction found.":" instructions found."))}</p>
    <div className="translationOriginList" data-testid={id+"-origin-list"}>
     {view.rows.map(row=><div className="translationOriginRow" key={row.ordinal} data-testid={id+"-origin-row-"+row.ordinal} data-selected={selected===row.ordinal}>
      <span className="translationOriginOrdinal" dir="ltr">#{row.ordinal}</span>
-     <button type="button" disabled={!active||disabled} data-testid={id+"-origin-source-"+row.ordinal} onClick={()=>{setSelected(row.ordinal);seek(()=>onSource(row.line));}}><small>{fa?"مبدأ":"Source"} <b dir="ltr">{row.line}</b></small><code dir="ltr">{row.sourcePreview}</code></button>
-     <button type="button" disabled={!active||disabled} data-testid={id+"-origin-output-"+row.ordinal} onClick={()=>{setSelected(row.ordinal);seek(()=>onOutput(row.first,row.last));}}><small>{fa?"خروجی":"Output"} <b dir="ltr">{row.first===row.last?row.first:row.first+"–"+row.last}</b></small><code dir="ltr">{row.outputPreview}</code></button>
+     <button type="button" disabled={!active||disabled} data-testid={id+"-origin-source-"+row.ordinal} onClick={()=>{setSelected(row.ordinal);seek(()=>onSource(row.line));}}><small>{fa?"مبدأ":"Source"} <b dir="ltr">{row.line}</b></small><code dir="ltr">{row.sourceMatchPreview??row.sourcePreview}</code></button>
+     <button type="button" disabled={!active||disabled} data-testid={id+"-origin-output-"+row.ordinal} onClick={()=>{setSelected(row.ordinal);seek(()=>onOutput(row.first,row.last));}}><small>{fa?"خروجی":"Output"} <b dir="ltr">{row.first===row.last?row.first:row.first+"–"+row.last}</b>{row.outputMatch&&<span data-testid={id+"-origin-output-match-"+row.ordinal} data-line={row.outputMatch.line}> · {fa?"تطبیق در خط":"Match on row"} <b dir="ltr">{row.outputMatch.line}</b></span>}</small><code dir="ltr">{row.outputMatch?.preview??row.outputPreview}</code></button>
     </div>)}
     {!view.rows.length&&<p className="hint">{fa?"نتیجه‌ای پیدا نشد.":"No matching instruction."}</p>}
    </div>

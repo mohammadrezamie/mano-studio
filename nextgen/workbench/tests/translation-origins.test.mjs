@@ -118,3 +118,61 @@ test("Scalar diagnostic ranges match an independent Unicode oracle without needi
  assert.deepEqual(rowSpan(document,1),{start:0,end:4});
  assert.deepEqual(rowSpan(document,2),{start:6,end:9});
 });
+
+test("Literal search checks complete anchors and emitted rows, never unmapped gaps",()=>{
+ const prefix=" ".repeat(195);
+ const source="# unrelated flag\n"+prefix+"AC ← 0 // class-note İtem ب";
+ const output="# CLA\r\n"+prefix+"AC ← 0, SC ← 0\n# unmatched row DATA 2\n# HLT\nS ← 0";
+ const rows=validateOrigins([[2,1,2],[2,4,5]],[2,2],source,output);
+ assert.ok(rows);
+ const index=indexOrigins(rows,source,output);
+ const find=q=>filterOrigins(index,q);
+ assert.deepEqual(find("class-note").map(r=>r.ordinal),[1,2]);
+ assert.deepEqual(find("i\u0307tem ب").map(r=>r.ordinal),[1,2]);
+ assert.deepEqual(find("AC ← 0, SC ← 0").map(r=>r.ordinal),[1]);
+ assert.equal(find("ac ← 0, sc ← 0")[0].outputMatch?.line,2);
+ assert.match(find("ac ← 0, sc ← 0")[0].outputMatch?.preview??"",/AC ← 0, SC ← 0/);
+ assert.equal(find("class-note")[0].sourceMatch,true);
+ assert.equal(find("unmatched row").length,0);
+ assert.equal(find("unrelated flag").length,0);
+ assert.equal(find("o:3").length,0);
+ assert.equal(find("o:2")[0].outputMatch,undefined);
+ assert.ok(index.every(r=>r.sourcePreview.length<=181&&r.outputPreview.length<=181));
+ assert.equal(index[0].sourceSearch,index[1].sourceSearch,"guided anchors share one compiled source row");
+ const large="🧪".repeat(180000)+" ScientificToken "+"ب".repeat(140000);
+ const outputLines=[large,"CLA","ScientificToken again"];
+ const long=filterOrigins(indexOrigins([{line:1,ordinal:1,first:1,last:3}],large,outputLines.join("\n")),"scientifictoken")[0];
+ assert.equal(long.outputMatch.line,1,"first mapped matching row wins");
+ assert.match(long.outputMatch.preview,/ScientificToken/);
+ assert.ok(long.outputMatch.preview.length<=182);
+ assert.equal(/[\uD800-\uDBFF]…$/u.test(long.outputMatch.preview),false);
+ assert.equal(/^…[\uDC00-\uDFFF]/u.test(long.outputMatch.preview),false);
+});
+
+test("A large repeated guided anchor is searched once per query",()=>{
+ const count=4096,anchor="آ".repeat(220000)+" unique classroom note";
+ const rows=Array.from({length:count},(_,i)=>({ordinal:i+1,line:1,first:i+1,last:i+1}));
+ const indexed=indexOrigins(rows,anchor,"CLA\n".repeat(count));
+ const shared=indexed[0].sourceSearch,folded=shared.folded;
+ let reads=0;
+ Object.defineProperty(shared,"folded",{get(){reads++;return folded;}});
+ assert.equal(filterOrigins(indexed,"absent literal").length,0);
+ assert.equal(reads,1);
+ reads=0;
+ assert.equal(filterOrigins(indexed,"Classroom Note").length,count);
+ assert.equal(reads,2,"one lookup and one bounded preview, not one scan per instruction");
+});
+
+test("Matched excerpts preserve their original spelling after length-changing case folds",()=>{
+ const source="İ".repeat(220)+" 🔬 کلاس مقصد "+ "Z".repeat(70);
+ const output="İ".repeat(230)+" 🧪 FinalCaseToken "+ "X".repeat(75);
+ const rows=indexOrigins([{line:1,ordinal:1,first:1,last:1}],source,output);
+ const [sourceHit]=filterOrigins(rows,"کلاس مقصد");
+ const [outputHit]=filterOrigins(rows,"finalcasetoken");
+ assert.match(sourceHit.sourceMatchPreview,/🔬 کلاس مقصد/);
+ assert.match(outputHit.outputMatch.preview,/🧪 FinalCaseToken/);
+ assert.ok(sourceHit.sourceMatchPreview.startsWith("…"));
+ assert.ok(outputHit.outputMatch.preview.length<=182);
+ const insideExpansion=filterOrigins(indexOrigins([{line:1,ordinal:1,first:1,last:1}],"🧪".repeat(100)+"İtem","CLA"),"\u0307tem")[0];
+ assert.match(insideExpansion.sourceMatchPreview,/İtem/);
+});

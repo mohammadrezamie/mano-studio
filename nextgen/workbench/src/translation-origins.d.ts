@@ -1,5 +1,6 @@
 export type OriginRow={ordinal:number;line:number;first:number;last:number};
-export type OriginPreview=OriginRow&{sourcePreview:string;outputPreview:string};
+type SearchRow={text:string;folded:string};
+export type OriginPreview=OriginRow&{sourcePreview:string;outputPreview:string;sourceSearch:SearchRow;outputSearch:SearchRow[];sourceMatch?:boolean;sourceMatchPreview?:string;outputMatch?:{line:number;preview:string}};
 export function physicalRows(text:string):string[];
 export function rowSpan(text:string,first:number,last?:number):{start:number;end:number}|null;
 export function sourceScalarSpan(row:string,line:number,column:number):{start:number;end:number};
