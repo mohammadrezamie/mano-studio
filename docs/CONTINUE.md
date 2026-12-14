@@ -1,3 +1,7 @@
+## 2026-12-14 — interactive scratch multiplication
+
+Three guided lessons expose bounded Horner multiplication, full 32-bit product vs AC/E, editable factor bits, exact scratch provenance and per-clock native verification of all memory accesses. [Details](GEN2_MULTIPLY_LAB.md). Qualification pending; public releases unchanged.
+
 ## 2026-12-14 — interactive unsigned quotient and remainder
 
 Four guided lessons expose bounded power-of-two division, editable bits, quotient/remainder partition, independent prediction, per-operation E effects and native replay. [Details](GEN2_DIVISION_LAB.md). Qualification pending; public releases unchanged.
