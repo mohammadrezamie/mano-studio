@@ -73,7 +73,7 @@ test("Hardware interrupt cycles are separate from instruction fetches and preser
  assert.equal(matchingClock(result.events,0,1,{fetch:null,watch:0,mode:"write"}),2);
 });
 
-import {traceReport,reportJson,reportCsv} from "../src/trace-report.js";
+import {traceReport,reportJson,reportCsv,indexTraceReport,previewTraceReport} from "../src/trace-report.js";
 test("Trace report distinguishes partial prefixes, interrupts, restored words and zero-clock device events",()=>{
  const regs={pc:0x100,ar:0,ir:0,dr:0,ac:0,sc:0,e:false,i:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0,r:false,tr:0};
  const frame=(timing,sc,interrupt,read,write)=>({timing,interrupt,memory_read:read,memory_write:write,source_line:null,rtl:"not exported to csv",registers:{...regs,sc}});
@@ -103,4 +103,39 @@ test("Maximum bounded report retains every clock and event in order",()=>{
  const json=reportJson(trace,4096);assert.ok(Buffer.byteLength(json)<8*1024*1024);
  const parsed=JSON.parse(json);assert.equal(parsed.frames.length,4096);assert.equal(parsed.touched.length,4096);assert.equal(parsed.stats.changed,4096);
  assert.equal(reportCsv(trace,4096).trimEnd().split("\r\n").length,4098);
+});
+
+test("Indexed report preview matches literal export for every sampled historical prefix",()=>{
+ const regs={pc:0,ar:0,ir:0,dr:0,ac:0,sc:0,e:false,i:false,running:true,fgi:false,fgo:false,ien:false,input:0,output:0,r:false,tr:0};
+ let seed=0x5ea718fe;
+ const next=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};
+ let compared=0;
+ const verify=(trace,clocks)=>{
+  const raw=JSON.stringify(trace),index=indexTraceReport(trace);
+  for(const clock of clocks){
+   const {stats,touched,selection}=traceReport(trace,clock);
+   assert.deepEqual(previewTraceReport(index,clock),{stats,touched,selection});
+   compared++;
+  }
+  assert.equal(JSON.stringify(trace),raw);
+  for(const clock of [-1,1.5,NaN,trace.frames.length+1])assert.throws(()=>previewTraceReport(index,clock),/Invalid trace boundary/);
+ };
+ verify({initial:regs,image:[],stop:"READY",frames:[],device_events:[{clock:0}]},[0]);
+ for(let i=0;i<32;i++){
+  const length=23+i;
+  const frames=Array.from({length},(_,i)=>{
+   const timing=i%9===0?0:next(5),interrupt=next(7)===0;
+   return {timing,interrupt,memory_read:next(3)===0?[next(11),next(256)]:null,memory_write:next(3)===0?[next(7),next(16)]:null,registers:{...regs,sc:next(3)},rtl:"fixture"};
+  });
+  const image=Array.from({length:6},(_,i)=>[i,next(16)]);
+  const device_events=[{clock:length},{clock:0},{clock:3},{clock:3}];
+  verify({initial:regs,image,stop:"PAUSED",frames,device_events},Array.from({length:length+1},(_,i)=>i));
+ }
+ const length=8192,frames=Array.from({length},(_,n)=>({
+  timing:n%4,interrupt:n%16<4,registers:{...regs,sc:(n+1)%4},rtl:"fixture",
+  memory_read:n%4===1?[n%4096,n]:null,memory_write:n%13===0?[n%128,n%31]:null,
+ }));
+ verify({initial:regs,image:[[0,9]],stop:"CAPACITY",frames,device_events:[{clock:0},{clock:4096},{clock:8192}]},
+  [...Array.from({length:130},(_,i)=>(i*31)%length),...Array.from({length:130},(_,i)=>(8192-i*53)),0,1,4095,4096,4097,8191,8192]);
+ assert.equal(compared,1532);
 });

@@ -605,3 +605,12 @@ RTL, Assembly-to-RTL, and Computer treat a nonempty source as a draft even when 
 Forward baseline `9c503cc98de49c0892cddc818ac1a9ba1b96d773` (portable export-name fix #749). Audited the saved CPU checkpoint and machine-word report actions against the existing source-save focus contract. The previous compiled workbench lost keyboard focus after a cancelled checkpoint source save and a deferred audit copy. Both report directions and the checkpoint now retain or return focus without overwriting an intentional keyboard move, reopening a preview, or changing exported bytes. See [the source recovery contract](GEN2_SOURCE_RECOVERY_COPY.md).
 
 Focused TypeScript/Vite and 14 test bodies passed, including installed-bridge simulations in Chromium in both languages and desktop/mobile checkpoint sizing, corrupted input rejection, unchanged source/report payload, stale preview and audit cases, and exact audit formats. The native bridge was simulated; Windows installer and refreshed exact forward CI remain separate gates. Graphify indexed main `a2b6e4f`; `HomePanel` and `saveExportFile` were located, newer report/preview nodes were absent and checked directly in the forward tree. Public Stable/Beta and authenticated update policy were unchanged.
+
+## 2026-12-14 — bounded execution report inspection
+
+After #750, forward baseline `0f31078ff9adf7c7d1860fa66ce94aab5d4abc36`.
+The Basic Computer's execution report uses an indexed historical preview and
+64-row memory pages without changing the report serialization path or the
+native trace. Keyboard Save As ownership and stale report status are covered
+in both languages. See [the trace report milestone](GEN2_TRACE_REPORT_MILESTONE.md).
+The frozen installers, Stable/Beta asset lists, and update policy are unchanged.
