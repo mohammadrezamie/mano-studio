@@ -78,6 +78,45 @@ def test_readme_and_ledger_have_exact_public_links():
         validate_links(specs, readme, "")
 
 
+@pytest.mark.parametrize("surface", ["readme", "ledger"])
+@pytest.mark.parametrize("defect", ["wrong_channel", "wrong_setup", "extra_historical", "wrong_release_page"])
+def test_visible_recommendations_reject_drift_even_with_all_links_present(surface, defect):
+    specs = targets(ROOT)
+    docs = [(ROOT / path).read_text(encoding="utf-8") for path in ("README.md", "docs/DOWNLOADS.md")]
+    index = 0 if surface == "readme" else 1
+    current = next(line for line in docs[index].splitlines()
+                   if line.startswith("| ") and "Stable 1.0.1" in line
+                   and "/releases/download/v1.0.1/" in line)
+    setup = RELEASE_URL + "v1.0.1/ManoStudio-Setup-v1.0.1-x64.exe"
+    older_setup = RELEASE_URL + "v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe"
+    release = "https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1"
+    if defect == "wrong_channel":
+        replacement = current.replace("Stable 1.0.1", "Beta 1.0.1")
+    elif defect == "wrong_setup":
+        replacement = current.replace("(" + setup + ")", "(" + older_setup + ")")
+    elif defect == "wrong_release_page":
+        replacement = current.replace(release, release.removesuffix("v1.0.1") + "v1.0.0")
+    else:
+        replacement = current + "\n" + current.replace("Stable 1.0.1", "Stable 1.0.0").replace(setup, older_setup)
+    assert replacement != current
+    docs[index] = docs[index].replace(current, replacement, 1)
+    # Keep the canonical link elsewhere: a stale visible CTA, not a missing URL.
+    docs[index] += f"\n[Canonical but not the recommended button]({setup})\n"
+    with pytest.raises(ValueError, match="Recommended download"):
+        validate_links(specs, *docs)
+
+
+def test_download_center_keeps_current_evidence_in_the_correct_row():
+    specs = targets(ROOT)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    ledger = (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8")
+    stable = RELEASE_URL + "v1.0.1/qualification.json"
+    beta = RELEASE_URL + "v1.1.0-beta.3/qualification.json"
+    assert ledger.count(stable) == 1
+    with pytest.raises(ValueError, match="Recommended download mismatch for Stable"):
+        validate_links(specs, readme, ledger.replace(stable, beta, 1))
+
+
 def test_current_full_offline_releases_have_no_portable_and_verify_sizes():
     specs, data = fixture()
     current = [s for s in specs if s["tag"] in ("v1.0.1", "v1.1.0-beta.3")]
