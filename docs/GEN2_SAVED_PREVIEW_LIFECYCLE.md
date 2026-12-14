@@ -54,4 +54,6 @@ returns focus to its picker and leaves both the authoring draft and active
 architecture circuit intact. The cancelled operating-system read may still
 settle; it cannot clear a newer read, show an old error, replace either editor
 or move focus. A new successful read still requires explicit confirmation
-before replacing the authoring draft. It never applies an active circuit.
+before replacing the authoring draft. It never applies an active circuit. An
+invalid current read returns the user to the picker for retry unless they have
+moved focus elsewhere while it was pending.

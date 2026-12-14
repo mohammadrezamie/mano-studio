@@ -86,6 +86,21 @@ test("Canceling a module draft read preserves both editors and a newer request",
     await page.locator('[data-testid="module-draft-file-status"][data-status="invalid"]').waitFor();
     assert(await focused(file));
 
+    const save=get("module-draft-save");
+    await save.focus();
+    await file.setInputFiles(upload("pending-module-invalid-focus.mano",12));
+    await count(1);
+    await finish(true);
+    await page.locator('[data-testid="module-draft-file-status"][data-status="invalid"]').waitFor();
+    assert(await focused(file),"An unchanged focus owner must get the picker back for a retry");
+
+    await file.setInputFiles(upload("pending-module-invalid-moved.mano",12));
+    await count(1);
+    await active.focus();
+    await finish(true);
+    await page.locator('[data-testid="module-draft-file-status"][data-status="invalid"]').waitFor();
+    assert(await focused(active),"An error must not steal focus moved outside the file controls");
+
     await file.setInputFiles(upload("pending-module-late-failure.mano",12));
     await count(1);
     await cancel.click();

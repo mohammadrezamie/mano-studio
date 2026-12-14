@@ -1,3 +1,7 @@
+## 2026-12-14 — interactive guided bitwise masks
+
+Three new mask lessons with direct bit controls, truth-function comparison, origin tracking through the E:AC ring, prediction, native verification and reproducible transfer. Reuse the qualified register-only trace oracle. [Details](GEN2_MASK_LAB.md). Qualification pending; no released asset changes.
+
 ## 2026-12-14 — guided 17-bit carry rotations
 
 Explicit RCL/RCR count 0–17 rotate the full E:AC ring. The strict ISA remains unchanged; every requested nonzero rotation is emitted. Eight shift/rotation lessons, five-way comparison, localized warnings and native replay. [Details](GEN2_GUIDED_CARRY_ROTATION.md). Consolidated with #740 and landed reverse recovery #757; direct bit editing and initial presets added. Original stacked parity/general passed; full combined qualification pending.

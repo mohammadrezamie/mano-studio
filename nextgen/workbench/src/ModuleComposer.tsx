@@ -66,6 +66,7 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
   if(!file||blocked||fileLock.current)return;
   if(file.size>MODULE_DRAFT_LIMIT||!/\.mano$/i.test(file.name)){setFileStatus("invalid");return;}
   const request=++readSequence.current;
+  const focusAtOpen=document.activeElement;
   activeRead.current=request;fileLock.current=true;setFileBusy(true);setReading(true);setFileStatus("reading");
   const ownsRead=()=>mounted.current&&activeRead.current===request;
   try{
@@ -75,7 +76,11 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
    restoreFocus.current=draftFile.current;setFileStatus("");setIncoming({name:file.name,recipe,kind:"file"});
   }catch{
    if(ownsRead()){
-    if(document.activeElement===cancelRead.current)restoreFocus.current=draftFile.current;
+    const currentFocus=document.activeElement;
+    // Keep the existing picker retry path unless the user moved elsewhere.
+    // Disabling the current module control may leave the body as a fallback.
+    if(currentFocus===cancelRead.current||currentFocus===focusAtOpen||currentFocus===document.body)
+     restoreFocus.current=draftFile.current;
     setFileStatus("invalid");
    }
   }finally{

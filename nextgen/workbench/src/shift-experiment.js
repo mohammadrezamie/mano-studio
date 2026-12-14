@@ -32,6 +32,12 @@ export function shiftExperiment(ac,e,direction,count){
  if(!frames)return null;
  const operator=direction==="left"?"<<":direction==="right"?">>":direction==="rotate-left"?"RCL":direction==="rotate-right"?"RCR":"ASR";
  const block=count===0?["CMA","CMA"]:Array.from({length:count},()=>direction==="left"?["CLE","CIL"]:direction==="right"?["CLE","CIR"]:direction==="rotate-left"?["CIL"]:direction==="rotate-right"?["CIR"]:["CLE","SPA","CME","CIR"]).flat();
+ const guidance=count===0?"MANO_SEQUENCE_WRAP16":direction==="arithmetic"?"MANO_SEQUENCE_ARITHMETIC_SHIFT_E":isCarryRotation(direction)?"MANO_SEQUENCE_ROTATE_E_AC":"MANO_SEQUENCE_SHIFT_E";
+ return buildRegisterExperiment(ac,e,"AC ← AC "+operator+" "+count,guidance,block,frames);
+}
+// Shared bounded register-only experiment. Both callers supply deterministic
+// instructions and independent data-state frames; the native trace is authoritative.
+export function buildRegisterExperiment(ac,e,rtl,guidance,block,frames){
  const prefix=["LDA 200","CLE",...(e?["CME"]:[])];
  const ops=[...prefix,...block,"HLT"];
  const expectedImage=[...ops.map((op,i)=>[0x100+i,op==="LDA 200"?0x2200:words[op]]),[0x200,ac]];
@@ -52,8 +58,7 @@ export function shiftExperiment(ac,e,direction,count){
  }
  const final=frames.at(-1);
  boundaries.push({line:ops.length+1,ac:final.ac,e:final.e,pc:pc+1,clock:clock+4,running:false});
- return {rtl:"AC ← AC "+operator+" "+count,assembly:block.join("\n"),
-  guidance:count===0?"MANO_SEQUENCE_WRAP16":direction==="arithmetic"?"MANO_SEQUENCE_ARITHMETIC_SHIFT_E":isCarryRotation(direction)?"MANO_SEQUENCE_ROTATE_E_AC":"MANO_SEQUENCE_SHIFT_E",
+ return {rtl,assembly:block.join("\n"),guidance,
   program:["ORG 100",...ops,"ORG 200","HEX "+hex(ac),"END"].join("\n"),
   image:expectedImage,boundaries,steps:frames.length-1,final:{ac:final.ac,e:final.e}};
 }
