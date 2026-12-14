@@ -550,10 +550,11 @@ test("Assembly conversion errors are announced and linked to the invalid source 
   await jump.waitFor();
   assert.equal(await source.evaluate(el=>document.activeElement===el),true,"a late parser error must not move keyboard focus");
   assert.equal(await source.getAttribute("aria-invalid"),"true");
-  const descriptionId=await source.getAttribute("aria-describedby");
-  assert.ok(descriptionId);
   const alert=panel.getByRole("alert");
-  assert.equal(await alert.getAttribute("id"),descriptionId);
+  const descriptionId=await alert.getAttribute("id");
+  assert.equal(descriptionId,"mano-asm-source-diagnostic");
+  assert.deepEqual((await source.getAttribute("aria-describedby"))?.split(/\s+/),["mano-asm-numeric-input",descriptionId]);
+  assert.ok(await page.locator("#mano-asm-numeric-input").isVisible());
   assert.match(await alert.textContent(),/Line 3.*ASM_OPCODE/);
   assert.equal(await get("reverse-export").isDisabled(),true);
   await jump.press("Enter");
@@ -566,7 +567,7 @@ test("Assembly conversion errors are announced and linked to the invalid source 
   assert.match(preservedDescription,/Line 3.*ASM_OPCODE/);
   await source.fill("ORG 100\nCLA\nHLT");
   assert.equal(await source.getAttribute("aria-invalid"),null);
-  assert.equal(await source.getAttribute("aria-describedby"),null);
+  assert.equal(await source.getAttribute("aria-describedby"),"mano-asm-numeric-input","editing clears only the diagnostic; numeric help remains");
   assert.equal(await alert.textContent(),"","the live region must clear without being replaced");
   await get("reverse-convert").click();
   await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-output"]')?.value==="AC ← 0\nS ← 0");
