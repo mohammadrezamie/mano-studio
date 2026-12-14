@@ -2,6 +2,8 @@
 
 Updated 14 December 2026. Authoritative current evidence ledger and durable download entry point. Bookmark this page, not an expiring artifact URL.
 
+**Release catalogue monitoring:** the existing read-only [availability workflow](../.github/workflows/review-download-availability.yml) now checks anonymous visibility of the full public release catalogue, independent newest approved Stable/Beta identities (numeric version ordering), exact Stable Latest identity, and the existing pinned tag/tree/asset metadata and canonical links. It fails on an untracked public release, disappeared release, duplicate identity, malformed catalogue or channel drift. The workflow does not download all binaries, certify signatures, publish, mutate releases or activate Update Center. Before any new official release, prepare the corresponding approved ledger/pin changes and both channel recommendations; reconcile the publication/readback record immediately after public promotion. A scheduled check during that controlled transition may flag the not-yet-reconciled release; investigate rather than suppress. Future non-version feed releases require a separately reviewed, explicitly enumerated feed inventory before publication; do not make a blanket exception. Manual unsigned publication and signed automatic installation remain separate.
+
 **No GitHub account or desktop installer needed for RTL-to-Assembly review:** Use Python 3 and the public examples in the [Quick review](INSTRUCTOR_REVIEW.md). This exercises the standalone converter, not the Windows desktop app.
 
 ## Current full offline releases — Stable 1.0.1 and Beta 3

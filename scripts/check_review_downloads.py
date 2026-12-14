@@ -5,6 +5,7 @@ Historical temporary Actions artifacts are not product distribution targets.
 """
 import json
 import os
+import re
 from pathlib import Path
 import urllib.request
 
@@ -13,14 +14,14 @@ RELEASE_URL = "https://github.com/" + REPO + "/releases/download/"
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def fetch(path):
+def fetch(path, *, authenticated=True):
     request = urllib.request.Request(
         "https://api.github.com/repos/" + REPO + path,
         headers={"Accept": "application/vnd.github+json",
                  "X-GitHub-Api-Version": "2022-11-28",
                  "User-Agent": "Mano-Studio-public-release-check"},
     )
-    token = os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("GITHUB_TOKEN") if authenticated else None
     if token:
         request.add_header("Authorization", "Bearer " + token)
     with urllib.request.urlopen(request, timeout=20) as response:
@@ -62,10 +63,94 @@ def targets(root=ROOT):
                 or set(q["assets"]) != {setup, setup+".sha256", "qualification.json", "Evergreen-Agreement.txt", "option-ext-0.2.0.crate"}):
             raise ValueError("Offline public readback mismatch")
         specs.append({"id": q["release_id"], "tag": tag, "prerelease": channel == "beta",
-                      "latest": channel == "stable", "head": q["source"], "checkout": q["checkout"], "tree": q["tree"],
+                      "latest": channel == "stable", "recommended": True, "head": q["source"], "checkout": q["checkout"], "tree": q["tree"],
                       "assets": {k: v[1] for k, v in q["assets"].items()},
                       "sizes": {k: v[0] for k, v in q["assets"].items()}})
     return specs
+
+
+
+# Check the complete anonymously visible catalogue, not only the known IDs.
+# The separate pinned metadata check below remains responsible for hashes,
+# source trees and individual asset inventory. Unknown public versions must
+# be reviewed and added to the ledger; drafts are not public releases.
+def version_key(tag):
+    if not isinstance(tag, str):
+        raise ValueError("Invalid release version")
+    match = re.fullmatch(r"v(0|[1-9][0-9]{0,9})\.(0|[1-9][0-9]{0,9})\.(0|[1-9][0-9]{0,9})(?:-beta\.([1-9][0-9]{0,9}))?", tag)
+    if not match:
+        raise ValueError("Invalid release version: " + tag)
+    major, minor, patch = (int(match[i]) for i in (1, 2, 3))
+    beta = int(match[4]) if match[4] is not None else None
+    if max(major, minor, patch, beta or 0) > 2**32-1:
+        raise ValueError("Release version out of range: " + tag)
+    return (major, minor, patch, beta is None, beta or 0)
+
+
+def public_catalog(get):
+    rows = []
+    for page in range(1, 11):
+        batch = get(f"/releases?per_page=100&page={page}")
+        if not isinstance(batch, list) or len(batch) > 100:
+            raise ValueError("Invalid public release catalogue page")
+        rows.extend(batch)
+        if len(batch) < 100:
+            return rows
+    raise ValueError("Public release catalogue exceeds bounded pagination")
+
+
+def check_catalog(specs, get):
+    expected = {}
+    seen_ids = set()
+    for spec in specs:
+        tag, release_id = spec["tag"], spec["id"]
+        key = version_key(tag)
+        if (tag in expected or type(release_id) is not int or release_id <= 0
+                or release_id in seen_ids or spec["prerelease"] is not (not key[3])):
+            raise ValueError("Invalid or duplicate approved release identity")
+        expected[tag] = spec
+        seen_ids.add(release_id)
+    failures = []
+    public = {}
+    ids = set()
+    for release in public_catalog(get):
+        if not isinstance(release, dict) or type(release.get("draft")) is not bool:
+            raise ValueError("Invalid release catalogue entry")
+        if release["draft"]:
+            continue
+        tag, release_id = release.get("tag_name"), release.get("id")
+        if (not isinstance(tag, str) or type(release_id) is not int or release_id <= 0
+                or type(release.get("prerelease")) is not bool
+                or not isinstance(release.get("published_at"), str) or not release["published_at"]):
+            raise ValueError("Invalid public release identity")
+        if tag in public or release_id in ids:
+            raise ValueError("Duplicate public release identity: " + tag)
+        public[tag] = release
+        ids.add(release_id)
+        spec = expected.get(tag)
+        if spec is None:
+            failures.append("Untracked public release: " + tag)
+        elif release_id != spec["id"] or release["prerelease"] is not spec["prerelease"]:
+            failures.append(tag + ": catalogue identity mismatch")
+    for tag in expected.keys() - public.keys():
+        failures.append("Approved release not publicly visible: " + tag)
+    for prerelease in (False, True):
+        channel = "Beta" if prerelease else "Stable"
+        lane = [s for s in specs if s["prerelease"] is prerelease]
+        recommended = [s for s in lane if s.get("recommended") is True]
+        if len(recommended) != 1 or max(lane, key=lambda s: version_key(s["tag"])) != recommended[0]:
+            failures.append(channel + ": recommended release is not the newest approved version")
+            continue
+        current = recommended[0]
+        if current["tag"] not in public:
+            failures.append(channel + ": recommended release not public")
+        if not prerelease:
+            latest = get("/releases/latest")
+            if (not isinstance(latest, dict) or latest.get("id") != current["id"]
+                    or latest.get("tag_name") != current["tag"]
+                    or latest.get("draft") is not False or latest.get("prerelease") is not False):
+                failures.append("Anonymous Latest Stable identity mismatch")
+    return failures
 
 
 def validate_links(specs, *markdown):
@@ -126,10 +211,11 @@ def main():
     ledger = (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8")
     validate_links(specs, (ROOT / "README.md").read_text(encoding="utf-8"), ledger)
     validate_provenance(specs, ledger)
-    failures = check(specs)
+    failures = check_catalog(specs, get=lambda path: fetch(path, authenticated=False))
+    failures.extend(check(specs))
     if failures:
         raise SystemExit("\n".join(failures))
-    print("All monitored public release tags, approved source trees, exact asset metadata and download links verified.")
+    print("Anonymous public catalogue, recommended Stable/Beta identities, approved source trees, exact asset metadata and download links verified.")
 
 
 if __name__ == "__main__":
