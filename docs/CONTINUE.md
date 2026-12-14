@@ -1,3 +1,7 @@
+## 2026-12-14 — Circuit project file handoffs
+
+Check the current Circuit Lab file-focus pull request and its exact validation before merging. The keyboard path covers delayed reads and desktop-export replies, rejection, Escape cancellation, edited-circuit replacement and switching workspaces without stealing focus. Native export bytes, exact installer acceptance, and public updates remain separate. Keep the existing Stable and Beta downloads and the frozen Beta 4 review artifact unchanged.
+
 ## 2026-12-14 — clipboard ordering across classroom tools
 
 The shared write guard prevents two app copy actions from overlapping, even if the initiating panel disappears. The visible tool retains its own focus, error and manual-copy behavior; complete guided, reverse and audit payloads retain the existing export contract. Windows native clipboard behavior and fresh offline installer acceptance remain separate from browser fixtures. Keep the Beta 4 review package frozen; it does not contain this continuation.
