@@ -1,0 +1,9 @@
+.updateManualGuide{display:grid;min-width:0;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.updateManualGuide h3,.updateManualGuide p{margin:0}
+.updateManualGuide h3{font-size:14px}
+.updateManualGuide p{font-size:12px;line-height:1.75}
+.updateManualGuide label{display:grid;gap:5px;font-size:12px;min-width:0}
+.updateManualGuide input{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:inherit;font:12px monospace;text-align:left}
+.updateManualActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.updateManualActions button{display:inline-flex;align-items:center;gap:6px}
+.updateManualGuide input:focus-visible,.updateManualActions button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
