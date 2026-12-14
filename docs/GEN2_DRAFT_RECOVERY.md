@@ -49,3 +49,15 @@ or a changed draft during confirmation leave the previous stored bytes and
 the live editor unchanged. After a successful replacement, normal tab recovery
 resumes. This is not a permanent file save or an attempt to decode unsupported
 stored data.
+
+Circuit, flip-flop and register checkpoints also distinguish missing storage
+from malformed or unsupported records. They disclose when current inputs are
+not being checkpointed. Automatic saves, visibility changes and page exit keep
+an unreadable record intact. If storage was initially inaccessible, pending
+writes first inspect it and protect any existing record.
+
+A deliberate replacement reviews the current lab inputs and the exact stored
+state. If either changes before confirmation, the app requires a fresh review;
+a failed replacement keeps both versions. Circuit files and calculated outputs
+are not changed by this action. Existing supported tab records keep their
+format, and successful replacement restores ordinary automatic checkpointing.

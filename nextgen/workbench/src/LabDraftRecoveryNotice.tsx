@@ -1,6 +1,12 @@
-export function LabDraftRecoveryNotice({lab,lang,unavailable}:{
+import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
+import type {ReplaceRecoveryResult} from "./sessionDraft";
+
+export function LabDraftRecoveryNotice({lab,lang,unavailable,protectedCopy,active=true,onReplaced=()=>{}}:{
  lab:"circuit"|"flip"|"register"|"cpu-dma";lang:"en"|"fa";unavailable:boolean;
+ protectedCopy?:()=>()=>ReplaceRecoveryResult;active?:boolean;onReplaced?:()=>void;
 }){
+ if(protectedCopy&&lab!=="cpu-dma")return <SourceRecoveryNotice kind={lab} lang={lang}
+  problem="unreadable" active={active} replacementBlocked={false} prepareReplacement={protectedCopy} onReplaced={onReplaced}/>;
  if(!unavailable)return null;
  if(lab==="cpu-dma")return <p className="hint" role="status" data-testid="lab-recovery-cpu-dma">{lang==="fa"
   ?"نسخهٔ بازیابی ذخیره نشد. قبل از ترک آزمایشگاه، ورودی‌ها را کپی کنید یا پروژهٔ معتبر را ذخیره کنید."

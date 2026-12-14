@@ -1,5 +1,5 @@
 import {useMemo} from "react";
-import {useLabDraftCheckpoint} from "./draftCheckpoint";
+import {readLabCheckpoint,useLabDraftCheckpoint,type LabDraftRead} from "./draftCheckpoint";
 import type {ExampleKind} from "./circuitExamples";
 import type {Circuit} from "./model";
 import {PROJECT_LIMIT,readProject,writeProject} from "./project";
@@ -10,22 +10,21 @@ const EXAMPLES:readonly ExampleKind[]=["half","full","mux","decoder","blank","cu
 // The two project strings are escaped again in the envelope; cap it before parsing.
 const MAX_RECORD_CODE_UNITS=4*PROJECT_LIMIT+128;
 
-export function readCircuitDraft():CircuitDraft|null{
- try{
-  const raw=window.sessionStorage.getItem(KEY);
-  if(!raw||raw.length>MAX_RECORD_CODE_UNITS)return null;
+export function readCircuitDraft():LabDraftRead<CircuitDraft>{
+ return readLabCheckpoint(KEY,raw=>{
+  if(raw.length>MAX_RECORD_CODE_UNITS)return null;
   const {version,doc,baseline,example}=JSON.parse(raw);
   if(version!==1||typeof doc!=="string"||typeof baseline!=="string"||
      doc.length>PROJECT_LIMIT||baseline.length>PROJECT_LIMIT||!EXAMPLES.includes(example))return null;
   return {doc:readProject(doc),baseline:readProject(baseline),example};
- }catch{return null;}
+ });
 }
 
 const serialize=(draft:CircuitDraft)=>JSON.stringify({version:1,example:draft.example,
  doc:writeProject(draft.doc),baseline:writeProject(draft.baseline)});
 
 /** Reload recovery only; selection, evaluation, and Undo history remain transient. */
-export function useRememberCircuitDraft(doc:Circuit,baseline:Circuit,example:ExampleKind){
+export function useRememberCircuitDraft(doc:Circuit,baseline:Circuit,example:ExampleKind,initial:LabDraftRead<CircuitDraft>){
  const snapshot=useMemo(()=>({doc,baseline,example}),[doc,baseline,example]);
- return useLabDraftCheckpoint(KEY,snapshot,serialize);
+ return useLabDraftCheckpoint(KEY,snapshot,serialize,initial);
 }

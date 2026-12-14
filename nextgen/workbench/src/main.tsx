@@ -77,12 +77,12 @@ function Workbench({mount}:{mount:HTMLElement}){
   setPendingArchitecture(null);setHomeProjectStatus(null);setLogicPreview(null);
  }
  function sendAssemblyToComputer(assembly:string){setAssemblyHandoff(assembly);setRoute("cpu");}
- const [recoveredCircuit]=useState(readCircuitDraft);
+ const [circuitRead]=useState(readCircuitDraft),recoveredCircuit=circuitRead.value;
  const [doc,setDoc]=useState<Circuit>(()=>recoveredCircuit?.doc??initial());
  const [history,setHistory]=useState<{doc:Circuit;example:ExampleKind;baseline:Circuit}[]>([]);
  const [example,setExample]=useState<ExampleKind>(()=>recoveredCircuit?.example??"half");
  const [baseline,setBaseline]=useState<Circuit>(()=>recoveredCircuit?.baseline??initial());
- const circuitRecoveryUnavailable=useRememberCircuitDraft(doc,baseline,example);
+ const circuitRecovery=useRememberCircuitDraft(doc,baseline,example,circuitRead);
  const [selected,setSelected]=useState<string|null>(null),[source,setSource]=useState<string|null>(null);
  const [replacement,setReplacement]=useState<{from:string;to:string;pin:number;oldFrom:string}|null>(null);
  const [projectState,setProjectState]=useState<"reading"|"error"|"limit"|"legacy"|"rtl"|"asm"|"loaded"|"cancelled"|null>(null);
@@ -433,7 +433,7 @@ function Workbench({mount}:{mount:HTMLElement}){
     {doc.nodes.map(part=><option key={part.id} value={part.id}>{partName(part)} · {part.type}</option>)}
    </select>
  </div>}{activeNet&&<button data-testid="clear-net-trace" onClick={()=>setHighlightedNet(null)}>{t.clearTrace} · <span dir="ltr">{activeNet}</span></button>}</div>
- <LabDraftRecoveryNotice lab="circuit" lang={lang} unavailable={circuitRecoveryUnavailable}/>
+ <LabDraftRecoveryNotice lab="circuit" lang={lang} unavailable={circuitRecovery.problem==="unavailable"} protectedCopy={circuitRecovery.problem==="unreadable"?circuitRecovery.prepareReplacement:undefined} active={route==="lab"&&!workspaceLocked&&!pendingProject} onReplaced={()=>projectOpen.current?.focus()}/>
  <div className="canvasWrap">{doc.canvasExtent?<div ref={viewport} className="circuitViewport" data-camera={detail?"detail":"overview"}
    tabIndex={detail?0:undefined} aria-label={lang==="fa"?"نمای قابل پیمایش مدار":"Scrollable circuit view"}>{circuitSvg}</div>:circuitSvg}<div className="canvasHud" aria-hidden="true"><span>{doc.nodes.length} {lang==="fa"?"قطعه":"parts"}</span><span>{doc.wires.length} {lang==="fa"?"سیم":"wires"}</span></div><div className="canvasLegend" aria-hidden="true"><span><i/>0</span><span><i className="high"/>1</span><span><i className="unknown"/>?</span></div>{replacement?<div className="wireReplacement" role="group" aria-label={t.replacePrompt} onKeyDown={e=>{if(e.key==="Escape")cancelWire();}}><p>{t.replacePrompt}</p><small dir="ltr">{replacement.oldFrom} → {labelOf(replacement.to)}:{replacement.pin+1} ⟶ {replacement.from} → {labelOf(replacement.to)}:{replacement.pin+1}</small><div><button data-testid="keep-wire" onClick={cancelWire}>{t.keepWire}</button><button className="primary" data-testid="replace-wire" onClick={()=>void connect(replacement.to,replacement.pin,true)}>{t.replaceWire}</button></div></div>:source&&<button className="cancelWire" onClick={cancelWire}>{t.cancelWire} · {source}</button>}</div>
  <div className="glass results"><div className="resultsHead"><h2>{t.results}</h2><span role="status" className={status?"error":"state"}>{status|| (pending?t.pending:t.ready)}</span></div><div className="outputs" data-testid="outputs" data-engine={pending?"pending":status?"error":native?"rust":"browser"}>{doc.nodes.filter(n=>n.type==="PROBE").length?doc.nodes.filter(n=>n.type==="PROBE").map(n=><div key={n.id} className="output"><span>{partName(n)}</span><strong data-probe={n.id} style={{color:color(n.id)}}>{values[n.id]??"?"}</strong></div>):<span>{t.empty}</span>}</div><TruthPanel lang={lang} doc={doc} onApply={applyTruth}/></div></section>
