@@ -54,7 +54,7 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     await get("shift-predict").uncheck();assert.equal(await get("shift-final").innerText(),"A003 · E=1");
     assert.equal(await get("shift-native-verify").isDisabled(),true);
     await get("shift-replay").locator("summary").click();
-    assert.equal(await get("shift-replay-program").innerText(),shiftReplayProgram(shiftExperiment(0xa003,1,"right",0),lang));
+    assert.equal(await get("shift-replay-program").textContent(),shiftReplayProgram(shiftExperiment(0xa003,1,"right",0),lang));
     assert.equal(await get("shift-send-cpu").isDisabled(),true);
     if(!await get("rtl-source").isVisible())await get("rtl-editor-toggle").click();
     const beforeRtl=await get("rtl-source").inputValue();
@@ -112,7 +112,7 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     assert.deepEqual(await nativePage.evaluate(()=>window.shiftCalls),["translate_rtl","translate_rtl","translate_rtl","trace_cpu"]);
     await get("shift-replay").locator("summary").click();
     const replay=shiftReplayProgram(ex,lang);
-    assert.equal(await get("shift-replay-program").innerText(),replay);
+    assert.equal(await get("shift-replay-program").textContent(),replay);
     await get("shift-copy-output").click();await nativePage.waitForFunction(()=>window.shiftCopied.length===1);
     assert.equal(await nativePage.evaluate(()=>window.shiftCopied[0]),replay);
     await nativePage.evaluate(()=>window.shiftCopyBlocked=true);
