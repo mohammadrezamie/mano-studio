@@ -1,5 +1,6 @@
 import {Fragment,useCallback,useLayoutEffect,useRef,useState} from "react";
 import {ArrowRightLeft,BookOpen,CircuitBoard,Cpu,Activity,Search,ArrowUpRight,GraduationCap,FolderOpen} from "lucide-react";
+import {matchesDiscovery} from "./discovery-search.js";
 import {restoreSourceReadFocus} from "./CancelSourceRead";
 import {KarnaughPreview} from "./KarnaughPreview";
 import {DatabusPreview} from "./DatabusPreview";
@@ -35,8 +36,7 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectO
  };
  const cancelProjectOpen=()=>{onCancelProjectOpen();fileOpener.current?.focus();};
  const closePreview=()=>{onCloseLogicPreview();fileOpener.current?.focus();};
- const q=query.trim().toLocaleLowerCase();
- const found=items.filter(x=>[x.en,x.fa,x.enBody,x.faBody,x.tags].join(" ").toLocaleLowerCase().includes(q));
+ const found=items.filter(x=>matchesDiscovery(query,[x.en,x.fa,x.enBody,x.faBody,x.tags]));
  return <section className="glass homePanel" data-testid="home-panel" aria-label={fa?"خانه":"Home"}>
  <div className="homeHero"><div><span className="eyebrow">{fa?"محیط یادگیری و مهندسی":"LEARN · BUILD · EXPERIMENT"}</span><h1 className="brandColorMotion" data-testid="home-motion-title">{fa?"معماری کامپیوتر را تجربه کنید":"Make computer architecture tangible"}</h1><p>{fa?"از نخستین گیت تا اجرای دستور؛ ابزار موردنیاز خود را انتخاب کنید.":"From your first logic gate to instruction execution. Choose a workspace to begin."}</p><div className="homeHeroActions"><button className="primary" data-testid="home-start-rtl" onClick={()=>onNavigate("rtl")}><ArrowRightLeft size={18}/>{fa?"شروع تبدیل":"Start translating"}</button><button data-testid="home-architecture" onClick={onArchitecture}><CircuitBoard size={18}/>{fa?"طراحی معماری":"Design architecture"}</button><button onClick={()=>onNavigate("learn")}><GraduationCap size={18}/>{fa?"شروع یادگیری":"Start learning"}</button>
  <button type="button" data-testid="home-project-open" ref={fileOpener} aria-describedby={projectStatus?"home-project-status":undefined} onClick={()=>fileInput.current?.click()}><FolderOpen size={18}/>{fa?"باز کردن پروژهٔ ذخیره‌شده":"Open saved project"}</button>
