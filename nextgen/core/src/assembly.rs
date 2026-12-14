@@ -104,6 +104,33 @@ pub(super) fn assembly_source(source:&str)->Result<&str,EncodeError>{
     }
     Ok(body)
 }
+// Normalize only the two decimal digit sets used by the Persian and Arabic
+// input methods. Keep original source text for token columns and diagnostics.
+// ASCII input borrows its original token and incurs no allocation.
+fn localized_digit(c: char) -> char {
+    match c {
+        '\u{0660}'..='\u{0669}' => (b'0' + (c as u32 - 0x0660) as u8) as char,
+        '\u{06f0}'..='\u{06f9}' => (b'0' + (c as u32 - 0x06f0) as u8) as char,
+        _ => c,
+    }
+}
+fn normalize_numeric_digits(token: &str) -> std::borrow::Cow<'_, str> {
+    if token.chars().any(|c| localized_digit(c) != c) {
+        std::borrow::Cow::Owned(token.chars().map(localized_digit).collect())
+    } else {
+        std::borrow::Cow::Borrowed(token)
+    }
+}
+// In memory operands, a digit-led token or explicit 0x prefix establishes
+// numeric intent. Do not normalize a letter-led token into a different symbol.
+fn normalize_memory_address(token: &str) -> std::borrow::Cow<'_, str> {
+    if token.starts_with("0X") || token.chars().next().is_some_and(|c| localized_digit(c).is_ascii_digit()) {
+        normalize_numeric_digits(token)
+    } else {
+        std::borrow::Cow::Borrowed(token)
+    }
+}
+
 /// Accept numeric hexadecimal operands (optional 0x prefix) and either
 /// Mano Studio prefix I or textbook postfix I. X is an unresolved RTL
 /// operand, never address zero. No partial words escape on failure.
@@ -122,7 +149,8 @@ pub fn encode_listing(source:&str)->Result<Vec<EncodedWord>,EncodeError>{
             let (literal,indirect,operand_index)=memory_operand(&tokens,code,0,line)?;
             let diagnose=|error,message|token_fault(code,0,operand_index,line,error,message);
             if literal=="X"{return Err(diagnose("ASM_UNRESOLVED",UNRESOLVED_ADDRESS));}
-            let digits=literal.strip_prefix("0X").unwrap_or(literal);
+            let normalized=normalize_memory_address(literal);
+            let digits=normalized.strip_prefix("0X").unwrap_or(&normalized);
             if digits.is_empty()||!digits.bytes().all(|c|c.is_ascii_hexdigit()){
                 return Err(diagnose("ASM_ADDRESS","Expected a hexadecimal address; labels and directives are not supported in this numeric listing"));
             }

@@ -1,6 +1,6 @@
 //! Two-pass symbolic assembler for the Basic Computer's named instructions.
 //! Explicit labels use the textbook comma or a colon; symbols are case-insensitive.
-use super::{assembly_body,assembly_label_separator,assembly_code,symbolic_operand_prefix,assembly_lines,assembly_source,encode_listing,fault,operand_fault,memory_operand,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS};
+use super::{assembly_body,assembly_label_separator,assembly_code,symbolic_operand_prefix,assembly_lines,assembly_source,encode_listing,fault,operand_fault,memory_operand,EncodeError,MEMORY,FIXED,UNRESOLVED_ADDRESS,normalize_numeric_digits,normalize_memory_address};
 use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Clone,Debug,PartialEq,Eq)]
@@ -13,7 +13,8 @@ pub struct Program{
 }
 struct Pending<'a>{line:usize,address:u16,text:String,raw:&'a str}
 fn hex(s:&str,max:u16,line:usize)->Result<u16,EncodeError>{
-    let s=s.strip_prefix("0X").unwrap_or(s);
+    let normalized=normalize_numeric_digits(s);
+    let s=normalized.strip_prefix("0X").unwrap_or(&normalized);
     if s.is_empty()||!s.bytes().all(|c|c.is_ascii_hexdigit()){
         return Err(fault(line,"ASM_ADDRESS","Expected hexadecimal digits"));
     }
@@ -90,7 +91,7 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
         let t=p.text.split_whitespace().collect::<Vec<_>>();
         let word=match t.as_slice(){
             ["DEC",v]=>{
-                let n=v.parse::<i32>().ok().filter(|n|(-32768..=65535).contains(n))
+                let n=normalize_numeric_digits(v).parse::<i32>().ok().filter(|n|(-32768..=65535).contains(n))
                     .ok_or_else(||operand_fault(p.raw,1,p.line,"ASM_DATA","DEC requires a signed or unsigned 16-bit decimal value"))?;
                 n as u16
             }
@@ -107,13 +108,14 @@ pub fn assemble_program(source:&str)->Result<Program,EncodeError>{
                     let code=assembly_code(p.raw);
                     let (operand,indirect,operand_index)=memory_operand(&t,code,symbolic_operand_prefix(code),p.line)?;
                     memory_operand_index=Some(operand_index);
+                    let numeric=normalize_memory_address(operand);
                     if let Some(a)=symbols.get(operand){
                         listing=format!("{} {}{:03X}",t[0],if indirect{"I "}else{""},a);
                     }else if operand=="X"{
                         return Err(operand_fault(p.raw,operand_index,p.line,"ASM_UNRESOLVED",UNRESOLVED_ADDRESS));
                     }else if operand.contains([',',':']){
                         return Err(operand_fault(p.raw,operand_index,p.line,"ASM_ADDRESS","An address cannot contain a comma or colon"));
-                    }else if !operand.starts_with("0X")&&!operand.bytes().all(|c|c.is_ascii_hexdigit()){
+                    }else if !numeric.starts_with("0X")&&!numeric.bytes().all(|c|c.is_ascii_hexdigit()){
                         let (code,message)=if valid_label(operand){
                             ("ASM_UNDEFINED_LABEL","Undefined label")
                         }else{
