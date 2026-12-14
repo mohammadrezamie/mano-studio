@@ -20,7 +20,7 @@ import {CpuPollingLesson,pollingExample,pollingConfig,pollingChallenge,pollingCh
 import {CpuTraceReport} from "./CpuTraceReport";
 import {CpuCacheReplay} from "./CpuCacheReplay";
 import type {InitialConfig,LiveCursor,LiveWatch,DeviceAction} from "./CpuLiveControls";
-import {indexCpuTrace,replayMatches,parseTraceAddress} from "./trace-navigation.js";
+import {indexCpuTrace,hasReplayClock,parseTraceAddress,replayClockIndex} from "./trace-navigation.js";
 import type {ReplayMarkers} from "./trace-navigation.js";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number;r?:boolean;tr?:number};
 type DeviceEvent={clock:number;kind:"input"|"output_ack";byte:number;registers:Snapshot};
@@ -79,6 +79,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  const [markers,setMarkers]=useState<ReplayMarkers>({fetch:"",watch:"",mode:"both"});
  const indexedTrace=useMemo(()=>trace?indexCpuTrace(trace):null,[trace]);
  const activeMarkers=useMemo(()=>({fetch:parseTraceAddress(markers.fetch),watch:parseTraceAddress(markers.watch),mode:markers.mode}),[markers]);
+ const replayClocks=useMemo(()=>replayClockIndex(indexedTrace?.events??[],activeMarkers),[indexedTrace,activeMarkers]);
  const [saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState("");
  const trackSaveFocus=useNativeSaveFocus(active,saving);
  const savingRef=useRef(false);
@@ -251,10 +252,10 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   if(playbackBlocked||index>=frameCount){setPlaying(false);return;}
   const timer=window.setTimeout(()=>{
    const next=Math.min(frameCount,index+1);setIndex(next);
-   if(indexedTrace?.events.some(event=>event.clock===next&&replayMatches(event,activeMarkers)))setPlaying(false);
+   if(hasReplayClock(replayClocks,next))setPlaying(false);
   },speed);
   return ()=>window.clearTimeout(timer);
- },[playing,playbackBlocked,index,frameCount,speed,trace,indexedTrace,activeMarkers]);
+ },[playing,playbackBlocked,index,frameCount,speed,replayClocks]);
  useEffect(()=>{
   const pauseWhenHidden=()=>{if(document.hidden)setPlaying(false);};
   document.addEventListener("visibilitychange",pauseWhenHidden);
@@ -337,7 +338,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  <CpuPollingLesson lessonRef={pollingLesson} session={guidedPolling?live?.session??null:null} lang={lang} sourceLoaded={source===pollingExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===pollingExample} canAct={!liveBlocked&&!!live&&!!trace&&index===frameCount&&["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT","INTERRUPT_COMPLETE"].includes(trace.stop)} trace={guidedPolling&&source===pollingExample?trace:null} index={index} onLoad={()=>requestExample(pollingExample)} onStart={()=>void startLive(pollingConfig,"polling")} onNext={s=>{if(s.kind==="step")void advanceLive(7,null,true);else if(s.kind==="input"&&s.byte!==null)void deviceLive({kind:"input",byte:s.byte});else if(s.kind==="output_ack")void deviceLive({kind:"acknowledge_output"});}} canReturnLive={!!live&&!!trace&&index!==frameCount&&!busy&&!reading&&!saving&&!pending} onReturnLive={()=>seekClock(frameCount)} challengeLoaded={source===pollingChallenge} canStartChallenge={!liveBlocked&&source===pollingChallenge} onLoadChallenge={()=>requestExample(pollingChallenge)} onStartChallenge={()=>void startLive(pollingChallengeConfig)} onSeek={seekClock}/>
  {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} registers={regs??null} onAdvance={(budget,breakpoint,boundary,watch)=>void advanceLive(budget,breakpoint,boundary,watch)} onDevice={action=>void deviceLive(action)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
  {deviceEvents.length>0&&<details className="cpuTraceDebugger" data-testid="cpu-device-history"><summary>{fa?"تاریخچه رخدادهای دستگاه":"Device event history"} ({deviceEvents.length})</summary><p className="hint">{fa?"رخدادها پس از سیکل شماره‌دار و پیش از سیکل بعدی اعمال می‌شوند؛ در یک مرز، آخرین وضعیت نمایش داده می‌شود.":"Events occur after the numbered clock and before the next clock; the last state at a boundary is displayed."}</p><div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{fa?"مرز سیکل":"Clock boundary"}</th><th>{fa?"رخداد":"Event"}</th><th>{fa?"بایت":"Byte"}</th></tr></thead><tbody>{deviceEvents.map((event,i)=><tr key={i} data-current={event.clock===index}><td><button onClick={()=>seekClock(event.clock)}>{event.clock}</button></td><td>{event.kind==="input"?(fa?"ورودی دستگاه":"Device input"):(fa?"تأیید خروجی":"Output acknowledged")}</td><td dir="ltr">{hex(event.byte,2)}</td></tr>)}</tbody></table></div></details>}
- {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
+ {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} replayClocks={replayClocks} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
  {trace&&indexedTrace&&<CpuCacheReplay lang={lang} image={trace.image} trace={indexedTrace} index={index} onSeek={seekClock}/>}
  {trace&&<CpuTraceReport lang={lang} trace={trace} source={source} index={index} active={active} blocked={busy||reading||saving||!!pending} onSave={async(content,name,format)=>{
   if(savingRef.current||busy||reading||pending)return null;

@@ -8,3 +8,7 @@ export function indexCpuTrace(trace:{frames:readonly {timing:number;interrupt?:b
 export function adjacentClock(boundaries:readonly number[],index:number,direction:number):number|null;
 export function replayMatches(event:TraceEvent,markers:ActiveMarkers):boolean;
 export function matchingClock(events:readonly TraceEvent[],index:number,direction:number,markers:ActiveMarkers):number|null;
+export function hasReplayClock(clocks:readonly number[],index:number):boolean;
+export function selectedInstructionRow(instructions:readonly TraceInstruction[],index:number):number;
+export function firstEventRowAt(events:readonly TraceEvent[],index:number):number;
+export function replayClockIndex(events:readonly TraceEvent[],markers:ActiveMarkers):number[];

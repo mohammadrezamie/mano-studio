@@ -33,3 +33,30 @@ it back only while its own report is still open and no other action has
 taken focus. Changing scope or leaving the report suppresses outdated status.
 Graphify indexed main `a2b6e4f`: located CpuPanel; new report and trace index
 symbols were absent and reviewed against exact forward source.
+
+## 14 December: long debugger histories
+
+Instruction and bus-event histories now show the complete recorded sequence
+in 64-row windows. Closed disclosures do not render table rows. Page controls
+are independent of replay and keep their keyboard focus; **Show selected
+clock** explicitly finds the current instruction or the first bus record at
+that clock and scrolls the table without moving the CPU or page focus. A
+clock with no bus event does not imply missing history. Distinct bus records
+at the same clock are retained. The immutable capture and JSON/CSV
+serialization are not paginated or altered.
+
+Replay marker matches are prepared once per trace and marker configuration;
+binary seeks retain strict previous/next boundaries, duplicate-clock
+semantics, and the original decoded event order. Clock-only movement does not
+rescan every recorded event. Separate tests check 8,192-clock ordered and
+duplicate-clock fixtures, 644-clock bilingual browser paging and narrow RTL
+layout. These fixtures exercise view behavior, not a new CPU execution model
+or a Windows installer claim. Graphify `a2b6e4f` located CpuPanel but did not
+index the forward debugger/navigation files; exact source and tests were
+reviewed on the landed forward baseline.
+
+The installed WebView test also opens both histories for the actual native
+512-clock `BUN 000` capture; its literal oracle expects 103 instruction rows,
+103 fetch records, a final 39-row page in both tables and the selected fetch
+at clock 512. This is separate from build, live session and public release
+qualification. It does not publish an artifact.
