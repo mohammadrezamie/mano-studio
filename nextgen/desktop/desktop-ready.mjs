@@ -759,6 +759,31 @@ async function ready(){
    cpuNode("cpu-clear-markers").click();
    await wait(()=>cpuNode("cpu-next-match").disabled&&cpuNode("cpu-prev-match").disabled);
    console.info("Installed Computer verified instruction navigation, data watch, fetch stop and modified source provenance on real native trace.");
+   // Verify the same paging in the installed WebView with actual native clocks, not a transport fixture.
+   const historyLimit=cpuNode("cpu-limit"),previousHistoryLimit=historyLimit.value;
+   const changeHistoryLimit=value=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(historyLimit,value);historyLimit.dispatchEvent(new Event("change",{bubbles:true}));};
+   changeHistoryLimit("512");
+   setCpuSource("BUN 000");
+   await wait(()=>!cpuNode("cpu-run").disabled);
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 512")&&cpuNode("cpu-instruction-history-page")?.textContent==="1–64 / 103");
+   const historyRows=id=>document.querySelectorAll('[data-testid="'+id+'"]');
+   if(historyRows("cpu-instruction-row").length!==64||historyRows("cpu-memory-event-row").length!==0)throw Error("Long trace rendered more than its visible window");
+   cpuNode("cpu-last").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("512 / 512"));
+   cpuNode("cpu-instruction-history-locate").click();
+   await wait(()=>cpuNode("cpu-instruction-history-page")?.textContent==="65–103 / 103");
+   if(historyRows("cpu-instruction-row").length!==39||!cpuNode("cpu-instruction-history").querySelector('tr[data-current="true"]'))throw Error("Native instruction history missed the selected clock");
+   cpuNode("cpu-memory-history").querySelector("summary").click();
+   await wait(()=>cpuNode("cpu-memory-history-page")?.textContent==="1–64 / 103");
+   cpuNode("cpu-memory-history-locate").click();
+   await wait(()=>cpuNode("cpu-memory-history-page")?.textContent==="65–103 / 103");
+   const lastHistoryEvent=cpuNode("cpu-memory-history").querySelector('tr[data-current="true"] button');
+   if(historyRows("cpu-memory-event-row").length!==39||lastHistoryEvent?.textContent!=="512")throw Error("Native memory history missed the fetched clock");
+   cpuNode("cpu-memory-history").querySelector("summary").click();
+   await wait(()=>historyRows("cpu-memory-event-row").length===0);
+   changeHistoryLimit(previousHistoryLimit);
+   console.info("Installed Computer verified 512 native clocks, two independent history windows and the exact selected fetch.");
    // Real native live session, independent of immutable replay.
    setCpuSource("ORG 100\nINP\nSTA 300\nOUT\nHLT\nEND");
    await wait(()=>!cpuNode("cpu-run").disabled);
