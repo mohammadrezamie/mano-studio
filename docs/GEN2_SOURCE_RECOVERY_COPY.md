@@ -16,3 +16,5 @@ Canonical record encoding rejects ambiguous duplicate fields and unexpected text
 ## Cancel a pending file read
 
 RTL to Assembly, Assembly to RTL, and Computer each offer **Cancel file read** while a selected source file is still being read. Activate the button or use Escape while it has keyboard focus. Focus returns to the corresponding file-picker button. The current source and any completed result remain intact; a late completion or error cannot replace them or open a replacement prompt. This cancels application handling of the read, not necessarily the browser's underlying disk operation. Select a different file to try again. A successfully read, different source still needs the ordinary replacement confirmation when a draft exists.
+
+If a read finishes while **Cancel file read** owns keyboard focus, focus returns to the picker instead of dropping to the page. A different file needing confirmation focuses the usual safe keep action. This return to the picker only runs if the disappearing Cancel action still owns focus; normal confirmation and draft-opening behavior is unchanged.
