@@ -599,3 +599,9 @@ Final parameter boundary: comparison config objects contain only ways/replacemen
 ## 2026-12-13 — classroom source replacement consent
 
 RTL, Assembly-to-RTL, and Computer treat a nonempty source as a draft even when it contains only spacing or line breaks. Loading a different file or example requires the existing confirmation in all three editors; the Home legacy-project route uses the same policy for its two source types. A truly empty editor still opens a file directly. Keeping the draft leaves it available for byte-exact Save Source. This does not make whitespace convertible or change program execution, recovery storage, file formats, or release scope.
+
+## 2026-12-14 — keyboard recovery after report and checkpoint transfers
+
+Forward baseline `9c503cc98de49c0892cddc818ac1a9ba1b96d773` (portable export-name fix #749). Audited the saved CPU checkpoint and machine-word report actions against the existing source-save focus contract. The previous compiled workbench lost keyboard focus after a cancelled checkpoint source save and a deferred audit copy. Both report directions and the checkpoint now retain or return focus without overwriting an intentional keyboard move, reopening a preview, or changing exported bytes. See [the source recovery contract](GEN2_SOURCE_RECOVERY_COPY.md).
+
+Focused TypeScript/Vite and 14 test bodies passed, including installed-bridge simulations in Chromium in both languages and desktop/mobile checkpoint sizing, corrupted input rejection, unchanged source/report payload, stale preview and audit cases, and exact audit formats. The native bridge was simulated; Windows installer and refreshed exact forward CI remain separate gates. Graphify indexed main `a2b6e4f`; `HomePanel` and `saveExportFile` were located, newer report/preview nodes were absent and checked directly in the forward tree. Public Stable/Beta and authenticated update policy were unchanged.
