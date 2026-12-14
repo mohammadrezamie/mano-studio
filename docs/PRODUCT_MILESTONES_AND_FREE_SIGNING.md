@@ -1,14 +1,14 @@
-# Owner directive — meaningful releases and zero-cost product development (9 December 2026)
+# Owner directive — meaningful releases and zero-cost product development (9 December 2026; release status reconciled 14 December)
 
-This is the product owner's latest direction. Read this first alongside the [interactive product contract](INTERACTIVE_PRODUCT_CONTRACT.md), [repository transition](GEN2_REPOSITORY_TRANSITION.md), and existing release/security policies. It does not relax scientific, native acceptance, legal or trust gates.
+Read this alongside the [interactive product contract](INTERACTIVE_PRODUCT_CONTRACT.md), [repository transition](GEN2_REPOSITORY_TRANSITION.md), and the [binding release policy](RELEASE_POLICY.md), which includes the 13–14 December offline-installer correction and explicit owner publication instruction. It does not relax scientific, security, legal, provenance or trust requirements.
 
 ## Release discipline
 
 - Keep public Stable, public Beta, Stable maintenance and forward Beta separate. Small fixes, tests and engineering artifacts should continue without waiting for larger milestones.
 - Do not turn each minor parser alias or packaging-only change into a public update. Group compatible verified changes into coherent releases that have a meaningful user-visible benefit. Urgent security, data-loss, crash or correctness fixes may warrant an independent patch; document the urgency.
-- The built Stable 1.0.1 review candidate (#483) remains an internal candidate for the existing ISZ fix and package evidence, not a requested public feature release. Preserve its evidence. Do not tag/publish it merely because the package build passed. Existing public v1.0.0 and v1.1.0-beta.1 assets remain unchanged.
+- Stable 1.0.1 and Beta 1.1.0-beta.3 are now published as exact, independently byte-audited full offline manual Setup packages ([publication/readback](https://github.com/mohammadrezamie/mano-studio/actions/runs/49176363746), [download ledger](DOWNLOADS.md)). Keep all historical assets and evidence immutable. The owner's explicit publication authorization accepted only the recorded unfinished ordinary acceptance observations; never claim disconnected installation, runtime-present skip, upgrade, coexistence, rollback or complete data preservation were verified for these exact corrected packages. Automatic installation remains disabled.
 - Prefer a substantial next Beta milestone, then independently qualify appropriate improvements for Stable. Version selection follows the actual delivered scope; no arbitrary calendar deadline, inflated completion percentage or forced major-version bump.
-- A release must have a user-centered change summary, exact source/artifact provenance, independent functional and native regression evidence, honest scope and known limitations. No weakening signing, upgrade, offline or legal requirements.
+- A release must have a user-centered change summary, exact source/artifact provenance, available independent functional/native regression evidence, honest scope and known limitations. Apply the 14 December explicit manual-publication instruction to optional ordinary tests and documented residual risk; never weaken the full offline Setup design, security, redistribution, integrity or authenticity boundaries. Signing and automated installation remain separately gated.
 
 ## Product workstreams and measurable outcomes
 
@@ -38,7 +38,7 @@ The owner requires continuous improvement of aesthetics, optimization and user-f
 
 ## Next integrated milestone
 
-Forward Beta: establish an evidence-backed product checkpoint, with a coherent RTL/ASM/Computer task flow, UX improvements and measurable performance; implement the next real shared simulation/lesson slice, and prepare the zero-cost trust workflow in parallel. The current issue ledger is the source of truth for scope; record each verified feature and remaining gap in English. A public release decision follows evidence, not the number of commits.
+Forward Beta: establish an evidence-backed product checkpoint, with a coherent RTL/ASM/Computer task flow, UX improvements and measurable performance; implement the next real shared simulation/lesson slice, and prepare the zero-cost trust workflow in parallel. The current issue ledger is the source of truth for scope; record each verified feature and remaining gap in English. A public release decision follows meaningful scope, available evidence and the binding explicit owner-publication instruction, not the number of commits.
 
 ## Owner clarification — continuation means sustained execution (13 December 2026)
 

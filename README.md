@@ -67,7 +67,7 @@ The owner authorized publication without waiting for additional physical/disconn
 | Stable 1.0.0 | Historical | Previous manual download |
 | Stable 1.0.1 | Public Latest | Security maintenance, full offline Setup, manual download |
 | Beta 1.1.0-beta.1 | Historical prerelease | Previous separate Beta download |
-| Beta 1.1.0-beta.2 | Published packaging deviation | Product/security fixes retained; full offline Setup correction required |
+| Beta 1.1.0-beta.2 | Historical packaging deviation | Product/security fixes retained; offline Setup correction shipped in Beta 3 |
 | Beta 1.1.0-beta.3 | Public prerelease | Full offline packaging correction, manual download |
 | Forward Academy | Development | Modular architecture, guided curriculum and interactive design |
 
