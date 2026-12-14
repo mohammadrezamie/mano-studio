@@ -105,3 +105,30 @@ This diagnostic does not replace the strict `--require-installed-app` identity g
 - [#600](https://github.com/mohammadrezamie/mano-studio/pull/600), checkout `0856b115709b4145d9ba9fd61efb4df75088219e`: the extracted Setup app matched the hosted installed-app digest. The code section was byte-identical to Portable and 27 bytes differed overall: two COFF timestamp bytes, six debug timestamp bytes, 16 CodeView identifier bytes, and three bundle-marker bytes. No unclassified difference. The files are still not byte-identical.
 - [#599](https://github.com/mohammadrezamie/mano-studio/pull/599), checkout `6416527c6921a1941329d2b4a86db505fc6a4154`: the extracted Setup app also matched the hosted installed-app digest. Its code section matched Portable, but there were 73 differing bytes including 46 not classified by this audit. Manual byte inspection found differences in encoded Windows short build-path aliases; they are intentionally not allowlisted. The tool exits nonzero and preserves the need for review.
 - Static archive inspection confirms a WebView2 installer is embedded in the #600 Setup. This proves it is present, not that it installs, selects the expected runtime, or allows normal use on a clean, disconnected Windows 11 computer. No offline native, publisher, or rollback gate is closed by this report.
+
+## Source preflight before rebuilding a guarded manual Setup
+
+Audit the intended release checkout before starting Windows packaging. The
+read-only source helper binds the exact Git checkout and tree, requires the
+expected Stable or Beta identity and version in both Tauri and Cargo, and
+verifies the selected offline NSIS template and agreement against two
+independently reviewed **source** SHA-256 pins. It rejects stock/online Setup,
+mismatched channels/build versions, missing notice mapping and updater-artifact
+enablement. Do not generate reference pins from the candidate under review.
+
+```sh
+python nextgen/audit/check_guarded_setup_source.py \
+  --source-repo /path/to/reviewed/repository \
+  --checkout REVIEWED_FULL_COMMIT --tree REVIEWED_FULL_TREE \
+  --channel beta --version 1.1.0-beta.4 \
+  --template-sha256 REVIEWED_TEMPLATE_SOURCE_SHA256 \
+  --agreement-sha256 REVIEWED_AGREEMENT_SOURCE_SHA256
+```
+
+The version above is an example, not a release designation. The checker reads
+committed blobs, not dirty files or an installer. A green report does not
+verify the built payload, authenticate the publisher, transfer a prior
+distribution decision, or establish consent, clean Windows acceptance,
+upgrade/rollback, or public/automatic update approval. Apply artifact and
+guest qualification independently, and preserve the existing public downloads
+until the replacement is qualified.
