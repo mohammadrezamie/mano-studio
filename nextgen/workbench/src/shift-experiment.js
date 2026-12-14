@@ -1,13 +1,19 @@
 // Independent presentation oracle. The native translator and CPU are the
 // execution authority. No arbitrary assembly, memory writes or live debug slot.
-import {shiftLessonTrace,parseShiftHex} from "./shift-lesson.js";
+import {shiftLessonTrace,parseShiftHex,isCarryRotation} from "./shift-lesson.js";
 import {buildGuidedAssembly} from "./guided-export.js";
 const words=Object.freeze({CLA:0x7800,CLE:0x7400,CMA:0x7200,CME:0x7100,CIR:0x7080,CIL:0x7040,SPA:0x7010,HLT:0x7001});
 const hex=n=>n.toString(16).toUpperCase().padStart(4,"0");
-export const shiftDirections=Object.freeze(["left","right","arithmetic"]);
+export const shiftDirections=Object.freeze(["left","right","arithmetic","rotate-left","rotate-right"]);
 export function shiftComparison(ac,e,count){
- if(!shiftLessonTrace(ac,e,"left",count))return null;
- return shiftDirections.map(direction=>{
+ if(!shiftLessonTrace(ac,e,"rotate-left",count))return null;
+ return shiftDirections.filter(d=>count<=16||isCarryRotation(d)).map(direction=>{
+  if(isCarryRotation(direction)){
+   // Independent arithmetic on a 17-bit ring; no step interpreter.
+   const ring=ac+65536*e,k=direction==="rotate-left"?count%17:(17-count%17)%17;
+   const result=(ring*2**k)%131072+Math.floor(ring/2**(17-k));
+   return {direction,ac:result%65536,e:Math.floor(result/65536)};
+  }
   const signed=ac>=32768?ac-65536:ac;
   const result=direction==="left"?(ac*2**count)%65536:
    direction==="right"?Math.floor(ac/2**count):(Math.floor(signed/2**count)+65536)%65536;
@@ -24,8 +30,8 @@ export function shiftPrediction(ac,e,direction,count,guess,carry){
 export function shiftExperiment(ac,e,direction,count){
  const frames=shiftLessonTrace(ac,e,direction,count);
  if(!frames)return null;
- const operator=direction==="left"?"<<":direction==="right"?">>":"ASR";
- const block=count===0?["CMA","CMA"]:Array.from({length:count},()=>direction==="left"?["CLE","CIL"]:direction==="right"?["CLE","CIR"]:["CLE","SPA","CME","CIR"]).flat();
+ const operator=direction==="left"?"<<":direction==="right"?">>":direction==="rotate-left"?"RCL":direction==="rotate-right"?"RCR":"ASR";
+ const block=count===0?["CMA","CMA"]:Array.from({length:count},()=>direction==="left"?["CLE","CIL"]:direction==="right"?["CLE","CIR"]:direction==="rotate-left"?["CIL"]:direction==="rotate-right"?["CIR"]:["CLE","SPA","CME","CIR"]).flat();
  const prefix=["LDA 200","CLE",...(e?["CME"]:[])];
  const ops=[...prefix,...block,"HLT"];
  const expectedImage=[...ops.map((op,i)=>[0x100+i,op==="LDA 200"?0x2200:words[op]]),[0x200,ac]];
@@ -47,7 +53,7 @@ export function shiftExperiment(ac,e,direction,count){
  const final=frames.at(-1);
  boundaries.push({line:ops.length+1,ac:final.ac,e:final.e,pc:pc+1,clock:clock+4,running:false});
  return {rtl:"AC ← AC "+operator+" "+count,assembly:block.join("\n"),
-  guidance:count===0?"MANO_SEQUENCE_WRAP16":direction==="arithmetic"?"MANO_SEQUENCE_ARITHMETIC_SHIFT_E":"MANO_SEQUENCE_SHIFT_E",
+  guidance:count===0?"MANO_SEQUENCE_WRAP16":direction==="arithmetic"?"MANO_SEQUENCE_ARITHMETIC_SHIFT_E":isCarryRotation(direction)?"MANO_SEQUENCE_ROTATE_E_AC":"MANO_SEQUENCE_SHIFT_E",
   program:["ORG 100",...ops,"ORG 200","HEX "+hex(ac),"END"].join("\n"),
   image:expectedImage,boundaries,steps:frames.length-1,final:{ac:final.ac,e:final.e}};
 }
