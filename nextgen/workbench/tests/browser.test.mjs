@@ -498,6 +498,9 @@ test("Assembly BOM diagnostics keep their exact position while changing the app 
   await page.getByTestId("nav-rtl").click();
   await page.getByTestId("direction-reverse").click();
   const reverse=page.getByTestId("reverse-source");
+  const numericNote=page.getByTestId("reverse-numeric-input-note");
+  assert.match(await numericNote.textContent(),/Persian and Arabic-Indic digits/);
+  assert.match(await reverse.getAttribute("aria-describedby"),/mano-asm-numeric-input/);
   await reverse.fill(malformed);
   await page.getByTestId("reverse-convert").click();
   const reverseError=page.getByTestId("reverse-error");
@@ -510,6 +513,9 @@ test("Assembly BOM diagnostics keep their exact position while changing the app 
   await page.getByRole("button",{name:"Settings",exact:true}).first().click();
   await page.getByRole("button",{name:"فارسی"}).click();
   await page.getByRole("button",{name:"پایان",exact:true}).click();
+  assert.match(await numericNote.textContent(),/رقم‌های فارسی و عربی/);
+  assert.match(await reverse.getAttribute("aria-describedby"),/mano-asm-numeric-input/);
+  assert.match(await reverse.getAttribute("aria-describedby"),/mano-asm-source-diagnostic/);
   assert.match(await reverseError.textContent(),/خط 2, ستون 1.*ASM_BOM.*فقط یک نشانگر در ابتدای متن/);
   assert.doesNotMatch(await reverseError.textContent(),/خطای ناشناخته|Remove this byte-order marker/);
   assert.equal(await reverse.inputValue(),malformed);
