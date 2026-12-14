@@ -4121,6 +4121,9 @@ test("Converted files get usable Windows suggestions without changing the source
   for(const item of [
    {id:"rtl",picker:"rtl-file-input",name:"NUL.lesson.rtl",input:"S ← 0",output:"HLT",suggestion:"_NUL.lesson.asm"},
    {id:"rtl",picker:"rtl-file-input",name:veryLong+".rtl",input:"AC ← 1",output:"CLA\nINC",mode:"guided",suggestion:"a".repeat(243)+".guided.asm"},
+   {id:"rtl",picker:"rtl-file-input",name:"CON"+" ".repeat(245)+"A.rtl",input:"AC ← 1 # named draft",output:"CLA\nINC",mode:"guided",suggestion:"_CON.guided.asm"},
+   {id:"rtl",picker:"rtl-file-input",name:"LPT¹"+".".repeat(241)+"A.rtl",input:"AC ← 1 # layered name",output:"CLA\nINC",mode:"guided",suggestion:"_LPT¹.guided.asm"},
+   {id:"rtl",picker:"rtl-file-input",name:"lesson.GUIDED.rtl",input:"AC ← 1 # re-export draft",output:"CLA\nINC",mode:"guided",suggestion:"lesson.guided.asm"},
    {id:"rtl",picker:"rtl-file-input",name:"界".repeat(82)+".rtl",input:"AC ← 1 ",output:"CLA\nINC",mode:"guided",suggestion:"界".repeat(81)+".guided.asm"},
    {id:"reverse",picker:"reverse-file",name:"COM¹.notes.asm",input:"HLT",output:"# HLT\nS ← 0",suggestion:"_COM¹.notes.rtl"},
    {id:"reverse",picker:"reverse-file",name:"مدار‌یک-آزمون_Class-日本.asm",input:"HLT\n# classroom copy",output:"# HLT\nS ← 0",suggestion:"مدار‌یک-آزمون_Class-日本.rtl"},
@@ -4142,7 +4145,7 @@ test("Converted files get usable Windows suggestions without changing the source
    if(item.mode)assert.ok(sent.content.endsWith(item.output+"\n"));
    else assert.equal(sent.content,item.output+"\n");
   }
-  assert.equal(await page.evaluate(()=>window.requests.length),5);
+  assert.equal(await page.evaluate(()=>window.requests.length),8);
  }finally{await browser?.close();server.kill();}
 });
 
