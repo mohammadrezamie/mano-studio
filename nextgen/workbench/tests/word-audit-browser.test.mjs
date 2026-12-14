@@ -21,6 +21,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
       if(command==="save_export_file"){window.savedReports.push(args);if(window.saveMode==="cancel")return null;if(window.saveMode==="fail")throw Error("save failed");if(window.saveMode==="defer")await new Promise(resolve=>window.finishSave=resolve);return "C:/reports/"+args.fileName;}
       if(command==="verify_translation_words"){
        window.auditCalls.push(args);
+       if(window.auditMode==="limit")throw {stage:"reference",line:1,column:1,code:"AUDIT_LIMIT",message:"Machine-word audit supports at most 4096 words per side"};
        if(window.auditMode==="block")throw {stage:"encode",line:1,column:1,code:"ASM_UNRESOLVED",message:"Unresolved operand"};
        if(window.auditMode==="defer")await new Promise(resolve=>window.finishAudit=resolve);
        if(args.program&&window.auditMode==="entry-only")return {program:true,provided_rtl:true,matches:false,expected_entry:256,actual_entry:512,omitted_data:0,omitted_layout:false,rows:[{key:256,expected:{word:0x7800,data:false},actual:{word:0x7800,data:false}},{key:512,expected:{word:0x7001,data:false},actual:{word:0x7001,data:false}}]};
@@ -71,6 +72,12 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     assert.deepEqual(await page.evaluate(()=>window.auditCalls.at(-1)),{assembly:"CLA\nHEX 0001",rtl:"AC ← 0",program:false});
     await page.evaluate(()=>window.auditMode="block");await get("reverse-audit-run").click();await get("reverse-audit-error").waitFor();assert.match(await get("reverse-audit-error").innerText(),/ASM_UNRESOLVED/);
     assert.equal(await get("reverse-audit-status").count(),0);assert.equal(await get("reverse-output").inputValue(),"AC ← 0");
+    await page.evaluate(()=>window.auditMode="limit");await get("reverse-audit-run").click();await get("reverse-audit-error").waitFor();
+    assert.match(await get("reverse-audit-error").innerText(),lang==="fa"?/AUDIT_LIMIT.*۴۰۹۶/:/AUDIT_LIMIT.*4096/);
+    assert.equal(await get("reverse-audit-status").count(),0);
+    assert.equal(await get("reverse-audit-save-report").count(),0);
+    assert.equal(await get("reverse-output").inputValue(),"AC ← 0");
+
     await page.evaluate(()=>window.auditMode="ok");
     await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0001\nEND");await get("reverse-mode").selectOption("program");await get("reverse-convert").click();
     await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();

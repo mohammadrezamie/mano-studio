@@ -71,3 +71,41 @@ fn matching_allocated_words_can_still_have_data_kind_or_entry_difference(){
  assert!(!a.matches());assert!(a.rows.iter().all(|r|r.expected==r.actual));
  assert_eq!(a.expected_entry,Some(0x100));assert_eq!(a.actual_entry,Some(0x300));
 }
+
+#[test]
+fn listing_audit_checks_the_word_bound_before_rendering_rtl() {
+ for count in [4097, 100000] {
+  let asm = "CLA\n".repeat(count);
+  for supplied in [None, Some("AC ← 0")] {
+   let err = verify(&asm, supplied, false).unwrap_err();
+   assert_eq!((err.stage, err.diagnostic.code), ("reference", "AUDIT_LIMIT"), "{count} words");
+  }
+  // The audit bound does not become a new limit on the general converter.
+  let conversion = assembly_to_rtl(&asm, ReverseMode::Compact);
+  if count == 4097 { assert_eq!(conversion.unwrap().blocks.len(), 4097); }
+  else { assert_eq!(conversion.unwrap_err().code, "ASM_RTL_LIMIT"); }
+
+ }
+}
+
+#[test]
+fn listing_audit_preserves_at_limit_words_metadata_and_failure_stages() {
+ let assembly = "CLA\n".repeat(4096);
+ let source = "AC ← 0\n".repeat(4096);
+ let words = verify(&assembly, Some(&source), false).unwrap();
+ assert!(words.matches());
+ assert_eq!(words.rows.len(), 4096);
+ assert_eq!((words.rows[0].key, words.rows[4095].key), (1, 4096));
+ assert!(words.rows.iter().all(|row| row.expected.unwrap().word == 0x7800));
+ let err = verify("CLA", Some(&(source + "AC ← 0")), false).unwrap_err();
+ assert_eq!((err.stage, err.diagnostic.code), ("recompile", "AUDIT_LIMIT"));
+ let invalid = "CLA\r".repeat(4096) + "\u{2003}BAD";
+ let err = verify(&invalid, Some("AC ← 0"), false).unwrap_err();
+ assert_eq!((err.stage, err.diagnostic.code, err.diagnostic.line, err.diagnostic.column), ("reference", "ASM_OPCODE", 4097, 2));
+ let asm = format!("ORG 100\rHLT\rORG 200\r{}", "HEX 7800\r".repeat(512));
+ let selected = verify(&asm, Some("S ← 0"), false).unwrap();
+ assert!(selected.matches());
+ assert_eq!(selected.rows.len(), 1);
+ assert_eq!(selected.omitted_data, 512);
+ assert!(selected.omitted_layout);
+}
