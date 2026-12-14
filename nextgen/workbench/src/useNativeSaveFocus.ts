@@ -2,7 +2,7 @@ import {useLayoutEffect,useRef} from "react";
 
 type Claim={button:HTMLButtonElement;settled:boolean;release:()=>void};
 
-/** Recover focus lost when the actual Save button is disabled for native IPC. */
+/** Recover focus lost when an async transfer temporarily disables its actual button. */
 export function useNativeSaveFocus(active:boolean,busy:boolean){
  const current=useRef<Claim|null>(null);
  useLayoutEffect(()=>()=>current.current?.release(),[]);

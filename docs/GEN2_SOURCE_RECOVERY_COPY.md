@@ -43,3 +43,14 @@ adds that marker only once. The original source label, UTF-8 content, and
 guided annotations are not renamed or edited. The workbench regression covers
 the clipped basename and the single marker in addition to normalized Persian,
 non-BMP and multibyte suggestions.
+
+### Reports and saved checkpoint source
+
+The keyboard return rule also covers saving the read-only Assembly copy from a
+saved Basic Computer checkpoint and the round-trip audit's Copy and Save actions.
+It only returns focus to the same still-visible button when an asynchronous
+operation displaced it; moving focus, closing or replacing the preview, or
+invalidating the audit never redirects focus to an old action. The receiver
+still gets the original source or report, with the same format, annotations,
+and permission checks. The copy-denied manual report and browser checkpoint
+download remain available.

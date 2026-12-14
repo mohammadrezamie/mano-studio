@@ -3,6 +3,7 @@ import type {SavedCpuProject} from "./project";
 import {native,saveExportFile} from "./model";
 import {sourceExportName} from "./sourceExportName";
 import {cpuRegisterOrder,cpuRegisterWidths,parseSavedCpuAddress} from "./savedCpuCheckpoint";
+import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import "./state-file-preview.css";
 import "./cpu-checkpoint-preview.css";
 
@@ -19,9 +20,11 @@ export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuPro
  const saveBusy=useRef(false);
  const [saveStatus,setSaveStatus]=useState<{state:"saving"|"saved"|"download"|"cancelled"|"failed";path?:string}|null>(null);
  const sourceBlocked=c.source.includes("\u0000");
- async function recoverSource(){
+ const trackSaveFocus=useNativeSaveFocus(native&&sourceOpen&&!sourceBlocked,saveStatus?.state==="saving");
+ async function recoverSource(button:HTMLButtonElement){
   if(saveBusy.current||sourceBlocked)return;
   const name=sourceExportName(project.name.replace(/\.mano$/i,"")+"-recovered.mano","asm");
+  const finishFocus=trackSaveFocus(button);
   saveBusy.current=true;setSaveStatus({state:"saving"});
   try{
    if(native){
@@ -35,7 +38,7 @@ export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuPro
     }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
    }
   }catch{setSaveStatus({state:"failed"});}
-  finally{saveBusy.current=false;}
+  finally{finishFocus();saveBusy.current=false;}
  }
  useEffect(()=>{header.current?.focus();setBase(start&~15);setQuery(hex(start,3));setBad(false);setSourceOpen(false);},[project,start]);
  function page(next:number){
@@ -74,7 +77,7 @@ export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuPro
    <p>{t.unverified}</p>
    <pre id="cpu-checkpoint-source" role="region" aria-label={t.source} data-testid="cpu-checkpoint-source" tabIndex={0} dir="ltr">{c.source}</pre>
    <div className="cpuCheckpointActions">
-    <button type="button" data-testid="cpu-checkpoint-save-source" onClick={()=>void recoverSource()}
+    <button type="button" data-testid="cpu-checkpoint-save-source" onClick={event=>void recoverSource(event.currentTarget)}
      disabled={sourceBlocked||saveStatus?.state==="saving"} aria-describedby={sourceBlocked?"cpu-checkpoint-source-blocked":undefined}>{t.save}</button>
     <output role="status" data-testid="cpu-checkpoint-save-status">{saveStatus&&<>{t[saveStatus.state]}{saveStatus.path&&<bdi>{saveStatus.path}</bdi>}</>}</output>
    </div>

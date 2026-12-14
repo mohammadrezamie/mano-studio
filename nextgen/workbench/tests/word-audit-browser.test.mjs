@@ -18,7 +18,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
       if(command==="translate_rtl")return {assembly:"CLA",lines:[1],guidance:null};
       if(command==="translate_assembly"&&args.mode==="program")return {rtl:"MANO-PROGRAM 1\nENTRY 100\nWORD 100 7800\nT3: AC ← 0, SC ← 0\nDATA 200 0001\nEND-PROGRAM",lines:[2],data_words:0,symbolic:true,layout_omitted:false,program:{entry:256,words:2,data_words:1}};
       if(command==="translate_assembly")return {rtl:"AC ← 0",lines:[1],data_words:1,symbolic:true,layout_omitted:true};
-      if(command==="save_export_file"){window.savedReports.push(args);if(window.saveMode==="cancel")return null;if(window.saveMode==="fail")throw Error("save failed");if(window.saveMode==="defer")await new Promise(resolve=>window.finishSave=resolve);return "C:/reports/"+args.fileName;}
+      if(command==="save_export_file"){window.savedReports.push(args);if(window.saveMode==="cancel")return new Promise(resolve=>window.finishSave=()=>resolve(null));if(window.saveMode==="fail")throw Error("save failed");if(window.saveMode==="defer")await new Promise(resolve=>window.finishSave=resolve);return "C:/reports/"+args.fileName;}
       if(command==="verify_translation_words"){
        window.auditCalls.push(args);
        if(window.auditMode==="limit")throw {stage:"reference",line:1,column:1,code:"AUDIT_LIMIT",message:"Machine-word audit supports at most 4096 words per side"};
@@ -56,15 +56,17 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     assert.equal(saved.content,expectedCsv);
     assert.equal(await get("rtl-audit-report-fallback").inputValue(),expectedCsv.replaceAll("\r\n","\n"));
     await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-save-status"]').textContent.length>0);
-    await page.evaluate(()=>window.saveMode="cancel");await get("rtl-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===2);await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-save-status"]').textContent.length>0);assert.match(await get("rtl-audit-save-status").innerText(),/cancelled|لغو/);
+    await page.evaluate(()=>window.saveMode="cancel");await get("rtl-audit-save-report").focus();await page.keyboard.press("Enter");await page.waitForFunction(()=>window.savedReports.length===2&&typeof window.finishSave==="function");assert.equal(await get("rtl-audit-save-report").isDisabled(),true);await page.evaluate(()=>{window.finishSave();window.finishSave=null;});await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-save-status"]').textContent.length>0);assert.match(await get("rtl-audit-save-status").innerText(),/cancelled|لغو/);
+    assert.equal(await get("rtl-audit-save-report").evaluate(el=>document.activeElement===el),true,"Cancelled audit export lost keyboard focus");
     await page.evaluate(()=>window.saveMode="fail");await get("rtl-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===3);await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-save-status"]').textContent.length>0);assert.match(await get("rtl-audit-save-status").innerText(),/failed|ناموفق/);await page.evaluate(()=>window.saveMode="ok");
     // A pending clipboard action must not race with another save, format change or audit.
     await page.evaluate(()=>window.deferClipboard=true);
-    await get("rtl-audit-copy-report").click();await page.waitForFunction(()=>typeof window.finishCopy==="function");
+    await get("rtl-audit-copy-report").focus();await page.keyboard.press("Enter");await page.waitForFunction(()=>typeof window.finishCopy==="function");
     for(const id of ["rtl-audit-save-report","rtl-audit-copy-report","rtl-audit-report-format","rtl-audit-run"])assert.equal(await get(id).isDisabled(),true);
     await page.evaluate(()=>{window.finishCopy();window.deferClipboard=false;});await page.waitForFunction(()=>window.copiedReports.length===2);
     assert.equal(await page.evaluate(()=>window.copiedReports[1]),expectedCsv);
     await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-copy-report"]')?.disabled===false);
+    assert.equal(await get("rtl-audit-copy-report").evaluate(el=>document.activeElement===el),true,"Audit copy lost keyboard focus");
     await page.evaluate(()=>window.auditMode="defer");await get("rtl-audit-run").click();await page.waitForFunction(()=>typeof window.finishAudit==="function");
     await get("rtl-source").fill("S ← 0");await page.evaluate(()=>window.finishAudit());assert.equal(await get("rtl-word-audit").count(),0);
     await page.evaluate(()=>window.auditMode="ok");
@@ -86,9 +88,9 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("reverse-audit-copy-report").click();await page.waitForFunction(()=>window.copiedReports.length===3);const full=JSON.parse(await page.evaluate(()=>window.copiedReports[2]));assert.equal(full.scope,"allocated-memory-image");assert.equal(full.expected_entry,"100");assert.equal(full.rows[1].reference.data,true);
     await get("reverse-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===4);const savedFull=await page.evaluate(()=>window.savedReports[3]);assert.equal(savedFull.format,"audit_json");assert.equal(savedFull.fileName,"mano-assembly-audit.json");assert.deepEqual(JSON.parse(savedFull.content),full);
     await page.waitForFunction(()=>document.querySelector('[data-testid="reverse-audit-save-report"]')?.disabled===false);
-    await page.evaluate(()=>window.saveMode="defer");await get("reverse-audit-save-report").click();await page.waitForFunction(()=>typeof window.finishSave==="function");
+    await page.evaluate(()=>{window.saveMode="defer";window.finishSave=null;});await get("reverse-audit-save-report").focus();await page.keyboard.press("Enter");await page.waitForFunction(()=>typeof window.finishSave==="function");
     assert.equal(await get("reverse-audit-save-report").isDisabled(),true);assert.equal(await get("reverse-audit-report-format").isDisabled(),true);assert.equal(await get("reverse-audit-run").isDisabled(),true);
-    await get("reverse-source").fill("CLA");await page.evaluate(()=>{window.finishSave();window.saveMode="ok";});assert.equal(await get("reverse-word-audit").count(),0);
+    await get("reverse-source").fill("CLA");await page.evaluate(()=>{window.finishSave();window.saveMode="ok";});assert.equal(await get("reverse-word-audit").count(),0);assert.equal(await get("reverse-source").evaluate(el=>document.activeElement===el),true);
     await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0001\nEND");await get("reverse-convert").click();await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();
     assert.equal(await get("reverse-audit-save-status").innerText(),"");
     await page.evaluate(()=>window.auditMode="large");await get("reverse-audit-run").click();await get("reverse-audit-status").waitFor();
