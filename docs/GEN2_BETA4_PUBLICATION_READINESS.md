@@ -1,6 +1,6 @@
 # Refreshed Beta 4 — exact release readiness (15 December 2026)
 
-**Review only; not a public release or approval.** Stable 1.0.1 and Beta 1.1.0-beta.3 remain the current public downloads.
+**Historical readiness review, superseded by the successful owner-approved publication.** Beta 1.1.0-beta.4 is public; Stable 1.0.1 remains Latest. [Publication/readback](https://github.com/mohammadrezamie/mano-studio/actions/runs/49416229770), [owner decision](../release-approvals/beta4-owner-manual-publication.json), [current downloads](DOWNLOADS.md). The following describes the earlier review state; no guest acceptance or SignPath approval is implied.
 
 ## Independently verified candidate
 
