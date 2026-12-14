@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Cpu,Play,Pause,ChevronLeft,ChevronRight,RotateCcw,FileText,Download} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {sourceExportName} from "./sourceExportName";
-import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan} from "./rtl";
+import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,focusDiagnosticRow} from "./rtl";
 import type {Diagnostic} from "./rtl";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
@@ -120,14 +120,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   onConsumePolling(null);
  },[active,pollingTarget,pending,assemblyHandoff,onConsumePolling]);
  function jumpToSource(line:number,column?:number,code?:string){
-  const element=editor.current;
-  if(!element||!Number.isSafeInteger(line)||line<1)return;
-  const lines=element.value.split("\n"),text=lines[line-1];
-  if(text===undefined)return;
-  const start=lines.slice(0,line-1).reduce((offset,row)=>offset+row.length+1,0);
-  element.focus();
-  const span=column===undefined||code===undefined?{start:0,end:text.length}:assemblyDiagnosticSpan(text,line,column,code);
-  element.setSelectionRange(start+span.start,start+span.end);
+  focusDiagnosticRow(editor.current,line,row=>column===undefined||code===undefined
+   ? {start:0,end:row.length}
+   : assemblyDiagnosticSpan(row,line,column,code));
  }
 
  function invalidate(){

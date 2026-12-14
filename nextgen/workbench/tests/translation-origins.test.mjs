@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage,originCoverage,originAnchorPage} from "../src/translation-origins.js";
+import {sourceScalarSpan,physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage,originCoverage,originAnchorPage} from "../src/translation-origins.js";
 test("Physical source rows preserve mixed CRLF, Unicode and BOM offsets",()=>{
  const text="\uFEFF# فارسی 🔬\r\nAC ← 0\rAC ← AC + 1\n";
  assert.deepEqual(physicalRows(text),["\uFEFF# فارسی 🔬","AC ← 0","AC ← AC + 1",""]);
@@ -98,4 +98,23 @@ test("Origin previews do not cut supplementary code points in half",()=>{
   assert.equal(record.sourcePreview,expected);
   assert.equal(record.outputPreview,expected);
  }
+});
+
+test("Scalar diagnostic ranges match an independent Unicode oracle without needing the row suffix",()=>{
+ const samples=["","A","🔬","\uFEFF🔬T","\uFEFF\uFEFFfoo", "a\uD800X\uDC00ب","T: آزمون←😀"];
+ for(let i=0;i<48;i++)samples.push(Array.from({length:i},(_,j)=>["A","😀","\u0301","\uFEFF","ب","\uD800","\uDC00"][(i+7*j+j*j)%7]).join(""));
+ for(const text of samples)for(const line of [1,2]){
+  const marker=line===1&&text.startsWith("\uFEFF")?1:0;
+  const chars=Array.from(text.slice(marker));
+  for(let column=1;column<=chars.length+3;column++){
+   const start=marker+chars.slice(0,column-1).join("").length;
+   assert.deepEqual(sourceScalarSpan(text,line,column),{start,end:start+(chars[column-1]?.length??0)});
+  }
+ }
+ const large="\uFEFF🔬X"+"آ".repeat(300000);
+ assert.deepEqual(sourceScalarSpan(large,1,2),{start:3,end:4});
+ assert.deepEqual(sourceScalarSpan(large,1,300003),{start:large.length,end:large.length});
+ const document="\uFEFF🔬X\r\n"+Array(100000).fill("RTL").join("\n");
+ assert.deepEqual(rowSpan(document,1),{start:0,end:4});
+ assert.deepEqual(rowSpan(document,2),{start:6,end:9});
 });
