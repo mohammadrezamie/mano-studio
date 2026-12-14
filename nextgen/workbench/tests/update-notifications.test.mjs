@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {startUpdateNotifications,notificationCandidate,START_DELAY_MS,CHECK_INTERVAL_MS} from "../src/update-notifications.js";
-import {readyToCheck,validCheckReply,validOffer,validProgress} from "../src/update-reply.js";
+import {readyToCheck,validCheckReply,validOffer,validProgress,manualDownloadGuide} from "../src/update-reply.js";
 
 const status={app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:true};
 const offer={ok:true,available:true,code:"UPDATE_AVAILABLE",channel:"stable",current_version:"1.0.0",update:{version:"1.0.1",notes:"Release notes",published_at:null,size_bytes:1024,sha256:"a".repeat(64)}};
@@ -81,4 +81,22 @@ test("progress must describe the active exact-size candidate and complete verifi
  }
  assert.equal(validProgress({...p,phase:"verifying",downloaded:1024},1024),true);
  assert.equal(validProgress({...p,phase:"installing",downloaded:1024},1024),true);
+});
+
+test("manual guide is fixed, installed-channel only and never a download offer",()=>{
+ const url="https://github.com/mohammadrezamie/mano-studio/blob/main/docs/DOWNLOADS.md";
+ assert.equal(manualDownloadGuide(status),null);
+ for(const gate of ["updater_configured","package_qualified"]){
+  const disabled={...status,[gate]:false,external_url:"https://invalid.example/"};
+  assert.deepEqual(manualDownloadGuide(disabled),{channel:"stable",url});
+  assert.equal(readyToCheck(disabled,"stable"),false);
+ }
+ assert.deepEqual(manualDownloadGuide({...status,installed_channel:"beta",app_version:"1.1.0-beta.3",package_qualified:false}),{channel:"beta",url});
+ for(const bad of [null,{}, {...status,supported:false}, {...status,target:"portable"}, {...status,installed_channel:"preview"}, {...status,installed_channel:"beta"}, {...status,app_version:"1.0.0\n"}])assert.equal(manualDownloadGuide(bad),null);
+});
+test("frontend version range matches native unsigned 32-bit components",()=>{
+ for(const version of ["4294967296.0.0","1.4294967296.0","1.0.4294967296","1.0.1\n"])assert.equal(validOffer({...offer.update,version},"stable","1.0.0"),false);
+ assert.equal(validOffer({...offer.update,version:"4294967295.0.0"},"stable","1.0.0"),true);
+ assert.equal(validOffer({...offer.update,version:"1.1.0-beta.4294967296"},"beta","1.1.0-beta.1"),false);
+ assert.equal(validOffer({...offer.update,version:"1.1.0-beta.4294967295"},"beta","1.1.0-beta.1"),true);
 });

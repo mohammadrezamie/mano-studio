@@ -1,8 +1,9 @@
 import {readPreference,writePreference} from "./preferences";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
-import {readyToCheck,validOffer,validCheckReply,validProgress} from "./update-reply.js";
-import {CheckCircle2,Download,RefreshCw,ShieldCheck,X} from "lucide-react";
+import {readyToCheck,validOffer,validCheckReply,validProgress,manualDownloadGuide} from "./update-reply.js";
+import {CheckCircle2,Copy,Download,RefreshCw,ShieldCheck,X} from "lucide-react";
+import "./update-manual-guide.css";
 
 type UpdateStatus={app_version:string;installed_channel:string;target:string;supported:boolean;updater_configured:boolean;package_qualified:boolean;automatic_checks_enabled:boolean;package_evidence?:string};
 type UpdateCandidate={version:string;notes:string;published_at:string|null;size_bytes:number;sha256:string};
@@ -37,6 +38,19 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  const [progress,setProgress]=useState<Progress|null>(null);
  const [lastChecked,setLastChecked]=useState("");
  const canCheck=readyToCheck(status,channel);
+ const manual=manualDownloadGuide(status);
+ const manualUrlRef=useRef<HTMLInputElement>(null);
+ const [manualCopy,setManualCopy]=useState<"idle"|"pending"|"copied"|"manual">("idle");
+ const manualCopyBusy=useRef(false);
+ async function copyManualUrl(){
+  if(!manual||busy||manualCopyBusy.current)return;
+  manualCopyBusy.current=true;setManualCopy("pending");
+  try{
+   if(typeof navigator.clipboard?.writeText!=="function")throw Error("Clipboard unavailable");
+   await navigator.clipboard.writeText(manual.url);setManualCopy("copied");
+  }catch{setManualCopy("manual");manualUrlRef.current?.focus();manualUrlRef.current?.select();}
+  finally{manualCopyBusy.current=false;}
+ }
  const installTotal=useRef<number|null>(null);
  const installProgress=useRef<Progress|null>(null);
  const [loadingStatus,setLoadingStatus]=useState(Boolean(invoke));
@@ -61,7 +75,7 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  function keyboard(event:KeyboardEvent<HTMLElement>){
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();return;}
   if(event.key!=="Tab")return;
-  const items=Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), summary")).filter(el=>el.getClientRects().length>0);
+  const items=Array.from(event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), input:not(:disabled), summary")).filter(el=>el.getClientRects().length>0);
   const first=items[0],last=items.at(-1),focused=event.currentTarget.ownerDocument.activeElement;
   if(!first){event.preventDefault();phaseRef.current?.focus();return;}
   if(event.shiftKey&&(focused===first||!items.includes(focused as HTMLElement))){event.preventDefault();last?.focus();}
@@ -164,6 +178,12 @@ export function UpdateCenter({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
    {desktopAvailable&&status&&status.supported&&!status.updater_configured&&<p className="updateNotice" role="status"><ShieldCheck size={17}/>{t.keyMissing}</p>}
    {desktopAvailable&&status&&status.supported&&status.updater_configured&&status.installed_channel==="preview"&&<p className="updateNotice">{t.notReady}</p>}
    {desktopAvailable&&status&&status.supported&&status.updater_configured&&!status.package_qualified&&<p className="updateNotice" role="status">{t.packageUnqualified}</p>}
+   {desktopAvailable&&manual&&<section className="updateManualGuide" data-testid="update-manual-guide" data-channel={manual.channel} aria-label={fa?"دانلود دستی":"Manual downloads"}>
+    <h3>{fa?"دانلود دستی":"Manual downloads"} · {manual.channel==="stable"?t.stable:t.beta}</h3>
+    <p>{fa?"نصب خودکار در این نسخه فعال نیست. صفحه رسمی دانلود را در مرورگر باز کنید و بسته کامل آفلاین کانال نصب‌شده را انتخاب کنید. پیش از نصب کارتان را ذخیره کنید، از فایل‌ها و تنظیمات پشتیبان بگیرید و SHA-256 بسته را بررسی کنید. حفاظت ویندوز را غیرفعال نکنید. در این پنجره هیچ نسخه جدیدی بررسی نشده است.":"Automatic installation is not enabled for this build. Open the official download page in your browser and choose the recommended full offline Setup for your installed channel. Save your work, back up files and settings, verify the SHA-256 digest and keep Windows protections enabled. No update was checked here."}</p>
+    <label>{fa?"صفحه رسمی دانلود":"Official download page"}<input ref={manualUrlRef} data-testid="update-manual-url" dir="ltr" readOnly spellCheck={false} value={manual.url} onFocus={e=>e.currentTarget.select()}/></label>
+    <div className="updateManualActions"><button type="button" className="secondary" data-testid="update-manual-copy" disabled={busy} aria-disabled={manualCopy==="pending"||undefined} onClick={()=>void copyManualUrl()}><Copy size={15}/>{fa?"کپی نشانی":"Copy address"}</button><span role="status" data-testid="update-manual-copy-status">{manualCopy==="copied"?(fa?"نشانی کپی شد.":"Address copied."):manualCopy==="manual"?(fa?"نشانی را دستی کپی کنید.":"Copy the selected address manually."):manualCopy==="pending"?(fa?"در حال کپی…":"Copying…"):""}</span></div>
+   </section>}
    <label className="updateChannel">{t.channel}<select value={channel} disabled={!status||status.installed_channel==="preview"||busy} onChange={e=>{const value=e.target.value as "stable"|"beta";setChannel(value);writePreference("mano.update.channel",value);setResult(null);setError("");setNotice("");}}><option value="stable">{t.stable}</option><option value="beta">{t.beta}</option></select></label>
    {status&&status.installed_channel!=="preview"&&channel!==status.installed_channel&&<p className="updateNotice">{t.channelSwitch}</p>}
    <div className="updateCheckRow"><span>{t.lastChecked}: {lastChecked?new Date(lastChecked).toLocaleString(lang==="fa"?"fa-IR":"en-US"):t.never}</span><button className="primary" onClick={()=>void check()} disabled={!canCheck||busy}><RefreshCw size={15}/>{busy?t.checking:t.check}</button></div>

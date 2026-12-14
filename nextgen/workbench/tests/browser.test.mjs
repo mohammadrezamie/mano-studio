@@ -259,7 +259,7 @@ test("Restricted preference storage does not block startup or the update interfa
    window.__TAURI__={core:{invoke:async(command,args)=>{
     window.__manoStorageCheckCalls.push([command,args]);
     if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
-    if(command==="check_for_update")return {ok:true,available:false,code:"UP_TO_DATE",channel:"stable",current_version:"1.0.0"};
+    if(command==="check_for_update")return {ok:true,available:false,code:"UP_TO_DATE",channel:"stable",current_version:"1.0.0",update:null};
     return {};
    }}};
   });
@@ -4580,15 +4580,19 @@ test("Update readiness explains observed registration without opening native upd
   browser=await chromium.launch();
   for(const lang of ["en","fa"]){
    for(const evidence of ["nsis-registered","unregistered","unverified",undefined]){
+    const lane=evidence==="nsis-registered"||evidence==="unverified"?"stable":"beta";
+    const deny=evidence==="unregistered"||evidence==="unverified";
     const page=await browser.newPage();
+    const remote=[];page.on("request",r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(url+"/"))remote.push(r.url());});
     try{
-     await page.addInitScript(({lang,evidence})=>{
-      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.updateCalls=[];
+     await page.addInitScript(({lang,evidence,lane,deny})=>{
+      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.updateCalls=[];window.manualCopies=[];
+      Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{if(deny)throw Error("denied");window.manualCopies.push(text);}}});
       window.__TAURI__={core:{invoke:async(command)=>{
-       if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:false,automatic_checks_enabled:false,package_evidence:evidence};
+       if(command==="update_center_status")return {app_version:lane==="beta"?"1.1.0-beta.3":"1.0.1",installed_channel:lane,target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:false,automatic_checks_enabled:false,package_evidence:evidence};
        if(["check_for_update","install_update","cancel_update"].includes(command))window.updateCalls.push(command);return {};
       }}};
-     },{lang,evidence});
+     },{lang,evidence,lane,deny});
      await page.goto(url);await page.getByRole("button",{name:lang==="fa"?"به‌روزرسانی‌ها":"Updates",exact:true}).click();
      const readiness=page.getByTestId("update-readiness");await readiness.locator("summary").click();
      const registered=page.getByTestId("update-registration");
@@ -4598,7 +4602,21 @@ test("Update readiness explains observed registration without opening native upd
      assert.equal(await page.getByTestId("update-auto-ready").innerText(),lang==="fa"?"تأیید نشده":"Not confirmed");
      assert.equal(await page.getByRole("button",{name:lang==="fa"?"بررسی به‌روزرسانی":"Check for updates",exact:true}).isDisabled(),true);
      assert.equal(await page.getByRole("button",{name:lang==="fa"?"نصب و راه‌اندازی مجدد":"Install and restart",exact:true}).count(),0);
+     const guide=page.getByTestId("update-manual-guide"),address=page.getByTestId("update-manual-url");
+     const official="https://github.com/mohammadrezamie/mano-studio/blob/main/docs/DOWNLOADS.md";
+     await guide.waitFor();
+     assert.equal(await guide.getAttribute("data-channel"),lane);
+     assert.equal(await address.inputValue(),official);
+     assert.deepEqual(await page.evaluate(()=>window.manualCopies),[]);
+     await address.focus();
+     assert.equal(await address.evaluate(el=>el.selectionStart===0&&el.selectionEnd===el.value.length),true);
+     await page.getByTestId("update-manual-copy").press("Enter");
+     const message=deny?(lang==="fa"?"نشانی را دستی کپی کنید.":"Copy the selected address manually."):(lang==="fa"?"نشانی کپی شد.":"Address copied.");
+     await page.getByText(message,{exact:true}).waitFor();
+     assert.deepEqual(await page.evaluate(()=>window.manualCopies),deny?[]:[official]);
+     if(deny)assert.equal(await address.evaluate(el=>document.activeElement===el&&el.selectionEnd===el.value.length),true);
      assert.deepEqual(await page.evaluate(()=>window.updateCalls),[]);
+     assert.deepEqual(remote,[]);
     }finally{await page.close();}
    }
   }
