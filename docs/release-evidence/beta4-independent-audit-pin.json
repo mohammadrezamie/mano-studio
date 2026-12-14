@@ -1,0 +1,9 @@
+{
+  "run": 49366579574,
+  "job": 151927789093,
+  "head": "e4373630273f7160b21c06f4f74fe7701fdba40c",
+  "artifact": 16798267726,
+  "name": "beta4-independent-byte-audit-not-approval",
+  "archive_bytes": 2119,
+  "archive_sha256": "d9cd1626e18994a3d3d663392b85ecdd0da6f997b1d90973663b55805cf89adb"
+}
