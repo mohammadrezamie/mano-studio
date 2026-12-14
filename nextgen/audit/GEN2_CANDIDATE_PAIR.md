@@ -178,3 +178,11 @@ behavior. It does not show that a clean disconnected Windows machine installs
 the runtime, that a previously installed runtime is skipped, or that upgrades
 and rollback preserve data. Run those gates separately; this output grants no
 publication or automatic update permission.
+
+## Recheck an already published manual Setup
+
+Use the [public guarded Setup review](GEN2_PUBLIC_SETUP_REVIEW.md) to bind the
+official release and tag records to independently pinned source IDs, all five
+required public files, the real four-member NSIS audit, and a separately
+supplied runtime reference. This supplements, but never replaces, the native
+Windows and publisher acceptance gates.
