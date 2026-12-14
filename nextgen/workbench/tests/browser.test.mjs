@@ -5570,3 +5570,55 @@ test("Cross-layer memory pipeline chains native paging into four cache mappings 
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Desktop build identity rejects channel and version drift before bundling",async()=>{
+ const {desktopBuildIdentity,resolveDesktopBuildIdentity}=await import("../desktop-build-identity.mjs");
+ const cargo=v=>'[package]\nname = "mano-studio-gen2"\nversion = "'+v+'"\n\n[dependencies]\n';
+ const row=v=>'[[package]]\nname = "mano-studio-gen2"\nversion = "'+v+'"\n';
+ for(const [suffix,channel,version] of [[".preview","preview","0.2.0"],[".beta","beta","1.1.0-beta.4"],["","stable","1.0.2"]]){
+  const config={identifier:"io.manostudio.gen2"+suffix,version};
+  assert.deepEqual(resolveDesktopBuildIdentity(config,cargo(version),row(version)),{version,channel});
+  assert.deepEqual(resolveDesktopBuildIdentity(config,cargo(version).replaceAll("\n","\r\n"),row(version).replaceAll("\n","\r\n")),{version,channel});
+  assert.throws(()=>resolveDesktopBuildIdentity(config,cargo("9.0.0"),row(version)),/must agree/);
+  assert.throws(()=>resolveDesktopBuildIdentity(config,cargo(version),row("9.0.0")),/must agree/);
+  assert.throws(()=>resolveDesktopBuildIdentity(config,cargo(version),row(version)+row(version)),/must agree/);
+ }
+ for(const config of [{identifier:"io.manostudio.gen2.beta",version:"1.1.0"},{identifier:"io.manostudio.gen2",version:"1.1.0-beta.4"},{identifier:"io.manostudio.gen2.beta",version:"1.1.0-beta.01"},{identifier:"external.app",version:"1.0.0"}]){
+  assert.throws(()=>resolveDesktopBuildIdentity(config,cargo(config.version),row(config.version)),/Invalid/);
+ }
+ const cfg=JSON.parse(await readFile(new URL("../../desktop/src-tauri/tauri.conf.json",import.meta.url),"utf8"));
+ assert.equal(desktopBuildIdentity().version,cfg.version);
+});
+
+test("About identifies the exact build and channel in both locales without a network or IPC request",async()=>{
+ const {desktopBuildIdentity}=await import("../desktop-build-identity.mjs");
+ const built=desktopBuildIdentity(),port=46575,origin="http://127.0.0.1:"+port;
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port",String(port),"--strictPort"],{stdio:"ignore"});
+ const channelLabels={en:{preview:"Engineering preview",beta:"Beta",stable:"Stable"},fa:{preview:"پیش‌نمایش مهندسی",beta:"بتا",stable:"پایدار"}};
+ let browser;
+ try{
+  let ready=false;
+  for(let i=0;i<80;i++){if(server.exitCode!==null)break;try{if((await fetch(origin)).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,150));}
+  assert.equal(ready,true);
+  browser=await chromium.launch();
+  for(const [lang,width,height] of [["en",1000,720],["fa",390,660]]){
+   const context=await browser.newContext({viewport:{width,height},reducedMotion:"reduce"}),outgoing=[],pageErrors=[];
+   try{
+    await context.route("**/*",route=>{if(new URL(route.request().url()).origin===origin)return route.continue();outgoing.push(route.request().url());return route.abort();});
+    await context.addInitScript(lang=>{localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");},lang);
+    const page=await context.newPage();page.on("pageerror",error=>pageErrors.push(error.message));await page.goto(origin);
+    await page.getByTestId("nav-about").click();
+    const version=page.getByTestId("about-build-version"),channel=page.getByTestId("about-build-channel");
+    assert.equal(await version.textContent(),built.version);
+    assert.equal(await version.getAttribute("dir"),"ltr");
+    assert.equal(await channel.getAttribute("data-channel"),built.channel);
+    assert.equal(await channel.textContent(),channelLabels[lang][built.channel]);
+    const dialog=page.getByRole("dialog",{name:lang==="fa"?"درباره مانو استودیو":"About Mano Studio",exact:true});
+    assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+    await page.getByTestId("about-close").press("Escape");
+    await dialog.waitFor({state:"detached"});
+    assert.deepEqual(outgoing,[]);assert.deepEqual(pageErrors,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

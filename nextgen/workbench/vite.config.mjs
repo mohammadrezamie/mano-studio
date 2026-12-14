@@ -1,5 +1,6 @@
 import {fileURLToPath} from "node:url";
 import {defineConfig} from "vite";
+import {desktopBuildIdentity} from "./desktop-build-identity.mjs";
 
 // Monaco 0.58.0 embeds its own DOMPurify module, so an npm override alone
 // cannot replace the implementation actually shipped in the editor bundle.
@@ -8,6 +9,7 @@ const normalizeId = id => id.replaceAll("\\", "/");
 const embeddedSanitizer = "/monaco-editor/esm/vs/base/browser/dompurify/dompurify.js";
 
 export default defineConfig({
+  define: {__MANO_DESKTOP_BUILD_IDENTITY__:JSON.stringify(desktopBuildIdentity())},
   base: "./",
   server: {host: "127.0.0.1"},
   preview: {host: "127.0.0.1"},
