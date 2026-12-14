@@ -132,3 +132,45 @@ distribution decision, or establish consent, clean Windows acceptance,
 upgrade/rollback, or public/automatic update approval. Apply artifact and
 guest qualification independently, and preserve the existing public downloads
 until the replacement is qualified.
+
+## Inspect the exact built guarded Setup
+
+The source preflight above cannot prove what was embedded. Run the separate
+payload check with the exact Setup and a trusted, current 7-Zip executable that
+supports NSIS. Use a disposable review workspace able to hold a temporary copy
+of Setup and the largest member. The script starts only the archive reader,
+not Setup or any embedded executable, and does not extract to member-defined
+paths. It checks size and hash before passing its own temporary copy to the
+archive reader, then checks the NSIS layout and streams each reviewed member
+against its independently supplied size and hash.
+
+```sh
+python nextgen/audit/check_guarded_setup_payload.py \
+  --setup /path/to/exact-setup.exe \
+  --seven-zip /absolute/path/to/7z \
+  --pins /path/to/independently-reviewed-payload-pins.json
+```
+
+The pin document is a JSON object with exactly two fields:
+
+- `setup`: `{"bytes": NUMBER, "sha256": "LOWERCASE_FULL_SHA256"}`.
+- `members`: four records of the same form keyed by exact archive paths:
+  `$PLUGINSDIR/MicrosoftEdgeWebView2RuntimeInstaller.exe`,
+  `mano-studio-gen2.exe`, `notices/Evergreen-Agreement.txt`, and the reviewed
+  `notices/mpl-source/option-ext-VERSION.crate`.
+
+Use an independent, checkout-specific qualification record to select the
+outer Setup and executable pins, the reviewed official runtime for its pin,
+and the reviewed **packaged** notice and source archive for their pins.
+The source agreement hash used by the earlier checker is not the packaged
+notice hash. Do not generate reference pins from the candidate under test.
+A candidate with a differently packaged dependency needs an explicitly reviewed
+contract rather than a relaxed name check. The SDK license alone does not
+substitute for the separate agreement.
+
+This is a static byte check, not Authenticode validation, a reproducible build,
+a complete license inventory, publisher assent, or proof of the guard's
+behavior. It does not show that a clean disconnected Windows machine installs
+the runtime, that a previously installed runtime is skipped, or that upgrades
+and rollback preserve data. Run those gates separately; this output grants no
+publication or automatic update permission.

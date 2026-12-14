@@ -1,3 +1,7 @@
+## 2026-12-14 — guarded Windows Setup payload verification
+
+[Compare the exact built package against independent pins](../nextgen/audit/GEN2_CANDIDATE_PAIR.md#inspect-the-exact-built-guarded-setup) after the [source preflight](https://github.com/mohammadrezamie/mano-studio/pull/755). Check the embedded offline runtime, native app, separate agreement, and MPL source archive without running the installer. Missing or misplaced members fail even when the whole package has the expected hash. Disconnect, installation, upgrade and rollback acceptance are separate gates; public downloads are unchanged.
+
 ## 2026-12-14 — signed arithmetic right shift
 
 Explicit standalone guided ASR preserves two’s-complement sign with CLE/SPA/CME/CIR and reports final discarded bit. Two bilingual examples, symbol key, executed-step preview, signed decimal values, exhaustive semantic and round-trip tests. [Details](GEN2_GUIDED_ARITHMETIC_SHIFT.md). Qualification pending; frozen releases unchanged.
