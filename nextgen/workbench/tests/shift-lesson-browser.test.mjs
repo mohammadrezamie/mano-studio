@@ -17,8 +17,17 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     await page.goto(url);await get("nav-rtl").click();await get("rtl-library-toggle").click();
     await get("rtl-example-search").fill("AC << 3");await page.locator('[data-example="logical-shift-left"]').click();
     await get("shift-lesson").waitFor();assert.equal(await get("shift-current").innerText(),"A003 · E=1");assert.equal(await get("shift-final").innerText(),"0018 · E=1");
+    await get("shift-preset-8000").click();assert.equal(await get("shift-current").innerText(),"8000 · E=0");
+    await get("shift-toggle-bit-0").press("Space");assert.equal(await get("shift-initial-ac").inputValue(),"8001");
+    assert.equal(await get("shift-toggle-bit-0").getAttribute("aria-pressed"),"true");
+    await get("shift-toggle-e").click();assert.equal(await get("shift-current").innerText(),"8001 · E=1");
+    await get("shift-predict").check();assert.equal(await get("shift-final").count(),0);
+    await get("shift-toggle-bit-15").click();assert.equal(await get("shift-initial-ac").inputValue(),"0001");
+    assert.equal(await get("shift-final").count(),0);
+    await get("shift-predict").uncheck();await get("shift-preset-A003").click();
+    assert.equal(await get("shift-current").innerText(),"A003 · E=1");
     assert.equal(await get("shift-bit-frame").locator("code").count(),17);
-    await get("shift-next").click();assert.match(await get("shift-step-label").innerText(),/1\/6 · CLE/);assert.equal(await get("shift-current").innerText(),"A003 · E=0");assert.equal(await get("shift-bit-frame").locator('code[data-changed="true"]').count(),1);
+    await get("shift-next").click();assert.match(await get("shift-step-label").innerText(),/1\/6 · CLE/);assert.equal(await get("shift-current").innerText(),"A003 · E=0");assert.equal(await get("shift-bit-frame").locator('code[data-changed="true"]').count(),1);assert.equal(await get("shift-toggle-bit-0").count(),0);
     await get("shift-next").click();assert.equal(await get("shift-current").innerText(),"4006 · E=1");
     await get("shift-last").click();assert.equal(await get("shift-current").innerText(),"0018 · E=1");assert.ok(await get("shift-next").isDisabled());
     await get("shift-initial-ac").fill("G");await get("shift-invalid").waitFor();assert.equal(await get("shift-current").count(),0);

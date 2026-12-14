@@ -496,13 +496,14 @@ async function ready(){
    };
    setExampleSearch(completeVector);
    await wait(()=>!!document.querySelector('[data-preview-example="normal-fetch"]'));
-   document.querySelector('[data-testid="rtl-library-load"]').click();
-   await wait(()=>!!document.querySelector('[data-testid="rtl-example-cancel"]'));
-   document.querySelector('[data-testid="rtl-example-cancel"]').click();
+   await clickWhenEnabled('[data-testid="rtl-library-load"]',18);
+   await clickWhenEnabled('[data-testid="rtl-example-cancel"]',18);
+   // A click schedules a React commit. Do not treat the previous prompt
+   // as evidence of a second load or click a still-disabled load button.
+   await wait(()=>!document.querySelector('[data-testid="rtl-example-cancel"]')&&!document.querySelector('[data-testid="rtl-example-confirm"]'));
    if(input.value!==retainedDraft)throw Error("Keeping the draft changed it");
-   document.querySelector('[data-testid="rtl-library-load"]').click();
-   await wait(()=>!!document.querySelector('[data-testid="rtl-example-confirm"]'));
-   document.querySelector('[data-testid="rtl-example-confirm"]').click();
+   await clickWhenEnabled('[data-testid="rtl-library-load"]',18);
+   await clickWhenEnabled('[data-testid="rtl-example-confirm"]',18);
    await wait(()=>mode.value==="timed"&&input.value.includes("D₀…D₇"));
    await clickWhenEnabled('[data-testid="rtl-convert"]',41);
    await wait(()=>document.querySelector('[data-testid="rtl-output"]')?.value==="CLE");
@@ -590,7 +591,7 @@ async function ready(){
    for(const [id,expected] of [["logical-shift-zero","A003 · E=1"],["arithmetic-shift-full","FFFF · E=1"],["rotate-carry-left","001E · E=1"],["rotate-carry-full","A003 · E=1"]]){
     document.querySelector('[data-example="'+id+'"]').click();
     await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample===id);
-    document.querySelector('[data-testid="shift-native-verify"]').click();
+    await clickWhenEnabled('[data-testid="shift-native-verify"]',13);
     await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="shift-native-status"]')?.dataset.status));
     if(document.querySelector('[data-testid="shift-native-status"]').dataset.status!=="match"||document.querySelector('[data-testid="shift-final"]').textContent!==expected)throw Error("Native shift lesson mismatch: "+id);
    }
@@ -599,25 +600,27 @@ async function ready(){
    const shiftInput=document.querySelector('[data-testid="shift-initial-ac"]');
    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(shiftInput,"0001");shiftInput.dispatchEvent(new Event("input",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="shift-final"]')?.textContent==="0000 · E=1");
-   document.querySelector('[data-testid="shift-native-verify"]').click();
+   await clickWhenEnabled('[data-testid="shift-native-verify"]',13);
    await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="shift-native-status"]')?.dataset.status));
    if(document.querySelector('[data-testid="shift-native-status"]').dataset.status!=="match")throw Error("Native positive SPA skip lesson mismatch");
    const cpuDraftBeforeShift=document.querySelector('[data-testid="cpu-source"]').value;
    document.querySelector('[data-testid="shift-replay"] summary').click();
    const replayProgram=document.querySelector('[data-testid="shift-replay-program"]').textContent;
    if(!replayProgram.includes("# MANO_SEQUENCE_ARITHMETIC_SHIFT_E\n")||!replayProgram.includes("ORG 200\nHEX 0001\nEND"))throw Error("Native shift replay provenance mismatch");
-   document.querySelector('[data-testid="shift-send-cpu"]').click();
+   await clickWhenEnabled('[data-testid="shift-send-cpu"]',13);
    await wait(()=>!!document.querySelector('[data-testid="cpu-rtl-cancel"]'));
    document.querySelector('[data-testid="cpu-rtl-cancel"]').click();
    await wait(()=>!document.querySelector('[data-testid="cpu-rtl-cancel"]'));
    if(document.querySelector('[data-testid="cpu-source"]').value!==cpuDraftBeforeShift)throw Error("Shift handoff cancellation replaced CPU draft");
    document.querySelector('[data-testid="nav-rtl"]').click();
    await wait(()=>document.querySelector('[data-testid="shift-native-status"]')?.dataset.status==="match");
-   document.querySelector('[data-testid="shift-send-cpu"]').click();
+   await clickWhenEnabled('[data-testid="shift-send-cpu"]',13);
    await wait(()=>!!document.querySelector('[data-testid="cpu-rtl-confirm"]'));
    document.querySelector('[data-testid="cpu-rtl-confirm"]').click();
    await wait(()=>document.querySelector('[data-testid="cpu-source"]').value===replayProgram);
    await wait(()=>document.querySelector('[data-testid="cpu-incomplete-choice"]'));
+   const traceLimit=document.querySelector('[data-testid="cpu-limit"]'),oldTraceLimit=traceLimit.value;
+   traceLimit.value="512";traceLimit.dispatchEvent(new Event("change",{bubbles:true}));
    if(!document.querySelector('[data-testid="cpu-run"]').disabled)throw Error("Guided shift replay bypassed warning");
    document.querySelector('[data-testid="cpu-incomplete-choice"]').click();
    document.querySelector('[data-testid="cpu-run"]').click();
@@ -627,6 +630,7 @@ async function ready(){
    const restoreCpu=document.querySelector('[data-testid="cpu-source"]');
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(restoreCpu,cpuDraftBeforeShift);restoreCpu.dispatchEvent(new Event("input",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="cpu-source"]').value===cpuDraftBeforeShift);
+   traceLimit.value=oldTraceLimit;traceLimit.dispatchEvent(new Event("change",{bubbles:true}));
    document.querySelector('[data-testid="nav-cpu"]').click();
    await wait(()=>!document.querySelector('[data-testid="cpu-panel"]')?.hidden);
    document.querySelector('[data-testid="cpu-run"]').click();
