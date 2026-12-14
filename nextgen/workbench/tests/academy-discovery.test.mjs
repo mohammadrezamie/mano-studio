@@ -40,6 +40,16 @@ test("Academy search finds actual labs in either language without replacing an a
     await get("jump-academy-representation").click();
     await get("repr-16").click();await get("repr-all").click();
     assert.equal(await get("repr-hex").textContent(),"FFFF");
+    await search.fill("BCD");
+    assert.equal(await nav.getByRole("button").count(),1);
+    await search.press("Enter");
+    assert.equal(await page.evaluate(()=>document.activeElement?.id),"academy-representation");
+    await get("parity-flip-1").click();
+    const rx=await get("parity-rx").textContent();
+    await search.fill("تشخيص خطا");
+    assert.equal(await nav.getByRole("button").count(),1);
+    assert.equal(await get("jump-academy-representation").count(),1);
+    assert.equal(await get("parity-rx").textContent(),rx);
     await search.fill("DMA وقفه");
     assert.equal(await nav.getByRole("button").count(),1);
     await search.press("Enter");
