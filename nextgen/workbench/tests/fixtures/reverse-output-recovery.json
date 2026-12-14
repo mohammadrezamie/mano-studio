@@ -1,0 +1,86 @@
+{
+  "numeric": {
+    "source": "LDA 123\nHLT",
+    "results": {
+      "execution": {
+        "rtl": "# LDA 123\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0\n\n# HLT\nD7 I' T3: S ← 0, SC ← 0\n\n# Operand addresses are comments only: generic RTL reconverts memory operands to X. Choose Compact or Addressed output to retain exact addresses.",
+        "lines": [
+          1,
+          2
+        ],
+        "data_words": 0,
+        "symbolic": false,
+        "layout_omitted": false
+      },
+      "addressed": {
+        "rtl": "#@mano-word 2123\n# LDA 123\nT0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0\n\n#@mano-word 7001\n# HLT\nT0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nD7 I' T3: S ← 0, SC ← 0",
+        "lines": [
+          1,
+          2
+        ],
+        "data_words": 0,
+        "symbolic": false,
+        "layout_omitted": false
+      }
+    }
+  },
+  "full": {
+    "source": "ORG 100\nLDA VALUE\nHLT\nORG 300\nVALUE, DEC 21\nEND",
+    "results": {
+      "execution": {
+        "rtl": "# LDA 300 | program address 100\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0\n\n# HLT | program address 101\nD7 I' T3: S ← 0, SC ← 0\n\n# Operand addresses are comments only: generic RTL reconverts memory operands to X. Choose Compact or Addressed output to retain exact addresses.\n\n# Incomplete program listing: 1 data word and non-default program layout not reproduced. Keep the original assembly to rebuild the complete program.",
+        "lines": [
+          2,
+          3
+        ],
+        "data_words": 1,
+        "symbolic": true,
+        "layout_omitted": true
+      },
+      "program": {
+        "rtl": "MANO-PROGRAM 1\nENTRY 100\n\nWORD 100 2300\n# LDA\nT0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nD2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0\n\nWORD 101 7001\n# HLT\nT0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nD7 I' T3: S ← 0, SC ← 0\n\nDATA 300 0015\nEND-PROGRAM",
+        "lines": [
+          2,
+          3
+        ],
+        "data_words": 0,
+        "symbolic": true,
+        "layout_omitted": false,
+        "program": {
+          "entry": 256,
+          "words": 3,
+          "data_words": 1
+        }
+      }
+    }
+  },
+  "fixed": {
+    "source": "CLA\nHLT",
+    "results": {
+      "execution": {
+        "rtl": "# CLA\nD7 I' T3: AC ← 0, SC ← 0\n\n# HLT\nD7 I' T3: S ← 0, SC ← 0",
+        "lines": [
+          1,
+          2
+        ],
+        "data_words": 0,
+        "symbolic": false,
+        "layout_omitted": false
+      }
+    }
+  },
+  "inherited": {
+    "source": "CLA\n# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
+    "results": {
+      "execution": {
+        "rtl": "# CLA\nD7 I' T3: AC ← 0, SC ← 0\n\n# Round-trip notice: original operand addresses are not reproduced; resolve X before assembly.",
+        "lines": [
+          1
+        ],
+        "data_words": 0,
+        "symbolic": false,
+        "layout_omitted": false
+      }
+    }
+  }
+}

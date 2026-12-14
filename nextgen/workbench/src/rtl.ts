@@ -83,6 +83,12 @@ export function roundTripCaveats(source:string,includeReverseNotes=true):RoundTr
  return caveats;
 }
 
+// Only the freshly generated generic-format footer means this conversion
+// omitted its operands. The fixed inherited notice is a different fact.
+export function reverseOutputOmitsOperands(output:string):boolean{
+ return output.split(/\r\n?|\n/).some(line=>line.trim()===genericOperandNote);
+}
+
 export function roundTripExportNotes(caveats:RoundTripCaveats):string[]{
  // Emit only fixed, non-executable comments. Never copy a user-supplied line
  // into a generated Assembly export, or claim a verified original program.

@@ -1,3 +1,7 @@
+## 2026-12-14 — recover exact Assembly-to-RTL output from the original source
+
+[Output fidelity and recovery](GEN2_FULL_PROGRAM_RTL.md#recover-a-complete-result-from-the-current-assembly) separates omissions in the new listing from older input warnings. Convert with exact operands or the full program without replacing the draft. A failed or superseded retry cannot relabel or overwrite the prior result. Engineering validation only; public downloads do not change.
+
 ## 2026-12-14 — guarded Windows Setup payload verification
 
 [Compare the exact built package against independent pins](../nextgen/audit/GEN2_CANDIDATE_PAIR.md#inspect-the-exact-built-guarded-setup) after the [source preflight](https://github.com/mohammadrezamie/mano-studio/pull/755). Check the embedded offline runtime, native app, separate agreement, and MPL source archive without running the installer. Missing or misplaced members fail even when the whole package has the expected hash. Disconnect, installation, upgrade and rollback acceptance are separate gates; public downloads are unchanged.
