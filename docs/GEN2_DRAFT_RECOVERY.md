@@ -33,3 +33,19 @@ eligible; native validation remains authoritative. The editor keeps the
 entire draft available to copy, and a browser-only backup can still download
 the complete text. Reducing the input below or to the limit restores the
 desktop actions without reopening the document.
+
+## Unreadable tab checkpoints
+
+The RTL, Assembly and Computer editors distinguish an absent checkpoint from
+one they cannot read (invalid JSON, unsupported version/mode, or an oversized
+record). A labelled example remains usable instead of being mistaken for a
+recovered draft. Editing it, hiding the page, or leaving the page cannot
+replace that old checkpoint automatically. Save Source and deliberate
+persistent recovery copies remain separate alternatives.
+
+The user can review and explicitly replace the old tab checkpoint with the
+current text, mode and filename. Cancel, a storage failure, a newer checkpoint
+or a changed draft during confirmation leave the previous stored bytes and
+the live editor unchanged. After a successful replacement, normal tab recovery
+resumes. This is not a permanent file save or an attempt to decode unsupported
+stored data.

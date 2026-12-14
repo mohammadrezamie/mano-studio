@@ -68,7 +68,7 @@ const replayClockFa=new Intl.NumberFormat("fa-IR");
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingTarget,onConsumePolling}:{lang:"en"|"fa";active:boolean;assemblyHandoff:string|null;onConsumeAssembly:(value:null)=>void;pollingTarget:"guided"|"challenge"|null;onConsumePolling:(value:null)=>void}){
  const fa=lang==="fa";
- const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem,sourceOverLimit,sourceName,setSourceName}=useSessionDraft<number>("cpu",example,128,clockLimits);
+ const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem,sourceOverLimit,prepareRecoveryReplacement,sourceName,setSourceName}=useSessionDraft<number>("cpu",example,128,clockLimits);
  const desktopSourceBlocked=native&&sourceOverLimit;
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
  const [captureLimit,setCaptureLimit]=useState<number|null>(null);
@@ -338,7 +338,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  </div>}
  {sourceName&&<p className="hint" data-testid="cpu-source-name">{fa?"فایل ورودی:":"Source file:"} <bdi>{sourceName}</bdi></p>}
  {saveStatus&&<p role="status" data-testid="cpu-save-status" dir="auto">{saveStatus}</p>}
- <SourceRecoveryNotice kind="cpu" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked}/>
+ <SourceRecoveryNotice kind="cpu" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked} active={active} replacementBlocked={busy||reading||saving||!!pending||!!live} prepareReplacement={prepareRecoveryReplacement} onReplaced={()=>editor.current?.focus()}/>
  <SourceRecoveryCopy<number> kind="cpu" lang={lang} active={active} disabled={busy||reading||saving||!!pending||!!live} overLimit={sourceOverLimit} draft={{source,mode:limit,sourceName}} modes={clockLimits} onRestore={copy=>{editSource(copy.source);setSourceName(copy.sourceName);setLimit(copy.mode);}}/>
  {reading&&<p role="status">{fa?"در حال خواندن فایل…":"Reading file…"}</p>}
  {fileError&&<p data-testid="cpu-file-error" className="rtlError" role="alert"><bdi>{fileError.code}</bdi> · {localizeDiagnostic(fileError,lang).message}</p>}

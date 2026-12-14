@@ -48,7 +48,7 @@ const BASIC_COMPUTER_WORDS=1<<12;
 const RTL_SOURCE_DIAGNOSTIC_ID="mano-rtl-source-diagnostic";
 const rtlEnvironmentFaults=new Set(["RTL_INTERNAL","RTL_MODE","NATIVE_REQUIRED"]);
 export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
- const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit,sourceName:fileName,setSourceName:setFileName}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
+ const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit,prepareRecoveryReplacement,sourceName:fileName,setSourceName:setFileName}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
  const desktopSourceBlocked=native&&sourceOverLimit;
  const t=labels[lang], [result,setResult]=useState<Translation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false);
  const [direction,setDirection]=useState<"forward"|"reverse">("forward"),[pendingReverse,setPendingReverse]=useState<string|null>(null);
@@ -352,7 +352,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  {computerTooLarge&&<p id={computerLimitId} data-testid={computerLimitId} className="rtlError" role="status">
   {lang==="fa"?"این فهرست در حافظهٔ ۴۰۹۶ کلمه‌ای کامپیوتر پایه جا نمی‌شود؛ برای اجرا آن را به برنامه‌های کوچک‌تر تقسیم کنید.":"This listing does not fit the Basic Computer's 4096-word memory. Use a smaller program to run it."}
  </p>}
- <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked}/>
+ <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked} active={forwardVisible} replacementBlocked={busy||reading||exporting||replacementPending} prepareReplacement={prepareRecoveryReplacement} onReplaced={focusForwardEditor}/>
  <SourceRecoveryCopy<Mode> kind="rtl" lang={lang} active={forwardVisible} disabled={busy||reading||exporting||replacementPending} overLimit={sourceOverLimit} draft={{source,mode,sourceName:fileName}} modes={["auto","shorthand","timed","untimed","guided"]} onRestore={copy=>{edit(copy.source);setFileName(copy.sourceName);setMode(copy.mode);}}/>
  <span id={RTL_SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
  <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={[unresolvedId,computerLimitId].filter(Boolean).join(" ")||undefined} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>

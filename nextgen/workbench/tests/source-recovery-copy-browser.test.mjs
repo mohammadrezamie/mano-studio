@@ -103,3 +103,124 @@ test("Explicit source recovery across fresh pages, both locales, three workspace
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Unreadable tab checkpoints stay protected until explicit replacement",async()=>{
+ const url="http://127.0.0.1:4404";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4404","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let ready=false;
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false)){ready=true;break;}await new Promise(r=>setTimeout(r,150));}
+  assert.ok(ready);
+  browser=await chromium.launch();
+  const specimens={
+   rtl:'{"version":1,"source":"damaged RTL",',
+   asm:JSON.stringify({version:2,source:"future Assembly checkpoint",mode:"compact"}),
+   cpu:JSON.stringify({version:1,source:"unknown simulator mode",mode:1024}),
+  };
+  const keys=Object.keys(specimens);
+  for(const lang of ["en","fa"]){
+   const context=await browser.newContext({viewport:{width:lang==="fa"?390:1280,height:840}});
+   try{
+    const egress=[];
+    await context.route("**/*",route=>{if(new URL(route.request().url()).origin===url)return route.continue();egress.push(route.request().url());return route.abort();});
+    await context.addInitScript(({lang,specimens})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     if(!sessionStorage.getItem("recovery-test-seeded")){
+      for(const [kind,value] of Object.entries(specimens))sessionStorage.setItem("mano.classroom.session-draft.v1."+kind,value);
+      sessionStorage.setItem("recovery-test-seeded","yes");
+     }
+     const read=Storage.prototype.getItem,write=Storage.prototype.setItem;
+     Storage.prototype.getItem=function(key){
+      if(this===sessionStorage&&key==="mano.classroom.session-draft.v1.cpu"&&window.rejectInitialCheckpointRead)
+       throw new DOMException("Test blocked read","SecurityError");
+      return read.call(this,key);
+     };
+     window.rejectInitialCheckpointRead=lang==="en"&&!sessionStorage.getItem("recovery-test-read-released");
+     Storage.prototype.setItem=function(key,value){
+      if(this===sessionStorage&&key==="mano.classroom.session-draft.v1."+window.rejectTabCheckpoint)throw new DOMException("Test quota","QuotaExceededError");
+      return write.call(this,key,value);
+     };
+    },{lang,specimens});
+    const page=await context.newPage();page.setDefaultTimeout(5000);
+    const get=id=>page.getByTestId(id);
+    const key=k=>"mano.classroom.session-draft.v1."+k;
+    const read=k=>page.evaluate(key=>sessionStorage.getItem(key),key(k));
+    const enter=async kind=>{
+     if(kind==="cpu"){await get("nav-cpu").click();return get("cpu-source");}
+     await get("nav-rtl").click();
+     if(kind==="asm"){
+      if(await get("direction-reverse").isVisible())await get("direction-reverse").click();
+      return get("reverse-source");
+     }
+     if(await get("direction-forward").isVisible())await get("direction-forward").click();
+     if(!await get("rtl-source").isVisible())await get("rtl-editor-toggle").click();
+     return get("rtl-source");
+    };
+    await page.goto(url);
+    const drafts={rtl:"AC ← 0\n; restored",asm:"CLA\nHLT",cpu:"ORG 100\nCLA\nHLT\nEND"};
+    for(const kind of keys){
+     const input=await enter(kind),notice=get("source-recovery-"+kind);
+     const replace=get("source-recovery-"+kind+"-replace");
+     const cancel=get("source-recovery-"+kind+"-cancel"),confirm=get("source-recovery-"+kind+"-confirm");
+     if(kind==="cpu"&&lang==="en"){
+      await notice.waitFor();
+      assert.match(await notice.innerText(),/could not keep/);
+      await input.fill("a draft entered while storage cannot be read");
+      await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide")));
+      await page.evaluate(()=>{window.rejectInitialCheckpointRead=false;sessionStorage.setItem("recovery-test-read-released","yes");});
+      assert.equal(await read(kind),specimens[kind],"A blocked startup read is not permission to replace storage");
+     }
+     await input.fill(drafts[kind]);
+     if(kind==="cpu"&&lang==="en"){
+      await page.waitForFunction(()=>document.querySelector('[data-testid="source-recovery-cpu"]')?.textContent?.includes("could not be read"));
+     }else await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide")));
+     assert.equal(await read(kind),specimens[kind],"Lifecycle must preserve the unreadable raw checkpoint");
+     await notice.waitFor();
+     assert.match(await notice.innerText(),lang==="fa"?/نسخه.*خوانده نشد/:/could not be read/i);
+     assert.equal(await notice.getAttribute("role"),"status");
+     assert.equal(await input.evaluate(el=>document.activeElement===el),true);
+     await replace.press("Enter");
+     await cancel.waitFor();
+     assert.equal(await cancel.evaluate(el=>document.activeElement===el),true);
+     await cancel.press("Escape");
+     assert.equal(await replace.evaluate(el=>document.activeElement===el),true);
+     assert.equal(await read(kind),specimens[kind]);
+     if(kind==="rtl"){
+      await replace.press("Enter");
+      const newer=drafts[kind]+" now edited";
+      await input.fill(newer);
+      await confirm.press("Enter");
+      assert.equal(await read(kind),specimens[kind],"An edit during confirmation must not authorize a different snapshot");
+      assert.equal(await input.inputValue(),newer);
+      await input.fill(drafts[kind]);
+     }
+     await page.evaluate(kind=>{window.rejectTabCheckpoint=kind;},kind);
+     await replace.press("Enter");await confirm.press("Enter");
+     assert.equal(await read(kind),specimens[kind],"A failed explicit replacement must not erase the old bytes");
+     assert.equal(await input.inputValue(),drafts[kind]);
+     await page.evaluate(()=>{window.rejectTabCheckpoint=null;});
+     if(kind==="cpu"){
+      const newer=JSON.stringify({version:2,source:"changed externally",mode:128});
+      await replace.press("Enter");
+      await page.evaluate(([key,value])=>sessionStorage.setItem(key,value),[key(kind),newer]);
+      await confirm.press("Enter");
+      assert.equal(await read(kind),newer,"Changed raw checkpoint must not be overwritten");
+      assert.equal(await input.inputValue(),drafts[kind]);
+     }else{
+      await replace.press("Enter");await confirm.press("Enter");
+      await notice.waitFor({state:"detached"});
+      assert.equal(JSON.parse(await read(kind)).source,drafts[kind]);
+      assert.equal(await input.evaluate(el=>document.activeElement===el),true);
+     }
+    }
+    await page.reload();
+    for(const kind of ["rtl","asm"]){
+     assert.equal(await (await enter(kind)).inputValue(),drafts[kind]);
+     assert.equal(await get("source-recovery-"+kind).count(),0);
+    }
+    assert.deepEqual(egress,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
