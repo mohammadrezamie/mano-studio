@@ -6,7 +6,7 @@ type Section=readonly [string,string,string,string,string];
 export function AcademyNavigation({lang,sections,onJump}:{lang:"en"|"fa";sections:readonly Section[];onJump:(id:string)=>void}){
  const fa=lang==="fa",[query,setQuery]=useState("");
  const input=useRef<HTMLInputElement>(null);
- const found=sections.filter(([,number,title,description,keywords])=>matchesDiscovery(query,[number,title,description,keywords]));
+ const found=sections.filter(([,,title,description,keywords])=>matchesDiscovery(query,[title,description,keywords]));
  const clear=()=>{setQuery("");input.current?.focus();};
  return <div className="academyDiscovery">
   <div className="academyDiscoveryHeader"><div><h2>{fa?"پیدا کردن درس و آزمایش":"Find a lesson or lab"}</h2><p className="hint">{fa?"موضوع، دستور یا شماره فصل را جست‌وجو کنید. وضعیت آزمایش‌ها حفظ می‌شود.":"Search by topic, instruction or chapter. Your lab state stays intact."}</p></div>
