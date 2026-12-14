@@ -126,3 +126,73 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Far-away origin and diagnostic jumps reveal the selected text through soft wrapping",async()=>{
+ const url="http://127.0.0.1:4398";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4398","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let ready=false;for(let i=0;i<100;i++){try{ready=(await fetch(url)).ok;if(ready)break;}catch{}await new Promise(r=>setTimeout(r,200));}assert.ok(ready);
+  browser=await chromium.launch();
+  const rtl=["AC ← 0"+" // "+"padding with tabs\t and فارسی ".repeat(480),...Array(36).fill(""),"S ← 0 // far-end"].join("\n");
+  const asm=["CLA",...Array(36).fill("# fixture"),"HLT"].join("\n");
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:520,height:790}});
+   try{
+    await page.addInitScript(({lang,asm,rtl})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.rejectRtl=false;window.unresolvedRtl=false;
+     window.__TAURI__={core:{invoke:async(command)=>{
+      if(command==="translate_assembly")return {rtl,lines:[1,38],data_words:0,symbolic:false,layout_omitted:false,origins:[[1,1,1],[38,38,38]]};
+      if(command!=="translate_rtl")return {};
+      if(window.rejectRtl)throw {line:38,column:1,code:"RTL_UNSUPPORTED",message:"Unsupported input"};
+      return {assembly:window.unresolvedRtl?asm.replace("HLT","LDA X"):asm,lines:[1,38],guidance:null,origins:[[1,1,1],[38,38,38]]};
+     }}};
+    },{lang,asm,rtl});
+    const get=id=>page.getByTestId(id);
+    const source=get("rtl-source"),output=get("rtl-output");
+    const selection=el=>el.evaluate(n=>({top:n.scrollTop,first:n.selectionStart,text:n.value.slice(n.selectionStart,n.selectionEnd),value:n.value}));
+    const scrollFirst=el=>el.evaluate(n=>{n.setSelectionRange(0,0);n.scrollTop=0;});
+    await page.goto(url);await get("nav-rtl").click();
+    if(!await source.isVisible())await get("rtl-editor-toggle").click();
+    await source.fill(rtl);await get("rtl-convert").click();
+    await get("rtl-origins").locator("summary").click();
+    await scrollFirst(source);await get("rtl-origin-source-2").press("Enter");
+    let value=await selection(source);
+    assert.equal(value.text,"S ← 0 // far-end");
+    assert.equal(value.value,rtl);
+    assert.ok(value.top>1500,"wrapped source lines must actually scroll into view");
+    await get("rtl-origin-source-1").press("Enter");
+    value=await selection(source);
+    assert.ok(value.top<60,"jumping back to the first wrapped line reveals its start");
+    assert.equal(value.first,0);
+    await scrollFirst(output);await get("rtl-origin-output-2").press("Enter");
+    value=await selection(output);
+    assert.equal(value.text,"HLT");assert.equal(value.value,asm);
+    assert.ok(value.top>300,"the read-only output must reveal the selected instruction");
+    await page.evaluate(()=>window.rejectRtl=true);
+    await get("rtl-convert").click();await scrollFirst(source);await get("rtl-error").press("Enter");
+    value=await selection(source);
+    assert.ok(value.top>1500,"late diagnostic must reveal its exact character");
+    assert.equal(value.text,"S");assert.equal(value.value,rtl);
+    await page.evaluate(()=>{window.rejectRtl=false;window.unresolvedRtl=true;});
+    await get("rtl-convert").click();await scrollFirst(output);await get("rtl-unresolved-jump").press("Enter");
+    value=await selection(output);
+    assert.ok(value.top>300,"the first unresolved operand must be visible");
+    assert.equal(value.text,"X");
+    await get("direction-reverse").click();
+    const reverseSource=get("reverse-source"), reverseOutput=get("reverse-output");
+    await reverseSource.fill(asm);await get("reverse-convert").click();
+    await get("reverse-origins").locator("summary").click();
+    await scrollFirst(reverseOutput);await get("reverse-origin-output-2").press("Enter");
+    value=await selection(reverseOutput);
+    assert.ok(value.top>1500,"the wrapped reverse output must reveal its exact block");
+    assert.equal(value.text,"S ← 0 // far-end");assert.equal(value.value,rtl);
+    await scrollFirst(reverseSource);await get("reverse-origin-source-2").press("Enter");
+    value=await selection(reverseSource);
+    assert.ok(value.top>300);
+    assert.equal(value.text,"HLT");assert.equal(value.value,asm);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
