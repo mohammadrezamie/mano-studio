@@ -18,3 +18,15 @@ Canonical record encoding rejects ambiguous duplicate fields and unexpected text
 RTL to Assembly, Assembly to RTL, and Computer each offer **Cancel file read** while a selected source file is still being read. Activate the button or use Escape while it has keyboard focus. Focus returns to the corresponding file-picker button. The current source and any completed result remain intact; a late completion or error cannot replace them or open a replacement prompt. This cancels application handling of the read, not necessarily the browser's underlying disk operation. Select a different file to try again. A successfully read, different source still needs the ordinary replacement confirmation when a draft exists.
 
 If a read finishes while **Cancel file read** owns keyboard focus, focus returns to the picker instead of dropping to the page. A different file needing confirmation focuses the usual safe keep action. This return to the picker only runs if the disappearing Cancel action still owns focus; normal confirmation and draft-opening behavior is unchanged.
+
+## Keyboard return after saving source or translation output
+
+The active translator or Computer editor returns focus to the Save action
+after a successful, cancelled, or failed native request if disabling that
+action was what lost focus. A different focused control or workspace keeps
+ownership; a removed or still-disabled action is never focused. Save remains
+disabled while waiting, and file content, names, output annotations, result
+status, and stale-result guards are unchanged. This covers source saves and
+the translators' standard and annotated file exports, not audit/trace reports.
+A browser regression uses delayed desktop-bridge responses in both languages;
+actual Windows native dialog behavior remains separate from this UI check.

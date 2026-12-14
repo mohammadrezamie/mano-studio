@@ -1,3 +1,4 @@
+import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Cpu,Play,Pause,ChevronLeft,ChevronRight,RotateCcw,FileText,Download} from "lucide-react";
@@ -79,6 +80,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  const indexedTrace=useMemo(()=>trace?indexCpuTrace(trace):null,[trace]);
  const activeMarkers=useMemo(()=>({fetch:parseTraceAddress(markers.fetch),watch:parseTraceAddress(markers.watch),mode:markers.mode}),[markers]);
  const [saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState("");
+ const trackSaveFocus=useNativeSaveFocus(active,saving);
  const savingRef=useRef(false);
  const caveats=useMemo(()=>roundTripCaveats(source,false),[source]);
  const incomplete=caveats.operands||caveats.data||caveats.layout;
@@ -166,7 +168,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
    if(id===revision.current)setFileError(sourceFileDiagnostic(cause,file.name,"asm"));
   }finally{if(id===revision.current){restoreSourceReadFocus(cancelReadButton.current,fileButton.current);setReading(false);}}
  }
- async function saveProgram(){
+ async function saveProgram(button:HTMLButtonElement){
   if(!source.length||desktopSourceBlocked||busy||reading||pending||savingRef.current)return;
   const snapshot=source,savedRevision=revision.current,suggested=sourceExportName(sourceName,"asm");
   setPlaying(false);setSaveStatus("");
@@ -175,13 +177,14 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
    const link=document.createElement("a");link.href=url;link.download=suggested;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    return;
   }
+  const settleFocus=trackSaveFocus(button);
   savingRef.current=true;setSaving(true);setSaveStatus(fa?"در حال ذخیره برنامه…":"Saving program…");
   try{
    const saved=await saveExportFile(snapshot,suggested,"asm");
    if(savedRevision===revision.current)setSaveStatus(saved?(fa?"برنامه ذخیره شد: ":"Program saved: ")+saved:(fa?"ذخیره لغو شد":"Save cancelled"));
   }catch(error){
    if(savedRevision===revision.current)setSaveStatus((fa?"خطای ذخیره: ":"Save failed: ")+(error instanceof Error?error.message:String(error)));
-  }finally{savingRef.current=false;setSaving(false);}
+  }finally{settleFocus();savingRef.current=false;setSaving(false);}
  }
  async function run(){
   if(!native||desktopSourceBlocked||busy||reading||pending||savingRef.current||traceBlocked||!source.trim()||!tauri?.core?.invoke)return;
@@ -288,7 +291,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  <div className="rtlHeading"><div className="logo"><Cpu size={23}/></div><div><h1>{fa?"پردازنده کامپیوتر پایه":"Basic Computer"}</h1><p className="hint">{fa?"ردیابی واقعی چرخه‌های ساعت از موتور Rust":"Actual clock traces from the native Rust engine"}</p></div></div>
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
- <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>editSource(e.target.value)}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading||saving} onClick={()=>requestExample()}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} type="button" data-testid="cpu-open-source" disabled={saving} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button>{reading&&<CancelSourceRead scope="cpu" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="cpu-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||saving||!!pending} onClick={()=>void saveProgram()}><Download size={15}/>{fa?"ذخیره برنامه اسمبلی":"Save assembly program"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" aria-describedby={[desktopSourceBlocked?"source-recovery-cpu":"",needsReview?"cpu-incomplete-notice":""].filter(Boolean).join(" ")||undefined} disabled={!native||desktopSourceBlocked||busy||reading||saving||!!pending||traceBlocked||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
+ <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>editSource(e.target.value)}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading||saving} onClick={()=>requestExample()}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} type="button" data-testid="cpu-open-source" disabled={saving} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button>{reading&&<CancelSourceRead scope="cpu" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="cpu-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||saving||!!pending} onClick={event=>void saveProgram(event.currentTarget)}><Download size={15}/>{fa?"ذخیره برنامه اسمبلی":"Save assembly program"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" aria-describedby={[desktopSourceBlocked?"source-recovery-cpu":"",needsReview?"cpu-incomplete-notice":""].filter(Boolean).join(" ")||undefined} disabled={!native||desktopSourceBlocked||busy||reading||saving||!!pending||traceBlocked||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
  {needsReview&&<div className="rtlError">
   <p id="cpu-incomplete-notice" data-testid="cpu-incomplete-notice" role="status">
    {incomplete&&(fa?"این فایل هشدارِ ناقص‌بودن برنامه را از تبدیل قبلی دارد. ":"This file carries a warning that the original program was not fully reproduced. ")}
