@@ -267,9 +267,10 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   const link=document.createElement("a");link.href=url;link.download=exportName;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function acceptFile(value:{name:string;text:string}){edit(value.text);setFileName(value.name);}
- function offerFile(value:{name:string;text:string}){
-  if(value.text===source){setFileName(value.name);return;}
-  if(source.length>0)setPendingFile(value);else acceptFile(value);
+ function offerFile(value:{name:string;text:string}):"opened"|"confirmation"{
+  if(value.text===source){setFileName(value.name);return "opened";}
+  if(source.length>0){setPendingFile(value);return "confirmation";}
+  acceptFile(value);return "opened";
  }
  function startFileRequest(){
   const id=++revision.current;
@@ -280,7 +281,14 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   if(!active||!sourceProject)return;
   if(sourceProject.kind==="asm"){setDirection("reverse");return;}
   setDirection("forward");
-  startFileRequest();offerFile(sourceProject);onConsumeSourceProject(null);
+  startFileRequest();
+  if(offerFile(sourceProject)==="opened"){
+   // Home disappears on a successful open. Keep focus in the destination
+   // without raising the virtual keyboard for a touch user.
+   if(forwardVisible)forwardDirectionButton.current?.focus({preventScroll:true});
+   else focusDirectionAfterSwitch.current=true;
+  }
+  onConsumeSourceProject(null);
  },[active,sourceProject,onConsumeSourceProject]);
  function cancelSourceRead(){
   if(!forwardVisible||!reading)return;

@@ -79,9 +79,10 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
   if(replace)accept(pending);else setPending(null);
   editor.current?.focus();
  }
- function offerFile(value:{name:string;text:string}){
-  if(value.text===source){setName(value.name);return;}
-  if(source.length>0)setPending(value);else accept(value);
+ function offerFile(value:{name:string;text:string}):"opened"|"confirmation"{
+  if(value.text===source){setName(value.name);return "opened";}
+  if(source.length>0){setPending(value);return "confirmation";}
+  accept(value);return "opened";
  }
  function startFileRequest(){
   const id=++revision.current;
@@ -90,7 +91,9 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  }
  useLayoutEffect(()=>{
   if(!active||!sourceProject)return;
-  startFileRequest();offerFile(sourceProject);onConsumeSourceProject(null);
+  startFileRequest();
+  if(offerFile(sourceProject)==="opened")directionButtonRef.current?.focus({preventScroll:true});
+  onConsumeSourceProject(null);
  },[active,sourceProject,onConsumeSourceProject]);
  function cancelSourceRead(){
   if(!active||!reading)return;
