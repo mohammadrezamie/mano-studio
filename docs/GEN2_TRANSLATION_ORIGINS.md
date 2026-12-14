@@ -17,3 +17,11 @@ Integrated run 49118066625 failed one browser assertion at line 33: the immediat
 
 
 All six exact checks passed on 090152ebe4c8a39a33634948306514319082dd05 (React 49119320395, NSIS 49119320375, Rust 49119320367, Tests 49119320466, Portable 49119320417, parity 49119320393). Develop independently advanced to b43a234a8eb0ea1af391fec31fdd738eddd8f70b with four disjoint wide-gate migration files; preserve these exact files and ancestry, then qualify the integrated tree before merge. No product origin code changes in this reconciliation.
+
+## Bilingual coordinate search
+
+Both explorers accept a single source or output row and inclusive ranges such as `s:2` and `o:2–4`. Numeric coordinates accept ASCII, Persian and Arabic-Indic digits; text search still matches the literal bounded preview. Source ranges include every instruction whose engine anchor is in the interval; output ranges include instructions whose actual extent intersects it. An empty gap does not become an instruction. Results announce the count; Clear and Escape restore the full view without leaving the search field. Previews never truncate halfway through a supplementary Unicode character. Translation, saved code and origin mappings are unchanged.
+
+## Bounded diagnostic jumps
+
+The plain RTL editor, Assembly-to-RTL and Computer use the same physical-row locator as the origin explorer. A diagnostic jump does not split the whole source into lines or allocate a scalar array for a long row. The scalar scanner stops at the requested column, preserving document BOM adjustment, supplementary Unicode, EOF insertion points and Assembly operand selection. Monaco continues to use its line model and the same scalar-to-editor offsets. No change to diagnostics, translation, execution or files.

@@ -1,5 +1,5 @@
 import {native} from "./model";
-import {validateOrigins} from "./translation-origins.js";
+import {rowSpan,sourceScalarSpan,validateOrigins} from "./translation-origins.js";
 import type {OriginRow} from "./translation-origins.js";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
 export type RtlEditorSelection={anchor:number;head:number};
@@ -127,16 +127,15 @@ export function diagnostic(e:unknown):Diagnostic{
  return {line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result."};
 }
 
-/** Map native scalar columns to editor offsets, preserving a pasted document marker. */
-export function sourceScalarSpan(row:string,line:number,column:number):{start:number;end:number}{
- // The Rust parser consumes one document-initial BOM before numbering columns.
- // An editor can still display that marker internally (e.g. after paste).
- const marker=line===1&&row.startsWith("\uFEFF")?1:0;
- const scalars=Array.from(row.slice(marker));
- const index=column-1;
- const start=marker+scalars.slice(0,index).join("").length;
- return {start,end:start+(scalars[index]?.length??0)};
+/** Select only the requested physical row and the reported span in it. */
+export function focusDiagnosticRow(element:HTMLTextAreaElement|null,line:number,select:(row:string)=>{start:number;end:number}){
+ if(!element)return;
+ const source=element.value,location=rowSpan(source,line);
+ if(!location)return;
+ const {start,end}=select(source.slice(location.start,location.end));
+ element.focus();element.setSelectionRange(location.start+start,location.start+end);
 }
+
 function isAssemblyOperandDiagnostic(code:string){
  return code==="ASM_UNRESOLVED"||code==="ASM_UNDEFINED_LABEL"||code==="ASM_ADDRESS"||code==="ASM_RANGE"||code==="ASM_DATA"||code==="ASM_OPERAND";
 }
@@ -201,6 +200,7 @@ const persianMessages: Readonly<Record<string,string>> = Object.freeze({
  RTL_WORD_MISMATCH:"کلمه ماشین اعلام‌شده با عملکرد ریزعملیات یا نوع آدرس‌دهی آن سازگار نیست.",
  ASM_BOM:"این نشانگر آغاز متن (BOM) را حذف کنید. فقط یک نشانگر در ابتدای متن مجاز است.",
  ASM_LIMIT:"اندازه ورودی اسمبلی بیش از یک مِبی‌بایت است.",
+ AUDIT_LIMIT:"آزمون کلمات ماشین در هر طرف تا ۴۰۹۶ کلمه را بررسی می‌کند. فهرست را به بخش‌های کوچک‌تر تقسیم کنید.",
  ASM_RTL_LIMIT:"خروجی RTL از سقف یک مِبی‌بایت بیشتر است؛ برنامه را تقسیم کنید.",
  ASM_EMPTY:"هیچ دستور اجرایی برای تبدیل پیدا نشد.",
  ASM_OPCODE:"دستور اسمبلی در مجموعه دستورهای نام‌دار کامپیوتر پایه مانو نیست.",

@@ -1,3 +1,5 @@
+import {useNativeSaveFocus} from "./useNativeSaveFocus";
+import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {Component,lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {flushSync} from "react-dom";
@@ -19,7 +21,7 @@ import {CopyTranslation} from "./CopyTranslation";
 import {TranslationOrigins,selectTextareaRows} from "./TranslationOrigins";
 import {WordAuditPanel} from "./WordAuditPanel";
 import type {RtlExample} from "./exampleCatalog";
-import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,rtlDiagnosticSpan,roundTripCaveats,roundTripExportNotes} from "./rtl";
+import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,focusDiagnosticRow,rtlDiagnosticSpan,roundTripCaveats,roundTripExportNotes} from "./rtl";
 import type {Mode,Translation,Diagnostic,RtlEditorSelection,RtlSelectionBridge} from "./rtl";
 const compactSample="AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0";
 const samples:Record<Mode,string>={guided:"AC ← 1",auto:compactSample,untimed:"DR ← M[AR]\nAC ← DR",shorthand:compactSample,timed:"D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0"};
@@ -103,6 +105,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  const [pendingExample,setPendingExample]=useState<Pick<RtlExample,"source"|"mode">|null>(null);
  const [pendingFile,setPendingFile]=useState<{name:string;text:string}|null>(null);
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
+ const trackSaveFocus=useNativeSaveFocus(forwardVisible,exporting);
  const [pendingClear,setPendingClear]=useState(false);
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;
  // Only complete standard output can be handed to the simulator as a program draft.
@@ -111,6 +114,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   ?result.assembly:"";
  const focusEditorRef=useRef<(()=>void)|null>(null);
  const insertRef=useRef<((text:string,focusEditor:boolean)=>void)|null>(null);
+ const fileButton=useRef<HTMLButtonElement>(null),cancelReadButton=useRef<HTMLButtonElement>(null);
  const revision=useRef(0),editor=useRef<HTMLTextAreaElement>(null),file=useRef<HTMLInputElement>(null);
  function clearReplacement(){setPendingClear(false);setPendingReverse(null);setPendingFile(null);setPendingExample(null);}
  function invalidate(){clearReplacement();revision.current++;setResult(null);setConversionError(null);setFileError(null);setBusy(false);setReading(false);setExportStatus("");}
@@ -212,17 +216,18 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
   finally{if(id===revision.current)setBusy(false);}
  }
- async function exportFile(annotated=false,sourceOnly=false){
+ async function exportFile(button:HTMLButtonElement,annotated=false,sourceOnly=false){
   if(busy||reading||exporting||replacementPending|| (sourceOnly?(!source.length||desktopSourceBlocked):!result||(!annotated&&result.guidance)))return;
   if(sourceOnly){
    const savedRevision=revision.current;
    const snapshot=source;
    const suggested=sourceExportName(fileName,"rtl");
    if(native){
+    const settleFocus=trackSaveFocus(button);
     setExporting(true);setExportStatus(lang==="fa"?"در حال ذخیره ورودی…":"Saving source…");
     try{const saved=await saveExportFile(snapshot,suggested,"rtl");if(revision.current===savedRevision)setExportStatus(saved?(lang==="fa"?"ورودی ذخیره شد: ":"Source saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));}
     catch(e){if(revision.current===savedRevision)setExportStatus((lang==="fa"?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
-    finally{setExporting(false);}
+    finally{settleFocus();setExporting(false);}
    }else{
     const url=URL.createObjectURL(new Blob([snapshot],{type:"text/plain;charset=utf-8"}));
     const link=document.createElement("a");link.href=url;link.download=suggested;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -236,10 +241,11 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   if(native){
    // The native dialog owns this snapshot, not any later source revision.
    const savedRevision=revision.current;
+   const settleFocus=trackSaveFocus(button);
    setExporting(true);setExportStatus(lang==="fa"?"در حال ذخیره…":"Saving…");
    try{const saved=await saveExportFile(content,exportName,annotated?"guided":"asm");if(revision.current===savedRevision)setExportStatus(saved?(lang==="fa"?"ذخیره شد: ":"Saved: ")+saved:(lang==="fa"?"ذخیره لغو شد":"Save cancelled"));}
    catch(e){if(revision.current===savedRevision)setExportStatus((lang==="fa"?"خطای ذخیره: ":"Save failed: ")+(e instanceof Error?e.message:String(e)));}
-   finally{setExporting(false);}
+   finally{settleFocus();setExporting(false);}
    return;
   }
   const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
@@ -261,6 +267,12 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   setDirection("forward");
   startFileRequest();offerFile(sourceProject);onConsumeSourceProject(null);
  },[active,sourceProject,onConsumeSourceProject]);
+ function cancelSourceRead(){
+  if(!forwardVisible||!reading)return;
+  revision.current++;
+  setReading(false);setExportStatus(sourceReadCancelled(lang));
+  fileButton.current?.focus();
+ }
  async function loadFile(f:File|undefined){
   if(!f)return;
   // Cancel stale work, but keep the completed result until the source changes.
@@ -268,20 +280,14 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   const limit=sourceContainerLimitError(f.size,f.name);
   if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"rtl"));return;}
   setReading(true);
-  try{const text=readSourceFile(await f.arrayBuffer(),f.name,"rtl");if(id===revision.current)offerFile({name:f.name,text});}
+  try{const bytes=await f.arrayBuffer();if(id===revision.current)offerFile({name:f.name,text:readSourceFile(bytes,f.name,"rtl")});}
   catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"rtl"));}
-  finally{if(id===revision.current)setReading(false);}
+  finally{if(id===revision.current){restoreSourceReadFocus(cancelReadButton.current,fileButton.current);setReading(false);}}
  }
  function focusError(){
   if(!locatedError||fileError)return;
   if(!plain){setFocusRequest(n=>n+1);return;}
-  const element=editor.current;
-  if(!element)return;
-  const lines=element.value.split("\n"),row=lines[locatedError.line-1];
-  if(row===undefined)return;
-  const {start,end}=rtlDiagnosticSpan(row,locatedError.line,locatedError.column,locatedError.code);
-  const offset=lines.slice(0,locatedError.line-1).reduce((n,line)=>n+line.length+1,0);
-  element.focus();element.setSelectionRange(offset+start,offset+end);
+  focusDiagnosticRow(editor.current,locatedError.line,row=>rtlDiagnosticSpan(row,locatedError.line,locatedError.column,locatedError.code));
  }
  return <><section className="glass rtlPanel" hidden={!forwardVisible} data-testid="rtl-panel">
  <div className="rtlHeading"><div className="logo"><ArrowRightLeft size={23}/></div><div><h1>{t.title}</h1><p className="hint">{t.desc}</p></div><span className="grow"/><span className="chip">{native?"RUST":lang==="fa"?"نیازمند نسخه دسکتاپ":"DESKTOP REQUIRED"}</span></div>
@@ -289,7 +295,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  {pendingReverse!==null&&<RtlReplacePrompt id="reverse-transfer" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با خروجی مبدل معکوس":"Replace with reverse translation"} onResolve={resolveReplacement}>
   {lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}
  </RtlReplacePrompt>}
- <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button><button type="button" data-testid="rtl-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={desktopSourceBlocked||!source.length||reading||busy||exporting||replacementPending} onClick={()=>void exportFile(false,true)}><Download size={16}/>{lang==="fa"?"ذخیره ورودی RTL":"Save RTL source"}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={!native||desktopSourceBlocked||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
+ <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button ref={fileButton} type="button" data-testid="rtl-open-source" onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button>{reading&&<CancelSourceRead scope="rtl" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="rtl-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={desktopSourceBlocked||!source.length||reading||busy||exporting||replacementPending} onClick={event=>void exportFile(event.currentTarget,false,true)}><Download size={16}/>{lang==="fa"?"ذخیره ورودی RTL":"Save RTL source"}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={!native||desktopSourceBlocked||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
  <RtlExamples lang={lang} onLoad={loadExample}/>
  <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||replacementPending}/>
@@ -328,7 +334,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  <span id={RTL_SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
  <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={[unresolvedId,computerLimitId].filter(Boolean).join(" ")||undefined} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
   {lang==="fa"?"انتقال به آزمایش پردازنده":"Send to Basic Computer"}
- </button><button data-testid="rtl-export" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance||exportTooLarge} onClick={()=>void exportFile()}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} disabled={busy||reading||exporting||replacementPending||exportTooLarge} onClick={()=>void exportFile(true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
+ </button><button data-testid="rtl-export" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance||exportTooLarge} onClick={event=>void exportFile(event.currentTarget)}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} disabled={busy||reading||exporting||replacementPending||exportTooLarge} onClick={event=>void exportFile(event.currentTarget,true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout||roundTrip.guided)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">
   {lang==="fa"?"این RTL از تبدیل معکوس هشدار دارد. ":"This RTL carries a reverse-conversion notice. "}
   {roundTrip.operands&&(lang==="fa"?"آدرس عملوند اصلی حفظ نشده است؛ X را پیش از اسمبل تعیین کنید. ":"Original operand addresses were not preserved; resolve X before assembly. ")}

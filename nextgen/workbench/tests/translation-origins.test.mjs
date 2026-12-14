@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage,originCoverage,originAnchorPage} from "../src/translation-origins.js";
+import {sourceScalarSpan,physicalRows,rowSpan,validateOrigins,indexOrigins,filterOrigins,originPage,originCoverage,originAnchorPage} from "../src/translation-origins.js";
 test("Physical source rows preserve mixed CRLF, Unicode and BOM offsets",()=>{
  const text="\uFEFF# فارسی 🔬\r\nAC ← 0\rAC ← AC + 1\n";
  assert.deepEqual(physicalRows(text),["\uFEFF# فارسی 🔬","AC ← 0","AC ← AC + 1",""]);
@@ -36,6 +36,12 @@ test("Large origin listings render bounded pages and deterministic search",()=>{
   assert.equal(filterOrigins(indexed,"s:"+i)[0].ordinal,i);
   assert.equal(filterOrigins(indexed,"o:"+(3*i-1))[0].ordinal,i);
  }
+ for(let i=1;i<=180;i++){
+  const first=(i*79)%12286+1,last=first+(i*13)%70;
+  const local=n=>String(n).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[d]);
+  const expected=raw.flatMap(([line,a,b])=>Array.from({length:b-a+1},(_,x)=>a+x).some(n=>first<=n&&n<=last)?[line]:[]);
+  assert.deepEqual(filterOrigins(indexed,"o:"+local(first)+"–"+local(last)).map(r=>r.ordinal),expected);
+ }
  assert.equal(originPage(indexed,999).rows.length,16);
  assert.equal(originPage(indexed,-1).page,0);
  assert.equal(originPage(indexed,0,101),null);
@@ -64,4 +70,51 @@ test("4096 origins and 4095 separator gaps remain bounded and exact",()=>{
  const c=originCoverage(raw,output);assert.equal(c.mapped,4096);assert.equal(c.total,8191);assert.equal(c.unmapped,4095);assert.equal(c.gaps.length,4095);
  for(let i=1;i<=4096;i++)assert.equal(originAnchorPage(raw,i),Math.floor((i-1)/20));
  for(let i=0;i<c.gaps.length;i++)assert.deepEqual(c.gaps[i],{first:2*i+2,last:2*i+2});
+});
+
+test("Origin search accepts localized coordinates and exact row ranges without changing literal previews",()=>{
+ const index=indexOrigins([
+  {line:2,ordinal:1,first:1,last:2},
+  {line:2,ordinal:2,first:4,last:5},
+  {line:5,ordinal:3,first:7,last:9},
+ ],"# note\nAC ← ۷\n\n\nHLT","# CLA\nAC ← 0\n\n# INC\nAC ← AC + 1\n\n# HLT\nS ← 0\n# end");
+ const result=query=>filterOrigins(index,query).map(row=>row.ordinal);
+ assert.deepEqual(result("s:۲"),[1,2]);
+ assert.deepEqual(result(" O :  ٢ "),[1]);
+ assert.deepEqual(result("o:۲–۴"),[1,2]);
+ assert.deepEqual(result("o:٣-٤"),[2]);
+ assert.deepEqual(result("s:۲ − ٥"),[1,2,3]);
+ assert.deepEqual(result("o:۳"),[]);
+ for(const query of ["s:۰","o:٥-٢","s:۹۰۰۷۱۹۹۲۵۴۷۴۰۹۹۲","o:۰-5"])assert.deepEqual(result(query),[]);
+ assert.deepEqual(result("AC ← ۷"),[1,2]);
+ assert.deepEqual(result("AC ← 7"),[]);
+});
+
+test("Origin previews do not cut supplementary code points in half",()=>{
+ for(const size of [178,179,180]){
+  const source="a".repeat(size)+"🔬x";
+  const [record]=indexOrigins([{line:1,ordinal:1,first:1,last:1}],source,source);
+  const expected="a".repeat(Math.min(size,180))+(size===178?"🔬":"")+"…";
+  assert.equal(record.sourcePreview,expected);
+  assert.equal(record.outputPreview,expected);
+ }
+});
+
+test("Scalar diagnostic ranges match an independent Unicode oracle without needing the row suffix",()=>{
+ const samples=["","A","🔬","\uFEFF🔬T","\uFEFF\uFEFFfoo", "a\uD800X\uDC00ب","T: آزمون←😀"];
+ for(let i=0;i<48;i++)samples.push(Array.from({length:i},(_,j)=>["A","😀","\u0301","\uFEFF","ب","\uD800","\uDC00"][(i+7*j+j*j)%7]).join(""));
+ for(const text of samples)for(const line of [1,2]){
+  const marker=line===1&&text.startsWith("\uFEFF")?1:0;
+  const chars=Array.from(text.slice(marker));
+  for(let column=1;column<=chars.length+3;column++){
+   const start=marker+chars.slice(0,column-1).join("").length;
+   assert.deepEqual(sourceScalarSpan(text,line,column),{start,end:start+(chars[column-1]?.length??0)});
+  }
+ }
+ const large="\uFEFF🔬X"+"آ".repeat(300000);
+ assert.deepEqual(sourceScalarSpan(large,1,2),{start:3,end:4});
+ assert.deepEqual(sourceScalarSpan(large,1,300003),{start:large.length,end:large.length});
+ const document="\uFEFF🔬X\r\n"+Array(100000).fill("RTL").join("\n");
+ assert.deepEqual(rowSpan(document,1),{start:0,end:4});
+ assert.deepEqual(rowSpan(document,2),{start:6,end:9});
 });

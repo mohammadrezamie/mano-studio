@@ -948,3 +948,24 @@ A separate stacked transformation on PR #698 connects the Computer workspace to 
 ### Focused verification and handoff
 
 Exact source at `80d98003a9be8ddb90a4ce976bf9d91254d93bfe`: four JS test bodies passed 4,146 assertions in an isolated V8 test adapter, including every prefix of the 8,192-event maximum. The standalone new Playwright file parsed and registered its test in the adapter; it was not run in Chromium. Added native IPC shape/value rejection and exact maximum-capacity tests. Upstream #698 at `b348daf2a6fccf94442a8273c76511a5768fb37b`: repository Tests, cross-engine parity, Rust core and Portable succeeded; React and Windows desktop still running at inspection. The new dependent branch must remain separate until both upstream and combined exact-head checks pass. No version promotion.
+
+### Forward workbench: native Save keyboard return
+
+A delayed native save could disable its own focused control and leave keyboard
+focus on the page after the request finished. RTL input, Assembly input, both
+translation output exports (including annotated guided Assembly), and Computer
+source now recover the still-applicable Save control only when focus was lost.
+A different focus target or workspace keeps ownership. The file bridge, byte
+snapshots, warning text, destination selection, and revision safeguards are
+unchanged. The bilingual compiled-browser regression exercises success,
+cancellation, rejection, another focused control, and switching workspaces.
+Installed Windows validation and release qualification are separate.
+
+### Forward workbench: portable export suggestions
+
+Check reserved Windows basenames on the final shortened stem, not only the
+original filename. Keep the 255-byte budget and do not duplicate the guided
+marker on re-export. Compiled-browser fixtures exercise bounded ASCII and
+Unicode imports with unchanged drafts, results and warning annotations.
+A separate generated filename matrix was checked by the real Rust suggestion
+validator; it did not open a native dialog or touch a user file.

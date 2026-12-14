@@ -12,3 +12,45 @@ Focused isolated JS adapter: 4 test bodies / 45 assertions passed; actual Node a
 ## Integrated interaction and safety review
 
 Canonical record encoding rejects ambiguous duplicate fields and unexpected text representation rather than silently accepting a damaged copy. Stored UTF-8 byte count is memoized by saved-copy identity; no per-keystroke rescan of the saved text. Added current-versus-stored indication, explicit refresh for stale/unavailable storage, and post-render focus restoration on Escape/confirm. Browser acceptance now imports original Persian filenames, retains mode and exact text, confirms cancellation leaves active result intact, restores through existing invalidation (RTL/ASM result and CPU trace cleared), tests fresh page/profile persistence, stale conflict, corrupt record removal, quota and no external network requests. Actual Node/Playwright/native checks still pending. Final isolated adapter 4 bodies / 47 assertions passed. No changes to frozen candidates or public releases.
+
+## Cancel a pending file read
+
+RTL to Assembly, Assembly to RTL, and Computer each offer **Cancel file read** while a selected source file is still being read. Activate the button or use Escape while it has keyboard focus. Focus returns to the corresponding file-picker button. The current source and any completed result remain intact; a late completion or error cannot replace them or open a replacement prompt. This cancels application handling of the read, not necessarily the browser's underlying disk operation. Select a different file to try again. A successfully read, different source still needs the ordinary replacement confirmation when a draft exists.
+
+If a read finishes while **Cancel file read** owns keyboard focus, focus returns to the picker instead of dropping to the page. A different file needing confirmation focuses the usual safe keep action. This return to the picker only runs if the disappearing Cancel action still owns focus; normal confirmation and draft-opening behavior is unchanged.
+
+## Keyboard return after saving source or translation output
+
+The active translator or Computer editor returns focus to the Save action
+after a successful, cancelled, or failed native request if disabling that
+action was what lost focus. A different focused control or workspace keeps
+ownership; a removed or still-disabled action is never focused. Save remains
+disabled while waiting, and file content, names, output annotations, result
+status, and stale-result guards are unchanged. This covers source saves and
+the translators' standard and annotated file exports, not audit/trace reports.
+A browser regression uses delayed desktop-bridge responses in both languages;
+actual Windows native dialog behavior remains separate from this UI check.
+
+## Portable filenames for long or annotated source names
+
+The suggested export name is bounded before native Save As and checked again
+after byte clipping and trailing-space/dot removal. A valid imported filename
+can otherwise shorten to a reserved Windows basename when the guided export
+adds its longer suffix. Keep the existing protective prefix for such results,
+without widening the byte limit or weakening the native file chooser checks.
+If the source stem already ends in the guided marker, the annotated export
+adds that marker only once. The original source label, UTF-8 content, and
+guided annotations are not renamed or edited. The workbench regression covers
+the clipped basename and the single marker in addition to normalized Persian,
+non-BMP and multibyte suggestions.
+
+### Reports and saved checkpoint source
+
+The keyboard return rule also covers saving the read-only Assembly copy from a
+saved Basic Computer checkpoint and the round-trip audit's Copy and Save actions.
+It only returns focus to the same still-visible button when an asynchronous
+operation displaced it; moving focus, closing or replacing the preview, or
+invalidating the audit never redirects focus to an old action. The receiver
+still gets the original source or report, with the same format, annotations,
+and permission checks. The copy-denied manual report and browser checkpoint
+download remain available.

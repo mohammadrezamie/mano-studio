@@ -73,9 +73,39 @@ test("Home previews exact legacy Karnaugh values without replacing active drafts
     const read=File.prototype.arrayBuffer;
     File.prototype.arrayBuffer=function(){
      if(!this.name.startsWith("delayed-"))return read.call(this);
-     return new Promise(resolve=>{window.finishKarnaughRead=async()=>resolve(await read.call(this));});
+     return new Promise((resolve,reject)=>{window.finishKarnaughRead=async()=>{
+      if(this.name==="delayed-error.mano")reject(Error("Synthetic file read failure"));
+      else resolve(await read.call(this));
+     };});
     };
    });
+   // Cancelling a delayed read must not close the verified preview or navigate.
+   await open(await fixture(options[2][0]));
+   await map.waitFor();
+   const priorValues=await map.locator("td strong").allTextContents();
+   const cancel=page.getByTestId("home-project-cancel");
+   const status=page.getByTestId("home-project-status");
+   for(const action of ["click","keyboard"]){
+    await open({...await fixture(options[0][0]),name:action==="click"?"delayed-karnaugh.mano":"delayed-error.mano"});
+    await status.filter({hasText:language==="fa"?/خواندن/:/Reading/}).waitFor();
+    await cancel.waitFor({timeout:3000});
+    if(action==="click")await cancel.click();
+    else{await cancel.focus();await page.keyboard.press("Escape");}
+    assert.equal(await status.getAttribute("data-state"),"cancelled");
+    assert.equal(await status.getAttribute("role"),"status");
+    assert.equal(await probe.evaluate(e=>document.activeElement===e),true);
+    await page.evaluate(async()=>{
+     await window.finishKarnaughRead();
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.equal(await status.getAttribute("data-state"),"cancelled");
+    assert.deepEqual(await map.locator("td strong").allTextContents(),priorValues);
+    assert.equal(await page.getByTestId("nav-home").getAttribute("aria-current"),"page");
+   }
+   await open(await fixture(options[0][0]));
+   await map.locator("td").nth(15).waitFor({state:"detached"});
+   assert.equal(await status.count(),0);
+   await preview.getByRole("heading").press("Escape");
    await open({...await fixture(options[0][0]),name:"delayed-karnaugh.mano"});
    await page.locator('[data-testid="home-project-status"][data-state="reading"]').waitFor();
    await page.getByTestId("nav-cpu").click();

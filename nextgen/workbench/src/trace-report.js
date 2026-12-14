@@ -5,6 +5,59 @@ function clockLimit(trace,index){
  if(!Number.isSafeInteger(index)||index<0||index>trace.frames.length)throw Error("Invalid trace boundary");
  return index;
 }
+const upperBound=(items,clock,key=x=>x)=>{
+ let lo=0,hi=items.length;
+ while(lo<hi){const mid=(lo+hi)>>>1;if(key(items[mid])<=clock)lo=mid+1;else hi=mid;}
+ return lo;
+};
+const writeClock=entry=>entry.clock;
+
+/** Summarize prefixes of one immutable native recording without replaying it on every seek. */
+export function indexTraceReport(trace){
+ const length=trace.frames.length,width=6;
+ // Completed instructions, interrupts, fetches, reads, writes, partial flag.
+ const counts=new Uint32Array((length+1)*width);
+ const writes=new Map(),initial=new Map(trace.image);
+ let current=null,abandoned=false;
+ for(let i=0;i<length;i++){
+  const frame=trace.frames[i],clock=i+1,offset=clock*width;
+  counts.copyWithin(offset,offset-width,offset);
+  if(frame.timing===0||current===null){
+   if(current!==null)abandoned=true;
+   current=!!frame.interrupt;
+  }
+  if(frame.memory_read)counts[offset+(frame.timing===1&&!frame.interrupt?2:3)]++;
+  if(frame.memory_write){
+   counts[offset+4]++;
+   const [address,word]=frame.memory_write;
+   let history=writes.get(address);
+   if(!history){history={address,before:initial.get(address)??0,entries:[]};writes.set(address,history);}
+   history.entries.push({clock,word});
+  }
+  if(frame.registers.sc===0){counts[offset+(current?1:0)]++;current=null;}
+  counts[offset+5]=Number(abandoned||current!==null);
+ }
+ const addresses=Array.from(writes.values()).sort((a,b)=>a.address-b.address);
+ const deviceClocks=(trace.device_events??[]).map(event=>event.clock).filter(Number.isFinite).sort((a,b)=>a-b);
+ return {length,counts,addresses,deviceClocks};
+}
+export function previewTraceReport(index,clock){
+ if(!Number.isSafeInteger(clock)||clock<0||clock>index.length)throw Error("Invalid trace boundary");
+ const offset=clock*6,counts=index.counts,touched=[];
+ let changed=0;
+ for(const {address,before,entries} of index.addresses){
+  if(entries[0].clock>clock)continue;
+  const count=upperBound(entries,clock,writeClock),after=entries[count-1].word;
+  touched.push({address,before,after,count,lastClock:entries[count-1].clock});
+  if(before!==after)changed++;
+ }
+ return {
+  stats:{clocks:clock,instructions:counts[offset],interrupts:counts[offset+1],partial:counts[offset+5]!==0,
+   fetches:counts[offset+2],dataReads:counts[offset+3],writes:counts[offset+4],deviceEvents:upperBound(index.deviceClocks,clock),
+   touched:touched.length,changed},
+  touched,selection:clock===index.length?"recorded_endpoint":"historical_prefix",
+ };
+}
 export function traceReport(trace,index){
  const end=clockLimit(trace,index),frames=trace.frames.slice(0,end),deviceEvents=(trace.device_events??[]).filter(event=>event.clock<=end);
  const indexed=indexCpuTrace({frames}),initial=new Map(trace.image),writes=new Map();

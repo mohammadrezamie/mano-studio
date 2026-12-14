@@ -3,6 +3,10 @@ type Frame={timing:number;interrupt?:boolean;memory_read:[number,number]|null;me
 type DeviceEvent={clock:number;kind:"input"|"output_ack";byte:number;registers:Snapshot};
 export type ReportTrace={initial:Snapshot;image:[number,number][];frames:Frame[];stop:string;device_events?:DeviceEvent[]};
 export type ReportStats={clocks:number;instructions:number;interrupts:number;partial:boolean;fetches:number;dataReads:number;writes:number;deviceEvents:number;touched:number;changed:number};
+type TouchedEntry={address:number;before:number;after:number;count:number;lastClock:number};
+type TraceReportIndex={length:number;counts:Uint32Array;addresses:{address:number;before:number;entries:{clock:number;word:number}[]}[];deviceClocks:number[]};
+export function indexTraceReport(trace:ReportTrace):TraceReportIndex;
+export function previewTraceReport(index:TraceReportIndex,clock:number):{stats:ReportStats;touched:TouchedEntry[];selection:"recorded_endpoint"|"historical_prefix"};
 export function traceReport(trace:ReportTrace,index:number):{stats:ReportStats;touched:{address:number;before:number;after:number;count:number;lastClock:number}[];frames:Frame[];deviceEvents:DeviceEvent[];selectedClock:number;recordedClocks:number;recordedStop:string;selection:"recorded_endpoint"|"historical_prefix"};
 export function reportJson(trace:ReportTrace,index:number,source?:string|null):string;
 export function reportCsv(trace:ReportTrace,index:number):string;

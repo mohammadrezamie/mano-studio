@@ -19,7 +19,7 @@ test("Both translators copy complete annotated output and handle clipboard denia
      Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{
       window.copies.push(text);
       if(window.clipMode==="deny")throw Error("denied");
-      if(window.clipMode==="defer")await new Promise(resolve=>{window.finishCopy=resolve;});
+      if(window.clipMode==="defer")await new Promise((resolve,reject)=>{window.finishCopy=resolve;window.failCopy=()=>reject(Error("denied"));});
      }}});
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="translate_rtl")return args.mode==="guided"?{assembly:"CLA\nINC",lines:[1,1],guidance:"MANO_SEQUENCE_DATA_STATE_ONLY"}:{assembly:"HLT",lines:[1],guidance:null};
@@ -48,8 +48,15 @@ test("Both translators copy complete annotated output and handle clipboard denia
     assert.equal(await get("rtl-copy-output").count(),0);
     await get("rtl-mode").selectOption("auto");await get("rtl-convert").click();await get("rtl-copy-output").waitFor();
     await page.evaluate(()=>{window.clipMode="defer";});
-    await get("rtl-copy-output").click();await page.waitForFunction(()=>typeof window.finishCopy==="function");
-    assert.equal(await get("rtl-copy-output").isDisabled(),true);
+    const rtlKeyboard=get("rtl-copy-output");
+    await rtlKeyboard.focus();await page.keyboard.press("Enter");
+    await page.waitForFunction(()=>typeof window.finishCopy==="function");
+    assert.equal(await rtlKeyboard.isDisabled(),true);
+    assert.equal(await rtlKeyboard.evaluate(el=>document.activeElement===el),true,"Pending clipboard must not eject focus");
+    const countBeforeRepeat=await page.evaluate(()=>window.copies.length);
+    await page.keyboard.press("Enter");await page.keyboard.press("Space");
+    await rtlKeyboard.dispatchEvent("click");
+    assert.equal(await page.evaluate(()=>window.copies.length),countBeforeRepeat,"Pending clipboard must suppress duplicate keyboard and click activation");
     assert.match(await page.evaluate(()=>window.copies.at(-1)),/# Round-trip notice: the original memory layout is not reproduced\./);
     await get("rtl-source").fill("S ← 0");await page.evaluate(()=>{window.finishCopy();window.clipMode="ok";});
     assert.equal(await get("rtl-copy-status").count(),0);
@@ -65,7 +72,29 @@ test("Both translators copy complete annotated output and handle clipboard denia
     assert.equal(await page.evaluate(()=>window.copies.at(-1)),"# Round-trip notice: the original memory layout is not reproduced.\nS ← 0\n");
     await page.evaluate(()=>{window.clipMode="deny";});await get("reverse-copy-output").click();await get("reverse-copy-fallback").waitFor();
     assert.equal(await get("reverse-copy-fallback").inputValue(),await page.evaluate(()=>window.saves.at(-1)));
-    await get("direction-forward").click();await get("direction-reverse").click();
+    const reverseKeyboard=get("reverse-copy-output");
+    await page.evaluate(()=>{window.clipMode="defer";window.failCopy=null;});
+    await reverseKeyboard.focus();await page.keyboard.press("Space");
+    await page.waitForFunction(()=>typeof window.failCopy==="function");
+    assert.equal(await reverseKeyboard.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await get("reverse-copy-fallback").count(),0,"A pending write must reset the previous fallback");
+    await page.evaluate(()=>window.failCopy());
+    await get("reverse-copy-fallback").waitFor();
+    assert.equal(await reverseKeyboard.evaluate(el=>document.activeElement===el),true,"Denial must leave focus in the current flow");
+    await page.keyboard.press("Tab");
+    assert.equal(await get("reverse-copy-fallback").evaluate(el=>document.activeElement===el),true);
+    const fallback=await get("reverse-copy-fallback").inputValue();
+    assert.deepEqual(await get("reverse-copy-fallback").evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,fallback.length]);
+    await page.evaluate(()=>{window.clipMode="defer";window.finishCopy=null;});
+    await reverseKeyboard.focus();await page.keyboard.press("Enter");
+    await page.waitForFunction(()=>typeof window.finishCopy==="function");
+    await get("direction-forward").click();
+    await get("rtl-convert").focus();
+    assert.equal(await get("rtl-convert").evaluate(el=>document.activeElement===el),true);
+    await page.evaluate(async()=>{window.finishCopy();await new Promise(resolve=>requestAnimationFrame(resolve));});
+    assert.equal(await get("rtl-convert").evaluate(el=>document.activeElement===el),true,"Late copy completion must not steal focus");
+    await get("direction-reverse").click();
+    assert.equal(await get("reverse-copy-status").innerText(),"");
     assert.equal(await get("reverse-copy-fallback").count(),0);
    }finally{await page.close();}
   }

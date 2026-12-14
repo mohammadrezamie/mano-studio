@@ -1,8 +1,11 @@
+import {ReplayBoundaryButton} from "./ReplayBoundaryButton";
+import {useNativeSaveFocus} from "./useNativeSaveFocus";
+import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Cpu,Play,Pause,ChevronLeft,ChevronRight,RotateCcw,FileText,Download} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {sourceExportName} from "./sourceExportName";
-import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan} from "./rtl";
+import {localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,assemblyDiagnosticColumn,assemblyDiagnosticSpan,focusDiagnosticRow} from "./rtl";
 import type {Diagnostic} from "./rtl";
 import {readSourceFile,sourceContainerLimitError} from "./project";
 import {useSessionDraft} from "./sessionDraft";
@@ -18,7 +21,7 @@ import {CpuPollingLesson,pollingExample,pollingConfig,pollingChallenge,pollingCh
 import {CpuTraceReport} from "./CpuTraceReport";
 import {CpuCacheReplay} from "./CpuCacheReplay";
 import type {InitialConfig,LiveCursor,LiveWatch,DeviceAction} from "./CpuLiveControls";
-import {indexCpuTrace,replayMatches,parseTraceAddress} from "./trace-navigation.js";
+import {indexCpuTrace,hasReplayClock,parseTraceAddress,replayClockIndex} from "./trace-navigation.js";
 import type {ReplayMarkers} from "./trace-navigation.js";
 type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number;r?:boolean;tr?:number};
 type DeviceEvent={clock:number;kind:"input"|"output_ack";byte:number;registers:Snapshot};
@@ -61,12 +64,14 @@ function readCpuFault(value:unknown):CpuFault{
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 const example="ORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 300\nA, HEX FFFF\nB, DEC 2\nSUM, DEC 0\nEND";
 const clockLimits=[32,128,256,512] as const;
+const replayClockFa=new Intl.NumberFormat("fa-IR");
 const hex=(n:number,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
 export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingTarget,onConsumePolling}:{lang:"en"|"fa";active:boolean;assemblyHandoff:string|null;onConsumeAssembly:(value:null)=>void;pollingTarget:"guided"|"challenge"|null;onConsumePolling:(value:null)=>void}){
  const fa=lang==="fa";
  const {source,setSource,mode:limit,setMode:setLimit,recoveryProblem,sourceOverLimit,sourceName,setSourceName}=useSessionDraft<number>("cpu",example,128,clockLimits);
  const desktopSourceBlocked=native&&sourceOverLimit;
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
+ const [captureLimit,setCaptureLimit]=useState<number|null>(null);
  const [pending,setPending]=useState<{text:string;fileName?:string;fromRtl?:boolean}|null>(null);
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
  const [reviewedIncomplete,setReviewedIncomplete]=useState(false);
@@ -77,15 +82,18 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  const [markers,setMarkers]=useState<ReplayMarkers>({fetch:"",watch:"",mode:"both"});
  const indexedTrace=useMemo(()=>trace?indexCpuTrace(trace):null,[trace]);
  const activeMarkers=useMemo(()=>({fetch:parseTraceAddress(markers.fetch),watch:parseTraceAddress(markers.watch),mode:markers.mode}),[markers]);
+ const replayClocks=useMemo(()=>replayClockIndex(indexedTrace?.events??[],activeMarkers),[indexedTrace,activeMarkers]);
  const [saving,setSaving]=useState(false),[saveStatus,setSaveStatus]=useState("");
+ const trackSaveFocus=useNativeSaveFocus(active,saving);
  const savingRef=useRef(false);
  const caveats=useMemo(()=>roundTripCaveats(source,false),[source]);
  const incomplete=caveats.operands||caveats.data||caveats.layout;
  const needsReview=incomplete||caveats.guided;
  const traceBlocked=needsReview&&!reviewedIncomplete;
  const revision=useRef(0);
+ const captureRequest=useRef<number|null>(null);
  const exampleButton=useRef<HTMLButtonElement>(null);
- const fileButton=useRef<HTMLButtonElement>(null);
+ const fileButton=useRef<HTMLButtonElement>(null),cancelReadButton=useRef<HTMLButtonElement>(null);
  const fileInput=useRef<HTMLInputElement>(null);
  const keepButton=useRef<HTMLButtonElement>(null);
  const editor=useRef<HTMLTextAreaElement>(null);
@@ -119,18 +127,13 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   onConsumePolling(null);
  },[active,pollingTarget,pending,assemblyHandoff,onConsumePolling]);
  function jumpToSource(line:number,column?:number,code?:string){
-  const element=editor.current;
-  if(!element||!Number.isSafeInteger(line)||line<1)return;
-  const lines=element.value.split("\n"),text=lines[line-1];
-  if(text===undefined)return;
-  const start=lines.slice(0,line-1).reduce((offset,row)=>offset+row.length+1,0);
-  element.focus();
-  const span=column===undefined||code===undefined?{start:0,end:text.length}:assemblyDiagnosticSpan(text,line,column,code);
-  element.setSelectionRange(start+span.start,start+span.end);
+  focusDiagnosticRow(editor.current,line,row=>column===undefined||code===undefined
+   ? {start:0,end:row.length}
+   : assemblyDiagnosticSpan(row,line,column,code));
  }
 
  function invalidate(){
-  setGuidedInterrupt(false);setGuidedPolling(false);setLive(null);setPlaying(false);revision.current++;setSaveStatus("");setTrace(null);setIndex(0);setBusy(false);setError(null);
+  setGuidedInterrupt(false);setGuidedPolling(false);setLive(null);setPlaying(false);revision.current++;setSaveStatus("");setTrace(null);setCaptureLimit(null);setIndex(0);setBusy(false);setError(null);
   setReading(false);setFileError(null);setPending(null);
  }
  function editSource(text:string){invalidate();setReviewedIncomplete(false);setSource(text);}
@@ -144,6 +147,12 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   focusAfterKeep.current=pending?.fromRtl?editor.current:pending?.fileName?fileButton.current:exampleOrigin.current??exampleButton.current;
   exampleOrigin.current=null;setPending(null);
  }
+ function cancelSourceRead(){
+  if(!active||!reading)return;
+  revision.current++;
+  setReading(false);setSaveStatus(sourceReadCancelled(lang));
+  fileButton.current?.focus();
+ }
  async function loadFile(file?:File){
   if(!file||savingRef.current)return;
   // Do not discard existing evidence until the user accepts different source.
@@ -154,16 +163,17 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   if(limitError){setFileError(sourceFileDiagnostic(new Error(limitError),file.name,"asm"));return;}
   setReading(true);
   try{
-   const text=readSourceFile(await file.arrayBuffer(),file.name,"asm");
+   const bytes=await file.arrayBuffer();
    if(id!==revision.current)return;
+   const text=readSourceFile(bytes,file.name,"asm");
    if(text===source){setSourceName(file.name);return;}
    if(source.length>0)setPending({text,fileName:file.name});
    else replaceSource(text,file.name);
   }catch(cause){
    if(id===revision.current)setFileError(sourceFileDiagnostic(cause,file.name,"asm"));
-  }finally{if(id===revision.current)setReading(false);}
+  }finally{if(id===revision.current){restoreSourceReadFocus(cancelReadButton.current,fileButton.current);setReading(false);}}
  }
- async function saveProgram(){
+ async function saveProgram(button:HTMLButtonElement){
   if(!source.length||desktopSourceBlocked||busy||reading||pending||savingRef.current)return;
   const snapshot=source,savedRevision=revision.current,suggested=sourceExportName(sourceName,"asm");
   setPlaying(false);setSaveStatus("");
@@ -172,28 +182,43 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
    const link=document.createElement("a");link.href=url;link.download=suggested;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    return;
   }
+  const settleFocus=trackSaveFocus(button);
   savingRef.current=true;setSaving(true);setSaveStatus(fa?"در حال ذخیره برنامه…":"Saving program…");
   try{
    const saved=await saveExportFile(snapshot,suggested,"asm");
    if(savedRevision===revision.current)setSaveStatus(saved?(fa?"برنامه ذخیره شد: ":"Program saved: ")+saved:(fa?"ذخیره لغو شد":"Save cancelled"));
   }catch(error){
    if(savedRevision===revision.current)setSaveStatus((fa?"خطای ذخیره: ":"Save failed: ")+(error instanceof Error?error.message:String(error)));
-  }finally{savingRef.current=false;setSaving(false);}
+  }finally{settleFocus();savingRef.current=false;setSaving(false);}
+ }
+ function changeClockLimit(next:number){
+  if(next===limit||busy||reading||pending||savingRef.current)return;
+  // A new one-shot request budget does not change the recorded source or trace.
+  if(captureLimit===null)invalidate();
+  else setPlaying(false);
+  setLimit(next);
  }
  async function run(){
   if(!native||desktopSourceBlocked||busy||reading||pending||savingRef.current||traceBlocked||!source.trim()||!tauri?.core?.invoke)return;
-  if(liveRequest.current)return;
-  const id=++revision.current;setGuidedInterrupt(false);setGuidedPolling(false);setLive(null);setPlaying(false);setBusy(true);setError(null);setTrace(null);setIndex(0);
-  try{const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});if(id===revision.current)setTrace(t);}
+  if(liveRequest.current||captureRequest.current===revision.current)return;
+  const id=++revision.current;captureRequest.current=id;setGuidedInterrupt(false);setGuidedPolling(false);setLive(null);setPlaying(false);setBusy(true);setError(null);
+  if(captureLimit===null){setTrace(null);setIndex(0);}
+  try{
+   const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});
+   if(id===revision.current){setTrace(t);setCaptureLimit(limit);setIndex(0);}
+  }
   catch(e){if(id===revision.current)setError(readCpuFault(e));}
-  finally{if(id===revision.current)setBusy(false);}
+  finally{
+   if(captureRequest.current===id)captureRequest.current=null;
+   if(id===revision.current)setBusy(false);
+  }
  }
  // Live execution is a native session; replay never sends execution requests.
  const liveBlocked=!active||!native||busy||reading||saving||!!pending||traceBlocked||sourceOverLimit||!source.trim();
  async function startLive(config:InitialConfig,guided:"interrupt"|"polling"|false=false){
-  if(liveBlocked||liveRequest.current||!tauri?.core?.invoke)return;
+  if(liveBlocked||liveRequest.current||captureRequest.current===revision.current||!tauri?.core?.invoke)return;
   const id=++revision.current;liveRequest.current=true;
-  setGuidedInterrupt(guided==="interrupt");setGuidedPolling(guided==="polling");setPlaying(false);setBusy(true);setError(null);setLive(null);setTrace(null);setIndex(0);
+  setGuidedInterrupt(guided==="interrupt");setGuidedPolling(guided==="polling");setPlaying(false);setBusy(true);setError(null);setLive(null);setTrace(null);setCaptureLimit(null);setIndex(0);
   try{
    const result=await tauri.core.invoke<LiveResponse>("cpu_debug_start",{source,config});
    if(id!==revision.current)return;
@@ -245,10 +270,10 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   if(playbackBlocked||index>=frameCount){setPlaying(false);return;}
   const timer=window.setTimeout(()=>{
    const next=Math.min(frameCount,index+1);setIndex(next);
-   if(indexedTrace?.events.some(event=>event.clock===next&&replayMatches(event,activeMarkers)))setPlaying(false);
+   if(hasReplayClock(replayClocks,next))setPlaying(false);
   },speed);
   return ()=>window.clearTimeout(timer);
- },[playing,playbackBlocked,index,frameCount,speed,trace,indexedTrace,activeMarkers]);
+ },[playing,playbackBlocked,index,frameCount,speed,replayClocks]);
  useEffect(()=>{
   const pauseWhenHidden=()=>{if(document.hidden)setPlaying(false);};
   document.addEventListener("visibilitychange",pauseWhenHidden);
@@ -275,6 +300,19 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  const registers=regs?[["PC",hex(regs.pc,3),prev?.pc!==regs.pc],["AR",hex(regs.ar,3),prev?.ar!==regs.ar],["IR",hex(regs.ir),prev?.ir!==regs.ir],["DR",hex(regs.dr),prev?.dr!==regs.dr],["AC",hex(regs.ac),prev?.ac!==regs.ac],["E",String(Number(regs.e)),prev?.e!==regs.e],["I",String(Number(regs.i)),prev?.i!==regs.i],["SC",String(regs.sc),prev?.sc!==regs.sc]] as const:[];
  const stopLabels:Record<string,string>={INTERRUPT_COMPLETE:fa?"پایان چرخه وقفه":"Interrupt cycle complete",WATCHPOINT:fa?"توقف پس از دسترسی حافظه":"Stopped after memory access",READY:fa?"آماده اجرا":"Ready",PAUSED:fa?"مکث اجرای زنده":"Live execution paused",INSTRUCTION:fa?"مرز دستور":"Instruction boundary",BREAKPOINT:fa?"توقف پیش از واکشی":"Stopped before fetch",CAPACITY:fa?"سقف نشست؛ اجرا کامل نشده":"Session capacity reached; execution incomplete",HALT:fa?"توقف HLT":"Halted",LIMIT:fa?"سقف چرخه؛ اجرا کامل نشده":"Clock limit reached; execution incomplete",INTERRUPT_PENDING:fa?"وقفه در انتظار؛ حالت سرویس وقفه فعال نیست":"Pending interrupt; service mode is disabled",UNSUPPORTED_WORD:fa?"کلمه دستور پشتیبانی نشده":"Unsupported instruction word",INVALID_PC:fa?"آدرس PC نامعتبر":"Invalid PC"};
  const stopLabel=trace?(stopLabels[trace.stop]??trace.stop):"";
+ const tracePhase=frame?(frame.interrupt?"RT":"T")+frame.timing:"READY";
+ const readableClock=fa
+  ?"چرخهٔ "+replayClockFa.format(index)+" از "+replayClockFa.format(frameCount)+"، "+(frame?tracePhase:"آماده")
+  :"Clock "+index+" of "+frameCount+", "+(frame?tracePhase:"Ready");
+
+ const captureState=captureLimit===null?null:busy?"pending":error?"failed":captureLimit===limit?"current":"earlier";
+ const captureBudgetText=captureLimit===null?"":fa
+  ?"سقف رد ثبت‌شده: "+replayClockFa.format(captureLimit)+" چرخه."
+  :"Recorded clock limit: "+captureLimit+".";
+ const captureStateText=captureState==="pending"?(fa?"تا آماده‌شدن رد جدید، رد قبلی نمایش داده می‌شود.":"Showing the previous capture while the new trace runs.")
+  :captureState==="failed"?(fa?"ساخت رد جدید ناموفق بود. رد قبلی همچنان قابل بررسی است.":"The new capture failed. You can still inspect the previous trace.")
+  :captureState==="earlier"?(fa?"سقف انتخاب‌شده فقط برای اجرای بعدی است.":"The selected limit applies to the next capture only."):"";
+
  const errorLine=error?.line&&error.line<=source.split("\n").length?error.line:null;
  const errorPosition=errorLine?(fa?"خط ":"Line ")+errorLine+(error?.column
   ?`, ${fa?"ستون":"column"} ${error.column}`:""):"";
@@ -285,7 +323,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  <div className="rtlHeading"><div className="logo"><Cpu size={23}/></div><div><h1>{fa?"پردازنده کامپیوتر پایه":"Basic Computer"}</h1><p className="hint">{fa?"ردیابی واقعی چرخه‌های ساعت از موتور Rust":"Actual clock traces from the native Rust engine"}</p></div></div>
  {!native&&<p className="hint">{fa?"برای اجرا نسخه دسکتاپ را باز کنید؛ پیش‌نمایش مرورگر اجرا نمی‌کند.":"Open the installed desktop application to execute. The browser does not emulate CPU execution."}</p>}
  <div className="cpuWorkspace">
- <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>editSource(e.target.value)}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} onChange={e=>{invalidate();setLimit(Number(e.target.value));}}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading||saving} onClick={()=>requestExample()}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} disabled={saving} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button><button type="button" data-testid="cpu-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||saving||!!pending} onClick={()=>void saveProgram()}><Download size={15}/>{fa?"ذخیره برنامه اسمبلی":"Save assembly program"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" aria-describedby={[desktopSourceBlocked?"source-recovery-cpu":"",needsReview?"cpu-incomplete-notice":""].filter(Boolean).join(" ")||undefined} disabled={!native||desktopSourceBlocked||busy||reading||saving||!!pending||traceBlocked||!source.trim()} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
+ <div className="cpuSource"><label><span>{fa?"برنامه اسمبلی":"Assembly program"}</span><textarea ref={editor} data-testid="cpu-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} dir="ltr" spellCheck={false} value={source} onChange={e=>editSource(e.target.value)}/></label><div className="rtlActions"><label><span>{fa?"سقف چرخه":"Clock limit"}</span><select data-testid="cpu-limit" value={limit} disabled={busy||reading||saving||!!pending} onChange={e=>changeClockLimit(Number(e.target.value))}>{clockLimits.map(n=><option key={n}>{n}</option>)}</select></label><button ref={exampleButton} disabled={reading||saving} onClick={()=>requestExample()}><RotateCcw size={15}/>{fa?"مثال":"Example"}</button><button ref={fileButton} type="button" data-testid="cpu-open-source" disabled={saving} onClick={()=>fileInput.current?.click()}><FileText size={15}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button>{reading&&<CancelSourceRead scope="cpu" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="cpu-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-cpu":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||saving||!!pending} onClick={event=>void saveProgram(event.currentTarget)}><Download size={15}/>{fa?"ذخیره برنامه اسمبلی":"Save assembly program"}</button><input ref={fileInput} data-testid="cpu-file" type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={event=>{void loadFile(event.target.files?.[0]);event.target.value="";}}/><button className="primary" data-testid="cpu-run" aria-describedby={[desktopSourceBlocked?"source-recovery-cpu":"",needsReview?"cpu-incomplete-notice":""].filter(Boolean).join(" ")||undefined} disabled={!native||desktopSourceBlocked||reading||saving||!!pending||traceBlocked||!source.trim()} aria-disabled={busy} onClick={()=>void run()}><Play size={16}/>{busy?(fa?"در حال اجرا…":"Running…"):(fa?"ساخت رد اجرا":"Generate trace")}</button></div><p className="hint">{fa?"برنامه از اولین دستور شروع می‌شود. از ORG، DEC، HEX، END و برچسب‌ها استفاده کنید.":"Starts at the first instruction. Supports ORG, DEC, HEX, END and labels."}</p>
  {needsReview&&<div className="rtlError">
   <p id="cpu-incomplete-notice" data-testid="cpu-incomplete-notice" role="status">
    {incomplete&&(fa?"این فایل هشدارِ ناقص‌بودن برنامه را از تبدیل قبلی دارد. ":"This file carries a warning that the original program was not fully reproduced. ")}
@@ -312,9 +350,12 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  <button data-testid={pending.fromRtl?"cpu-rtl-confirm":pending.fileName?"cpu-file-confirm":"cpu-example-confirm"} className="primary" onClick={()=>{if(pending.fromRtl&&pending.text===source)keepDraft();else replaceSource(pending.text,pending.fileName);}}>{fa?"جایگزینی":"Replace"}</button>
  </div>}</div>
  <div className="cpuInspect"><h2>{fa?"ثبات‌ها و چرخه‌ها":"Registers and clocks"}</h2>
- {regs?<><div className="cpuTraceControls"><button aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" disabled={index===0} onClick={()=>moveClock(-1)}><ChevronLeft size={17}/></button><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {frame?(frame.interrupt?"RT":"T")+frame.timing:"READY"}</span><button aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" disabled={index===trace!.frames.length} onClick={()=>moveClock(1)}><ChevronRight size={17}/></button><button data-testid="cpu-last" onClick={()=>seekClock(frameCount)}>{fa?"پایان رد":"Last frame"}</button></div>
- <div className="rtlActions"><button type="button" data-testid="cpu-playback" disabled={playbackBlocked} onClick={togglePlayback}>{playing?<Pause size={16}/>:<Play size={16}/>} {playing?(fa?"مکث":"Pause"):index>=frameCount?(fa?"پخش دوباره":"Replay"):(fa?"پخش چرخه‌ها":"Play clocks")}</button><button type="button" data-testid="cpu-first" onClick={()=>seekClock(0)} disabled={index===0}>{fa?"ابتدای رد":"First frame"}</button><label><span>{fa?"سرعت نمایش":"Playback speed"}</span><select data-testid="cpu-speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1000}>0.5×</option><option value={500}>1×</option><option value={250}>2×</option><option value={125}>4×</option></select></label></div>
- <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} onChange={e=>seekClock(Number(e.target.value))}/>
+ {captureState!==null&&<p className="hint" role="status" data-testid="cpu-capture-evidence" data-capture-state={captureState} data-recorded-limit={captureLimit} data-requested-limit={limit}>
+  {captureStateText&&captureStateText+" "}{captureBudgetText}
+ </p>}
+ {regs?<><div className="cpuTraceControls"><ReplayBoundaryButton aria-label={fa?"چرخه قبل":"Previous clock"} data-testid="cpu-prev" unavailable={index===0} onClick={()=>moveClock(-1)}>{fa?<ChevronRight size={17} aria-hidden="true"/>:<ChevronLeft size={17} aria-hidden="true"/>}</ReplayBoundaryButton><span data-testid="cpu-clock" dir="ltr">{index} / {trace!.frames.length} · {tracePhase}</span><ReplayBoundaryButton aria-label={fa?"چرخه بعد":"Next clock"} data-testid="cpu-next" unavailable={index===trace!.frames.length} onClick={()=>moveClock(1)}>{fa?<ChevronLeft size={17} aria-hidden="true"/>:<ChevronRight size={17} aria-hidden="true"/>}</ReplayBoundaryButton><button data-testid="cpu-last" onClick={()=>seekClock(frameCount)}>{fa?"پایان رد":"Last frame"}</button></div>
+ <div className="rtlActions"><button type="button" data-testid="cpu-playback" disabled={playbackBlocked} onClick={togglePlayback}>{playing?<Pause size={16}/>:<Play size={16}/>} {playing?(fa?"مکث":"Pause"):index>=frameCount?(fa?"پخش دوباره":"Replay"):(fa?"پخش چرخه‌ها":"Play clocks")}</button><ReplayBoundaryButton data-testid="cpu-first" onClick={()=>seekClock(0)} unavailable={index===0}>{fa?"ابتدای رد":"First frame"}</ReplayBoundaryButton><label><span>{fa?"سرعت نمایش":"Playback speed"}</span><select data-testid="cpu-speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1000}>0.5×</option><option value={500}>1×</option><option value={250}>2×</option><option value={125}>4×</option></select></label></div>
+ <input type="range" min={0} max={trace!.frames.length} value={index} aria-label={fa?"انتخاب چرخه":"Choose clock"} aria-valuetext={readableClock} onChange={e=>seekClock(Number(e.target.value))}/>
  <div className="cpuRegisters" dir="ltr">{registers.map(([name,value,changed])=><div key={name} data-register={name} className={prev&&changed?"cpuChanged":""}><small>{name}</small><strong>{value}</strong>{prev&&changed&&<span aria-label={fa?"تغییر کرده":"Changed"}>•</span>}</div>)}</div>
  <CpuRegisterDetail lang={lang} current={regs} previous={prev}/>
  {typeof regs.r==="boolean"&&typeof regs.tr==="number"&&<div className="cpuFlags" dir="ltr" data-testid="cpu-interrupt-registers"><span>R = {Number(regs.r)}</span><span>TR = {hex(regs.tr)}</span></div>}
@@ -331,9 +372,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  <CpuPollingLesson lessonRef={pollingLesson} session={guidedPolling?live?.session??null:null} lang={lang} sourceLoaded={source===pollingExample} disabled={busy||reading||saving||!!pending} canStart={!liveBlocked&&source===pollingExample} canAct={!liveBlocked&&!!live&&!!trace&&index===frameCount&&["READY","PAUSED","INSTRUCTION","BREAKPOINT","WATCHPOINT","INTERRUPT_COMPLETE"].includes(trace.stop)} trace={guidedPolling&&source===pollingExample?trace:null} index={index} onLoad={()=>requestExample(pollingExample)} onStart={()=>void startLive(pollingConfig,"polling")} onNext={s=>{if(s.kind==="step")void advanceLive(7,null,true);else if(s.kind==="input"&&s.byte!==null)void deviceLive({kind:"input",byte:s.byte});else if(s.kind==="output_ack")void deviceLive({kind:"acknowledge_output"});}} canReturnLive={!!live&&!!trace&&index!==frameCount&&!busy&&!reading&&!saving&&!pending} onReturnLive={()=>seekClock(frameCount)} challengeLoaded={source===pollingChallenge} canStartChallenge={!liveBlocked&&source===pollingChallenge} onLoadChallenge={()=>requestExample(pollingChallenge)} onStartChallenge={()=>void startLive(pollingChallengeConfig)} onSeek={seekClock}/>
  {native&&<CpuLiveControls lang={lang} blocked={liveBlocked} cursor={live} stop={trace?.stop??null} index={index} count={frameCount} budget={limit} onStart={config=>void startLive(config)} registers={regs??null} onAdvance={(budget,breakpoint,boundary,watch)=>void advanceLive(budget,breakpoint,boundary,watch)} onDevice={action=>void deviceLive(action)} onEnd={()=>{setPlaying(false);setLive(null);}} onLatest={()=>seekClock(frameCount)}/>}
  {deviceEvents.length>0&&<details className="cpuTraceDebugger" data-testid="cpu-device-history"><summary>{fa?"تاریخچه رخدادهای دستگاه":"Device event history"} ({deviceEvents.length})</summary><p className="hint">{fa?"رخدادها پس از سیکل شماره‌دار و پیش از سیکل بعدی اعمال می‌شوند؛ در یک مرز، آخرین وضعیت نمایش داده می‌شود.":"Events occur after the numbered clock and before the next clock; the last state at a boundary is displayed."}</p><div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>{fa?"مرز سیکل":"Clock boundary"}</th><th>{fa?"رخداد":"Event"}</th><th>{fa?"بایت":"Byte"}</th></tr></thead><tbody>{deviceEvents.map((event,i)=><tr key={i} data-current={event.clock===index}><td><button onClick={()=>seekClock(event.clock)}>{event.clock}</button></td><td>{event.kind==="input"?(fa?"ورودی دستگاه":"Device input"):(fa?"تأیید خروجی":"Output acknowledged")}</td><td dir="ltr">{hex(event.byte,2)}</td></tr>)}</tbody></table></div></details>}
- {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
+ {trace&&indexedTrace&&<CpuTraceDebugger lang={lang} index={index} trace={indexedTrace} markers={markers} replayClocks={replayClocks} onMarkers={value=>{setPlaying(false);setMarkers(value);}} onSeek={seekClock}/>}
  {trace&&indexedTrace&&<CpuCacheReplay lang={lang} image={trace.image} trace={indexedTrace} index={index} onSeek={seekClock}/>}
- {trace&&<CpuTraceReport lang={lang} trace={trace} source={source} index={index} blocked={busy||reading||saving||!!pending} onSave={async(content,name,format)=>{
+ {trace&&<CpuTraceReport lang={lang} trace={trace} source={source} index={index} active={active} blocked={busy||reading||saving||!!pending} onSave={async(content,name,format)=>{
   if(savingRef.current||busy||reading||pending)return null;
   savingRef.current=true;setSaving(true);setPlaying(false);
   try{return await saveExportFile(content,name,format);}finally{savingRef.current=false;setSaving(false);}

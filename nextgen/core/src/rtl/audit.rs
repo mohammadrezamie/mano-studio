@@ -1,5 +1,6 @@
 //! Independent encoding comparison, not execution or timing equivalence.
-use super::{assembly_to_program_rtl,assembly_to_rtl,rtl_program_to_assembly,translate_auto,ReverseMode,Diagnostic,diag};
+use super::{assembly_to_program_rtl,rtl_program_to_assembly,translate_auto,ReverseMode,Diagnostic,diag};
+use super::reverse::{parse_assembly_for_rtl,render_parsed_assembly};
 use crate::assembly::{assemble_program,assembly_lines,encode_listing,EncodeError};
 use std::collections::{BTreeMap,BTreeSet};
 
@@ -49,12 +50,12 @@ pub fn verify(assembly:&str,provided_rtl:Option<&str>,program:bool)->Result<Audi
   let (actual_entry,actual)=image(&rebuilt.assembly,"encode")?;
   return Ok(AuditResult{program:true,provided_rtl:provided_rtl.is_some(),expected_entry:Some(expected_entry),actual_entry:Some(actual_entry),omitted_data:0,omitted_layout:false,rows:compare(expected,actual)})
  }
- let reference=assembly_to_rtl(assembly,ReverseMode::Compact).map_err(|d|error("reference",d))?;
- if reference.blocks.len()>4096{return Err(limit("reference"));}
- let expected=reference.blocks.iter().enumerate().map(|(i,b)|(i+1,AuditWord{word:b.word,data:false})).collect();
+ let reference=parse_assembly_for_rtl(assembly).map_err(|d|error("reference",d))?;
+ if reference.words.len()>4096{return Err(limit("reference"));}
+ let expected=reference.words.iter().enumerate().map(|(i,&(_,_,word))|(i+1,AuditWord{word,data:false})).collect();
  let generated;
  let rtl=if let Some(source)=provided_rtl{source}else{
-  generated=assembly_to_rtl(assembly,ReverseMode::Addressed).map_err(|d|error("render",d))?.rtl;
+  generated=render_parsed_assembly(&reference,ReverseMode::Addressed).map_err(|d|error("render",d))?.rtl;
   &generated
  };
  let rebuilt=translate_auto(rtl).map_err(|d|error("recompile",d))?;

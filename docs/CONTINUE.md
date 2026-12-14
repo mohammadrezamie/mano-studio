@@ -2,6 +2,10 @@
 
 Extend the six integrated shift examples with adjustable direction/count, side-by-side results, prediction-first exercises and stateless real translator/CPU verification. [Details](GEN2_SHIFT_EXPERIMENT.md). Forward qualification pending; no released asset changes.
 
+## 2026-12-14 — guarded Windows Setup payload verification
+
+[Compare the exact built package against independent pins](../nextgen/audit/GEN2_CANDIDATE_PAIR.md#inspect-the-exact-built-guarded-setup) after the [source preflight](https://github.com/mohammadrezamie/mano-studio/pull/755). Check the embedded offline runtime, native app, separate agreement, and MPL source archive without running the installer. Missing or misplaced members fail even when the whole package has the expected hash. Disconnect, installation, upgrade and rollback acceptance are separate gates; public downloads are unchanged.
+
 ## 2026-12-14 — signed arithmetic right shift
 
 Explicit standalone guided ASR preserves two’s-complement sign with CLE/SPA/CME/CIR and reports final discarded bit. Two bilingual examples, symbol key, executed-step preview, signed decimal values, exhaustive semantic and round-trip tests. [Details](GEN2_GUIDED_ARITHMETIC_SHIFT.md). Qualification pending; frozen releases unchanged.
@@ -603,3 +607,18 @@ Final parameter boundary: comparison config objects contain only ways/replacemen
 ## 2026-12-13 — classroom source replacement consent
 
 RTL, Assembly-to-RTL, and Computer treat a nonempty source as a draft even when it contains only spacing or line breaks. Loading a different file or example requires the existing confirmation in all three editors; the Home legacy-project route uses the same policy for its two source types. A truly empty editor still opens a file directly. Keeping the draft leaves it available for byte-exact Save Source. This does not make whitespace convertible or change program execution, recovery storage, file formats, or release scope.
+
+## 2026-12-14 — keyboard recovery after report and checkpoint transfers
+
+Forward baseline `9c503cc98de49c0892cddc818ac1a9ba1b96d773` (portable export-name fix #749). Audited the saved CPU checkpoint and machine-word report actions against the existing source-save focus contract. The previous compiled workbench lost keyboard focus after a cancelled checkpoint source save and a deferred audit copy. Both report directions and the checkpoint now retain or return focus without overwriting an intentional keyboard move, reopening a preview, or changing exported bytes. See [the source recovery contract](GEN2_SOURCE_RECOVERY_COPY.md).
+
+Focused TypeScript/Vite and 14 test bodies passed, including installed-bridge simulations in Chromium in both languages and desktop/mobile checkpoint sizing, corrupted input rejection, unchanged source/report payload, stale preview and audit cases, and exact audit formats. The native bridge was simulated; Windows installer and refreshed exact forward CI remain separate gates. Graphify indexed main `a2b6e4f`; `HomePanel` and `saveExportFile` were located, newer report/preview nodes were absent and checked directly in the forward tree. Public Stable/Beta and authenticated update policy were unchanged.
+
+## 2026-12-14 — bounded execution report inspection
+
+After #750, forward baseline `0f31078ff9adf7c7d1860fa66ce94aab5d4abc36`.
+The Basic Computer's execution report uses an indexed historical preview and
+64-row memory pages without changing the report serialization path or the
+native trace. Keyboard Save As ownership and stale report status are covered
+in both languages. See [the trace report milestone](GEN2_TRACE_REPORT_MILESTONE.md).
+The frozen installers, Stable/Beta asset lists, and update policy are unchanged.

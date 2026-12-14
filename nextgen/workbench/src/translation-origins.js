@@ -13,6 +13,15 @@ export function rowSpan(text,first,last=first){
  }
  return row===last?{start,end:text.length}:null;
 }
+/** Convert one-based engine scalar columns to a browser UTF-16 span. */
+export function sourceScalarSpan(row,line,column){
+ // The engine consumes one document-initial BOM before numbering columns.
+ let start=line===1&&row.startsWith("\uFEFF")?1:0;
+ const width=at=>row.codePointAt(at)>0xffff?2:1;
+ // Do not materialize the suffix after the target, even on a very long row.
+ for(let index=1;index<column&&start<row.length;index++)start+=width(start);
+ return {start,end:start<row.length?start+width(start):start};
+}
 export function validateOrigins(raw,lines,source,output){
  if(!Array.isArray(raw)||!Array.isArray(lines)||raw.length!==lines.length||!raw.length||typeof source!=="string"||typeof output!=="string")return null;
  const src=physicalRows(source),out=physicalRows(output);
@@ -31,16 +40,26 @@ export function validateOrigins(raw,lines,source,output){
 export function indexOrigins(rows,source,output){
  const src=physicalRows(source),out=physicalRows(output);
  // Copy only row previews, not full multi-line output blocks per record.
- const preview=text=>text.length>180?text.slice(0,180)+"…":text;
+ const preview=text=>{
+  if(text.length<=180)return text;
+  // Do not display a lone half of a supplementary character at the boundary.
+  return text.slice(0,/^[\uD800-\uDBFF]$/.test(text[179])&&/^[\uDC00-\uDFFF]$/.test(text[180])?179:180)+"…";
+ };
  return rows.map(row=>({...row,sourcePreview:preview(src[row.line-1]??""),outputPreview:preview(out[row.first-1]??"")}));
 }
 export function filterOrigins(rows,query){
  const q=query.trim().toLowerCase();
  if(!q)return rows;
- const exact=/^([so]):([1-9]\d*)$/.exec(q);
- if(exact){
-  const n=Number(exact[2]);
-  return rows.filter(r=>exact[1]==="s"?r.line===n:r.first<=n&&n<=r.last);
+ const range=/^([so])\s*:\s*([0-9\u0660-\u0669\u06f0-\u06f9]+)(?:\s*[-–−]\s*([0-9\u0660-\u0669\u06f0-\u06f9]+))?$/u.exec(q);
+ if(range){
+  // Normalize only numeric coordinates, not literal Assembly/RTL previews.
+  const numeral=value=>Number(value.replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>{
+   const code=c.charCodeAt(0);
+   return String(code-(code>=0x6f0?0x6f0:0x660));
+  }));
+  const first=numeral(range[2]),last=range[3]===undefined?first:numeral(range[3]);
+  if(!positive(first)||!positive(last)||last<first)return [];
+  return rows.filter(r=>range[1]==="s"?first<=r.line&&r.line<=last:r.first<=last&&first<=r.last);
  }
  return rows.filter(r=>r.sourcePreview.toLowerCase().includes(q)||r.outputPreview.toLowerCase().includes(q));
 }

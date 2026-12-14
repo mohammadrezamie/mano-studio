@@ -113,6 +113,7 @@ test("Saved Qt Assembly can be recovered exactly without running or replacing th
       if(command!=="save_export_file")return {};
       window.checkpointSaves.push(args);
       if(window.checkpointSaves.length===1)return new Promise(resolve=>{window.finishCheckpointSave=()=>resolve(null);});
+      if(window.checkpointSaves.length===4)return new Promise(resolve=>{window.finishOldCheckpointSave=()=>resolve("old.asm");});
       if(window.checkpointSaves.length===2)throw Error("DISPOSABLE_SAVE_FAILURE");
       return args.fileName;
      }}};
@@ -125,16 +126,35 @@ test("Saved Qt Assembly can be recovered exactly without running or replacing th
     const button=get("cpu-checkpoint-save-source"),status=get("cpu-checkpoint-save-status");
     await button.waitFor();
     if(desktop){
-     await button.click();
+     await button.focus();
+     await page.keyboard.press("Enter");
      assert.equal(await button.isDisabled(),true);
      assert.deepEqual(await page.evaluate(()=>window.checkpointSaves),[{content:source,fileName:"نمونه‌برنامه-recovered.asm",format:"asm"}]);
      await page.evaluate(()=>window.finishCheckpointSave());
      await status.filter({hasText:language==="fa"?/لغو/:/cancelled/}).waitFor();
-     await button.click();
+     assert.equal(await button.evaluate(el=>document.activeElement===el),true,"Cancelled native checkpoint download lost keyboard focus");
+     await page.keyboard.press("Enter");
      await status.filter({hasText:language==="fa"?/خطا/:/could not be saved/}).waitFor();
-     await button.click();
+     assert.equal(await button.evaluate(el=>document.activeElement===el),true);
+     await page.keyboard.press("Enter");
      await status.filter({hasText:/نمونه‌برنامه-recovered\.asm/}).waitFor();
      assert.equal((await page.evaluate(()=>window.checkpointSaves)).length,3);
+     assert.equal(await button.evaluate(el=>document.activeElement===el),true);
+     await page.keyboard.press("Enter");
+     await page.waitForFunction(()=>typeof window.finishOldCheckpointSave==="function");
+     await get("cpu-checkpoint-source-toggle").focus();
+     await page.keyboard.press("Escape");
+     assert.equal(await get("cpu-checkpoint-preview").count(),0);
+     await get("home-project-input").setInputFiles(file("second.mano",JSON.stringify(original)));
+     await get("cpu-checkpoint-preview").getByText("second.mano",{exact:true}).waitFor();
+     await get("cpu-checkpoint-source-toggle").click();
+     await get("cpu-checkpoint-memory-address").focus();
+     await page.evaluate(()=>window.finishOldCheckpointSave());
+     assert.equal(await status.textContent(),"");
+     assert.equal(await get("cpu-checkpoint-memory-address").evaluate(el=>document.activeElement===el),true);
+     await get("home-project-input").setInputFiles(input);
+     await get("cpu-checkpoint-preview").getByText("نمونه‌برنامه.mano",{exact:true}).waitFor();
+     await get("cpu-checkpoint-source-toggle").click();
     }else{
      const pending=page.waitForEvent("download");
      await button.click();
