@@ -8,5 +8,5 @@ export function normalizeDiscovery(value){
 export function matchesDiscovery(query,fields){
  const tokens=normalizeDiscovery(query).split(" ").filter(Boolean);
  const texts=fields.map(normalizeDiscovery);
- return tokens.every(token=>texts.some(text=>text.includes(token)||(token.length>=3&&text.replace(/ /g,"").includes(token))));
+ return tokens.every(token=>texts.some(text=>/^\d+$/.test(token)?text.split(" ").includes(token):text.includes(token)||(token.length>=3&&text.replace(/ /g,"").includes(token))));
 }
