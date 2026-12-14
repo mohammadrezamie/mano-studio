@@ -35,7 +35,7 @@ Design circuits, translate register-transfer notation, inspect processor executi
 </tr>
 </table>
 
-<sub>All screenshots are original browser-test captures. Public downloads below are Stable 1.0.1 and Beta 1.1.0-beta.3; gallery labels retain their original source versions.</sub>
+<sub>All screenshots are original browser-test captures. Public downloads below are Stable 1.0.1 and Beta 1.1.0-beta.4; gallery labels retain their original source versions.</sub>
 
 ## Download
 
@@ -44,9 +44,9 @@ Design circuits, translate register-transfer notation, inspect processor executi
 | Channel | Windows x64 | Status |
 |---|---|---|
 | **Stable 1.0.1** | [Setup EXE (305 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.1/ManoStudio-Setup-v1.0.1-x64.exe) | [Latest](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1) |
-| **Beta 1.1.0-beta.3** | [Setup EXE (305 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/ManoStudio-Setup-v1.1.0-beta.3-x64.exe) | [Prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3) |
+| **Beta 1.1.0-beta.4** | [Setup EXE (305 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.4/ManoStudio-Setup-v1.1.0-beta.4-x64.exe) | [Prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.4) |
 
-[Stable notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1) · [Beta notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3) · [Checksums and installation](docs/DOWNLOADS.md) · [Code signing policy](docs/WINDOWS_CODE_SIGNING.md) · [Privacy Policy](PRIVACY.md) · [Report a bug](https://github.com/mohammadrezamie/mano-studio/issues)
+[Stable notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1) · [Beta notes](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.4) · [Checksums and installation](docs/DOWNLOADS.md) · [Code signing policy](docs/WINDOWS_CODE_SIGNING.md) · [Privacy Policy](PRIVACY.md) · [Report a bug](https://github.com/mohammadrezamie/mano-studio/issues)
 
 Both Setup packages contain the actual Microsoft WebView2 Evergreen Standalone Installer and are designed to skip a suitable existing runtime or install the bundled prerequisite locally after user consent. No external runtime download, Python, Qt or Node.js runtime is required. No new runtime-dependent Portable is offered. These are unsigned manual downloads: verify SHA-256, keep Windows protections enabled, and save open work and back up documents/settings before upgrade.
 
@@ -57,6 +57,7 @@ The owner authorized publication without waiting for additional physical/disconn
 | Channel | Windows x64 | Status |
 |---|---|---|
 | Stable 1.0.0 (historical) | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) | Historical |
+| Beta 1.1.0-beta.3 (historical) | [Setup EXE (305 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/ManoStudio-Setup-v1.1.0-beta.3-x64.exe) | [Previous prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3) |
 | Beta 1.1.0-beta.2 (packaging deviation) | [Setup EXE (5.75 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-Setup-v1.1.0-beta.2-x64.exe) · [Portable ZIP (8.06 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-v1.1.0-beta.2-Windows-x64.zip) | [Historical noncompliant Setup](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) |
 | Beta 1.1.0-beta.1 (historical) | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | [Previous prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) |
 
@@ -68,7 +69,8 @@ The owner authorized publication without waiting for additional physical/disconn
 | Stable 1.0.1 | Public Latest | Security maintenance, full offline Setup, manual download |
 | Beta 1.1.0-beta.1 | Historical prerelease | Previous separate Beta download |
 | Beta 1.1.0-beta.2 | Historical packaging deviation | Product/security fixes retained; offline Setup correction shipped in Beta 3 |
-| Beta 1.1.0-beta.3 | Public prerelease | Full offline packaging correction, manual download |
+| Beta 1.1.0-beta.3 | Historical prerelease | Full offline packaging correction, manual download |
+| Beta 1.1.0-beta.4 | Current public prerelease | Expanded academy and translator usability, full offline Setup |
 | Forward Academy | Development | Modular architecture, guided curriculum and interactive design |
 
 ### Stable 1.0.1
@@ -87,7 +89,7 @@ The **v1.1.0-beta.2** security-remediated candidate passed all eight exact build
 | Academy and simulation | [Guided learning and cross-chapter composition #648](https://github.com/mohammadrezamie/mano-studio/pull/648) |
 | Future visual identity | [Faceted IC/M orbit design #652](https://github.com/mohammadrezamie/mano-studio/pull/652), integrated in forward development only |
 
-Both channels' three independent native reports were cross-checked in [run 49048160014](https://github.com/mohammadrezamie/mano-studio/actions/runs/49048160014). [Durable audited report](docs/release-evidence/december-2026-native-audit.json) · [Evidence provenance](docs/release-evidence/december-2026-provenance.json). All packages remain unsigned; no automatic installation is authorized. The compact Beta 2 manual release has separate historical evidence. Current Stable 1.0.1 and Beta 3 use the restored full offline Setup.
+Both channels' three independent native reports were cross-checked in [run 49048160014](https://github.com/mohammadrezamie/mano-studio/actions/runs/49048160014). [Durable audited report](docs/release-evidence/december-2026-native-audit.json) · [Evidence provenance](docs/release-evidence/december-2026-provenance.json). All packages remain unsigned; no automatic installation is authorized. The compact Beta 2 manual release has separate historical evidence. Current Stable 1.0.1 and Beta 4 use the restored full offline Setup. [Beta 4 publication and exact public readback](https://github.com/mohammadrezamie/mano-studio/actions/runs/49416229770) passed.
 
 ### Candidate highlights
 
