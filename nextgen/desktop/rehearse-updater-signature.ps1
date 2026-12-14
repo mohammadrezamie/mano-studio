@@ -169,3 +169,7 @@ try {
     Remove-Item -LiteralPath $work -Recurse -Force
     Pop-Location
 }
+
+# Expected negative native invocations leave LASTEXITCODE=1 in the host.
+# Only reach this explicit success exit after every case, report and cleanup passed.
+exit 0
