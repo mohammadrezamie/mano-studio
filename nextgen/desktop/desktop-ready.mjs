@@ -786,8 +786,13 @@ async function ready(){
    if(historyRows("cpu-memory-event-row").length!==39||lastHistoryEvent?.textContent!=="512")throw Error("Native memory history missed the fetched clock");
    cpuNode("cpu-memory-history").querySelector("summary").click();
    await wait(()=>historyRows("cpu-memory-event-row").length===0);
+   changeHistoryLimit("32");
+   await wait(()=>cpuNode("cpu-capture-evidence")?.dataset.captureState==="earlier");
+   if(!cpuNode("cpu-clock").textContent.startsWith("512 / 512")||cpuNode("cpu-capture-evidence").dataset.recordedLimit!=="512")throw Error("Next capture limit discarded the previous 512-clock native evidence");
+   cpuNode("cpu-run").click();
+   await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 32")&&cpuNode("cpu-capture-evidence")?.dataset.recordedLimit==="32");
    changeHistoryLimit(previousHistoryLimit);
-   console.info("Installed Computer verified 512 native clocks, two independent history windows and the exact selected fetch.");
+   console.info("Installed Computer verified 512 native clocks, two history windows, the exact selected fetch and a new 32-clock capture without premature evidence loss.");
    // Real native live session, independent of immutable replay.
    setCpuSource("ORG 100\nINP\nSTA 300\nOUT\nHLT\nEND");
    await wait(()=>!cpuNode("cpu-run").disabled);

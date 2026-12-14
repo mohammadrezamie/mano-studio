@@ -78,3 +78,13 @@ smoke also tests focus at the initial clock of a real native trace. This is
 inspection only; native execution, trace contents, save formats and public
 release policy are unchanged. Graphify Mano main `a2b6e4f` located CpuPanel;
 forward debugger symbols were inspected directly against the landed source.
+
+## 14 December: recapture without losing the last result
+
+Changing the next one-shot clock budget does not discard an existing capture
+of the same Assembly source. The UI identifies its original budget and
+distinguishes an earlier capture from a pending or failed replacement. Only
+a successful current native result replaces it and resets the replay clock.
+Editing the source still invalidates prior evidence and suppresses late
+responses from the previous source. No live session is reattached and no
+report format, engine, file or updater policy changed.
