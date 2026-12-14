@@ -1,3 +1,7 @@
+## 2026-12-14 — exact build identification in About
+
+The bilingual About dialog shows the copyable canonical build version and the explicit Preview, Beta, or Stable build channel. The version is isolated left-to-right even in Persian. The frontend build rejects mismatched Tauri, Cargo and locked app version metadata; it never consults an update feed. Hosted installed smoke compares the About fields with the actual native package report. This is diagnostic information, not publisher authentication, signed updater trust, or release approval.
+
 ## 2026-12-14 — exact saved CPU word navigation
 
 The read-only Qt CPU checkpoint identifies the inspected address and its original word, even when the word is a sparse zero. Saved PC/breakpoint navigation is numeric, bounded and separate from the live CPU. Invalid or unsubmitted address input cannot remove the selection. Bilingual browser regressions use the actual saved Qt fixture plus unordered and empty breakpoint sets; they also retain exact source recovery, draft preservation and offline isolation. The installed smoke adds a native-hosted check on the same saved bytes. Local TypeScript, Vite, the focused Chromium scenarios and smoke script syntax passed; exact hosted browser and installed Windows qualification are separate gates. No format, engine, dependency, release or installer policy changed.
