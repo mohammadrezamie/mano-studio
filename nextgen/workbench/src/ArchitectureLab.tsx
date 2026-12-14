@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type KeyboardEvent} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type KeyboardEvent} from "react";
 import {beginHistory,commitHistory,undoHistory,redoHistory,type History} from "./architecture-history.js";
 import {restoreArchitectureDraft,rememberArchitectureDraft,fromProject,toProject,fingerprint,equalSnapshots,validSteps as stepsValid,type Snapshot} from "./architectureRecovery";
 import {ArchitectureCanvas} from "./ArchitectureCanvas";
@@ -43,9 +43,18 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  const [recoveryProblem,setRecoveryProblem]=useState(recovery.problem);
  const dirty=savedFingerprint!==fingerprint(history.present);
  useEffect(()=>{if(initialProject)setRecoveryProblem(!rememberArchitectureDraft(recovery.snapshot));},[initialProject,recovery]);
- const [pending,setPending]=useState<{name:string;project:ArchitectureProject;template?:boolean}|null>(null),[status,setStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|null>(null);
+ const [pending,setPending]=useState<{name:string;project:ArchitectureProject;template?:boolean}|null>(null),[status,setStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|"reading"|"read-cancelled"|null>(null);
  const file=useRef<HTMLInputElement>(null),open=useRef<HTMLButtonElement>(null),keep=useRef<HTMLButtonElement>(null),restore=useRef(false);
- useEffect(()=>{if(pending)keep.current?.focus();else if(restore.current){restore.current=false;open.current?.focus();}},[pending]);
+ const [fileReading,setFileReading]=useState(false);
+ const activeRead=useRef<number|null>(null),readCancel=useRef<HTMLButtonElement>(null),restoreRead=useRef(false);
+ useLayoutEffect(()=>{
+  if(fileReading)return;
+  if(pending){restoreRead.current=false;keep.current?.focus();}
+  else if(restore.current||restoreRead.current){
+   restore.current=false;restoreRead.current=false;
+   open.current?.focus();
+  }
+ },[pending,fileReading]);
  const blocked=busy||!!pending;
  const lock=useRef(false),rev=useRef(0);useEffect(()=>()=>{rev.current++;},[]);
  const {parts,links}=graph,byId=new Map(parts.map(p=>[p.id,p]));
@@ -78,9 +87,34 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   if(!f||lock.current||pending)return;setStatus(null);
   if(!/\.mano$/i.test(f.name)){setStatus("invalid");return;}
   if(f.size>ARCH_PROJECT_LIMIT){setStatus("limit");return;}
-  lock.current=true;const id=++rev.current;setBusy(true);
-  try{const next=readSavedProject(await f.arrayBuffer(),f.name);if(id!==rev.current)return;if(next.kind!=="architecture")throw Error("PROJECT_FORMAT");setPending({name:next.name,project:next.project});}
-  catch{if(id===rev.current)setStatus("invalid");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+  lock.current=true;
+  const id=++rev.current;
+  activeRead.current=id;
+  setFileReading(true);setBusy(true);setStatus("reading");
+  const isCurrent=()=>id===rev.current&&activeRead.current===id;
+  try{
+   const bytes=await f.arrayBuffer();
+   if(!isCurrent())return;
+   const next=readSavedProject(bytes,f.name);
+   if(next.kind!=="architecture")throw Error("PROJECT_FORMAT");
+   setStatus(null);setPending({name:next.name,project:next.project});
+  }catch{if(isCurrent())setStatus("invalid");}
+  finally{
+   // A previous OS read may still complete after cancel and a new operation.
+   // Only the owning read may release the current lock or move focus.
+   if(activeRead.current===id){
+    activeRead.current=null;lock.current=false;
+    if(id===rev.current){
+     restoreRead.current=document.activeElement===readCancel.current;
+     setFileReading(false);setBusy(false);
+    }
+   }
+  }
+ }
+ function cancelFileRead(){
+  if(activeRead.current===null)return;
+  rev.current++;activeRead.current=null;lock.current=false;restoreRead.current=true;
+  setFileReading(false);setBusy(false);setStatus("read-cancelled");
  }
  function cancel(){restore.current=true;setPending(null);}
  function apply(){if(!pending)return;const next=fromProject(pending.project);commit(next);if(!pending.template)setSavedFingerprint(fingerprint(next));restore.current=true;setPending(null);setStatus(pending.template?null:"loaded");}
@@ -152,13 +186,15 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  <p data-testid="arch-selection" role="status" dir="ltr">{source?source.id+"."+outputs(byId.get(source.id)!)[source.port][0]:"—"}</p>
  <div className="archAnchor" tabIndex={-1} data-testid="arch-canvas-section"><ArchitectureCanvas lang={lang} graph={graph} layout={layout} source={source} disabled={blocked} frame={current} onSelect={setSource} onConnect={connect} onMove={move} onArrange={arrange}/></div>
  <div className="seqControls">
- <button ref={open} data-testid="arch-open" disabled={blocked} onClick={()=>file.current?.click()}>{fa?"باز کردن مدار":"Open project"}</button>
+ <button ref={open} data-testid="arch-open" aria-describedby={status?"arch-file-status":undefined} disabled={blocked} onClick={()=>file.current?.click()}>{fa?"باز کردن مدار":"Open project"}</button>
+ {fileReading&&<button type="button" ref={readCancel} data-testid="arch-cancel-read" onClick={cancelFileRead}
+  onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cancelFileRead();}}}>{fa?"لغو خواندن فایل":"Cancel file read"}</button>}
  <input ref={file} data-testid="arch-file" type="file" accept=".mano" hidden onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/>
  <button data-testid="arch-save" disabled={blocked||!validSteps} onClick={()=>void save()}>{fa?"ذخیره مدار":"Save project"}</button></div>
  <p className="hint">{fa?"ساختار، چیدمان و تعداد لبه‌ها ذخیره می‌شوند؛ نتایج باید دوباره محاسبه شوند. مدار ناقص نیز قابل ذخیره است.":"Topology, layout and edge count are saved; results must be recomputed. Incomplete drafts can be saved."}</p>
  <ModuleComposer lang={lang} active={recipe} steps={steps} blocked={blocked} onSaveDraft={saveAuthoringDraft} onApply={project=>setPending({name:fa?"پروژه ماژولی دلخواه":"Custom module project",project:{...project,layout:syncLayout(project.parts,historyRef.current.present.layout)},template:true})}/>
  {pending&&<div role="group" data-testid="arch-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{pending.template?(fa?"جایگزینی مدار با الگو":"Replace graph with template"):(fa?"جایگزینی مدار با فایل":"Replace graph with")} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="arch-keep" onClick={cancel}>{fa?"حفظ مدار فعلی":"Keep current"}</button><button data-testid="arch-apply" onClick={apply}>{fa?"جایگزینی":"Replace"}</button></div>}
- {status&&<p role="status" data-testid="arch-file-status">{(fa?{saved:"ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ مدار حفظ شد.",limit:"فایل بزرگ است؛ مدار حفظ شد.",error:"ذخیره ناموفق بود.",loaded:"مدار باز شد."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; graph preserved.",limit:"File too large; graph preserved.",error:"Save failed.",loaded:"Project opened."})[status]}</p>}
+ {status&&<p role="status" id="arch-file-status" data-testid="arch-file-status" data-state={status}>{(fa?{reading:"در حال خواندن فایل معماری…","read-cancelled":"خواندن فایل لغو شد؛ مدار و پیش‌نویس حفظ شدند.",saved:"ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ مدار حفظ شد.",limit:"فایل بزرگ است؛ مدار حفظ شد.",error:"ذخیره ناموفق بود.",loaded:"مدار باز شد."}:{reading:"Reading architecture file…","read-cancelled":"File read cancelled; graph and draft preserved.",saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; graph preserved.",limit:"File too large; graph preserved.",error:"Save failed.",loaded:"Project opened."})[status]}</p>}
  <div className="archAnchor archInspectorHead" tabIndex={-1} data-testid="arch-inspector-section"><div className="architectureHeading"><h3>{fa?"مدیریت قطعات":"Component inspector"}</h3><span dir="ltr">{visible.length} / {parts.length}</span></div>
  <label>{fa?"جستجوی قطعات":"Find components"}<input data-testid="arch-component-filter" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={fa?"نام، نوع یا پهنای بیت":"ID, kind or bit width"}/></label>
  </div>
