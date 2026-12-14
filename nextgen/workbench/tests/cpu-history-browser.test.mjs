@@ -74,3 +74,53 @@ test("Long recorded CPU histories keep bounded pages and reach exact rows in bot
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Keyboard replay keeps the initiating control at a clock, instruction or marker boundary",async()=>{
+ const url="http://127.0.0.1:4286";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4286","--strictPort"],{stdio:"ignore"});
+ const fixture=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8")).limit;
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:850}:{width:1100,height:850}});
+   try{
+    await page.addInitScript(({lang,fixture})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.replayRequests=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{if(command==="trace_cpu"){window.replayRequests.push(args);return fixture;}return {};}}};
+    },{lang,fixture});
+    const get=id=>page.getByTestId(id),clock=n=>page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n+" / "),n);
+    const held=async(id,label)=>assert(await get(id).evaluate(el=>el===document.activeElement),label);
+    await page.goto(url);await get("nav-cpu").click();await get("cpu-source").fill("BUN 000");await get("cpu-limit").selectOption("32");
+    await get("cpu-run").click();await clock(0);
+    await get("cpu-next").press("Enter");await clock(1);
+    await get("cpu-first").press("Enter");await clock(0);
+    await held("cpu-first","Going to the first recorded clock must not lose keyboard focus");
+    assert.equal(await get("cpu-first").getAttribute("aria-disabled"),"true");
+    const slider=page.getByRole("slider",{name:lang==="fa"?"انتخاب چرخه":"Choose clock",exact:true});
+    await slider.press("End");await clock(32);
+    assert.equal(await slider.getAttribute("aria-valuetext"),lang==="fa"?"چرخهٔ ۳۲ از ۳۲، T1":"Clock 32 of 32, T1");
+    assert.equal(await get("cpu-instruction-row").locator("button[aria-current=step]").count(),1);
+    await get("cpu-prev").press("Enter");await clock(31);
+    await get("cpu-next").press("Enter");await clock(32);
+    await held("cpu-next","The next clock control retains its place at the final clock");
+    assert.equal(await get("cpu-next").getAttribute("aria-disabled"),"true");
+    await page.keyboard.press("Space");await clock(32);
+    await get("cpu-prev-instruction").press("Enter");await clock(30);
+    await get("cpu-next-instruction").press("Enter");await clock(32);
+    await held("cpu-next-instruction","The last instruction boundary must not strand the keyboard");
+    assert.equal(await get("cpu-next-instruction").getAttribute("aria-disabled"),"true");
+    await get("cpu-break-address").fill("000");await get("cpu-first").press("Enter");await clock(0);
+    await get("cpu-next-match").press("Enter");await clock(2);
+    await get("cpu-prev-match").press("Enter");await clock(2);
+    await held("cpu-prev-match","Unavailable previous match remains an inert keyboard target");
+    assert.equal(await get("cpu-prev-match").getAttribute("aria-disabled"),"true");
+    await get("cpu-prev").press("Enter");await clock(1);
+    await get("cpu-prev").press("Space");await clock(0);
+    await held("cpu-prev","The preceding clock control stays focused at clock zero");
+    assert.deepEqual(await page.evaluate(()=>window.replayRequests),[{source:"BUN 000",limit:32}]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

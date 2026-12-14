@@ -738,8 +738,12 @@ async function ready(){
    // Exercise the new debugger against the same immutable real native trace.
    const debugInput=(id,value)=>{const el=cpuNode(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,value);el.dispatchEvent(new Event("input",{bubbles:true}));};
    if(document.querySelectorAll('[data-testid="cpu-instruction-row"]').length!==4||!cpuNode("cpu-instruction-count").textContent.endsWith("4"))throw Error("Debugger instruction history mismatch");
+   cpuNode("cpu-first").focus();
    cpuNode("cpu-first").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("0 / 19"));
+   if(document.activeElement!==cpuNode("cpu-first")||cpuNode("cpu-first").getAttribute("aria-disabled")!=="true")throw Error("Replay lost keyboard focus at the initial clock");
+   cpuNode("cpu-first").click();
+   if(!cpuNode("cpu-clock").textContent.startsWith("0 / 19"))throw Error("Unavailable clock control did not remain inert");
    cpuNode("cpu-next-instruction").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("6 / 19"));
    cpuNode("cpu-next-instruction").click();
@@ -747,17 +751,17 @@ async function ready(){
    cpuNode("cpu-prev-instruction").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("6 / 19"));
    debugInput("cpu-watch-address","102");
-   await wait(()=>!cpuNode("cpu-next-match").disabled);
+   await wait(()=>cpuNode("cpu-next-match").getAttribute("aria-disabled")==="false");
    cpuNode("cpu-next-match").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("11 / 19")&&!!cpuNode("cpu-match-status"));
    debugInput("cpu-break-address","102");
-   await wait(()=>!cpuNode("cpu-next-match").disabled);
+   await wait(()=>cpuNode("cpu-next-match").getAttribute("aria-disabled")==="false");
    cpuNode("cpu-next-match").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("13 / 19")&&!!cpuNode("cpu-match-status")&&!!cpuNode("cpu-unmapped-source"));
    cpuNode("cpu-prev-match").click();
    await wait(()=>cpuNode("cpu-clock")?.textContent.startsWith("11 / 19"));
    cpuNode("cpu-clear-markers").click();
-   await wait(()=>cpuNode("cpu-next-match").disabled&&cpuNode("cpu-prev-match").disabled);
+   await wait(()=>cpuNode("cpu-next-match").getAttribute("aria-disabled")==="true"&&cpuNode("cpu-prev-match").getAttribute("aria-disabled")==="true");
    console.info("Installed Computer verified instruction navigation, data watch, fetch stop and modified source provenance on real native trace.");
    // Verify the same paging in the installed WebView with actual native clocks, not a transport fixture.
    const historyLimit=cpuNode("cpu-limit"),previousHistoryLimit=historyLimit.value;
