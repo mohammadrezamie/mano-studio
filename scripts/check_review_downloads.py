@@ -153,15 +153,79 @@ def check_catalog(specs, get):
     return failures
 
 
-def validate_links(specs, *markdown):
+def current_download_rows(document, heading, header, surface):
+    lines = document.splitlines()
+    sections = [i for i, line in enumerate(lines) if re.fullmatch(heading, line)]
+    if len(sections) != 1:
+        raise ValueError(f"Recommended download section missing or ambiguous: {surface}")
+    body = []
+    for line in lines[sections[0] + 1:]:
+        if line.startswith(("## ", "### ")):
+            break
+        body.append(line.strip())
+    cells = lambda line: [cell.strip() for cell in line[1:-1].split("|")]
+    start = next((i for i, line in enumerate(body) if line.startswith("|")), None)
+    if start is None or not body[start].endswith("|") or cells(body[start]) != header:
+        raise ValueError(f"Recommended download table header mismatch: {surface}")
+    table = []
+    for line in body[start + 1:]:
+        if not line.startswith("|"):
+            break
+        if not line.endswith("|"):
+            raise ValueError(f"Recommended download table row mismatch: {surface}")
+        table.append(cells(line))
+    if (not table or len(table[0]) != len(header)
+            or any(not re.fullmatch(r":?-{3,}:?", cell) for cell in table[0])
+            or any(len(row) != len(header) for row in table[1:])):
+        raise ValueError(f"Recommended download table structure mismatch: {surface}")
+    return table[1:]
+
+
+def validate_current_downloads(specs, document, *, ledger):
+    surface = "Download Center" if ledger else "README"
+    heading = r"## Current full offline releases(?: — .+)?" if ledger else r"## Download"
+    package = "Setup" if ledger else "Windows x64"
+    supporting = "Checksums and qualification" if ledger else "Status"
+    rows = current_download_rows(document, heading, ["Channel", package, supporting], surface)
+    recommended = sorted((s for s in specs if s.get("recommended") is True), key=lambda s: s["prerelease"])
+    if [s["prerelease"] for s in recommended] != [False, True] or len(rows) != len(recommended):
+        raise ValueError(f"Recommended download must list one Stable and one Beta: {surface}")
+    release_prefix = "https://github.com/" + REPO + "/releases/tag/"
+    link = r"\[([^\[\]]+)\]\((https://[^\s()]+)\)"
+    for (channel_cell, setup_cell, supporting_cell), spec in zip(rows, recommended):
+        tag = spec["tag"]
+        channel = "Beta" if spec["prerelease"] else "Stable"
+        label = f"{channel} {tag.removeprefix('v')}"
+        notes_url = release_prefix + tag
+        asset_prefix = RELEASE_URL + tag + "/"
+        setup = f"ManoStudio-Setup-{tag}-x64.exe"
+        setup_match = re.fullmatch(link, setup_cell)
+        channel_ok = channel_cell == f"**{label}**"
+        if ledger:
+            channel_ok = channel_cell == f"[{label}]({notes_url})"
+            evidence_links = [re.fullmatch(link, item.strip()) for item in supporting_cell.split("·")]
+            expected = {asset_prefix + name for name in spec["assets"] if name != setup}
+            evidence_ok = (all(evidence_links) and len(evidence_links) == len(expected)
+                           and {match[2] for match in evidence_links} == expected)
+        else:
+            status = "Prerelease" if spec["prerelease"] else "Latest"
+            evidence_ok = supporting_cell == f"[{status}]({notes_url})"
+        if (not channel_ok or not evidence_ok or not setup_match
+                or setup_match[2] != asset_prefix + setup or setup not in spec["assets"]):
+            raise ValueError(f"Recommended download mismatch for {label}: {surface}")
+
+
+def validate_links(specs, readme, ledger):
     for spec in specs:
         tag = spec["tag"]
         setup = f"ManoStudio-Setup-{tag}-x64.exe"
         portable = f"ManoStudio-{tag}-Windows-x64.zip"
         for name in (setup, portable) if portable in spec["assets"] else (setup,):
             url = RELEASE_URL + tag + "/" + name
-            if name not in spec["assets"] or any("(" + url + ")" not in doc for doc in markdown):
+            if name not in spec["assets"] or any("(" + url + ")" not in doc for doc in (readme, ledger)):
                 raise ValueError("Missing canonical public download: " + url)
+    validate_current_downloads(specs, readme, ledger=False)
+    validate_current_downloads(specs, ledger, ledger=True)
 
 
 def validate_provenance(specs, ledger):
