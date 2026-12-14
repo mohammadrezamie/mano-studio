@@ -1,5 +1,6 @@
-import {Fragment,useLayoutEffect,useRef,useState} from "react";
+import {Fragment,useCallback,useLayoutEffect,useRef,useState} from "react";
 import {ArrowRightLeft,BookOpen,CircuitBoard,Cpu,Activity,Search,ArrowUpRight,GraduationCap,FolderOpen} from "lucide-react";
+import {restoreSourceReadFocus} from "./CancelSourceRead";
 import {KarnaughPreview} from "./KarnaughPreview";
 import {DatabusPreview} from "./DatabusPreview";
 import {CpuCheckpointPreview} from "./CpuCheckpointPreview";
@@ -22,6 +23,12 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectO
  const fa=lang==="fa",[query,setQuery]=useState("");
  const fileInput=useRef<HTMLInputElement>(null),fileOpener=useRef<HTMLButtonElement>(null);
  const keepArchitecture=useRef<HTMLButtonElement>(null);
+ const trackCancelReadButton=useCallback((button:HTMLButtonElement|null)=>{
+  if(!button)return;
+  // Recover focus before React removes Cancel on read completion, but not
+  // if the reader chose a different control while the file was being read.
+  return ()=>restoreSourceReadFocus(button,fileOpener.current);
+ },[]);
  useLayoutEffect(()=>{if(architectureReplacement!==null)keepArchitecture.current?.focus();},[architectureReplacement]);
  const resolveArchitecture=(replace:boolean)=>{
   if(!onResolveArchitectureReplacement(replace))fileOpener.current?.focus();
@@ -33,7 +40,7 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectO
  return <section className="glass homePanel" data-testid="home-panel" aria-label={fa?"خانه":"Home"}>
  <div className="homeHero"><div><span className="eyebrow">{fa?"محیط یادگیری و مهندسی":"LEARN · BUILD · EXPERIMENT"}</span><h1 className="brandColorMotion" data-testid="home-motion-title">{fa?"معماری کامپیوتر را تجربه کنید":"Make computer architecture tangible"}</h1><p>{fa?"از نخستین گیت تا اجرای دستور؛ ابزار موردنیاز خود را انتخاب کنید.":"From your first logic gate to instruction execution. Choose a workspace to begin."}</p><div className="homeHeroActions"><button className="primary" data-testid="home-start-rtl" onClick={()=>onNavigate("rtl")}><ArrowRightLeft size={18}/>{fa?"شروع تبدیل":"Start translating"}</button><button data-testid="home-architecture" onClick={onArchitecture}><CircuitBoard size={18}/>{fa?"طراحی معماری":"Design architecture"}</button><button onClick={()=>onNavigate("learn")}><GraduationCap size={18}/>{fa?"شروع یادگیری":"Start learning"}</button>
  <button type="button" data-testid="home-project-open" ref={fileOpener} aria-describedby={projectStatus?"home-project-status":undefined} onClick={()=>fileInput.current?.click()}><FolderOpen size={18}/>{fa?"باز کردن پروژهٔ ذخیره‌شده":"Open saved project"}</button>
- {projectStatus==="reading"&&<button type="button" data-testid="home-project-cancel" onClick={cancelProjectOpen} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancelProjectOpen();}}}>{fa?"لغو باز کردن پروژه":"Cancel project open"}</button>}
+ {projectStatus==="reading"&&<button ref={trackCancelReadButton} type="button" data-testid="home-project-cancel" onClick={cancelProjectOpen} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancelProjectOpen();}}}>{fa?"لغو باز کردن پروژه":"Cancel project open"}</button>}
  <input type="file" ref={fileInput} hidden data-testid="home-project-input" accept=".mano,.datmano,.json,application/json" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)onOpenProject(file);}}/>
  </div>{projectStatus&&<p id="home-project-status" data-testid="home-project-status" data-state={projectStatus} role={projectStatus==="reading"||projectStatus==="cancelled"?"status":"alert"}>{fileStatus[lang][projectStatus]}</p>}</div><div className="homeDiagram" aria-hidden="true"><div>MEMORY</div><span>↕</span><div>12-bit address · 16-bit data</div><span>↕</span><div className="homeRegisters"><b>AC</b><b>DR</b><b>IR</b></div></div></div>
  {architectureReplacement!==null&&<div className="rtlReplacePrompt projectReplacePrompt" role="group" aria-labelledby="home-architecture-question" data-testid="home-architecture-replacement" onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveArchitecture(false);}}}>
