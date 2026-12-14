@@ -78,7 +78,7 @@ async function ready(){
     }
    }
    const wait=async(predicate,description="RTL UI")=>{for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,50));}throw Error(description+" smoke timed out");};
-   const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native export control did not become enabled");};
+   const clickWhenEnabled=async(selector,timeoutStage)=>{for(let i=0;i<100;i++){const button=document.querySelector(selector);if(button instanceof HTMLButtonElement&&!button.disabled){button.click();return;}await new Promise(r=>setTimeout(r,50));}stage=timeoutStage;throw Error("Native control did not become enabled: "+selector);};
    const initialExport=await invoke("export_count");
    if(initialExport.count!==0||initialExport.failure!==0)throw Error("Unexpected native export probe state");
    const waitExport=async expected=>{let lastStatus;for(let i=0;i<100;i++){try{lastStatus=await invoke("export_count");}catch(error){stage=expected===1?38:39;throw Error("Native export status IPC failed: "+String(error?.stack||error));}if(lastStatus.failure){stage=lastStatus.failure;throw Error("Native export probe rejected output");}if(lastStatus.count===expected)return;if(lastStatus.count>expected){stage=29;throw Error(`Native export count exceeded expected ${expected}: ${lastStatus.count}`);}await new Promise(r=>setTimeout(r,50));}stage=29;const nativeFlag=document.querySelector('[data-testid="reverse-export"]')?.getAttribute("data-native")??document.querySelector('[data-testid="rtl-export"]')?.getAttribute("data-native")??"missing";const reverseStatus=document.querySelector('[data-testid="reverse-status"]')?.textContent??"missing";const reverseDisabled=document.querySelector('[data-testid="reverse-export"]')?.disabled??"missing";throw Error(`Native export did not reach disk verification (expected=${expected}; observed=${lastStatus?.count??"unavailable"}; failure=${lastStatus?.failure??"unavailable"}; native=${nativeFlag}; reverseDisabled=${reverseDisabled}; reverseStatus=${reverseStatus})`);};
@@ -621,9 +621,10 @@ async function ready(){
    await wait(()=>document.querySelector('[data-testid="cpu-incomplete-choice"]'));
    const traceLimit=document.querySelector('[data-testid="cpu-limit"]'),oldTraceLimit=traceLimit.value;
    traceLimit.value="512";traceLimit.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>traceLimit.value==="512"&&document.querySelector('[data-testid="cpu-incomplete-choice"]'));
    if(!document.querySelector('[data-testid="cpu-run"]').disabled)throw Error("Guided shift replay bypassed warning");
    document.querySelector('[data-testid="cpu-incomplete-choice"]').click();
-   document.querySelector('[data-testid="cpu-run"]').click();
+   await clickWhenEnabled('[data-testid="cpu-run"]',13);
    await wait(()=>document.querySelector('[data-testid="cpu-clock"]')?.textContent.includes("0 / 30"));
    document.querySelector('[data-testid="cpu-last"]').click();
    await wait(()=>document.querySelector('[data-register="AC"] strong')?.textContent==="0000"&&document.querySelector('[data-register="E"] strong')?.textContent==="1");
@@ -631,6 +632,7 @@ async function ready(){
    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(restoreCpu,cpuDraftBeforeShift);restoreCpu.dispatchEvent(new Event("input",{bubbles:true}));
    await wait(()=>document.querySelector('[data-testid="cpu-source"]').value===cpuDraftBeforeShift);
    traceLimit.value=oldTraceLimit;traceLimit.dispatchEvent(new Event("change",{bubbles:true}));
+   await wait(()=>traceLimit.value===oldTraceLimit);
    document.querySelector('[data-testid="nav-cpu"]').click();
    await wait(()=>!document.querySelector('[data-testid="cpu-panel"]')?.hidden);
    document.querySelector('[data-testid="cpu-run"]').click();
