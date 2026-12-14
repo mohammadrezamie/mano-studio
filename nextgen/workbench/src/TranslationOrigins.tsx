@@ -1,6 +1,6 @@
 import {revealTextareaSelection} from "./revealTextareaSelection";
 import {useMemo,useRef,useState} from "react";
-import {indexOrigins,filterOrigins,originPage,rowSpan,originCoverage,originAnchorPage} from "./translation-origins.js";
+import {indexOrigins,filterOrigins,originPage,rowSpan,originCoverage,originAnchorPage,filterOriginGaps} from "./translation-origins.js";
 import type {OriginRow} from "./translation-origins.js";
 import "./translation-origins.css";
 export function selectTextareaRows(element:HTMLTextAreaElement|null,first:number,last=first){
@@ -15,6 +15,12 @@ export function TranslationOrigins({id,lang,source,output,rows,active,disabled,o
  const filtered=useMemo(()=>filterOrigins(indexed,query),[indexed,query]);
  const view=originPage(filtered,page)!;
  const coverage=useMemo(()=>open?originCoverage(rows,output):null,[open,rows,output]);
+ const [gapQuery,setGapQuery]=useState(""),[gapPage,setGapPage]=useState(0);
+ const gapMatches=useMemo(()=>filterOriginGaps(coverage?.gaps??[],gapQuery),[coverage,gapQuery]);
+ const gapView=originPage(gapMatches,gapPage)!;
+ const gapInput=useRef<HTMLInputElement>(null);
+ function changeGapQuery(value:string){setGapQuery(value);setGapPage(0);setMessage("");}
+ function clearGapQuery(){gapInput.current?.focus();changeGapQuery("");}
  const [selected,setSelected]=useState<number|null>(null);
  const searchInput=useRef<HTMLInputElement>(null);
  function changeQuery(value:string){setQuery(value);setPage(0);setMessage("");}
@@ -37,8 +43,13 @@ export function TranslationOrigins({id,lang,source,output,rows,active,disabled,o
    {coverage&&coverage.gaps.length>0&&<details className="translationOriginGaps" data-testid={id+"-origin-gaps"}>
     <summary>{fa?"ردیف‌های خارج از بازه دستورها":"Rows outside instruction ranges"} ({coverage.gaps.length})</summary>
     <p className="hint">{fa?"این بازه‌ها ممکن است شامل اعلان، داده، توضیح یا جداکننده باشند؛ این شمارش خطای تبدیل نیست.":"These ranges can contain directives, data, notes or separators. This count does not indicate a conversion error."}</p>
-    <div>{coverage.gaps.slice(0,20).map(g=><button type="button" key={g.first} disabled={!active||disabled} data-testid={id+"-origin-gap-"+g.first} dir="ltr" onClick={()=>seek(()=>onOutput(g.first,g.last))}>{g.first===g.last?g.first:g.first+"–"+g.last}</button>)}</div>
-    {coverage.gaps.length>20&&<p className="hint">{fa?"۲۰ بازه اول نمایش داده شده است.":"Showing the first 20 ranges."}</p>}
+    <label>{fa?"یافتن بازه با شمارهٔ ردیف خروجی":"Find a gap by output row or range"}
+     <input ref={gapInput} dir="ltr" inputMode="text" maxLength={48} aria-describedby={id+"-gap-help"} data-testid={id+"-gap-search"} value={gapQuery} onChange={e=>changeGapQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Escape"&&gapQuery&&!e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();clearGapQuery();}}}/>
+    </label>
+    <div className="translationOriginPaging"><small id={id+"-gap-help"}>{fa?"مثال: ۲۵ یا ۲۵–۴۰":"Example: 25 or 25–40"}</small>{gapQuery&&<button type="button" data-testid={id+"-gap-clear"} onClick={clearGapQuery}>{fa?"پاک‌کردن":"Clear"}</button>}</div>
+    <div className="translationGapResults" data-testid={id+"-gap-results"}>{gapView.rows.map(g=><button type="button" key={g.first} disabled={!active||disabled} data-testid={id+"-origin-gap-"+g.first} dir="ltr" onClick={()=>seek(()=>onOutput(g.first,g.last))}>{g.first===g.last?g.first:g.first+"–"+g.last}</button>)}</div>
+    {!gapView.rows.length&&<p className="hint">{fa?"بازه‌ای پیدا نشد.":"No matching gap."}</p>}
+    <div className="translationOriginPaging"><button type="button" data-testid={id+"-gap-prev"} aria-disabled={gapView.page===0} onClick={()=>{if(gapView.page>0)setGapPage(gapView.page-1);}}>{fa?"قبلی":"Previous"}</button><span dir="ltr" role="status" aria-atomic="true" data-testid={id+"-gap-page"}>{gapView.page+1} / {gapView.pages} · {gapMatches.length} / {coverage.gaps.length}</span><button type="button" data-testid={id+"-gap-next"} aria-disabled={gapView.page+1>=gapView.pages} onClick={()=>{if(gapView.page+1<gapView.pages)setGapPage(gapView.page+1);}}>{fa?"بعدی":"Next"}</button></div>
    </details>}
    {guided&&<p className="hint">{fa?"چند دستور ممکن است از یک خط ایجاد شوند؛ توالی راهنما معادل یک دستور مستقل مانو نیست.":"Several instructions may share one source anchor. A guided sequence is not one Mano instruction."}</p>}
    {program&&<p className="hint">{fa?"داده‌ها، اعلان‌های چیدمان و توضیحات خارج از بازه دستورها در این فهرست نیستند.":"Data, layout directives and notes outside instruction ranges are not listed here."}</p>}
