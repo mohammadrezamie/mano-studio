@@ -1,3 +1,4 @@
+import "./fixed-point-lesson.test.mjs";
 import "./hamming-lesson.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
