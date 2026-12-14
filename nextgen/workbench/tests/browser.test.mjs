@@ -5708,3 +5708,49 @@ test("RTL and Assembly direction switches preserve keyboard focus and separate p
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Home keyboard file picker focuses the opened translator or its safe replacement action",async()=>{
+ const url="http://127.0.0.1:4340";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4340","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const kind of ["rtl","asm"]){
+   const buffer=await readFile(new URL("./fixtures/qt-beta-source-"+kind+".mano",import.meta.url));
+   const imported=JSON.parse(buffer).payload.replace(/\r\n?/g,"\n");
+   for(const fromReverse of [false,true])for(const [lang,shape] of [["en","empty"],["en","same"],["en","different"],["fa","empty"],["fa","same"],["fa","different"]]){
+    const draft=shape==="empty"?"":shape==="same"?imported:kind==="rtl"?"S ← 0":"HLT";
+    const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
+    try{
+     await page.addInitScript(({lang,kind,draft})=>{
+      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+      sessionStorage.setItem("mano.classroom.session-draft.v1."+kind,JSON.stringify({version:1,source:draft,mode:kind==="rtl"?"auto":"compact"}));
+     },{lang,kind,draft});
+     const get=id=>page.getByTestId(id);
+     await page.goto(url);
+     if(fromReverse){
+      await get("nav-rtl").click();
+      await get("direction-reverse").press("Enter");
+      await get("nav-home").click();
+     }
+     // A real keyboard-initiated file chooser leaves focus on the opener until the active panel changes.
+     const chooser=page.waitForEvent("filechooser");
+     await get("home-project-open").press("Enter");
+     await (await chooser).setFiles({name:"class-"+kind+".mano",mimeType:"application/json",buffer});
+     const isRtl=kind==="rtl",panel=isRtl?"rtl-panel":"reverse-panel",target=shape==="different"
+      ?isRtl?"rtl-file-cancel":"reverse-file-cancel":isRtl?"direction-forward-active":"direction-reverse-active";
+     await get(panel).waitFor();
+     await get(target).waitFor();
+     assert.equal(await get(target).evaluate(el=>el===document.activeElement),true,`${lang}/${kind}/${shape}/${fromReverse?"reverse":"forward"}: focus stays with the opened workspace`);
+     if(shape==="different")await page.keyboard.press("Escape");
+     const wanted=shape==="different"?draft:imported;
+     if(isRtl){
+      if(!(await get("rtl-source").isVisible()))await get("rtl-editor-toggle").click();
+      assert.equal(await get("rtl-source").inputValue(),wanted);
+     }else assert.equal(await get("reverse-source").inputValue(),wanted);
+    }finally{await page.close();}
+   }
+  }
+ }finally{await browser?.close();server.kill();}
+});
