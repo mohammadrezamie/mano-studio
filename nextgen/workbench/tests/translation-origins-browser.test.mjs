@@ -15,6 +15,11 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     await page.addInitScript(lang=>{
      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
      window.badOrigin=false;
+     const readFileBytes=File.prototype.arrayBuffer;
+     File.prototype.arrayBuffer=function(){
+      if(this.name!=="classroom-rejected.mano")return readFileBytes.call(this);
+      return new Promise((ok,reject)=>{window.rejectClassroomRead=()=>reject(new Error("synthetic read failure"));});
+     };
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="translate_rtl"&&args.mode==="auto")return {assembly:"ORG 100\nCLA\nORG 200\nHEX 0005\nEND",lines:[4],guidance:null,program:{entry:256,words:2,data_words:1},origins:[[4,2,2]]};
       if(command==="translate_rtl")return {assembly:"CLA\nINC\nSTA 200",lines:[2,2,2],guidance:"MANO_SEQUENCE_STORE_CLOBBERS_AC",origins:window.badOrigin?[[2,1,1],[2,2,2],[2,3,99]]:[[2,1,1],[2,2,2],[2,3,3]]};
@@ -74,6 +79,25 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     assert.equal(await get("reverse-origin-output-match-2").getAttribute("data-line"),"5");
     await get("reverse-origin-output-2").press("Enter");
     assert.equal(await select("reverse-output"),"# HLT\nS ← 0","search still selects the complete native block");
+    const previousOutput=await get("reverse-output").inputValue();
+    const previousSource=await get("reverse-source").inputValue();
+    await get("nav-home").press("Enter");
+    const open=get("home-project-open"),cancel=get("home-project-cancel");
+    const chooser=page.waitForEvent("filechooser");
+    await open.press("Enter");
+    await (await chooser).setFiles({name:"classroom-rejected.mano",mimeType:"application/json",buffer:Buffer.from("{}")});
+    await page.waitForFunction(()=>typeof window.rejectClassroomRead==="function");
+    await page.keyboard.press("Tab");
+    assert.equal(await cancel.evaluate(el=>document.activeElement===el),true);
+    await page.evaluate(()=>window.rejectClassroomRead());
+    await page.waitForFunction(()=>document.querySelector('[data-testid="home-project-status"]')?.getAttribute("data-state")==="invalid");
+    assert.equal(await open.evaluate(el=>document.activeElement===el),true);
+    await get("nav-rtl").press("Enter");
+    assert.equal(await get("reverse-source").inputValue(),previousSource);
+    assert.equal(await get("reverse-output").inputValue(),previousOutput);
+    assert.equal(await get("reverse-origin-search").inputValue(),"S ← 0");
+    await get("reverse-origin-output-2").press("Enter");
+    assert.equal(await select("reverse-output"),"# HLT\nS ← 0","failed Home read did not replace the searchable verified block");
     await get("reverse-origin-search").fill(lang==="fa"?"o:۳–٤":"o:3–4");
     await get("reverse-origin-row-1").waitFor({state:"detached"});
     assert.equal(await get("reverse-origin-row-2").count(),1);

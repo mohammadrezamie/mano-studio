@@ -1,6 +1,7 @@
 import type {Mode} from "./rtl";
 import {maskInstructionBlock} from "./mask-experiment.js";
 import {divisionBlock} from "./division-experiment.js";
+import {multiplyBlock,scratchBlock} from "./multiply-experiment.js";
 import timedAddStore from "../../../examples/add_store_timed.rtl?raw";
 import untimedAddStore from "../../../examples/add_store_untimed.rtl?raw";
 import genericAddStore from "../../../examples/add_store.asm?raw";
@@ -47,5 +48,9 @@ export const rtlExamples:RtlExample[]=[
  sample("remainder-unsigned",10,"guided","Unsigned remainder by eight","باقیمانده بدون علامت بر هشت","Retain the lowest three bits by shifting left then right; E finishes clear.","سه بیت کم‌ارزش با شیفت چپ و سپس راست حفظ می‌شوند؛ E در پایان صفر است.","AC ← AC % 8",divisionBlock(3,"remainder")!.join("\n"),true),
  sample("divide-identity",10,"guided","Unsigned division by one","تقسیم بدون علامت بر یک","Two CMA instructions preserve AC and E. No invented division opcode.","دو دستور CMA هر دو ثبات را حفظ می‌کنند؛ دستور تقسیم جدیدی وجود ندارد.","AC ← AC ÷ 1","CMA\nCMA",true),
  sample("remainder-high",10,"guided","Unsigned remainder by 32768","باقیمانده بدون علامت بر ۳۲۷۶۸","Keep the low fifteen bits and clear E; the sign bit is treated as unsigned data.","پانزده بیت کم‌ارزش حفظ و E صفر می‌شود؛ بیت علامت به صورت داده بدون علامت است.","AC ← AC % 32768","CLE\nCIL\nCLE\nCIR",true),
+ sample("multiply-scratch-zero",10,"guided","Multiply by zero with scratch","ضرب در صفر با حافظه کمکی","STA saves the original word, CLA clears AC, E is preserved.","STA مقدار اولیه را ذخیره می‌کند؛ CLA انباره را صفر می‌کند و E حفظ می‌شود.","AC ← AC × 0 USING M[300]","STA 300\nCLA",true),
+ sample("multiply-scratch-full",10,"guided","Multiply by FFFF with scratch","ضرب در FFFF با حافظه کمکی","Fifteen Horner doubling/addition steps; AC wraps and scratch retains the input.","پانزده گام دوبرابر و جمع؛ AC به پیمانه ۶۵۵۳۶ و حافظه کمکی برابر ورودی اولیه است.","AC ← AC × 65535 USING M[300]",multiplyBlock(65535)!.join("\n"),true),
+ sample("scratch-add",10,"guided","Add FFFF using scratch","جمع FFFF با حافظه کمکی","Synthesize FFFF and ADD the saved input. E is the final carry, not the initial E.","FFFF ساخته می‌شود و مقدار ذخیره‌شده جمع می‌شود؛ E نقلی نهایی است.","AC ← AC + 65535 USING M[300]",scratchBlock(65535,"add")!.join("\n"),true),
+ sample("scratch-subtract",10,"guided","Subtract FFFF using scratch","تفریق FFFF با حافظه کمکی","Synthesize the 16-bit two’s-complement offset 0001 and ADD the saved input. E is ADD carry, not a borrow flag.","مکمل دوی ۱۶ بیتی ۰۰۰۱ ساخته و با ورودی ذخیره‌شده جمع می‌شود؛ E نقلی ADD است نه قرض.","AC ← AC - 65535 USING M[300]",scratchBlock(65535,"subtract")!.join("\n"),true),
  sample("store-constant",10,"guided","Store a constant","ذخیره عدد ثابت","The sequence changes AC, then writes the value to memory.","توالی AC را تغییر می‌دهد و سپس مقدار را در حافظه می‌نویسد.","M[200] ← 1","CLA\nINC\nSTA 200",true),
 ];

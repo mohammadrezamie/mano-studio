@@ -162,3 +162,17 @@ test("A large repeated guided anchor is searched once per query",()=>{
  assert.equal(filterOrigins(indexed,"Classroom Note").length,count);
  assert.equal(reads,2,"one lookup and one bounded preview, not one scan per instruction");
 });
+
+test("Matched excerpts preserve their original spelling after length-changing case folds",()=>{
+ const source="İ".repeat(220)+" 🔬 کلاس مقصد "+ "Z".repeat(70);
+ const output="İ".repeat(230)+" 🧪 FinalCaseToken "+ "X".repeat(75);
+ const rows=indexOrigins([{line:1,ordinal:1,first:1,last:1}],source,output);
+ const [sourceHit]=filterOrigins(rows,"کلاس مقصد");
+ const [outputHit]=filterOrigins(rows,"finalcasetoken");
+ assert.match(sourceHit.sourceMatchPreview,/🔬 کلاس مقصد/);
+ assert.match(outputHit.outputMatch.preview,/🧪 FinalCaseToken/);
+ assert.ok(sourceHit.sourceMatchPreview.startsWith("…"));
+ assert.ok(outputHit.outputMatch.preview.length<=182);
+ const insideExpansion=filterOrigins(indexOrigins([{line:1,ordinal:1,first:1,last:1}],"🧪".repeat(100)+"İtem","CLA"),"\u0307tem")[0];
+ assert.match(insideExpansion.sourceMatchPreview,/İtem/);
+});

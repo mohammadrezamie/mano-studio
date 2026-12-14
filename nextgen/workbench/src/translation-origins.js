@@ -49,9 +49,17 @@ function boundedPreview(text,around=0){
 }
 const toSearchRow=text=>({text,folded:text.toLowerCase()});
 function matchedPreview(row,offset){
- // Lowercasing can expand a Unicode scalar (for example U+0130); don't
- // interpret an offset in that folded text as a UTF-16 position in the original.
- return row.folded.length===row.text.length?boundedPreview(row.text,offset):boundedPreview(row.text.trimStart());
+ // Most case folds preserve UTF-16 width. On an expanding fold (such as
+ // U+0130), map the offset back to the original scalar, even when the match
+ // starts inside its folded representation. Display the original spelling.
+ if(row.folded.length===row.text.length)return boundedPreview(row.text,offset);
+ let original=0,folded=0;
+ for(const scalar of row.text){
+  folded+=scalar.toLowerCase().length;
+  if(offset<folded)break;
+  original+=scalar.length;
+ }
+ return boundedPreview(row.text,original);
 }
 export function indexOrigins(rows,source,output){
  const src=physicalRows(source).map(toSearchRow),out=physicalRows(output).map(toSearchRow);
