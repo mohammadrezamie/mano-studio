@@ -23,10 +23,10 @@ export function multiplyBlock(factor){
 export function multiplyTrace(ac,e,factor){
  if(!valid(ac,e,factor))return null;
  const frames=[{op:null,ac,e,scratch:0xa55a,processed:null}];
- let saved=0xa55a,partial=factor===0?0:1;
+ let saved=0xa55a,partial=1;
  for(const op of multiplyBlock(factor)){
   if(op==="STA 300")saved=ac;
-  else if(op==="CLA")ac=0;
+  else if(op==="CLA"){ac=0;partial=0;}
   else if(op==="CLE")e=0;
   else if(op==="CIL"){const wide=ac*2+e;e=Math.floor(wide/65536);ac=wide%65536;partial*=2;}
   else if(op==="ADD 300"){const wide=ac+saved;e=Math.floor(wide/65536);ac=wide%65536;partial++;}
