@@ -186,3 +186,138 @@ fn main() {
         std::process::exit(1);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    // Independent deterministic Ed25519 test vectors: synthetic non-executable
+    // payload; public key only. Never use these as a production trust root.
+    const PAYLOAD: &[u8] = b"MZsynthetic-update-review-fixture";
+    const KEY: &str = "untrusted comment: minisign public key\nRWRNQU5PdGVzdAOhB7/zzhC+HXDdGOdLwJln5NYwm6UNXx3chmQSVTG4";
+    const SIG_LINE: &str = "RURNQU5PdGVzdL4OD/fA8HH7FIJhHrFfCFaJvEXJtVdTWTFCGAVGDInXJl4WHfFABCcGjltFi59fAhSG610mf0NNX5UCafKTbwE=";
+    fn sig(version: &str) -> String {
+        let global = match version {
+            "1.0.2" => "sW7loNh2ie2WRAbr+dBrNlg69r4IwK636xX+9uLtQxdxwmxpbHsqleM54iuMxEXdmxCi6o/bRtM8A+4IzimXBA==",
+            "1.1.0-beta.4" => "c6Xacr/dolQsl3kK0ACVKIFwvJ3tMU8xT1gf4xOKUG6eqp0w6AGl9D50mLzbrvS7KmoHUYlk7TavuMl1N2N1Bg==",
+            _ => panic!("Fixture version"),
+        };
+        STANDARD.encode(format!("untrusted comment: signature from tauri secret key\n{SIG_LINE}\ntrusted comment: timestamp:1791649051\tfile:fixture\tversion:{version}\n{global}"))
+    }
+    fn fixture(version: &str) -> (Value, String, String, String) {
+        let name = format!("ManoStudio-Setup-v{version}-x64.exe");
+        let signature = sig(version);
+        let key = STANDARD.encode(KEY);
+        let url = format!("{RELEASE_BASE}v{version}/{name}");
+        let release = json!({
+            "id": 42, "tag_name": format!("v{version}"), "draft": false,
+            "prerelease": version.contains("-beta."), "published_at": "2026-12-14T12:00:00Z",
+            "body": "Synthetic test data",
+            "assets": [
+                {"id": 51, "name": name, "state": "uploaded", "size": PAYLOAD.len(),
+                 "digest": format!("sha256:{}", sha(PAYLOAD)), "browser_download_url": url},
+                {"id": 52, "name": format!("{name}.sig"), "state": "uploaded",
+                 "size": signature.len(), "digest": format!("sha256:{}",sha(signature.as_bytes())),
+                 "browser_download_url": format!("{url}.sig")}
+            ]
+        });
+        (release, name, key, signature)
+    }
+    fn inspect(raw: Value, name: &str, key: &str, sig: &str, channel: &str, previous: &str) -> ReviewResult<Value> {
+        let release: Release = serde_json::from_value(raw).map_err(|_| "Invalid snapshot fixture")?;
+        review(&release, channel, previous, key.as_bytes(), &sha(key.as_bytes()),
+               sig.as_bytes(), name, PAYLOAD)
+    }
+    #[test]
+    fn exact_synthetic_vectors_both_lanes_never_approve_publication() {
+        for (v, channel, previous, feed) in [
+            ("1.0.2","stable","1.0.1",STABLE_FEED),
+            ("1.1.0-beta.4","beta","1.1.0-beta.3",BETA_FEED),
+        ] {
+            let (raw,name,key,sig) = fixture(v);
+            let report = inspect(raw,&name,&key,&sig,channel,previous).unwrap();
+            assert_eq!(report["scope"], "offline-signed-feed-review-only");
+            assert_eq!(report["feed_url"], feed);
+            for flag in ["publication_approved","automatic_install_approved",
+                "public_readback_independently_verified","windows_publisher_verified",
+                "native_upgrade_verified","key_ownership_verified"] {
+                assert_eq!(report[flag],false);
+            }
+            assert_eq!(report["signature_and_version_verified_against_supplied_key"], true);
+            assert!(report.get("version").is_none()); // not directly consumable by updater
+            let manifest = &report["proposed_manifest"];
+            assert_eq!(manifest["version"],v);
+            assert_eq!(manifest["channel"],channel);
+            assert_eq!(manifest["platforms"][TARGET]["size"],PAYLOAD.len());
+            assert_eq!(manifest["platforms"][TARGET]["sha256"],sha(PAYLOAD));
+            assert_eq!(manifest["platforms"][TARGET]["signature"],sig);
+        }
+    }
+    #[test]
+    fn public_snapshot_mutation_matrix_rejects_both_lanes() {
+        for (v,channel,previous) in [("1.0.2","stable","1.0.1"),("1.1.0-beta.4","beta","1.1.0-beta.3")] {
+            let (raw,name,key,sig) = fixture(v);
+            let cases = [
+                ("/draft",json!(true)), ("/prerelease",json!(channel!="beta")),
+                ("/id",json!(0)), ("/published_at",json!("")), ("/tag_name",json!("v01.0.2")),
+                ("/assets/0/id",json!(52)), ("/assets/0/state",json!("new")),
+                ("/assets/0/size",json!(0)), ("/assets/0/size",json!(MAX_BYTES+1)),
+                ("/assets/0/size",json!(PAYLOAD.len()+1)), ("/assets/0/size",json!(PAYLOAD.len()-1)),
+                ("/assets/0/digest",json!("sha256:bad")), ("/assets/0/name",json!("portable.zip")),
+                ("/assets/0/browser_download_url",json!("https://example.com/installer.exe")),
+                ("/assets/1/digest",json!("sha256:bad")), ("/assets/1/size",json!(sig.len()+1)),
+                ("/assets/1/name",json!("wrong.sig")), ("/assets/1/state",json!("new")),
+                ("/assets/1/browser_download_url",json!("https://example.com/sig")),
+            ];
+            for (p,value) in cases {
+                let mut changed=raw.clone();
+                *changed.pointer_mut(p).unwrap()=value;
+                assert!(inspect(changed,&name,&key,&sig,channel,previous).is_err(),"{v} {p}");
+            }
+            let mut duplicate=raw.clone();
+            duplicate["assets"].as_array_mut().unwrap().push(raw["assets"][0].clone());
+            assert!(inspect(duplicate,&name,&key,&sig,channel,previous).is_err());
+            assert!(inspect(raw.clone(),"wrong.exe",&key,&sig,channel,previous).is_err());
+            assert!(inspect(raw.clone(),&name,&key,&sig,channel,v).is_err());
+            assert!(inspect(raw.clone(),&name,&key,&sig,if channel=="beta"{"stable"}else{"beta"},previous).is_err());
+            let release: Release=serde_json::from_value(raw).unwrap();
+            assert!(review(&release,channel,previous,key.as_bytes(),&"0".repeat(64),sig.as_bytes(),&name,PAYLOAD).is_err());
+        }
+    }
+    #[test]
+    fn cryptographic_replay_and_mutations_rejected_even_with_matching_metadata() {
+        let (raw,name,key,sig)=fixture("1.0.2");
+        assert!(verify_payload(PAYLOAD,&key,&sig,"1.0.2",PAYLOAD.len() as u64).is_ok());
+        let mut modified=PAYLOAD.to_vec();modified[3]^=1;
+        assert!(verify_payload(modified.as_slice(),&key,&sig,"1.0.2",PAYLOAD.len() as u64).is_err());
+        assert!(verify_payload(PAYLOAD,&key,&sig,"1.0.3",PAYLOAD.len() as u64).is_err());
+        assert!(verify_payload(PAYLOAD,&key,&sig,"1.1.0-beta.4",PAYLOAD.len() as u64).is_err());
+        let text=decode_wire(&sig).unwrap().replace("version:1.0.2","version:1.0.3");
+        let changed=STANDARD.encode(text);
+        assert!(verify_payload(PAYLOAD,&key,&changed,"1.0.3",PAYLOAD.len() as u64).is_err());
+        let wrong=STANDARD.encode("untrusted comment: minisign public key\nRWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3");
+        assert!(verify_payload(PAYLOAD,&wrong,&sig,"1.0.2",PAYLOAD.len() as u64).is_err());
+        let beta_sig=sig_for_beta();
+        let mut replay=raw.clone();
+        replay["assets"][1]["size"]=json!(beta_sig.len());
+        replay["assets"][1]["digest"]=json!(format!("sha256:{}",sha(beta_sig.as_bytes())));
+        assert!(inspect(replay,&name,&key,&beta_sig,"stable","1.0.1").is_err());
+        let mut changed_digest=raw.clone();
+        changed_digest["assets"][0]["digest"]=json!(format!("sha256:{}",sha(&modified)));
+        let release:Release=serde_json::from_value(changed_digest).unwrap();
+        assert!(review(&release,"stable","1.0.1",key.as_bytes(),&sha(key.as_bytes()),sig.as_bytes(),&name,modified.as_slice()).is_err());
+    }
+    fn sig_for_beta() -> String { sig("1.1.0-beta.4") }
+    #[test]
+    fn signing_input_bounds_and_unambiguous_version() {
+        for invalid in [b"".as_slice(), b"YW Jj", b"YWJj\n\n", b"YWJj\r", b"\xff"] {
+            assert!(wire_text(invalid,1024).is_err());
+        }
+        assert_eq!(wire_text(b"YWJj\r\n",4).unwrap(),"YWJj");
+        assert!(wire_text(b"YWJj",3).is_err());
+        assert!(decode_wire("YWJj=").is_err());
+        for comment in ["file:x","version:1.0.3","version:1.0.2\tversion:1.0.2","version:v1.0.2"] {
+            assert!(signed_version(comment,"1.0.2").is_err());
+        }
+        assert!(signed_version("timestamp:1\tfile:x\tversion:1.0.2","1.0.2").is_ok());
+    }
+}
