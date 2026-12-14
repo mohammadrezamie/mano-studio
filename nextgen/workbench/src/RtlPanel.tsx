@@ -1,3 +1,4 @@
+import {revealTextareaSelection} from "./revealTextareaSelection";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {Component,lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
@@ -112,8 +113,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  function selectFirstUnresolvedOperand(){
   const output=assemblyOutput.current;
   if(!output||!unresolvedOperands)return;
-  output.focus();
-  output.setSelectionRange(unresolvedOperands.first,unresolvedOperands.first+1);
+  revealTextareaSelection(output,unresolvedOperands.first,unresolvedOperands.first+1);
  }
  const [reading,setReading]=useState(false);
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);

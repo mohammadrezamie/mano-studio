@@ -1,3 +1,4 @@
+import {revealTextareaSelection} from "./revealTextareaSelection";
 import {useMemo,useRef,useState} from "react";
 import {indexOrigins,filterOrigins,originPage,rowSpan,originCoverage,originAnchorPage} from "./translation-origins.js";
 import type {OriginRow} from "./translation-origins.js";
@@ -5,9 +6,7 @@ import "./translation-origins.css";
 export function selectTextareaRows(element:HTMLTextAreaElement|null,first:number,last=first){
  if(!element)return false;
  const span=rowSpan(element.value,first,last);if(!span)return false;
- element.focus();element.setSelectionRange(span.start,span.end);
- // The browser exposes the selection and native keyboard navigation. Do not
- // estimate scroll offsets from line height (wrapped source can differ).
+ revealTextareaSelection(element,span.start,span.end);
  return true;
 }
 export function TranslationOrigins({id,lang,source,output,rows,active,disabled,onSource,onOutput,guided,program}:{id:"rtl"|"reverse";lang:"en"|"fa";source:string;output:string;rows:OriginRow[];active:boolean;disabled:boolean;onSource:(line:number)=>boolean;onOutput:(first:number,last:number)=>boolean;guided:boolean;program:boolean}){

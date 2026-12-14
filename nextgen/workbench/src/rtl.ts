@@ -1,3 +1,4 @@
+import {revealTextareaSelection} from "./revealTextareaSelection";
 import {native} from "./model";
 import {rowSpan,sourceScalarSpan,validateOrigins} from "./translation-origins.js";
 import type {OriginRow} from "./translation-origins.js";
@@ -140,7 +141,7 @@ export function focusDiagnosticRow(element:HTMLTextAreaElement|null,line:number,
  const source=element.value,location=rowSpan(source,line);
  if(!location)return;
  const {start,end}=select(source.slice(location.start,location.end));
- element.focus();element.setSelectionRange(location.start+start,location.start+end);
+ revealTextareaSelection(element,location.start+start,location.start+end);
 }
 
 function isAssemblyOperandDiagnostic(code:string){
