@@ -67,7 +67,14 @@ test("Qt CPU checkpoint inspection preserves actual saved memory, source and the
    await get("cpu-checkpoint-memory-address").fill(language==="fa"?"۲۰۱":"201");
    await get("cpu-checkpoint-memory-address").press("Enter");
    await assertSelected("201","0007");
-   assert.equal(await stored("201").locator("td").first().textContent(),"0007");
+   const wordCell=stored("201").locator("td").first();
+   assert.equal(await wordCell.textContent(),"0007");
+   for(const digits of [stored("201").locator("th code"),wordCell.locator("code")]){
+    assert.equal(await digits.evaluate(code=>{
+     const range=document.createRange();range.selectNodeContents(code);
+     return new Set([...range.getClientRects()].filter(rect=>rect.width>0).map(rect=>rect.top)).size;
+    }),1,"a hexadecimal address or word must not wrap between digits");
+   }
    assert.equal(await stored("202").locator("td").first().textContent(),"0000");
    await get("cpu-checkpoint-memory-address").fill("FFF");await get("cpu-checkpoint-memory-address").press("Enter");
    assert.equal(await stored("FFF").locator("td").first().textContent(),"7001");
