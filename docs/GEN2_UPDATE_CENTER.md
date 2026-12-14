@@ -1,3 +1,15 @@
+# Disposable CLI interoperability rehearsal — 14 December 2026
+
+SignPath's free application has been submitted by the owner; provider review is pending ([#412](https://github.com/mohammadrezamie/mano-studio/issues/412#issuecomment-7707402414)). Independent work on the Tauri update signature does not require the provider account.
+
+The credential-free split-bundle preview (#775) passed all four workflows and merged at f14b352. Actual Windows run [49325626864](https://github.com/mohammadrezamie/mano-studio/actions/runs/49325626864) verified exact unsigned application handoff, Microsoft runtime signature and native install/export/uninstall. A provider-signed executable and signed native upgrade remain unqualified.
+
+Extend the existing Windows preview job with `rehearse-updater-signature.ps1`. The pinned official Tauri CLI 2.12.6 generates a password-protected disposable key in runner temporary storage, signs two plain-text non-executable fixtures using `signer sign --app-version`, and invokes the merged Rust reviewer with independent metadata and public-key fingerprint. Both Stable and Beta must accept the exact signature, reject an incorrect public key fingerprint, reject changed bytes even with recomputed metadata, and reject version relabelling even with the original signed bytes. Check exact rejection reasons rather than accepting arbitrary process failure. The report retains booleans only and never authorizes release or automatic installation. All CLI key-generation/signing output is suppressed; no private key, password, public feed, installer or synthetic fixture is retained in artifacts. The script refuses an existing signing environment, uses only the preview config, and removes its temporary files and signing environment in finally blocks. No new dependency or paid service.
+
+Official CLI reference: https://v2.tauri.app/reference/cli/#signer-sign ; version binding introduced in https://v2.tauri.app/release/%40tauri-apps/cli/v2.12.0/. Graphify main 57524bc versus forward f14b352; exact review_update_feed.rs and workflow inspected, graph did not resolve the forward example. Actual CI pending. This is not a protected production signer, a trusted Windows publisher signature, or a request for the owner to generate a production key. Real source-bound release workflow, owner approval, provider-specific configuration, signed bridge and separate native upgrade acceptance remain required.
+
+---
+
 # Compile-once signing handoff rehearsal — 14 December 2026
 
 A normal Tauri bundling step can patch the main executable with bundle-type metadata, invalidating a signature placed on it before packaging. The current native smoke already verifies the executable embedded in Setup against the installed file; it does not by itself prove preservation of the pre-bundle signing handoff. Tauri CLI 2.12.6 supports a separate compile and bundle operation and the `--no-binary-patching` switch introduced in 2.12.0. See [official CLI](https://v2.tauri.app/reference/cli/) and [release note](https://v2.tauri.app/release/%40tauri-apps/cli/v2.12.0/).
