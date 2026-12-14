@@ -1,0 +1,41 @@
+name: Beta 4 independent retained byte audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/audit_beta4_review.py'
+      - 'scripts/test_audit_beta4_review.py'
+      - 'docs/release-evidence/beta4-review-pins.json'
+      - '.github/workflows/audit-beta4-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta4-independent-byte-audit'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Synthetic rejection contracts
+        run: python -m unittest scripts.test_audit_beta4_review scripts.test_audit_retained_offline_candidate scripts.test_review_public_signing_metadata
+      - name: Independently read exact retained files without executing Setup
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $seven=Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          if (!(Test-Path -LiteralPath $seven)) { $seven=(Get-Command 7z.exe -ErrorAction Stop).Source }
+          python -m scripts.audit_beta4_review --seven $seven --output beta4-independent-byte-audit.json
+          if ($LASTEXITCODE -ne 0) { throw 'Independent Beta 4 audit failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta4-independent-byte-audit-not-approval
+          path: beta4-independent-byte-audit.json
+          if-no-files-found: error
+          retention-days: 30
