@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
+import "./cancel-source-read-browser.test.mjs";
 
 const origin="http://127.0.0.1:4299";
 const payload=(name,body)=>({name,mimeType:"application/json",buffer:Buffer.from(body)});
