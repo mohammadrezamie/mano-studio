@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from scripts.check_review_downloads import RELEASE_URL, targets, validate_links, validate_provenance, check
+from scripts.check_review_downloads import RELEASE_URL, targets, validate_links, validate_provenance, check, check_catalog, public_catalog, version_key
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -88,3 +88,123 @@ def test_current_full_offline_releases_have_no_portable_and_verify_sizes():
         asset = next(a for a in data["/releases/" + str(s["id"])]["assets"] if a["name"].endswith(".exe"))
         asset["size"] += 1
     assert len([f for f in check(specs, get=data.__getitem__) if "asset identity mismatch" in f]) == 2
+
+
+def catalogue_fixture():
+    specs, data = fixture()
+    releases = [data["/releases/" + str(s["id"])] for s in specs]
+    data["/releases?per_page=100&page=1"] = releases
+    stable = next(s for s in specs if s.get("latest"))
+    data["/releases/latest"] = data["/releases/" + str(stable["id"])].copy()
+    return specs, data, releases
+
+
+def test_anonymous_catalogue_accepts_all_known_releases_regardless_of_order():
+    specs, data, releases = catalogue_fixture()
+    releases.reverse()
+    releases.append({"draft": True, "tag_name": "v99.0.0-beta.1"})
+    assert check_catalog(specs, data.__getitem__) == []
+
+
+@pytest.mark.parametrize("channel", ["stable", "beta"])
+@pytest.mark.parametrize("defect", ["missing", "draft", "id", "channel", "unknown", "stale_recommendation"])
+def test_catalogue_rejects_untracked_or_changed_current_release(channel, defect):
+    specs, data, releases = catalogue_fixture()
+    current = next(s for s in specs if s.get("recommended") and s["prerelease"] == (channel == "beta"))
+    entry = next(r for r in releases if r["id"] == current["id"])
+    if defect == "missing":
+        releases.remove(entry)
+    elif defect == "draft":
+        entry["draft"] = True
+    elif defect == "id":
+        entry["id"] = 99999999
+    elif defect == "channel":
+        entry["prerelease"] = not entry["prerelease"]
+    elif defect == "unknown":
+        releases.append({**entry, "id": 99999999,
+                         "tag_name": "v99.0.0-beta.1" if channel == "beta" else "v99.0.0"})
+    elif defect == "stale_recommendation":
+        current["recommended"] = False
+        next(s for s in specs if s["prerelease"] == current["prerelease"] and s is not current)["recommended"] = True
+    assert check_catalog(specs, data.__getitem__)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("id", 1), ("tag_name", "v99.0.0"), ("draft", True), ("prerelease", True),
+])
+def test_anonymous_latest_stable_requires_exact_identity(field, value):
+    specs, data, _ = catalogue_fixture()
+    data["/releases/latest"][field] = value
+    assert "Anonymous Latest Stable identity mismatch" in check_catalog(specs, data.__getitem__)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("draft", None), ("id", True), ("prerelease", 1), ("published_at", ""),
+])
+def test_malformed_catalogue_is_rejected(field, value):
+    specs, data, releases = catalogue_fixture()
+    releases[0][field] = value
+    with pytest.raises(ValueError, match="Invalid"):
+        check_catalog(specs, data.__getitem__)
+
+
+@pytest.mark.parametrize("duplicate", ["tag", "id", "both"])
+def test_catalogue_rejects_duplicate_public_identity(duplicate):
+    specs, data, releases = catalogue_fixture()
+    entry = releases[0].copy()
+    if duplicate == "tag":
+        entry["id"] = 99999999
+    elif duplicate == "id":
+        entry["tag_name"] = "v99.0.0"
+    releases.append(entry)
+    with pytest.raises(ValueError, match="Duplicate public release"):
+        check_catalog(specs, data.__getitem__)
+
+
+def test_approved_catalogue_rejects_duplicate_identity():
+    specs, data, _ = catalogue_fixture()
+    with pytest.raises(ValueError, match="duplicate approved"):
+        check_catalog(specs + [specs[0]], data.__getitem__)
+
+
+def test_catalogue_follows_bounded_pagination():
+    requests = []
+    def get(path):
+        requests.append(path)
+        return list(range(100)) if len(requests) == 1 else [100]
+    assert public_catalog(get) == list(range(101))
+    assert requests == ["/releases?per_page=100&page=1", "/releases?per_page=100&page=2"]
+    with pytest.raises(ValueError, match="bounded pagination"):
+        public_catalog(lambda _: [None] * 100)
+    with pytest.raises(ValueError, match="Invalid public release catalogue page"):
+        public_catalog(lambda _: {"message": "unexpected shape"})
+
+
+def test_numeric_beta_order_not_lexical():
+    assert version_key("v1.1.0-beta.10") > version_key("v1.1.0-beta.9")
+    assert version_key("v1.1.0") > version_key("v1.1.0-beta.99")
+    assert version_key("v1.10.0") > version_key("v1.9.9")
+
+
+@pytest.mark.parametrize("tag", ["v01.0.0", "v1.0.0-beta.0", "v1.0.0-beta.01",
+                                  "v1.0.0+build", "v1.0.0-rc.1", "v1.0.0\n",
+                                  "v4294967296.0.0", "v۱.0.0", None])
+def test_catalogue_uses_strict_version_policy(tag):
+    with pytest.raises(ValueError, match="Release version|Invalid release version"):
+        version_key(tag)
+
+
+def test_anonymous_requests_do_not_attach_token(monkeypatch):
+    from scripts import check_review_downloads as monitor
+    import io
+    calls = []
+    def fake(request, timeout):
+        calls.append((request, timeout))
+        return io.BytesIO(b"[]")
+    monkeypatch.setenv("GITHUB_TOKEN", "synthetic-token")
+    monkeypatch.setattr(monitor.urllib.request, "urlopen", fake)
+    assert monitor.fetch("/releases", authenticated=False) == []
+    assert monitor.fetch("/releases") == []
+    assert calls[0][0].get_header("Authorization") is None
+    assert calls[1][0].get_header("Authorization") == "Bearer synthetic-token"
+    assert all(timeout == 20 for _, timeout in calls)
