@@ -1,0 +1,45 @@
+name: Beta 4 exact publication payload dry run
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/beta4-publication-dry-run.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stage:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta4-publication-dry-run'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch exact retained inputs without rebuilding
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -c "from pathlib import Path; from scripts.audit_beta4_review import download_artifact; download_artifact(16819135389, Path('candidate.zip')); download_artifact(16818920697, Path('evidence.zip')); download_artifact(16816504256, Path('audit.zip'))"
+          if ($LASTEXITCODE -ne 0) { throw 'Exact retained download failed' }
+      - name: Stage and verify complete local publication payload without distribution
+        shell: pwsh
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          if (!(Test-Path -LiteralPath $seven)) { $seven = (Get-Command 7z.exe -ErrorAction Stop).Source }
+          python -m scripts.stage_beta4_refresh_payload --candidate candidate.zip --evidence evidence.zip --audit audit.zip --output review-stage --seven $seven
+          if ($LASTEXITCODE -ne 0) { throw 'Local staging failed' }
+      - name: Retain small review-only record, not another installer archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: beta4-publication-payload-dry-run-not-approval
+          path: |
+            review-stage/review-staging-record.json
+            review-stage/beta4-refresh-independent-byte-audit.json
+            review-stage/REVIEW-ONLY.txt
+          if-no-files-found: error
+          retention-days: 30
