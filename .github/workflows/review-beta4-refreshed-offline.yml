@@ -45,9 +45,9 @@ jobs:
             'nextgen/desktop/stage-assets.mjs',
             'nextgen/workbench/src/evergreen-review.txt'
           )
-          $guardPaths = @(git ls-tree -r --name-only HEAD nextgen/release-checks/evergreen-guard)
+          $guardPaths = @(git -C ../.. ls-tree -r --name-only HEAD nextgen/release-checks/evergreen-guard)
           $allowed += $guardPaths
-          $changed = @(git diff --name-only $product HEAD)
+          $changed = @(git -C ../.. diff --name-only $product HEAD)
           if (@(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected review overlay paths' }
           if ($guardPaths.Count -ne 12) { throw 'Unexpected guard source count' }
           foreach ($key in @('TAURI_UPDATER_PUBLIC_KEY','TAURI_SIGNING_PRIVATE_KEY','TAURI_SIGNING_PRIVATE_KEY_PASSWORD','TAURI_SIGNING_PRIVATE_KEY_PATH')) {
