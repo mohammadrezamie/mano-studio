@@ -1,0 +1,13 @@
+import type {ShiftExperiment} from "./shift-experiment.js";
+import type {ShiftFrame} from "./shift-lesson.js";
+export type MaskOperation="and"|"or"|"xor";
+export type MaskLesson={op:MaskOperation;mask:number};
+export type MaskFrame=ShiftFrame&{bit:number|null;originE:number};
+export const maskOperations:readonly MaskOperation[];
+export const maskLessons:Readonly<Record<string,MaskLesson|undefined>>;
+export function maskComparison(ac:number,e:number,mask:number):{op:MaskOperation;ac:number;e:number}[]|null;
+export function maskPrediction(ac:number,e:number,mask:number,op:MaskOperation,guess:unknown,carry:number):{acCorrect:boolean;eCorrect:boolean}|null;
+export function maskInstructionBlock(mask:number,op:MaskOperation):{op:"CIR"|"CLE"|"CME";bit:number|null}[]|null;
+export function maskTrace(ac:number,e:number,mask:number,op:MaskOperation):MaskFrame[]|null;
+export function maskExperiment(ac:number,e:number,mask:number,op:MaskOperation):ShiftExperiment|null;
+export function maskReplay(experiment:ShiftExperiment|null,language:"en"|"fa"):string|null;

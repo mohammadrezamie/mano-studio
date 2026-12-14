@@ -1520,7 +1520,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
   await rtlLibraryToggle.click();
   const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
-  assert.equal(declaredCatalogCount,33);
+  assert.equal(declaredCatalogCount,36);
   assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
@@ -1558,7 +1558,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   await exampleSearch.fill("");
   await page.getByTestId("rtl-example-category").selectOption("guided");
-  assert.equal(await page.locator("[data-example]").count(),14);
+  assert.equal(await page.locator("[data-example]").count(),17);
   await page.getByTestId("rtl-example-search").fill("scratch");
   assert.equal(await page.locator("[data-example]").count(),1);
   await page.getByTestId("rtl-library-load").click();

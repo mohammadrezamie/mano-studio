@@ -1,4 +1,5 @@
 import type {Mode} from "./rtl";
+import {maskInstructionBlock} from "./mask-experiment.js";
 import timedAddStore from "../../../examples/add_store_timed.rtl?raw";
 import untimedAddStore from "../../../examples/add_store_untimed.rtl?raw";
 import genericAddStore from "../../../examples/add_store.asm?raw";
@@ -39,5 +40,8 @@ export const rtlExamples:RtlExample[]=[
  sample("arithmetic-shift-full",4,"guided","Full-width signed arithmetic right shift","شیفت حسابی راست تمام ۱۶ بیت","After sixteen sign-extending steps, a nonnegative AC becomes 0000 and a negative AC becomes FFFF. E holds original bit 15; SPA changes the executed instruction count, not the final result.","پس از ۱۶ گام با حفظ علامت، AC نامنفی صفر و AC منفی FFFF می‌شود. E بیت ۱۵ اولیه را می‌گیرد. SPA تعداد دستورهای اجراشده را تغییر می‌دهد، نه نتیجه نهایی.","AC ← AC ASR 16",Array(16).fill("CLE\nSPA\nCME\nCIR").join("\n"),true),
  sample("rotate-carry-left",4,"guided","Rotate left through carry by three","چرخش چپ سه بیتی همراه نقلی","CIL rotates the 17-bit E:AC ring without clearing E. Three rotations retain all original bits; initial E changes the result.","CIL حلقه ۱۷ بیتی E:AC را بدون صفر کردن E می‌چرخاند. هر سه چرخش تمام بیت‌ها را حفظ می‌کنند و E اولیه بر نتیجه اثر دارد.","AC ← AC RCL 3","CIL\nCIL\nCIL",true),
  sample("rotate-carry-full",4,"guided","Full 17-bit carry revolution","چرخش کامل حلقه ۱۷ بیتی نقلی","Seventeen CIR instructions return AC and E to their initial values, but execute seventeen real instructions, not a NOP.","هفده دستور CIR هر دو ثبات AC و E را به مقدار اولیه بازمی‌گردانند؛ اما واقعاً هفده دستور اجرا می‌شود، نه NOP.","AC ← AC RCR 17",Array(17).fill("CIR").join("\n"),true),
+ sample("mask-and",4,"guided","AND constant mask","ماسک ثابت AND","Retain the selected low bits. The guided ring sequence preserves the original E at completion.","بیت‌های کم‌ارزش انتخاب‌شده حفظ می‌شوند. در پایان توالی، E اولیه برمی‌گردد.","AC ← AC ∧ 0x00FF",maskInstructionBlock(0x00ff,"and")!.map(x=>x.op).join("\n"),true),
+ sample("mask-or",4,"guided","OR constant mask","ماسک ثابت OR","Set chosen bits without scratch memory; E returns to its original position.","بیت‌های انتخاب‌شده بدون حافظه کمکی یک می‌شوند؛ E به مقدار اولیه بازمی‌گردد.","AC ← AC ∨ 0x8001",maskInstructionBlock(0x8001,"or")!.map(x=>x.op).join("\n"),true),
+ sample("mask-xor",4,"guided","XOR constant mask","ماسک ثابت XOR","Complement only selected AC bits; every other bit and final E are preserved.","فقط بیت‌های انتخاب‌شده AC معکوس می‌شوند؛ دیگر بیت‌ها و E نهایی ثابت‌اند.","AC ← AC ⊕ 0xAAAA",maskInstructionBlock(0xaaaa,"xor")!.map(x=>x.op).join("\n"),true),
  sample("store-constant",10,"guided","Store a constant","ذخیره عدد ثابت","The sequence changes AC, then writes the value to memory.","توالی AC را تغییر می‌دهد و سپس مقدار را در حافظه می‌نویسد.","M[200] ← 1","CLA\nINC\nSTA 200",true),
 ];

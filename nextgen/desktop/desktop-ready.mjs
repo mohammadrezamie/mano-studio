@@ -595,6 +595,14 @@ async function ready(){
     await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="shift-native-status"]')?.dataset.status));
     if(document.querySelector('[data-testid="shift-native-status"]').dataset.status!=="match"||document.querySelector('[data-testid="shift-final"]').textContent!==expected)throw Error("Native shift lesson mismatch: "+id);
    }
+   // Exercise all three constant-mask lessons through the same actual native engine.
+   for(const [id,expected] of [["mask-and","005A · E=1"],["mask-or","A55B · E=1"],["mask-xor","0FF0 · E=1"]]){
+    document.querySelector('[data-example="'+id+'"]').click();
+    await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample===id);
+    await clickWhenEnabled('[data-testid="mask-native-verify"]',13);
+    await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="mask-native-status"]')?.dataset.status));
+    if(document.querySelector('[data-testid="mask-native-status"]').dataset.status!=="match"||document.querySelector('[data-testid="mask-final"]').textContent!==expected)throw Error("Native mask lesson mismatch: "+id);
+   }
    document.querySelector('[data-example="arithmetic-shift-right"]').click();
    await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample==="arithmetic-shift-right");
    const shiftInput=document.querySelector('[data-testid="shift-initial-ac"]');
