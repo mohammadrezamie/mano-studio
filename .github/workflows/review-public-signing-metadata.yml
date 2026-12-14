@@ -1,0 +1,50 @@
+name: Exact public Windows signing metadata preflight
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/review_public_signing_metadata.py'
+      - 'scripts/observe_windows_signing_metadata.ps1'
+      - 'scripts/test_review_public_signing_metadata.py'
+      - 'scripts/audit_retained_offline_candidate.py'
+      - 'scripts/audit_guarded_offline_review.py'
+      - 'docs/release-evidence/retained-offline-candidate-pins.json'
+      - 'docs/release-evidence/owner-offline-public-readback-20261214.json'
+      - '.github/workflows/review-public-signing-metadata.yml'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.repository == 'mohammadrezamie/mano-studio' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Synthetic rejection contracts
+        run: python -m unittest scripts.test_review_public_signing_metadata -v
+      - name: Inspect exact public Setup and original embedded members without execution
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          $seven=Join-Path $env:ProgramFiles '7-Zip/7z.exe'
+          if (!(Test-Path -LiteralPath $seven)) { $seven=(Get-Command 7z.exe -ErrorAction Stop).Source }
+          python -m scripts.review_public_signing_metadata --channel $env:CHANNEL --seven $seven --output "signing-$env:CHANNEL-review.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Public signing metadata review failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signing-${{ matrix.channel }}-metadata-review-not-approval
+          path: signing-${{ matrix.channel }}-review.json
+          if-no-files-found: error
+          retention-days: 30
