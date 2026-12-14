@@ -69,3 +69,138 @@ test("Delayed native export returns keyboard focus without moving it from anothe
   }
  }finally{await browser?.close();server.kill();}
 });
+
+const circuitFixture={
+ format:"mano-circuit",version:1,
+ nodes:[{id:"Fixture",type:"INPUT",x:200,y:200,value:1}],wires:[],
+};
+
+async function withCircuitWorkspace(port,run){
+ const origin="http://127.0.0.1:"+port;
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port",String(port),"--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let ready=false;
+  for(let n=0;n<80;n++){
+   if(server.exitCode!==null)break;
+   if(await fetch(origin).then(r=>r.ok,()=>false)){ready=true;break;}
+   await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  assert.ok(ready,"Circuit preview server did not start");
+  browser=await chromium.launch();
+  for(const [lang,width] of [["en",1100],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:850}});
+   try{
+    const requests=[],errors=[];
+    await context.route("**/*",route=>{
+     if(new URL(route.request().url()).origin===origin)return route.continue();
+     requests.push(route.request().url());return route.abort();
+    });
+    const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const read=File.prototype.arrayBuffer;window.pendingCircuitReads=[];window.pendingCircuitSaves=[];
+     File.prototype.arrayBuffer=function(){
+      return new Promise((resolve,reject)=>window.pendingCircuitReads.push({finish:()=>read.call(this).then(resolve,reject),reject}));
+     };
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="save_export_file")return new Promise((ok,no)=>window.pendingCircuitSaves.push({args,ok,no}));
+      return {};
+     }}};
+    },lang);
+    await page.goto(origin);const get=id=>page.getByTestId(id);
+    await get("nav-lab").click();
+    const focused=()=>page.evaluate(()=>document.activeElement?.dataset.testid??null);
+    async function status(id,text){
+     await page.waitForFunction(([id,text])=>document.querySelector('[data-testid="'+id+'"]')?.textContent?.includes(text),[id,text]);
+    }
+    await run({page,get,focused,status,lang});
+    assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+}
+
+test("Circuit file reading returns focus only to the surviving owner and keeps edited work",()=>withCircuitWorkspace(4471,async({page,get,focused,status,lang})=>{
+ const cancel=get("project-cancel-import");
+ const nodes=()=>page.locator("[data-node]").evaluateAll(items=>items.map(node=>node.getAttribute("data-node")));
+ const original=await nodes();
+ const file=body=>({name:"classroom.mano",mimeType:"application/json",buffer:Buffer.from(body)});
+ async function start(body,index){
+  await get("project-file").setInputFiles(file(body));
+  await page.waitForFunction(n=>window.pendingCircuitReads.length===n,index+1);
+  await cancel.focus();assert.equal(await focused(),"project-cancel-import");
+ }
+ const invalid=lang==="fa"?"نامعتبر":"Invalid circuit project";
+ const loaded=lang==="fa"?"بارگذاری شد":"Project loaded";
+ await start("{",0);
+ await page.evaluate(()=>window.pendingCircuitReads[0].finish());
+ await status("project-status",invalid);
+ assert.equal(await focused(),"project-open");
+ assert.equal(await get("project-open").getAttribute("aria-describedby"),"project-read-status");
+ assert.deepEqual(await nodes(),original);
+ await start("{",1);
+ await get("project-new").focus();
+ await page.evaluate(()=>window.pendingCircuitReads[1].finish());
+ await status("project-status",invalid);
+ assert.equal(await focused(),"project-new","Read completion must not steal deliberate focus");
+ await start(JSON.stringify(circuitFixture),2);
+ await page.evaluate(()=>window.pendingCircuitReads[2].finish());
+ await status("project-status",loaded);
+ assert.equal(await focused(),"project-open");
+ assert.deepEqual(await nodes(),["Fixture"]);
+ await page.getByRole("button",{name:/^(Add component|افزودن قطعه) AND$/}).click();
+ const edited=await nodes();
+ await start(JSON.stringify(circuitFixture),3);
+ await page.evaluate(()=>window.pendingCircuitReads[3].finish());
+ await get("project-replace-keep").waitFor();
+ assert.equal(await focused(),"project-replace-keep","The consent prompt owns focus instead of the picker");
+ await page.keyboard.press("Escape");
+ assert.equal(await focused(),"project-open");
+ assert.deepEqual(await nodes(),edited);
+ await start(JSON.stringify(circuitFixture),4);
+ await cancel.press("Escape");
+ await status("project-status",lang==="fa"?"لغو شد":"Import cancelled");
+ assert.equal(await focused(),"project-open");
+ await page.evaluate(()=>window.pendingCircuitReads[4].finish());
+ assert.deepEqual(await nodes(),edited,"A late read cannot replace the cancelled edited circuit");
+}));
+
+test("Circuit native export preserves its snapshot and restores only owned keyboard focus",()=>withCircuitWorkspace(4472,async({page,get,focused,status,lang})=>{
+ const save=get("project-export");
+ const action=async(index)=>{
+  await save.focus();await save.press("Enter");
+  await page.waitForFunction(n=>window.pendingCircuitSaves.length===n,index+1);
+  assert.equal(await save.isDisabled(),true);
+  const args=await page.evaluate(i=>window.pendingCircuitSaves[i].args,index);
+  assert.equal(args.format,"mano");
+  assert.equal(args.fileName,"circuit.mano");
+  return JSON.parse(args.content);
+ };
+ const initial=await action(0);
+ await page.evaluate(()=>window.pendingCircuitSaves[0].ok(null));
+ await status("project-export-status",lang==="fa"?"ذخیره لغو شد":"Save cancelled");
+ assert.equal(await focused(),"project-export");
+ assert.ok(initial.payload.nodes.length>1);
+ assert.deepEqual(await action(1),initial);
+ const open=get("project-open");await open.focus();
+ await page.evaluate(()=>window.pendingCircuitSaves[1].no(Error("Synthetic export failure")));
+ await status("project-export-status","Synthetic export failure");
+ assert.equal(await focused(),"project-open","Failure must not take focus from the open button");
+ assert.deepEqual(await action(2),initial);
+ const add=page.getByRole("button",{name:/^(Add component|افزودن قطعه) AND$/});
+ await add.click();
+ await page.evaluate(()=>window.pendingCircuitSaves[2].ok("older.mano"));
+ await page.waitForFunction(()=>!document.querySelector('[data-testid="project-export"]').disabled);
+ assert.equal(await get("project-export-status").count(),0,"A stale save cannot label the newer circuit saved");
+ assert.equal(await add.evaluate(e=>document.activeElement===e),true);
+ const edited=await action(3);
+ assert.equal(edited.payload.nodes.length,initial.payload.nodes.length+1);
+ await get("nav-home").click();
+ await page.evaluate(()=>window.pendingCircuitSaves[3].ok("latest.mano"));
+ await page.waitForFunction(()=>document.activeElement?.dataset.testid==="nav-home");
+ await get("nav-lab").click();
+ await status("project-export-status","latest.mano");
+ assert.equal(await focused(),"nav-lab","Finishing away from the circuit cannot steal focus after returning");
+ assert.equal(await page.evaluate(()=>window.pendingCircuitSaves.length),4);
+}));
