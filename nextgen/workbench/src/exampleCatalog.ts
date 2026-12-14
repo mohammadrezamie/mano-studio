@@ -1,5 +1,6 @@
 import type {Mode} from "./rtl";
 import {maskInstructionBlock} from "./mask-experiment.js";
+import {divisionBlock} from "./division-experiment.js";
 import timedAddStore from "../../../examples/add_store_timed.rtl?raw";
 import untimedAddStore from "../../../examples/add_store_untimed.rtl?raw";
 import genericAddStore from "../../../examples/add_store.asm?raw";
@@ -43,5 +44,8 @@ export const rtlExamples:RtlExample[]=[
  sample("mask-and",4,"guided","AND constant mask","ماسک ثابت AND","Retain the selected low bits. The guided ring sequence preserves the original E at completion.","بیت‌های کم‌ارزش انتخاب‌شده حفظ می‌شوند. در پایان توالی، E اولیه برمی‌گردد.","AC ← AC ∧ 0x00FF",maskInstructionBlock(0x00ff,"and")!.map(x=>x.op).join("\n"),true),
  sample("mask-or",4,"guided","OR constant mask","ماسک ثابت OR","Set chosen bits without scratch memory; E returns to its original position.","بیت‌های انتخاب‌شده بدون حافظه کمکی یک می‌شوند؛ E به مقدار اولیه بازمی‌گردد.","AC ← AC ∨ 0x8001",maskInstructionBlock(0x8001,"or")!.map(x=>x.op).join("\n"),true),
  sample("mask-xor",4,"guided","XOR constant mask","ماسک ثابت XOR","Complement only selected AC bits; every other bit and final E are preserved.","فقط بیت‌های انتخاب‌شده AC معکوس می‌شوند؛ دیگر بیت‌ها و E نهایی ثابت‌اند.","AC ← AC ⊕ 0xAAAA",maskInstructionBlock(0xaaaa,"xor")!.map(x=>x.op).join("\n"),true),
+ sample("remainder-unsigned",10,"guided","Unsigned remainder by eight","باقیمانده بدون علامت بر هشت","Retain the lowest three bits by shifting left then right; E finishes clear.","سه بیت کم‌ارزش با شیفت چپ و سپس راست حفظ می‌شوند؛ E در پایان صفر است.","AC ← AC % 8",divisionBlock(3,"remainder")!.join("\n"),true),
+ sample("divide-identity",10,"guided","Unsigned division by one","تقسیم بدون علامت بر یک","Two CMA instructions preserve AC and E. No invented division opcode.","دو دستور CMA هر دو ثبات را حفظ می‌کنند؛ دستور تقسیم جدیدی وجود ندارد.","AC ← AC ÷ 1","CMA\nCMA",true),
+ sample("remainder-high",10,"guided","Unsigned remainder by 32768","باقیمانده بدون علامت بر ۳۲۷۶۸","Keep the low fifteen bits and clear E; the sign bit is treated as unsigned data.","پانزده بیت کم‌ارزش حفظ و E صفر می‌شود؛ بیت علامت به صورت داده بدون علامت است.","AC ← AC % 32768","CLE\nCIL\nCLE\nCIR",true),
  sample("store-constant",10,"guided","Store a constant","ذخیره عدد ثابت","The sequence changes AC, then writes the value to memory.","توالی AC را تغییر می‌دهد و سپس مقدار را در حافظه می‌نویسد.","M[200] ← 1","CLA\nINC\nSTA 200",true),
 ];

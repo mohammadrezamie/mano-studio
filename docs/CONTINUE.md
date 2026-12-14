@@ -1,3 +1,7 @@
+## 2026-12-14 — interactive unsigned quotient and remainder
+
+Four guided lessons expose bounded power-of-two division, editable bits, quotient/remainder partition, independent prediction, per-operation E effects and native replay. [Details](GEN2_DIVISION_LAB.md). Qualification pending; public releases unchanged.
+
 ## 2026-12-14 — interactive guided bitwise masks
 
 Three new mask lessons with direct bit controls, truth-function comparison, origin tracking through the E:AC ring, prediction, native verification and reproducible transfer. Reuse the qualified register-only trace oracle. [Details](GEN2_MASK_LAB.md). Qualification pending; no released asset changes.
