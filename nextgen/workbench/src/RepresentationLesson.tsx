@@ -1,4 +1,6 @@
 import {useLayoutEffect,useRef,useState} from "react";
+import {DataCodeLesson} from "./DataCodeLesson";
+import "./data-code-lesson.css";
 type Width=8|16;
 const questions=[
  {hex:"FF",width:8,choices:["255","−1","127"],answer:1,en:"The sign bit is set: 255 − 256 = −1.",fa:"بیت علامت یک است: ۲۵۵ منهای ۲۵۶ برابر منفی یک می‌شود."},
@@ -19,7 +21,7 @@ export function RepresentationLesson({lang}:{lang:"en"|"fa"}){
  const change=(value:number)=>{setWord(value);setGuess(null);setReveal(false);};
  function resize(next:Width){setWidth(next);change(word%(2**next));}
  function submit(){if(answers.some(a=>a===null)||submitted)return;pendingFocus.current=true;setSubmitted(true);const next=Math.max(best,score);setBest(next);try{localStorage.setItem(key,String(next));}catch{/* Optional local progress. */}}
- return <section id="representation-lesson" className="interactiveLesson" data-testid="representation-lesson">
+ return <><section id="representation-lesson" className="interactiveLesson" data-testid="representation-lesson">
  <div className="lessonBanner"><div><span className="eyebrow">{fa?"فصل ۳ · نمایش داده":"CHAPTER 3 · DATA REPRESENTATION"}</span><h2>{fa?"یک کلمه، دو تفسیر":"One word, two interpretations"}</h2><p>{fa?"هدف: تبدیل یک الگوی بیت به مبناهای مختلف و تشخیص مقدار علامت‌دار مکمل دو. پیش‌نیاز: توان‌های دو.":"Goal: convert a bit pattern between radices and interpret its two's-complement value. Prerequisite: powers of two."}</p></div><strong data-testid="repr-best">{best}/3</strong></div>
  <div className="seqControls"><button aria-pressed={width===8} data-testid="repr-8" onClick={()=>resize(8)}>8 bit</button><button aria-pressed={width===16} data-testid="repr-16" onClick={()=>resize(16)}>16 bit</button><button onClick={()=>change(0)}>{fa?"صفر":"Zero"}</button><button data-testid="repr-all" onClick={()=>change(range-1)}>{fa?"همه یک":"All ones"}</button><button onClick={()=>change(range/2)}>{fa?"بیت علامت":"Sign bit"}</button></div>
  <div className="representationBits" dir="ltr">{Array.from({length:width},(_,i)=>width-1-i).map(bit=><button key={bit} aria-label={"Bit "+bit} aria-pressed={!!(word&(2**bit))} data-testid={"repr-bit-"+bit} className={bit===width-1?"signBit":""} onClick={()=>change(word^(2**bit))}><small>{bit===width-1?"MSB":bit}</small><strong>{Number(!!(word&(2**bit)))}</strong></button>)}</div>
@@ -29,5 +31,5 @@ export function RepresentationLesson({lang}:{lang:"en"|"fa"}){
  {reveal&&<div className="lessonFeedback" role="status"><strong>{(guess==="negative")===negative?(fa?"درست":"Correct"):(fa?"نیاز به اصلاح":"Try again")}</strong><p dir="ltr">{negative?word+" − "+range+" = "+signed:word+" = "+signed}</p><p>{negative?(fa?"بیت پرارزش یک است؛ به اندازه ۲ به توان تعداد بیت‌ها کم کنید.":"MSB is one; subtract 2 to the power of the word width."):(fa?"بیت پرارزش صفر است؛ مقدار تغییر نمی‌کند.":"MSB is zero; the value is unchanged.")}</p></div>}
  <p className="hint">{fa?"تمرین هدایت‌شده: همه بیت‌ها را یک کنید و مقدار علامت‌دار را پیش‌بینی کنید. سپس فقط بیت علامت را خاموش کنید و تفاوت را ببینید.":"Guided exercise: set all bits, predict the signed value, then clear just the sign bit and compare."}</p>
  <div className="lessonExam"><h3>{fa?"آزمون مستقل":"Independent assessment"}</h3>{questions.map((q,i)=><fieldset key={q.hex}><legend dir="ltr">{q.width} bit · {q.hex}</legend><p>{fa?"مقدار علامت‌دار؟":"Signed value?"}</p><div className="lessonChoices">{q.choices.map((v,k)=><button key={v} data-testid={"repr-q-"+i+"-"+k} ref={i===0&&k===0?firstChoiceRef:undefined} aria-pressed={answers[i]===k} disabled={submitted} onClick={()=>setAnswers(a=>a.map((x,j)=>i===j?k:x))}>{v}</button>)}</div>{submitted&&<p>{answers[i]===q.answer?(fa?"درست: ":"Correct: "):(fa?"نادرست: ":"Incorrect: ")}{q[lang]}</p>}</fieldset>)}<button className="primary" data-testid="repr-submit" disabled={submitted||answers.some(a=>a===null)} onClick={submit}>{fa?"ثبت آزمون":"Submit assessment"}</button>{submitted&&<><div data-testid="repr-score" ref={scoreRef} role="group" tabIndex={-1} aria-label={fa?`نمره: ${score} از ${questions.length}`:`Score: ${score} of ${questions.length}`}><strong>{score}/3</strong></div><button onClick={()=>{pendingFocus.current=true;setAnswers(questions.map(()=>null));setSubmitted(false);}}>{fa?"آزمون مجدد":"Retake"}</button></>}</div>
- </section>;
+ </section><DataCodeLesson lang={lang}/></>;
 }
