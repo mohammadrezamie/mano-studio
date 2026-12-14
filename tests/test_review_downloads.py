@@ -24,11 +24,14 @@ def fixture():
 
 def test_exact_public_download_metadata():
     specs, data = fixture()
-    assert {s["tag"] for s in specs} == {"v1.0.0", "v1.1.0-beta.1", "v1.1.0-beta.2", "v1.0.1", "v1.1.0-beta.3"}
+    assert {"v1.0.0", "v1.1.0-beta.1", "v1.1.0-beta.2", "v1.0.1", "v1.1.0-beta.3", "v1.1.0-beta.4"} <= {s["tag"] for s in specs}
+    published = next(s for s in specs if s["tag"] == "v1.1.0-beta.4")
+    assert published["id"] == 482429000
+    assert published["assets"]["ManoStudio-Setup-v1.1.0-beta.4-x64.exe"] == "adb922572892be338f861db2e9078d94e72d7f59ae3732eda787c05c6e08a50e"
     assert check(specs, get=data.__getitem__) == []
 
 
-@pytest.mark.parametrize("beta_index", [1, 2, 4])
+@pytest.mark.parametrize("beta_index", [1, 2, 4, 5])
 @pytest.mark.parametrize("defect", ["draft", "wrong_channel", "wrong_tag", "missing_asset",
                                    "wrong_hash", "bad_url", "bad_state", "empty_asset", "wrong_latest", "wrong_head"])
 def test_reject_changed_publication(defect, beta_index):
@@ -60,7 +63,7 @@ def test_public_ledger_distinguishes_tag_from_packaged_checkout():
         validate_provenance(specs, ledger + "\n" + row)
 
 
-@pytest.mark.parametrize("beta_index", [1, 2, 4])
+@pytest.mark.parametrize("beta_index", [1, 2, 4, 5])
 @pytest.mark.parametrize("role", ["head", "checkout"])
 def test_remote_commit_tree_cannot_drift_from_package(role, beta_index):
     specs, data = fixture()
@@ -111,7 +114,7 @@ def test_download_center_keeps_current_evidence_in_the_correct_row():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     ledger = (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8")
     stable = RELEASE_URL + "v1.0.1/qualification.json"
-    beta = RELEASE_URL + "v1.1.0-beta.3/qualification.json"
+    beta = RELEASE_URL + next(s["tag"] for s in specs if s.get("recommended") and s["prerelease"]) + "/qualification.json"
     assert ledger.count(stable) == 1
     with pytest.raises(ValueError, match="Recommended download mismatch for Stable"):
         validate_links(specs, readme, ledger.replace(stable, beta, 1))
@@ -119,7 +122,7 @@ def test_download_center_keeps_current_evidence_in_the_correct_row():
 
 def test_current_full_offline_releases_have_no_portable_and_verify_sizes():
     specs, data = fixture()
-    current = [s for s in specs if s["tag"] in ("v1.0.1", "v1.1.0-beta.3")]
+    current = [s for s in specs if s.get("recommended")]
     assert len(current) == 2
     for s in current:
         assert len(s["assets"]) == 5
@@ -250,8 +253,11 @@ def test_anonymous_requests_do_not_attach_token(monkeypatch):
 
 
 def extension_record(channel="beta", tag=None, previous=None, release_id=990001):
-    tag = tag or ("v1.1.0-beta.4" if channel == "beta" else "v1.0.2")
-    previous = previous or ("v1.1.0-beta.3" if channel == "beta" else "v1.0.1")
+    current = next(s["tag"] for s in targets(ROOT) if s.get("recommended") and s["prerelease"] == (channel == "beta"))
+    major, minor, patch, stable, beta = version_key(current)
+    following = f"v{major}.{minor}.{patch+1}" if stable else f"v{major}.{minor}.{patch}-beta.{beta+1}"
+    tag = tag or following
+    previous = previous or current
     setup = f"ManoStudio-Setup-{tag}-x64.exe"
     return {
         "tag": tag, "channel": channel, "release_id": release_id,
@@ -277,7 +283,7 @@ def test_extension_preserves_history_and_advances_each_lane_independently():
     original = deepcopy(baseline)
     specs = extend_catalogue(baseline, extension(
         extension_record(), extension_record("stable", release_id=990004),
-        extension_record(tag="v1.1.0-beta.10", previous="v1.1.0-beta.4", release_id=990005)))
+        extension_record(tag="v1.1.0-beta.10", previous=extension_record()["tag"], release_id=990005)))
     assert baseline == original
     assert len(specs) == len(baseline) + 3
     assert {s["tag"] for s in specs if s.get("recommended")} == {"v1.0.2", "v1.1.0-beta.10"}
@@ -346,9 +352,9 @@ def test_extension_requires_monotonic_chain_and_strict_json(tmp_path):
     from scripts.check_review_downloads import extend_catalogue, read_extension, EXTENSION
     baseline = targets(ROOT)
     for records in [
-        (extension_record(), extension_record(tag="v1.1.0-beta.5", previous="v1.1.0-beta.4")),
-        (extension_record(), extension_record(tag="v1.1.0-beta.5", previous="v1.1.0-beta.3", release_id=990005)),
-        (extension_record(), extension_record(tag="v1.1.0-beta.4", previous="v1.1.0-beta.4", release_id=990005)),
+        (extension_record(), extension_record(tag="v1.1.0-beta.6", previous=extension_record()["tag"])),
+        (extension_record(), extension_record(tag="v1.1.0-beta.6", previous="v1.1.0-beta.3", release_id=990005)),
+        (extension_record(), extension_record(tag=extension_record()["tag"], previous=extension_record()["tag"], release_id=990005)),
     ]:
         with pytest.raises(ValueError):
             extend_catalogue(baseline, extension(*records))
