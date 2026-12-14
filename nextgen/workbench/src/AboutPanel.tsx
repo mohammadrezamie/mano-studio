@@ -1,4 +1,5 @@
 import {Info} from "lucide-react";
+import {dialogKeyboard} from "./dialogKeyboard";
 import {BrandMark} from "./BrandMark";
 declare const __MANO_DESKTOP_BUILD_IDENTITY__: Readonly<{version:string;channel:"preview"|"beta"|"stable"}>;
 const build=__MANO_DESKTOP_BUILD_IDENTITY__;
@@ -6,7 +7,7 @@ const channels={en:{preview:"Engineering preview",beta:"Beta",stable:"Stable"},f
 const team={en:["Seyed Mohammadreza Miremadi","Radin Zamiri","Aref Alipour","Hamidreza Sedaghi"],fa:["سید محمدرضا میرعمادی","رادین ضمیری","عارف علی‌پور","حمیدرضا صداقی"]};
 export function AboutPanel({lang,onClose}:{lang:"en"|"fa";onClose:()=>void}){
  const fa=lang==="fa";
- return <div className="overlay" onKeyDown={e=>{if(e.key==="Escape")onClose();}}><section className="glass dialog aboutDialog" role="dialog" aria-modal="true" aria-label={fa?"درباره مانو استودیو":"About Mano Studio"}>
+ return <div className="overlay"><section className="glass dialog aboutDialog" role="dialog" aria-modal="true" onKeyDown={e=>dialogKeyboard(e,onClose)} aria-label={fa?"درباره مانو استودیو":"About Mano Studio"}>
  <div className="logo big brandLogo"><BrandMark size={58}/></div><h1>{fa?"مانو استودیو":"Mano Studio"}</h1><p className="hint">{fa?"محیط مستقل مهندسی و آموزش معماری کامپیوتر · نسل دوم":"Independent computer architecture engineering and learning workbench · Generation 2"}</p>
  <dl className="aboutBuild">
   <div><dt>{fa?"نسخهٔ ساخت":"Build version"}</dt><dd><bdi dir="ltr" data-testid="about-build-version">{build.version}</bdi></dd></div>
