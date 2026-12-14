@@ -36,6 +36,12 @@ test("Large origin listings render bounded pages and deterministic search",()=>{
   assert.equal(filterOrigins(indexed,"s:"+i)[0].ordinal,i);
   assert.equal(filterOrigins(indexed,"o:"+(3*i-1))[0].ordinal,i);
  }
+ for(let i=1;i<=180;i++){
+  const first=(i*79)%12286+1,last=first+(i*13)%70;
+  const local=n=>String(n).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[d]);
+  const expected=raw.flatMap(([line,a,b])=>Array.from({length:b-a+1},(_,x)=>a+x).some(n=>first<=n&&n<=last)?[line]:[]);
+  assert.deepEqual(filterOrigins(indexed,"o:"+local(first)+"–"+local(last)).map(r=>r.ordinal),expected);
+ }
  assert.equal(originPage(indexed,999).rows.length,16);
  assert.equal(originPage(indexed,-1).page,0);
  assert.equal(originPage(indexed,0,101),null);
@@ -64,4 +70,32 @@ test("4096 origins and 4095 separator gaps remain bounded and exact",()=>{
  const c=originCoverage(raw,output);assert.equal(c.mapped,4096);assert.equal(c.total,8191);assert.equal(c.unmapped,4095);assert.equal(c.gaps.length,4095);
  for(let i=1;i<=4096;i++)assert.equal(originAnchorPage(raw,i),Math.floor((i-1)/20));
  for(let i=0;i<c.gaps.length;i++)assert.deepEqual(c.gaps[i],{first:2*i+2,last:2*i+2});
+});
+
+test("Origin search accepts localized coordinates and exact row ranges without changing literal previews",()=>{
+ const index=indexOrigins([
+  {line:2,ordinal:1,first:1,last:2},
+  {line:2,ordinal:2,first:4,last:5},
+  {line:5,ordinal:3,first:7,last:9},
+ ],"# note\nAC ← ۷\n\n\nHLT","# CLA\nAC ← 0\n\n# INC\nAC ← AC + 1\n\n# HLT\nS ← 0\n# end");
+ const result=query=>filterOrigins(index,query).map(row=>row.ordinal);
+ assert.deepEqual(result("s:۲"),[1,2]);
+ assert.deepEqual(result(" O :  ٢ "),[1]);
+ assert.deepEqual(result("o:۲–۴"),[1,2]);
+ assert.deepEqual(result("o:٣-٤"),[2]);
+ assert.deepEqual(result("s:۲ − ٥"),[1,2,3]);
+ assert.deepEqual(result("o:۳"),[]);
+ for(const query of ["s:۰","o:٥-٢","s:۹۰۰۷۱۹۹۲۵۴۷۴۰۹۹۲","o:۰-5"])assert.deepEqual(result(query),[]);
+ assert.deepEqual(result("AC ← ۷"),[1,2]);
+ assert.deepEqual(result("AC ← 7"),[]);
+});
+
+test("Origin previews do not cut supplementary code points in half",()=>{
+ for(const size of [178,179,180]){
+  const source="a".repeat(size)+"🔬x";
+  const [record]=indexOrigins([{line:1,ordinal:1,first:1,last:1}],source,source);
+  const expected="a".repeat(Math.min(size,180))+(size===178?"🔬":"")+"…";
+  assert.equal(record.sourcePreview,expected);
+  assert.equal(record.outputPreview,expected);
+ }
 });

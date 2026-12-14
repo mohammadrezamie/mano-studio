@@ -43,7 +43,15 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     await get("rtl-editor-toggle").click();
     assert.equal(await select("rtl-source"),"M[200] ← 1");
     await get("rtl-origin-search").fill("o:2");await page.waitForFunction(()=>document.querySelectorAll('[data-testid^="rtl-origin-row-"]').length===1);assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),1);
-    await get("rtl-origin-search").fill("s:2");await get("rtl-origin-row-3").waitFor();assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
+    await get("rtl-origin-search").fill(lang==="fa"?"s:۲":"s:2");await get("rtl-origin-row-3").waitFor();assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
+    await get("rtl-origin-search").fill(lang==="fa"?"o:٢–٣":"o:2–3");
+    await get("rtl-origin-row-1").waitFor({state:"detached"});
+    assert.equal(await get("rtl-origin-row-2").count(),1);
+    assert.match(await get("rtl-origin-search-status").textContent(),lang==="fa"?/۲/:/2 instructions/);
+    await get("rtl-origin-search").press("Escape");await get("rtl-origin-row-1").waitFor();
+    assert.equal(await get("rtl-origin-search").inputValue(),"");
+    assert.equal(await get("rtl-origin-search").evaluate(el=>document.activeElement===el),true);
+
     await page.setViewportSize({width:520,height:768});
     assert.equal(await get("rtl-origins").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
     await get("rtl-source").fill(source+"\n");assert.equal(await get("rtl-origins").count(),0);
@@ -53,6 +61,11 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     await get("reverse-origins").locator("summary").click();await get("reverse-origin-output-2").click();
     assert.equal(await select("reverse-output"),"# HLT\nS ← 0");
     await get("reverse-origin-source-1").click();assert.equal(await select("reverse-source"),"CLA");
+    await get("reverse-origin-search").fill(lang==="fa"?"o:۳–٤":"o:3–4");
+    await get("reverse-origin-row-1").waitFor({state:"detached"});
+    assert.equal(await get("reverse-origin-row-2").count(),1);
+    await get("reverse-origin-clear").click();await get("reverse-origin-row-1").waitFor();
+    assert.equal(await get("reverse-origin-search").evaluate(el=>document.activeElement===el),true);
     await get("reverse-origin-search").fill("o:7");await get("reverse-origin-row-1").waitFor({state:"detached"});assert.equal(await get("reverse-origin-list").locator("[data-testid^=reverse-origin-row-]").count(),0);
     await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0005\nEND");assert.equal(await get("reverse-origins").count(),0);
     await get("reverse-mode").selectOption("program");await get("reverse-convert").click();
