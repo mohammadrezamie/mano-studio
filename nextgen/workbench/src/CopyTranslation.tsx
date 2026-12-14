@@ -4,7 +4,7 @@ import "./translation-copy.css";
 
 type CopyState="idle"|"pending"|"copied"|"manual";
 /** One explicit user action; no clipboard reads, background writes or raw-output fallback. */
-export function CopyTranslation({id,lang,active,content,disabled,annotated}:{id:"rtl"|"reverse"|"shift"|"mask";lang:"en"|"fa";active:boolean;content:string;disabled:boolean;annotated:boolean}){
+export function CopyTranslation({id,lang,active,content,disabled,annotated}:{id:"rtl"|"reverse"|"shift"|"mask"|"division";lang:"en"|"fa";active:boolean;content:string;disabled:boolean;annotated:boolean}){
  const fa=lang==="fa";
  const [state,setState]=useState<CopyState>("idle");
  const generation=useRef(0);

@@ -1,0 +1,12 @@
+import type {ShiftFrame} from "./shift-lesson.js";
+import type {ShiftExperiment} from "./shift-experiment.js";
+export type DivisionOperation="quotient"|"remainder";
+export type DivisionLesson={op:DivisionOperation;power:number};
+export const divisionLessons:Readonly<Record<string,DivisionLesson|undefined>>;
+export const divisionOperations:readonly DivisionOperation[];
+export function divisionComparison(ac:number,e:number,power:number):{divisor:number;quotient:number;remainder:number;quotientE:number;remainderE:number}|null;
+export function divisionPrediction(ac:number,e:number,power:number,op:DivisionOperation,guess:unknown,carry:number):{acCorrect:boolean;eCorrect:boolean}|null;
+export function divisionBlock(power:number,op:DivisionOperation):string[]|null;
+export function divisionTrace(ac:number,e:number,power:number,op:DivisionOperation):ShiftFrame[]|null;
+export function divisionExperiment(ac:number,e:number,power:number,op:DivisionOperation):ShiftExperiment|null;
+export function divisionReplay(experiment:ShiftExperiment|null,language:"en"|"fa"):string|null;
