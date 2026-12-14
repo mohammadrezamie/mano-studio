@@ -1520,7 +1520,7 @@ test("React workbench: real interaction, separate lesson, persisted language and
   const rtlLibraryToggle=page.getByTestId("rtl-library-toggle");
   await rtlLibraryToggle.click();
   const declaredCatalogCount=Number(await rtlLibraryToggle.getAttribute("data-example-count"));
-  assert.equal(declaredCatalogCount,41);
+  assert.equal(declaredCatalogCount,43);
   assert.equal(await page.locator("[data-example]").count(),declaredCatalogCount);
   const exampleSearch=page.getByTestId("rtl-example-search");
   for(const [query,id] of [["ac<- m[ 100 ]","load"],["AC := AC'","complement"],["LDA I ۲۰۰","indirect"],["خواندن غيرمستقيم حافظه","indirect"],["پاك كردن انباره","clear"]]){
@@ -1558,9 +1558,10 @@ test("React workbench: real interaction, separate lesson, persisted language and
   }
   await exampleSearch.fill("");
   await page.getByTestId("rtl-example-category").selectOption("guided");
-  assert.equal(await page.locator("[data-example]").count(),22);
+  assert.equal(await page.locator("[data-example]").count(),24);
   await page.getByTestId("rtl-example-search").fill("scratch");
-  assert.equal(await page.locator("[data-example]").count(),1);
+  assert.deepEqual(await page.locator("[data-example]").evaluateAll(rows=>rows.map(row=>row.dataset.example).sort()),["multiply","multiply-scratch-full","multiply-scratch-zero","scratch-add","scratch-subtract"]);
+  await page.locator('[data-example="multiply"]').click();
   await page.getByTestId("rtl-library-load").click();
   assert.equal(await page.getByTestId("rtl-source").inputValue(),"AC ← 0");
   await page.getByTestId("rtl-example-cancel").click();

@@ -626,7 +626,7 @@ async function ready(){
     if(document.querySelector('[data-testid="division-native-status"]').dataset.status!=="match"||document.querySelector('[data-testid="division-final"]').textContent!==expected)throw Error("Native division lesson mismatch: "+id);
    }
    // Scratch multiplication checks every clock including actual memory reads/writes.
-   for(const id of ["multiply","multiply-scratch-zero","multiply-scratch-full"]){
+   for(const id of ["multiply","multiply-scratch-zero","multiply-scratch-full","scratch-add","scratch-subtract"]){
     document.querySelector('[data-example="'+id+'"]').click();
     await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample===id);
     await clickWhenEnabled('[data-testid="multiply-native-verify"]',13);

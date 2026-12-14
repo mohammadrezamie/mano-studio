@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {multiplyBlock,multiplyTrace,multiplyResult,multiplyPrediction,multiplyExperiment,verifyMultiplyExecution,multiplyReplay} from "../src/multiply-experiment.js";
+import {multiplyBlock,multiplyTrace,multiplyResult,multiplyPrediction,multiplyExperiment,verifyMultiplyExecution,multiplyReplay,scratchBlock,scratchTrace,scratchResult,scratchPrediction,scratchExperiment} from "../src/multiply-experiment.js";
 
 test("Every factor, multiple input boundaries and initial E values preserve the input in scratch and produce the independent low word",()=>{
  for(let factor=0;factor<=65535;factor++)for(const ac of [0,1,0x8000,0xffff,(factor*257+123)&65535])for(const e of [0,1]){
@@ -44,4 +44,29 @@ test("Exact scratch fixture verifies every clock and rejects changed fetches, op
  assert.equal(ex.clocks.length,45);
  assert.deepEqual(ex.clocks.filter(c=>c.read?.[0]===768).map(c=>c.read),[[768,0xa55b]]);
  assert.equal(multiplyReplay(null,"en"),null);
+});
+
+test("All scratch offsets and both operations produce independently checked low words and final ADD carry",()=>{
+ for(let operand=0;operand<=65535;operand++)for(const op of ["add","subtract"])for(const ac of [0,1,0x8000,0xffff,(operand*257+123)&65535])for(const e of [0,1]){
+  const frames=scratchTrace(ac,e,operand,op),last=frames.at(-1),delta=op==="add"?operand:(65536-operand)%65536;
+  const expected=op==="add"?ac+operand:ac-operand;
+  assert.equal(last.ac,(expected+65536)%65536);assert.equal(last.e,Number(ac+delta>65535));
+  assert.equal(last.scratch,ac);assert.equal(frames.at(-2).ac,delta);assert.equal(last.op,"ADD 300");
+  assert.equal(scratchResult(ac,e,operand,op).wide,expected);
+ }
+});
+test("Scratch offset constants and every-clock fixtures distinguish borrow and final carry",()=>{
+ assert.deepEqual(scratchBlock(0,"subtract"),["STA 300","CLA","ADD 300"]);
+ assert.deepEqual(scratchBlock(65535,"subtract"),["STA 300","CLA","CLE","INC","ADD 300"]);
+ assert.deepEqual(scratchPrediction(0,1,1,"subtract","FFFF",0),{acCorrect:true,eCorrect:true});
+ assert.deepEqual(scratchPrediction(1,1,1,"subtract","0000",1),{acCorrect:true,eCorrect:true});
+ assert.deepEqual(scratchPrediction(1,1,0,"subtract","0001",0),{acCorrect:true,eCorrect:true});
+ for(const op of ["add","subtract"])for(const operand of [0,1,2,32768,65535])for(const ac of [0,32768,65535])for(const e of [0,1]){
+  const ex=scratchExperiment(ac,e,operand,op),translation={assembly:ex.assembly,guidance:ex.guidance};
+  assert.ok(ex.clocks.length<=512);
+  assert.deepEqual(ex.clocks.filter(c=>c.write).map(c=>c.write),[[768,ac]]);
+  assert.deepEqual(ex.clocks.filter(c=>c.read?.[0]===768).map(c=>c.read),[[768,ac]]);
+  assert.deepEqual(verifyMultiplyExecution(ex,translation,reply(ex)),{clocks:ex.clocks.length,...ex.final});
+  const bad=reply(ex);bad.frames.find(f=>f.memory_read?.[0]===768).memory_read[1]^=1;assert.equal(verifyMultiplyExecution(ex,translation,bad),null);
+ }
 });

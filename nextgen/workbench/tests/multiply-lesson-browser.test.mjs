@@ -31,6 +31,12 @@ test("Scratch multiplication edits factors, tracks memory and gates verified tra
     await get("multiply-preset-0005").click();await get("multiply-replay").locator("summary").click();
     assert.equal(await get("multiply-send-cpu").isDisabled(),true);
     assert.equal(await get("multiply-replay-program").textContent(),multiplyReplay(multiplyExperiment(65535,1,5),lang));
+    await get("scratch-operation").selectOption("add");assert.equal(await get("multiply-final").innerText(),"0004 · E=1");assert.equal(await get("scratch-equation").innerText(),"65535 + 5 = 65540");
+    await get("scratch-operation").selectOption("subtract");assert.equal(await get("multiply-final").innerText(),"FFFA · E=1");
+    await get("multiply-preset-0000").click();assert.equal(await get("multiply-final").innerText(),"FFFF · E=0");
+    await get("multiply-last").click();assert.equal(await get("multiply-scratch").innerText(),"FFFF");
+    await get("multiply-predict").check();assert.equal(await get("scratch-equation").count(),0);
+    await get("multiply-guess").fill("FFFF");await get("multiply-guess-e").selectOption("0");await get("multiply-grade").click();assert.equal(await get("multiply-feedback").getAttribute("data-correct"),"true");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
    }finally{await page.close();}
    const nativePage=await browser.newPage({viewport:{width:720,height:900}});

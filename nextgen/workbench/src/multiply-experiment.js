@@ -5,7 +5,9 @@ import {parseShiftHex} from "./shift-lesson.js";
 export const multiplyLessons=Object.freeze({
  "multiply":Object.freeze({factor:5}),
  "multiply-scratch-zero":Object.freeze({factor:0}),
- "multiply-scratch-full":Object.freeze({factor:65535})
+ "multiply-scratch-full":Object.freeze({factor:65535}),
+ "scratch-add":Object.freeze({factor:0xffff,operation:"add"}),
+ "scratch-subtract":Object.freeze({factor:0xffff,operation:"subtract"})
 });
 const hex=n=>n.toString(16).toUpperCase().padStart(4,"0");
 const word=n=>Number.isInteger(n)&&n>=0&&n<=65535;
@@ -19,6 +21,49 @@ export function multiplyBlock(factor){
   if((factor>>bit)&1)block.push("ADD 300");
  }
  return block;
+}
+export const scratchOperations=Object.freeze(["multiply","add","subtract"]);
+export function scratchBlock(operand,operation){
+ if(!word(operand)||!scratchOperations.includes(operation))return null;
+ if(operation==="multiply")return multiplyBlock(operand);
+ const delta=operation==="add"?operand:(65536-operand)%65536;
+ const block=["STA 300","CLA"];
+ if(delta!==0){
+  block.push("CLE","INC");
+  for(let bit=30-Math.clz32(delta);bit>=0;bit--){
+   block.push("CIL");if((delta>>bit)&1)block.push("INC");
+  }
+ }
+ block.push("ADD 300");
+ return block;
+}
+export function scratchResult(ac,e,operand,operation){
+ if(!valid(ac,e,operand)||!scratchOperations.includes(operation))return null;
+ if(operation==="multiply")return multiplyResult(ac,e,operand);
+ const wide=operation==="add"?ac+operand:ac-operand,low=(wide+65536)%65536;
+ const delta=operation==="add"?operand:(65536-operand)%65536;
+ return {wide,low,high:Math.floor(wide/65536),overflow:wide<0||wide>65535,carry:Number(ac+delta>65535)};
+}
+export function scratchTrace(ac,e,operand,operation){
+ if(!valid(ac,e,operand)||!scratchOperations.includes(operation))return null;
+ if(operation==="multiply")return multiplyTrace(ac,e,operand);
+ let saved=0xa55a;
+ const frames=[{op:null,ac,e,scratch:saved,processed:null}];
+ for(const op of scratchBlock(operand,operation)){
+  if(op==="STA 300")saved=ac;
+  else if(op==="CLA")ac=0;
+  else if(op==="CLE")e=0;
+  else if(op==="INC")ac=(ac+1)%65536;
+  else if(op==="CIL"){const wide=ac*2+e;e=Math.floor(wide/65536);ac=wide%65536;}
+  else if(op==="ADD 300"){const wide=ac+saved;e=Math.floor(wide/65536);ac=wide%65536;}
+  frames.push({op,ac,e,scratch:saved,processed:null});
+ }
+ return frames;
+}
+export function scratchPrediction(ac,e,operand,operation,guess,carry){
+ const result=scratchResult(ac,e,operand,operation),answer=parseShiftHex(guess);
+ if(!result||answer===null||(carry!==0&&carry!==1))return null;
+ return {acCorrect:answer===result.low,eCorrect:carry===scratchTrace(ac,e,operand,operation).at(-1).e};
 }
 export function multiplyTrace(ac,e,factor){
  if(!valid(ac,e,factor))return null;
@@ -44,13 +89,16 @@ export function multiplyPrediction(ac,e,factor,guess,carry){
  if(!result||answer===null||(carry!==0&&carry!==1))return null;
  return {acCorrect:answer===result.low,eCorrect:carry===frames.at(-1).e};
 }
-const words=Object.freeze({"LDA 200":0x2200,"STA 300":0x3300,"ADD 300":0x1300,CLA:0x7800,CLE:0x7400,CME:0x7100,CIL:0x7040,HLT:0x7001});
+const words=Object.freeze({"LDA 200":0x2200,"STA 300":0x3300,"ADD 300":0x1300,CLA:0x7800,CLE:0x7400,CME:0x7100,CIL:0x7040,INC:0x7020,HLT:0x7001});
 export function multiplyExperiment(ac,e,factor){
- const frames=multiplyTrace(ac,e,factor);
+ return scratchExperiment(ac,e,factor,"multiply");
+}
+export function scratchExperiment(ac,e,factor,operation){
+ const frames=scratchTrace(ac,e,factor,operation);
  if(!frames)return null;
- const last=frames.at(-1),result=multiplyResult(ac,e,factor);
+ const last=frames.at(-1),result=scratchResult(ac,e,factor,operation);
  if(last.ac!==result.low||last.scratch!==ac)throw Error("Scratch multiplication model mismatch");
- const block=multiplyBlock(factor),prefix=["LDA 200","CLE",...(e?["CME"]:[])],ops=[...prefix,...block,"HLT"];
+ const block=scratchBlock(factor,operation),prefix=["LDA 200","CLE",...(e?["CME"]:[])],ops=[...prefix,...block,"HLT"];
  const image=[...ops.map((op,i)=>[256+i,words[op]]),[512,ac],[768,0xa55a]];
  const clocks=[],memory=new Map(image);
  let initialAc=0,initialE=0,step=0;
@@ -67,7 +115,7 @@ export function multiplyExperiment(ac,e,factor){
   initialAc=final.ac;initialE=final.e;
  }
  if(clocks.length>512||step!==block.length)throw Error("Unbounded scratch fixture");
- return {rtl:"AC ← AC × "+factor+" USING M[300]",assembly:block.join("\n"),guidance:"MANO_SEQUENCE_SCRATCH_WRAP16",
+ return {rtl:"AC ← AC "+({multiply:"×",add:"+",subtract:"-"}[operation])+" "+factor+" USING M[300]",assembly:block.join("\n"),guidance:"MANO_SEQUENCE_SCRATCH_WRAP16",
  program:["ORG 100",...ops,"ORG 200","HEX "+hex(ac),"ORG 300","HEX A55A","END"].join("\n"),image,clocks,steps:block.length,final:{ac:last.ac,e:last.e,scratch:last.scratch}};
 }
 const record=x=>typeof x==="object"&&x!==null&&!Array.isArray(x);
@@ -93,6 +141,6 @@ export function verifyMultiplyExecution(ex,translation,trace){
 export function multiplyReplay(ex,lang){
  if(!ex)return null;
  return buildGuidedAssembly({language:lang,guidance:ex.guidance,assembly:ex.program,notes:lang==="fa"?
- ["آزمایش مستقل ضرب؛ خانه ۳۰۰ عمداً بازنویسی می‌شود و E لزوماً سرریز کل ضرب نیست.","RTL: "+ex.rtl,"سقف ۵۱۲ چرخه؛ فقط برای برنامه مستقل با چیدمان نشان‌داده‌شده."]:
- ["Standalone multiplication; word 300 is deliberately overwritten and E is not necessarily the full product overflow.","RTL: "+ex.rtl,"512-clock limit; standalone program with the displayed layout only."]});
+ ["آزمایش مستقل حساب؛ خانه ۳۰۰ عمداً بازنویسی می‌شود و E از آخرین عملیات تأثیر می‌گیرد.","RTL: "+ex.rtl,"سقف ۵۱۲ چرخه؛ فقط برای برنامه مستقل با چیدمان نشان‌داده‌شده."]:
+ ["Standalone arithmetic; word 300 is deliberately overwritten and E follows the last operation.","RTL: "+ex.rtl,"512-clock limit; standalone program with the displayed layout only."]});
 }
