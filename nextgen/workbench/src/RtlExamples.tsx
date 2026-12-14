@@ -21,6 +21,8 @@ function searchKey(value:string){
   .replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\u200c/g," ")
   .replace(/<-|<=|:=|⟵|⇐|⟸|≔/g,"←").replace(/['’′]/g,"′")
   .replace(/،/g,",").replace(/؛/g,";")
+  .replace(/[&|^]/g,symbol=>symbol==="&"?"∧":symbol==="|"?"∨":"⊕")
+  .replace(/\s*([∨⊕])\s*/g,"$1")
   .replace(/\s*(<<|>>)\s*/g,"$1")
   .replace(/\s*([←′()[\],;:+×÷∧])\s*/g,"$1")
   .replace(/\s+/g," ").trim();
