@@ -541,13 +541,13 @@ test("Trace report saves selected historical or full native-recorded snapshots i
   for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
   browser=await chromium.launch();
   for(const lang of ["en","fa"]){
-   const page=await browser.newPage();
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
    try{
     await page.addInitScript(({lang,fixture})=>{
-     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.reportCalls=[];
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.reportCalls=[];window.reportDefer=false;
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="trace_cpu")return fixture;
-      if(command==="save_export_file"){window.reportCalls.push(args);return args.fileName;}
+      if(command==="save_export_file"){window.reportCalls.push(args);if(window.reportDefer)return new Promise((ok,no)=>{window.finishReport=ok;window.failReport=no;});return args.fileName;}
       return {};
      }}};
     },{lang,fixture:fixtures.halt});
@@ -576,8 +576,84 @@ test("Trace report saves selected historical or full native-recorded snapshots i
     await page.waitForFunction(()=>window.reportCalls.length===3);
     const csv=await page.evaluate(()=>window.reportCalls[2]);
     assert.equal(csv.format,"trace_csv");assert.equal(csv.content.trimEnd().split("\r\n").length,6);
+    const json=get("cpu-report-json"),csvButton=get("cpu-report-csv"),status=get("cpu-report-status");
+    await page.waitForFunction(()=>!document.querySelector('[data-testid="cpu-report-json"]').disabled);
+    await page.evaluate(()=>window.reportDefer=true);
+    await json.focus();await page.keyboard.press("Enter");
+    await page.waitForFunction(()=>window.reportCalls.length===4);
+    assert.equal(await json.isDisabled(),true);
+    assert.equal(await csvButton.isDisabled(),true);
+    await page.evaluate(()=>window.finishReport(null));
+    await status.filter({hasText:lang==="fa"?/لغو/:/cancelled/}).waitFor();
+    assert.equal(await json.evaluate(el=>document.activeElement===el),true,"Cancelled native trace report lost keyboard focus");
+    await csvButton.focus();await page.keyboard.press("Enter");
+    await page.waitForFunction(()=>window.reportCalls.length===5);
+    await get("cpu-report-scope").selectOption("selected");
+    await get("cpu-report-scope").focus();
+    assert.equal(await get("cpu-report-range").textContent(),"1 / 4");
+    await page.evaluate(()=>window.finishReport("stale-full-trace.csv"));
+    await page.waitForFunction(()=>!document.querySelector('[data-testid="cpu-report-csv"]').disabled);
+    assert.equal(await status.textContent(),"");
+    assert.equal(await get("cpu-report-scope").evaluate(el=>document.activeElement===el),true);
+    await json.focus();await page.keyboard.press("Enter");
+    await page.waitForFunction(()=>window.reportCalls.length===6);
+    await page.evaluate(()=>window.failReport(Error("fixture report failure")));
+    await status.filter({hasText:lang==="fa"?/خطای ذخیره/:/save failed/}).waitFor();
+    assert.equal(await json.evaluate(el=>document.activeElement===el),true);
+    const latest=JSON.parse(await page.evaluate(()=>window.reportCalls[5].content));
+    assert.equal(latest.selection,"historical_prefix");assert.equal(latest.frames.length,1);assert.equal(latest.source,"HLT");
     await clock("1 / 4");
     await get("cpu-source").fill("INC");assert.equal(await get("cpu-trace-report").count(),0);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
+
+test("CPU report bounds memory rows without truncating CSV or losing selected-clock scope",async()=>{
+ const url="http://127.0.0.1:4279";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4279","--strictPort"],{stdio:"ignore"});
+ const fixtures=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8"));
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const base=fixtures.halt;
+  const trace={...base,stop:"LIMIT",image:Array.from({length:130},(_,i)=>[i,i]),
+   frames:Array.from({length:130},(_,i)=>({...base.frames[i%4],memory_read:null,memory_write:[i,i%2?i:0xffff]}))};
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
+   try{
+    await page.addInitScript(({lang,trace})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.pageExports=[];
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="trace_cpu")return trace;
+      if(command==="save_export_file"){window.pageExports.push(args);return args.fileName;}
+      return {};
+     }}};
+    },{lang,trace});
+    const get=id=>page.getByTestId(id),rows=get("cpu-report-memory-row"),range=get("cpu-report-memory-page");
+    await page.goto(url);await get("nav-cpu").click();await get("cpu-source").fill("HLT");
+    await get("cpu-limit").selectOption("256");await get("cpu-run").click();await get("cpu-trace-report").waitFor();
+    assert.equal(await get("cpu-report-range").count(),0,"A closed report does not allocate its preview");
+    await get("cpu-trace-report").locator("summary").click();
+    await get("cpu-report-memory-empty").waitFor();
+    await get("cpu-report-scope").selectOption("all");
+    assert.equal(await rows.count(),64);assert.equal(await range.textContent(),"1–64 / 130");
+    const next=get("cpu-report-memory-next");
+    await next.focus();await page.keyboard.press("Enter");
+    assert.equal(await rows.count(),64);assert.match(await rows.first().innerText(),/040/);
+    await page.keyboard.press("Enter");
+    assert.equal(await range.textContent(),"129–130 / 130");assert.equal(await rows.count(),2);
+    assert.equal(await next.getAttribute("aria-disabled"),"true");
+    assert.equal(await next.evaluate(el=>document.activeElement===el),true);
+    await get("cpu-report-changed-only").check();
+    assert.equal(await range.textContent(),"1–64 / 65");assert.equal(await rows.count(),64);
+    await next.click();assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/080/);
+    await get("cpu-report-csv").click();await page.waitForFunction(()=>window.pageExports.length===1);
+    const csv=await page.evaluate(()=>window.pageExports[0].content);
+    assert.equal(csv.trimEnd().split("\r\n").length,132,"view paging and filtering do not truncate the CSV");
+    await get("cpu-report-scope").selectOption("selected");await get("cpu-report-memory-empty").waitFor();
+    assert.equal(await rows.count(),0);assert.equal(await range.count(),0);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}
