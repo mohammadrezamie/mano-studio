@@ -247,3 +247,126 @@ def test_anonymous_requests_do_not_attach_token(monkeypatch):
     assert calls[0][0].get_header("Authorization") is None
     assert calls[1][0].get_header("Authorization") == "Bearer synthetic-token"
     assert all(timeout == 20 for _, timeout in calls)
+
+
+def extension_record(channel="beta", tag=None, previous=None, release_id=990001):
+    tag = tag or ("v1.1.0-beta.4" if channel == "beta" else "v1.0.2")
+    previous = previous or ("v1.1.0-beta.3" if channel == "beta" else "v1.0.1")
+    setup = f"ManoStudio-Setup-{tag}-x64.exe"
+    return {
+        "tag": tag, "channel": channel, "release_id": release_id,
+        "previous_tag": previous, "head": "a"*40, "checkout": "b"*40, "tree": "c"*40,
+        "assets": {setup: [305000000, "d"*64], setup+".sha256": [100, "e"*64],
+                   "qualification.json": [1000, "f"*64], "Evergreen-Agreement.txt": [19475, "1"*64],
+                   "option-ext-0.2.0.crate": [7345, "2"*64]},
+        "publication_run_id": 990002, "readback_job_id": 990003,
+        "owner_approval": "https://github.com/mohammadrezamie/mano-studio/issues/1#issuecomment-2",
+        "full_offline_setup": True, "public_readback_verified": True,
+        "automatic_install_approved": False, "distribution": "unsigned-manual-only",
+    }
+
+
+def extension(*records):
+    return {"schema": 1, "scope": "subsequent-manual-offline-publications", "releases": list(records)}
+
+
+def test_extension_preserves_history_and_advances_each_lane_independently():
+    from copy import deepcopy
+    from scripts.check_review_downloads import extend_catalogue
+    baseline, data = fixture()
+    original = deepcopy(baseline)
+    specs = extend_catalogue(baseline, extension(
+        extension_record(), extension_record("stable", release_id=990004),
+        extension_record(tag="v1.1.0-beta.10", previous="v1.1.0-beta.4", release_id=990005)))
+    assert baseline == original
+    assert len(specs) == len(baseline) + 3
+    assert {s["tag"] for s in specs if s.get("recommended")} == {"v1.0.2", "v1.1.0-beta.10"}
+    assert [s["tag"] for s in specs if s.get("latest")] == ["v1.0.2"]
+    for s, old in zip(specs, baseline):
+        assert {k:v for k,v in s.items() if k not in ("recommended","latest")} == {
+            k:v for k,v in old.items() if k not in ("recommended","latest")}
+    # Build synthetic exact public readback for the extension, retaining every
+    # historical release. The monitor must reject drift in either generation.
+    for s in specs[len(baseline):]:
+        tag = s["tag"]
+        data["/releases/" + str(s["id"])] = {
+            "id": s["id"], "tag_name": tag, "draft": False, "prerelease": s["prerelease"],
+            "published_at": "fixture",
+            "assets": [{"name": n, "digest": "sha256:"+d, "size": s["sizes"][n],
+                        "state": "uploaded", "browser_download_url": RELEASE_URL+tag+"/"+n}
+                       for n,d in s["assets"].items()],
+        }
+        data["/git/ref/tags/" + tag] = {"object": {"type": "commit", "sha": s["head"]}}
+        for revision in (s["head"], s["checkout"]):
+            data["/git/commits/" + revision] = {"sha": revision, "tree": {"sha": s["tree"]}}
+    releases = [data["/releases/" + str(s["id"])] for s in specs]
+    data["/releases?per_page=100&page=1"] = releases
+    data["/releases/latest"] = next(r for r in releases if r["tag_name"] == "v1.0.2")
+    assert check_catalog(specs, data.__getitem__) == []
+    assert check(specs, data.__getitem__) == []
+    releases[-1]["assets"][0]["size"] += 1
+    assert check(specs, data.__getitem__) == ["v1.1.0-beta.10: asset identity mismatch"]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("tag", "v1.1.0-beta.3"), ("tag", "v1.1.0-beta.03"),
+    ("tag", "v1.0.0-beta.9"), ("channel", "stable"),
+    ("previous_tag", "v1.1.0-beta.2"), ("release_id", True),
+    ("release_id", 480893432), ("release_id", 0), ("head", "x"*40),
+    ("checkout", "b"*39), ("tree", None), ("publication_run_id", 0),
+    ("readback_job_id", True), ("owner_approval", "https://example.com/approval"),
+    ("full_offline_setup", False), ("public_readback_verified", 1),
+    ("automatic_install_approved", True), ("distribution", "signed-automatic"),
+    ("assets", {}), ("assets", []),
+])
+def test_extension_rejects_bad_record(field, value):
+    from scripts.check_review_downloads import extend_catalogue
+    record = extension_record()
+    record[field] = value
+    with pytest.raises(ValueError):
+        extend_catalogue(targets(ROOT), extension(record))
+
+
+@pytest.mark.parametrize("defect", ["small_setup","boolean_size","oversize","bad_digest","extra_asset","missing_asset"])
+def test_extension_rejects_bad_asset_inventory(defect):
+    from scripts.check_review_downloads import extend_catalogue
+    record = extension_record()
+    setup = f"ManoStudio-Setup-{record['tag']}-x64.exe"
+    if defect == "small_setup": record["assets"][setup][0] = 8000000
+    elif defect == "boolean_size": record["assets"]["qualification.json"][0] = True
+    elif defect == "oversize": record["assets"][setup][0] = 512*1024*1024+1
+    elif defect == "bad_digest": record["assets"][setup][1] = "G"*64
+    elif defect == "extra_asset": record["assets"]["portable.zip"] = [1000,"a"*64]
+    else: del record["assets"]["Evergreen-Agreement.txt"]
+    with pytest.raises(ValueError, match="Publication extension"):
+        extend_catalogue(targets(ROOT), extension(record))
+
+
+def test_extension_requires_monotonic_chain_and_strict_json(tmp_path):
+    from scripts.check_review_downloads import extend_catalogue, read_extension, EXTENSION
+    baseline = targets(ROOT)
+    for records in [
+        (extension_record(), extension_record(tag="v1.1.0-beta.5", previous="v1.1.0-beta.4")),
+        (extension_record(), extension_record(tag="v1.1.0-beta.5", previous="v1.1.0-beta.3", release_id=990005)),
+        (extension_record(), extension_record(tag="v1.1.0-beta.4", previous="v1.1.0-beta.4", release_id=990005)),
+    ]:
+        with pytest.raises(ValueError):
+            extend_catalogue(baseline, extension(*records))
+    for raw in ['{"schema":1,"schema":1,"scope":"subsequent-manual-offline-publications","releases":[]}',
+                ' '*(1024*1024+1)]:
+        path = tmp_path / EXTENSION
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(raw, encoding="utf-8")
+        with pytest.raises(ValueError):
+            read_extension(tmp_path)
+
+
+def test_extension_does_not_authorize_publication_or_change_current_downloads():
+    from scripts.check_review_downloads import extend_catalogue
+    baseline = targets(ROOT)
+    assert extend_catalogue(baseline, extension()) == baseline
+    newer = extend_catalogue(baseline, extension(extension_record()))
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    ledger = (ROOT / "docs/DOWNLOADS.md").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="Missing canonical public download"):
+        validate_links(newer, readme, ledger)

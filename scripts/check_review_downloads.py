@@ -66,8 +66,106 @@ def targets(root=ROOT):
                       "latest": channel == "stable", "recommended": True, "head": q["source"], "checkout": q["checkout"], "tree": q["tree"],
                       "assets": {k: v[1] for k, v in q["assets"].items()},
                       "sizes": {k: v[0] for k, v in q["assets"].items()}})
-    return specs
+    return extend_catalogue(specs, read_extension(root))
 
+
+
+# New manual releases extend the historical catalogue without rewriting its
+# frozen approval or readback records. This is a monitor input, NOT a publisher
+# or an approval mechanism. Signed feeds require a different reviewed contract.
+EXTENSION = "docs/release-evidence/subsequent-manual-publications.json"
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate publication JSON field: " + key)
+        result[key] = value
+    return result
+
+
+def read_extension(root):
+    path = root / EXTENSION
+    with path.open("rb") as stream:
+        raw = stream.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("Publication extension exceeds size bound")
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+
+
+def extend_catalogue(baseline, extension):
+    def require(ok, message):
+        if not ok:
+            raise ValueError("Publication extension: " + message)
+
+    def positive(value):
+        return type(value) is int and value > 0
+
+    def digest(value, length):
+        return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{" + str(length) + "}", value) is not None
+
+    require(isinstance(extension, dict) and set(extension) == {"schema", "scope", "releases"}
+            and type(extension["schema"]) is int and extension["schema"] == 1
+            and extension["scope"] == "subsequent-manual-offline-publications"
+            and isinstance(extension["releases"], list) and len(extension["releases"]) <= 500,
+            "invalid ledger structure")
+    specs = [dict(s) for s in baseline]
+    tags = {s["tag"] for s in specs}
+    ids = {s["id"] for s in specs}
+    previous = {}
+    for prerelease in (False, True):
+        current = [s for s in specs if s["prerelease"] is prerelease and s.get("recommended") is True]
+        require(len(current) == 1, "invalid baseline recommendation")
+        previous[prerelease] = current[0]
+    required = {"tag", "channel", "release_id", "previous_tag", "head", "checkout", "tree",
+                "assets", "publication_run_id", "readback_job_id", "owner_approval",
+                "full_offline_setup", "public_readback_verified", "automatic_install_approved",
+                "distribution"}
+    for record in extension["releases"]:
+        require(isinstance(record, dict) and set(record) == required, "invalid record fields")
+        tag, channel = record["tag"], record["channel"]
+        key = version_key(tag)
+        require(channel in ("stable", "beta") and (channel == "stable") is key[3], "channel mismatch")
+        beta = channel == "beta"
+        prior = previous[beta]
+        require(record["previous_tag"] == prior["tag"] and key > version_key(prior["tag"]),
+                "nonmonotonic or disconnected channel history")
+        release_id = record["release_id"]
+        require(positive(release_id) and release_id not in ids and tag not in tags, "duplicate release identity")
+        require(all(digest(record[k], 40) for k in ("head", "checkout", "tree")), "invalid source identity")
+        require(positive(record["publication_run_id"]) and positive(record["readback_job_id"]), "missing evidence identity")
+        require(isinstance(record["owner_approval"], str) and re.fullmatch(
+            r"https://github\.com/mohammadrezamie/mano-studio/issues/[1-9][0-9]*#issuecomment-[1-9][0-9]*",
+            record["owner_approval"]) is not None, "missing owner approval reference")
+        require(record["full_offline_setup"] is True and record["public_readback_verified"] is True
+                and record["automatic_install_approved"] is False
+                and record["distribution"] == "unsigned-manual-only", "unsupported distribution or approval state")
+        setup = f"ManoStudio-Setup-{tag}-x64.exe"
+        assets = record["assets"]
+        require(isinstance(assets, dict) and set(assets) == {setup, setup+".sha256",
+                "qualification.json", "Evergreen-Agreement.txt", "option-ext-0.2.0.crate"},
+                "unexpected asset inventory")
+        for size_hash in assets.values():
+            require(isinstance(size_hash, list) and len(size_hash) == 2 and positive(size_hash[0])
+                    and size_hash[0] <= 512 * 1024 * 1024 and digest(size_hash[1], 64),
+                    "invalid asset length or digest")
+        # A small runtime-required installer must never be recommended by this
+        # manual offline catalogue. The actual bundled-runtime proof is reviewed
+        # separately; size is only a conservative sanity check, not proof.
+        require(assets[setup][0] > 100 * 1024 * 1024, "Setup is too small for the current offline prerequisite contract")
+        spec = {"id": release_id, "tag": tag, "prerelease": beta,
+                "recommended": True, "latest": not beta,
+                **{k: record[k] for k in ("head", "checkout", "tree")},
+                "assets": {name: v[1] for name, v in assets.items()},
+                "sizes": {name: v[0] for name, v in assets.items()}}
+        prior["recommended"] = False
+        prior["latest"] = False
+        previous[beta] = spec
+        specs.append(spec)
+        tags.add(tag)
+        ids.add(release_id)
+    return specs
 
 
 # Check the complete anonymously visible catalogue, not only the known IDs.
