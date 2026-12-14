@@ -259,7 +259,7 @@ test("Restricted preference storage does not block startup or the update interfa
    window.__TAURI__={core:{invoke:async(command,args)=>{
     window.__manoStorageCheckCalls.push([command,args]);
     if(command==="update_center_status")return {app_version:"1.0.0",installed_channel:"stable",target:"windows-x86_64-nsis",supported:true,updater_configured:true,package_qualified:true,automatic_checks_enabled:false};
-    if(command==="check_for_update")return {ok:true,available:false,code:"UP_TO_DATE",channel:"stable",current_version:"1.0.0"};
+    if(command==="check_for_update")return {ok:true,available:false,code:"UP_TO_DATE",channel:"stable",current_version:"1.0.0",update:null};
     return {};
    }}};
   });
