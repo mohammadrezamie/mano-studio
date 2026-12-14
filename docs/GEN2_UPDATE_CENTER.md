@@ -10,6 +10,26 @@ Skipping bundle-type patching may affect automatic bundle-type detection. This r
 
 ---
 
+# Offline signed feed review — 14 December 2026
+
+The public Stable 1.0.1 and Beta 1.1.0-beta.3 full offline Setup packages remain unsigned manual downloads, not live updater targets. Owner confirmed GitHub MFA; no further owner-side action is requested at this stage. No production key, trusted Windows publisher, protected signing job or live feed is provisioned. The guarded native runtime still cannot fetch or install updates.
+
+A local engineering example, `nextgen/desktop/src-tauri/examples/review_update_feed.rs`, reuses the already locked Minisign verifier, SHA-256 implementation and core monotonic/channel policy. Run it against independently obtained public GitHub release JSON, final signed installer bytes, its exact published base64 Tauri signature sidecar, and the externally pinned public key (not a private key):
+
+```powershell
+cargo run --locked --manifest-path nextgen/desktop/src-tauri/Cargo.toml --example review_update_feed -- stable 1.0.1 release.json ManoStudio-Setup-v1.0.2-x64.exe ManoStudio-Setup-v1.0.2-x64.exe.sig public-key.pub KEY_SHA256_FROM_INDEPENDENT_REVIEW
+```
+
+This is a future command shape, not an available signed v1.0.2 release. Beta uses `beta` and the last qualified Beta version as baseline. The key fingerprint is SHA-256 of the canonical ASCII base64 public-key text without a final line ending. The signature sidecar's published digest/size include its exact original bytes. The local release snapshot must include GitHub's exact release ID, tag, public/prerelease flags, publication time, release body, and both uploaded installer/signature assets with their IDs, names, SHA-256, sizes and canonical download URLs. The release reviewer—not the input snapshot—must establish the real source and current previous-feed identity.
+
+The verifier streams a bounded installer through both Minisign and SHA-256, checks the authenticated version comment (exactly one canonical version), rejects incorrect keys, stale/cross-channel versions, modified bytes, swapped signatures, mismatched public asset metadata, duplicate target assets, unexpected URL and malformed or oversized input. It emits only a **review envelope** with a nested proposed manifest, deliberately not a Tauri-consumable top-level feed. It never writes a release, contacts GitHub, signs, executes an installer or changes readiness flags. Signature validity against the supplied pinned key is not independent proof of owner identity, Authenticode, published-byte readback, provenance, offline bootstrap, upgrade or data preservation. The report explicitly marks those outstanding approvals false. Do not copy the nested manifest into a public feed until the protected publication and independent qualification are separately established.
+
+Tests use independently generated synthetic non-executable bytes and deterministic disposable public-key/signature vectors for both lanes; no private key stored. The existing Windows desktop packaging CI runs the example's unit tests, including adversarial metadata, cryptographic replay, signature tampering, wrong key and input bounds. No new dependency or separate CI workflow. Graphify main index 25e6f3d; query/impact mapped `eligible()` and existing release reviewers, but weak linked Rust tests were not treated as proof; exact forward 9fa0422 source and locked upstream API were reviewed. See https://docs.rs/minisign-verify/0.3.0 and https://v2.tauri.app/plugin/updater/ for upstream interfaces.
+
+Next: define a protected release-only workflow and approved signer/profile; independently verify the signed application and final Setup, exact GitHub public readback and native channel-specific upgrade evidence, and prepare explicit feed-release inventory before publication. Owner key provisioning remains deferred until the secure secret workflow and provider application preflight are actionable. Preserve the existing monitor and do not whitelist unknown feed releases generally.
+
+---
+
 # Current release and updater integration contract — 6 December 2026
 
 **Published Stable v1.0.0 and Beta v1.1.0-beta.1 have no active native updater.** Guarded native integration and notifications are present in forward development (#403), not active in either public binary. Both readiness gates remain closed. The original #287 tag/filename assumptions are superseded by this contract.
