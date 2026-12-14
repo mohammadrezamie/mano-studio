@@ -960,3 +960,12 @@ snapshots, warning text, destination selection, and revision safeguards are
 unchanged. The bilingual compiled-browser regression exercises success,
 cancellation, rejection, another focused control, and switching workspaces.
 Installed Windows validation and release qualification are separate.
+
+### Forward workbench: portable export suggestions
+
+Check reserved Windows basenames on the final shortened stem, not only the
+original filename. Keep the 255-byte budget and do not duplicate the guided
+marker on re-export. Compiled-browser fixtures exercise bounded ASCII and
+Unicode imports with unchanged drafts, results and warning annotations.
+A separate generated filename matrix was checked by the real Rust suggestion
+validator; it did not open a native dialog or touch a user file.

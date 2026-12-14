@@ -30,3 +30,16 @@ status, and stale-result guards are unchanged. This covers source saves and
 the translators' standard and annotated file exports, not audit/trace reports.
 A browser regression uses delayed desktop-bridge responses in both languages;
 actual Windows native dialog behavior remains separate from this UI check.
+
+## Portable filenames for long or annotated source names
+
+The suggested export name is bounded before native Save As and checked again
+after byte clipping and trailing-space/dot removal. A valid imported filename
+can otherwise shorten to a reserved Windows basename when the guided export
+adds its longer suffix. Keep the existing protective prefix for such results,
+without widening the byte limit or weakening the native file chooser checks.
+If the source stem already ends in the guided marker, the annotated export
+adds that marker only once. The original source label, UTF-8 content, and
+guided annotations are not renamed or edited. The workbench regression covers
+the clipped basename and the single marker in addition to normalized Persian,
+non-BMP and multibyte suggestions.
