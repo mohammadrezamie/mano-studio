@@ -17,6 +17,7 @@ on:
       - 'release-approvals/gen2-beta2-runtime-required.json'
       - 'docs/release-evidence/owner-offline-public-readback-20261214.json'
       - 'docs/release-evidence/retained-offline-candidate-pins.json'
+      - 'docs/release-evidence/subsequent-manual-publications.json'
 permissions:
   contents: read
 jobs:
