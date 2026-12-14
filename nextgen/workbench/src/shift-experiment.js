@@ -1,6 +1,7 @@
 // Independent presentation oracle. The native translator and CPU are the
 // execution authority. No arbitrary assembly, memory writes or live debug slot.
 import {shiftLessonTrace,parseShiftHex} from "./shift-lesson.js";
+import {buildGuidedAssembly} from "./guided-export.js";
 const words=Object.freeze({CLA:0x7800,CLE:0x7400,CMA:0x7200,CME:0x7100,CIR:0x7080,CIL:0x7040,SPA:0x7010,HLT:0x7001});
 const hex=n=>n.toString(16).toUpperCase().padStart(4,"0");
 export const shiftDirections=Object.freeze(["left","right","arithmetic"]);
@@ -77,4 +78,19 @@ export function verifyShiftExecution(experiment,translation,trace){
  }
  if(index!==experiment.boundaries.length)return null;
  return {clocks:trace.frames.length,executed:experiment.steps,ac:experiment.final.ac,e:experiment.final.e};
+}
+
+// The executed body stays byte-for-byte identical; comments describe its scope.
+export function shiftReplayProgram(experiment,language){
+ if(!experiment)return null;
+ return buildGuidedAssembly({language,guidance:experiment.guidance,assembly:experiment.program,
+  notes:language==="fa"?[
+   "آزمایش مستقل شیفت؛ کد آماده‌سازی AC/E و دستور توقف نیز در برنامه وجود دارند.",
+   "RTL: "+experiment.rtl,
+   "سقف رد اجرا را روی ۵۱۲ چرخه بگذارید؛ معادل یک دستور یا چرخه ساعت نیست."
+  ]:[
+   "Standalone shift experiment with AC/E initialization and HLT.",
+   "RTL: "+experiment.rtl,
+   "Set trace limit to 512 clocks; not equivalent to a single instruction or clock."
+  ]});
 }

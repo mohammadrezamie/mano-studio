@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {shiftComparison,shiftExperiment,shiftPrediction,verifyShiftExecution} from "../src/shift-experiment.js";
+import {shiftComparison,shiftExperiment,shiftPrediction,verifyShiftExecution,shiftReplayProgram} from "../src/shift-experiment.js";
 import {shiftLessonTrace} from "../src/shift-lesson.js";
 
 test("All count/direction comparison formulas match step model across sampled words",()=>{
@@ -48,4 +48,19 @@ test("Verifier rejects malformed native replies, changed word, skip, boundary an
    const bad=reply(ex);mutate(bad);assert.equal(verifyShiftExecution(ex,translation,bad),null);
   }
  }
+});
+
+
+test("Annotated replay preserves exact generated instruction and data body in both languages",()=>{
+ for(const dir of ["left","right","arithmetic"])for(let n=0;n<=16;n++)for(const e of [0,1]){
+  const ex=shiftExperiment(0x8001,e,dir,n);
+  for(const lang of ["en","fa"]){
+   const replay=shiftReplayProgram(ex,lang);
+   assert.equal(replay.split("\n")[0],"# Mano Studio");
+   assert.equal(replay.split("\n")[2],"# "+ex.guidance);
+   assert.equal(replay.split("\n").filter(l=>!l.startsWith("#")).join("\n"),ex.program+"\n");
+   assert.equal(replay.includes("# RTL: "+ex.rtl+"\n"),true);
+  }
+ }
+ assert.equal(shiftReplayProgram(null,"en"),null);
 });

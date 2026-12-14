@@ -1,6 +1,6 @@
 ## 2026-12-14 — configurable shift experiments and native instruction-boundary verification
 
-Extend the six integrated shift examples with adjustable direction/count, side-by-side results, prediction-first exercises and stateless real translator/CPU verification. [Details](GEN2_SHIFT_EXPERIMENT.md). Forward qualification pending; no released asset changes.
+Extend the six integrated shift examples with adjustable direction/count, side-by-side results, prediction-first exercises, stateless real translator/CPU verification and annotated reproducible transfer to the CPU workspace with draft protection. The original #740 head passed all five integrated checks; the combined head preserves concurrent work and adds the transfer path. [Details](GEN2_SHIFT_EXPERIMENT.md). Combined qualification pending; no released asset changes.
 
 ## 2026-12-14 — guarded Windows Setup payload verification
 

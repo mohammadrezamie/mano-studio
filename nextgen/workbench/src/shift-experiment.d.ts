@@ -6,3 +6,5 @@ export function shiftComparison(ac:number,e:number,count:number):ShiftResult[]|n
 export function shiftPrediction(ac:number,e:number,direction:ShiftDirection,count:number,guess:unknown,carry:number):{acCorrect:boolean;eCorrect:boolean;expectedAc:number;expectedE:number}|null;
 export function shiftExperiment(ac:number,e:number,direction:ShiftDirection,count:number):ShiftExperiment|null;
 export function verifyShiftExecution(experiment:ShiftExperiment,translation:unknown,trace:unknown):{clocks:number;executed:number;ac:number;e:number}|null;
+
+export function shiftReplayProgram(experiment:ShiftExperiment|null,language:"en"|"fa"):string|null;

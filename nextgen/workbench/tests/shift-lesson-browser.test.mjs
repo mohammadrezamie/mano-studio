@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {chromium} from "playwright";
-import {shiftExperiment} from "../src/shift-experiment.js";
+import {shiftExperiment,shiftReplayProgram} from "../src/shift-experiment.js";
 test("Logical-shift mini-lab shows real bit changes, reset and locale independently of native IPC",async()=>{
  const url="http://127.0.0.1:4398",server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4398","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -53,6 +53,17 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     await get("shift-count").selectOption("0");assert.equal(await get("shift-feedback").count(),0);assert.equal(await get("shift-final").count(),0);
     await get("shift-predict").uncheck();assert.equal(await get("shift-final").innerText(),"A003 · E=1");
     assert.equal(await get("shift-native-verify").isDisabled(),true);
+    await get("shift-replay").locator("summary").click();
+    assert.equal(await get("shift-replay-program").innerText(),shiftReplayProgram(shiftExperiment(0xa003,1,"right",0),lang));
+    assert.equal(await get("shift-send-cpu").isDisabled(),true);
+    if(!await get("rtl-source").isVisible())await get("rtl-editor-toggle").click();
+    const beforeRtl=await get("rtl-source").inputValue();
+    await get("shift-load-rtl").click();
+    if(beforeRtl.length&&beforeRtl!=="AC ← AC >> 0"){
+     await get("rtl-example-cancel").click();assert.equal(await get("rtl-source").inputValue(),beforeRtl);
+     await get("shift-load-rtl").click();await get("rtl-example-confirm").click();
+    }
+    assert.equal(await get("rtl-source").inputValue(),"AC ← AC >> 0");assert.equal(await get("rtl-mode").inputValue(),"guided");
     await get("shift-explore").uncheck();assert.equal(await get("shift-final").innerText(),"FFFF · E=1");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     await get("rtl-example-search").fill("Clear accumulator");assert.equal(await get("shift-lesson").count(),0);
@@ -70,7 +81,8 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     }
     await nativePage.addInitScript(({lang,ex,frames})=>{
      localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
-     window.shiftMode="defer";window.shiftCalls=[];
+     window.shiftMode="defer";window.shiftCalls=[];window.shiftCopied=[];
+     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{if(window.shiftCopyBlocked)throw Error("blocked");window.shiftCopied.push(text);}}});
      window.__TAURI__={core:{invoke:async(command,args)=>{
       if(command==="translate_rtl"){
        window.shiftCalls.push(command);
@@ -98,7 +110,25 @@ test("Logical-shift mini-lab shows real bit changes, reset and locale independen
     await nativePage.evaluate(()=>window.shiftMode="ok");await get("shift-native-verify").click();
     await nativePage.waitForFunction(()=>document.querySelector('[data-testid="shift-native-status"]').dataset.status==="match");
     assert.deepEqual(await nativePage.evaluate(()=>window.shiftCalls),["translate_rtl","translate_rtl","translate_rtl","trace_cpu"]);
-    await get("shift-predict").check();assert.equal(await get("shift-native-status").count(),0);
+    await get("shift-replay").locator("summary").click();
+    const replay=shiftReplayProgram(ex,lang);
+    assert.equal(await get("shift-replay-program").innerText(),replay);
+    await get("shift-copy-output").click();await nativePage.waitForFunction(()=>window.shiftCopied.length===1);
+    assert.equal(await nativePage.evaluate(()=>window.shiftCopied[0]),replay);
+    await nativePage.evaluate(()=>window.shiftCopyBlocked=true);
+    await get("shift-copy-output").click();await get("shift-copy-fallback").waitFor();
+    assert.equal(await get("shift-copy-fallback").inputValue(),replay);
+    const previousCpu=await get("cpu-source").inputValue();
+    await get("shift-send-cpu").click();await get("cpu-rtl-cancel").click();
+    assert.equal(await get("cpu-source").inputValue(),previousCpu);
+    await get("nav-rtl").click();assert.equal(await get("shift-native-status").getAttribute("data-status"),"match");
+    await get("shift-send-cpu").click();await get("cpu-rtl-confirm").click();
+    assert.equal(await get("cpu-source").inputValue(),replay);
+    await get("cpu-incomplete-notice").waitFor();
+    assert.equal(await get("cpu-incomplete-choice").isChecked(),false);
+    assert.equal(await get("cpu-run").isDisabled(),true);
+    await get("nav-rtl").click();
+    await get("shift-predict").check();assert.equal(await get("shift-native-status").count(),0);assert.equal(await get("shift-replay").count(),0);
    }finally{await nativePage.close();}
   }
  }finally{await browser?.close();server.kill();}
