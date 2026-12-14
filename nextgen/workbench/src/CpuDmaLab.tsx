@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CPU_DMA_PROJECT_LIMIT,cpuDmaRecipeToDraft,draftToCpuDmaRecipe,writeCpuDmaProject,type CpuDmaDraft,type CpuDmaRecipe} from "./cpuDmaProject";
 import {equalCpuDmaDrafts,readCpuDmaDraft,rememberCpuDmaDraft} from "./cpuDmaSessionDraft";
 import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
@@ -79,6 +80,7 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  },[source,start,mode,direction,payload,schedule,watch]);
  const recipe=draftToCpuDmaRecipe({source,start,mode,direction,payload,schedule,watch});
  const watchList=recipe?.watch,valid=recipe!==null,blocked=busy||pending!==null;
+ const trackProjectSaveFocus=useNativeSaveFocus(Boolean(invoke)&&!pending,busy);
  function reset(){rev.current++;setComparison(null);setResult(null);setIndex(0);setError(false);setFileStatus(null);}
  async function run(compare=false){if(!invoke||!recipe||lock.current||pending)return;
   lock.current=true;const id=++rev.current;setBusy(true);setError(false);setComparison(null);setResult(null);setIndex(0);
@@ -104,13 +106,14 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  }
  function cancel(){restoreFocus.current=true;setPending(null);}
  function apply(){if(!pending)return;const d=cpuDmaRecipeToDraft(pending.recipe);reset();setSource(d.source);setStart(d.start);setMode(d.mode);setDirection(d.direction);setPayload(d.payload);setSchedule(d.schedule);setWatch(d.watch);restoreFocus.current=true;setPending(null);setFileStatus("loaded");}
- async function save(){
+ async function save(button:HTMLButtonElement){
   if(!recipe||lock.current||pending)return;
+  const settleFocus=trackProjectSaveFocus(button);
   lock.current=true;const id=++rev.current;setBusy(true);setFileStatus(null);
   try{const content=writeCpuDmaProject(recipe);
    if(invoke){const saved=await saveExportFile(content,"cpu-dma.mano","mano");if(id===rev.current)setFileStatus(saved?"saved":"cancelled");}
    else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="cpu-dma.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setFileStatus("downloaded");}
-  }catch{if(id===rev.current)setFileStatus("error");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+  }catch{if(id===rev.current)setFileStatus("error");}finally{settleFocus();lock.current=false;if(id===rev.current)setBusy(false);}
  }
  const f=result?.frames[index];
  return <section className="interactiveLesson" data-testid="cpu-dma-lab">
@@ -128,12 +131,12 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  <div className="seqControls">
  <button ref={open} data-testid="cpu-dma-open" disabled={blocked} onClick={()=>fileInput.current?.click()}>{fa?"باز کردن پروژه":"Open project"}</button>
  <input ref={fileInput} data-testid="cpu-dma-file" type="file" accept=".mano" hidden onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/>
- <button data-testid="cpu-dma-save" disabled={blocked||!valid} onClick={()=>void save()}>{fa?"ذخیره پروژه":"Save project"}</button>
+ <button data-testid="cpu-dma-save" aria-describedby={fileStatus?"cpu-dma-file-status":undefined} disabled={blocked||!valid} onClick={event=>void save(event.currentTarget)}>{fa?"ذخیره پروژه":"Save project"}</button>
  </div>
  <p className="hint">{fa?"فایل .mano ورودی‌ها و برنامه را برای اجرای دوباره ذخیره می‌کند؛ نتیجه یا وضعیت زنده ذخیره نمی‌شود.":"The .mano file stores replay inputs, not results or live state."}</p>
  <LabDraftRecoveryNotice lab="cpu-dma" lang={lang} unavailable={recoveryUnavailable}/>
  {pending&&<div role="group" data-testid="cpu-dma-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{fa?"جایگزینی تنظیمات فعلی با فایل":"Replace current inputs with"} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="cpu-dma-keep" onClick={cancel}>{fa?"حفظ تنظیمات":"Keep current"}</button><button data-testid="cpu-dma-apply" onClick={apply}>{fa?"باز کردن":"Replace"}</button></div>}
- {fileStatus&&<p role="status" data-testid="cpu-dma-file-status">{(fa?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",limit:"فایل بیش از حد بزرگ است؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",limit:"File too large; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus]}</p>}
+ {fileStatus&&<p role="status" id="cpu-dma-file-status" data-testid="cpu-dma-file-status">{(fa?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",limit:"فایل بیش از حد بزرگ است؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",limit:"File too large; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus]}</p>}
  <button className="primary" data-testid="cpu-dma-run" disabled={!invoke||blocked||!valid} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>
  <button data-testid="cpu-dma-compare" disabled={!invoke||blocked||!valid} onClick={()=>void run(true)}>{fa?"مقایسه دو روش انتقال":"Compare transfer modes"}</button>
  {comparison&&watchList&&<section className="architectureCompare" data-testid="cpu-dma-comparison">

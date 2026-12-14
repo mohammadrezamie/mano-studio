@@ -204,3 +204,55 @@ test("Circuit native export preserves its snapshot and restores only owned keybo
  assert.equal(await focused(),"nav-lab","Finishing away from the circuit cannot steal focus after returning");
  assert.equal(await page.evaluate(()=>window.pendingCircuitSaves.length),4);
 }));
+
+for(const [port,control,kind] of [[4473,"arch","architecture"],[4474,"micro","microprogram"],[4475,"cpu-dma","cpu-dma"]]){
+ test("Academy "+kind+" Save As keeps the initiating keyboard action",()=>withCircuitWorkspace(port,async({page,get,focused,status,lang})=>{
+  await get("nav-learn").click();
+  const id=control+"-save",save=get(id),fileStatus=control+"-file-status";
+  await save.waitFor();
+  async function start(index){
+   await save.focus();
+   await save.press("Enter");
+   await page.waitForFunction(count=>window.pendingCircuitSaves.length===count,index+1);
+   assert.equal(await save.isDisabled(),true);
+   const payload=await page.evaluate(i=>window.pendingCircuitSaves[i].args,index);
+   assert.equal(payload.fileName,kind+".mano");
+   assert.equal(payload.format,"mano");
+   const parsed=JSON.parse(payload.content);
+   assert.equal(parsed.format,"mano-project");
+   assert.equal(parsed.kind,kind);
+   assert.equal(parsed.version,1);
+   return payload.content;
+  }
+
+  const original=await start(0);
+  await page.evaluate(()=>window.pendingCircuitSaves[0].ok(null));
+  await status(fileStatus,lang==="fa"?"ذخیره لغو شد":"Save cancelled");
+  assert.equal(await focused(),id,"Cancel in the OS dialog returns ownership to the original action");
+
+  assert.equal(await start(1),original,"Cancellation preserves the exact editable project bytes");
+  await get("nav-learn").focus();
+  await page.evaluate(()=>window.pendingCircuitSaves[1].no(Error("Synthetic file write failure")));
+  await status(fileStatus,lang==="fa"?"ناموفق":"failed");
+  assert.equal(await focused(),"nav-learn","A failure cannot take focus from another action");
+
+  assert.equal(await start(2),original,"Failure must not replace the current project");
+  await page.evaluate(kind=>window.pendingCircuitSaves[2].ok(kind+".mano"),kind);
+  await status(fileStatus,lang==="fa"?"ذخیره شد":"saved");
+  assert.equal(await focused(),id);
+
+  assert.equal(await start(3),original);
+  await get("nav-home").click();
+  await page.evaluate(()=>window.pendingCircuitSaves[3].ok("old-academy-write.mano"));
+  await get("home-panel").waitFor();
+  assert.equal(await focused(),"nav-home","A completed save cannot focus an unmounted lab");
+  await get("nav-learn").click();
+  await save.waitFor();
+  assert.equal(await get(fileStatus).count(),0);
+  assert.equal(await focused(),"nav-learn");
+  assert.equal(await start(4),original,"Returning to the academy keeps the original project");
+  await page.evaluate(()=>window.pendingCircuitSaves[4].ok(null));
+  await status(fileStatus,lang==="fa"?"ذخیره لغو شد":"Save cancelled");
+  assert.equal(await focused(),id);
+ }));
+}
