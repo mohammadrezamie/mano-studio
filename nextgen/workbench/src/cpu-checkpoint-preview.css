@@ -5,3 +5,11 @@
 .cpuCheckpointPreview tr[data-program-counter="true"] {background:color-mix(in srgb,currentColor 10%,transparent)}
 .cpuCheckpointActions {display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-block:.6rem;min-width:0}
 .cpuCheckpointActions output {min-inline-size:0;overflow-wrap:anywhere}
+.cpuCheckpointSelected {display:block;margin-block:.6rem;font-weight:600;overflow-wrap:anywhere}
+.cpuCheckpointMarker {display:inline-block;margin-inline-start:.5rem;font:inherit;font-size:.82em;white-space:normal}
+.cpuCheckpointPreview tr[data-inspected="true"] th {border-inline-start:3px solid currentColor}
+.cpuCheckpointPreview button[aria-disabled="true"] {opacity:.65;cursor:default}
+.cpuCheckpointPreview tbody code {white-space:nowrap;overflow-wrap:normal;word-break:normal}
+@media (max-width:600px) {
+ .cpuCheckpointMarker {display:block;margin-inline-start:0;margin-block-start:.15rem}
+}

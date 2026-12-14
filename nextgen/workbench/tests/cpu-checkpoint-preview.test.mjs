@@ -34,16 +34,56 @@ test("Qt CPU checkpoint inspection preserves actual saved memory, source and the
    assert.equal(await get("cpu-checkpoint-steps").textContent(),"1");
    assert.equal(await stored("103").getAttribute("data-breakpoint"),"true");
    assert.equal(await preview.locator("tbody tr").count(),16);
+   const picked=get("cpu-checkpoint-selected-word"), toPc=get("cpu-checkpoint-jump-pc");
+   const nextStop=get("cpu-checkpoint-next-breakpoint"),prevStop=get("cpu-checkpoint-prev-breakpoint");
+   const assertSelected=async(address,word)=>{
+    assert.equal(await picked.getAttribute("data-address"),address);
+    assert.equal(await picked.getAttribute("data-word"),word);
+    assert.equal(await stored(address).getAttribute("data-inspected"),"true");
+    assert.equal(await preview.locator('tr[data-inspected="true"]').count(),1);
+   };
+   await assertSelected("101","1201");
+   assert.equal(await prevStop.getAttribute("aria-disabled"),"true");
+   await nextStop.press("Enter");
+   await assertSelected("103","7001");
+   assert.equal(await nextStop.evaluate(button=>document.activeElement===button),true);
+   await nextStop.press("Enter");
+   await assertSelected("FFF","7001");
+   assert.equal(await nextStop.getAttribute("aria-disabled"),"true");
+   await nextStop.press("Enter"); // No wraparound or lost keyboard focus at the top.
+   await assertSelected("FFF","7001");
+   assert.equal(await nextStop.evaluate(button=>document.activeElement===button),true);
+   await prevStop.press("Enter");
+   await assertSelected("103","7001");
+   await toPc.press("Enter");
+   await assertSelected("101","1201");
+   await get("cpu-checkpoint-memory-next").click();
+   await assertSelected("110","0000");
+   await get("cpu-checkpoint-memory-prev").click();
+   await assertSelected("100","2200");
+   await get("cpu-checkpoint-memory-address").fill(language==="fa"?"۲۰۲":"202");
+   await get("cpu-checkpoint-memory-address").press("Enter");
+   await assertSelected("202","0000");
    await get("cpu-checkpoint-memory-address").fill(language==="fa"?"۲۰۱":"201");
    await get("cpu-checkpoint-memory-address").press("Enter");
-   assert.equal(await stored("201").locator("td").first().textContent(),"0007");
+   await assertSelected("201","0007");
+   const wordCell=stored("201").locator("td").first();
+   assert.equal(await wordCell.textContent(),"0007");
+   for(const digits of [stored("201").locator("th code"),wordCell.locator("code")]){
+    assert.equal(await digits.evaluate(code=>{
+     const range=document.createRange();range.selectNodeContents(code);
+     return new Set([...range.getClientRects()].filter(rect=>rect.width>0).map(rect=>rect.top)).size;
+    }),1,"a hexadecimal address or word must not wrap between digits");
+   }
    assert.equal(await stored("202").locator("td").first().textContent(),"0000");
    await get("cpu-checkpoint-memory-address").fill("FFF");await get("cpu-checkpoint-memory-address").press("Enter");
    assert.equal(await stored("FFF").locator("td").first().textContent(),"7001");
    assert.equal(await stored("FFF").getAttribute("data-breakpoint"),"true");
    assert.equal(await get("cpu-checkpoint-memory-next").isDisabled(),true);
-   await get("cpu-checkpoint-memory-address").fill("1000");await get("cpu-checkpoint-memory-address").press("Enter");
-   await get("cpu-checkpoint-memory-error").waitFor();assert.equal(await stored("FFF").count(),1);
+   await get("cpu-checkpoint-memory-address").fill("1000");
+   await assertSelected("FFF","7001");
+   await get("cpu-checkpoint-memory-address").press("Enter");
+   await get("cpu-checkpoint-memory-error").waitFor();await assertSelected("FFF","7001");
    await get("cpu-checkpoint-source-toggle").click();
    assert.equal(await get("cpu-checkpoint-source").textContent(),original.payload.source);
    assert.equal(await get("cpu-checkpoint-source").getAttribute("dir"),"ltr");
@@ -52,6 +92,20 @@ test("Qt CPU checkpoint inspection preserves actual saved memory, source and the
    await get("cpu-checkpoint-source").press("Escape");
    assert.equal(await preview.count(),0);assert.equal(await get("home-project-open").evaluate(e=>document.activeElement===e),true);
    await open(halt);await preview.waitFor();assert.equal(await get("cpu-checkpoint-status").getAttribute("data-halted"),"true");
+   const noStops=structuredClone(original);noStops.payload.breakpoints=[];
+   await open(file("no-stops.mano",JSON.stringify(noStops)));await preview.getByText("no-stops.mano",{exact:true}).waitFor();
+   await assertSelected("101","1201");
+   assert.equal(await prevStop.getAttribute("aria-disabled"),"true");
+   assert.equal(await nextStop.getAttribute("aria-disabled"),"true");
+   await prevStop.press("Enter");await assertSelected("101","1201");
+   const unordered=structuredClone(original);unordered.payload.breakpoints=[0xFFF,0x103,0,0x101,0x202];
+   await open(file("unsorted-stops.mano",JSON.stringify(unordered)));await preview.getByText("unsorted-stops.mano",{exact:true}).waitFor();
+   await nextStop.press("Enter");await assertSelected("103","7001");
+   await nextStop.press("Enter");await assertSelected("202","0000");
+   await prevStop.press("Enter");await assertSelected("103","7001");
+   await prevStop.press("Enter");await assertSelected("101","1201");
+   await prevStop.press("Enter");await assertSelected("000","0000");
+   assert.equal(await prevStop.getAttribute("aria-disabled"),"true");
    for(const name of ["qt-label-i.mano","qt-label-x.mano","qt-data-only.mano","qt-long-label.mano"]){
     await open(await fixture(name));await preview.getByText(name,{exact:true}).waitFor();
     await get("cpu-checkpoint-source-toggle").click();assert.match(await get("cpu-checkpoint-source").textContent(),/ORG 100/);
