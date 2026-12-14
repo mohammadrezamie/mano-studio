@@ -1,3 +1,7 @@
+## 2026-12-14 — exact saved CPU word navigation
+
+The read-only Qt CPU checkpoint identifies the inspected address and its original word, even when the word is a sparse zero. Saved PC/breakpoint navigation is numeric, bounded and separate from the live CPU. Invalid or unsubmitted address input cannot remove the selection. Bilingual browser regressions use the actual saved Qt fixture plus unordered and empty breakpoint sets; they also retain exact source recovery, draft preservation and offline isolation. The installed smoke adds a native-hosted check on the same saved bytes. Local TypeScript, Vite, the focused Chromium scenarios and smoke script syntax passed; exact hosted browser and installed Windows qualification are separate gates. No format, engine, dependency, release or installer policy changed.
+
 ## 2026-12-14 — Assembly-to-RTL output fidelity and recovery
 
 The bilingual reverse editor identifies when the new listing leaves operand addresses in comments, distinct from inherited warnings. Explicit Addressed and Full Program retries use the original Assembly, preserve the prior output/format until a valid reply, and keep copied/saved warning bytes identical. See the [verification scope](GEN2_FULL_PROGRAM_RTL.md#recover-a-complete-result-from-the-current-assembly). No change to RTL semantics or downloaded releases.

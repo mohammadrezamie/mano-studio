@@ -1417,12 +1417,28 @@ async function ready(){
       sourceNode("cpu-checkpoint-inpr").textContent!=="9E"||
       sourceNode("cpu-checkpoint-preview").querySelector('[data-address="103"]')?.dataset.breakpoint!=="true")
      throw Error("Installed CPU snapshot did not preserve registers or breakpoint");
+   const nativeSelection=(address,word)=>{
+    const selected=sourceNode("cpu-checkpoint-selected-word");
+    return selected?.dataset.address===address&&selected?.dataset.word===word&&
+      sourceNode("cpu-checkpoint-preview").querySelector('[data-inspected="true"]')?.dataset.address===address;
+   };
+   await wait(()=>nativeSelection("101","1201"),"Installed saved PC word");
+   await clickWhenEnabled('[data-testid="cpu-checkpoint-next-breakpoint"]',70);
+   await wait(()=>nativeSelection("103","7001"),"Installed next saved breakpoint word");
+   await clickWhenEnabled('[data-testid="cpu-checkpoint-next-breakpoint"]',70);
+   await wait(()=>nativeSelection("FFF","7001")&&sourceNode("cpu-checkpoint-next-breakpoint").getAttribute("aria-disabled")==="true",
+              "Installed last saved breakpoint without wrapping");
+   await clickWhenEnabled('[data-testid="cpu-checkpoint-prev-breakpoint"]',70);
+   await wait(()=>nativeSelection("103","7001"),"Installed previous saved breakpoint word");
+   await clickWhenEnabled('[data-testid="cpu-checkpoint-jump-pc"]',70);
+   await wait(()=>nativeSelection("101","1201")&&sourceNode("cpu-checkpoint-steps").textContent==="1",
+              "Installed PC jump preserves saved instruction count");
    const cpuAddress=sourceNode("cpu-checkpoint-memory-address");
    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(cpuAddress,"201");
    cpuAddress.dispatchEvent(new Event("input",{bubbles:true}));
    await wait(()=>cpuAddress.value==="201","Installed memory address entry");
    cpuAddress.form.requestSubmit();
-   await wait(()=>sourceNode("cpu-checkpoint-preview").querySelector('[data-address="201"] td')?.textContent==="0007",
+   await wait(()=>nativeSelection("201","0007")&&sourceNode("cpu-checkpoint-preview").querySelector('[data-address="201"] td')?.textContent==="0007",
               "Installed CPU snapshot preserves manually edited memory");
    if(sourceNode("cpu-checkpoint-preview").querySelector('[data-address="202"] td')?.textContent!=="0000")
       throw Error("Installed CPU snapshot did not preserve sparse zero");
