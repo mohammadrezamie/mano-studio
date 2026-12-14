@@ -617,6 +617,14 @@ async function ready(){
     await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="mask-native-status"]')?.dataset.status));
     if(document.querySelector('[data-testid="mask-native-status"]').dataset.status!=="match"||document.querySelector('[data-testid="mask-final"]').textContent!==expected)throw Error("Native mask lesson mismatch: "+id);
    }
+   // Unsigned quotient/remainder: exact native data, including E rules.
+   for(const [id,expected] of [["divide-unsigned","52AD · E=1"],["remainder-unsigned","0003 · E=0"],["divide-identity","A55B · E=1"],["remainder-high","255B · E=0"]]){
+    document.querySelector('[data-example="'+id+'"]').click();
+    await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample===id);
+    await clickWhenEnabled('[data-testid="division-native-verify"]',13);
+    await wait(()=>["match","mismatch","error"].includes(document.querySelector('[data-testid="division-native-status"]')?.dataset.status));
+    if(document.querySelector('[data-testid="division-native-status"]').dataset.status!=="match"||document.querySelector('[data-testid="division-final"]').textContent!==expected)throw Error("Native division lesson mismatch: "+id);
+   }
    document.querySelector('[data-example="arithmetic-shift-right"]').click();
    await wait(()=>document.querySelector('[data-preview-example]')?.dataset.previewExample==="arithmetic-shift-right");
    const shiftInput=document.querySelector('[data-testid="shift-initial-ac"]');
