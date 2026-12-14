@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type KeyboardEvent} from "react";
+import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {beginHistory,commitHistory,undoHistory,redoHistory,type History} from "./architecture-history.js";
 import {restoreArchitectureDraft,rememberArchitectureDraft,fromProject,toProject,fingerprint,equalSnapshots,validSteps as stepsValid,type Snapshot} from "./architectureRecovery";
 import {ArchitectureCanvas} from "./ArchitectureCanvas";
@@ -56,6 +57,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   }
  },[pending,fileReading]);
  const blocked=busy||!!pending;
+ const trackProjectSaveFocus=useNativeSaveFocus(Boolean(invoke)&&!pending,busy);
  const lock=useRef(false),rev=useRef(0);useEffect(()=>()=>{rev.current++;},[]);
  const {parts,links}=graph,byId=new Map(parts.map(p=>[p.id,p]));
  const current=frames[index],validSteps=stepsValid(steps);
@@ -121,13 +123,14 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  const [moduleInitial,setModuleInitial]=useState("FFFE"),[moduleIncrement,setModuleIncrement]=useState("0001"),[moduleEnabled,setModuleEnabled]=useState(true);
  const moduleValid=[moduleInitial,moduleIncrement].every(v=>/^[0-9a-f]{1,4}$/i.test(v.trim()));
  function prepareComposition(){if(blocked||!moduleValid)return;const recipe=accumulatorMemoryRecipe(parseInt(moduleInitial,16),parseInt(moduleIncrement,16),moduleEnabled,16);const graph=compileModules(recipe);setPending({name:fa?"انباشتگر و بانک حافظه":"Accumulator and memory bank",project:{...graph,layout:syncLayout(graph.parts),recipe:validatedModuleRecipe(recipe,graph)},template:true});}
- async function save(){
+ async function save(button:HTMLButtonElement){
   if(!validSteps||lock.current||pending)return;
+  const settleFocus=trackProjectSaveFocus(button);
   lock.current=true;const id=++rev.current;setBusy(true);setStatus(null);
   try{const snapshot=historyRef.current.present;const content=writeArchitectureProject(toProject(snapshot));
    if(invoke){const saved=await saveExportFile(content,"architecture.mano","mano");if(id===rev.current){setStatus(saved?"saved":"cancelled");if(saved)setSavedFingerprint(fingerprint(snapshot));}}
    else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="architecture.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setStatus("downloaded");}
-  }catch{if(id===rev.current)setStatus("error");}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+  }catch{if(id===rev.current)setStatus("error");}finally{settleFocus();lock.current=false;if(id===rev.current)setBusy(false);}
  }
  async function saveAuthoringDraft(content:string):Promise<"saved"|"cancelled"|"downloaded">{
   if(lock.current||pending)throw Error("ARCH_BUSY");
@@ -190,7 +193,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  {fileReading&&<button type="button" ref={readCancel} data-testid="arch-cancel-read" onClick={cancelFileRead}
   onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cancelFileRead();}}}>{fa?"لغو خواندن فایل":"Cancel file read"}</button>}
  <input ref={file} data-testid="arch-file" type="file" accept=".mano" hidden onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/>
- <button data-testid="arch-save" disabled={blocked||!validSteps} onClick={()=>void save()}>{fa?"ذخیره مدار":"Save project"}</button></div>
+ <button data-testid="arch-save" aria-describedby={status?"arch-file-status":undefined} disabled={blocked||!validSteps} onClick={event=>void save(event.currentTarget)}>{fa?"ذخیره مدار":"Save project"}</button></div>
  <p className="hint">{fa?"ساختار، چیدمان و تعداد لبه‌ها ذخیره می‌شوند؛ نتایج باید دوباره محاسبه شوند. مدار ناقص نیز قابل ذخیره است.":"Topology, layout and edge count are saved; results must be recomputed. Incomplete drafts can be saved."}</p>
  <ModuleComposer lang={lang} active={recipe} steps={steps} blocked={blocked} onSaveDraft={saveAuthoringDraft} onApply={project=>setPending({name:fa?"پروژه ماژولی دلخواه":"Custom module project",project:{...project,layout:syncLayout(project.parts,historyRef.current.present.layout)},template:true})}/>
  {pending&&<div role="group" data-testid="arch-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{pending.template?(fa?"جایگزینی مدار با الگو":"Replace graph with template"):(fa?"جایگزینی مدار با فایل":"Replace graph with")} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="arch-keep" onClick={cancel}>{fa?"حفظ مدار فعلی":"Keep current"}</button><button data-testid="arch-apply" onClick={apply}>{fa?"جایگزینی":"Replace"}</button></div>}

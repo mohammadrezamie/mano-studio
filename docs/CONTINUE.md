@@ -1,3 +1,7 @@
+## 2026-12-14 — keep keyboard focus after Academy project saves
+
+Verify the Academy project-save focus batch against the current forward source. Tests exercise Architecture, Microprogram and CPU/DMA using deferred native save replies in both languages; the focus guard never restores to an unmounted lab or makes a second save. This changes neither the retained Beta 4 review artifact nor the public download path.
+
 ## 2026-12-14 — Circuit project file handoffs
 
 Check the current Circuit Lab file-focus pull request and its exact validation before merging. The keyboard path covers delayed reads and desktop-export replies, rejection, Escape cancellation, edited-circuit replacement and switching workspaces without stealing focus. Native export bytes, exact installer acceptance, and public updates remain separate. Keep the existing Stable and Beta downloads and the frozen Beta 4 review artifact unchanged.
