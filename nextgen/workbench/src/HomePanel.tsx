@@ -13,19 +13,18 @@ const items=[
  {id:"sequential",icon:Activity,kind:"lab",en:"Sequential lab",fa:"آزمایشگاه ترتیبی",enBody:"Explore flip-flops, registers, counters and timing waveforms.",faBody:"فلیپ‌فلاپ، ثبات، شمارنده و نمودار زمانی را بررسی کنید.",tags:"D JK SR T CLK Q flip flop counter clock شمارنده"},
  {id:"learn",icon:BookOpen,kind:"learn",en:"Learning academy",fa:"آکادمی یادگیری",enBody:"App guide, thirteen chapter introductions and interactive practice.",faBody:"راهنمای برنامه، درسنامه مقدماتی ۱۳ فصل و تمرین تعاملی.",tags:"Mano book chapter course help practice آموزش کتاب مانو"},
 ] as const;
-export type HomeProjectStatus="reading"|"cancelled"|"limit"|"invalid"|"unsupported";
+export type HomeProjectStatus="reading"|"cancelled"|"limit"|"invalid"|"unsupported"|"draft-changed"|"draft-unavailable";
 const fileStatus={
- en:{reading:"Reading project…",cancelled:"Project open cancelled. No draft was changed.",limit:"The project exceeds the supported size or component limit. No draft was changed.",invalid:"This file is not a valid supported Mano project. No draft was changed.",unsupported:"This Qt workspace is not supported here. Open it in the Qt edition; no draft was changed."},
- fa:{reading:"در حال خواندن پروژه…",cancelled:"باز کردن پروژه لغو شد. هیچ پیش‌نویسی تغییر نکرد.",limit:"اندازه یا تعداد قطعات پروژه بیش از حد مجاز است. هیچ پیش‌نویسی تغییر نکرد.",invalid:"این فایل یک پروژهٔ معتبر و پشتیبانی‌شدهٔ مانو نیست. هیچ پیش‌نویسی تغییر نکرد.",unsupported:"این محیط Qt اینجا پشتیبانی نمی‌شود. پروژه را در نسخهٔ Qt باز کنید. هیچ پیش‌نویسی تغییر نکرد."},
+ en:{"draft-changed":"The architecture draft changed after this preview. Nothing was replaced. Open the file again to review the current draft.","draft-unavailable":"The architecture draft could not be verified. No draft was changed. Inspect or save the current architecture before trying again.",reading:"Reading project…",cancelled:"Project open cancelled. No draft was changed.",limit:"The project exceeds the supported size or component limit. No draft was changed.",invalid:"This file is not a valid supported Mano project. No draft was changed.",unsupported:"This Qt workspace is not supported here. Open it in the Qt edition; no draft was changed."},
+ fa:{"draft-changed":"پیش‌نویس معماری پس از این پیش‌نمایش تغییر کرد. چیزی جایگزین نشد. برای بررسی پیش‌نویس فعلی، فایل را دوباره باز کنید.","draft-unavailable":"پیش‌نویس معماری قابل بررسی نبود. هیچ پیش‌نویسی تغییر نکرد. پیش از تلاش دوباره، معماری فعلی را بررسی یا ذخیره کنید.",reading:"در حال خواندن پروژه…",cancelled:"باز کردن پروژه لغو شد. هیچ پیش‌نویسی تغییر نکرد.",limit:"اندازه یا تعداد قطعات پروژه بیش از حد مجاز است. هیچ پیش‌نویسی تغییر نکرد.",invalid:"این فایل یک پروژهٔ معتبر و پشتیبانی‌شدهٔ مانو نیست. هیچ پیش‌نویسی تغییر نکرد.",unsupported:"این محیط Qt اینجا پشتیبانی نمی‌شود. پروژه را در نسخهٔ Qt باز کنید. هیچ پیش‌نویسی تغییر نکرد."},
 };
-export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectOpen,projectStatus,logicPreview,previewRevision,onCloseLogicPreview,architectureReplacement,onResolveArchitectureReplacement,onArchitecture}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;onCancelProjectOpen:()=>void;projectStatus:HomeProjectStatus|null;logicPreview:SavedLogicPreview|null;previewRevision:number;onCloseLogicPreview:()=>void;architectureReplacement:string|null;onResolveArchitectureReplacement:(replace:boolean)=>void;onArchitecture:()=>void}){
+export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectOpen,projectStatus,logicPreview,previewRevision,onCloseLogicPreview,architectureReplacement,onResolveArchitectureReplacement,onArchitecture}:{lang:"en"|"fa";onNavigate:(r:Workspace)=>void;native:boolean;onOpenProject:(file:File)=>void;onCancelProjectOpen:()=>void;projectStatus:HomeProjectStatus|null;logicPreview:SavedLogicPreview|null;previewRevision:number;onCloseLogicPreview:()=>void;architectureReplacement:string|null;onResolveArchitectureReplacement:(replace:boolean)=>boolean;onArchitecture:()=>void}){
  const fa=lang==="fa",[query,setQuery]=useState("");
  const fileInput=useRef<HTMLInputElement>(null),fileOpener=useRef<HTMLButtonElement>(null);
  const keepArchitecture=useRef<HTMLButtonElement>(null);
  useLayoutEffect(()=>{if(architectureReplacement!==null)keepArchitecture.current?.focus();},[architectureReplacement]);
  const resolveArchitecture=(replace:boolean)=>{
-  onResolveArchitectureReplacement(replace);
-  if(!replace)fileOpener.current?.focus();
+  if(!onResolveArchitectureReplacement(replace))fileOpener.current?.focus();
  };
  const cancelProjectOpen=()=>{onCancelProjectOpen();fileOpener.current?.focus();};
  const closePreview=()=>{onCloseLogicPreview();fileOpener.current?.focus();};

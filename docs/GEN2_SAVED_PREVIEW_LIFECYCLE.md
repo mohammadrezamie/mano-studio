@@ -17,3 +17,32 @@ valid architecture draft recoverable in the same tab. Keeping the draft or
 pressing Escape leaves it untouched. Selecting another file or leaving Home
 dismisses the old request. When no different recoverable draft exists, the
 project opens directly. This prompt does not save either project to disk.
+
+## Keep the right architecture draft
+
+Home's replacement prompt covers the exact recoverable session snapshot it
+showed against the selected file. If that snapshot changes or cannot be read
+again before confirmation, the old confirmation no longer opens the file.
+The current recoverable bytes are left alone and keyboard focus returns to
+the opener so the user can choose the file again. If recovery is already
+unreadable at selection, Home does not replace or remove it. The comparison
+is a same-session safety check, not a transaction or an assurance of
+persistence across profiles or application upgrades.
+
+In the architecture designer, a pending file read now has **Cancel file read**
+and Escape on that action. Cancelling leaves the graph, history, and recovery
+data intact and returns focus to Open project. Another file can be selected
+immediately. A late success or failure cannot release a newer operation's
+lock, open a replacement prompt or move focus. A current invalid completion
+returns focus only if the disappearing Cancel action owned it; a verified
+current file retains the normal Keep/Replace prompt and explicit edit path.
+This cancels application handling, not the underlying operating system read.
+File format, storage scope, trace semantics and native Save As are unchanged.
+
+Bilingual browser regression covers actual session bytes, stale confirmation,
+unreadable recovery, delayed file completion, focus and explicit new-file
+replacement at desktop and narrow widths. Graphify's indexed main
+`a2b6e4f58107cd175c4b54f9346552b5a7a6fc69` could not resolve the forward
+architecture and Home replacement symbols; the exact workbench, decoder,
+draft lifecycle and original browser tests were inspected directly. Native
+Windows release and offline installer gates remain separate.
