@@ -63,7 +63,13 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await page.evaluate(()=>window.deferClipboard=true);
     await get("rtl-audit-copy-report").focus();await page.keyboard.press("Enter");await page.waitForFunction(()=>typeof window.finishCopy==="function");
     for(const id of ["rtl-audit-save-report","rtl-audit-copy-report","rtl-audit-report-format","rtl-audit-run"])assert.equal(await get(id).isDisabled(),true);
-    await page.evaluate(()=>{window.finishCopy();window.deferClipboard=false;});await page.waitForFunction(()=>window.copiedReports.length===2);
+    const outputCopy=get("rtl-copy-output");
+    assert.equal(await outputCopy.getAttribute("aria-disabled"),"true","Report and output share the clipboard");
+    const releaseReport=await page.evaluate(()=>{window.reportFinish=window.finishCopy;return window.copiedReports.length;});
+    await outputCopy.dispatchEvent("click");
+    assert.equal(await page.evaluate(()=>window.finishCopy===window.reportFinish),true,"The blocked output must not start another clipboard request");
+    assert.equal(releaseReport,1);
+    await page.evaluate(()=>{window.reportFinish();window.deferClipboard=false;});await page.waitForFunction(()=>window.copiedReports.length===2);
     assert.equal(await page.evaluate(()=>window.copiedReports[1]),expectedCsv);
     await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-copy-report"]')?.disabled===false);
     assert.equal(await get("rtl-audit-copy-report").evaluate(el=>document.activeElement===el),true,"Audit copy lost keyboard focus");

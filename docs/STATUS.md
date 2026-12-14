@@ -1,3 +1,7 @@
+## 2026-12-14 — keep classroom clipboard actions in order
+
+Forward and reverse translation, guided lab listings, machine-word audit reports, and the manual download address now share one in-flight clipboard write per app window. Replacing a result, changing workspaces, or closing a dialog does not release a still-pending write. A second action stays keyboard-focusable where appropriate, explains the wait in English or Persian, and requires a fresh explicit activation after settlement. No automatic retry, clipboard read, external request, or change to export content. A compiled-browser regression reproduced the unlocked replacement on the previous tree; the new tests exercise source replacement, direction changes, reports and a closed download dialog through a controlled asynchronous clipboard boundary. Check the pull request for exact integration evidence. Public Stable/Beta downloads, signing and updater policy are unchanged.
+
 ## 2026-12-14 — exact build identification in About
 
 The bilingual About dialog shows the copyable canonical build version and the explicit Preview, Beta, or Stable build channel. The version is isolated left-to-right even in Persian. The frontend build rejects mismatched Tauri, Cargo and locked app version metadata; it never consults an update feed. Hosted installed smoke compares the About fields with the actual native package report. This is diagnostic information, not publisher authentication, signed updater trust, or release approval.

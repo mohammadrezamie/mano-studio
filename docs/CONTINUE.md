@@ -1,3 +1,7 @@
+## 2026-12-14 — clipboard ordering across classroom tools
+
+The shared write guard prevents two app copy actions from overlapping, even if the initiating panel disappears. The visible tool retains its own focus, error and manual-copy behavior; complete guided, reverse and audit payloads retain the existing export contract. Windows native clipboard behavior and fresh offline installer acceptance remain separate from browser fixtures. Keep the Beta 4 review package frozen; it does not contain this continuation.
+
 ## 2026-12-14 — scratch arithmetic workspace
 
 Expand the multiplication workspace to add and subtract every 16-bit operand, distinguish final ADD carry from mathematical overflow/borrow, and retain every-clock verification. Fix obsolete scratch catalogue search expectation. [Details](GEN2_MULTIPLY_LAB.md#scratch-addition-and-subtraction). Qualification pending.
