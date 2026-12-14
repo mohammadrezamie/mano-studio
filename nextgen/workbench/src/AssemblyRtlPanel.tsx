@@ -56,7 +56,8 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  const hasInheritedNotice=!!(inherited?.operands||inherited?.data||inherited?.layout||inherited?.guided);
  const outputNotes=[losesOperands?OPERAND_LOSS_ID:"",losesProgram?PROGRAM_LOSS_ID:"",
   hasInheritedNotice?INHERITED_NOTICE_ID:""].filter(Boolean).join(" ")||undefined;
- const actionsBlocked=busy||reading||exporting||!!pending;
+ const conversionBlocked=busy||reading||!!pending;
+ const actionsBlocked=conversionBlocked||exporting;
  const outputFile=useMemo(()=>{if(!result)return null;return new TextEncoder().encode(result.rtl).length<SOURCE_LIMIT_BYTES?result.rtl+"\n":result.rtl;},[result]);
  const fileButton=useRef<HTMLButtonElement>(null),cancelReadButton=useRef<HTMLButtonElement>(null);
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
@@ -107,8 +108,10 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
   finally{if(id===revision.current){restoreSourceReadFocus(cancelReadButton.current,fileButton.current);setReading(false);}}
  }
  async function convert(target:ReverseMode=mode){
-  if(!native||desktopSourceBlocked||actionsBlocked||!source.trim())return;
   const recovering=target!==mode;
+  // Save As owns the older snapshot. A normal translation of the current
+  // draft stays available; only the result's recovery shortcuts wait for it.
+  if(!native||desktopSourceBlocked||conversionBlocked||(recovering&&exporting)||!source.trim())return;
   // A different rendering may fail (for example on a larger formatted
   // listing). Keep the original result and its format until a valid reply.
   if(recovering)formatControl.current?.focus();
@@ -154,7 +157,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  <div className="rtlDirection"><button data-testid="direction-forward" onClick={onForward}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  <div className="rtlActions"><label><span>{fa?"نوع خروجی":"Output format"}</span><select ref={formatControl} data-testid="reverse-mode" value={mode} onChange={e=>{invalidate();setMode(e.target.value as ReverseMode);}}><option value="compact">{fa?"فشرده، با آدرس دقیق":"Compact, exact operands"}</option><option value="program">{fa?"برنامه کامل؛ حفظ داده و چیدمان":"Full program; preserve data and layout"}</option><option value="addressed">{fa?"زمان‌دار، با حفظ آدرس":"Timed, preserve operands"}</option><option value="timed">{fa?"زمان‌دار، همراه واکشی":"Timed, with fetch"}</option><option value="execution">{fa?"زمان‌دار، فقط اجرا":"Timed execution only"}</option><option value="untimed">{fa?"ریزعملیات بدون زمان":"Untimed microoperations"}</option></select></label>
  <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button ref={fileButton} type="button" data-testid="reverse-open-source" onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button>{reading&&<CancelSourceRead scope="reverse" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="reverse-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget,true)}><Download size={16}/>{fa?"ذخیره ورودی اسمبلی":"Save assembly source"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
- <button className="primary" data-testid="reverse-convert" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={!native||desktopSourceBlocked||actionsBlocked||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
+ <button className="primary" data-testid="reverse-convert" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={!native||desktopSourceBlocked||conversionBlocked||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
  {!native&&<p className="hint">{fa?"تبدیل واقعی در نسخه دسکتاپ انجام می‌شود.":"Actual translation is available in the desktop app."}</p>}
  {pending&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی متن اسمبلی":"Replace Assembly source"} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveReplacement(false);}
@@ -177,7 +180,7 @@ export function AssemblyRtlPanel({lang,active,onForward,onUseRtl,sourceProject,o
  {result&&outputFile!==null&&<CopyTranslation id="reverse" lang={lang} active={active} content={outputFile} disabled={actionsBlocked} annotated={losesOperands||losesProgram||hasInheritedNotice}/>}
  <SourceRecoveryNotice kind="asm" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked}/>
  <SourceRecoveryCopy<ReverseMode> kind="asm" lang={lang} active={active} disabled={busy||reading||exporting||!!pending} overLimit={sourceOverLimit} draft={{source,mode,sourceName:name}} modes={["compact","addressed","timed","execution","untimed","program"]} onRestore={copy=>{edit(copy.source);setName(copy.sourceName);setMode(copy.mode);}}/>
- <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||actionsBlocked} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget)}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
+ <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||conversionBlocked} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget)}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
  <span id={SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
  {fileError?<p data-testid="reverse-error" className="rtlError" role="alert">{fileError.code} · {localizeDiagnostic(fileError,lang).message}</p>
   :sourceDiagnostic&&(destinationLine===null

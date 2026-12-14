@@ -27,7 +27,11 @@ test("Reverse conversion reports new fidelity losses and explicitly retries with
      window.reverseRequests=[];window.savedOutputs=[];window.clipboardOutputs=[];
      Object.defineProperty(navigator,"clipboard",{value:{writeText:async content=>{window.clipboardOutputs.push(content);}}});
      window.__TAURI__={core:{invoke:async(command,args)=>{
-      if(command==="save_export_file"){window.savedOutputs.push(args.content);return "review.rtl";}
+      if(command==="save_export_file"){
+       window.savedOutputs.push(args.content);
+       if(window.deferExport)return await new Promise(resolve=>{window.finishReviewExport=()=>resolve("older-snapshot.rtl");});
+       return "review.rtl";
+      }
       if(command!=="translate_assembly")return {};
       window.reverseRequests.push({source:args.source,mode:args.mode});
       const result=Object.values(fixture).find(item=>item.source===args.source)?.results[args.mode];
@@ -116,6 +120,20 @@ test("Reverse conversion reports new fidelity losses and explicitly retries with
     assert.equal(await warning.count(),0,"inherited loss is not reported as a new omission");
     assert.equal(await exact.count(),0,"an already-lost operand cannot be restored by changing render mode");
     assert.equal(await copy.innerText(),lang==="en"?"Copy output with notes":"کپی خروجی همراه توضیحات");
+
+    await execute("numeric");
+    await page.evaluate(()=>{window.deferExport=true;});
+    await get("reverse-export").press("Enter");
+    await page.waitForFunction(()=>typeof window.finishReviewExport==="function");
+    assert.equal(await exact.isDisabled(),true,"Recovery shortcut is tied to the old output while its save is pending");
+    assert.equal(await get("reverse-convert").isEnabled(),true,"An older snapshot must not block an ordinary conversion");
+    await source.fill(fixture.fixed.source);
+    await get("reverse-convert").press("Enter");
+    await page.waitForFunction(text=>document.querySelector('[data-testid="reverse-output"]')?.value===text,fixture.fixed.results.execution.rtl);
+    await page.evaluate(()=>window.finishReviewExport());
+    await page.waitForFunction(()=>!document.querySelector('[data-testid="reverse-export"]')?.disabled);
+    assert.doesNotMatch(await get("reverse-status").innerText(),/older-snapshot\.rtl/);
+    assert.equal(await output.inputValue(),fixture.fixed.results.execution.rtl);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}
