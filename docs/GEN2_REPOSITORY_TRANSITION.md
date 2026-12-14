@@ -4,11 +4,13 @@
 
 | Lane | Branch / tag | Role |
 |---|---|---|
-| Public Stable | `v1.0.0` | Immutable published source, public downloads |
+| Public Stable | [`v1.0.1`](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1) | Current full offline manual Setup; GitHub Latest |
 | Stable maintenance | `release/gen2-stable-v1` | Next 1.0.x corrections, independent package qualification |
-| Public Beta | `v1.1.0-beta.1` | Immutable public prerelease; separate Windows install identity |
+| Public Beta | [`v1.1.0-beta.3`](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3) | Current full offline manual prerelease; separate Windows install identity |
 | Forward Beta | `develop/nextgen-v2` | Next Beta functionality and integration |
 | Main | `main` | Public entry point, active Gen 2 source and common governance |
+
+Current public assets, SHA-256 values and outstanding exact-package acceptance are maintained in [Verified downloads](DOWNLOADS.md). Historical tags are immutable. Current manual publication does not activate signed automatic installation or waive the offline installer design.
 
 The initial main import uses the exact published Gen 2 subtree from stable merge `2f645f859bea6196cbb38902e6513737203d9e2a` (tree `685a382e5ec754c77f4b456be2e21e8e4243e27f`). It does not import unqualified forward changes or overwrite release automation. The public tag is unchanged. The existing develop branch has concurrent changes; reconcile the frozen candidate and current develop before qualifying Beta, rather than resetting or force-pushing either branch. No Python/Qt product releases or feature development are required.
 
@@ -26,10 +28,10 @@ No destructive history rewrite, deletion of published releases, unverified publi
 
 The owner-approved unpublished Python drafts 460598745 and 460607136 (146 assets) were deleted successfully in [run 47572247297](https://github.com/mohammadrezamie/mano-studio/actions/runs/47572247297). The exact prior inventory is preserved in [historical metadata](archive/legacy-release-retirement.json). Public Gen 2 release 470656723 and its six assets and immutable tag were verified unchanged. The one-shot retirement workflow is removed from active main after success. No legacy source history is deleted; see [archive/gen1-python-qt](https://github.com/mohammadrezamie/mano-studio/tree/archive/gen1-python-qt). The public Stable logo is still the shipped v1.0.0 asset; the refined IC/M orbit is shipped in v1.1.0-beta.1.
 
-## Completed public Beta publication
+## Historical initial public Beta publication (6 December 2026)
 
-[Publication run 47613499627](https://github.com/mohammadrezamie/mano-studio/actions/runs/47613499627) succeeded. Public prerelease 470929760 was published at 05:32 UTC on 6 December 2026, with the six exact approved assets and immutable tag. Stable 470656723 remains Latest and its assets are unchanged. The frozen Beta source is distinct from the advancing develop branch. The public download check follows both official Release asset inventories, not obsolete temporary Gen 1 artifacts. No signed or automatic update capability is claimed.
+[Publication run 47613499627](https://github.com/mohammadrezamie/mano-studio/actions/runs/47613499627) succeeded. Public prerelease 470929760 was published at 05:32 UTC on 6 December 2026, with the six exact approved assets and immutable tag. Stable 470656723 was Latest at that checkpoint; the current Latest is v1.0.1. The frozen Beta source is distinct from the advancing develop branch. The public download check follows both official Release asset inventories, not obsolete temporary Gen 1 artifacts. No signed or automatic update capability is claimed.
 
-## Meaningful release grouping — 9 December 2026
+## Current public delivery checkpoint — 14 December 2026
 
-Apply [the latest owner milestone and zero-cost policy](PRODUCT_MILESTONES_AND_FREE_SIGNING.md). Keep the existing Stable 1.0.1 review candidate internal; preserve its tests and artifacts. Group ordinary minor fixes with coherent user-visible improvements. Urgent fixes retain independent qualification. No public asset changes in this governance update.
+[Publication and byte readback](https://github.com/mohammadrezamie/mano-studio/actions/runs/49176363746) succeeded for both restored full offline Setup packages, Stable 1.0.1 and Beta 3. The earlier internal Stable candidate and compact Beta 2 are historical evidence, not current recommended downloads. All current public assets are unsigned manual downloads; actual disconnected install/launch, runtime-present skip, upgrade, coexistence, rollback and complete settings/data preservation of these exact restored packages remain unverified. Automatic installation remains disabled. Follow the [binding owner release policy](RELEASE_POLICY.md) and [current download ledger](DOWNLOADS.md), including exact-byte, redistribution and trust boundaries. Preserve the independent Stable/forward Beta lanes, group routine improvements, and do not hold explicit owner-authorized manual publication for additional ordinary tests where the recorded risk acceptance applies.
