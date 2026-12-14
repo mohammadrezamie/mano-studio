@@ -9,6 +9,7 @@ import re
 import stat
 import subprocess
 import tempfile
+from threading import Event, Timer
 
 from check_guarded_setup_source import unique_object
 from gen2_candidate_pair import require
@@ -20,6 +21,8 @@ MPL_PATH = re.compile(r"notices/mpl-source/option-ext-[0-9]+\.[0-9]+\.[0-9]+\.cr
 LIMIT = 650 * 1024**2
 REQUIRED_LIMITS = {RUNTIME: 600 * 1024**2, APP: 100 * 1024**2, AGREEMENT: 1024**2}
 CHUNK = 1024**2
+LISTING_LIMIT = 4 * CHUNK
+READER_TIMEOUT = 180
 
 
 def record(value, limit):
@@ -44,17 +47,25 @@ def pins(value):
     }
 
 
-def files_equal(expected, stream, copy=None):
-    """Stop when the reviewed byte count is exceeded, before any archive parsing."""
-    total = 0
+def matches_pinned_prefix(expected, stream, copy=None):
+    """Hash exactly one bounded segment without depending on EOF."""
+    remaining = expected["bytes"]
     sha = hashlib.sha256()
-    for block in iter(lambda: stream.read(CHUNK), b""):
-        total += len(block)
-        require(total <= expected["bytes"], "Byte count exceeds reviewed pin")
+    while remaining:
+        block = stream.read(min(CHUNK, remaining))
+        if not block:
+            return False
+        remaining -= len(block)
         sha.update(block)
         if copy is not None:
             copy.write(block)
-    return total == expected["bytes"] and sha.hexdigest() == expected["sha256"]
+    return sha.hexdigest() == expected["sha256"]
+
+
+def files_equal(expected, stream, copy=None):
+    matched = matches_pinned_prefix(expected, stream, copy)
+    require(not stream.read(1), "Byte count exceeds reviewed pin")
+    return matched
 
 
 def listing_check(listing, members, setup_size):
@@ -65,18 +76,67 @@ def listing_check(listing, members, setup_size):
     # Detect a second entry with the same basename even when the path,
     # separator, or Windows case/trailing-dot spelling differs.
     candidates = {}
+    ordered_paths = []
     for block in body.strip().split("\n\n"):
         names = re.findall(r"^Path = (.+)$", block, re.M)
         if not names:
             continue
         require(len(names) == 1, "Ambiguous archive listing")
         name, = names
+        if name in members:
+            ordered_paths.append(name)
         norm = name.replace("\\", "/").rsplit("/", 1)[-1].rstrip(" .").casefold()
         candidates.setdefault(norm, []).append((name, re.findall(r"^Size = (.+)$", block, re.M)))
     for path, expected in members.items():
         key = path.rsplit("/", 1)[-1].casefold()
         require(candidates.get(key) == [(path, [str(expected["bytes"])])],
                 "Missing, duplicate, misplaced, or wrong-sized required member: " + path)
+    return tuple(ordered_paths)
+
+
+def verify_member_stream(stream, ordered_paths, members):
+    # 7-Zip writes selected NSIS members in archive order. Independent size
+    # and digest boundaries ensure a changed order or concatenation fails.
+    for path in ordered_paths:
+        require(matches_pinned_prefix(members[path], stream),
+                "Extracted bytes do not match reviewed member: " + path)
+    require(not stream.read(1), "Extra output after the last reviewed member")
+
+
+def read_archive(command, scratch, consume, timeout=READER_TIMEOUT):
+    """Consume bounded output directly and require a successful reader exit."""
+    expired = Event()
+    with subprocess.Popen(command, cwd=scratch, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as reader:
+        # A buffered read and wait can both block. Kill the direct reader on
+        # expiry so it cannot leave either operation waiting on its pipe.
+        def expire():
+            if reader.poll() is None:
+                expired.set()
+                reader.kill()
+
+        timer = Timer(timeout, expire)
+        timer.daemon = True
+        timer.start()
+        try:
+            result = consume(reader.stdout)
+            code = reader.wait()
+            if expired.is_set():
+                raise subprocess.TimeoutExpired(command, timeout)
+            if code:
+                raise subprocess.CalledProcessError(code, command)
+            return result
+        finally:
+            timer.cancel()
+            timer.join()
+            if reader.poll() is None:
+                reader.kill()
+
+
+def read_listing(stream):
+    result = stream.read(LISTING_LIMIT + 1)
+    require(len(result) <= LISTING_LIMIT, "NSIS listing exceeds review limit")
+    return result.decode("utf-8").replace("\r\n", "\n")
 
 
 def inspect(setup, extractor, expected):
@@ -92,22 +152,17 @@ def inspect(setup, extractor, expected):
                     "Setup SHA-256 does not match the reviewed pin")
         snapshot.chmod(0o400)
 
-        def run(args, output):
-            # Stream only. No path from the archive is ever used as an output
-            # pathname, and only the trusted reader process is started.
-            subprocess.run([str(extractor), *args], cwd=scratch, stdin=subprocess.DEVNULL,
-                           stdout=output, stderr=subprocess.DEVNULL, check=True, timeout=180)
-            output.seek(0)
-
-        with tempfile.TemporaryFile(dir=scratch) as out:
-            run(["l", "-slt", "-tNsis", "-sccUTF-8", "--", str(snapshot)], out)
-            listing = out.read(4 * CHUNK + 1)
-            require(len(listing) <= 4 * CHUNK, "NSIS listing exceeds review limit")
-            listing_check(listing.decode("utf-8").replace("\r\n", "\n"), members, setup_pin["bytes"])
-        for path, member in members.items():
-            with tempfile.TemporaryFile(dir=scratch) as out:
-                run(["x", "-so", "-spd", "-ssc", "-tNsis", "-sccUTF-8", "--", str(snapshot), path], out)
-                require(files_equal(member, out), "Extracted bytes do not match reviewed member: " + path)
+        # No shell, archive-defined output path, or temporary extracted file.
+        listing = read_archive(
+            [str(extractor), "l", "-slt", "-tNsis", "-sccUTF-8", "--", str(snapshot)],
+            scratch, read_listing,
+        )
+        ordered_paths = listing_check(listing, members, setup_pin["bytes"])
+        read_archive(
+            [str(extractor), "x", "-so", "-spd", "-ssc", "-tNsis", "-sccUTF-8", "--",
+             str(snapshot), *ordered_paths],
+            scratch, lambda stream: verify_member_stream(stream, ordered_paths, members),
+        )
     return {"schema": 1, "setup": setup_pin, "members": members, "static_payload_verified": True,
             "authenticode_verified": False, "actual_offline_install_verified": False,
             "upgrade_rollback_verified": False, "publisher_assent_verified": False,

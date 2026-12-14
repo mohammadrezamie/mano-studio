@@ -137,8 +137,12 @@ until the replacement is qualified.
 
 The source preflight above cannot prove what was embedded. Run the separate
 payload check with the exact Setup and a trusted, current 7-Zip executable that
-supports NSIS. Use a disposable review workspace able to hold a temporary copy
-of Setup and the largest member. The script starts only the archive reader,
+supports NSIS. Use a disposable review workspace able to hold one temporary Setup
+snapshot. One bounded listing selects the exact members; a single extraction
+pass hashes them from the reader's pipe in listed archive order, separately
+checking every pinned byte boundary. Members are not written to scratch.
+Missing, reordered, extra, or mismatched bytes fail; a reader that stalls
+or exits unsuccessfully cannot supply qualification evidence. The script starts only the archive reader,
 not Setup or any embedded executable, and does not extract to member-defined
 paths. It checks size and hash before passing its own temporary copy to the
 archive reader, then checks the NSIS layout and streams each reviewed member
