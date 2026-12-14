@@ -1,0 +1,41 @@
+name: Evergreen early installer guard review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'nextgen/release-checks/evergreen-guard/**'
+      - '.github/workflows/review-evergreen-early-guard.yml'
+permissions:
+  contents: read
+jobs:
+  guard:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/early-installer-agreement-guard'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify pinned template and guard placement
+        working-directory: nextgen/release-checks/evergreen-guard
+        run: python -m unittest -v test_guard_template
+      - name: Install NSIS test compiler if absent
+        shell: pwsh
+        run: |
+          if (!(Test-Path (Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'))) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS compiler installation failed' }
+          }
+      - name: Compile synthetic installer and test early refusal
+        shell: pwsh
+        run: ./nextgen/release-checks/evergreen-guard/test_guard_processes.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evergreen-interactive-synthetic-review
+          path: ${{ runner.temp }}/evergreen-interactive-synthetic.json
+          if-no-files-found: warn
+          retention-days: 7
