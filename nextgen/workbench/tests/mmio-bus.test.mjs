@@ -255,6 +255,19 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-debug-resume").click();assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");
     await upload({...saved,events:null,selected:0,assembly:"unfinished draft"});await page.locator('[data-testid="cpu-project-message"][data-state="opened"]').waitFor();
     assert.equal(await get("cpu-word-source").inputValue(),"unfinished draft");assert.equal(await get("cpu-word-status").count(),0);
+
+    await get("cpu-recovery-enable").click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("mano.rv32.recovery.v1")??"null")?.assembly==="unfinished draft");
+    await page.reload();await get("nav-learn").click();await get("academy-search").fill("MMIO");await get("jump-academy-cache").click();await get("mmio-bus-lab").waitFor();
+    await get("cpu-word-lab").locator("summary").first().click();
+    assert.equal(await get("cpu-recovery").getAttribute("data-state"),"available");
+    assert.notEqual(await get("cpu-word-source").inputValue(),"unfinished draft");
+    await get("cpu-recovery-restore").click();await page.locator('[data-testid="cpu-recovery"][data-state="active"]').waitFor();
+    assert.equal(await get("cpu-word-source").inputValue(),"unfinished draft");
+    await get("cpu-word-source").fill("addi x1,x0,7");await get("cpu-word-run").click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("mano.rv32.recovery.v1")??"null")?.events===1);
+    await get("cpu-recovery-discard").click();assert.equal(await page.evaluate(()=>localStorage.getItem("mano.rv32.recovery.v1")),null);
+    assert.equal(await get("cpu-word-source").inputValue(),"addi x1,x0,7");
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
