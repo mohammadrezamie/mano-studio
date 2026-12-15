@@ -39,7 +39,7 @@ test("Rejected memory accesses, unsupported encoding and resource limits",()=>{
  let t=run(0x00100093,0x0000a103);assert.equal(t.status,"data-access");assert.equal(t.frames[1].access.status,"unaligned");assert.equal(t.retired,1);
  t=run(0x000100b7,0x0000a103);assert.equal(t.status,"data-address-range");assert.equal(t.frames[1].access,null);
  t=run(0x00100113,0x00202023);assert.equal(t.status,"data-access");assert.equal(t.frames[1].access.status,"denied");
- t=run(0x02000033);assert.equal(t.status,"unsupported-instruction");assert.equal(t.retired,0);
+ t=run(0x04000033);assert.equal(t.status,"unsupported-instruction");assert.equal(t.retired,0);
  t=run(0x0000006f);assert.equal(t.status,"step-limit");assert.equal(t.retired,128);assert.equal(t.bus.timer.cycles,128);
  t=runCpuWords(Array(128).fill(0x00002003));assert.equal(t.status,"image-end");assert.equal(t.retired,128);assert.equal(t.bus.timer.cycles,128);
  for(const bad of ["","0x12345678","1234567","00000000\n".repeat(129)])assert.notEqual(parseCpuWords(bad).error,null);
@@ -90,7 +90,7 @@ test("All aligned branch offsets and sampled J offsets decode independently",()=
 test("Labels, whitespace and explicit fail-closed diagnostics",()=>{
  const a=assembleCpuWords("# comment\r\nstart:\r\n ADDI x1, x0, 3 # value\nloop: addi x1,x1,-1\nbne x1,x0,loop\njal x0,done\naddi x2,x0,99\ndone:");
  assert.equal(a.error,null);const t=runCpuWords(a.words);assert.equal(t.registers[1],0);assert.equal(t.registers[2],0);assert.equal(t.retired,8);
- for(const [s,code] of [["","empty"],["a: addi x1,x0,0\na:","duplicate-label"],["beq x1,x2,absent","undefined-label"],["jal x1,2","alignment"],["bne x1,x2,4096","range"],["addi x1,x0,2048","range"],["lw x32,0(x1)","register"],["lw x2,(x1)","operands"],["addi x1,x0,0x","immediate"],["mul x1,x2,x3","unsupported"],["addi x1,,0","operands"],["lui x1,-1","range"],["addi x1,x0,9007199254740993","range"],["addi x1,x0,0\n".repeat(129),"image-limit"],[" ".repeat(4097),"source-limit"]]){
+ for(const [s,code] of [["","empty"],["a: addi x1,x0,0\na:","duplicate-label"],["beq x1,x2,absent","undefined-label"],["jal x1,2","alignment"],["bne x1,x2,4096","range"],["addi x1,x0,2048","range"],["lw x32,0(x1)","register"],["lw x2,(x1)","operands"],["addi x1,x0,0x","immediate"],["mulw x1,x2,x3","unsupported"],["addi x1,,0","operands"],["lui x1,-1","range"],["addi x1,x0,9007199254740993","range"],["addi x1,x0,0\n".repeat(129),"image-limit"],[" ".repeat(4097),"source-limit"]]){
   const q=assembleCpuWords(s);assert.equal(q.error.code,code);assert.deepEqual(q.words,[]);assert.deepEqual(q.listing,[]);
  }
  const bad=assembleCpuWords("addi x1,x0,1\n# comment\naddi x2,x0,2048");assert.equal(bad.error.line,3);
@@ -361,9 +361,51 @@ test("Immediate bit extraction roundtrips across every signed I/S and aligned B 
  for(let i=-1048576;i<=1048572;i+=4096){const w=assembleCpuWords("jal x31,"+i).words[0];assert.equal(decodeCpuWord(w).immediate,i);assert.equal(disassembleCpuWords([w]).roundtrip,true);}
 });
 test("Unsupported and noncanonical words remain visible but cannot silently transfer",()=>{
- for(const [w,reason] of [[0xffffffff,"unsupported-encoding"],[0x02000033,"unsupported-encoding"],[0x99901073,"unsupported-encoding"],[0x002000ef,"unaligned-direct-target"],[0x00000163,"unaligned-direct-target"],[0x0000000f,"noncanonical-fence"],[0x8330000f,"noncanonical-fence"]]){
+ for(const [w,reason] of [[0xffffffff,"unsupported-encoding"],[0x04000033,"unsupported-encoding"],[0x99901073,"unsupported-encoding"],[0x002000ef,"unaligned-direct-target"],[0x00000163,"unaligned-direct-target"],[0x0000000f,"noncanonical-fence"],[0x8330000f,"noncanonical-fence"]]){
   const d=disassembleCpuWords([0x00000013,w]);assert.equal(d.roundtrip,false);assert.equal(d.source,null);assert.equal(d.rows[1].word,w);assert.equal(d.rows[1].reason,reason);
  }
  for(const w of [-1,0x100000000,NaN,1.5])assert.throws(()=>decodeCpuWord(w),RangeError);
  for(const a of [[],Array(1),[NaN],Array(129).fill(0)])assert.throws(()=>disassembleCpuWords(a),RangeError);
+});
+
+import {executeRv32m,rv32mNames} from "../src/rv32m-model.js";
+test("RV32M fixed encodings and full assembly/disassembly/execution parity",()=>{
+ const a=assembleCpuWords("addi x1,x0,-7\naddi x2,x0,3\n"+rv32mNames.map((n,i)=>n+" x"+(i+3)+",x1,x2").join("\n"));
+ assert.equal(a.error,null);
+ for(let f=0;f<8;f++){
+  const w=(0x02208033|(f<<12)|((f+3)<<7))>>>0;
+  assert.equal(a.words[f+2],w);assert.equal(decodeCpuWord(w).assembly,rv32mNames[f].toLowerCase()+" x"+(f+3)+", x1, x2");
+ }
+ const d=disassembleCpuWords(a.words);assert.equal(d.roundtrip,true);
+ const t=runCpuWords(a.words);
+ assert.deepEqual(t.registers.slice(3,11),[0xffffffeb,0xffffffff,0xffffffff,2,0xfffffffe,1431655763,0xffffffff,0]);
+ assert.equal(t.retired,10);assert.equal(t.bus.timer.cycles,10);assert.deepEqual(runCpuWords(assembleCpuWords(d.source).words),t);
+ const z=runCpuWords(assembleCpuWords("addi x1,x0,-7\n"+rv32mNames.map((n,i)=>n+" x"+(i+3)+",x1,x0").join("\n")).words);
+ assert.deepEqual(z.registers.slice(3,11),[0,0,0,0,0xffffffff,0xffffffff,0xfffffff9,0xfffffff9]);
+ const overflow=runCpuWords(assembleCpuWords("lui x1,0x80000\naddi x2,x0,-1\ndiv x3,x1,x2\nrem x4,x1,x2\nmul x0,x1,x2").words);
+ assert.equal(overflow.registers[3],0x80000000);assert.equal(overflow.registers[4],0);assert.equal(overflow.registers[0],0);
+});
+test("RV32M independent limb-product and numeric quotient oracles across boundaries and deterministic samples",()=>{
+ function highUnsigned(a,b){
+  const al=a&65535,ah=a>>>16,bl=b&65535,bh=b>>>16;
+  const mid=ah*bl+al*bh+Math.floor(al*bl/65536);
+  return (ah*bh+Math.floor(mid/65536))>>>0;
+ }
+ function check(a,b){
+  const h=highUnsigned(a,b),sa=a|0,sb=b|0;
+  const expected=[Math.imul(a,b)>>>0,(h-(sa<0?b:0)-(sb<0?a:0))>>>0,(h-(sa<0?b:0))>>>0,h,
+   b===0?0xffffffff:Math.trunc(sa/sb)>>>0,b===0?0xffffffff:Math.trunc(a/b)>>>0,b===0?a:(sa%sb)>>>0,b===0?a:(a%b)>>>0];
+  for(let f=0;f<8;f++)assert.equal(executeRv32m(f,a,b),expected[f]);
+ }
+ const edges=[0,1,2,3,0x7fff,0x8000,0xffff,0x10000,0x7fffffff,0x80000000,0xfffffffe,0xffffffff];
+ for(const a of edges)for(const b of edges)check(a,b);
+ let seed=0x13579bdf;const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+ for(let i=0;i<2048;i++)check(next(),next());
+ for(const args of [[-1,0,0],[8,0,0],[1,-1,0],[1,0,2**32],[0,NaN,0]])assert.throws(()=>executeRv32m(...args),RangeError);
+});
+test("RV32M debugger rewind restores arithmetic state and no divide-by-zero trap in machine mode",()=>{
+ const a=assembleCpuWords("addi x1,x0,-1\naddi x2,x0,2\nmul x3,x1,x2\ndivu x4,x1,x0\nrem x5,x1,x0");
+ const d=createCpuDebugger(a.words,0,0,true),full=d.resume();
+ assert.equal(full.frames.length,5);assert.equal(full.frames.some(f=>f.trap),false);assert.equal(full.registers[4],0xffffffff);
+ for(let i=4;i>=0;i--){const s=d.rewind(i);assert.equal(s.retired,i);assert.deepEqual(d.resume().frames,full.frames);}
 });
