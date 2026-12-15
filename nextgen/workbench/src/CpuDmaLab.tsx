@@ -61,6 +61,7 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  });
  const [source,setSource]=useState(initial.source),[start,setStart]=useState(initial.start),[mode,setMode]=useState(initial.mode),[direction,setDirection]=useState(initial.direction),[payload,setPayload]=useState(initial.payload),[schedule,setSchedule]=useState(initial.schedule),[watch,setWatch]=useState(initial.watch);
  const [result,setResult]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [capturing,setCapturing]=useState(false);
  const [comparison,setComparison]=useState<{burst:Trace;interleaved:Trace}|null>(null);
  const rev=useRef(0),lock=useRef(false);useEffect(()=>()=>{rev.current++;},[]);
  const [pending,setPending]=useState<FileRecipe|null>(offer),[fileStatus,setFileStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|"reading"|"read-cancelled"|null>(null);
@@ -79,10 +80,11 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
   {immediate:true,checkpointOnMount:rememberOnMount,equals:equalCpuDmaDrafts});
  const recipe=draftToCpuDmaRecipe({source,start,mode,direction,payload,schedule,watch});
  const watchList=recipe?.watch,valid=recipe!==null,blocked=busy||projectRead.reading||pending!==null;
+ const executionUnavailable=!invoke||!valid||projectRead.reading||pending!==null||(busy&&!capturing);
  const trackProjectSaveFocus=useNativeSaveFocus(Boolean(invoke)&&!pending,busy);
  function reset(){rev.current++;setComparison(null);setResult(null);setIndex(0);setError(false);setFileStatus(null);}
  async function run(compare=false){if(!invoke||!recipe||lock.current||projectRead.isReading()||pending)return;
-  lock.current=true;const id=++rev.current;setBusy(true);setError(false);setComparison(null);setResult(null);setIndex(0);
+  lock.current=true;const id=++rev.current;setBusy(true);setCapturing(true);setError(false);
   const input=recipe.direction.kind==="to_memory"?recipe.direction.words:null;
   const count=recipe.direction.kind==="to_memory"?recipe.direction.words.length:recipe.direction.count;
   try{
@@ -90,9 +92,9 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
    if(compare){
     const burst=await execute("burst");if(id!==rev.current)return;
     const interleaved=await execute("interleaved");if(id!==rev.current)return;
-    setComparison({burst,interleaved});setResult(recipe.mode==="burst"?burst:interleaved);
-   }else{const t=await execute(recipe.mode);if(id!==rev.current)return;setResult(t);}
-  }catch{if(id===rev.current)setError(true);}finally{lock.current=false;if(id===rev.current)setBusy(false);}
+    setComparison({burst,interleaved});setResult(recipe.mode==="burst"?burst:interleaved);setIndex(0);
+   }else{const t=await execute(recipe.mode);if(id!==rev.current)return;setComparison(null);setResult(t);setIndex(0);}
+  }catch{if(id===rev.current)setError(true);}finally{lock.current=false;if(id===rev.current){setCapturing(false);setBusy(false);}}
  }
  async function load(file:File|undefined){
   if(!file||lock.current||projectRead.isReading()||pending)return;
@@ -141,8 +143,14 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
   active={!blocked} onReplaced={()=>open.current?.focus()}/>
  {pending&&<div role="group" data-testid="cpu-dma-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{fa?"جایگزینی تنظیمات فعلی با فایل":"Replace current inputs with"} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="cpu-dma-keep" onClick={cancel}>{fa?"حفظ تنظیمات":"Keep current"}</button><button data-testid="cpu-dma-apply" onClick={apply}>{fa?"باز کردن":"Replace"}</button></div>}
  {fileStatus&&<p role="status" id="cpu-dma-file-status" data-testid="cpu-dma-file-status" data-state={fileStatus}>{(fa?{reading:"در حال خواندن فایل…","read-cancelled":"خواندن فایل لغو شد؛ ورودی‌ها حفظ شدند.",saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",limit:"فایل بیش از حد بزرگ است؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{reading:"Reading project…","read-cancelled":"File read cancelled; inputs preserved.",saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",limit:"File too large; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus]}</p>}
- <button className="primary" data-testid="cpu-dma-run" disabled={!invoke||blocked||!valid} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>
- <button data-testid="cpu-dma-compare" disabled={!invoke||blocked||!valid} onClick={()=>void run(true)}>{fa?"مقایسه دو روش انتقال":"Compare transfer modes"}</button>
+ <button className="primary" data-testid="cpu-dma-run" disabled={executionUnavailable} aria-disabled={capturing||undefined} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>
+ <button data-testid="cpu-dma-compare" disabled={executionUnavailable} aria-disabled={capturing||undefined} onClick={()=>void run(true)}>{fa?"مقایسه دو روش انتقال":"Compare transfer modes"}</button>
+ {(capturing||result)&&<p role="status" className="hint" data-testid="cpu-dma-capture-evidence" data-state={capturing?"pending":error?"earlier":"current"}>
+ {capturing
+  ?(result?(fa?"در حال بررسی اجرای جدید؛ نتیجهٔ تأییدشدهٔ قبلی همچنان نمایش داده می‌شود.":"Checking a new run; the earlier verified result remains visible."):(fa?"در حال بررسی اجرا…":"Checking the run…"))
+  :error?(fa?"اجرای جدید تأیید نشد؛ نتیجهٔ تأییدشدهٔ قبلی نمایش داده می‌شود.":"The new run was not verified; showing the earlier verified result.")
+  :(fa?"نتیجهٔ تأییدشدهٔ فعلی":"Current verified result")}
+ </p>}
  {comparison&&watchList&&<section className="architectureCompare" data-testid="cpu-dma-comparison">
  <h3>{fa?"مقایسه دو اجرای مستقل":"Compare independent executions"}</h3>
  <p className="hint">{fa?"هر دو اجرا از همان برنامه، حافظه اولیه و ترتیب رویداد شروع می‌شوند. تعداد ریزعملیات پردازنده و کلمات DMA زمان فیزیکی نیستند.":"Both runs start with the same program, initial memory and schedule. CPU microcycle and DMA word counts are not physical timing."}</p>

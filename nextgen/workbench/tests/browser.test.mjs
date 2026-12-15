@@ -4908,7 +4908,14 @@ test("CPU DMA shared memory lab validates descriptor and native traces in both l
  assert.equal(await get("cpu-dma-watch").textContent(),"0007 0009 0000");
  assert.match(await get("cpu-dma-final").textContent(),/DMA COMPLETE/);
  const calls=await page.evaluate(()=>window.dmaSharedCalls);assert.equal(calls[0].start,512);assert.deepEqual(calls[0].direction,{kind:"to_memory",words:[7,9]});
- await page.evaluate(()=>window.dmaBad=true);await get("cpu-dma-run").click();await get("cpu-dma-error").waitFor();assert.equal(await get("cpu-dma-position").count(),0);
+ await page.evaluate(()=>window.dmaBad=true);await get("cpu-dma-run").click();await get("cpu-dma-error").waitFor();assert.equal(await get("cpu-dma-position").textContent(),"1 / 1");
+ assert.equal(await get("cpu-dma-watch").textContent(),"0007 0009 0000");
+ assert.equal(await get("cpu-dma-capture-evidence").getAttribute("data-state"),"earlier");
+ await page.evaluate(()=>window.dmaBad=false);await get("cpu-dma-run").click();
+ await get("cpu-dma-capture-evidence").filter({hasText:lang==="fa"?/تأییدشدهٔ فعلی/:/Current verified/}).waitFor();
+ assert.equal(await get("cpu-dma-error").count(),0);
+ await get("cpu-dma-payload").fill("0006 0009");
+ assert.equal(await get("cpu-dma-position").count(),0);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });
@@ -4954,7 +4961,7 @@ test("Visual system schedule and recorded DMA path with independently validated 
  browser=await chromium.launch();
  for(const lang of ["en","fa"]){const page=await browser.newPage();try{
  await page.addInitScript(lang=>{
- localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.archCalls=[];window.archBad=false;
+ localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.archCalls=[];window.archBad=false;window.finishDma=null;
  const reg={ac:0,pc:256,sc:0,running:true,e:false};
  const frame=(transfers,remaining,completion,idle,watched)=>({action:"D",before:reg,after:reg,ticks:[],transfers,remaining,completion,idle,watched});
  const a={address:512,before:2,value:7,after:7,write:true},b={address:513,before:3,value:9,after:9,write:true};
@@ -4962,7 +4969,9 @@ test("Visual system schedule and recorded DMA path with independently validated 
  if(command!=="trace_cpu_dma")return {};
  window.archCalls.push(args);
  if(args.mode==="burst")return {frames:[frame([a,b],0,true,false,[7,9,0]),frame([],0,false,true,[7,9,0])],output:[],remaining:0,complete:true,registers:reg,watched:[7,9,0]};
- return {frames:[frame([a],1,false,false,[7,3,0]),frame([{...b,after:window.archBad?8:9}],0,true,false,[7,9,0])],output:[],remaining:0,complete:true,registers:reg,watched:[7,9,0]};
+ const receipt={frames:[frame([a],1,false,false,[7,3,0]),frame([{...b,after:window.archBad?8:9}],0,true,false,[7,9,0])],output:[],remaining:0,complete:true,registers:reg,watched:[7,9,0]};
+ if(window.archBad) return new Promise(resolve=>{window.finishDma=()=>resolve(receipt);});
+ return receipt;
  }}};
  },lang);
  const get=id=>page.getByTestId(id);await page.goto(url);await get("nav-learn").click();await get("jump-academy-io").click();
@@ -4976,8 +4985,28 @@ test("Visual system schedule and recorded DMA path with independently validated 
  await get("cpu-dma-next").click();assert.equal(await get("dma-bus-event").textContent(),"IDLE");
  await get("cpu-dma-view-interleaved").click();assert.equal(await get("cpu-dma-watch").textContent(),"0007 0003 0000");
  assert.deepEqual(await page.evaluate(()=>window.archCalls.map(x=>x.mode)),["burst","interleaved"]);
- await page.evaluate(()=>window.archBad=true);await get("cpu-dma-compare").click();await get("cpu-dma-error").waitFor();assert.equal(await get("cpu-dma-comparison").count(),0);assert.equal(await get("dma-architecture").count(),0);
+ await get("cpu-dma-next").click();assert.equal(await get("cpu-dma-position").textContent(),"2 / 2");
+ await page.evaluate(()=>window.archBad=true);
+ await get("cpu-dma-compare").press("Enter");
+ await page.waitForFunction(()=>typeof window.finishDma==="function");
+ assert(await get("cpu-dma-comparison").isVisible(),"Verified pair must remain visible during a replacement");
+ assert.equal(await get("cpu-dma-position").textContent(),"2 / 2");
+ assert.equal(await get("cpu-dma-capture-evidence").getAttribute("data-state"),"pending");
+ assert.equal(await get("cpu-dma-compare").evaluate(el=>document.activeElement===el),true);
+ await page.keyboard.press("Enter");
+ assert.deepEqual(await page.evaluate(()=>window.archCalls.map(x=>x.mode)),["burst","interleaved","burst","interleaved"]);
+ await page.evaluate(()=>window.finishDma());await get("cpu-dma-error").waitFor();
+ assert.equal(await get("cpu-dma-position").textContent(),"2 / 2");
+ assert.equal(await get("cpu-dma-capture-evidence").getAttribute("data-state"),"earlier");
+ assert(await get("cpu-dma-comparison").isVisible());
+ assert.equal(await get("dma-bus-event").textContent(),"WRITE · M[201] = 0009");
+ await page.evaluate(()=>window.archBad=false);
+ await get("cpu-dma-run").press("Enter");
+ await get("cpu-dma-comparison").waitFor({state:"detached"});
+ assert.equal(await get("cpu-dma-position").textContent(),"1 / 2");
+ assert.equal(await get("cpu-dma-capture-evidence").getAttribute("data-state"),"current");
  await get("cpu-dma-schedule").fill("X");assert.equal(await get("dma-add-cpu").isDisabled(),true);
+ assert.equal(await get("dma-architecture").count(),0);
  }finally{await page.close();}}
  }finally{await browser?.close();server.kill();}
 });

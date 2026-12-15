@@ -20,3 +20,14 @@ Keep or Escape leaves the draft unchanged; Replace loads the project inputs
 without running them. An identical draft can reopen without confirmation.
 If the tab cannot keep its recovery copy, the lab warns before the user
 leaves instead of presenting the older saved input as current.
+
+## Verified DMA replay continuity
+
+A replacement experiment or comparison does not hide the last verified
+result while the native bridge is working. Both separately verified mode
+replies are required before replacing a two-mode comparison; a refused
+second reply cannot replace either half or the selected replay position.
+Persian and English status text distinguish an earlier verified result from
+a newly verified one. A successful single run replaces the comparison,
+and editing the experiment inputs still clears incompatible history. These
+are in-memory replay semantics; project files still contain inputs only.
