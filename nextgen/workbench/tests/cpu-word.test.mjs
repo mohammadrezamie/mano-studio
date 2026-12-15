@@ -574,3 +574,27 @@ test("Advanced exercises check actual executed operations and device side effect
  assert.equal(irq.passed,false);assert.equal(irq.cases.length,4);assert.ok(irq.cases.every(c=>!c.passed));
  const hardcoded=evaluateCpuChallenge("popcount","addi x3,x0,4");assert.equal(hardcoded.passed,false);assert.equal(hardcoded.cases.length,5);
 });
+
+import {inspectCpuEncoding} from "../src/cpu-encoding-model.js";
+test("Physical encoding groups cover every bit exactly and reconstruct logical immediates",()=>{
+ const a=assembleCpuWords("add x3,x1,x2\naddi x3,x1,-17\nsw x3,-20(x1)\nbeq x1,x2,-8\nlui x3,0xabcde\njal x1,-16\nsrai x3,x1,31\ncsrrsi x3,mstatus,8\nfence rw,rw\nmret\nmul x3,x1,x2");
+ assert.equal(a.error,null);
+ const expected=[null,-17,-20,-8,0xabcde000,-16,31,8,null,null,null];
+ for(let i=0;i<a.words.length;i++){
+  const w=a.words[i],v=inspectCpuEncoding(w,i*4);
+  assert.equal(v.groups.map(g=>g.bits).join(""),w.toString(2).padStart(32,"0"));
+  assert.equal(v.groups.reduce((n,g)=>n+g.width,0),32);
+  assert.equal(v.immediate.value,expected[i]);
+  for(const b of v.immediate.mapping)assert.equal(b.bit,b.source===null?0:(w>>>b.source)&1);
+ }
+ const b=inspectCpuEncoding(a.words[3]);assert.equal(b.immediate.mapping.find(x=>x.destination===11).source,7);assert.equal(b.immediate.mapping.find(x=>x.destination===0).source,null);
+ const j=inspectCpuEncoding(a.words[5]);assert.equal(j.immediate.mapping.find(x=>x.destination===11).source,20);
+ const unknown=inspectCpuEncoding(0xffffffff);assert.equal(unknown.format,"?");assert.equal(unknown.immediate.value,null);assert.equal(unknown.groups.map(g=>g.bits).join(""),"1".repeat(32));
+});
+test("Encoding visualization matches every signed I/S immediate and every aligned B displacement",()=>{
+ for(let n=-2048;n<=2047;n++){
+  const a=assembleCpuWords("addi x3,x1,"+n+"\nsw x3,"+n+"(x1)");
+  for(const w of a.words){const v=inspectCpuEncoding(w);assert.equal(v.immediate.value,n);assert.equal(v.immediate.extended,n>>>0);}
+ }
+ for(let n=-4096;n<=4092;n+=4){const w=assembleCpuWords("beq x1,x2,"+n).words[0],v=inspectCpuEncoding(w);assert.equal(v.immediate.value,n);assert.equal(v.immediate.mapping.at(-1).bit,0);}
+});
