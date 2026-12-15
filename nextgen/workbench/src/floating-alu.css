@@ -1,0 +1,10 @@
+.floatingAluInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+.floatingAluInputs label,.floatingAlu label{min-width:0;display:grid;gap:6px}
+.floatingAlu input,.floatingAlu select{width:100%;min-width:0}
+.floatingAlu .seqControls{flex-wrap:wrap}
+.floatingAluValues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:8px}
+.floatingAluValues>div{border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:5px;min-width:0;background:var(--canvas);overflow-wrap:anywhere}
+.floatingAluValues>div[data-selected=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.floatingAluFacts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;font-size:13px}
+.floatingAluFacts dd{margin:0;overflow-wrap:anywhere;min-width:0;font-family:var(--code-font)}
+.floatingAlu .cpuTraceTable{max-width:100%;overflow-x:auto}
