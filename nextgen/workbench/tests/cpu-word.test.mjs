@@ -472,3 +472,15 @@ test("Machine trap restoration preserves CSR and IRQ history without trusting im
  const restored=parseCpuProject(serializeCpuProject(p));assert.equal(restored.result.machine.mcause,11);assert.equal(restored.result.pc,16);assert.equal(restored.result.retired,2);
  assert.deepEqual(restored.debugger.resume().frames,runCpuWords(assembleCpuWords(assembly).words,p.input,p.externalLevels,true).frames);
 });
+
+test("Portable session enforces UTF-8 bytes, not UTF-16 code units",()=>{
+ const p=projectFixture({events:null,selected:0,source:"آ".repeat(4096),assembly:"😀".repeat(2048)});
+ const s=serializeCpuProject(p);
+ assert.deepEqual(parseCpuProject(s).project,p);
+ const size=new TextEncoder().encode(s).length;
+ assert.ok(size>s.length);
+ const exact=s+" ".repeat(65536-size);
+ assert.deepEqual(parseCpuProject(exact).project,p);
+ assert.throws(()=>parseCpuProject(exact+" "),RangeError);
+ assert.ok((exact+" ").length<65536);
+});
