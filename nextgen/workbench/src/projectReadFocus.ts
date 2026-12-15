@@ -1,3 +1,5 @@
+import {useLayoutEffect,useRef,type RefObject} from "react";
+
 /** A delayed read may offer review without taking the user's newer focus. */
 export type ProjectReviewFocus={document:Document;previous:Element}|null;
 
@@ -22,4 +24,20 @@ export function focusProjectReview(button:HTMLButtonElement|null,ownership?:Proj
    (current!==previous&&current!==document.body&&current!==document.documentElement))return;
  }
  button.focus({preventScroll:true});
+}
+
+export type SourceReadReview={ownership:ProjectReviewFocus};
+
+export function useSourceReviewPromptFocus(
+ button:RefObject<HTMLButtonElement|null>,visible:boolean,review?:SourceReadReview,request?:object|null,
+){
+ const offered=useRef<SourceReadReview|undefined>(undefined);
+ useLayoutEffect(()=>{
+  if(!visible){if(!review)offered.current=undefined;return;}
+  // Respect newer focus on first delivery, but keep the safe action on
+  // deliberate re-entry to a workspace that already has a pending review.
+  const ownership=review&&offered.current!==review?review.ownership:undefined;
+  offered.current=review;
+  focusProjectReview(button.current,ownership);
+ },[button,visible,review,request]);
 }

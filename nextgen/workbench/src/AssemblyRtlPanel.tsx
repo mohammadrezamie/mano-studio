@@ -2,6 +2,7 @@ import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import type {RefObject} from "react";
+import {captureProjectReviewFocus,useSourceReviewPromptFocus,type SourceReadReview} from "./projectReadFocus";
 import {ArrowRightLeft,Download,FileText,Play} from "lucide-react";
 import {native,saveExportFile} from "./model";
 import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./project";
@@ -33,7 +34,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  const desktopSourceBlocked=native&&sourceOverLimit;
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const trackSaveFocus=useNativeSaveFocus(active,exporting);
- const [result,setResult]=useState<ReverseTranslation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string}|null>(null);
+ const [result,setResult]=useState<ReverseTranslation|null>(null),[conversionError,setConversionError]=useState<Diagnostic|null>(null),[busy,setBusy]=useState(false),[reading,setReading]=useState(false),[pending,setPending]=useState<{name:string;text:string;review?:SourceReadReview}|null>(null);
  // File read failures do not replace the diagnosis attached to the current source.
  const [fileError,setFileError]=useState<Diagnostic|null>(null);
  const faultCode=conversionError?.code??"";
@@ -65,8 +66,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  const fileButton=useRef<HTMLButtonElement>(null),cancelReadButton=useRef<HTMLButtonElement>(null);
  const revision=useRef(0),file=useRef<HTMLInputElement>(null),editor=useRef<HTMLTextAreaElement>(null);
  const keep=useRef<HTMLButtonElement>(null);
- // A file read may finish while another workspace owns focus.
- useLayoutEffect(()=>{if(active&&pending)keep.current?.focus();},[active,pending]);
+ useSourceReviewPromptFocus(keep,active&&pending!==null,pending?.review,pending);
  function invalidate(){revision.current++;setResult(null);setConversionError(null);setFileError(null);setPending(null);setBusy(false);setReading(false);setExportStatus("");}
  function edit(text:string){invalidate();setSource(text);}
  function accept(f:{name:string;text:string}){edit(f.text);setName(f.name);}
@@ -80,7 +80,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
   if(replace)accept(pending);else setPending(null);
   editor.current?.focus();
  }
- function offerFile(value:{name:string;text:string}):"opened"|"confirmation"{
+ function offerFile(value:{name:string;text:string;review?:SourceReadReview}):"opened"|"confirmation"{
   if(value.text===source){setName(value.name);return "opened";}
   if(source.length>0){setPending(value);return "confirmation";}
   accept(value);return "opened";
@@ -109,9 +109,19 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
   const limit=sourceContainerLimitError(f.size,f.name);
   if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"asm"));return;}
   setReading(true);
-  try{const bytes=await f.arrayBuffer();if(id===revision.current)offerFile({name:f.name,text:readSourceFile(bytes,f.name,"asm")});}
-  catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"asm"));}
-  finally{if(id===revision.current){restoreSourceReadFocus(cancelReadButton.current,fileButton.current);setReading(false);}}
+  let confirmation=false;
+  try{
+   const bytes=await f.arrayBuffer();
+   if(id!==revision.current)return;
+   const text=readSourceFile(bytes,f.name,"asm");
+   const review=fileButton.current?.closest("section")?.hidden?undefined:
+    {ownership:captureProjectReviewFocus(fileButton.current,cancelReadButton.current)};
+   confirmation=offerFile({name:f.name,text,review})==="confirmation";
+  }catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"asm"));}
+  finally{if(id===revision.current){
+   if(!confirmation)restoreSourceReadFocus(cancelReadButton.current,fileButton.current);
+   setReading(false);
+  }}
  }
  async function convert(target:ReverseMode=mode){
   const recovering=target!==mode;

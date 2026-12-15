@@ -3,6 +3,7 @@ import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {Component,lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
+import {captureProjectReviewFocus,useSourceReviewPromptFocus,type SourceReadReview} from "./projectReadFocus";
 import {flushSync} from "react-dom";
 const MonacoRtl=lazy(()=>import("./MonacoRtl"));
 class EditorBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(){this.props.onFailure();}render(){return this.state.failed?null:this.props.children;}}
@@ -30,12 +31,11 @@ const labels={
  en:{title:"RTL to Assembly",desc:"Translate complete Mano instructions using the native Rust engine.",auto:"Automatic detection",guided:"Guided sequence (non-standard)",guidanceScratch:"Arithmetic wraps modulo 65536. The explicitly reserved memory word is overwritten with the original AC; E may change. Reserve it outside code and live data.",guidanceWrap:"Arithmetic wraps modulo 65536; E is preserved.",guidanceBitwise:"A 16-bit constant mask is applied with standard CIR, CLE and CME instructions. E is preserved and no scratch memory is used. This is an original guided sequence, not a named textbook instruction.",guidanceShift:"The 16-bit result discards overflow and shifts in zeros; E becomes the last bit shifted out.",guidanceRotate:"Rotate the entire 17-bit E:AC ring. E is part of the operand and may change; no bits are discarded. A full 17-step revolution returns both registers to their initial values. This explicit extension is not a new ISA opcode.",guidanceArithmeticShift:"Signed two’s-complement arithmetic right shift preserves the sign. SPA conditionally skips CME; execute this contiguous sequence in order. E receives the final discarded low bit. No timing or interrupt equivalence is implied.",guidanceUnsigned:"AC is interpreted as an unsigned 16-bit integer. The divisor is a positive power of two. Reference: Mano Basic Computer register-reference CLE, CIL and CIR; this lowering is an original guided sequence, not a textbook instruction.",guidancePreserveE:"E is preserved.",guidanceUnsignedShift:"E receives the last low bit shifted out.",guidanceStore:"The destination must be writable data memory. AC is overwritten.",guidanceClearsE:"Warning: this sequence also clears E to zero; its previous value is lost.",guidance:"This is not one named Mano instruction. The sequence reproduces the stated data result using standard instructions; timing, PC, SC and interrupt behavior are not equivalent.",untimed:"Untimed microoperations",short:"Instruction shorthand",timed:"Timed microoperations",sample:"Load example",input:"RTL source",output:"Assembly output",convert:"Translate",download:"Export assembly",ready:"Ready",busy:"Translating…",reading:"Reading file…",noNative:"Translation is available in the installed desktop application. This browser preview does not emulate the engine.",scope:"Automatic mode detects a whole document as timed or untimed (including shorthand). Only complete supported templates; mixed timed/untimed blocks and arbitrary microcode are not supported. X denotes an unknown effective address.",line:"Line",column:"Column",clear:"Clear",open:"Open RTL file"},
  fa:{title:"تبدیل RTL به اسمبلی",desc:"دستورهای کامل مانو را با موتور بومی Rust تبدیل کنید.",auto:"تشخیص خودکار",guided:"تبدیل راهنما (غیراستاندارد)",guidanceScratch:"محاسبه به پیمانه ۶۵۵۳۶ است. خانه حافظه کمکی معرفی‌شده با مقدار اولیه AC بازنویسی می‌شود و E ممکن است تغییر کند. آدرس کمکی نباید با کد یا داده‌های موردنیاز تداخل داشته باشد.",guidanceWrap:"محاسبه به پیمانه ۶۵۵۳۶ انجام می‌شود؛ E بدون تغییر می‌ماند.",guidanceBitwise:"ماسک ثابت ۱۶ بیتی با دستورهای استاندارد CIR، CLE و CME اعمال می‌شود. مقدار E حفظ می‌شود و حافظه کمکی لازم نیست. این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidanceShift:"نتیجه ۱۶ بیتی است؛ بیت‌های اضافی حذف و صفر وارد می‌شود. E آخرین بیت خارج‌شده در شیفت را نگه می‌دارد.",guidanceRotate:"تمام حلقه ۱۷ بیتی E:AC می‌چرخد؛ E جزئی از عملوند است و ممکن است تغییر کند. هیچ بیتی حذف نمی‌شود. پس از ۱۷ چرخش، هر دو ثبات به مقدار اولیه بازمی‌گردند. این توسعه راهنما دستور جدید مانو نیست.",guidanceArithmeticShift:"شیفت حسابی راست با نمایش مکمل دو، علامت را حفظ می‌کند. SPA به‌صورت شرطی از CME عبور می‌کند؛ توالی باید پیوسته اجرا شود. E آخرین بیت کم‌ارزش خارج‌شده را می‌گیرد. معادل‌بودن زمان‌بندی یا وقفه تضمین نمی‌شود.",guidanceUnsigned:"مقدار AC عدد صحیح ۱۶ بیتی بدون علامت است و مقسوم‌علیه توان مثبت دو یا یک است. مرجع: دستورهای ثباتی CLE، CIL و CIR کامپیوتر پایه مانو؛ این توالی راهنمای طراحی‌شده است، نه یک دستور مستقل کتاب.",guidancePreserveE:"مقدار E حفظ می‌شود.",guidanceUnsignedShift:"E آخرین بیت کم‌ارزش خارج‌شده را نگه می‌دارد.",guidanceStore:"مقصد باید حافظه داده قابل‌نوشتن باشد. مقدار قبلی AC از بین می‌رود.",guidanceClearsE:"هشدار: این توالی ثبات E را نیز صفر می‌کند و مقدار قبلی آن از بین می‌رود.",guidance:"این ریزعملیات یک دستور مستقل مانو نیست. توالی پیشنهادی با دستورهای استاندارد نتیجه داده‌ای موردنظر را ایجاد می‌کند؛ زمان‌بندی، PC، SC و رفتار وقفه معادل نیستند.",untimed:"ریزعملیات بدون زمان",short:"دستور فشرده",timed:"ریزعملیات زمان‌دار",sample:"بارگذاری مثال",input:"ورودی RTL",output:"خروجی اسمبلی",convert:"تبدیل",download:"خروجی اسمبلی",ready:"آماده",busy:"در حال تبدیل…",reading:"در حال خواندن فایل…",noNative:"تبدیل در برنامه دسکتاپ قابل نصب انجام می‌شود. پیش‌نمایش مرورگر موتور را شبیه‌سازی نمی‌کند.",scope:"حالت خودکار ساختار کل متن را زمان‌دار یا بدون زمان (شامل دستور فشرده) تشخیص می‌دهد. فقط الگوهای کامل پشتیبانی می‌شوند. ترکیب بلوک زمان‌دار و بدون زمان و ریزعملیات دلخواه پشتیبانی نمی‌شوند. X نشان‌دهنده آدرس نامشخص است.",line:"خط",column:"ستون",clear:"پاک کردن",open:"باز کردن فایل RTL"}
 };
-function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel}:{
- visible:boolean;label:string;lang:"en"|"fa";onResolve:(confirmed:boolean)=>void;children:ReactNode;id?:string;confirmLabel?:string
+function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel,review}:{
+ visible:boolean;label:string;lang:"en"|"fa";onResolve:(confirmed:boolean)=>void;children:ReactNode;id?:string;confirmLabel?:string;review?:SourceReadReview
 }){
  const keep=useRef<HTMLButtonElement>(null);
- // File reading can finish while this workspace is hidden.
- useLayoutEffect(()=>{if(visible)keep.current?.focus();},[visible]);
+ useSourceReviewPromptFocus(keep,visible,review);
  return <div className="rtlReplacePrompt" role="group" aria-label={label} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();onResolve(false);}
  }}>
@@ -120,7 +120,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  const [reading,setReading]=useState(false);
  const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [pendingExample,setPendingExample]=useState<Pick<RtlExample,"source"|"mode">|null>(null);
- const [pendingFile,setPendingFile]=useState<{name:string;text:string}|null>(null);
+ const [pendingFile,setPendingFile]=useState<{name:string;text:string;review?:SourceReadReview}|null>(null);
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const trackSaveFocus=useNativeSaveFocus(forwardVisible,exporting);
  const [pendingClear,setPendingClear]=useState(false);
@@ -269,7 +269,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   const link=document.createElement("a");link.href=url;link.download=exportName;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function acceptFile(value:{name:string;text:string}){edit(value.text);setFileName(value.name);}
- function offerFile(value:{name:string;text:string}):"opened"|"confirmation"{
+ function offerFile(value:{name:string;text:string;review?:SourceReadReview}):"opened"|"confirmation"{
   if(value.text===source){setFileName(value.name);return "opened";}
   if(source.length>0){setPendingFile(value);return "confirmation";}
   acceptFile(value);return "opened";
@@ -305,9 +305,19 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   const limit=sourceContainerLimitError(f.size,f.name);
   if(limit){setFileError(sourceFileDiagnostic(new Error(limit),f.name,"rtl"));return;}
   setReading(true);
-  try{const bytes=await f.arrayBuffer();if(id===revision.current)offerFile({name:f.name,text:readSourceFile(bytes,f.name,"rtl")});}
-  catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"rtl"));}
-  finally{if(id===revision.current){restoreSourceReadFocus(cancelReadButton.current,fileButton.current);setReading(false);}}
+  let confirmation=false;
+  try{
+   const bytes=await f.arrayBuffer();
+   if(id!==revision.current)return;
+   const text=readSourceFile(bytes,f.name,"rtl");
+   const review=fileButton.current?.closest("section")?.hidden?undefined:
+    {ownership:captureProjectReviewFocus(fileButton.current,cancelReadButton.current)};
+   confirmation=offerFile({name:f.name,text,review})==="confirmation";
+  }catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"rtl"));}
+  finally{if(id===revision.current){
+   if(!confirmation)restoreSourceReadFocus(cancelReadButton.current,fileButton.current);
+   setReading(false);
+  }}
  }
  function focusError(){
   if(!locatedError||fileError)return;
@@ -325,7 +335,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  <RtlExamples lang={lang} active={forwardVisible} blocked={busy||reading||exporting||replacementPending} onLoad={loadExample} onSendProgram={onSendAssembly}/>
  <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||replacementPending}/>
  {fileName&&<p className="hint" data-testid="rtl-file-name">{lang==="fa"?"فایل ورودی:":"Source file:"} <bdi>{fileName}</bdi></p>}
- {pendingFile&&<RtlReplacePrompt id="rtl-file" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با فایل":"Replace with file"} onResolve={resolveReplacement}>
+ {pendingFile&&<RtlReplacePrompt id="rtl-file" visible={forwardVisible} review={pendingFile.review} lang={lang} label={lang==="fa"?"جایگزینی با فایل":"Replace with file"} onResolve={resolveReplacement}>
   {lang==="fa"?"متن فعلی با فایل انتخاب‌شده جایگزین شود؟":"Replace the current source with the selected file?"} <bdi>{pendingFile.name}</bdi>
  </RtlReplacePrompt>}
  {pendingExample&&<RtlReplacePrompt id="rtl-example" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی متن":"Replace source"} onResolve={resolveReplacement}>
