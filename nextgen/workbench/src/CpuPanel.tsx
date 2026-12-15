@@ -161,6 +161,8 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   setPending(null);setSaveStatus("");setFileError(null);setBusy(false);setReading(false);
   const limitError=sourceContainerLimitError(file.size,file.name);
   if(limitError){setFileError(sourceFileDiagnostic(new Error(limitError),file.name,"asm"));return;}
+  // Some file pickers leave the previously focused control active.
+  const focusAtOpen=fileButton.current?.ownerDocument.activeElement;
   setReading(true);
   let confirmation=false;
   try{
@@ -170,7 +172,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
    if(text===source){setSourceName(file.name);return;}
    if(source.length>0){
     const review=fileButton.current?.closest("section")?.hidden?undefined:
-     {ownership:captureProjectReviewFocus(fileButton.current,cancelReadButton.current)};
+     {ownership:captureProjectReviewFocus(fileButton.current,cancelReadButton.current,focusAtOpen)};
     setPending({text,fileName:file.name,review});
     confirmation=true;
    }else{

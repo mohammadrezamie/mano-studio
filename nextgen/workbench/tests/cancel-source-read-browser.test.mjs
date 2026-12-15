@@ -95,6 +95,22 @@ test("Source read cancellation and completion preserve drafts and keyboard focus
       assert.equal(await get(id+"-source").inputValue(),draft);
       if(output)assert.equal(await outputEditor.inputValue(),expected);
      }
+     if(id==="cpu"){
+      // A file picker can leave a workspace control focused. When the user
+      // does not move after that read begins, the safe Keep action owns review.
+      const existing=get("nav-rtl");
+      await existing.focus();
+      await file.setInputFiles({name:"pending-original.asm",mimeType:"text/plain",buffer:Buffer.from(record)});
+      await page.waitForFunction(()=>window.delayedSourceReads.length===1);
+      assert.equal(await existing.evaluate(el=>document.activeElement===el),true);
+      await page.evaluate(()=>window.completeSourceRead());
+      const keep=get("cpu-file-cancel");
+      await keep.waitFor();
+      assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+      await page.keyboard.press("Escape");
+      await keep.waitFor({state:"detached"});
+      assert.equal(await get("cpu-source").inputValue(),draft);
+     }
      await file.setInputFiles({name:"new-example."+extension,mimeType:"text/plain",buffer:Buffer.from(record)});
      await get(id+"-file-confirm").click();
      assert.equal(await get(id+"-source").inputValue(),record);

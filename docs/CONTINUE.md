@@ -1,6 +1,6 @@
 ## 2026-12-15 — preserve keyboard ownership when source imports complete
 
-RTL, Assembly and CPU accept a valid file into an empty draft without dropping focus or raising the editor over a newer task. If the disappearing Cancel action owned the keyboard, return focus to Open file. CPU offers a nonempty-draft replacement without stealing newer focus; deliberate re-entry and keyboard-owned reviews still focus the safe Keep action. Source parsing, cancellation, remembered file names, native execution and installer policy are unchanged.
+RTL, Assembly and CPU accept a valid file into an empty draft without dropping focus or raising the editor over a newer task. If the disappearing Cancel action owned the keyboard, return focus to Open file. CPU offers a nonempty-draft replacement without stealing newer focus; deliberate re-entry and reviews where focus never moved still focus the safe Keep action. Source parsing, cancellation, remembered file names, native execution and installer policy are unchanged.
 
 ## 2026-12-15 — leave keyboard focus with the current translator task
 
