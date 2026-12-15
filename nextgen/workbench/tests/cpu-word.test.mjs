@@ -154,3 +154,36 @@ test("Byte and halfword memory transfers use little endian, sign extension and a
  const mmio=runCpuWords(assembleCpuWords("lui x1,2\nsb x0,4(x1)").words);assert.equal(mmio.frames[1].access.status,"device-width");assert.equal(mmio.bus.output,0);
  for(const s of ["slli x1,x2,32","srai x1,x2,-1","srli x1,x2,0x20"])assert.equal(assembleCpuWords(s).error.code,"range");
 });
+
+test("FENCE conservatively orders synchronous transfers and all standard masks encode exactly",()=>{
+ assert.deepEqual(assembleCpuWords("fence").words,[0x0ff0000f]);
+ for(let p=1;p<16;p++)for(let s=1;s<16;s++){
+  const mask=n=>["i","o","r","w"].filter((_,i)=>n&(8>>i)).join("");
+  assert.deepEqual(assembleCpuWords("fence "+mask(p)+","+mask(s)).words,[p*2**24+s*2**20+15]);
+ }
+ for(const word of [0x0000000f,0x0ff0000f,0x8330000f,0xffff8f8f]){
+  const t=run(0x000010b7,0x02a00113,0x0020a023,word,0x0000a183);
+  assert.equal(t.status,"image-end");assert.equal(t.frames[3].mnemonic,"FENCE");
+  assert.equal(t.frames[3].access,null);assert.equal(t.registers[3],42);
+  assert.equal(t.retired,5);assert.equal(t.bus.timer.cycles,5);
+  assert.deepEqual(t.frames[3].after.registers,t.frames[2].after.registers);
+  assert.deepEqual(t.frames[3].after.bus.ram,t.frames[2].after.bus.ram);
+ }
+ for(const s of ["fence r","fence rr,w","fence x,w","fence 0,0","fence r,w,x"])assert.equal(assembleCpuWords(s).error.code,"operands");
+ assert.equal(run(0x0000100f).status,"unsupported-instruction");
+});
+test("ECALL and EBREAK expose synchronous teaching stops without retiring or ticking",()=>{
+ for(const [name,word,status] of [["ecall",0x73,"environment-call"],["ebreak",0x00100073,"breakpoint"]]){
+  assert.deepEqual(assembleCpuWords(name).words,[word]);
+  const cpu=createCpuWordSession([0x00100093,word,0x00200113]);
+  const first=cpu.step(),stop=cpu.step();
+  assert.equal(stop.mnemonic,name.toUpperCase());assert.equal(stop.pc,4);
+  assert.equal(stop.after.pc,4);assert.equal(stop.after.status,status);assert.equal(stop.after.retired,1);
+  assert.equal(stop.tick,null);assert.equal(stop.access,null);assert.equal(stop.write,null);
+  assert.deepEqual(stop.after.registers,first.after.registers);assert.deepEqual(stop.after.bus,first.after.bus);
+  assert.equal(cpu.step(),null);assert.equal(assembleCpuWords(name+" x0").error.code,"operands");
+  assert.equal(run(word|0x80).status,"unsupported-instruction");
+  assert.equal(run(word|0x8000).status,"unsupported-instruction");
+ }
+ assert.equal(run(0x30200073).status,"unsupported-instruction");
+});
