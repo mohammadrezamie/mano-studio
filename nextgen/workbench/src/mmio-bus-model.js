@@ -2,9 +2,11 @@
 // Explicit timer ticks and pending IRQ; no CPU interrupt delivery or electrical timing.
 import {parseAddressMap,decodeAddress} from "./address-map-model.js";
 import {runTimer} from "./timer-peripheral-model.js";
-export const busMapSource="ROM 0000 0100 R\nRAM 1000 0100 RW\nGPIO 2000 0010 RW\nTIMER 4000 0020 RW";
+import {irqSnapshot,irqAccess} from "./level-irq-model.js";
+export const busMapSource="ROM 0000 0100 R\nRAM 1000 0100 RW\nGPIO 2000 0010 RW\nTIMER 4000 0020 RW\nIRQ 5000 0020 RW";
 export const busExample="R32 0000\nW32 1000 12345678\nR8 1001\nR16 1002\nW32 2008 0000000F\nW32 2004 000000A5\nR32 2000\nW8 0000 FF\nR32 3000";
 export const sharedBusExample="W32 1000 12345678\nW32 2008 FF\nW32 2004 A5\nW32 4004 3\nW32 4008 2\nW32 4000 7\nT 5\nR32 400C\nT 1\nR32 4010\nW32 4010 1\nR32 1000\nR32 2000";
+export const irqBusExample="W32 5000 F\nW32 4004 1\nW32 4000 7\nT 1\nR32 500C\nW32 5010 1\nR32 500C\nW32 4010 1\nW32 5010 1\nR32 5008";
 const map=parseAddressMap(busMapSource,16);
 export function parseBusProgram(source){
  if(typeof source!=="string"||source.length>8192)return {requests:[],error:0};
@@ -21,8 +23,9 @@ export function parseBusProgram(source){
  }
  return {requests,error:requests.length?null:0};
 }
-export function runBus(requests,input){
+export function runBus(requests,input,externalLevels=0){
  if(!Array.isArray(requests)||requests.length>256||!Number.isInteger(input)||input<0||input>255)throw new RangeError("BUS_INPUT");
+ if(!Number.isInteger(externalLevels)||externalLevels<0||externalLevels>7)throw new RangeError("BUS_IRQ_INPUT");
  let budget=0;
  for(const r of requests){
   if(r?.operation==="T"){if(r.size!==0||r.address!==null||r.value!==null||!Number.isInteger(r.count)||r.count<1||r.count>4096||(budget+=r.count)>65536)throw new RangeError("BUS_TICKS");continue;}
@@ -35,6 +38,8 @@ export function runBus(requests,input){
   else if(r.size===4&&r.address>=0x4000&&r.address<0x4020&&r.address%4===0){timerIndexes.set(i,timerRequests.length);timerRequests.push({kind:r.operation,address:r.address,value:r.value});}
  }
  const timerTrace=runTimer(timerRequests);let timer=runTimer([]).final;
+ let irqState={mask:0,active:0};
+ const controller=()=>irqSnapshot(irqState,(externalLevels<<1)|Number(timer.irq));
  const rom=Uint8Array.from({length:256},(_,i)=>i),ram=new Uint8Array(256);let output=0,direction=0;
  const frames=[];
  const pins=()=>((output&direction)|(input&(255^direction)))&255;
@@ -42,7 +47,7 @@ export function runBus(requests,input){
  for(const [i,r] of requests.entries()){
   const tf=timerTrace.frames[timerIndexes.get(i)];
   if(r.operation==="T"){
-   timer=tf.after;frames.push({...r,status:"ok",device:"TIMER",offset:null,readValue:null,before:null,after:null,bytes:[],output,direction,pins:pins(),timer,timerEvents:tf.events});continue;
+   timer=tf.after;frames.push({...r,status:"ok",device:"TIMER",offset:null,readValue:null,before:null,after:null,bytes:[],output,direction,pins:pins(),timer,timerEvents:tf.events,controller:controller()});continue;
   }
   const first=decodeAddress(map,r.address,r.operation);
   let status=first.status,device=first.device,offset=first.offset,readValue=null,before=null,after=null;
@@ -58,6 +63,17 @@ export function runBus(requests,input){
     if(r.operation==="W")storage.set(bytes,offset);
     after=read(storage,offset,r.size);
     if(r.operation==="R")readValue=after;
+   }else if(device==="IRQ"){
+    if(r.size!==4)status="device-width";
+    else{
+     const q=irqAccess(irqState,controller().levels,r.operation,offset,r.value);
+     status=q.status;readValue=q.readValue;
+     irqState={mask:q.after.mask,active:q.after.active};
+     if(status==="ok"){
+      const get=s=>offset===0?s.mask:offset===4?s.levels:offset===8?s.eligible:s.active;
+      before=get(q.before);after=get(q.after);
+     }
+    }
    }else if(device==="TIMER"){
     if(r.size!==4)status="device-width";
     else{
@@ -84,7 +100,7 @@ export function runBus(requests,input){
     }
    }
   }
-  frames.push({...r,status,device,offset,readValue,before,after,bytes:r.operation==="R"&&readValue!==null?Array.from({length:r.size},(_,i)=>Math.floor(readValue/256**i)%256):bytes,output,direction,pins:pins(),timer,timerEvents:0});
+  frames.push({...r,status,device,offset,readValue,before,after,bytes:r.operation==="R"&&readValue!==null?Array.from({length:r.size},(_,i)=>Math.floor(readValue/256**i)%256):bytes,output,direction,pins:pins(),timer,timerEvents:0,controller:controller()});
  }
- return {frames,ram:Array.from(ram),output,direction,pins:pins(),timer};
+ return {frames,ram:Array.from(ram),output,direction,pins:pins(),timer,controller:controller()};
 }
