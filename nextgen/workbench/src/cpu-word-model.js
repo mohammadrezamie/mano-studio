@@ -1,6 +1,7 @@
 // Bounded RV32I subset, separate instruction image and functional shared data bus.
 import {createBusSession} from "./mmio-bus-model.js";
 import {createMachineState,csrOps} from "./machine-csr-model.js";
+import {executeRv32m,rv32mNames} from "./rv32m-model.js";
 export const cpuWordExample="000010B7\n02A00113\n0020A023\n0000A183\n00310463\n06300213\n000022B7\n0FF00313\n0062A423\n0032A223\n0002A383";
 export function parseCpuWords(source){
  if(typeof source!=="string"||source.length>4096)return {words:[],error:0};
@@ -51,7 +52,8 @@ export function createCpuWordSession(words,input=0,externalLevels=0,machineMode=
     case 5:if(f7===0||f7===32){mnemonic=f7===0?"SRLI":"SRAI";put(f7===0?a>>>r2:a>>r2);}else fault="unsupported-instruction";break;
    }
   }else if(op===0x33){
-   if(f7===0){
+   if(f7===1){mnemonic=rv32mNames[f3];put(executeRv32m(f3,a,b));}
+   else if(f7===0){
     mnemonic=["ADD","SLL","SLT","SLTU","XOR","SRL","OR","AND"][f3];
     switch(f3){
      case 0:put(a+b);break;case 1:put(a<<(b&31));break;

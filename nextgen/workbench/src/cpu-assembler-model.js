@@ -1,3 +1,4 @@
+import {rv32mNames} from "./rv32m-model.js";
 import {machineCsr,csrOps} from "./machine-csr-model.js";
 // Fixed-width RV32I teaching assembler. No pseudo-ops, directives or relocations.
 export const cpuAsmExample="lui x1, 1\naddi x2, x0, 42\nsw x2, 0(x1)\nlw x3, 0(x1)\nbeq x2, x3, gpio\naddi x4, x0, 99\ngpio: lui x5, 2\naddi x6, x0, 255\nsw x6, 8(x5)\nsw x3, 4(x5)\nlw x7, 0(x5)";
@@ -46,6 +47,9 @@ function encode(text,labels,pc){
  if(Object.hasOwn(immediates,op)){const [d,a,i]=operands(s,3);return ((bounded(number(i),-2048,2047)<<20)|(reg(a)<<15)|(immediates[op]<<12)|(reg(d)<<7)|0x13)>>>0;}
  if(["SLLI","SRLI","SRAI"].includes(op)){
   const [d,a,i]=operands(s,3);return (((op==="SRAI"?32:0)<<25)|(bounded(number(i),0,31)<<20)|(reg(a)<<15)|((op==="SLLI"?1:5)<<12)|(reg(d)<<7)|0x13)>>>0;
+ }
+ if(rv32mNames.includes(op)){
+  const [d,a,b]=operands(s,3);return ((1<<25)|(reg(b)<<20)|(reg(a)<<15)|(rv32mNames.indexOf(op)<<12)|(reg(d)<<7)|0x33)>>>0;
  }
  const registers={ADD:0,SUB:0,SLL:1,SLT:2,SLTU:3,XOR:4,SRL:5,SRA:5,OR:6,AND:7};
  if(Object.hasOwn(registers,op)){

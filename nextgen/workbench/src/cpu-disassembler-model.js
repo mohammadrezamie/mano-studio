@@ -1,3 +1,4 @@
+import {rv32mNames} from "./rv32m-model.js";
 // Lossless canonical disassembly for the bounded RV32I/Zicsr teaching assembler.
 import {machineCsr,csrOps} from "./machine-csr-model.js";
 import {assembleCpuWords} from "./cpu-assembler-model.js";
@@ -21,7 +22,7 @@ export function decodeCpuWord(word,pc=0){
   if(f3===5&&(f7===0||f7===32))return {...i(f7===0?"srli":"srai",r2),funct7:f7};
  }
  if(opcode===0x33){
-  const n=f7===0?["add","sll","slt","sltu","xor","srl","or","and"][f3]:f7===32?(f3===0?"sub":f3===5?"sra":""):"";
+  const n=f7===1?rv32mNames[f3].toLowerCase():f7===0?["add","sll","slt","sltu","xor","srl","or","and"][f3]:f7===32?(f3===0?"sub":f3===5?"sra":""):"";
   if(n)return result("R",n+" "+[rd,r1,r2].map(reg).join(", "),{rd,rs1:r1,rs2:r2,funct3:f3,funct7:f7});
  }
  if(opcode===0x03||opcode===0x67){
