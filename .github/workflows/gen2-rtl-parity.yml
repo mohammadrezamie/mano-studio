@@ -31,6 +31,8 @@ jobs:
           { git rev-parse HEAD; python --version; rustc --version; uname -a; sha256sum audit-baselines/*.py; } > audit-evidence/provenance.txt
       - name: Build strict Rust adapter
         run: cargo build --locked --release --manifest-path nextgen/core/Cargo.toml --bin rtl_audit
+      - name: Test the independent source-anchor gate
+        run: python -m unittest discover -s nextgen/audit -p test_rtl_source_anchors.py
       - name: Compare independently expected outputs
         run: python nextgen/audit/compare_rtl.py --stable audit-baselines/stable.py --beta audit-baselines/beta.py --rust nextgen/core/target/release/rtl_audit --output audit-evidence
       - uses: actions/upload-artifact@v4
