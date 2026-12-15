@@ -1,0 +1,114 @@
+import {useLayoutEffect,useRef,useState} from "react";
+import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
+import {createCpuDebugger,parseDebugPoints,diffCpuStates} from "./cpu-debugger-model.js";
+import {assembleCpuWords,cpuAsmExample,cpuAsmTimerExample} from "./cpu-assembler-model.js";
+import {cpuWordExample,parseCpuWords} from "./cpu-word-model.js";
+const timerExample="000040B7\n00100113\n0020A223\n00700193\n0030A023\n00005237\n00222023\n0100A283\n00C22303\n0020A823\n00622823";
+const widthExample="lui x1, 1\naddi x2, x0, -128\nsb x2, 1(x1)\nlb x3, 1(x1)\nlbu x4, 1(x1)\nslt x5, x3, x4\nsltu x6, x3, x4\nblt x3, x4, signed\naddi x7, x0, 99\nsigned: srli x8, x3, 24\nsrai x9, x3, 24";
+const stopExample="lui x1, 1\naddi x2, x0, 42\nsw x2, 0(x1)\nfence rw,rw\nlw x3, 0(x1)\nebreak\naddi x4, x0, 99";
+const machineExample="addi x1,x0,60\ncsrrw x0,mtvec,x1\nlui x2,5\naddi x3,x0,1\nsw x3,0(x2)\nlui x4,1\nsrli x4,x4,1\ncsrrw x0,mie,x4\ncsrrsi x0,mstatus,8\nlui x5,4\nsw x3,4(x5)\naddi x6,x0,5\nsw x6,0(x5)\naddi x7,x0,42\njal x0,done\nlw x8,12(x2)\nsw x3,16(x5)\nsw x8,16(x2)\ncsrrs x9,mcause,x0\nmret\ndone:";
+const hex=(n:number,d=8)=>(n>>>0).toString(16).toUpperCase().padStart(d,"0");
+export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:number;externalLevels:number}){
+ const tr=(en:string,fa:string)=>lang==="fa"?fa:en;
+ const [source,setSource]=useState(cpuWordExample),[result,setResult]=useState<ReturnType<ReturnType<typeof createCpuDebugger>["snapshot"]>|null>(null),[index,setIndex]=useState(0);
+ const [machineMode,setMachineMode]=useState(false);
+ const [mode,setMode]=useState<"words"|"asm">("words"),[assembly,setAssembly]=useState(cpuAsmExample);
+ const assembled=assembleCpuWords(assembly),parsed=parseCpuWords(source),words=mode==="asm"?assembled.words:parsed.words,invalid=mode==="asm"?assembled.error!==null:parsed.error!==null;
+ const f=result?.frames[index];
+ const decoded=mode==="words"&&parsed.error===null?disassembleCpuWords(parsed.words):null;
+ const selectedWord=f&&f.word!==null?decodeCpuWord(f.word,f.pc):null;
+ const delta=f&&result?diffCpuStates(index===0?result.initial:result.frames[index-1].after,f.after):null;
+ const live=useRef<ReturnType<typeof createCpuDebugger>|null>(null);
+ const [breakText,setBreakText]=useState(""),[watchText,setWatchText]=useState("");
+ const breaks=parseDebugPoints(breakText,Math.max(0,words.length*4-4),4),watches=parseDebugPoints(watchText,65535);
+ const debugInvalid=breaks===null||watches===null;
+ const clear=()=>{live.current=null;setResult(null);setIndex(0);};
+ // Invalidate the execution before the new peripheral inputs can be painted.
+ useLayoutEffect(()=>{live.current=null;setResult(null);setIndex(0);},[input,externalLevels]);
+ const execute=(action:"restart"|"step"|"resume")=>{
+  if(invalid||breaks===null||watches===null)return;
+  if(action==="restart"||!live.current)live.current=createCpuDebugger(words,input,externalLevels,machineMode);
+  const d=live.current;
+  d.configure(breaks,watches);
+  const next=action==="step"?d.step():d.resume();
+  setResult(next);setIndex(action==="restart"?0:Math.max(0,next.frames.length-1));
+ };
+ const rewind=(target:number)=>{if(!live.current)return;const next=live.current.rewind(target);setResult(next);setIndex(Math.max(0,next.frames.length-1));};
+ const reason:Record<string,string>={rewound:tr("Restored earlier execution state","وضعیت قبلی اجرا بازیابی شد"),ready:tr("Ready","آماده"),step:tr("Single event completed","یک رویداد انجام شد"),breakpoint:tr("Paused before PC breakpoint","توقف پیش از نقطه توقف PC"),watchpoint:tr("Paused after memory access","توقف پس از دسترسی حافظه"),terminal:tr("Execution ended","پایان اجرا")};
+ const reset=(s:string)=>{if(mode==="asm")setAssembly(s);else setSource(s);clear();};
+ const diagnostic:Record<string,string>={"source-limit":tr("Source exceeds limit","متن بیش از حد مجاز"),"image-limit":tr("Too many instructions","تعداد دستورها بیش از حد مجاز"),empty:tr("Empty program","برنامه خالی"),syntax:tr("Invalid syntax","نحو نامعتبر"),operands:tr("Invalid operands","عملوندهای نامعتبر"),register:tr("Invalid register","ثبات نامعتبر"),immediate:tr("Invalid immediate","مقدار فوری نامعتبر"),range:tr("Immediate outside allowed range","مقدار فوری خارج از محدوده"),alignment:tr("Target must be 4-byte aligned","مقصد باید مضرب ۴ باشد"),"duplicate-label":tr("Duplicate label","برچسب تکراری"),"undefined-label":tr("Undefined label","برچسب تعریف نشده"),unsupported:tr("Unsupported instruction","دستور پشتیبانی‌نشده"),csr:tr("Unsupported CSR","ثبات کنترلی پشتیبانی‌نشده")};
+ const status:Record<string,string>={"ready":tr("Paused / ready","آماده / متوقف"),"image-end":tr("End of image","پایان تصویر برنامه"),"step-limit":tr("128-event limit","سقف ۱۲۸ رویداد"),"trap-vector-range":tr("Trap vector outside image","آدرس روال استثنا خارج از برنامه"),"instruction-address-range":tr("PC outside instruction image","شمارنده برنامه خارج از تصویر"),"instruction-alignment":tr("Misaligned instruction target","مقصد دستور ناهم‌تراز"),"data-address-range":tr("Data address exceeds 16-bit bus","آدرس داده خارج از گذرگاه ۱۶ بیتی"),"data-access":tr("Data transfer rejected","انتقال داده رد شد"),"unsupported-instruction":tr("Unsupported instruction","دستور پشتیبانی‌نشده"),"environment-call":tr("Environment call — execution stopped","فراخوانی محیط — اجرا متوقف شد"),breakpoint:tr("Breakpoint — execution stopped","نقطه توقف — اجرا متوقف شد")};
+ return <details data-testid="cpu-word-lab">
+ <summary>{tr("Processor experiment · RV32I subset","آزمایش پردازنده · زیرمجموعه RV32I")}</summary>
+ <p className="hint">{tr("Predict which instructions are skipped, then execute real 32-bit instruction words against a fresh instance of the same RAM/GPIO/timer/IRQ bus. Code is a separate read-only image, and each retired instruction advances the timer by one teaching tick. GPIO and external levels use the controls above; changing either resets this trace.","پیش‌بینی کنید کدام دستورها رد می‌شوند، سپس کدهای واقعی ۳۲ بیتی را روی نمونه تازه همان گذرگاه RAM/GPIO/تایمر/وقفه اجرا کنید. کد تصویر فقط‌خواندنی جداگانه است و هر دستور کامل‌شده تایمر را یک گام آموزشی جلو می‌برد. ورودی‌ها از کنترل‌های بالا می‌آیند؛ تغییر آن‌ها رد اجرا را بازنشانی می‌کند.")}</p>
+ <p className="hint" dir="ltr">LUI · AUIPC · ADDI · SLTI · SLTIU · XORI · ORI · ANDI · SLLI · SRLI · SRAI · ADD · SUB · SLL · SLT · SLTU · XOR · SRL · SRA · OR · AND · BEQ · BNE · BLT · BGE · BLTU · BGEU · JAL · JALR · LB · LH · LW · LBU · LHU · SB · SH · SW · FENCE · ECALL · EBREAK</p>
+ <div className="seqControls">
+ <button aria-pressed={mode==="words"} data-testid="cpu-word-mode-words" onClick={()=>{setMode("words");clear();}}>{tr("Machine words","کد ماشین")}</button>
+ <button aria-pressed={mode==="asm"} data-testid="cpu-word-mode-asm" onClick={()=>{setMode("asm");clear();}}>{tr("Assembly","اسمبلی")}</button>
+ </div>
+ {mode==="asm"&&<p className="hint">{tr("Use x0–x31 or ABI names, signed decimal or 0x hex immediates, and case-sensitive labels for branches. Numeric branch targets are relative byte offsets; no pseudo-instructions or directives.","از x0 تا x31 یا نام ABI، مقادیر فوری ده‌دهی علامت‌دار یا هگز با 0x و برچسب‌های حساس به بزرگی حروف استفاده کنید. مقصد عددی پرش آفست نسبی بایت است؛ بدون شبه‌دستور.")}</p>}
+ <label><input type="checkbox" data-testid="cpu-machine-mode" checked={machineMode} onChange={e=>{setMachineMode(e.currentTarget.checked);clear();}}/>{tr("Enable machine trap model (M-only)","فعال‌سازی مدل استثنا در حالت ماشین")}</label>
+ {machineMode&&<p className="hint">{tr("M-mode only, direct mtvec; six CSR instructions and MRET. External IRQ is delivered between instructions when MIE and MEIE are set. An IRQ or exception consumes a trace event, not a retirement tick.","فقط حالت ماشین با mtvec مستقیم؛ شش دستور CSR و MRET. در صورت فعال بودن MIE و MEIE، وقفه خارجی بین دستورها دریافت می‌شود. وقفه یا استثنا یک رویداد ردگیری است نه یک گام تکمیل دستور.")}</p>}
+ <label>{mode==="asm"?tr("Assembly source","متن اسمبلی"):tr("Instruction words (one 8-digit hex word per line)","کد دستورها (هر خط یک کلمه هگز ۸ رقمی)")}<textarea rows={7} maxLength={4096} dir="ltr" spellCheck={false} data-testid="cpu-word-source" value={mode==="asm"?assembly:source} onChange={e=>reset(e.currentTarget.value)}/></label>
+ {mode==="words"&&parsed.error!==null&&<p role="alert">{tr("Invalid or empty image; line ","تصویر نامعتبر یا خالی؛ خط ")}{parsed.error}</p>}
+ {mode==="asm"&&assembled.error&&<p role="alert" data-testid="cpu-asm-error">{tr("Line ","خط ")}{assembled.error.line}: {diagnostic[assembled.error.code]??tr("Invalid source","متن نامعتبر")}</p>}
+ {mode==="asm"&&!assembled.error&&<details data-testid="cpu-asm-listing"><summary>{tr("Machine code listing","فهرست کد ماشین")} · {assembled.words.length}</summary><div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>PC</th><th>{tr("Word","کلمه")}</th><th>{tr("Source","متن")}</th></tr></thead><tbody>{assembled.listing.map((r:{pc:number;word:number;source:string})=><tr key={r.pc}><td>{hex(r.pc)}</td><td>{hex(r.word)}</td><td>{r.source}</td></tr>)}</tbody></table></div></details>}
+ {decoded&&<details data-testid="cpu-disassembly"><summary>{tr("Machine code → assembly","کد ماشین به اسمبلی")} · {decoded.rows.length}</summary>
+ <p className="hint">{tr("Canonical assembly is transferred only if every word reassembles exactly. Unsupported or noncanonical words remain visible in the listing.","اسمبلی فقط وقتی منتقل می‌شود که همه کلمات دقیقاً به کد اولیه تبدیل شوند. کلمات پشتیبانی‌نشده یا غیراستاندارد در فهرست باقی می‌مانند.")}</p>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>PC</th><th>{tr("Word","کلمه")}</th><th>{tr("Format","قالب")}</th><th>{tr("Assembly","اسمبلی")}</th></tr></thead><tbody>{decoded.rows.map(r=><tr key={r.pc} data-testid={"cpu-disassembly-row-"+r.pc}><td>{hex(r.pc)}</td><td>{hex(r.word)}</td><td>{r.format}</td><td>{r.assembly??(r.reason==="noncanonical-fence"?tr("Noncanonical FENCE","حصار غیراستاندارد"):r.reason==="unaligned-direct-target"?tr("Unaligned target","مقصد ناهم‌تراز"):tr("Unsupported encoding","کدگذاری پشتیبانی‌نشده"))}{r.machineOnly&&" · M"}</td></tr>)}</tbody></table></div>
+ <button data-testid="cpu-disassembly-transfer" disabled={decoded.source===null} onClick={()=>{if(decoded.source!==null){setAssembly(decoded.source);setMode("asm");clear();}}}>{tr("Use decoded assembly (replace assembly draft)","استفاده از اسمبلی رمزگشایی‌شده (جایگزینی پیش‌نویس اسمبلی)")}</button>
+ </details>}
+ <div className="seqControls">
+ <button onClick={()=>reset(mode==="asm"?cpuAsmExample:cpuWordExample)}>{tr("RAM / GPIO example","مثال RAM / GPIO")}</button>
+ <button data-testid="cpu-word-timer" onClick={()=>reset(mode==="asm"?cpuAsmTimerExample:timerExample)}>{tr("Timer / IRQ example","مثال تایمر / وقفه")}</button>
+ <button data-testid="cpu-word-width" onClick={()=>reset(mode==="asm"?widthExample:assembleCpuWords(widthExample).words.map((w:number)=>hex(w)).join("\n"))}>{tr("Signed / unsigned memory example","مثال حافظه علامت‌دار و بدون علامت")}</button>
+ <button data-testid="cpu-word-stop" onClick={()=>reset(mode==="asm"?stopExample:assembleCpuWords(stopExample).words.map((w:number)=>hex(w)).join("\n"))}>{tr("Fence / breakpoint example","مثال حصار حافظه / نقطه توقف")}</button>
+ <button data-testid="cpu-machine-example" onClick={()=>{setMachineMode(true);reset(mode==="asm"?machineExample:assembleCpuWords(machineExample).words.map((w:number)=>hex(w)).join("\n"));}}>{tr("Automatic timer IRQ / MRET","وقفه خودکار تایمر / MRET")}</button>
+ <button className="primary" data-testid="cpu-word-run" disabled={invalid||debugInvalid} onClick={()=>execute("restart")}>{tr("Run from reset","اجرا از ابتدا")}</button>
+ <button data-testid="cpu-debug-step" disabled={invalid||debugInvalid||(result!==null&&result.status!=="ready")} onClick={()=>execute("step")}>{tr("Step one event","اجرای یک رویداد")}</button>
+ <button data-testid="cpu-debug-resume" disabled={invalid||debugInvalid||(result!==null&&result.status!=="ready")} onClick={()=>execute("resume")}>{tr("Continue","ادامه اجرا")}</button>
+ <button data-testid="cpu-debug-back" disabled={!result?.frames.length} onClick={()=>rewind((result?.frames.length??1)-1)}>{tr("Reverse one event","بازگشت یک رویداد")}</button>
+ <button data-testid="cpu-debug-reset" onClick={clear} disabled={!result}>{tr("Reset execution","بازنشانی اجرا")}</button>
+ </div>
+ <div className="seqControls">
+ <label>{tr("PC breakpoints (hex)","نقاط توقف PC (هگز)")}<input dir="ltr" maxLength={1024} data-testid="cpu-debug-breaks" value={breakText} onChange={e=>setBreakText(e.currentTarget.value)}/></label>
+ <label>{tr("Memory watchpoints (hex byte address)","نقاط پایش حافظه (آدرس بایت هگز)")}<input dir="ltr" maxLength={1024} data-testid="cpu-debug-watches" value={watchText} onChange={e=>setWatchText(e.currentTarget.value)}/></label>
+ </div>
+ <p className="hint">{tr("Separate addresses by spaces or commas. Breakpoints pause before an event at that PC; watchpoints pause after a successful overlapping data transfer. Continue bypasses a hit PC once; stepping executes one real event. Selecting history never rewinds the live CPU. Explicit reverse reconstructs the verified prefix and discards later history.","آدرس‌ها را با فاصله یا ویرگول جدا کنید. نقطه توقف پیش از رویداد در PC و نقطه پایش پس از انتقال موفق داده متوقف می‌کند. ادامه یک بار از نقطه توقف فعلی عبور می‌کند؛ تک‌گام یک رویداد واقعی اجرا می‌کند. انتخاب تاریخچه پردازنده زنده را به عقب نمی‌برد. بازگشت صریح پیشوند تأییدشده را بازسازی و تاریخچه بعدی را حذف می‌کند.")}</p>
+ {debugInvalid&&<p role="alert" data-testid="cpu-debug-invalid">{tr("Invalid debug points: use up to 32 valid addresses; PC addresses must be aligned and in the image.","نقاط توقف نامعتبر: حداکثر ۳۲ آدرس معتبر؛ آدرس PC باید هم‌تراز و داخل تصویر برنامه باشد.")}</p>}
+ {result&&<>
+ <p data-testid="cpu-debug-reason" data-reason={result.reason}>{reason[result.reason]}</p>
+ <div className="mmioState" dir="ltr">{[["LIVE PC",hex(result.pc)],["RETIRED",String(result.retired)],["EVENTS",String(result.frames.length)],["WATCH",result.watchHit===null?"—":hex(result.watchHit,4)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-debug-"+k.replace(" ","-")}>{v}</strong></div>)}</div>
+ <p role="status" data-testid="cpu-word-status" data-status={result.status}>{status[result.status]} · {result.retired} {tr("retired instructions","دستور کامل‌شده")}</p>
+ {f&&<><div className="seqControls">
+ <button disabled={index===0} onClick={()=>setIndex(i=>i-1)}>{tr("Previous","قبل")}</button>
+ <span dir="ltr">{index+1}/{result.frames.length}</span>
+ <button data-testid="cpu-word-next" disabled={index===result.frames.length-1} onClick={()=>setIndex(i=>i+1)}>{tr("Next","بعد")}</button>
+ <button data-testid="cpu-word-last" onClick={()=>setIndex(result.frames.length-1)}>{tr("Final frame","گام نهایی")}</button>
+ </div>
+ <div className="seqControls">
+ <button data-testid="cpu-debug-restore-selected" disabled={index+1===(result?.frames.length??0)} onClick={()=>rewind(index+1)}>{tr("Restore selected state","بازیابی وضعیت انتخاب‌شده")}</button>
+ <button data-testid="cpu-debug-restore-initial" onClick={()=>rewind(0)}>{tr("Restore initial state","بازیابی وضعیت اولیه")}</button>
+ </div>
+ <div className="mmioState" dir="ltr">{[["PC",hex(f.pc)],["WORD",f.word===null?"—":hex(f.word)],["OP",f.mnemonic],["NEXT PC",hex(f.after.pc)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
+ {selectedWord&&<details data-testid="cpu-decoded-fields"><summary>{tr("Instruction fields","فیلدهای دستور")} · {selectedWord.format}</summary>
+ <p dir="ltr" data-testid="cpu-decoded-assembly">{selectedWord.assembly??"—"}</p>
+ <div className="mmioState" dir="ltr">{[["opcode",hex(selectedWord.opcode,2)],["funct3",selectedWord.funct3===null?"—":String(selectedWord.funct3)],["funct7",selectedWord.funct7===null?"—":String(selectedWord.funct7)],["rd",selectedWord.rd===null?"—":"x"+selectedWord.rd],["rs1",selectedWord.rs1===null?"—":"x"+selectedWord.rs1],["rs2",selectedWord.rs2===null?"—":"x"+selectedWord.rs2],["imm",selectedWord.immediate===null?"—":String(selectedWord.immediate)],["target",selectedWord.target===null?"—":hex(selectedWord.target)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-field-"+k}>{v}</strong></div>)}</div></details>}
+ <dl className="mmioFacts"><dt>{tr("Register write","نوشتن ثبات")}</dt><dd dir="ltr">{f.write===null?"—":"x"+f.write+" = "+hex(f.value??0)}</dd><dt>{tr("Data transfer","انتقال داده")}</dt><dd dir="ltr">{f.access?f.access.operation+String(f.access.size*8)+" "+hex(f.access.address,4)+" · "+f.access.device+" · "+f.access.status+(f.access.readValue===null?"":" · "+hex(f.access.readValue,f.access.size*2)):"—"}</dd></dl>
+ <div className="mmioState" dir="ltr">{[["GPIO",hex(f.after.bus.pins,2)],["TICKS",String(f.after.bus.timer.cycles)],["IRQ",String(Number(f.after.bus.controller.irq))],["ACTIVE",String(f.after.bus.controller.active)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-word-"+k}>{v}</strong></div>)}</div>
+ {f.after.machine&&<><h3>{tr("Machine control state","وضعیت کنترل ماشین")}</h3>
+ {"trap" in f&&f.trap&&<p data-testid="cpu-machine-trap" dir="ltr">TRAP · {hex(f.trap.cause)} · MTVAL {hex(f.trap.mtval)}</p>}
+ <div className="mmioState" dir="ltr">{Object.entries(f.after.machine).map(([k,v])=><div key={k}><small>{k.toUpperCase()}</small><strong data-testid={"cpu-machine-"+k}>{hex(Number(v))}</strong></div>)}</div></>}
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>#</th><th>PC</th><th>{tr("Instruction","دستور")}</th><th>{tr("Write","نوشتن")}</th></tr></thead><tbody>{result.frames.map((row,i)=><tr key={i} data-current={i===index}><td><button onClick={()=>setIndex(i)} aria-label={tr("Frame ","گام ")+(i+1)}>{i+1}</button></td><td>{hex(row.pc)}</td><td>{row.mnemonic}</td><td>{row.write===null?"—":"x"+row.write+" = "+hex(row.value??0)}</td></tr>)}</tbody></table></div>
+ {delta&&<details data-testid="cpu-debug-delta"><summary>{tr("Changes in selected event","تغییرات رویداد انتخاب‌شده")} · {delta.registers.length+delta.ram.length+delta.csr.length+delta.peripheral.length}</summary>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>{tr("Field","فیلد")}</th><th>{tr("Before","قبل")}</th><th>{tr("After","بعد")}</th></tr></thead><tbody>
+ {delta.registers.map((v:{index:number;before:number;after:number})=><tr key={"r"+v.index}><th>x{v.index}</th><td>{hex(v.before)}</td><td>{hex(v.after)}</td></tr>)}
+ {delta.ram.map((v:{address:number;before:number;after:number})=><tr key={"m"+v.address} data-testid={"cpu-debug-delta-ram-"+hex(v.address,4)}><th>RAM {hex(v.address,4)}</th><td>{hex(v.before,2)}</td><td>{hex(v.after,2)}</td></tr>)}
+ {delta.csr.map((v:{key:string;before:number;after:number})=><tr key={"c"+v.key}><th>{v.key}</th><td>{hex(v.before)}</td><td>{hex(v.after)}</td></tr>)}
+ {delta.peripheral.map((v:{key:string;before:number|boolean;after:number|boolean})=><tr key={v.key}><th>{v.key}</th><td>{String(v.before)}</td><td>{String(v.after)}</td></tr>)}
+ </tbody></table></div></details>}
+ <details><summary>{tr("All 32 registers","همه ۳۲ ثبات")}</summary><div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><tbody>{f.after.registers.map((v,i)=><tr key={i}><th>x{i}</th><td data-testid={"cpu-word-x"+i}>{hex(v)}</td></tr>)}</tbody></table></div></details>
+ </>}</>}
+ <p className="hint">{tr("All 40 base RV32I mnemonics and a restricted M-mode CSR/trap model. Default mode stops at ECALL/EBREAK; machine mode enters direct mtvec. The timer IRQ is routed via the generic external controller. No full privileged ISA, instruction fetch bus, cache, real hardware timing or compliance claim.","هر ۴۰ نام دستور پایه RV32I و مدل محدود CSR و استثنا در حالت ماشین پیاده شده‌اند. در حالت پیش‌فرض ECALL و EBREAK اجرا را متوقف می‌کنند؛ در حالت ماشین به mtvec مستقیم وارد می‌شوند. وقفه تایمر از کنترلر خارجی عمومی عبور می‌کند. بدون مجموعه کامل دستورهای ممتاز، گذرگاه دریافت دستور، کش، زمان‌بندی واقعی یا ادعای انطباق کامل.")}</p>
+ </details>;
+}
