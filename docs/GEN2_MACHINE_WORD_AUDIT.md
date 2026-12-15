@@ -41,3 +41,14 @@ Both translators show mutually exclusive counts for equal, changed bits, kind-on
 ## Check the listing size before rendering
 
 The listing audit now validates and classifies Assembly once, then checks the 4096-instruction limit before it generates any optional addressed RTL. A syntactically valid oversized reference reports the audit limit, not a misleading generated-RTL limit. Malformed input still reports its original diagnostic and location. The existing output-size limit still applies when addressed RTL is actually needed; supplied RTL is recompiled unchanged. Complete-image scope, data/layout disclosure, exact words, conversion output and release packaging are unchanged.
+
+## Keep verified evidence if a worker is interrupted
+
+An active same-input recheck leaves the prior result, selected word and
+filter visible with an explicit earlier-evidence label. Saving, copying and
+switching report formats are blocked while the recheck runs. Only the
+native interrupted-worker diagnostic can retain earlier evidence after a
+failure. Semantic diagnostics and malformed replies remove the old result.
+Changing the source, displayed translation, scope or workspace still
+invalidates stale results. A retained report has the same canonical bytes
+and the audit does not claim new success or broader equivalence.

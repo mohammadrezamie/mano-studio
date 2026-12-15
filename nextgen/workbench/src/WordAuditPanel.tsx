@@ -20,13 +20,16 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
  const focusRow=useRef<number|null>(null),tableRef=useRef<HTMLDivElement|null>(null);
  const saveLock=useRef(false),copyLock=useRef(false),reportEpoch=useRef(0);
  const epoch=useRef(0),lock=useRef(false);
- useLayoutEffect(()=>{epoch.current++;lock.current=false;setResult(null);setBusy(false);setError(null);setOnlyChanged(false);setPage(0);setSelected(null);setJump("");setJumpProblem(null);focusRow.current=null;return()=>{epoch.current++;};},[assembly,rtl,program,active]);
+ function clearResult(){
+  setResult(null);setOnlyChanged(false);setPage(0);setSelected(null);setJump("");setJumpProblem(null);focusRow.current=null;
+ }
+ useLayoutEffect(()=>{epoch.current++;lock.current=false;clearResult();setBusy(false);setError(null);return()=>{epoch.current++;};},[assembly,rtl,program,active]);
  const view=useMemo(()=>result?auditPage(result.rows,onlyChanged,page):null,[result,onlyChanged,page]);
  useLayoutEffect(()=>{reportEpoch.current++;setReportState("idle");setSaveStatus("idle");return()=>{reportEpoch.current++;};},[result,reportFormat,guided,active,disabled]);
  const report=useMemo(()=>result?formatWordAuditReport(result,guided,reportFormat):"",[result,guided,reportFormat]);
  const trackReportFocus=useNativeSaveFocus(active&&!disabled&&result!==null,saving||copying);
  async function copyReport(button:HTMLButtonElement){
-  if(!active||disabled||!result||copyLock.current||saveLock.current)return;
+  if(!active||disabled||!result||lock.current||copyLock.current||saveLock.current)return;
   const write=beginClipboardWrite(report);
   if(!write)return;
   const finishFocus=trackReportFocus(button);
@@ -35,7 +38,7 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
   finally{finishFocus();copyLock.current=false;setCopying(false);}
  }
  async function saveReport(button:HTMLButtonElement){
-  if(!active||disabled||!result||copyLock.current||saveLock.current)return;
+  if(!active||disabled||!result||lock.current||copyLock.current||saveLock.current)return;
   const finishFocus=trackReportFocus(button);
   const request=++reportEpoch.current;saveLock.current=true;setSaving(true);setSaveStatus("idle");
   try{
@@ -71,39 +74,47 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
  const bits=detail?auditBits(detail):null;
  async function run(){
   if(!active||disabled||lock.current||copyLock.current||saveLock.current||!tauri?.core?.invoke)return;
-  const current=++epoch.current;lock.current=true;setBusy(true);setResult(null);setError(null);setPage(0);setOnlyChanged(false);setSelected(null);setJump("");setJumpProblem(null);focusRow.current=null;
+  const current=++epoch.current;lock.current=true;setBusy(true);setError(null);
   try{
    const reply=await tauri.core.invoke<unknown>("verify_translation_words",{assembly,rtl,program});
    if(current!==epoch.current)return;
    const validated=validateWordAudit(reply,program,rtl!==null);
    if(!validated)throw Error("Invalid native audit reply");
-   setResult(validated);
+   clearResult();setResult(validated);
   }catch(e){
    if(current!==epoch.current)return;
    const stage=typeof e==="object"&&e!==null&&"stage" in e&&typeof e.stage==="string"&&["reference","render","recompile","encode"].includes(e.stage)?e.stage:"unknown";
-   setError({stage,diagnostic:diagnostic(e)});
+   const fault=diagnostic(e);
+   // Only the explicit interrupted-worker outcome can keep the earlier
+   // same-input evidence. Semantic refusals and untrusted replies fail closed.
+   if(stage!=="unknown"||fault.code!=="AUDIT_INTERNAL")clearResult();
+   setError({stage,diagnostic:fault});
   }finally{if(current===epoch.current){lock.current=false;setBusy(false);}}
  }
  const stages:Record<string,string>=fa?{reference:"اسمبل ورودی مرجع",render:"تولید RTL آدرس‌دار",recompile:"تبدیل مجدد RTL",encode:"کدگذاری مجدد",unknown:"پاسخ موتور"}:{reference:"Assemble reference",render:"Render addressed RTL",recompile:"Recompile RTL",encode:"Encode rebuilt listing",unknown:"Engine reply"};
+ const auditState=busy?"pending":error?"earlier":"current";
  const cell=(w:AuditWord|null)=>w===null?"—":hex(w.word)+(program?(w.data?" · DATA":" · WORD"):"");
  const scoped=program?(fa?"تصویر حافظه، نوع داده/دستور و ENTRY":"Allocated memory, data/instruction kind and ENTRY"):(fa?"فقط ترتیب کلمات دستور؛ بدون اثبات چیدمان و داده‌ها":"Instruction words in source order only; not layout or data");
  return <section className="wordAudit" data-testid={id+"-word-audit"}>
-  <div className="wordAuditHeading"><h3>{fa?"آزمون رفت‌وبرگشت کلمات ماشین":"Machine-word round-trip audit"}</h3><button type="button" data-testid={id+"-audit-run"} disabled={!active||disabled||busy||saving||copying||!tauri?.core?.invoke} onClick={()=>void run()}>{busy?(fa?"در حال بررسی…":"Checking…"):(fa?"بررسی واقعی":"Run audit")}</button></div>
+  <div className="wordAuditHeading"><h3>{fa?"آزمون رفت‌وبرگشت کلمات ماشین":"Machine-word round-trip audit"}</h3><button type="button" data-testid={id+"-audit-run"} disabled={!active||disabled||saving||copying||!tauri?.core?.invoke} aria-disabled={busy||undefined} onClick={()=>void run()}>{busy?(fa?"در حال بررسی…":"Checking…"):(fa?"بررسی واقعی":"Run audit")}</button></div>
   <p className="hint">{rtl===null?(fa?"خروجی اسمبلی با RTL آدرس‌دار تولیدشده از همان خروجی و اسمبل مجدد سنجیده می‌شود؛ اثبات مستقلی از معادل بودن RTL اصلی نیست.":"Checks emitted Assembly against newly rendered addressed RTL and its reassembly; not independent proof of the original RTL semantics."):(fa?"خود خروجی RTL نمایش‌داده‌شده، بدون افزودن آدرس گمشده، دوباره تبدیل و با اسمبلی ورودی مقایسه می‌شود.":"Recompiles the displayed RTL itself, without filling missing addresses, and compares it with the original Assembly.")}</p>
   <p className="hint">{scoped}. {fa?"این آزمون اجرای پردازنده، زمان‌بندی یا وقفه را تضمین نمی‌کند.":"Not a CPU execution, timing or interrupt equivalence proof."} {guided&&(fa?"توالی راهنما همچنان غیرتک‌دستوری است.":"Guided sequences remain non-single-instruction expansions.")}</p>
   {error&&<p role="status" className="rtlError" data-testid={id+"-audit-error"}>{fa?"بررسی کامل نشد":"Audit incomplete"} · {stages[error.stage]} · {error.diagnostic.code} · {localizeDiagnostic(error.diagnostic,lang).message}</p>}
   {result&&view&&<>
-   <p role="status" data-testid={id+"-audit-status"} data-match={result.matches}>{result.matches?(fa?"در محدوده اعلام‌شده، کلمات یکسان‌اند.":"Words match within the stated scope."):(fa?"اختلاف در کلمات یا نقطه ورود پیدا شد.":"Word or entry differences found.")}</p>
+   <p role="status" data-testid={id+"-audit-status"} data-match={result.matches} data-audit-state={auditState}>
+    {auditState==="pending"?(fa?"بررسی جدید در جریان است؛ نتیجهٔ تأییدشدهٔ قبلی: ":"Recheck pending; earlier verified result: ")
+     :auditState==="earlier"?(fa?"بررسی جدید کامل نشد؛ نتیجهٔ تأییدشدهٔ قبلی: ":"Recheck incomplete; earlier verified result: "):null}
+    {result.matches?(fa?"در محدوده اعلام‌شده، کلمات یکسان‌اند.":"Words match within the stated scope."):(fa?"اختلاف در کلمات یا نقطه ورود پیدا شد.":"Word or entry differences found.")}</p>
    <div className="wordAuditMetrics"><div>{fa?"مرجع":"Reference"}<strong>{result.expected_count}</strong></div><div>{fa?"بازسازی":"Rebuilt"}<strong>{result.actual_count}</strong></div><div>{fa?"ردیف متفاوت":"Different rows"}<strong>{result.changed}</strong></div></div>
    {program&&<div className="wordAuditEntryLinks"><p dir="ltr" data-testid={id+"-audit-entry"}>ENTRY {hex(result.expected_entry!,3)} → {hex(result.actual_entry!,3)}</p><button type="button" disabled={disabled||!active} data-testid={id+"-audit-reference-entry"} onClick={()=>locate(result.expected_entry!,true)}>{fa?"ورود مرجع":"Reference entry"}</button><button type="button" disabled={disabled||!active} data-testid={id+"-audit-rebuilt-entry"} onClick={()=>locate(result.actual_entry!,true)}>{fa?"ورود بازسازی":"Rebuilt entry"}</button>{result.expected_entry!==result.actual_entry&&<p className="rtlError" data-testid={id+"-audit-entry-difference"}>{fa?"نقطه ورود متفاوت است؛ حتی اگر همه کلمات برابر باشند.":"Entry points differ, even if all words match."}</p>}</div>}
    {(result.omitted_data>0||result.omitted_layout)&&<p className="rtlError" data-testid={id+"-audit-omissions"}>{fa?"این تطبیق فقط دستورها را پوشش می‌دهد؛ داده و چیدمان اصلی در این آزمون سنجیده نشده‌اند.":"Match is instruction-only: original data and/or layout were not checked."} ({result.omitted_data} DATA)</p>}
    <section className="wordAuditReport" data-testid={id+"-audit-report"}>
     <h4>{fa?"گزارش کامل آزمون":"Complete audit report"}</h4>
     <p className="hint">{fa?"همه ردیف‌ها و محدودیت‌های آزمون؛ مستقل از فیلتر و صفحه فعلی. متن ورودی در گزارش درج نمی‌شود.":"All rows and audit limitations, independent of the current filter and page. Source text is not included."}</p>
-    <div className="wordAuditHeading"><label>{fa?"قالب گزارش":"Report format"} <select aria-label={fa?"قالب گزارش":"Report format"} data-testid={id+"-audit-report-format"} disabled={saving||copying} value={reportFormat} onChange={e=>setReportFormat(e.target.value as "json"|"csv")}><option value="json">JSON</option><option value="csv">CSV</option></select></label><button type="button" disabled={!active||disabled||saving||copying} data-testid={id+"-audit-copy-report"} aria-disabled={clipboardPending||undefined} onClick={event=>void copyReport(event.currentTarget)}>{fa?"کپی گزارش":"Copy report"}</button><button type="button" disabled={!active||disabled||saving||copying} data-testid={id+"-audit-save-report"} onClick={event=>void saveReport(event.currentTarget)}>{saving?(fa?"در حال ذخیره…":"Saving…"):(fa?"ذخیره گزارش":"Save report")}</button></div>
+    <div className="wordAuditHeading"><label>{fa?"قالب گزارش":"Report format"} <select aria-label={fa?"قالب گزارش":"Report format"} data-testid={id+"-audit-report-format"} disabled={busy||saving||copying} value={reportFormat} onChange={e=>setReportFormat(e.target.value as "json"|"csv")}><option value="json">JSON</option><option value="csv">CSV</option></select></label><button type="button" disabled={!active||disabled||busy||saving||copying} data-testid={id+"-audit-copy-report"} aria-disabled={clipboardPending||undefined} onClick={event=>void copyReport(event.currentTarget)}>{fa?"کپی گزارش":"Copy report"}</button><button type="button" disabled={!active||disabled||busy||saving||copying} data-testid={id+"-audit-save-report"} onClick={event=>void saveReport(event.currentTarget)}>{saving?(fa?"در حال ذخیره…":"Saving…"):(fa?"ذخیره گزارش":"Save report")}</button></div>
     <p className="hint" role="status" data-testid={id+"-audit-save-status"}>{saveStatus==="saved"?(fa?"گزارش ذخیره شد.":"Report saved."):saveStatus==="cancelled"?(fa?"ذخیره لغو شد.":"Save cancelled."):saveStatus==="failed"?(fa?"ذخیره ناموفق بود؛ کپی گزارش همچنان ممکن است.":"Save failed; you can still copy the report."):""}</p>
     <p className="hint" role="status" data-testid={id+"-audit-report-status"}>{reportState==="pending"?(fa?"در حال کپی…":"Copying…"):clipboardPending?clipboardWaitMessage(lang):reportState==="copied"?(fa?"گزارش کپی شد.":"Report copied."):reportState==="manual"?(fa?"متن کامل گزارش را دستی کپی کنید.":"Copy the complete report manually."):""}</p>
-    {reportState==="manual"&&!clipboardPending&&active&&!disabled&&<textarea data-testid={id+"-audit-report-fallback"} aria-label={fa?"متن گزارش":"Report text"} readOnly dir="ltr" spellCheck={false} value={report} onFocus={e=>e.currentTarget.select()}/>}
+    {reportState==="manual"&&!busy&&!clipboardPending&&active&&!disabled&&<textarea data-testid={id+"-audit-report-fallback"} aria-label={fa?"متن گزارش":"Report text"} readOnly dir="ltr" spellCheck={false} value={report} onFocus={e=>e.currentTarget.select()}/>}
    </section>
    {breakdown&&targets&&<section className="wordAuditNavigator" aria-label={fa?"پیمایش مقایسه":"Comparison navigation"}>
     <h4>{fa?"پیدا کردن اختلاف‌ها":"Find differences"}</h4>
