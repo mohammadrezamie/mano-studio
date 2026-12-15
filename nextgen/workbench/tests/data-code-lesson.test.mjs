@@ -1,3 +1,4 @@
+import "./bcd-arithmetic-lesson.test.mjs";
 import "./binary16-inspector.test.mjs";
 import "./fixed-point-lesson.test.mjs";
 import "./hamming-lesson.test.mjs";
