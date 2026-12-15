@@ -484,3 +484,54 @@ test("Portable session enforces UTF-8 bytes, not UTF-16 code units",()=>{
  assert.throws(()=>parseCpuProject(exact+" "),RangeError);
  assert.ok((exact+" ").length<65536);
 });
+
+import {cpuRecoveryKey,readCpuRecovery,writeCpuRecovery,clearCpuRecovery} from "../src/cpu-recovery-model.js";
+test("Local recovery retains both drafts and exact execution prefix without applying it automatically",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ assert.equal(readCpuRecovery(storage).state,"empty");
+ const p=projectFixture({events:3,selected:1});
+ assert.equal(writeCpuRecovery(storage,p),true);
+ const read=readCpuRecovery(storage);
+ assert.equal(read.state,"available");assert.deepEqual(read.restored.project,p);assert.equal(read.restored.result.bus.ram[0],42);
+ read.restored.project.source="changed";assert.equal(readCpuRecovery(storage).restored.project.source,p.source);
+ assert.equal(writeCpuRecovery(storage,{...p,events:129}),false);assert.equal(readCpuRecovery(storage).restored.project.events,3);
+ assert.equal(clearCpuRecovery(storage),true);assert.equal(readCpuRecovery(storage).state,"empty");
+});
+test("Local recovery preserves corrupt data and reports denied storage",()=>{
+ let raw="{broken",storage={getItem:()=>raw,setItem:(k,v)=>{raw=v;},removeItem:()=>{raw=null;}};
+ assert.equal(readCpuRecovery(storage).state,"invalid");assert.equal(raw,"{broken");
+ const blocked={getItem(){throw Error("denied");},setItem(){throw Error("quota");},removeItem(){throw Error("denied");}};
+ assert.equal(readCpuRecovery(blocked).state,"unavailable");assert.equal(writeCpuRecovery(blocked,projectFixture()),false);assert.equal(clearCpuRecovery(blocked),false);
+ const p=projectFixture({events:null,selected:0,source:"unfinished",assembly:"پیش‌نویس"});
+ assert.equal(writeCpuRecovery(storage,p),true);assert.deepEqual(readCpuRecovery(storage).restored.project,p);
+ assert.equal(cpuRecoveryKey,"mano.rv32.recovery.v1");
+});
+
+import {updateCpuRecovery} from "../src/cpu-recovery-model.js";
+test("Single-pass restore matches every live event, including bounded loops and terminal faults",()=>{
+ for(const words of [[0x0000006f],[0xffffffff],parseCpuWords(cpuWordExample).words]){
+  const live=createCpuDebugger(words),full=live.resume();
+  for(let n=0;n<=full.frames.length;n++){
+   const d=createCpuDebugger(words),s=d.restorePrefix(n);
+   assert.deepEqual(s.frames,full.frames.slice(0,n));assert.equal(s.retired,n?full.frames[n-1].after.retired:0);
+   assert.deepEqual(d.resume().frames,full.frames);
+  }
+  if(full.frames.length<128){
+   const d=createCpuDebugger(words),before=d.snapshot();
+   assert.throws(()=>d.restorePrefix(full.frames.length+1),RangeError);assert.deepEqual(d.snapshot(),before);
+  }
+ }
+ const d=createCpuDebugger([0x13]);d.step();assert.throws(()=>d.restorePrefix(0),RangeError);
+});
+test("Recovery detects competing saves and does not overwrite the observed newer copy",()=>{
+ let raw=null;
+ const storage={getItem:()=>raw,setItem:(k,v)=>{raw=v;}};
+ const p=projectFixture();
+ const a=updateCpuRecovery(storage,null,p);assert.equal(a.state,"saved");assert.equal(a.raw,raw);
+ const b=updateCpuRecovery(storage,a.raw,{...p,assembly:"new draft"});assert.equal(b.state,"saved");
+ assert.equal(updateCpuRecovery(storage,a.raw,p).state,"conflict");assert.equal(raw,b.raw);
+ assert.equal(updateCpuRecovery(storage,null,p).state,"conflict");assert.equal(raw,b.raw);
+ assert.equal(updateCpuRecovery(storage,b.raw,{...p,events:129}).state,"unavailable");assert.equal(raw,b.raw);
+ const racing={getItem:()=>{const old=raw;raw="changed";return old;},setItem(){throw Error("must not write");}};
+ assert.equal(updateCpuRecovery(racing,b.raw,p).state,"conflict");assert.equal(raw,"changed");
+});
