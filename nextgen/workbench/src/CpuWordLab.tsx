@@ -1,4 +1,5 @@
 import {useLayoutEffect,useRef,useState} from "react";
+import {cpuProjectLimit,parseCpuProject,serializeCpuProject} from "./cpu-project-model.js";
 import {profileCpuTrace,inspectCpuRam} from "./cpu-profiler-model.js";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
 import {createCpuDebugger,parseDebugPoints,diffCpuStates} from "./cpu-debugger-model.js";
@@ -10,7 +11,7 @@ const stopExample="lui x1, 1\naddi x2, x0, 42\nsw x2, 0(x1)\nfence rw,rw\nlw x3,
 const machineExample="addi x1,x0,60\ncsrrw x0,mtvec,x1\nlui x2,5\naddi x3,x0,1\nsw x3,0(x2)\nlui x4,1\nsrli x4,x4,1\ncsrrw x0,mie,x4\ncsrrsi x0,mstatus,8\nlui x5,4\nsw x3,4(x5)\naddi x6,x0,5\nsw x6,0(x5)\naddi x7,x0,42\njal x0,done\nlw x8,12(x2)\nsw x3,16(x5)\nsw x8,16(x2)\ncsrrs x9,mcause,x0\nmret\ndone:";
 const multiplyExample="addi x1,x0,-7\naddi x2,x0,3\nmul x3,x1,x2\nmulh x4,x1,x2\nmulhsu x5,x1,x2\nmulhu x6,x1,x2\ndiv x7,x1,x2\ndivu x8,x1,x2\nrem x9,x1,x2\nremu x10,x1,x2\ndiv x11,x1,x0\nrem x12,x1,x0";
 const hex=(n:number,d=8)=>(n>>>0).toString(16).toUpperCase().padStart(d,"0");
-export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:number;externalLevels:number}){
+export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";input:number;externalLevels:number;onInputs:(gpio:number,irq:number)=>void}){
  const tr=(en:string,fa:string)=>lang==="fa"?fa:en;
  const [source,setSource]=useState(cpuWordExample),[result,setResult]=useState<ReturnType<ReturnType<typeof createCpuDebugger>["snapshot"]>|null>(null),[index,setIndex]=useState(0);
  const [machineMode,setMachineMode]=useState(false);
@@ -26,18 +27,47 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  const [breakText,setBreakText]=useState(""),[watchText,setWatchText]=useState("");
  const breaks=parseDebugPoints(breakText,Math.max(0,words.length*4-4),4),watches=parseDebugPoints(watchText,65535);
  const debugInvalid=breaks===null||watches===null;
- const clear=()=>{live.current=null;setResult(null);setIndex(0);};
- // Invalidate the execution before the new peripheral inputs can be painted.
- useLayoutEffect(()=>{live.current=null;setResult(null);setIndex(0);},[input,externalLevels]);
+ const pending=useRef<ReturnType<typeof parseCpuProject>|null>(null);
+ const fileEpoch=useRef(0);
+ const [projectMessage,setProjectMessage]=useState<"saved"|"opened"|"invalid"|null>(null);
+ const clear=()=>{fileEpoch.current++;pending.current=null;live.current=null;setResult(null);setIndex(0);};
+ // An explicit successful import is the only exception to input-change invalidation.
+ useLayoutEffect(()=>{
+  const p=pending.current;pending.current=null;
+  if(p&&p.project.input===input&&p.project.externalLevels===externalLevels){live.current=p.debugger;setResult(p.result);setIndex(p.project.selected);}
+  else{fileEpoch.current++;live.current=null;setResult(null);setIndex(0);}
+ },[input,externalLevels]);
+ const saveProject=()=>{
+  try{
+   const text=serializeCpuProject({format:"mano-rv32-lab",version:1,source,assembly,mode,machineMode,breakText,watchText,input,externalLevels,events:result?.frames.length??null,selected:result?index:0});
+   const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+   const a=document.createElement("a");a.href=url;a.download="rv32-lab.mano-rv32.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setProjectMessage("saved");
+  }catch{setProjectMessage("invalid");}
+ };
+ const openProject=async(file:File)=>{
+  const epoch=++fileEpoch.current;
+  try{
+   if(file.size>cpuProjectLimit)throw Error("CPU_PROJECT_SIZE");
+   const restored=parseCpuProject(await file.text());
+   if(epoch!==fileEpoch.current)return;
+   const p=restored.project;
+   setSource(p.source);setAssembly(p.assembly);setMode(p.mode);setMachineMode(p.machineMode);setBreakText(p.breakText);setWatchText(p.watchText);
+   if(p.input!==input||p.externalLevels!==externalLevels){
+    pending.current=restored;live.current=null;setResult(null);setIndex(0);onInputs(p.input,p.externalLevels);
+   }else{live.current=restored.debugger;setResult(restored.result);setIndex(p.selected);}
+   setProjectMessage("opened");
+  }catch{if(epoch===fileEpoch.current)setProjectMessage("invalid");}
+ };
  const execute=(action:"restart"|"step"|"resume")=>{
   if(invalid||breaks===null||watches===null)return;
+  fileEpoch.current++;
   if(action==="restart"||!live.current)live.current=createCpuDebugger(words,input,externalLevels,machineMode);
   const d=live.current;
   d.configure(breaks,watches);
   const next=action==="step"?d.step():d.resume();
   setResult(next);setIndex(action==="restart"?0:Math.max(0,next.frames.length-1));
  };
- const rewind=(target:number)=>{if(!live.current)return;const next=live.current.rewind(target);setResult(next);setIndex(Math.max(0,next.frames.length-1));};
+ const rewind=(target:number)=>{if(!live.current)return;fileEpoch.current++;const next=live.current.rewind(target);setResult(next);setIndex(Math.max(0,next.frames.length-1));};
  const reason:Record<string,string>={rewound:tr("Restored earlier execution state","وضعیت قبلی اجرا بازیابی شد"),ready:tr("Ready","آماده"),step:tr("Single event completed","یک رویداد انجام شد"),breakpoint:tr("Paused before PC breakpoint","توقف پیش از نقطه توقف PC"),watchpoint:tr("Paused after memory access","توقف پس از دسترسی حافظه"),terminal:tr("Execution ended","پایان اجرا")};
  const reset=(s:string)=>{if(mode==="asm")setAssembly(s);else setSource(s);clear();};
  const diagnostic:Record<string,string>={"source-limit":tr("Source exceeds limit","متن بیش از حد مجاز"),"image-limit":tr("Too many instructions","تعداد دستورها بیش از حد مجاز"),empty:tr("Empty program","برنامه خالی"),syntax:tr("Invalid syntax","نحو نامعتبر"),operands:tr("Invalid operands","عملوندهای نامعتبر"),register:tr("Invalid register","ثبات نامعتبر"),immediate:tr("Invalid immediate","مقدار فوری نامعتبر"),range:tr("Immediate outside allowed range","مقدار فوری خارج از محدوده"),alignment:tr("Target must be 4-byte aligned","مقصد باید مضرب ۴ باشد"),"duplicate-label":tr("Duplicate label","برچسب تکراری"),"undefined-label":tr("Undefined label","برچسب تعریف نشده"),unsupported:tr("Unsupported instruction","دستور پشتیبانی‌نشده"),csr:tr("Unsupported CSR","ثبات کنترلی پشتیبانی‌نشده")};
@@ -46,6 +76,11 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  <summary>{tr("Processor experiment · RV32IM + machine traps","آزمایش پردازنده · RV32IM و استثناهای ماشین")}</summary>
  <p className="hint">{tr("Predict which instructions are skipped, then execute real 32-bit instruction words against a fresh instance of the same RAM/GPIO/timer/IRQ bus. Code is a separate read-only image, and each retired instruction advances the timer by one teaching tick. GPIO and external levels use the controls above; changing either resets this trace.","پیش‌بینی کنید کدام دستورها رد می‌شوند، سپس کدهای واقعی ۳۲ بیتی را روی نمونه تازه همان گذرگاه RAM/GPIO/تایمر/وقفه اجرا کنید. کد تصویر فقط‌خواندنی جداگانه است و هر دستور کامل‌شده تایمر را یک گام آموزشی جلو می‌برد. ورودی‌ها از کنترل‌های بالا می‌آیند؛ تغییر آن‌ها رد اجرا را بازنشانی می‌کند.")}</p>
  <p className="hint" dir="ltr">LUI · AUIPC · ADDI · SLTI · SLTIU · XORI · ORI · ANDI · SLLI · SRLI · SRAI · ADD · SUB · SLL · SLT · SLTU · XOR · SRL · SRA · OR · AND · BEQ · BNE · BLT · BGE · BLTU · BGEU · JAL · JALR · LB · LH · LW · LBU · LHU · SB · SH · SW · FENCE · ECALL · EBREAK · MUL · MULH · MULHSU · MULHU · DIV · DIVU · REM · REMU</p>
+ <div className="seqControls">
+ <button data-testid="cpu-project-save" onClick={saveProject}>{tr("Save RV32 lab file","ذخیره فایل آزمایشگاه RV32")}</button>
+ <label>{tr("Open RV32 file (replace both drafts)","بازکردن فایل RV32 (جایگزینی هر دو پیش‌نویس)")}<input type="file" accept=".json" data-testid="cpu-project-open" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void openProject(file);}}/></label>
+ </div>
+ {projectMessage&&<p role={projectMessage==="invalid"?"alert":"status"} data-testid="cpu-project-message" data-state={projectMessage}>{projectMessage==="saved"?tr("Lab file prepared for download","فایل آزمایشگاه برای دریافت آماده شد"):projectMessage==="opened"?tr("Lab restored; execution rebuilt from source","آزمایشگاه بازیابی شد؛ اجرا از متن برنامه بازسازی شد"):tr("Invalid or incompatible lab file; existing work retained","فایل آزمایشگاه نامعتبر یا ناسازگار؛ کار قبلی حفظ شد")}</p>}
  <div className="seqControls">
  <button aria-pressed={mode==="words"} data-testid="cpu-word-mode-words" onClick={()=>{setMode("words");clear();}}>{tr("Machine words","کد ماشین")}</button>
  <button aria-pressed={mode==="asm"} data-testid="cpu-word-mode-asm" onClick={()=>{setMode("asm");clear();}}>{tr("Assembly","اسمبلی")}</button>
@@ -76,8 +111,8 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  <button data-testid="cpu-debug-reset" onClick={clear} disabled={!result}>{tr("Reset execution","بازنشانی اجرا")}</button>
  </div>
  <div className="seqControls">
- <label>{tr("PC breakpoints (hex)","نقاط توقف PC (هگز)")}<input dir="ltr" maxLength={1024} data-testid="cpu-debug-breaks" value={breakText} onChange={e=>setBreakText(e.currentTarget.value)}/></label>
- <label>{tr("Memory watchpoints (hex byte address)","نقاط پایش حافظه (آدرس بایت هگز)")}<input dir="ltr" maxLength={1024} data-testid="cpu-debug-watches" value={watchText} onChange={e=>setWatchText(e.currentTarget.value)}/></label>
+ <label>{tr("PC breakpoints (hex)","نقاط توقف PC (هگز)")}<input dir="ltr" maxLength={1024} data-testid="cpu-debug-breaks" value={breakText} onChange={e=>{fileEpoch.current++;setBreakText(e.currentTarget.value);}}/></label>
+ <label>{tr("Memory watchpoints (hex byte address)","نقاط پایش حافظه (آدرس بایت هگز)")}<input dir="ltr" maxLength={1024} data-testid="cpu-debug-watches" value={watchText} onChange={e=>{fileEpoch.current++;setWatchText(e.currentTarget.value);}}/></label>
  </div>
  <p className="hint">{tr("Separate addresses by spaces or commas. Breakpoints pause before an event at that PC; watchpoints pause after a successful overlapping data transfer. Continue bypasses a hit PC once; stepping executes one real event. Selecting history never rewinds the live CPU. Explicit reverse reconstructs the verified prefix and discards later history.","آدرس‌ها را با فاصله یا ویرگول جدا کنید. نقطه توقف پیش از رویداد در PC و نقطه پایش پس از انتقال موفق داده متوقف می‌کند. ادامه یک بار از نقطه توقف فعلی عبور می‌کند؛ تک‌گام یک رویداد واقعی اجرا می‌کند. انتخاب تاریخچه پردازنده زنده را به عقب نمی‌برد. بازگشت صریح پیشوند تأییدشده را بازسازی و تاریخچه بعدی را حذف می‌کند.")}</p>
  {debugInvalid&&<p role="alert" data-testid="cpu-debug-invalid">{tr("Invalid debug points: use up to 32 valid addresses; PC addresses must be aligned and in the image.","نقاط توقف نامعتبر: حداکثر ۳۲ آدرس معتبر؛ آدرس PC باید هم‌تراز و داخل تصویر برنامه باشد.")}</p>}
