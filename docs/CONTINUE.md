@@ -1,3 +1,7 @@
+## 2026-12-15 — keep the machine-word audit usable during interrupted rechecks
+
+The shared translator audit keeps the selected verified evidence during a same-input recheck and blocks report actions until it settles. A native interrupted worker can leave the earlier evidence available; semantic failure, malformed replies, new inputs or a different workspace invalidate it. Report bytes and scientific claims are unchanged. [Details](GEN2_MACHINE_WORD_AUDIT.md#keep-verified-evidence-if-a-worker-is-interrupted).
+
 ## 2026-12-15 — retain a verified DMA comparison across a failed rerun
 
 Retain the selected replay and both verified transfer modes while a replacement is checked. An invalid reply does not erase the earlier evidence; editing inputs or applying a different project still invalidates it. A comparison is replaced only after both native replies validate. The two execute buttons retain keyboard focus and do not submit a duplicate request. [Details](GEN2_CPU_DMA_COMPOSITION.md#verified-dma-replay-continuity). Release assets unchanged.

@@ -24,6 +24,10 @@ test("Both translator audits preserve scope, distinguish differences and suppres
        if(window.auditMode==="limit")throw {stage:"reference",line:1,column:1,code:"AUDIT_LIMIT",message:"Machine-word audit supports at most 4096 words per side"};
        if(window.auditMode==="block")throw {stage:"encode",line:1,column:1,code:"ASM_UNRESOLVED",message:"Unresolved operand"};
        if(window.auditMode==="defer")await new Promise(resolve=>window.finishAudit=resolve);
+       if(window.auditMode==="interrupt-audit"){
+        await new Promise(resolve=>window.finishAudit=resolve);
+        throw {stage:"unknown",line:1,column:1,code:"AUDIT_INTERNAL",message:"Machine-word audit worker did not complete"};
+       }
        if(args.program&&window.auditMode==="entry-only")return {program:true,provided_rtl:true,matches:false,expected_entry:256,actual_entry:512,omitted_data:0,omitted_layout:false,rows:[{key:256,expected:{word:0x7800,data:false},actual:{word:0x7800,data:false}},{key:512,expected:{word:0x7001,data:false},actual:{word:0x7001,data:false}}]};
        if(args.program&&window.auditMode==="large")return {program:true,provided_rtl:true,matches:false,expected_entry:256,actual_entry:256,omitted_data:0,omitted_layout:false,rows:Array.from({length:65},(_,i)=>({key:256+i*2,expected:{word:0x7800,data:false},actual:{word:i===21||i===64?0x7001:0x7800,data:false}}))};
        if(args.program)return {program:true,provided_rtl:true,matches:window.auditMode!=="bad",expected_entry:256,actual_entry:256,omitted_data:0,omitted_layout:false,rows:[{key:256,expected:{word:0x7800,data:false},actual:{word:0x7800,data:false}},{key:512,expected:{word:1,data:true},actual:{word:1,data:true}}]};
@@ -40,7 +44,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("rtl-audit-run").click();await get("rtl-audit-status").waitFor();
     assert.equal(await get("rtl-audit-status").getAttribute("data-match"),"true");
     assert.deepEqual(await page.evaluate(()=>window.auditCalls[0]),{assembly:"CLA",rtl:null,program:false});
-    await page.evaluate(()=>window.auditMode="difference");await get("rtl-audit-run").click();await get("rtl-audit-status").waitFor();
+    await page.evaluate(()=>window.auditMode="difference");await get("rtl-audit-run").click();await page.locator('[data-testid="rtl-audit-status"][data-audit-state="current"][data-match="false"]').waitFor();
     assert.equal(await get("rtl-audit-status").getAttribute("data-match"),"false");
     await get("rtl-audit-differences").check();assert.match(await get("rtl-audit-row-1").innerText(),/7001/);
     await get("rtl-audit-select-1").click();await get("rtl-audit-bit-detail").waitFor();
@@ -73,7 +77,25 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     assert.equal(await page.evaluate(()=>window.copiedReports[1]),expectedCsv);
     await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-audit-copy-report"]')?.disabled===false);
     assert.equal(await get("rtl-audit-copy-report").evaluate(el=>document.activeElement===el),true,"Audit copy lost keyboard focus");
-    await page.evaluate(()=>window.auditMode="defer");await get("rtl-audit-run").click();await page.waitForFunction(()=>typeof window.finishAudit==="function");
+    await page.evaluate(()=>{window.auditMode="interrupt-audit";window.finishAudit=null;});
+    const rerun=get("rtl-audit-run"),nBefore=await page.evaluate(()=>window.auditCalls.length);
+    await rerun.press("Enter");await page.waitForFunction(()=>typeof window.finishAudit==="function");
+    assert(await get("rtl-audit-status").isVisible(),"Verified word evidence must stay visible during a recheck");
+    assert.equal(await get("rtl-audit-status").getAttribute("data-audit-state"),"pending");
+    assert.equal(await get("rtl-audit-bit-detail").count(),1);
+    assert.equal(await get("rtl-audit-report-format").isDisabled(),true);
+    assert.equal(await get("rtl-audit-copy-report").isDisabled(),true);
+    assert.equal(await get("rtl-audit-save-report").isDisabled(),true);
+    assert.equal(await rerun.evaluate(el=>document.activeElement===el),true);
+    await page.keyboard.press("Enter");assert.equal(await page.evaluate(()=>window.auditCalls.length),nBefore+1);
+    await page.evaluate(()=>{window.finishAudit();window.finishAudit=null;});
+    await get("rtl-audit-error").filter({hasText:"AUDIT_INTERNAL"}).waitFor();
+    assert.equal(await get("rtl-audit-status").getAttribute("data-audit-state"),"earlier");
+    assert.equal(await get("rtl-audit-status").getAttribute("data-match"),"false");
+    assert.match(await get("rtl-audit-xor").innerText(),/0801/);
+    await get("rtl-audit-save-report").click();await page.waitForFunction(()=>window.savedReports.length===4);
+    assert.equal(await page.evaluate(()=>window.savedReports.pop().content),expectedCsv);
+    await page.evaluate(()=>{window.auditMode="defer";window.finishAudit=null;});await get("rtl-audit-run").click();await page.waitForFunction(()=>typeof window.finishAudit==="function");
     await get("rtl-source").fill("S ← 0");await page.evaluate(()=>window.finishAudit());assert.equal(await get("rtl-word-audit").count(),0);
     await page.evaluate(()=>window.auditMode="ok");
     await get("direction-reverse").click();await get("reverse-source").fill("CLA\nHEX 0001");await get("reverse-convert").click();await get("reverse-audit-run").click();await get("reverse-audit-omissions").waitFor();
@@ -99,7 +121,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     await get("reverse-source").fill("CLA");await page.evaluate(()=>{window.finishSave();window.saveMode="ok";});assert.equal(await get("reverse-word-audit").count(),0);assert.equal(await get("reverse-source").evaluate(el=>document.activeElement===el),true);
     await get("reverse-source").fill("ORG 100\nCLA\nORG 200\nHEX 0001\nEND");await get("reverse-convert").click();await get("reverse-audit-run").click();await get("reverse-audit-entry").waitFor();
     assert.equal(await get("reverse-audit-save-status").innerText(),"");
-    await page.evaluate(()=>window.auditMode="large");await get("reverse-audit-run").click();await get("reverse-audit-status").waitFor();
+    await page.evaluate(()=>window.auditMode="large");await get("reverse-audit-run").click();await page.locator('[data-testid="reverse-audit-status"][data-audit-state="current"][data-match="false"]').waitFor();
     assert.equal(await get("reverse-audit-count-word").locator("strong").innerText(),"2");
     assert.equal(await get("reverse-audit-count-equal").locator("strong").innerText(),"63");
     await get("reverse-audit-diff-first").click();await get("reverse-audit-select-298").waitFor();
