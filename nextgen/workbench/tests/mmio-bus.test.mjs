@@ -206,6 +206,15 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-debug-step").click();assert.equal(await get("cpu-debug-RETIRED").textContent(),"1");
     await get("cpu-debug-breaks").fill("0002");assert.equal(await get("cpu-debug-invalid").count(),1);assert.equal(await get("cpu-word-run").isDisabled(),true);
     await get("cpu-debug-breaks").fill("");await get("cpu-debug-reset").click();assert.equal(await get("cpu-word-status").count(),0);
+    await get("cpu-debug-watches").fill("");
+    await get("cpu-word-mode-words").click();await get("cpu-word-source").fill("FFF00093\n002081B3");
+    await get("cpu-disassembly").locator("summary").click();
+    assert.equal(await get("cpu-disassembly-row-0").textContent(),"00000000FFF00093Iaddi x1, x0, -1");
+    await get("cpu-word-run").click();await get("cpu-decoded-fields").locator("summary").click();
+    assert.equal(await get("cpu-field-imm").textContent(),"-1");assert.equal(await get("cpu-field-rd").textContent(),"x1");
+    await get("cpu-disassembly-transfer").click();assert.equal(await get("cpu-word-source").inputValue(),"addi x1, x0, -1\nadd x3, x1, x2");
+    await get("cpu-word-mode-words").click();await get("cpu-word-source").fill("FFFFFFFF");
+    await get("cpu-disassembly").locator("summary").click();assert.equal(await get("cpu-disassembly-transfer").isDisabled(),true);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
