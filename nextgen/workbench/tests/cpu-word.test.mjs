@@ -252,3 +252,41 @@ test("Machine-state CSR masks and interrupt entry/return across all enable combi
   assert.equal(m.snapshot(false).mscratch,0);
  }
 });
+
+import {createCpuDebugger,parseDebugPoints} from "../src/cpu-debugger-model.js";
+test("Live debugger stops before PC, resumes without replay, and detects overlapping data watchpoint",()=>{
+ const d=createCpuDebugger(parseCpuWords(cpuWordExample).words);
+ d.configure([8],[0x1002]);
+ let s=d.snapshot();assert.equal(s.frames.length,0);assert.equal(s.retired,0);assert.equal(s.bus.timer.cycles,0);
+ s=d.resume();assert.equal(s.reason,"breakpoint");assert.equal(s.pc,8);assert.equal(s.retired,2);assert.equal(s.frames.length,2);assert.equal(s.bus.ram[0],0);
+ s=d.resume();assert.equal(s.reason,"watchpoint");assert.equal(s.watchHit,0x1002);assert.equal(s.pc,12);assert.equal(s.retired,3);assert.equal(s.bus.ram[0],42);
+ s=d.step();assert.equal(s.reason,"watchpoint");assert.equal(s.registers[3],42);assert.equal(s.retired,4);
+ d.configure([],[]);s=d.resume();assert.equal(s.reason,"terminal");assert.equal(s.status,"image-end");assert.deepEqual(s.frames,runCpuWords(parseCpuWords(cpuWordExample).words).frames);
+ assert.equal(s.bus.timer.cycles,10);
+});
+test("Repeated breakpoint, explicit step, bounded loops, denied transfers and isolation",()=>{
+ const d=createCpuDebugger([0x0000006f]);d.configure([0],[]);
+ let s=d.resume();assert.equal(s.reason,"breakpoint");assert.equal(s.frames.length,0);
+ s=d.resume();assert.equal(s.reason,"breakpoint");assert.equal(s.frames.length,1);assert.equal(s.retired,1);
+ s=d.step();assert.equal(s.reason,"step");assert.equal(s.frames.length,2);
+ d.configure([],[]);s=d.resume();assert.equal(s.status,"step-limit");assert.equal(s.frames.length,128);assert.equal(s.bus.timer.cycles,128);
+ s.frames[0].after.registers[0]=99;s.bus.ram[0]=255;assert.equal(d.snapshot().frames[0].after.registers[0],0);assert.equal(d.snapshot().bus.ram[0],0);
+ const denied=createCpuDebugger([0x00102083]);denied.configure([],[1]);s=denied.resume();assert.equal(s.status,"data-access");assert.equal(s.watchHit,null);
+ const zero=createCpuDebugger([0x00002083,0x00000013]);zero.configure([],[0]);s=zero.resume();assert.equal(s.reason,"watchpoint");assert.equal(s.watchHit,0);
+});
+test("Point parsing and invalid configuration are fail-closed",()=>{
+ assert.deepEqual(parseDebugPoints("0x0, 0004 8, 8",8,4),[0,4,8]);assert.deepEqual(parseDebugPoints("",65535),[]);
+ for(const p of ["-1","xyz","10000","2","0x","0x0008,wrong"])assert.equal(parseDebugPoints(p,8,4),null);
+ assert.deepEqual(parseDebugPoints("FFFF, 0x1001",65535),[65535,4097]);
+ const d=createCpuDebugger([0x00000013,0x00000013]);d.configure([4],[]);
+ for(const b of [[2],[8],[-1],Array(1),[NaN]])assert.throws(()=>d.configure(b,[]),RangeError);
+ assert.throws(()=>d.configure([],[65536]),RangeError);assert.equal(d.resume().pc,4);
+});
+test("Debugger step sequence matches machine-mode trap batch without executing future events",()=>{
+ const a=assembleCpuWords("addi x1,x0,16\ncsrrw x0,mtvec,x1\necall\njal x0,done\ncsrrs x2,mepc,x0\naddi x2,x2,4\ncsrrw x0,mepc,x2\nmret\ndone:");
+ const d=createCpuDebugger(a.words,0,0,true);d.configure([8,16],[]);
+ let s=d.resume();assert.equal(s.pc,8);assert.equal(s.frames.length,2);
+ s=d.step();assert.equal(s.pc,16);assert.equal(s.frames.length,3);assert.equal(s.frames[2].trap.cause,11);assert.equal(s.retired,2);
+ s=d.resume();assert.equal(s.reason,"breakpoint");assert.equal(s.pc,16);assert.equal(s.frames.length,3);
+ s=d.resume();assert.equal(s.status,"image-end");assert.deepEqual(s.frames,runCpuWords(a.words,0,0,true).frames);
+});
