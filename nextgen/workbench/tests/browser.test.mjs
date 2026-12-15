@@ -2185,7 +2185,9 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
   await page.getByTestId("reverse-mode").selectOption("addressed");
   await page.getByTestId("reverse-source").fill(asm);
   await page.reload();
-  await enterForward(page);
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-source").waitFor();
+  assert.equal(await page.getByTestId("rtl-monaco").count(),0,"reload must reopen the chosen plain editor without mounting Monaco");
   assert.equal(await page.getByTestId("rtl-source").inputValue(),rtl,"reload must keep the active RTL draft");
   assert.equal(await page.getByTestId("rtl-mode").inputValue(),"timed");
   assert.equal(await page.getByTestId("rtl-output").inputValue(),"");
@@ -2253,7 +2255,9 @@ test("RTL and Assembly drafts survive reload only in their current browser sessi
   await damaged.getByTestId("rtl-source").fill(rtl);
   assert.equal(await damaged.getByTestId("rtl-source").inputValue(),rtl,"quota failure must not block editing");
   await damaged.reload();
-  await enterForward(damaged);
+  await damaged.getByTestId("nav-rtl").click();
+  await damaged.getByTestId("rtl-source").waitFor();
+  assert.equal(await damaged.getByTestId("rtl-monaco").count(),0,"session quota failure must not discard the separate editor preference");
   assert.notEqual(await damaged.getByTestId("rtl-source").inputValue(),rtl);
   assert.equal(await damaged.getByTestId("rtl-mode").inputValue(),"auto");
  } finally {await browser?.close();server.kill();}
@@ -3016,7 +3020,9 @@ test("Edited RTL, Assembly and CPU drafts recover even without pagehide",async()
    return saved?.source===source&&saved.mode===mode;
   }),expected,{timeout:2500});
   await page.reload();
-  await forward();
+  await page.getByTestId("nav-rtl").click();
+  await page.getByTestId("rtl-source").waitFor();
+  assert.equal(await page.getByTestId("rtl-monaco").count(),0,"plain choice must survive the renderer exit without pagehide");
   assert.equal(await page.getByTestId("rtl-source").inputValue(),rtl);
   assert.equal(await page.getByTestId("rtl-mode").inputValue(),"timed");
   assert.equal(await page.getByTestId("rtl-output").inputValue(),"");

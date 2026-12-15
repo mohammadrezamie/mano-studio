@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 
+from rtl_source_anchors import SourceAnchorAudit
+
 ROOT = Path(__file__).resolve().parents[2]
 
 def corpus():
@@ -128,6 +130,7 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     stable=load(args.stable,"stable_baseline");beta=load(args.beta,"beta_baseline")
     counts={n:{} for n in ("stable","beta","rust")}
+    anchors=SourceAnchorAudit()
     timing=Counter();regressions=0;gains=0;unsafe=0;total=0;gaps=[]
     with subprocess.Popen([str(args.rust.resolve())],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding="utf-8") as proc:
         with (args.output/"cases.jsonl").open("w",encoding="utf-8") as out:
@@ -138,6 +141,7 @@ def main():
                     state=classification(result,expected)
                     counts[name].setdefault(category,Counter())[state]+=1
                     timing[name]+=elapsed;results[name]=result;states[name]=state
+                anchors.add(case, category, source, results["rust"])
                 baseline_ok=states["stable"]=="correct" or states["beta"]=="correct"
                 regressions+=int(baseline_ok and states["rust"]!="correct")
                 gains+=int(not baseline_ok and states["rust"]=="correct")
@@ -148,9 +152,10 @@ def main():
         proc.stdin.close()
         if proc.wait()!=0:
             raise RuntimeError("Rust audit subprocess failed")
-    summary={"cases":total,"counts":counts,"regressions":regressions,"gains":gains,"unsafe":unsafe,
+    source_anchors=anchors.summary()
+    summary={"cases":total,"source_anchors":source_anchors,"counts":counts,"regressions":regressions,"gains":gains,"unsafe":unsafe,
              "elapsed_ns_including_rust_IPC":dict(timing),"rust_gap_examples":gaps,
-             "gate_pass":regressions==0 and unsafe==0 and all(c.get("false_reject",0)==0 for c in counts["rust"].values())}
+             "gate_pass":source_anchors["passed"] and regressions==0 and unsafe==0 and all(c.get("false_reject",0)==0 for c in counts["rust"].values())}
     (args.output/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     print(json.dumps(summary,indent=2))
     # Report even on failed parity, but never silently green-light migration.
