@@ -7,3 +7,7 @@ Browser fixture regression exercises frame boundaries, one IPC execution, replay
 ## Selected clock and trace outcome
 
 The `S` flag is the run bit from the selected Rust snapshot, not the playback control. It is still 1 before an `HLT` instruction has taken effect and drops to 0 at the halt clock. The separately labeled trace outcome describes the complete recorded trace; reaching the capture's clock limit is incomplete execution, not a CPU halt. Seeking backward shows the original earlier run bit without executing the program again.
+
+### One-shot native reply admission
+
+The classroom CPU admits a one-shot trace only after validating the declared clock budget, original memory image, register and memory-access widths, source-line fields, and stop outcome. A damaged or over-budget reply never becomes playback or export evidence. If a valid capture already exists for the unchanged source, an invalid retry retains that capture and the selected clock and reports a separate error. Editing the source still invalidates the old capture. This checks the recorded reply shape, not independent instruction execution or the separate live-debug protocol.
