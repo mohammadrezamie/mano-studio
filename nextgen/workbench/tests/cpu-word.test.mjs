@@ -535,3 +535,23 @@ test("Recovery detects competing saves and does not overwrite the observed newer
  const racing={getItem:()=>{const old=raw;raw="changed";return old;},setItem(){throw Error("must not write");}};
  assert.equal(updateCpuRecovery(racing,b.raw,p).state,"conflict");assert.equal(raw,"changed");
 });
+
+import {cpuChallenges,evaluateCpuChallenge} from "../src/cpu-challenge-model.js";
+test("Guided challenges evaluate actual assembled programs across independent cases",()=>{
+ const solutions={
+ arithmetic:"addi x1,x0,-7\naddi x2,x0,3\nmul x3,x1,x2\ndiv x4,x1,x2\nrem x5,x1,x2",
+ loop:"addi x1,x0,5\naddi x3,x0,0\nloop: add x3,x3,x1\naddi x1,x1,-1\nbne x1,x0,loop",
+ memory:"lui x1,1\nlui x2,0x12345\naddi x2,x2,0x678\nsw x2,0(x1)\nlbu x3,1(x1)",
+ gpio:"lui x1,2\nlw x2,0(x1)\nxori x3,x2,255",
+ trap:"addi x1,x0,20\ncsrrw x0,mtvec,x1\necall\naddi x5,x0,42\njal x0,done\ncsrrs x2,mepc,x0\naddi x2,x2,4\ncsrrw x0,mepc,x2\nmret\ndone:"
+ };
+ for(const c of cpuChallenges){
+  const r=evaluateCpuChallenge(c.id,solutions[c.id]);assert.equal(r.passed,true);assert.equal(r.error,null);
+  assert.equal(evaluateCpuChallenge(c.id,c.starter).passed,false);
+  assert.ok(r.cases.every(t=>t.status==="image-end"&&t.checks.every(v=>v.passed)));
+ }
+ const hardcoded=evaluateCpuChallenge("gpio","addi x3,x0,255");assert.equal(hardcoded.cases.length,4);assert.equal(hardcoded.cases.filter(c=>c.passed).length,1);assert.equal(hardcoded.passed,false);
+ assert.equal(evaluateCpuChallenge("arithmetic","bad").passed,false);
+ assert.equal(evaluateCpuChallenge("loop","jal x0,0").cases[0].status,"step-limit");
+ assert.throws(()=>evaluateCpuChallenge("unknown","addi x1,x0,1"),RangeError);
+});
