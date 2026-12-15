@@ -11,7 +11,11 @@ export function inspectCpuEncoding(word,pc=0){
  /** @type {Field[]} */ let fields=[];
  /** @type {Segment[]} */ let segments=[];
  let width=0,kind="none";
- const op=["opcode",6,0],rd=["rd",11,7],f3=["funct3",14,12],rs1=["rs1",19,15],rs2=["rs2",24,20];
+ /** @type {Field} */ const op=["opcode",6,0];
+ /** @type {Field} */ const rd=["rd",11,7];
+ /** @type {Field} */ const f3=["funct3",14,12];
+ /** @type {Field} */ const rs1=["rs1",19,15];
+ /** @type {Field} */ const rs2=["rs2",24,20];
  switch(format){
   case "R":fields=[["funct7",31,25],rs2,rs1,f3,rd,op];break;
   case "I":
@@ -22,7 +26,7 @@ export function inspectCpuEncoding(word,pc=0){
   case "B":fields=[["imm[12]",31,31],["imm[10:5]",30,25],rs2,rs1,f3,["imm[4:1]",11,8],["imm[11]",7,7],op];segments=[[31,31,12],[7,7,11],[30,25,5],[11,8,1]];width=13;kind="branch";break;
   case "U":fields=[["imm[31:12]",31,12],rd,op];segments=[[31,12,12]];width=32;kind="upper";break;
   case "J":fields=[["imm[20]",31,31],["imm[10:1]",30,21],["imm[11]",20,20],["imm[19:12]",19,12],rd,op];segments=[[31,31,20],[19,12,12],[20,20,11],[30,21,1]];width=21;kind="jump";break;
-  case "CSR":fields=[["csr",31,20],decoded.funct3>=5?["zimm",19,15]:rs1,f3,rd,op];if(decoded.funct3>=5){segments=[[19,15,0]];width=5;kind="zero";}break;
+  case "CSR":fields=[["csr",31,20],(decoded.funct3??0)>=5?["zimm",19,15]:rs1,f3,rd,op];if((decoded.funct3??0)>=5){segments=[[19,15,0]];width=5;kind="zero";}break;
   case "SYSTEM":fields=[["system",31,20],rs1,f3,rd,op];break;
   case "FENCE":fields=[["fm",31,28],["pred",27,24],["succ",23,20],rs1,f3,rd,op];break;
   default:fields=[["unclassified",31,7],op];
