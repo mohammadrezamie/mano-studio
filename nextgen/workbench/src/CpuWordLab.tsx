@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
-import {readCpuRecovery,writeCpuRecovery,clearCpuRecovery} from "./cpu-recovery-model.js";
+import {cpuRecoveryKey,readCpuRecovery,updateCpuRecovery,clearCpuRecovery} from "./cpu-recovery-model.js";
 import {cpuProjectLimit,parseCpuProject,serializeCpuProject} from "./cpu-project-model.js";
 import {profileCpuTrace,inspectCpuRam} from "./cpu-profiler-model.js";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
@@ -39,25 +39,28 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
   if(p&&p.project.input===input&&p.project.externalLevels===externalLevels){live.current=p.debugger;setResult(p.result);setIndex(p.project.selected);}
   else{fileEpoch.current++;live.current=null;setResult(null);setIndex(0);}
  },[input,externalLevels]);
- const [recovery,setRecovery]=useState<"empty"|"available"|"invalid"|"unavailable"|"active"|"off">(()=>{
+ const recoveryRaw=useRef<string|null>(null);
+ const [recovery,setRecovery]=useState<"empty"|"available"|"invalid"|"unavailable"|"active"|"off"|"conflict">(()=>{
   try{const state=readCpuRecovery(window.localStorage).state;return state==="available"?"available":state==="invalid"?"invalid":state==="unavailable"?"unavailable":"empty";}catch{return "unavailable";}
  });
  const project=useMemo(()=>({format:"mano-rv32-lab" as const,version:1 as const,source,assembly,mode,machineMode,breakText,watchText,input,externalLevels,events:result?.frames.length??null,selected:result?index:0}),[source,assembly,mode,machineMode,breakText,watchText,input,externalLevels,result,index]);
  useEffect(()=>{
   if(recovery!=="active"||pending.current)return;
-  try{if(!writeCpuRecovery(window.localStorage,project))setRecovery("unavailable");}
+  try{const next=updateCpuRecovery(window.localStorage,recoveryRaw.current,project);if(next.state==="saved")recoveryRaw.current=next.raw;else setRecovery(next.state==="conflict"?"conflict":"unavailable");}
   catch{setRecovery("unavailable");}
  },[project,recovery]);
- const startRecovery=()=>{setRecovery("active");};
+ const startRecovery=()=>{recoveryRaw.current=null;setRecovery("active");};
  const discardRecovery=()=>{
-  try{setRecovery(clearCpuRecovery(window.localStorage)?"off":"unavailable");}
+  try{if(clearCpuRecovery(window.localStorage)){recoveryRaw.current=null;setRecovery("off");}else setRecovery("unavailable");}
   catch{setRecovery("unavailable");}
  };
  const restoreRecovery=()=>{
   try{
+   const raw=window.localStorage.getItem(cpuRecoveryKey);
    const r=readCpuRecovery(window.localStorage);
    if(r.state!=="available"||!r.restored){setRecovery(r.state==="invalid"?"invalid":r.state==="empty"?"empty":"unavailable");return;}
-   fileEpoch.current++;
+   if(window.localStorage.getItem(cpuRecoveryKey)!==raw){setRecovery("conflict");return;}
+   recoveryRaw.current=raw;fileEpoch.current++;
    applyProject(r.restored);setRecovery("active");
   }catch{setRecovery("unavailable");}
  };
@@ -109,12 +112,13 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  <label>{tr("Open RV32 file (replace both drafts)","بازکردن فایل RV32 (جایگزینی هر دو پیش‌نویس)")}<input type="file" accept=".json" data-testid="cpu-project-open" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void openProject(file);}}/></label>
  </div>
  <div className="seqControls" data-testid="cpu-recovery" data-state={recovery}>
- {recovery==="available"&&<><span>{tr("A local recovery is available; your current drafts are unchanged.","نسخه بازیابی محلی موجود است؛ پیش‌نویس فعلی تغییر نکرده است.")}</span><button data-testid="cpu-recovery-restore" onClick={restoreRecovery}>{tr("Restore local session","بازیابی نشست محلی")}</button></>}
+ {(recovery==="available"||recovery==="conflict")&&<><span>{tr("A local recovery is available; your current drafts are unchanged.","نسخه بازیابی محلی موجود است؛ پیش‌نویس فعلی تغییر نکرده است.")}</span><button data-testid="cpu-recovery-restore" onClick={restoreRecovery}>{tr("Restore local session","بازیابی نشست محلی")}</button></>}
+ {recovery==="conflict"&&<span role="alert">{tr("Another window changed the recovery copy. Autosave stopped; save your current file before restoring or clearing.","پنجره دیگری نسخه بازیابی را تغییر داده است. ذخیره خودکار متوقف شد؛ پیش از بازیابی یا پاک‌کردن، فایل فعلی را ذخیره کنید.")}</span>}
  {recovery==="invalid"&&<span role="alert">{tr("Local recovery is invalid. It has not been overwritten.","نسخه بازیابی محلی نامعتبر است و بازنویسی نشده است.")}</span>}
  {recovery==="unavailable"&&<span role="status">{tr("Local recovery unavailable. Save a project file instead.","بازیابی محلی در دسترس نیست؛ فایل پروژه را ذخیره کنید.")}</span>}
  {recovery==="active"&&<span role="status">{tr("Local recovery active","بازیابی محلی فعال است")}</span>}
  {(recovery==="empty"||recovery==="off")&&<button data-testid="cpu-recovery-enable" onClick={startRecovery}>{tr("Enable local autosave","فعال‌سازی ذخیره خودکار محلی")}</button>}
- {["available","invalid","active","unavailable"].includes(recovery)&&<button data-testid="cpu-recovery-discard" onClick={discardRecovery}>{tr("Clear local recovery and disable","پاک‌کردن و غیرفعال‌سازی بازیابی محلی")}</button>}
+ {["available","invalid","active","unavailable","conflict"].includes(recovery)&&<button data-testid="cpu-recovery-discard" onClick={discardRecovery}>{tr("Clear local recovery and disable","پاک‌کردن و غیرفعال‌سازی بازیابی محلی")}</button>}
  </div>
  {projectMessage&&<p role={projectMessage==="invalid"?"alert":"status"} data-testid="cpu-project-message" data-state={projectMessage}>{projectMessage==="saved"?tr("Lab file prepared for download","فایل آزمایشگاه برای دریافت آماده شد"):projectMessage==="opened"?tr("Lab restored; execution rebuilt from source","آزمایشگاه بازیابی شد؛ اجرا از متن برنامه بازسازی شد"):tr("Invalid or incompatible lab file; existing work retained","فایل آزمایشگاه نامعتبر یا ناسازگار؛ کار قبلی حفظ شد")}</p>}
  <div className="seqControls">
