@@ -3,6 +3,7 @@ import {cpuChallenges,evaluateCpuChallenge} from "./cpu-challenge-model.js";
 import {cpuRecoveryKey,readCpuRecovery,updateCpuRecovery,clearCpuRecovery} from "./cpu-recovery-model.js";
 import {cpuProjectLimit,parseCpuProject,serializeCpuProject} from "./cpu-project-model.js";
 import {profileCpuTrace,inspectCpuRam} from "./cpu-profiler-model.js";
+import {CpuEncodingEditor} from "./CpuEncodingEditor";
 import {inspectCpuEncoding} from "./cpu-encoding-model.js";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
 import {createCpuDebugger,parseDebugPoints,diffCpuStates} from "./cpu-debugger-model.js";
@@ -139,6 +140,7 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  {mode==="asm"&&<p className="hint">{tr("Use x0–x31 or ABI names, signed decimal or 0x hex immediates, and case-sensitive labels for branches. Numeric branch targets are relative byte offsets; no pseudo-instructions or directives.","از x0 تا x31 یا نام ABI، مقادیر فوری ده‌دهی علامت‌دار یا هگز با 0x و برچسب‌های حساس به بزرگی حروف استفاده کنید. مقصد عددی پرش آفست نسبی بایت است؛ بدون شبه‌دستور.")}</p>}
  <label><input type="checkbox" data-testid="cpu-machine-mode" checked={machineMode} onChange={e=>{setMachineMode(e.currentTarget.checked);clear();}}/>{tr("Enable machine trap model (M-only)","فعال‌سازی مدل استثنا در حالت ماشین")}</label>
  {machineMode&&<p className="hint">{tr("M-mode only, direct mtvec; six CSR instructions and MRET. External IRQ is delivered between instructions when MIE and MEIE are set. An IRQ or exception consumes a trace event, not a retirement tick.","فقط حالت ماشین با mtvec مستقیم؛ شش دستور CSR و MRET. در صورت فعال بودن MIE و MEIE، وقفه خارجی بین دستورها دریافت می‌شود. وقفه یا استثنا یک رویداد ردگیری است نه یک گام تکمیل دستور.")}</p>}
+ <CpuEncodingEditor lang={lang} onTransfer={word=>{setSource(hex(word));setMode("words");clear();}}/>
  <details data-testid="cpu-challenges"><summary>{tr("Guided RV32 exercises","تمرین‌های هدفمند RV32")}</summary>
  <label>{tr("Exercise","تمرین")}<select data-testid="cpu-challenge-select" value={challengeId} onChange={e=>{setChallengeId(e.currentTarget.value);setChallengeResult(null);}}>{cpuChallenges.map(c=><option key={c.id} value={c.id}>{lang==="fa"?c.titleFa:c.title}</option>)}</select></label>
  <p className="hint" data-testid="cpu-challenge-count">{cpuChallenges.length} {tr("exercises","تمرین")} · {challenge.cases.length} {tr("input cases","حالت ورودی")}</p>

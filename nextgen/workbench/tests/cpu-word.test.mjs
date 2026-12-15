@@ -598,3 +598,33 @@ test("Encoding visualization matches every signed I/S immediate and every aligne
  }
  for(let n=-4096;n<=4092;n+=4){const w=assembleCpuWords("beq x1,x2,"+n).words[0],v=inspectCpuEncoding(w);assert.equal(v.immediate.value,n);assert.equal(v.immediate.mapping.at(-1).bit,0);}
 });
+
+import {parseEncodingWord,toggleEncodingBit,replaceEncodingField,encodeSingleInstruction} from "../src/cpu-encoding-editor-model.js";
+test("Standalone instruction editor edits only selected raw bits and fields",()=>{
+ for(const word of [0,0xffffffff,0x002081b3,0xfff00093,0x00208863,0xabcde137,0x30200073]){
+  for(let bit=0;bit<32;bit++){
+   const w=toggleEncodingBit(word,bit);assert.equal((word^w)>>>0,2**bit);assert.equal(toggleEncodingBit(w,bit),word);
+  }
+  for(const g of inspectCpuEncoding(word).groups){
+   for(const v of [0,2**g.width-1,g.value]){
+    const w=replaceEncodingField(word,g.name,v),mask=((2**g.width-1)*2**g.lo)>>>0;
+    assert.equal((w&~mask)>>>0,(word&~mask)>>>0);
+    assert.equal((w>>>g.lo)&(2**g.width-1),v);
+   }
+  }
+ }
+ assert.equal(replaceEncodingField(0x002081b3,"rd",31),0x00208fb3);
+ assert.equal(inspectCpuEncoding(replaceEncodingField(0x002081b3,"rd",31)).assembly,"add x31, x1, x2");
+ for(const bad of [-1,32,1.5,NaN])assert.throws(()=>toggleEncodingBit(0,bad),RangeError);
+ for(const bad of [-1,32,1.5,NaN])assert.throws(()=>replaceEncodingField(0x002081b3,"rd",bad),RangeError);
+ assert.throws(()=>replaceEncodingField(0x002081b3,"missing",0),RangeError);
+});
+test("Single-instruction editor validates source and retains unsupported raw encodings",()=>{
+ assert.equal(parseEncodingWord(" 0xFFFFFFFF "),0xffffffff);assert.equal(parseEncodingWord("002081b3"),0x002081b3);
+ for(const s of ["","0x1","123456789","-0000001","GGGGGGGG","00000000\n00000000"])assert.equal(parseEncodingWord(s),null);
+ assert.deepEqual(encodeSingleInstruction("add x3,x1,x2"),{word:0x002081b3,error:null});
+ assert.deepEqual(encodeSingleInstruction("addi x1,x0,-1"),{word:0xfff00093,error:null});
+ assert.equal(encodeSingleInstruction("addi x1,x0,1\naddi x2,x0,2").error,"single-instruction");
+ assert.equal(encodeSingleInstruction("unknown").word,null);
+ assert.equal(inspectCpuEncoding(parseEncodingWord("FFFFFFFF")).assembly,null);
+});
