@@ -4,6 +4,7 @@ export const cpuAsmExample="lui x1, 1\naddi x2, x0, 42\nsw x2, 0(x1)\nlw x3, 0(x
 export const cpuAsmTimerExample="lui x1, 4\naddi x2, x0, 1\nsw x2, 4(x1)\naddi x3, x0, 7\nsw x3, 0(x1)\nlui x4, 5\nsw x2, 0(x4)\nlw x5, 16(x1)\nlw x6, 12(x4)\nsw x2, 16(x1)\nsw x6, 16(x4)";
 const abi="zero ra sp gp tp t0 t1 t2 s0 s1 a0 a1 a2 a3 a4 a5 a6 a7 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 t3 t4 t5 t6".split(" ");
 const labelPattern=/^[A-Za-z_][A-Za-z0-9_]*$/;
+/** @returns {never} */
 const fail=code=>{throw new Error(code);};
 function reg(s){
  const t=s.toLowerCase(),m=/^x(0|[1-9]|[12][0-9]|3[01])$/.exec(t),n=m?Number(m[1]):t==="fp"?8:abi.indexOf(t);
@@ -21,6 +22,7 @@ function target(s,labels,pc,min,max){
 }
 function operands(s,n){const p=s.split(",").map(x=>x.trim());if(p.length!==n||p.some(x=>!x))fail("operands");return p;}
 function mem(s){const m=/^([+-]?(?:[0-9]+|0[xX][0-9a-fA-F]+))\s*\(\s*([A-Za-z0-9]+)\s*\)$/.exec(s);if(!m)fail("operands");return [bounded(number(m[1]),-2048,2047),reg(m[2])];}
+/** @returns {number} */
 function encode(text,labels,pc){
  const m=/^([A-Za-z]+)(?:\s+(.+))?$/.exec(text);
  if(!m)fail("syntax");
@@ -65,8 +67,10 @@ function encode(text,labels,pc){
   const [d,t]=operands(s,2),i=target(t,labels,pc,-1048576,1048574)&0x1fffff;
   return (((i>>>20)<<31)|(((i>>>1)&1023)<<21)|(((i>>>11)&1)<<20)|(((i>>>12)&255)<<12)|(reg(d)<<7)|0x6f)>>>0;
  }
- fail("unsupported");
+ return fail("unsupported");
 }
+/** @typedef {{line:number,pc:number,source:string,word:number}} ListingRow */
+/** @returns {{words:number[],listing:ListingRow[],error:{line:number,code:string}|null}} */
 export function assembleCpuWords(source){
  const failure=(line,code)=>({words:[],listing:[],error:{line,code}});
  if(typeof source!=="string"||source.length>4096)return failure(0,"source-limit");
