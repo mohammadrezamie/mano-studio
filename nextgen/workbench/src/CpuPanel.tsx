@@ -12,8 +12,8 @@ import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {CpuDataflow} from "./CpuDataflow";
-import {isCpuCapture} from "./cpu-capture.js";
-import type {CpuSnapshot as Snapshot,RecordedCpuCapture} from "./cpu-capture.js";
+import {isCpuCapture,isCpuLiveReply} from "./cpu-capture.js";
+import type {CpuSnapshot as Snapshot,CpuDeviceEvent as DeviceEvent,CpuLiveTrace as Trace} from "./cpu-capture.js";
 import {CpuRegisterDetail} from "./CpuRegisterDetail";
 import {CpuTraceDebugger} from "./CpuTraceDebugger";
 import {CpuLiveControls} from "./CpuLiveControls";
@@ -24,15 +24,12 @@ import {CpuCacheReplay} from "./CpuCacheReplay";
 import type {InitialConfig,LiveCursor,LiveWatch,DeviceAction} from "./CpuLiveControls";
 import {indexCpuTrace,hasReplayClock,parseTraceAddress,replayClockIndex} from "./trace-navigation.js";
 import type {ReplayMarkers} from "./trace-navigation.js";
-type DeviceEvent={clock:number;kind:"input"|"output_ack";byte:number;registers:Snapshot};
-type Trace=RecordedCpuCapture&{device_events?:DeviceEvent[]};
 function snapshotAt(trace:Trace,index:number):Snapshot{
  const events=trace.device_events??[];
  let event:DeviceEvent|undefined;
  for(let i=events.length-1;i>=0;i--){if(events[i].clock===index){event=events[i];break;}}
  return event?.registers??(index===0?trace.initial:trace.frames[index-1].registers);
 }
-type LiveResponse=LiveCursor & {trace:Trace};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 type CpuFault={line:number|null;column:number|null;code:string;message:string};
 const assemblyLineFaults=new Set([
@@ -44,6 +41,7 @@ const cpuMessagesFa:Readonly<Record<string,string>>={
  CPU_CAPTURE_REPLY:"پاسخ موتور برای رد اجرا نامعتبر است؛ دوباره تلاش کنید.",
  CPU_LIMIT:"سقف رد اجرا باید بین ۱ تا ۵۱۲ چرخه باشد.",
  CPU_LOAD:"بارگذاری تصویر برنامه ممکن نبود.",
+ CPU_DEBUG_REPLY:"پاسخ نشست اجرا معتبر نیست؛ نشست جدید بسازید.",
  CPU_DEBUG_ARGUMENT:"مقدار چرخه یا آدرس توقف نامعتبر است.",
  CPU_DEBUG_TERMINAL:"این نشست پایان یافته است؛ نشست جدید بسازید.",
  CPU_DEBUG_STALE:"نشست اجرا دیگر معتبر نیست؛ دوباره شروع کنید.",
@@ -220,15 +218,18 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   }
  }
  // Live execution is a native session; replay never sends execution requests.
+ const invalidLiveReply={code:"CPU_DEBUG_REPLY",message:"The debugger returned an invalid session reply. Start a new session."};
  const liveBlocked=!active||!native||busy||reading||saving||!!pending||traceBlocked||sourceOverLimit||!source.trim();
  async function startLive(config:InitialConfig,guided:"interrupt"|"polling"|false=false){
   if(liveBlocked||liveRequest.current||captureRequest.current===revision.current||!tauri?.core?.invoke)return;
   const id=++revision.current;liveRequest.current=true;
-  setGuidedInterrupt(guided==="interrupt");setGuidedPolling(guided==="polling");setPlaying(false);setBusy(true);setError(null);setLive(null);setTrace(null);setCaptureLimit(null);setIndex(0);
+  setGuidedInterrupt(false);setGuidedPolling(false);setPlaying(false);setBusy(true);setError(null);setLive(null);
   try{
-   const result=await tauri.core.invoke<LiveResponse>("cpu_debug_start",{source,config});
+   const result=await tauri.core.invoke<unknown>("cpu_debug_start",{source,config});
    if(id!==revision.current)return;
-   setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(0);
+   if(!isCpuLiveReply(result,{kind:"start"}))throw invalidLiveReply;
+   setGuidedInterrupt(guided==="interrupt");setGuidedPolling(guided==="polling");
+   setCaptureLimit(null);setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(0);
   }catch(e){if(id===revision.current)setError(readCpuFault(e));}
   finally{liveRequest.current=false;if(id===revision.current)setBusy(false);}
  }
@@ -239,9 +240,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   setPlaying(false);setBusy(true);setError(null);
   try{
    const args={session:live.session,expectedRevision:live.revision,expectedClocks:trace.frames.length,budget,breakpoint};
-   const result=watch?await tauri.core.invoke<LiveResponse>("cpu_debug_watch",{...args,watch}):await tauri.core.invoke<LiveResponse>("cpu_debug_advance",{...args,untilBoundary});
+   const result=watch?await tauri.core.invoke<unknown>("cpu_debug_watch",{...args,watch}):await tauri.core.invoke<unknown>("cpu_debug_advance",{...args,untilBoundary});
    if(id!==revision.current)return;
-   if(result.session!==live.session||result.revision!==live.revision+1)throw {code:"CPU_DEBUG_STALE",message:"Unexpected debug session response"};
+   if(!isCpuLiveReply(result,{...live,kind:"advance",clocks:trace.frames.length,events:trace.device_events?.length??0,budget}))throw invalidLiveReply;
    setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(result.trace.frames.length);
   }catch(e){
    // A lost/stale response may have advanced the native state. Do not retry
@@ -255,9 +256,9 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   const id=++revision.current;liveRequest.current=true;
   setPlaying(false);setBusy(true);setError(null);
   try{
-   const result=await tauri.core.invoke<LiveResponse>("cpu_debug_device",{session:live.session,expectedRevision:live.revision,expectedClocks:trace.frames.length,action});
+   const result=await tauri.core.invoke<unknown>("cpu_debug_device",{session:live.session,expectedRevision:live.revision,expectedClocks:trace.frames.length,action});
    if(id!==revision.current)return;
-   if(result.session!==live.session||result.revision!==live.revision+1||result.trace.frames.length!==trace.frames.length)throw {code:"CPU_DEBUG_STALE",message:"Unexpected device event response"};
+   if(!isCpuLiveReply(result,{...live,kind:"device",clocks:trace.frames.length,events:trace.device_events?.length??0,stop:trace.stop,action}))throw invalidLiveReply;
    setGuidedInterrupt(false);setLive({session:result.session,revision:result.revision});setTrace(result.trace);setIndex(result.trace.frames.length);
   }catch(e){
    if(id===revision.current){

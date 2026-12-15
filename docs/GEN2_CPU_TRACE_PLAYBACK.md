@@ -11,3 +11,5 @@ The `S` flag is the run bit from the selected Rust snapshot, not the playback co
 ### One-shot native reply admission
 
 The classroom CPU admits a one-shot trace only after validating the declared clock budget, original memory image, register and memory-access widths, source-line fields, and stop outcome. A damaged or over-budget reply never becomes playback or export evidence. If a valid capture already exists for the unchanged source, an invalid retry retains that capture and the selected clock and reports a separate error. Editing the source still invalidates the old capture. This checks the recorded reply shape, not independent instruction execution or the separate live-debug protocol.
+
+The live debugger validates the returned session cursor, clock and device-event bounds, and structured snapshots before replacing recorded evidence. An invalid reply detaches the live cursor because the native session might already have advanced; verified replay stays available and execution requires a fresh session. A failed fresh start on the same draft also leaves the previous capture intact.
