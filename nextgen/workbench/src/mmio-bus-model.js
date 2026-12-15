@@ -1,7 +1,7 @@
 // Deterministic teaching bus: little-endian RAM/ROM and a generic GPIO peripheral.
 // Explicit timer ticks and pending IRQ; no CPU interrupt delivery or electrical timing.
 import {parseAddressMap,decodeAddress} from "./address-map-model.js";
-import {runTimer} from "./timer-peripheral-model.js";
+import {createTimerSession} from "./timer-peripheral-model.js";
 import {irqSnapshot,irqAccess} from "./level-irq-model.js";
 export const busMapSource="ROM 0000 0100 R\nRAM 1000 0100 RW\nGPIO 2000 0010 RW\nTIMER 4000 0020 RW\nIRQ 5000 0020 RW";
 export const busExample="R32 0000\nW32 1000 12345678\nR8 1001\nR16 1002\nW32 2008 0000000F\nW32 2004 000000A5\nR32 2000\nW8 0000 FF\nR32 3000";
@@ -23,31 +23,29 @@ export function parseBusProgram(source){
  }
  return {requests,error:requests.length?null:0};
 }
-export function runBus(requests,input,externalLevels=0){
- if(!Array.isArray(requests)||requests.length>256||!Number.isInteger(input)||input<0||input>255)throw new RangeError("BUS_INPUT");
+// Incremental sessions allow a CPU to choose its next request from the previous result.
+export function createBusSession(input,externalLevels=0){
+ if(!Number.isInteger(input)||input<0||input>255)throw new RangeError("BUS_INPUT");
  if(!Number.isInteger(externalLevels)||externalLevels<0||externalLevels>7)throw new RangeError("BUS_IRQ_INPUT");
- let budget=0;
- for(const r of requests){
-  if(r?.operation==="T"){if(r.size!==0||r.address!==null||r.value!==null||!Number.isInteger(r.count)||r.count<1||r.count>4096||(budget+=r.count)>65536)throw new RangeError("BUS_TICKS");continue;}
-  if(!r||!["R","W"].includes(r.operation)||![1,2,4].includes(r.size)||!Number.isInteger(r.address)||r.address<0||r.address>65535||(r.operation==="R"?r.value!==null:!Number.isInteger(r.value)||r.value<0||r.value>=2**(r.size*8)))throw new RangeError("BUS_REQUEST");
- }
- // Feed only accepted-width timer accesses and explicit ticks into the single timer model.
- const timerRequests=[],timerIndexes=new Map();
- for(const [i,r] of requests.entries()){
-  if(r.operation==="T"){timerIndexes.set(i,timerRequests.length);timerRequests.push({kind:"T",count:r.count});}
-  else if(r.size===4&&r.address>=0x4000&&r.address<0x4020&&r.address%4===0){timerIndexes.set(i,timerRequests.length);timerRequests.push({kind:r.operation,address:r.address,value:r.value});}
- }
- const timerTrace=runTimer(timerRequests);let timer=runTimer([]).final;
+ let budget=0,commands=0;
+ const timerSession=createTimerSession();let timer=timerSession.snapshot();
  let irqState={mask:0,active:0};
  const controller=()=>irqSnapshot(irqState,(externalLevels<<1)|Number(timer.irq));
  const rom=Uint8Array.from({length:256},(_,i)=>i),ram=new Uint8Array(256);let output=0,direction=0;
- const frames=[];
  const pins=()=>((output&direction)|(input&(255^direction)))&255;
  const read=(bytes,offset,size)=>Array.from(bytes.slice(offset,offset+size)).reduce((n,b,i)=>n+b*256**i,0);
- for(const [i,r] of requests.entries()){
-  const tf=timerTrace.frames[timerIndexes.get(i)];
+ function step(r){
+  if(commands>=256)throw new RangeError("BUS_INPUT");
+  if(r?.operation==="T"){
+   if(r.size!==0||r.address!==null||r.value!==null||!Number.isInteger(r.count)||r.count<1||r.count>4096||budget+r.count>65536)throw new RangeError("BUS_TICKS");
+   budget+=r.count;
+  }else if(!r||!["R","W"].includes(r.operation)||![1,2,4].includes(r.size)||!Number.isInteger(r.address)||r.address<0||r.address>65535||(r.operation==="R"?r.value!==null:!Number.isInteger(r.value)||r.value<0||r.value>=2**(r.size*8)))throw new RangeError("BUS_REQUEST");
+  commands++;
+  let tf;
+  if(r.operation==="T")tf=timerSession.step({kind:"T",count:r.count});
+  else if(r.size===4&&r.address>=0x4000&&r.address<0x4020&&r.address%4===0)tf=timerSession.step({kind:r.operation,address:r.address,value:r.value});
   if(r.operation==="T"){
-   timer=tf.after;frames.push({...r,status:"ok",device:"TIMER",offset:null,readValue:null,before:null,after:null,bytes:[],output,direction,pins:pins(),timer,timerEvents:tf.events,controller:controller()});continue;
+   timer=tf.after;return {...r,status:"ok",device:"TIMER",offset:null,readValue:null,before:null,after:null,bytes:[],output,direction,pins:pins(),timer:{...timer},timerEvents:tf.events,controller:controller()};
   }
   const first=decodeAddress(map,r.address,r.operation);
   let status=first.status,device=first.device,offset=first.offset,readValue=null,before=null,after=null;
@@ -100,7 +98,14 @@ export function runBus(requests,input,externalLevels=0){
     }
    }
   }
-  frames.push({...r,status,device,offset,readValue,before,after,bytes:r.operation==="R"&&readValue!==null?Array.from({length:r.size},(_,i)=>Math.floor(readValue/256**i)%256):bytes,output,direction,pins:pins(),timer,timerEvents:0,controller:controller()});
+  return {...r,status,device,offset,readValue,before,after,bytes:r.operation==="R"&&readValue!==null?Array.from({length:r.size},(_,i)=>Math.floor(readValue/256**i)%256):bytes,output,direction,pins:pins(),timer:{...timer},timerEvents:0,controller:controller()};
  }
- return {frames,ram:Array.from(ram),output,direction,pins:pins(),timer,controller:controller()};
+ const snapshot=()=>({ram:Array.from(ram),output,direction,pins:pins(),timer:{...timer},controller:controller()});
+ return {step,snapshot};
+}
+export function runBus(requests,input,externalLevels=0){
+ if(!Array.isArray(requests)||requests.length>256)throw new RangeError("BUS_INPUT");
+ const session=createBusSession(input,externalLevels);
+ const frames=requests.map(r=>session.step(r));
+ return {frames,...session.snapshot()};
 }
