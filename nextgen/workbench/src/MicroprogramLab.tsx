@@ -1,10 +1,12 @@
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {fields,encode,decode,parseImage,hex,demoControl,demoMemory} from "./microprogram-image.js";
 import {validateMicroTrace} from "./microprogram-trace.js";
 import {MICRO_PROJECT_LIMIT,writeMicroProject,executionInputs,type MicroProject} from "./microProject";
 import {readSavedProject,type SavedMicroProject} from "./project";
-import {equalMicroDraft,readMicroDraft,rememberMicroDraft} from "./microSessionDraft";
+import {equalMicroDraft,MICRO_DRAFT_KEY,readMicroDraft} from "./microSessionDraft";
+import {useLabDraftCheckpoint} from "./draftCheckpoint";
+import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
 import {saveExportFile} from "./model";
 type Reg={car:number;sbr:number;ac:number;dr:number;ar:number;pc:number};
 type Frame={word:number;fields:number[];before:Reg;after:Reg;condition:boolean;next:string;candidates:number[];read:[number,number]|null;write:[number,number,number]|null};
@@ -14,17 +16,17 @@ const keys=["car","sbr","ac","dr","ar","pc"] as const;
 const symbolicDemo="# Original direct/indirect ADD microprogram\nORG 0\nADD_ENTRY: NOP I CALL POINTER\nREAD U JMP NEXT\nADD U JMP FETCH\n\nORG 64\nFETCH: PCTAR U JMP NEXT\nREAD, INCPC U JMP NEXT\nDRTAR U MAP\n\nORG 80\nPOINTER: READ U JMP NEXT\nDRTAR U RET";
 const initial={car:"40",sbr:"00",ac:"0000",dr:"0000",ar:"000",pc:"000"};
 const exampleProject:MicroProject={control:demoControl,memory:demoMemory,registers:initial,steps:"14",watch:"100 101 102",symbolic:symbolicDemo};
+const serializeMicroDraft=(draft:MicroProject,explicit:boolean)=>!explicit&&equalMicroDraft(draft,exampleProject)?null:writeMicroProject(draft);
 type Replacement={name:string;project:MicroProject}|{name:null;project:MicroProject};
 export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:SavedMicroProject}){
  const tr=(en:string,fa:string)=>lang==="fa"?fa:en;
  const invoke=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__?.core?.invoke;
- const [{project:starting,problem,offer,rememberOnMount}]=useState(()=>{
-  const recovered=readMicroDraft();
+ const [{project:starting,recoveryRead,offer,rememberOnMount}]=useState(()=>{
+  const recoveryRead=readMicroDraft(),stored=recoveryRead.value;
   const incoming=initialProject?.project;
-  if(incoming&&recovered.project&&!equalMicroDraft(incoming,recovered.project))
-   return {project:recovered.project,problem:recovered.problem,offer:initialProject,rememberOnMount:false};
-  return {project:incoming??recovered.project??exampleProject,problem:recovered.problem,
-   offer:null,rememberOnMount:!!incoming&&!recovered.project};
+  if(incoming&&stored&&!equalMicroDraft(incoming,stored))
+   return {project:stored,recoveryRead,offer:initialProject,rememberOnMount:false};
+  return {project:incoming??stored??exampleProject,recoveryRead,offer:null,rememberOnMount:!!incoming&&!stored};
  });
  const [control,setControl]=useState(starting.control),[memory,setMemory]=useState(starting.memory),[regs,setRegs]=useState(starting.registers),[steps,setSteps]=useState(starting.steps),[watch,setWatch]=useState(starting.watch);
  const [builder,setBuilder]=useState([0,0,0,0,0,0]),[address,setAddress]=useState("00");
@@ -42,15 +44,9 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   }
   if(restore.current){const target=restore.current==="reset"?reset:open;restore.current=null;target.current?.focus();}
  },[pending]);
- const lastDraft=useRef<MicroProject|null>(rememberOnMount?null:starting);
- const [recoveryUnavailable,setRecoveryUnavailable]=useState(problem);
- useLayoutEffect(()=>{
-  const draft={symbolic,control,memory,registers:regs,steps,watch};
-  if(lastDraft.current&&equalMicroDraft(lastDraft.current,draft))return;
-  lastDraft.current=draft;
-  // Leaving the academy unmounts this lab, so do not wait for a timer.
-  setRecoveryUnavailable(!rememberMicroDraft(equalMicroDraft(draft,exampleProject)?null:draft));
- },[symbolic,control,memory,regs,steps,watch]);
+ const snapshot=useMemo(()=>({symbolic,control,memory,registers:regs,steps,watch}),[symbolic,control,memory,regs,steps,watch]);
+ const recovery=useLabDraftCheckpoint(MICRO_DRAFT_KEY,snapshot,serializeMicroDraft,recoveryRead,
+  {immediate:true,checkpointOnMount:rememberOnMount,equals:equalMicroDraft});
  const assemblyTicket=useRef(0);
  const ticket=useRef(0);const frame=trace?.frames[cursor];
  function invalidate(){ticket.current++;setTrace(null);setBusy(false);setError("");setCursor(0);}
@@ -107,9 +103,9 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   <button type="button" ref={keep} data-testid="micro-keep" onClick={cancelFile}>{tr("Keep current","حفظ فعلی")}</button>
   <button type="button" data-testid="micro-replace" onClick={applyFile}>{pending.name===null?tr("Reset to example","بازنشانی به مثال"):tr("Replace","جایگزینی")}</button>
  </div>}
- {recoveryUnavailable&&<p role="status" data-testid="lab-recovery-microprogram" className="hint">{tr(
-  "This tab could not keep a recovery copy. Save a project before leaving the lab.",
-  "نسخهٔ بازیابی ذخیره نشد. پیش از ترک آزمایشگاه، پروژه را ذخیره کنید.")}</p>}
+ <LabDraftRecoveryNotice lab="microprogram" lang={lang} unavailable={recovery.problem==="unavailable"}
+  protectedCopy={recovery.problem==="unreadable"?recovery.prepareReplacement:undefined}
+  active={!pending&&!fileBusy&&!busy&&!assembling} onReplaced={()=>open.current?.focus()}/>
  {fileStatus&&<p role="status" id="micro-file-status" data-testid="micro-file-status" data-state={fileStatus}>{(lang==="fa"?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus as "saved"|"cancelled"|"downloaded"|"invalid"|"error"|"loaded"]}</p>}
  <fieldset disabled={fileBusy||!!pending} className="microEditor"><details><summary>{tr("Symbolic microassembler","اسمبلر نمادین ریزبرنامه")}</summary><p>{tr("ORG and branch targets are decimal or explicitly 0x hexadecimal. Use labels, NEXT and comma-separated operations. Assembling replaces the control image only on success.","ORG و مقصد پرش ده‌دهی یا شانزدهی با پیشوند 0x هستند. از برچسب، NEXT و ریزعملیات جداشده با ویرگول استفاده کنید. فقط اسمبلی موفق تصویر حافظه کنترل را جایگزین می‌کند.")}</p><label>{tr("Symbolic source","متن نمادین")}<textarea data-testid="micro-symbolic" dir="ltr" rows={12} spellCheck={false} value={symbolic} onChange={e=>{assemblyTicket.current++;setAssembling(false);setSymbolic(e.target.value);setAssemblyError("");setAssemblyStatus("");}}/></label><button data-testid="micro-assemble" disabled={!invoke||assembling} onClick={assemble}>{tr("Assemble and replace control store","اسمبل و جایگزینی حافظه کنترل")}</button>{assemblyStatus&&<p role="status" data-testid="micro-assembly-status" dir="ltr">{assemblyStatus}</p>}{assemblyError&&<p role="alert" data-testid="micro-assembly-error" dir="ltr">{assemblyError}</p>}</details>
  <div className="microInputs"><label>{tr("Control store · hex address:word","حافظه کنترل · آدرس:کلمه شانزدهی")}<textarea dir="ltr" spellCheck={false} rows={9} data-testid="micro-control" value={control} onChange={e=>editControl(e.target.value)}/></label>

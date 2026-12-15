@@ -17,11 +17,14 @@ export function readLabCheckpoint<T>(key:string,decode:(raw:string)=>T|null):Lab
 }
 
 /** Checkpoint changed lab inputs in this tab, retaining the normal exit flush. */
-export function useLabDraftCheckpoint<T>(key:string,snapshot:T,serialize:(snapshot:T)=>string,initial:LabDraftRead<T>){
+export function useLabDraftCheckpoint<T>(key:string,snapshot:T,
+ serialize:(snapshot:T,explicit:boolean)=>string|null,initial:LabDraftRead<T>,
+ {immediate=false,checkpointOnMount=false,equals=Object.is}:{immediate?:boolean;checkpointOnMount?:boolean;equals?:(a:T,b:T)=>boolean}={},
+){
  const [problem,setProblem]=useState<LabProblem>(initial.problem);
  const protectedRaw=useRef<string|null|undefined>(initial.protectedRaw);
  const needsInspection=useRef(initial.problem==="unavailable");
- const last=useRef(snapshot),dirty=useRef(false),timer=useRef<number|undefined>(undefined);
+ const last=useRef(snapshot),dirty=useRef(checkpointOnMount),start=useRef(checkpointOnMount),timer=useRef<number|undefined>(undefined);
  const cancel=useCallback(()=>{
   window.clearTimeout(timer.current);
   timer.current=undefined;
@@ -38,7 +41,9 @@ export function useLabDraftCheckpoint<T>(key:string,snapshot:T,serialize:(snapsh
   if(protectedRaw.current!==undefined){if(notify)setProblem("unreadable");return;}
   let nextProblem:LabProblem=null;
   try{
-   window.sessionStorage.setItem(key,serialize(last.current));
+   const raw=serialize(last.current,false);
+   if(raw===null)window.sessionStorage.removeItem(key);
+   else window.sessionStorage.setItem(key,raw);
    dirty.current=false;
   }catch{
    nextProblem="unavailable";
@@ -58,7 +63,9 @@ export function useLabDraftCheckpoint<T>(key:string,snapshot:T,serialize:(snapsh
      protectedRaw.current=current;
      return "changed";
     }
-    window.sessionStorage.setItem(key,serialize(snapshot));
+    const raw=serialize(snapshot,true);
+    if(raw===null)return "unavailable";
+    window.sessionStorage.setItem(key,raw);
    }catch{return "unavailable";}
    cancel();protectedRaw.current=undefined;dirty.current=false;
    setProblem(null);
@@ -66,12 +73,15 @@ export function useLabDraftCheckpoint<T>(key:string,snapshot:T,serialize:(snapsh
   };
  }
  useLayoutEffect(()=>{
-  if(Object.is(last.current,snapshot))return;
+  if(equals(last.current,snapshot)&&!start.current)return;
+  start.current=false;
   last.current=snapshot;
   dirty.current=true;
   cancel();
-  timer.current=window.setTimeout(checkpoint,350);
- },[cancel,checkpoint,snapshot]);
+  // Academy labs unmount on route changes; store before the user can leave.
+  if(immediate)checkpoint();
+  else timer.current=window.setTimeout(checkpoint,350);
+ },[cancel,checkpoint,equals,immediate,snapshot]);
  useLayoutEffect(()=>{
   const stop=watchDraftLifecycle(checkpoint);
   return ()=>{
