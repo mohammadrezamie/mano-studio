@@ -266,8 +266,12 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     assert.equal(await get("cpu-word-source").inputValue(),"unfinished draft");
     await get("cpu-word-source").fill("addi x1,x0,7");await get("cpu-word-run").click();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem("mano.rv32.recovery.v1")??"null")?.events===1);
+    const competing=await page.evaluate(()=>{const key="mano.rv32.recovery.v1",p=JSON.parse(localStorage.getItem(key));p.assembly="another window draft";p.events=null;p.selected=0;const raw=JSON.stringify(p);localStorage.setItem(key,raw);return raw;});
+    await get("cpu-word-source").fill("addi x1,x0,8");await page.locator('[data-testid="cpu-recovery"][data-state="conflict"]').waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem("mano.rv32.recovery.v1")),competing);
+    assert.equal(await get("cpu-word-source").inputValue(),"addi x1,x0,8");
     await get("cpu-recovery-discard").click();assert.equal(await page.evaluate(()=>localStorage.getItem("mano.rv32.recovery.v1")),null);
-    assert.equal(await get("cpu-word-source").inputValue(),"addi x1,x0,7");
+    assert.equal(await get("cpu-word-source").inputValue(),"addi x1,x0,8");
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
