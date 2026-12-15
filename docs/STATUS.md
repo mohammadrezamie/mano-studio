@@ -1,3 +1,7 @@
+## 2026-12-15 — restore keyboard focus after translation
+
+Forward and reverse Translate restore focus after a delayed native reply only while the original button still owns it. Editing, navigating, or choosing another control invalidates that ownership; editor shortcuts leave focus in the editor. Existing native disabled states, Save As behavior, translations and export bytes are unchanged.
+
 ## 2026-12-15 — lower the cost of reopening the plain RTL editor
 
 The previous compiled app ignored a saved Plain choice and started the professional editor. The fixed path skips the roughly 4 MB uncompressed Monaco JavaScript chunk until explicitly requested, while keeping source bytes, selection, focus and explicit conversion controls. Bilingual browser regressions cover reload, demand loading, Unicode and BOM, selection transfer, storage refusal and the existing Undo behavior. This is measured chunk avoidance, not a claim about milliseconds or Windows startup. Exact-head packaging and release decisions are separate.
