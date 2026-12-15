@@ -484,3 +484,25 @@ test("Portable session enforces UTF-8 bytes, not UTF-16 code units",()=>{
  assert.throws(()=>parseCpuProject(exact+" "),RangeError);
  assert.ok((exact+" ").length<65536);
 });
+
+import {cpuRecoveryKey,readCpuRecovery,writeCpuRecovery,clearCpuRecovery} from "../src/cpu-recovery-model.js";
+test("Local recovery retains both drafts and exact execution prefix without applying it automatically",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ assert.equal(readCpuRecovery(storage).state,"empty");
+ const p=projectFixture({events:3,selected:1});
+ assert.equal(writeCpuRecovery(storage,p),true);
+ const read=readCpuRecovery(storage);
+ assert.equal(read.state,"available");assert.deepEqual(read.restored.project,p);assert.equal(read.restored.result.bus.ram[0],42);
+ read.restored.project.source="changed";assert.equal(readCpuRecovery(storage).restored.project.source,p.source);
+ assert.equal(writeCpuRecovery(storage,{...p,events:129}),false);assert.equal(readCpuRecovery(storage).restored.project.events,3);
+ assert.equal(clearCpuRecovery(storage),true);assert.equal(readCpuRecovery(storage).state,"empty");
+});
+test("Local recovery preserves corrupt data and reports denied storage",()=>{
+ let raw="{broken",storage={getItem:()=>raw,setItem:(k,v)=>{raw=v;},removeItem:()=>{raw=null;}};
+ assert.equal(readCpuRecovery(storage).state,"invalid");assert.equal(raw,"{broken");
+ const blocked={getItem(){throw Error("denied");},setItem(){throw Error("quota");},removeItem(){throw Error("denied");}};
+ assert.equal(readCpuRecovery(blocked).state,"unavailable");assert.equal(writeCpuRecovery(blocked,projectFixture()),false);assert.equal(clearCpuRecovery(blocked),false);
+ const p=projectFixture({events:null,selected:0,source:"unfinished",assembly:"پیش‌نویس"});
+ assert.equal(writeCpuRecovery(storage,p),true);assert.deepEqual(readCpuRecovery(storage).restored.project,p);
+ assert.equal(cpuRecoveryKey,"mano.rv32.recovery.v1");
+});
