@@ -22,7 +22,7 @@ import {CopyTranslation} from "./CopyTranslation";
 import {TranslationOrigins,selectTextareaRows} from "./TranslationOrigins";
 import {WordAuditPanel} from "./WordAuditPanel";
 import type {RtlExample} from "./exampleCatalog";
-import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,focusDiagnosticRow,rtlDiagnosticSpan,roundTripCaveats,roundTripExportNotes} from "./rtl";
+import {translate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,focusDiagnosticRow,rtlDiagnosticSpan,roundTripCaveats,roundTripExportNotes,retainedTranslationMessage} from "./rtl";
 import type {Mode,Translation,Diagnostic,RtlEditorSelection,RtlSelectionBridge} from "./rtl";
 const compactSample="AC ← M[100]\nAC ← AC + M[101]\nM[102] ← AC\nS ← 0";
 const samples:Record<Mode,string>={guided:"AC ← 1",auto:compactSample,untimed:"DR ← M[AR]\nAC ← DR",shorthand:compactSample,timed:"D2T4: DR ← M[AR]\nD2T5: AC ← DR, SC ← 0"};
@@ -109,6 +109,8 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   return count?{count,first}:null;
  },[result]);
  const unresolvedId=unresolvedOperands?"rtl-unresolved-operands":undefined;
+ const retainedId=result&&conversionError?.transport?"rtl-retained-output":undefined;
+ const assemblyNotes=[unresolvedId,retainedId].filter(Boolean).join(" ")||undefined;
  const assemblyOutput=useRef<HTMLTextAreaElement>(null);
  function selectFirstUnresolvedOperand(){
   const output=assemblyOutput.current;
@@ -124,7 +126,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  const [pendingClear,setPendingClear]=useState(false);
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;
  // Only complete standard output can be handed to the simulator as a program draft.
- const assemblyForComputer=native&&result&&!busy&&!reading&&!exporting&&!replacementPending&&
+ const assemblyForComputer=native&&result&&!retainedId&&!busy&&!reading&&!exporting&&!replacementPending&&
   !result.guidance&&!computerTooLarge&&!unresolvedOperands&&!roundTrip?.operands&&!roundTrip?.data&&!roundTrip?.layout&&!roundTrip?.guided
   ?result.assembly:"";
  const focusEditorRef=useRef<(()=>void)|null>(null);
@@ -226,9 +228,9 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  function applyExample(example:Pick<RtlExample,"source"|"mode">){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}
  async function convert(){
   if(desktopSourceBlocked||reading||busy||replacementPending)return;
-  const id=++revision.current;setExportStatus("");setResult(null);setConversionError(null);setFileError(null);setBusy(true);
+  const id=++revision.current;setExportStatus("");setConversionError(null);setFileError(null);setBusy(true);
   try{const response=await translate(source,mode);if(id===revision.current)setResult(response);}
-  catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
+  catch(e){if(id===revision.current){const problem=diagnostic(e);if(!problem.transport)setResult(null);setConversionError(problem);}}
   finally{if(id===revision.current)setBusy(false);}
  }
  async function exportFile(button:HTMLButtonElement,annotated=false,sourceOnly=false){
@@ -333,7 +335,8 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   {lang==="fa"?"متن فعلی RTL و خروجی تبدیل پاک شوند؟ فایل روی دستگاه تغییر نمی‌کند.":"Clear the current RTL draft and translation? The original file is not changed."}
  </RtlReplacePrompt>}
  <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={switchEditorView} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
- <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={locatedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} aria-invalid={invalidSource||undefined} aria-describedby={desktopSourceBlocked?"source-recovery-rtl":sourceDiagnostic?RTL_SOURCE_DIAGNOSTIC_ID:undefined} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={unresolvedId} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={locatedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} aria-invalid={invalidSource||undefined} aria-describedby={desktopSourceBlocked?"source-recovery-rtl":sourceDiagnostic?RTL_SOURCE_DIAGNOSTIC_ID:undefined} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={assemblyNotes} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ {retainedId&&<p id={retainedId} data-testid={retainedId} className="hint" role="status">{retainedTranslationMessage(lang)}</p>}
  {result&&native&&<WordAuditPanel id="rtl" lang={lang} assembly={result.assembly} rtl={null} program={!!result.program} guided={!!result.guidance||!!roundTrip?.guided} active={forwardVisible} disabled={busy||reading||exporting||replacementPending}/>}
  {result?.origins&&<TranslationOrigins id="rtl" lang={lang} source={source} output={result.assembly} rows={result.origins} active={forwardVisible} disabled={busy||reading||exporting||replacementPending} guided={!!result.guidance} program={!!result.program} onSource={line=>plain?selectTextareaRows(editor.current,line):selectionBridge.current?.selectRows(line,line)??false} onOutput={(first,last)=>selectTextareaRows(assemblyOutput.current,first,last)}/>}
  {result&&assemblyClipboard!==null&&<CopyTranslation id="rtl" lang={lang} active={forwardVisible} content={assemblyFile??assemblyClipboard} disabled={busy||reading||exporting||replacementPending} annotated={!!result.guidance||!!(roundTrip?.operands||roundTrip?.data||roundTrip?.layout||roundTrip?.guided)}/>}
@@ -355,7 +358,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  <SourceRecoveryNotice kind="rtl" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked} active={forwardVisible} replacementBlocked={busy||reading||exporting||replacementPending} prepareReplacement={prepareRecoveryReplacement} onReplaced={focusForwardEditor}/>
  <SourceRecoveryCopy<Mode> kind="rtl" lang={lang} active={forwardVisible} disabled={busy||reading||exporting||replacementPending} overLimit={sourceOverLimit} draft={{source,mode,sourceName:fileName}} modes={["auto","shorthand","timed","untimed","guided"]} onRestore={copy=>{edit(copy.source);setFileName(copy.sourceName);setMode(copy.mode);}}/>
  <span id={RTL_SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
- <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={[unresolvedId,computerLimitId].filter(Boolean).join(" ")||undefined} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
+ <div className="rtlActions"><span role="status" data-testid="rtl-status" aria-hidden={error?true:undefined}>{exportStatus||(reading?t.reading:busy?t.busy:error?error.code:result?result.lines.length+" · "+t.ready:t.ready)}</span><div className="grow"/><button disabled={!source.length||reading||busy||exporting||replacementPending} onClick={()=>setPendingClear(true)}>{t.clear}</button><button type="button" data-testid="rtl-send-computer" aria-describedby={[unresolvedId,computerLimitId,retainedId].filter(Boolean).join(" ")||undefined} disabled={!assemblyForComputer} onClick={()=>{if(assemblyForComputer)onSendAssembly(assemblyForComputer);}}>
   {lang==="fa"?"انتقال به آزمایش پردازنده":"Send to Basic Computer"}
  </button><button data-testid="rtl-export" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||replacementPending||!!result.guidance||exportTooLarge} onClick={event=>void exportFile(event.currentTarget)}><Download size={16}/>{exporting?(lang==="fa"?"در حال ذخیره…":"Saving…"):t.download}</button>{result?.guidance&&<button data-testid="rtl-export-guided" aria-describedby={[unresolvedId,exportLimitId].filter(Boolean).join(" ")||undefined} disabled={busy||reading||exporting||replacementPending||exportTooLarge} onClick={event=>void exportFile(event.currentTarget,true)}><Download size={16}/>{lang==="fa"?"خروجی راهنما همراه هشدار":"Export annotated guided ASM"}</button>}</div>
  {roundTrip&&(roundTrip.operands||roundTrip.data||roundTrip.layout||roundTrip.guided)&&<p className="rtlError" role="status" data-testid="rtl-round-trip-notice">

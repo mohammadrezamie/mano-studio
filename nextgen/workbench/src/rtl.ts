@@ -14,7 +14,7 @@ export type ProgramInfo={entry:number;words:number;data_words:number};
 export type ReverseTranslation={rtl:string;lines:number[];origins?:OriginRow[];data_words:number;symbolic:boolean;layout_omitted:boolean;program?:ProgramInfo};
 export async function reverseTranslate(source:string,mode:ReverseMode):Promise<ReverseTranslation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate assembly."};
- const value=await tauri.core.invoke<unknown>("translate_assembly",{source,mode});
+ const value=await translationRequest(()=>tauri.core!.invoke!<unknown>("translate_assembly",{source,mode}));
  if(!replyRecord(value))return badTranslationReply();
  const {rtl,lines,data_words,symbolic,layout_omitted,program,origins}=value;
  if(!resultText(rtl)||!resultLines(lines)||!boundedInteger(data_words,0,4096)||
@@ -115,12 +115,12 @@ function programReply(value:unknown,instructions:number):value is ProgramInfo{
   boundedInteger(value.data_words,0,value.words-1)&&value.words-value.data_words===instructions;
 }
 function badTranslationReply():never{throw Error("Invalid native translation reply");}
-export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file"};
+export type Diagnostic={line:number;column:number;code:string;message:string;origin?:"file";transport?:true};
 type Invoke=<T>(command:string,args:unknown)=>Promise<T>;
 const tauri=(window as Window & {__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__;
 export async function translate(source:string,mode:Mode):Promise<Translation>{
  if(!native||!tauri?.core?.invoke)throw {line:1,column:1,code:"NATIVE_REQUIRED",message:"Open the installed desktop application to translate RTL."};
- const value=await tauri.core.invoke<unknown>("translate_rtl",{source,mode});
+ const value=await translationRequest(()=>tauri.core!.invoke!<unknown>("translate_rtl",{source,mode}));
  if(!replyRecord(value))return badTranslationReply();
  const {assembly,lines,guidance,program,origins}=value;
  if(!resultText(assembly)||!resultLines(lines)||
@@ -130,9 +130,28 @@ export async function translate(source:string,mode:Mode):Promise<Translation>{
  if(mapping===null)return badTranslationReply();
  return {assembly,lines,guidance,program,origins:mapping};
 }
-export function diagnostic(e:unknown):Diagnostic{
+class TranslationTransportError extends Error {}
+function nativeDiagnostic(e:unknown):Diagnostic|null{
  if(typeof e==="object"&&e!==null&&"line" in e&&"column" in e&&"code" in e&&"message" in e&&typeof e.line==="number"&&Number.isSafeInteger(e.line)&&e.line>=1&&typeof e.column==="number"&&Number.isSafeInteger(e.column)&&e.column>=1&&typeof e.code==="string"&&typeof e.message==="string")return {line:e.line,column:e.column,code:e.code,message:e.message};
- return {line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result."};
+ return null;
+}
+async function translationRequest(invoke:()=>Promise<unknown>):Promise<unknown>{
+ try{return await invoke();}
+ catch(e){
+  const reported=nativeDiagnostic(e);
+  if(reported)throw reported;
+  // Only an invocation rejection is a transport failure. A resolved,
+  // malformed reply is rejected separately and must still fail closed.
+  throw new TranslationTransportError();
+ }
+}
+export function diagnostic(e:unknown):Diagnostic{
+ return nativeDiagnostic(e)??{line:1,column:1,code:"RTL_INTERNAL",message:"The translation engine did not return a result.",...(e instanceof TranslationTransportError?{transport:true as const}:{})};
+}
+export function retainedTranslationMessage(lang:"en"|"fa"):string{
+ return lang==="fa"
+  ?"آخرین تبدیل موفق نمایش داده شده است. این تلاش به موتور نرسید یا کامل نشد. برای انتقال نتیجه، ابتدا دوباره تبدیل کنید."
+  :"Showing the last successful translation. The latest request did not complete. Retry successfully before transferring the output.";
 }
 
 /** Select only the requested physical row and the reported span in it. */

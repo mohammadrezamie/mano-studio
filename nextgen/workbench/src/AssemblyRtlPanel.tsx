@@ -13,7 +13,7 @@ import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {CopyTranslation} from "./CopyTranslation";
 import {TranslationOrigins,selectTextareaRows} from "./TranslationOrigins";
 import {WordAuditPanel} from "./WordAuditPanel";
-import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,reverseOutputOmitsOperands,assemblyDiagnosticColumn,assemblyDiagnosticSpan,focusDiagnosticRow} from "./rtl";
+import {reverseTranslate,diagnostic,localizeDiagnostic,sourceFileDiagnostic,roundTripCaveats,reverseOutputOmitsOperands,assemblyDiagnosticColumn,assemblyDiagnosticSpan,focusDiagnosticRow,retainedTranslationMessage} from "./rtl";
 import type {ReverseMode,ReverseTranslation,Diagnostic} from "./rtl";
 const SOURCE_DIAGNOSTIC_ID="mano-asm-source-diagnostic";
 const NUMERIC_INPUT_ID="mano-asm-numeric-input";
@@ -56,8 +56,9 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  const losesOperands=useMemo(()=>!!result&&reverseOutputOmitsOperands(result.rtl),[result]);
  const losesProgram=!!result&&(result.data_words>0||result.layout_omitted);
  const hasInheritedNotice=!!(inherited?.operands||inherited?.data||inherited?.layout||inherited?.guided);
+ const retainedId=result&&conversionError?.transport?"reverse-retained-output":undefined;
  const outputNotes=[losesOperands?OPERAND_LOSS_ID:"",losesProgram?PROGRAM_LOSS_ID:"",
-  hasInheritedNotice?INHERITED_NOTICE_ID:""].filter(Boolean).join(" ")||undefined;
+  hasInheritedNotice?INHERITED_NOTICE_ID:"",retainedId].filter(Boolean).join(" ")||undefined;
  const conversionBlocked=busy||reading||!!pending;
  const actionsBlocked=conversionBlocked||exporting;
  const outputFile=useMemo(()=>{if(!result)return null;return new TextEncoder().encode(result.rtl).length<SOURCE_LIMIT_BYTES?result.rtl+"\n":result.rtl;},[result]);
@@ -121,14 +122,13 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
   // listing). Keep the original result and its format until a valid reply.
   if(recovering)formatControl.current?.focus();
   const id=++revision.current;setExportStatus("");setBusy(true);setConversionError(null);setFileError(null);
-  if(!recovering)setResult(null);
   try{
    const next=await reverseTranslate(source,target);
    if(id!==revision.current)return;
    if(recovering)setMode(target);
    setResult(next);
   }
-  catch(e){if(id===revision.current)setConversionError(diagnostic(e));}
+  catch(e){if(id===revision.current){const problem=diagnostic(e);if(!recovering&&!problem.transport)setResult(null);setConversionError(problem);}}
   finally{if(id===revision.current)setBusy(false);}
  }
  async function save(button:HTMLButtonElement,sourceOnly=false){
@@ -169,6 +169,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  }}><p>{pending.name?(fa?"متن فعلی با فایل جایگزین شود؟":"Replace the current source with this file?"):(fa?"متن فعلی با مثال جایگزین شود؟":"Replace the current source with this example?")} <bdi>{pending.name}</bdi></p><button ref={keep} data-testid="reverse-file-cancel" onClick={()=>resolveReplacement(false)}>{fa?"حفظ متن":"Keep source"}</button><button data-testid="reverse-file-confirm" className="primary" onClick={()=>resolveReplacement(true)}>{fa?"جایگزینی":"Replace"}</button></div>}
  <p className="hint" id={NUMERIC_INPUT_ID} data-testid="reverse-numeric-input-note">{fa?"رقم‌های فارسی و عربی در داده و آدرس عددی مجازند. برای آدرس شروع‌شونده با حرف، پیشوند 0x را بنویسید؛ نام برچسب‌ها تغییر نمی‌کند.":"Persian and Arabic-Indic digits are supported in numeric data and addresses. Use 0x for letter-led localized addresses; label names are unchanged."} <bdi dir="ltr">{fa?"LDA 0xA۱ · DEC -۱۲":"LDA 0xA۱ · DEC -۱۲"}</bdi></p>
  <div className="rtlEditors"><label><span>{fa?"ورودی اسمبلی":"Assembly source"}</span><textarea ref={editor} data-testid="reverse-source" aria-invalid={sourceInvalid||undefined} aria-describedby={[NUMERIC_INPUT_ID,desktopSourceBlocked?"source-recovery-asm":sourceDiagnostic?SOURCE_DIAGNOSTIC_ID:""].filter(Boolean).join(" ")} dir="ltr" spellCheck={false} value={source} onChange={e=>edit(e.target.value)} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();void convert();}}}/></label><label><span>{fa?"خروجی RTL":"RTL output"}</span><textarea ref={rtlOutput} data-testid="reverse-output" aria-describedby={outputNotes} dir="ltr" spellCheck={false} readOnly value={result?.rtl??""}/></label></div>
+ {retainedId&&<p id={retainedId} data-testid={retainedId} className="hint" role="status">{retainedTranslationMessage(lang)}</p>}
  {result&&native&&<WordAuditPanel id="reverse" lang={lang} assembly={source} rtl={result.rtl} program={!!result.program} guided={!!inherited?.guided} active={active} disabled={busy||reading||exporting||!!pending}/>}
  {result?.origins&&<TranslationOrigins id="reverse" lang={lang} source={source} output={result.rtl} rows={result.origins} active={active} disabled={busy||reading||exporting||!!pending} guided={!!inherited?.guided} program={!!result.program} onSource={line=>selectTextareaRows(editor.current,line)} onOutput={(first,last)=>selectTextareaRows(rtlOutput.current,first,last)}/>}
  {losesOperands&&<p id={OPERAND_LOSS_ID} className="rtlError" role="status" data-testid="reverse-operands-note">
@@ -186,7 +187,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  {result&&outputFile!==null&&<CopyTranslation id="reverse" lang={lang} active={active} content={outputFile} disabled={actionsBlocked} annotated={losesOperands||losesProgram||hasInheritedNotice}/>}
  <SourceRecoveryNotice kind="asm" lang={lang} problem={recoveryProblem} desktopBlocked={desktopSourceBlocked} active={active} replacementBlocked={actionsBlocked} prepareReplacement={prepareRecoveryReplacement} onReplaced={()=>editor.current?.focus()}/>
  <SourceRecoveryCopy<ReverseMode> kind="asm" lang={lang} active={active} disabled={busy||reading||exporting||!!pending} overLimit={sourceOverLimit} draft={{source,mode,sourceName:name}} modes={["compact","addressed","timed","execution","untimed","program"]} onRestore={copy=>{edit(copy.source);setName(copy.sourceName);setMode(copy.mode);}}/>
- <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" disabled={!result||conversionBlocked} onClick={()=>{if(result)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget)}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
+ <div className="rtlActions"><span data-testid="reverse-status" role="status">{exportStatus||(reading?(fa?"در حال خواندن فایل…":"Reading file…"):busy?(fa?"در حال تبدیل…":"Translating…"):result?(fa?"دستورهای تبدیل‌شده: ":"Translated instructions: ")+result.lines.length:fa?"آماده":"Ready")}</span><div className="grow"/><button data-testid="reverse-transfer" aria-describedby={retainedId} disabled={!result||!!retainedId||conversionBlocked} onClick={()=>{if(result&&!retainedId)onUseRtl(result.rtl);}}>{fa?"انتقال به مبدل RTL":"Send to RTL translator"}</button><button data-testid="reverse-export" data-native={native?"true":"false"} disabled={!result||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget)}><Download size={16}/>{exporting?(fa?"در حال ذخیره…":"Saving…"):(fa?"خروجی فایل RTL":"Export RTL file")}</button></div>
  <span id={SOURCE_DIAGNOSTIC_ID} className="visuallyHidden" role="alert" aria-atomic="true">{sourceDiagnostic}</span>
  {fileError?<p data-testid="reverse-error" className="rtlError" role="alert">{fileError.code} · {localizeDiagnostic(fileError,lang).message}</p>
   :sourceDiagnostic&&(destinationLine===null

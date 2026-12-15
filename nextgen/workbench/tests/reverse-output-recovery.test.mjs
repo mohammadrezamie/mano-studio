@@ -138,3 +138,86 @@ test("Reverse conversion reports new fidelity losses and explicitly retries with
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Both translators keep the last verified listing only after a transport failure on the same draft",async()=>{
+ const url="http://127.0.0.1:4350";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4350","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:1100,height:820}});
+   const errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.retryKind="valid";window.savedRetryOutputs=[];window.copiedRetryOutputs=[];
+     Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.copiedRetryOutputs.push(text);}}});
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="save_export_file"){window.savedRetryOutputs.push(args.content);return "verified-retry.txt";}
+      if(command!=="translate_rtl"&&command!=="translate_assembly")return {};
+      const forward=command==="translate_rtl";
+      const success=forward?{assembly:args.source.includes("AC")?"CLA":"HLT",lines:[1],guidance:null}:
+       {rtl:args.source.includes("CLA")?"AC ← 0":"S ← 0",lines:[1],data_words:0,symbolic:false,layout_omitted:false};
+      if(window.retryKind==="transport")return await new Promise((ok,no)=>{
+       window.finishTranslationTransport=()=>{delete window.finishTranslationTransport;no(Error("Synthetic transport interruption"));};
+      });
+      if(window.retryKind==="malformed")return {...success,lines:[0]};
+      if(window.retryKind==="diagnostic")throw {code:forward?"RTL_BOM":"ASM_OPCODE",line:1,column:1,message:"A source diagnostic"};
+      return success;
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const select=kind=>page.evaluate(kind=>{window.retryKind=kind;},kind);
+    await page.goto(url);await get("nav-rtl").click();await get("rtl-editor-toggle").click();
+    for(const kind of ["rtl","reverse"]){
+     const forward=kind==="rtl";
+     if(!forward)await get("direction-reverse").click();
+     const source=get(kind+"-source"),output=get(kind+"-output"),convert=get(kind+"-convert"),error=get(kind+"-error");
+     const save=get(kind+"-export"),copy=get(kind+"-copy-output");
+     const handoff=get(forward?"rtl-send-computer":"reverse-transfer"),note=get(kind+"-retained-output");
+     const original=forward?"S ← 0":"HLT",listing=forward?"HLT":"S ← 0";
+     await source.fill(original);
+     await select("valid");await convert.click();assert.equal(await output.inputValue(),listing);
+     assert.equal(await handoff.isEnabled(),true);
+     await select("transport");await convert.click();
+     await page.waitForFunction(()=>typeof window.finishTranslationTransport==="function");
+     assert.equal(await output.inputValue(),listing,kind+": pending retry must not hide verified output");
+     assert.equal(await save.isDisabled(),true);
+     assert.equal(await copy.isDisabled(),true);
+     assert.equal(await handoff.isDisabled(),true);
+     await page.evaluate(()=>window.finishTranslationTransport());
+     await error.filter({hasText:"RTL_INTERNAL"}).waitFor();
+     assert.equal(await output.inputValue(),listing);
+     assert.match(await note.innerText(),lang==="fa"?/آخرین تبدیل موفق/:/last successful translation/i);
+     assert.match(await output.getAttribute("aria-describedby"),new RegExp(kind+"-retained-output"));
+     assert.equal(await handoff.isDisabled(),true,"an interruption cannot silently authorize a workspace transfer");
+     await copy.click();await save.click();
+     assert.equal(await page.evaluate(()=>window.copiedRetryOutputs.at(-1)),listing+"\n");
+     assert.equal(await page.evaluate(()=>window.savedRetryOutputs.at(-1)),listing+"\n");
+
+     await select("valid");await convert.click();assert.equal(await output.inputValue(),listing);
+     assert.equal(await note.count(),0);assert.equal(await handoff.isEnabled(),true);
+     for(const bad of ["malformed","diagnostic"]){
+      await select(bad);await convert.click();await error.waitFor();
+      assert.equal(await output.inputValue(),"",bad+": contradictory or unvalidated replies fail closed");
+      assert.equal(await note.count(),0);
+      assert.equal(await save.isDisabled(),true);assert.equal(await handoff.isDisabled(),true);
+      await select("valid");await convert.click();assert.equal(await output.inputValue(),listing);
+     }
+     await select("transport");await convert.click();
+     await page.waitForFunction(()=>typeof window.finishTranslationTransport==="function");
+     await source.fill(forward?"AC ← 0":"CLA");
+     await page.evaluate(async()=>{window.finishTranslationTransport();await new Promise(resolve=>requestAnimationFrame(resolve));});
+     assert.equal(await output.inputValue(),"","late failure cannot restore a previous source's listing");
+     assert.equal(await note.count(),0);assert.equal(await error.count(),0);
+     await select("valid");await convert.click();
+     assert.equal(await output.inputValue(),forward?"CLA":"AC ← 0");
+    }
+    assert.deepEqual(errors,[]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
