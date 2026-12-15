@@ -25,8 +25,18 @@ async function ready(){
  if(probes.SUM!=="0"||probes.CARRY!=="0")return;
  checked=true;observer.disconnect();
  let stage=10;
+ const editorPreferenceKey="mano.rtl.editor";
+ let previousEditorPreference;
+ const restoreEditorPreference=()=>{
+  if(previousEditorPreference===undefined)return;
+  try{
+   if(previousEditorPreference===null)localStorage.removeItem(editorPreferenceKey);
+   else localStorage.setItem(editorPreferenceKey,previousEditorPreference);
+  }catch{/* The installed app may have storage disabled. */}
+ };
  try{
    if(!await invoke("smoke_enabled"))return;
+   try{previousEditorPreference=localStorage.getItem(editorPreferenceKey);}catch{/* No stored choice is available. */}
    // The installed preview must expose native updater status but fail closed
    // before any network request while the owner-controlled public key is absent.
    const updaterStatus=await invoke("update_center_status");
@@ -110,8 +120,15 @@ async function ready(){
    await wait(()=>document.querySelector('[data-probe="CARRY"]')?.textContent==="0");
    stage=18;
    document.querySelector('[data-testid="nav-rtl"]').click();
-   await wait(()=>!document.querySelector('[data-testid="rtl-panel"]')?.hidden);
-   await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true");
+   await wait(()=>document.querySelector('[data-testid="rtl-panel"]')?.hidden===false,"Open RTL translator");
+   const rtlPlainEditor=()=>document.querySelector('[data-testid="rtl-source"]');
+   if(previousEditorPreference==="plain"){
+    await wait(()=>rtlPlainEditor()?.getClientRects().length>0,"Restore stored plain editor");
+    if(document.querySelector('[data-testid="rtl-monaco"]'))throw Error("Stored plain choice mounted Monaco");
+   }
+   if(rtlPlainEditor()?.getClientRects().length>0)
+    await clickWhenEnabled('[data-testid="rtl-editor-toggle"]',18);
+   await wait(()=>document.querySelector('[data-testid="rtl-monaco"]')?.dataset.ready==="true","Open Monaco for the native conversion check");
    if(document.querySelector('[data-testid="rtl-mode"]').value!=="auto")throw Error("Automatic RTL must be the default");
    // Convert while Monaco is mounted, before switching to the fallback.
    document.querySelector('[data-testid="rtl-convert"]').click();
@@ -1854,8 +1871,9 @@ async function ready(){
    }
    const auditEvidence=await invoke("export_count");
    if(auditEvidence.audit_count!==2||auditEvidence.failure!==0)throw Error("Native machine-word audit evidence incomplete");
+   restoreEditorPreference();
    await invoke("frontend_ready");
- }catch(e){const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
+ }catch(e){restoreEditorPreference();const detail=String(e?.stack||e);console.error("Native readiness probe failed",stage,detail);try{await invoke("frontend_failed",{stage,message:detail});}catch{}}
 }
 const observer=new MutationObserver(()=>{void ready()});
 // Never navigate or mutate the ordinary installed user session.

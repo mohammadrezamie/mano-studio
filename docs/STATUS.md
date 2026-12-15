@@ -1,3 +1,7 @@
+## 2026-12-15 — lower the cost of reopening the plain RTL editor
+
+The previous compiled app ignored a saved Plain choice and started the professional editor. The fixed path skips the roughly 4 MB uncompressed Monaco JavaScript chunk until explicitly requested, while keeping source bytes, selection, focus and explicit conversion controls. Bilingual browser regressions cover reload, demand loading, Unicode and BOM, selection transfer, storage refusal and the existing Undo behavior. This is measured chunk avoidance, not a claim about milliseconds or Windows startup. Exact-head packaging and release decisions are separate.
+
 ## 2026-12-15 — keep origin navigation focus at the ends
 
 The compiled Workbench previously dropped keyboard focus on reaching the last instruction. Source and output origin paging now keep the same control focused at either boundary, expose its unavailable state without processing another activation, and announce the current position. Both translator directions share the same behavior and the native map, output and file bytes are unchanged. See [the origin explorer notes](GEN2_TRANSLATION_ORIGINS.md#keyboard-continuity-at-navigation-boundaries); full exact-head browser and installed Windows evidence must be verified before merge. No public release change.

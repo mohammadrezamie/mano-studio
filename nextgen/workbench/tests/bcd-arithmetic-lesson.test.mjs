@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {spawn} from "node:child_process";
+import {preview} from "vite";
 import {chromium} from "playwright";
 import {packedDigits,decimalWord,bcdArithmetic} from "../src/bcd-arithmetic-model.js";
 
@@ -23,12 +23,13 @@ test("BCD exhaustive two-digit arithmetic and four-digit carry/borrow boundaries
  assert.throws(()=>bcdArithmetic("ADD",0,0,3),RangeError);
 });
 test("BCD step-by-step correction, carry chain and borrow in both locales",async()=>{
- const origin="http://127.0.0.1:46624";
- const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","46624","--strictPort"],{stdio:"ignore"});
+ const server=await preview({preview:{host:"127.0.0.1",port:0,strictPort:true}});
  let browser;
  try{
-  let ready=false;for(let i=0;i<80;i++){if(server.exitCode!==null)break;if(await fetch(origin).then(r=>r.ok,()=>false)){ready=true;break;}await new Promise(r=>setTimeout(r,150));}
-  assert.equal(ready,true);browser=await chromium.launch();
+  const address=server.httpServer.address();
+  assert.ok(address&&typeof address!=="string"&&address.address==="127.0.0.1","Expected the owned loopback preview listener");
+  const origin="http://127.0.0.1:"+address.port;
+  browser=await chromium.launch();
   for(const lang of ["en","fa"]){
    const context=await browser.newContext({viewport:{width:lang==="fa"?390:1100,height:760},reducedMotion:"reduce"});
    try{
@@ -48,5 +49,5 @@ test("BCD step-by-step correction, carry chain and borrow in both locales",async
     assert.equal(await get("bcd-arithmetic").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
- }finally{await browser?.close();server.kill();}
+ }finally{try{await browser?.close();}finally{await server.close();}}
 });

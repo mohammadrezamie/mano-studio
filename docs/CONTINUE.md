@@ -1,3 +1,7 @@
+## 2026-12-15 — honor the chosen RTL editor on startup
+
+The translator remembers the explicit Plain/Monaco choice. A plain-only session opens the same draft without loading the Monaco chunk. First-run behavior is unchanged; explicitly switching to Monaco initializes it on demand, and subsequent view switches retain its Undo stack unless the plain draft was edited. Storage errors leave the choice usable for the current page; an automatic editor-failure fallback does not overwrite the preference. Local browser evidence and Windows qualification status belong in the pull request. No engine, file format, release, installer or update-policy change.
+
 ## 2026-12-15 — identify earlier evidence in classroom audit exports
 
 After an interrupted recheck, the earlier verified rows remain inspectable and exportable without looking like freshly qualified evidence. Earlier JSON and CSV carry an explicit evidence state, and their suggested filenames include `-earlier`. Fresh report bytes, machine-word comparisons and native Save As boundaries are unchanged. See [the audit contract](GEN2_MACHINE_WORD_AUDIT.md#keep-verified-evidence-if-a-worker-is-interrupted). An unrecognized or missing engine stage cannot keep an earlier report available, even when it carries the worker error code. This is forward development, not a package or release change.
