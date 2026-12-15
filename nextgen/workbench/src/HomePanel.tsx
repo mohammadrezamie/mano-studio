@@ -2,6 +2,7 @@ import {Fragment,useCallback,useLayoutEffect,useRef,useState} from "react";
 import {ArrowRightLeft,BookOpen,CircuitBoard,Cpu,Activity,Search,ArrowUpRight,GraduationCap,FolderOpen} from "lucide-react";
 import {matchesDiscovery} from "./discovery-search.js";
 import {restoreSourceReadFocus} from "./CancelSourceRead";
+import {captureProjectReviewFocus,focusProjectReview} from "./projectReadFocus";
 import {KarnaughPreview} from "./KarnaughPreview";
 import {DatabusPreview} from "./DatabusPreview";
 import {CpuCheckpointPreview} from "./CpuCheckpointPreview";
@@ -39,7 +40,12 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectO
   // if the reader chose a different control while the file was being read.
   return ()=>restoreSourceReadFocus(button,fileOpener.current);
  },[]);
- useLayoutEffect(()=>{if(architectureReplacement!==null)keepArchitecture.current?.focus();},[architectureReplacement]);
+ useLayoutEffect(()=>{
+  if(architectureReplacement===null)return;
+  // Cancel cleanup returns owned focus to the opener before this effect.
+  // Leave newer Home tasks alone, while keeping the safe choice reachable.
+  focusProjectReview(keepArchitecture.current,captureProjectReviewFocus(fileOpener.current,null,readStartFocus.current));
+ },[architectureReplacement]);
  const resolveArchitecture=(replace:boolean)=>{
   if(!onResolveArchitectureReplacement(replace))fileOpener.current?.focus();
  };

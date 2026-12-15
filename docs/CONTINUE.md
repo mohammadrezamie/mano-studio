@@ -1,3 +1,8 @@
+## 2026-12-15 — preserve keyboard ownership during saved-project replacement review
+
+- A delayed circuit import or Home architecture file can still offer an explicit Keep/Replace choice for an edited draft, without moving the keyboard out of a newer search or other control. Focus still transfers to Keep if the picker or Cancel owns it; explicit dismissal returns to the opener. This changes neither migration formats nor replacement, recovery, or cancellation rules.
+- The two browser regressions failed on landed `638b3864` before the fix. They exercise an English desktop and a Persian compact viewport, keep the exact original draft when review is dismissed, and check that typing continues in the original search. Public installers and update settings are outside this change. Exact Windows and integration evidence belongs in the candidate PR.
+
 ## 2026-12-15 — preserve keyboard ownership when source imports complete
 
 RTL, Assembly and CPU accept a valid file into an empty draft without dropping focus or raising the editor over a newer task. If the disappearing Cancel action owned the keyboard, return focus to Open file. CPU offers a nonempty-draft replacement without stealing newer focus; deliberate re-entry and reviews where focus never moved still focus the safe Keep action. Source parsing, cancellation, remembered file names, native execution and installer policy are unchanged.

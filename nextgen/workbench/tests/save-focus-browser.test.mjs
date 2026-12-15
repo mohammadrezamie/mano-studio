@@ -164,6 +164,20 @@ test("Circuit file reading returns focus only to the surviving owner and keeps e
  assert.equal(await focused(),"project-open");
  await page.evaluate(()=>window.pendingCircuitReads[4].finish());
  assert.deepEqual(await nodes(),edited,"A late read cannot replace the cancelled edited circuit");
+ await start(JSON.stringify(circuitFixture),5);
+ const search=page.locator(".librarySearch input");
+ await search.fill("NO");
+ await search.focus();
+ await page.evaluate(()=>window.pendingCircuitReads[5].finish());
+ const keep=get("project-replace-keep");
+ await keep.waitFor();
+ assert(await search.evaluate(el=>document.activeElement===el),"A delayed circuit review must not interrupt component search");
+ await page.keyboard.type("T");
+ assert.equal(await search.inputValue(),"NOT");
+ assert.deepEqual(await nodes(),edited,"Showing the review must preserve the draft");
+ await keep.press("Escape");
+ assert.equal(await focused(),"project-open");
+ assert.deepEqual(await nodes(),edited);
 }));
 
 test("Circuit native export preserves its snapshot and restores only owned keyboard focus",()=>withCircuitWorkspace(4472,async({page,get,focused,status,lang})=>{
