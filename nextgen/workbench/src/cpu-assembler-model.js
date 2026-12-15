@@ -24,20 +24,27 @@ function encode(text,labels,pc){
  const m=/^([A-Za-z]+)\s+(.+)$/.exec(text);
  if(!m)fail("syntax");
  const op=m[1].toUpperCase(),s=m[2];
- if(op==="LUI"){const [d,i]=operands(s,2);return ((bounded(number(i),0,0xfffff)<<12)|(reg(d)<<7)|0x37)>>>0;}
- if(op==="ADDI"){const [d,a,i]=operands(s,3);return ((bounded(number(i),-2048,2047)<<20)|(reg(a)<<15)|(reg(d)<<7)|0x13)>>>0;}
- if(["ADD","SUB","AND","OR","XOR"].includes(op)){
-  const [d,a,b]=operands(s,3),f3={ADD:0,SUB:0,AND:7,OR:6,XOR:4}[op];
-  return (((op==="SUB"?32:0)<<25)|(reg(b)<<20)|(reg(a)<<15)|(f3<<12)|(reg(d)<<7)|0x33)>>>0;
+ if(op==="LUI"||op==="AUIPC"){const [d,i]=operands(s,2);return ((bounded(number(i),0,0xfffff)<<12)|(reg(d)<<7)|(op==="LUI"?0x37:0x17))>>>0;}
+ const immediates={ADDI:0,SLTI:2,SLTIU:3,XORI:4,ORI:6,ANDI:7};
+ if(Object.hasOwn(immediates,op)){const [d,a,i]=operands(s,3);return ((bounded(number(i),-2048,2047)<<20)|(reg(a)<<15)|(immediates[op]<<12)|(reg(d)<<7)|0x13)>>>0;}
+ if(["SLLI","SRLI","SRAI"].includes(op)){
+  const [d,a,i]=operands(s,3);return (((op==="SRAI"?32:0)<<25)|(bounded(number(i),0,31)<<20)|(reg(a)<<15)|((op==="SLLI"?1:5)<<12)|(reg(d)<<7)|0x13)>>>0;
  }
- if(op==="LW"||op==="SW"||op==="JALR"){
+ const registers={ADD:0,SUB:0,SLL:1,SLT:2,SLTU:3,XOR:4,SRL:5,SRA:5,OR:6,AND:7};
+ if(Object.hasOwn(registers,op)){
+  const [d,a,b]=operands(s,3),f3=registers[op];
+  return (((op==="SUB"||op==="SRA"?32:0)<<25)|(reg(b)<<20)|(reg(a)<<15)|(f3<<12)|(reg(d)<<7)|0x33)>>>0;
+ }
+ const loads={LB:0,LH:1,LW:2,LBU:4,LHU:5},stores={SB:0,SH:1,SW:2};
+ if(Object.hasOwn(loads,op)||Object.hasOwn(stores,op)||op==="JALR"){
   const [r,addr]=operands(s,2),[i,a]=mem(addr),b=reg(r),imm=i&4095;
-  if(op==="SW")return (((imm>>>5)<<25)|(b<<20)|(a<<15)|(2<<12)|((imm&31)<<7)|0x23)>>>0;
-  return ((imm<<20)|(a<<15)|((op==="LW"?2:0)<<12)|(b<<7)|(op==="LW"?3:0x67))>>>0;
+  if(Object.hasOwn(stores,op))return (((imm>>>5)<<25)|(b<<20)|(a<<15)|(stores[op]<<12)|((imm&31)<<7)|0x23)>>>0;
+  return ((imm<<20)|(a<<15)|((op==="JALR"?0:loads[op])<<12)|(b<<7)|(op==="JALR"?0x67:3))>>>0;
  }
- if(op==="BEQ"||op==="BNE"){
+ const branches={BEQ:0,BNE:1,BLT:4,BGE:5,BLTU:6,BGEU:7};
+ if(Object.hasOwn(branches,op)){
   const [a,b,t]=operands(s,3),i=target(t,labels,pc,-4096,4094)&8191;
-  return (((i>>>12)<<31)|(((i>>>5)&63)<<25)|(reg(b)<<20)|(reg(a)<<15)|((op==="BNE"?1:0)<<12)|(((i>>>1)&15)<<8)|(((i>>>11)&1)<<7)|0x63)>>>0;
+  return (((i>>>12)<<31)|(((i>>>5)&63)<<25)|(reg(b)<<20)|(reg(a)<<15)|(branches[op]<<12)|(((i>>>1)&15)<<8)|(((i>>>11)&1)<<7)|0x63)>>>0;
  }
  if(op==="JAL"){
   const [d,t]=operands(s,2),i=target(t,labels,pc,-1048576,1048574)&0x1fffff;
