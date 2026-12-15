@@ -77,27 +77,60 @@ test("Source read cancellation and completion preserve drafts and keyboard focus
       assert.equal(await get(id+"-source").inputValue(),draft);
       if(output)assert.equal(await get(output).inputValue(),expected);
      }
-     if(id!=="cpu"){
+     {
       // A file read and a newer keyboard task can finish in either order.
       await file.setInputFiles({name:"pending-review."+extension,mimeType:"text/plain",buffer:Buffer.from(record)});
       await page.waitForFunction(()=>window.delayedSourceReads.length===1);
-      const outputEditor=get(output);
+      const outputEditor=get(output??"nav-rtl");
       await outputEditor.focus();
       await page.evaluate(()=>window.completeSourceRead());
       const keep=get(id+"-file-cancel");
       await keep.waitFor();
       assert.equal(await outputEditor.evaluate(el=>document.activeElement===el),true,id+": delayed review must not interrupt newer keyboard focus");
       assert.equal(await get(id+"-source").inputValue(),draft);
-      assert.equal(await outputEditor.inputValue(),expected);
+      if(output)assert.equal(await outputEditor.inputValue(),expected);
       await keep.focus();
       await page.keyboard.press("Escape");
       await keep.waitFor({state:"detached"});
       assert.equal(await get(id+"-source").inputValue(),draft);
-      assert.equal(await outputEditor.inputValue(),expected);
+      if(output)assert.equal(await outputEditor.inputValue(),expected);
+     }
+     if(id==="cpu"){
+      // A file picker can leave a workspace control focused. When the user
+      // does not move after that read begins, the safe Keep action owns review.
+      const existing=get("nav-rtl");
+      await existing.focus();
+      await file.setInputFiles({name:"pending-original.asm",mimeType:"text/plain",buffer:Buffer.from(record)});
+      await page.waitForFunction(()=>window.delayedSourceReads.length===1);
+      assert.equal(await existing.evaluate(el=>document.activeElement===el),true);
+      await page.evaluate(()=>window.completeSourceRead());
+      const keep=get("cpu-file-cancel");
+      await keep.waitFor();
+      assert.equal(await keep.evaluate(el=>document.activeElement===el),true);
+      await page.keyboard.press("Escape");
+      await keep.waitFor({state:"detached"});
+      assert.equal(await get("cpu-source").inputValue(),draft);
      }
      await file.setInputFiles({name:"new-example."+extension,mimeType:"text/plain",buffer:Buffer.from(record)});
      await get(id+"-file-confirm").click();
      assert.equal(await get(id+"-source").inputValue(),record);
+     for(const ownsFocus of [true,false]){
+      await get(id+"-source").fill("");
+      await file.setInputFiles({name:"pending-empty."+extension,mimeType:"text/plain",buffer:Buffer.from(record)});
+      await page.waitForFunction(()=>window.delayedSourceReads.length===1);
+      const cancel=get(id+"-cancel-source-read");
+      const newer=get(output??"nav-rtl");
+      const focus=ownsFocus?cancel:newer;
+      await focus.focus();
+      assert.equal(await focus.evaluate(el=>document.activeElement===el),true);
+      await page.evaluate(()=>window.completeSourceRead());
+      await cancel.waitFor({state:"detached"});
+      assert.equal(await get(id+"-source").inputValue(),record);
+      assert.equal(await get(id+"-file-confirm").count(),0);
+      const destination=ownsFocus?get(id+"-open-source"):newer;
+      assert.equal(await destination.evaluate(el=>document.activeElement===el),true,
+       id+": empty draft import must keep or safely restore focus");
+     }
     }
    }finally{await page.close();}
   }

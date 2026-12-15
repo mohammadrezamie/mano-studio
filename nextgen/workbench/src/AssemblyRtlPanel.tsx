@@ -116,6 +116,9 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
    const text=readSourceFile(bytes,f.name,"asm");
    const review=fileButton.current?.closest("section")?.hidden?undefined:
     {ownership:captureProjectReviewFocus(fileButton.current,cancelReadButton.current)};
+   // Accepting into an empty draft invalidates this read immediately.
+   // Return focus from its disappearing Cancel action before that happens.
+   if(!source.length&&text!==source)restoreSourceReadFocus(cancelReadButton.current,fileButton.current);
    confirmation=offerFile({name:f.name,text,review})==="confirmation";
   }catch(cause){if(id===revision.current)setFileError(sourceFileDiagnostic(cause,f.name,"asm"));}
   finally{if(id===revision.current){

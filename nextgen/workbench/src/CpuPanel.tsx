@@ -1,5 +1,6 @@
 import {ReplayBoundaryButton} from "./ReplayBoundaryButton";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
+import {captureProjectReviewFocus,useSourceReviewPromptFocus,type SourceReadReview} from "./projectReadFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {Cpu,Play,Pause,ChevronLeft,ChevronRight,RotateCcw,FileText,Download} from "lucide-react";
@@ -71,7 +72,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  const desktopSourceBlocked=native&&sourceOverLimit;
  const [trace,setTrace]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<CpuFault|null>(null);
  const [captureLimit,setCaptureLimit]=useState<number|null>(null);
- const [pending,setPending]=useState<{text:string;fileName?:string;fromRtl?:boolean}|null>(null);
+ const [pending,setPending]=useState<{text:string;fileName?:string;fromRtl?:boolean;review?:SourceReadReview}|null>(null);
  const [reading,setReading]=useState(false),[fileError,setFileError]=useState<Diagnostic|null>(null);
  const [reviewedIncomplete,setReviewedIncomplete]=useState(false);
  const [playing,setPlaying]=useState(false),[speed,setSpeed]=useState(500);
@@ -99,6 +100,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
  const pollingLesson=useRef<HTMLDetailsElement>(null);
  const exampleOrigin=useRef<HTMLElement|null>(null);
  const focusAfterKeep=useRef<HTMLElement|null>(null);
+ useSourceReviewPromptFocus(keepButton,active&&pending!==null,pending?.review,pending);
  useLayoutEffect(()=>{
   if(!active||assemblyHandoff===null)return;
   // A newer handoff supersedes an unfinished file read, not the current program or trace.
@@ -108,8 +110,7 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   onConsumeAssembly(null);
  },[active,assemblyHandoff,onConsumeAssembly]);
  useLayoutEffect(()=>{
-  if(!active)return;
-  if(pending){keepButton.current?.focus();return;}
+  if(!active||pending)return;
   const origin=focusAfterKeep.current;focusAfterKeep.current=null;
   if(origin?.isConnected){origin.focus();if(document.activeElement!==origin)editor.current?.focus();}
  },[active,pending]);
@@ -160,17 +161,30 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   setPending(null);setSaveStatus("");setFileError(null);setBusy(false);setReading(false);
   const limitError=sourceContainerLimitError(file.size,file.name);
   if(limitError){setFileError(sourceFileDiagnostic(new Error(limitError),file.name,"asm"));return;}
+  // Some file pickers leave the previously focused control active.
+  const focusAtOpen=fileButton.current?.ownerDocument.activeElement;
   setReading(true);
+  let confirmation=false;
   try{
    const bytes=await file.arrayBuffer();
    if(id!==revision.current)return;
    const text=readSourceFile(bytes,file.name,"asm");
    if(text===source){setSourceName(file.name);return;}
-   if(source.length>0)setPending({text,fileName:file.name});
-   else replaceSource(text,file.name);
+   if(source.length>0){
+    const review=fileButton.current?.closest("section")?.hidden?undefined:
+     {ownership:captureProjectReviewFocus(fileButton.current,cancelReadButton.current,focusAtOpen)};
+    setPending({text,fileName:file.name,review});
+    confirmation=true;
+   }else{
+    restoreSourceReadFocus(cancelReadButton.current,fileButton.current);
+    editSource(text);setSourceName(file.name);
+   }
   }catch(cause){
    if(id===revision.current)setFileError(sourceFileDiagnostic(cause,file.name,"asm"));
-  }finally{if(id===revision.current){restoreSourceReadFocus(cancelReadButton.current,fileButton.current);setReading(false);}}
+  }finally{if(id===revision.current){
+   if(!confirmation)restoreSourceReadFocus(cancelReadButton.current,fileButton.current);
+   setReading(false);
+  }}
  }
  async function saveProgram(button:HTMLButtonElement){
   if(!source.length||desktopSourceBlocked||busy||reading||pending||savingRef.current)return;
