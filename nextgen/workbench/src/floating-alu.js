@@ -19,7 +19,7 @@ function rounded(n,d,zeroSign,mode){
  const lower=scaled(low);
  if(lower===target)return {word:(sign<<15)|low,status:"exact",exact,rounding:null};
  const upperWord=low+1,upper=upperWord>MAX?65536n*U*q.d:scaled(upperWord);
- const left=target-lower,right=upper-target,tie=left===right;
+ const left=target-lower,right=abs(upper-target),tie=left===right;
  const up=mode==="nearest"?(left>right||tie&&low%2===1):mode==="up"?sign===0:mode==="down"?sign===1:false;
  const magnitude=up?upperWord:low,word=(sign<<15)|magnitude;
  return {word,status:magnitude===0x7c00?"overflow-to-infinity":low===MAX?"above-finite-range":magnitude===0?"rounded-to-zero":"rounded",exact,
