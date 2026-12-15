@@ -63,7 +63,21 @@ export function createCpuDebugger(words,input=0,externalLevels=0,machineMode=fal
   cpu=candidate;frames.length=target;reason="rewound";watchHit=null;
   return snapshot();
  }
- return {configure,snapshot,step,resume,rewind};
+ // Restore a fresh debugger in one bounded pass, without cloning every intermediate prefix.
+ function restorePrefix(target){
+  if(frames.length!==0||reason!=="ready"||!Number.isInteger(target)||target<0||target>128)throw new RangeError("DEBUG_RESTORE");
+  const candidate=createCpuWordSession(image,input,externalLevels,machineMode);
+  const retained=[];
+  for(let i=0;i<target;i++){
+   const frame=candidate.step();
+   if(!frame)throw new RangeError("DEBUG_RESTORE");
+   retained.push(frame);
+  }
+  cpu=candidate;frames.push(...retained);watchHit=null;
+  reason=cpu.snapshot().status!=="ready"?"terminal":target===0?"ready":"step";
+  return snapshot();
+ }
+ return {configure,snapshot,step,resume,rewind,restorePrefix};
 }
 
 /** Compare two actual CPU snapshots without mutating either one. */
