@@ -27,6 +27,6 @@ export function MmioBusLab({lang}:{lang:"en"|"fa"}){
  <div className="cpuTraceTable" tabIndex={0}><table><thead><tr><th>#</th><th>{tr("Transfer","انتقال")}</th><th>{tr("Status","وضعیت")}</th><th>{tr("Read","خواندن")}</th></tr></thead><tbody>{trace.frames.map((row,i)=><tr key={i} data-current={i===index}><td><button data-testid={"mmio-row-"+i} onClick={()=>setIndex(i)}>{i+1}</button></td><td dir="ltr">{row.operation==="T"?"T "+row.count:row.operation+row.size*8+" "+hex(row.address,4)}</td><td>{labels[row.status]}</td><td dir="ltr">{row.readValue===null?"—":hex(row.readValue,row.size*2)}</td></tr>)}</tbody></table></div>
  </>}
  <p className="hint">{tr("Ideal functional teaching model, not an actual MCU or CPU bus. Timer IRQ is routed to a level-sensitive controller; no CPU interrupt delivery, bus timing, DMA, electrical contention or physical I/O. Failed transfers do not mutate memory or registers; subsequent requests continue.","مدل آموزشی عملکردی ایده‌آل، نه گذرگاه واقعی MCU یا CPU. درخواست وقفه تایمر به کنترل‌کننده سطحی متصل است؛ بدون ورود پردازنده به وقفه، زمان‌بندی گذرگاه، DMA، تعارض الکتریکی یا I/O فیزیکی. انتقال ناموفق حافظه یا ثبات‌ها را تغییر نمی‌دهد و درخواست‌های بعدی ادامه می‌یابند.")}</p>
- <CpuWordLab lang={lang} input={input} externalLevels={externalLevels}/>
+ <CpuWordLab lang={lang} input={input} externalLevels={externalLevels} onInputs={(gpio,irq)=>{setInput(gpio);setExternalLevels(irq);reset();}}/>
  </section>;
 }
