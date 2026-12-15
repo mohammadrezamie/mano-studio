@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,useState} from "react";
+import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import {cpuProjectLimit,parseCpuProject,serializeCpuProject} from "./cpu-project-model.js";
 import {profileCpuTrace,inspectCpuRam} from "./cpu-profiler-model.js";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
@@ -16,11 +16,12 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  const [source,setSource]=useState(cpuWordExample),[result,setResult]=useState<ReturnType<ReturnType<typeof createCpuDebugger>["snapshot"]>|null>(null),[index,setIndex]=useState(0);
  const [machineMode,setMachineMode]=useState(false);
  const [mode,setMode]=useState<"words"|"asm">("words"),[assembly,setAssembly]=useState(cpuAsmExample);
- const assembled=assembleCpuWords(assembly),parsed=parseCpuWords(source),words=mode==="asm"?assembled.words:parsed.words,invalid=mode==="asm"?assembled.error!==null:parsed.error!==null;
+ const assembled=useMemo(()=>assembleCpuWords(assembly),[assembly]),parsed=useMemo(()=>parseCpuWords(source),[source]);
+ const words=mode==="asm"?assembled.words:parsed.words,invalid=mode==="asm"?assembled.error!==null:parsed.error!==null;
  const f=result?.frames[index];
- const decoded=mode==="words"&&parsed.error===null?disassembleCpuWords(parsed.words):null;
+ const decoded=useMemo(()=>mode==="words"&&parsed.error===null?disassembleCpuWords(parsed.words):null,[mode,parsed]);
  const selectedWord=f&&f.word!==null?decodeCpuWord(f.word,f.pc):null;
- const profile=result?profileCpuTrace(words,result):null;
+ const profile=useMemo(()=>result?profileCpuTrace(words,result):null,[words,result]);
  const ram=f&&result?inspectCpuRam(f.after.bus.ram,(index===0?result.initial:result.frames[index-1].after).bus.ram):null;
  const delta=f&&result?diffCpuStates(index===0?result.initial:result.frames[index-1].after,f.after):null;
  const live=useRef<ReturnType<typeof createCpuDebugger>|null>(null);
@@ -30,7 +31,7 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  const pending=useRef<ReturnType<typeof parseCpuProject>|null>(null);
  const fileEpoch=useRef(0);
  const [projectMessage,setProjectMessage]=useState<"saved"|"opened"|"invalid"|null>(null);
- const clear=()=>{fileEpoch.current++;pending.current=null;live.current=null;setResult(null);setIndex(0);};
+ const clear=()=>{fileEpoch.current++;pending.current=null;live.current=null;setResult(null);setIndex(0);setProjectMessage(null);};
  // An explicit successful import is the only exception to input-change invalidation.
  useLayoutEffect(()=>{
   const p=pending.current;pending.current=null;
@@ -45,7 +46,7 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
   }catch{setProjectMessage("invalid");}
  };
  const openProject=async(file:File)=>{
-  const epoch=++fileEpoch.current;
+  const epoch=++fileEpoch.current;setProjectMessage(null);
   try{
    if(file.size>cpuProjectLimit)throw Error("CPU_PROJECT_SIZE");
    const restored=parseCpuProject(await file.text());
@@ -67,6 +68,7 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
   const next=action==="step"?d.step():d.resume();
   setResult(next);setIndex(action==="restart"?0:Math.max(0,next.frames.length-1));
  };
+ const selectFrame=(target:number)=>{fileEpoch.current++;setIndex(target);};
  const rewind=(target:number)=>{if(!live.current)return;fileEpoch.current++;const next=live.current.rewind(target);setResult(next);setIndex(Math.max(0,next.frames.length-1));};
  const reason:Record<string,string>={rewound:tr("Restored earlier execution state","وضعیت قبلی اجرا بازیابی شد"),ready:tr("Ready","آماده"),step:tr("Single event completed","یک رویداد انجام شد"),breakpoint:tr("Paused before PC breakpoint","توقف پیش از نقطه توقف PC"),watchpoint:tr("Paused after memory access","توقف پس از دسترسی حافظه"),terminal:tr("Execution ended","پایان اجرا")};
  const reset=(s:string)=>{if(mode==="asm")setAssembly(s);else setSource(s);clear();};
@@ -130,10 +132,10 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>{tr("From","از")}</th><th>{tr("To","به")}</th><th>{tr("Count","تعداد")}</th></tr></thead><tbody>{profile.edges.map(e=><tr key={e.from+":"+e.to}><td>{hex(e.from)}</td><td>{hex(e.to)}</td><td>{e.count}</td></tr>)}</tbody></table></div>
  </details>}
  {f&&<><div className="seqControls">
- <button disabled={index===0} onClick={()=>setIndex(i=>i-1)}>{tr("Previous","قبل")}</button>
+ <button disabled={index===0} onClick={()=>selectFrame(index-1)}>{tr("Previous","قبل")}</button>
  <span dir="ltr">{index+1}/{result.frames.length}</span>
- <button data-testid="cpu-word-next" disabled={index===result.frames.length-1} onClick={()=>setIndex(i=>i+1)}>{tr("Next","بعد")}</button>
- <button data-testid="cpu-word-last" onClick={()=>setIndex(result.frames.length-1)}>{tr("Final frame","گام نهایی")}</button>
+ <button data-testid="cpu-word-next" disabled={index===result.frames.length-1} onClick={()=>selectFrame(index+1)}>{tr("Next","بعد")}</button>
+ <button data-testid="cpu-word-last" onClick={()=>selectFrame(result.frames.length-1)}>{tr("Final frame","گام نهایی")}</button>
  </div>
  <div className="seqControls">
  <button data-testid="cpu-debug-restore-selected" disabled={index+1===(result?.frames.length??0)} onClick={()=>rewind(index+1)}>{tr("Restore selected state","بازیابی وضعیت انتخاب‌شده")}</button>
@@ -148,7 +150,7 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  {f.after.machine&&<><h3>{tr("Machine control state","وضعیت کنترل ماشین")}</h3>
  {"trap" in f&&f.trap&&<p data-testid="cpu-machine-trap" dir="ltr">TRAP · {hex(f.trap.cause)} · MTVAL {hex(f.trap.mtval)}</p>}
  <div className="mmioState" dir="ltr">{Object.entries(f.after.machine).map(([k,v])=><div key={k}><small>{k.toUpperCase()}</small><strong data-testid={"cpu-machine-"+k}>{hex(Number(v))}</strong></div>)}</div></>}
- <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>#</th><th>PC</th><th>{tr("Instruction","دستور")}</th><th>{tr("Write","نوشتن")}</th></tr></thead><tbody>{result.frames.map((row,i)=><tr key={i} data-current={i===index}><td><button onClick={()=>setIndex(i)} aria-label={tr("Frame ","گام ")+(i+1)}>{i+1}</button></td><td>{hex(row.pc)}</td><td>{row.mnemonic}</td><td>{row.write===null?"—":"x"+row.write+" = "+hex(row.value??0)}</td></tr>)}</tbody></table></div>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>#</th><th>PC</th><th>{tr("Instruction","دستور")}</th><th>{tr("Write","نوشتن")}</th></tr></thead><tbody>{result.frames.map((row,i)=><tr key={i} data-current={i===index}><td><button onClick={()=>selectFrame(i)} aria-label={tr("Frame ","گام ")+(i+1)}>{i+1}</button></td><td>{hex(row.pc)}</td><td>{row.mnemonic}</td><td>{row.write===null?"—":"x"+row.write+" = "+hex(row.value??0)}</td></tr>)}</tbody></table></div>
  {delta&&<details data-testid="cpu-debug-delta"><summary>{tr("Changes in selected event","تغییرات رویداد انتخاب‌شده")} · {delta.registers.length+delta.ram.length+delta.csr.length+delta.peripheral.length}</summary>
  <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>{tr("Field","فیلد")}</th><th>{tr("Before","قبل")}</th><th>{tr("After","بعد")}</th></tr></thead><tbody>
  {delta.registers.map((v:{index:number;before:number;after:number})=><tr key={"r"+v.index}><th>x{v.index}</th><td>{hex(v.before)}</td><td>{hex(v.after)}</td></tr>)}
