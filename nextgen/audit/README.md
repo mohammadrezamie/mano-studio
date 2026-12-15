@@ -19,6 +19,17 @@ The old PR #247 parity result is historical evidence from its stale source branc
 - No missing valid-case outputs in the strict Rust result.
 - Raw discrepancy evidence and provenance artifact.
 
+The same gate also verifies source anchors independently of emitted Assembly.
+Every instruction must have an ordered, in-bounds anchor on a nonempty
+physical row. Address forms stay on row one; the long fixture remains
+one-to-one; sequential semicolon instructions share their real row; and the
+five spelling variants (including BOM and CRLF) retain identical anchors for
+each timed fixture. Diagnostics need a nonempty code and positive coordinates.
+The `source_anchors` summary records counts and bounded failure examples. It
+does not claim that every contributing microoperation is mapped or certify
+every diagnostic location. An invalid anchor now fails the gate even when the
+Assembly is correct.
+
 The run is the current-head parity gate, not proof of complete language coverage. It does not replace Windows/Ubuntu Rust regression, source-map and diagnostic assertions, timed/control-qualifier stress, randomized semantic mutation, or independent execution checks for guided-only lowering. Do not use this audit alone to qualify a Stable/Beta release.
 
 ### Check a Stable Portable executable's version before qualification
