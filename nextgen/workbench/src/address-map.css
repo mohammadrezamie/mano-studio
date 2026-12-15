@@ -1,0 +1,10 @@
+.addressMapControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.addressMapLab label{min-width:0;display:grid;gap:6px}
+.addressMapLab input,.addressMapLab select,.addressMapLab textarea{width:100%;min-width:0}
+.addressMapLab .seqControls{flex-wrap:wrap}
+.addressMapStrip{display:grid;gap:6px;margin-block:10px}
+.addressMapLane{display:grid;grid-template-columns:minmax(65px,100px) minmax(0,1fr);align-items:center;gap:8px;font-size:12px}
+.addressMapLane span{overflow-wrap:anywhere}
+.addressMapTrack{height:12px;border:1px solid var(--line);border-radius:4px;position:relative;background:var(--canvas)}
+.addressMapTrack>div{position:absolute;height:100%;min-width:1px;background:var(--accent);border-radius:2px}
+.addressMapLab .cpuTraceTable{max-width:100%;overflow:auto}
