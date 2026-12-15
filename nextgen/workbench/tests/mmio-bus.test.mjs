@@ -181,6 +181,14 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     assert.equal(await get("cpu-word-status").getAttribute("data-status"),"environment-call");assert.equal(await get("cpu-word-TICKS").textContent(),"0");
     await get("cpu-word-source").fill("fence rw,rw\nebreak");await get("cpu-word-run").click();await get("cpu-word-last").click();
     assert.equal(await get("cpu-word-status").getAttribute("data-status"),"breakpoint");assert.equal(await get("cpu-word-TICKS").textContent(),"1");
+    await get("cpu-machine-example").click();assert.equal(await get("cpu-machine-mode").isChecked(),true);
+    await get("cpu-word-run").click();await get("cpu-word-last").click();
+    assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");
+    assert.equal(await get("cpu-machine-mcause").textContent(),"8000000B");assert.equal(await get("cpu-machine-mepc").textContent(),"00000034");
+    assert.equal(await get("cpu-machine-mip").textContent(),"00000000");assert.equal(await get("cpu-word-TICKS").textContent(),"20");
+    await get("cpu-word-lab").locator("button").filter({hasText:/^14$/}).click();
+    assert.equal(await get("cpu-machine-trap").count(),1);assert.equal(await get("cpu-machine-mstatus").textContent(),"00001880");
+    await get("cpu-machine-mode").uncheck();assert.equal(await get("cpu-word-status").count(),0);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
