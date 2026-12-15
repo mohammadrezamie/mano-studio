@@ -1,8 +1,9 @@
+import {irqSnapshot,irqAccess} from "../src/level-irq-model.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {chromium} from "playwright";
-import {runBus,parseBusProgram,busExample} from "../src/mmio-bus-model.js";
+import {runBus,createBusSession,parseBusProgram,busExample,sharedBusExample,irqBusExample} from "../src/mmio-bus-model.js";
 const R=(size,address)=>({operation:"R",size,address,value:null});
 const W=(size,address,value)=>({operation:"W",size,address,value});
 test("All GPIO input patterns and all direction masks, both complementary output patterns",()=>{
@@ -34,6 +35,99 @@ test("Little endian aligned transfers and ROM read-only, memory isolation and re
  for(const bad of [-1,256,1.2,NaN])assert.throws(()=>runBus([],bad),RangeError);
  for(const bad of [W(1,0,256),W(4,0,-1),R(3,0),R(1,65536),{operation:"R",size:1,address:0,value:1}])assert.throws(()=>runBus([bad],0),RangeError);
 });
+test("Shared bus routes timer transactions without mutating unrelated state",()=>{
+ const t=runBus(parseBusProgram(sharedBusExample).requests,0x5a);
+ assert.equal(t.frames[6].timer.counter,2);assert.equal(t.frames[7].readValue,2);
+ assert.equal(t.frames[8].timer.irq,true);assert.equal(t.frames[8].timerEvents,1);
+ assert.equal(t.frames[9].readValue,1);assert.equal(t.frames[10].timer.irq,false);
+ assert.equal(t.frames[11].readValue,0x12345678);assert.equal(t.frames[12].readValue,0xa5);
+ assert.equal(t.timer.cycles,6);assert.deepEqual(t.ram.slice(0,4),[0x78,0x56,0x34,0x12]);
+ const q=runBus(parseBusProgram("W32 4004 1\nW32 4000 7\nT 1\nW8 4010 1\nW32 4011 1\nW32 4004 2\nW32 400C 1\nW32 4014 0\nW32 4000 8\nR32 4010\nW32 4010 1").requests,0);
+ assert.deepEqual(q.frames.map(f=>f.status),["ok","ok","ok","device-width","unaligned","timer-enabled","device-readonly","reserved","timer-value","ok","ok"]);
+ for(let i=3;i<=8;i++)assert.deepEqual(q.frames[i].timer,q.frames[2].timer);
+ assert.equal(q.frames[9].readValue,1);assert.equal(q.timer.irq,false);
+ for(let period=1;period<=16;period++)for(let divider=1;divider<=8;divider++)for(let ticks=1;ticks<=32;ticks++){
+  const t=runBus([W(4,0x4004,period),W(4,0x4008,divider),W(4,0x4000,7),W(4,0x1000,123),{operation:"T",size:0,address:null,value:null,count:ticks},R(4,0x1000),R(4,0x400c)],0);
+  const steps=Math.floor(ticks/divider);
+  assert.equal(t.frames[4].timerEvents,Math.floor(steps/period));
+  assert.equal(t.frames[5].readValue,123);assert.equal(t.frames[6].readValue,steps%period);
+  assert.equal(t.timer.cycles,ticks);assert.equal(t.timer.irq,steps>=period);
+ }
+ for(const source of ["T 0","T 4097","T 4096\n".repeat(17),"T A","T 1 2"])assert.notEqual(parseBusProgram(source).error,null);
+ assert.throws(()=>runBus([{operation:"T",size:0,address:null,value:null,count:0}],0),RangeError);
+ assert.throws(()=>runBus([{operation:"T",size:0,address:null,value:null,count:4097}],0),RangeError);
+});
+test("Every level mask and active ID: fixed priority and non-nested claim/completion",()=>{
+ for(let levels=0;levels<16;levels++)for(let mask=0;mask<16;mask++)for(let active=0;active<=4;active++){
+  const state={mask,active},q=irqSnapshot(state,levels);
+  const candidates=[1,2,3,4].filter(id=>!active&&(levels&2**(id-1))&&(mask&2**(id-1)));
+  const winner=candidates[0]??0;
+  assert.equal(q.winner,winner);assert.equal(q.irq,Boolean(winner));assert.equal(q.eligible,candidates.reduce((n,id)=>n+2**(id-1),0));
+  const claim=irqAccess(state,levels,"R",12,null);
+  assert.equal(claim.readValue,winner);assert.equal(claim.after.active,winner||active);
+  assert.equal(claim.after.levels,levels);assert.equal(claim.after.mask,mask);
+  for(let id=0;id<=5;id++){
+   const done=irqAccess(state,levels,"W",16,id);
+   assert.equal(done.status,active!==0&&id===active?"ok":"irq-completion");
+   assert.equal(done.after.active,active!==0&&id===active?0:active);
+   assert.equal(done.after.levels,levels);
+  }
+  for(const [operation,offset,value,status] of [["W",0,16,"irq-value"],["W",4,0,"device-readonly"],["W",12,0,"device-readonly"],["R",16,null,"irq-writeonly"],["R",24,null,"reserved"]]){
+   const bad=irqAccess(state,levels,operation,offset,value);assert.equal(bad.status,status);assert.deepEqual(bad.after,q);
+  }
+ }
+});
+test("Timer level reasserts after premature completion, and source clear is independent",()=>{
+ const t=runBus(parseBusProgram(irqBusExample).requests,0);
+ assert.equal(t.frames[3].controller.irq,true);assert.equal(t.frames[4].readValue,1);assert.equal(t.frames[4].controller.active,1);
+ assert.equal(t.frames[4].timer.pending,true);assert.equal(t.frames[4].controller.irq,false);
+ assert.equal(t.frames[5].controller.irq,true);assert.equal(t.frames[6].readValue,1);
+ assert.equal(t.frames[7].timer.pending,false);assert.equal(t.frames[7].controller.active,1);
+ assert.equal(t.frames[8].controller.active,0);assert.equal(t.frames[9].readValue,0);assert.equal(t.controller.irq,false);
+ for(let ext=0;ext<8;ext++){
+  const q=runBus(parseBusProgram("W32 5000 F\nR32 500C\nW32 5010 4\nR32 5004").requests,0,ext);
+  const expected=[2,3,4].find(id=>ext&(1<<(id-2)))??0;
+  assert.equal(q.frames[1].readValue,expected);assert.equal(q.frames[1].controller.active,expected);
+  assert.equal(q.frames[2].status,expected===4?"ok":"irq-completion");
+  assert.equal(q.frames[3].readValue,ext*2);
+ }
+ const rejected=runBus(parseBusProgram("W32 5000 F\nR32 500C\nW8 5010 2\nW32 5011 2\nW32 5000 10\nR32 5010").requests,0,1);
+ assert.deepEqual(rejected.frames.map(f=>f.status),["ok","ok","device-width","unaligned","irq-value","irq-writeonly"]);
+ for(const frame of rejected.frames.slice(2))assert.deepEqual(frame.controller,rejected.frames[1].controller);
+ for(const ext of [-1,8,1.5,NaN])assert.throws(()=>runBus([],0,ext),RangeError);
+});
+test("Incremental bus permits read-dependent requests and isolates session snapshots",()=>{
+ const a=createBusSession(0x5a),b=createBusSession(0xa5);
+ assert.equal(a.step(R(1,0x0007)).readValue,7);
+ const address=a.step(R(1,0x0004)).readValue+0x1000;
+ assert.equal(a.step(W(4,address,0x12345678)).status,"ok");
+ assert.equal(a.step(R(4,address)).readValue,0x12345678);
+ assert.equal(b.step(R(4,address)).readValue,0);
+ const frame=a.step(W(4,0x4004,1));frame.timer.period=99;frame.controller.mask=15;
+ const snap=a.snapshot();snap.ram[4]=0;snap.timer.period=77;snap.controller.mask=15;
+ assert.equal(a.snapshot().ram[4],0x78);assert.equal(a.snapshot().timer.period,1);assert.equal(a.snapshot().controller.mask,0);
+ a.step(W(4,0x5000,1));a.step(W(4,0x4000,7));
+ a.step({operation:"T",size:0,address:null,value:null,count:1});
+ const claim=a.step(R(4,0x500c)).readValue;
+ assert.equal(claim,1);assert.equal(a.snapshot().controller.active,1);
+ a.step(W(4,0x4010,1));a.step(W(4,0x5010,claim));
+ assert.equal(a.snapshot().controller.irq,false);assert.equal(b.snapshot().timer.cycles,0);
+ const before=a.snapshot();assert.throws(()=>a.step(W(1,0,256)),RangeError);assert.deepEqual(a.snapshot(),before);
+ const cap=createBusSession(0);
+ for(let i=0;i<256;i++)cap.step(R(1,0));
+ assert.throws(()=>cap.step(R(1,0)),RangeError);
+ const ticks=createBusSession(0);
+ for(let i=0;i<16;i++)ticks.step({operation:"T",size:0,address:null,value:null,count:4096});
+ assert.throws(()=>ticks.step({operation:"T",size:0,address:null,value:null,count:1}),RangeError);
+ assert.equal(ticks.snapshot().timer.cycles,65536);
+ for(const source of [busExample,sharedBusExample,irqBusExample]){
+  const requests=parseBusProgram(source).requests;
+  for(let ext=0;ext<8;ext++){
+   const session=createBusSession(0x5a,ext),frames=requests.map(r=>session.step(r));
+   assert.deepEqual({frames,...session.snapshot()},runBus(requests,0x5a,ext));
+  }
+ }
+});
 test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
  const origin="http://127.0.0.1:46627",server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","46627","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -53,6 +147,11 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("mmio-next").click();assert.equal(await get("mmio-status").getAttribute("data-status"),"unmapped");
     await get("mmio-input-7").click();assert.equal(await get("mmio-status").count(),0);
     await get("mmio-run").click();await get("mmio-row-6").click();assert.equal(await get("mmio-state-PINS").textContent(),"D5");
+    await get("mmio-shared-example").click();await get("mmio-run").click();await get("mmio-row-8").click();assert.equal(await get("mmio-timer-IRQ").textContent(),"1");assert.equal(await get("mmio-timer-EVENTS").textContent(),"1");
+    await get("mmio-row-10").click();assert.equal(await get("mmio-timer-IRQ").textContent(),"0");await get("mmio-row-11").click();assert.equal(await get("mmio-read").textContent(),"12345678");
+    await get("mmio-irq-example").click();await get("mmio-run").click();await get("mmio-row-3").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"1");
+    await get("mmio-row-4").click();assert.equal(await get("mmio-irq-ACTIVE").textContent(),"1");assert.equal(await get("mmio-irq-IRQ").textContent(),"0");
+    await get("mmio-row-5").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"1");await get("mmio-row-8").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"0");
     await get("mmio-source").fill("W8 1000 100");assert.equal(await get("mmio-invalid").count(),1);assert.equal(await get("mmio-run").isDisabled(),true);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}

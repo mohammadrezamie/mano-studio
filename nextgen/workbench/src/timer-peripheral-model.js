@@ -15,18 +15,19 @@ export function parseTimerProgram(source){
  }
  return {requests,error:requests.length?null:0};
 }
-export function runTimer(requests){
- if(!Array.isArray(requests)||requests.length>256)throw new RangeError("TIMER_LIMIT");
- let budget=0;
- for(const r of requests){
-  if(!r||!["T","R","W"].includes(r.kind))throw new RangeError("TIMER_REQUEST");
-  if(r.kind==="T"){if(!Number.isInteger(r.count)||r.count<1||r.count>4096||(budget+=r.count)>65536)throw new RangeError("TIMER_TICKS");}
-  else if(!Number.isInteger(r.address)||r.address<0||r.address>65535||(r.kind==="R"?r.value!==null:!Number.isInteger(r.value)||r.value<0||r.value>0xffffffff))throw new RangeError("TIMER_REQUEST");
- }
+// Each session owns its state. Invalid host requests are rejected before consuming budget.
+export function createTimerSession(){
+ let budget=0,commands=0;
  let control=0,period=4,divider=1,counter=0,phase=0,pending=false,cycles=0;
  const snapshot=()=>({control,period,divider,counter,phase,pending,irq:pending&&Boolean(control&4),cycles});
- const frames=[];
- for(const request of requests){
+ function step(request){
+  if(commands>=256)throw new RangeError("TIMER_LIMIT");
+  if(!request||!["T","R","W"].includes(request.kind))throw new RangeError("TIMER_REQUEST");
+  if(request.kind==="T"){
+   if(!Number.isInteger(request.count)||request.count<1||request.count>4096||budget+request.count>65536)throw new RangeError("TIMER_TICKS");
+   budget+=request.count;
+  }else if(!Number.isInteger(request.address)||request.address<0||request.address>65535||(request.kind==="R"?request.value!==null:!Number.isInteger(request.value)||request.value<0||request.value>0xffffffff))throw new RangeError("TIMER_REQUEST");
+  commands++;
   const before=snapshot();let status="ok",readValue=null,events=0;
   if(request.kind==="T"){
    for(let i=0;i<request.count;i++){
@@ -54,7 +55,13 @@ export function runTimer(requests){
     else{if(offset===4)period=v;else divider=v;counter=0;phase=0;}
    }
   }
-  frames.push({request,before,after:snapshot(),status,readValue,events});
+  return {request:{...request},before,after:snapshot(),status,readValue,events};
  }
- return {frames,final:snapshot()};
+ return {step,snapshot};
+}
+export function runTimer(requests){
+ if(!Array.isArray(requests)||requests.length>256)throw new RangeError("TIMER_LIMIT");
+ const session=createTimerSession();
+ const frames=requests.map(r=>session.step(r));
+ return {frames,final:session.snapshot()};
 }
