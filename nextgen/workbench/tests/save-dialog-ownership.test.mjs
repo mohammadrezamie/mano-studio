@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {preview} from "vite";
+import {fileURLToPath} from "node:url";
 import {chromium,webkit} from "playwright";
 
 test("Only one native Save As owns the workbench, including across translator workspaces",async()=>{
@@ -81,6 +82,34 @@ test("Only one native Save As owns the workbench, including across translator wo
     await page.waitForFunction(()=>window.saves.length===7,null,{timeout:5000});
     await page.evaluate(()=>window.saves[6].resolve(null));
     await get("project-export-status").filter({hasText:cancelled}).waitFor();
+    // The disk oracle can finish before the first IPC reply reaches React.
+    // The native test must not treat that counter alone as permission to save again.
+    await page.addScriptTag({path:fileURLToPath(new URL("../../desktop/desktop-ready.mjs",import.meta.url))});
+    await get("project-export").press("Enter");
+    await page.waitForFunction(()=>window.saves.length===8,null,{timeout:5000});
+    await page.evaluate(()=>{window.smokeDiskCount=1;});
+    await get("nav-rtl").press("Enter");
+    await get("rtl-save-source").press("Enter");
+    assert.equal(await count(),8,"disk progress is not a settled Save As reply");
+    await get("rtl-status").filter({hasText:busy}).waitFor();
+    await get("nav-lab").press("Enter");
+    await page.evaluate(()=>{
+     window.smokeWait=window.waitForSavedOutput("project-export-status","circuit-second.mano")
+       .then(()=>{window.smokeHandoff=true;},error=>{window.smokeHandoffError=error.message;});
+    });
+    assert.equal(await page.evaluate(()=>window.smokeHandoff),undefined);
+    await page.evaluate(async()=>{
+     window.saves[7].resolve("C:/QA/circuit-second.mano");
+     await window.smokeWait;
+     if(window.smokeHandoffError)throw Error(window.smokeHandoffError);
+    });
+    assert.equal(await page.evaluate(()=>window.smokeDiskCount===1&&window.smokeHandoff===true),true);
+    await get("nav-rtl").press("Enter");
+    await get("rtl-save-source").press("Enter");
+    await page.waitForFunction(()=>window.saves.length===9,null,{timeout:5000});
+    assert.deepEqual(await page.evaluate(()=>window.saves[8].args.content),rtlDraft);
+    await page.evaluate(()=>window.saves[8].resolve(null));
+    await get("rtl-status").filter({hasText:cancelled}).waitFor();
     assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
    }finally{await context.close();}
   }

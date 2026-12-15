@@ -2,6 +2,17 @@
 const invoke=window.__TAURI__?.core?.invoke;
 let checked=false;
 let smoke=false;
+async function waitForSavedOutput(statusId,expectedFile){
+ const selector='[data-testid="'+statusId+'"]';
+ let status="";
+ for(let i=0;i<100;i++){
+  status=document.querySelector(selector)?.textContent?.trim()??"";
+  const saved=status.match(/^(?:Source saved|Program saved|Saved|ورودی ذخیره شد|برنامه ذخیره شد|ذخیره شد):\s*(.+)$/);
+  if(saved&&saved[1].split(/[\\/]/).at(-1)===expectedFile)return;
+  await new Promise(resolve=>setTimeout(resolve,50));
+ }
+ throw Error("Native Save As did not acknowledge "+expectedFile+" ("+statusId+"): "+(status||"no UI status"));
+}
 async function ready(){
  if(!smoke||checked)return;
  const shell=document.querySelector('[data-workbench="react"]');
@@ -140,10 +151,12 @@ async function ready(){
     await clickWhenEnabled('[data-testid="rtl-export"]',32);
     stage=34;
     await waitExport(1);
+    await waitForSavedOutput("rtl-status","program-first.asm");
     stage=35;
     await clickWhenEnabled('[data-testid="rtl-export"]',36);
     stage=37;
     await waitExport(2);
+    await waitForSavedOutput("rtl-status","program-second.asm");
    }
    // Exercise the actual installed file-input handler and Monaco model sync.
    // In-memory File fixture: this is not a native file-picker or disk export test.
@@ -1208,12 +1221,10 @@ async function ready(){
    await wait(()=>!!document.querySelector('[data-testid="reverse-export"]')&&!document.querySelector('[data-testid="reverse-export"]').disabled);
    document.querySelector('[data-testid="reverse-export"]').click();
    await waitExport(initialExport.rtl_first?1:3);
-   await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
-   if(!((document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("Saved:")||(document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("ذخیره شد:")))throw Error("Reverse RTL export did not report a successful save");
+   await waitForSavedOutput("reverse-status","program-first.rtl");
    document.querySelector('[data-testid="reverse-export"]').click();
    await waitExport(initialExport.rtl_first?2:4);
-   await wait(()=>!document.querySelector('[data-testid="reverse-export"]').disabled);
-   if(!((document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("Saved:")||(document.querySelector('[data-testid="reverse-status"]')?.textContent??"").includes("ذخیره شد:")))throw Error("Second reverse RTL export did not report a successful save");
+   await waitForSavedOutput("reverse-status","program-second.rtl");
    // Full program conversion retains actual allocated data, entry and layout.
    stage=21;
    const fullSource="ORG 300\nA, HEX FFFF\nORG 100\nLDA A\nADD B\nSTA SUM\nHLT\nORG 301\nB, DEC 2\nSUM, DEC 0\nEND";
@@ -1289,9 +1300,13 @@ async function ready(){
     &&document.querySelectorAll(".wire").length===6);
    document.querySelector('[data-testid="project-export"]').click();
    await waitExport(initialExport.rtl_first?3:5);
+   await waitForSavedOutput("project-export-status","circuit-first.mano");
    await wait(()=>!document.querySelector('[data-testid="project-export"]').disabled);
    document.querySelector('[data-testid="project-export"]').click();
    await waitExport(initialExport.rtl_first?4:6);
+   // The disk counter can advance before the WebView receives the save reply.
+   // Observe the exact second completion, not the previous success or an enabled next control.
+   await waitForSavedOutput("project-export-status","circuit-second.mano");
    // Exercise all three source-save controls through the native atomic writer.
    // Source fixtures are intentionally invalid programs and lack a trailing LF.
    stage=30;
@@ -1302,7 +1317,7 @@ async function ready(){
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,value);
     input.dispatchEvent(new Event("input",{bubbles:true}));
    };
-   const waitSourceSave=async expected=>{
+   const waitSourceSave=async(expected,statusId)=>{
     for(let i=0;i<100;i++){
      const status=await invoke("export_count");
      if(status.failure)throw Error("Native source save probe failed: "+status.failure);
@@ -1313,7 +1328,7 @@ async function ready(){
      }
      await new Promise(r=>setTimeout(r,50));
     }
-    throw Error("Native source save did not reach disk verification: "+expected);
+    throw Error("Native source save did not reach disk verification: "+expected+" ("+statusId+"): "+(sourceNode(statusId)?.textContent??"no UI status"));
    };
    await clickWhenEnabled('[data-testid="nav-rtl"]',30);
    await wait(()=>sourceNode("rtl-panel")?.hidden===false||sourceNode("reverse-panel")?.hidden===false);
@@ -1327,22 +1342,22 @@ async function ready(){
    await wait(()=>!!sourceNode("rtl-source")&&sourceNode("rtl-source").getClientRects().length>0);
    typeSource("rtl-source","AC ← ?\n# draft RTL");
    await clickWhenEnabled('[data-testid="rtl-save-source"]',30);
-   await waitSourceSave(1);
-   await wait(()=>/Source saved:|ورودی ذخیره شد:/.test(sourceNode("rtl-status")?.textContent??""));
+   await waitSourceSave(1,"rtl-status");
+   await waitForSavedOutput("rtl-status","draft.rtl");
    if(sourceNode("rtl-source")?.value!=="AC ← ?\n# draft RTL"||sourceNode("rtl-output")?.value!=="")throw Error("Saving RTL draft altered input or produced output");
    await clickWhenEnabled('[data-testid="direction-reverse"]',30);
    await wait(()=>sourceNode("reverse-panel")?.hidden===false);
    typeSource("reverse-source","INVALID\n# draft ASM");
    await clickWhenEnabled('[data-testid="reverse-save-source"]',30);
-   await waitSourceSave(2);
-   await wait(()=>/Source saved:|ورودی ذخیره شد:/.test(sourceNode("reverse-status")?.textContent??""));
+   await waitSourceSave(2,"reverse-status");
+   await waitForSavedOutput("reverse-status","reverse-draft.asm");
    if(sourceNode("reverse-source")?.value!=="INVALID\n# draft ASM"||sourceNode("reverse-output")?.value!=="")throw Error("Saving reverse draft altered input or produced output");
    await clickWhenEnabled('[data-testid="nav-cpu"]',30);
    await wait(()=>sourceNode("cpu-panel")?.hidden===false);
    typeSource("cpu-source","INVALID\n# draft CPU");
    await clickWhenEnabled('[data-testid="cpu-save-source"]',30);
-   await waitSourceSave(3);
-   await wait(()=>/Program saved:|برنامه ذخیره شد:/.test(sourceNode("cpu-save-status")?.textContent??""));
+   await waitSourceSave(3,"cpu-save-status");
+   await waitForSavedOutput("cpu-save-status","cpu-draft.asm");
    if(sourceNode("cpu-source")?.value!=="INVALID\n# draft CPU"||sourceNode("cpu-clock"))throw Error("Saving CPU draft altered input or ran the program");
    // Exercise the new Academy through the real installed WebView and Rust IPC.
    // Preserve the student's local progress even in an explicitly launched smoke session.

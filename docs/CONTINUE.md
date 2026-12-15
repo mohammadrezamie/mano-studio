@@ -1,6 +1,6 @@
 ## 2026-12-15 — keep one native Save As operation across workspaces
 
-RTL, Assembly, Circuit Lab and the other native export callers share one in-flight save. A competing action now asks the user to finish or cancel the open dialog instead of starting another or silently queuing a later write. Cancellation, completed writes and failures release ownership. The native command also guards its main-thread operation so independent callers cannot open simultaneous dialogs. The original source, report bytes, limits, atomic-write policy and browser downloads are unchanged. Regression evidence and exact installed Windows qualification belong in the pull request; this is not physical Save As acceptance or a release.
+RTL, Assembly, Circuit Lab and the other native export callers share one in-flight save. A competing action now asks the user to finish or cancel the open dialog instead of starting another or silently queuing a later write. Cancellation, completed writes and failures release ownership. The native command also guards its main-thread operation so independent callers cannot open simultaneous dialogs. The original source, report bytes, limits, atomic-write policy and browser downloads are unchanged. The Windows smoke checks the actual disk bytes and separately waits for the UI acknowledgment of the exact filename before switching workspaces. Regression evidence and exact installed Windows qualification belong in the pull request; this is not physical Save As acceptance or a release.
 
 ## 2026-12-15 — honor the chosen RTL editor on startup
 
