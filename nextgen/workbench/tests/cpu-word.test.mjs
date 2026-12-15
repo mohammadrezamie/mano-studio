@@ -539,6 +539,11 @@ test("Recovery detects competing saves and does not overwrite the observed newer
 import {cpuChallenges,evaluateCpuChallenge} from "../src/cpu-challenge-model.js";
 test("Guided challenges evaluate actual assembled programs across independent cases",()=>{
  const solutions={
+"signed-load":"lui x1,1\naddi x2,x0,128\nsb x2,1(x1)\nlb x3,1(x1)\nlbu x4,1(x1)",
+"subroutine":"addi a0,x0,6\naddi a1,x0,7\njal ra,product\njal x0,done\nproduct: mul a0,a0,a1\njalr x0,0(ra)\ndone:",
+"popcount":"lui x1,2\nlw x2,0(x1)\naddi x4,x0,8\nloop: andi x5,x2,1\nadd x3,x3,x5\nsrli x2,x2,1\naddi x4,x4,-1\nbne x4,x0,loop",
+"timer":"lui x1,4\naddi x2,x0,3\nsw x2,4(x1)\naddi x2,x0,1\nsw x2,0(x1)\npoll: lw x3,16(x1)\nbeq x3,x0,poll\nsw x2,16(x1)",
+"irq-claim":"lui x1,5\naddi x2,x0,14\nsw x2,0(x1)\nlw x3,12(x1)\nsw x3,16(x1)",
  arithmetic:"addi x1,x0,-7\naddi x2,x0,3\nmul x3,x1,x2\ndiv x4,x1,x2\nrem x5,x1,x2",
  loop:"addi x1,x0,5\naddi x3,x0,0\nloop: add x3,x3,x1\naddi x1,x1,-1\nbne x1,x0,loop",
  memory:"lui x1,1\nlui x2,0x12345\naddi x2,x2,0x678\nsw x2,0(x1)\nlbu x3,1(x1)",
@@ -554,4 +559,18 @@ test("Guided challenges evaluate actual assembled programs across independent ca
  assert.equal(evaluateCpuChallenge("arithmetic","bad").passed,false);
  assert.equal(evaluateCpuChallenge("loop","jal x0,0").cases[0].status,"step-limit");
  assert.throws(()=>evaluateCpuChallenge("unknown","addi x1,x0,1"),RangeError);
+});
+
+test("Advanced exercises check actual executed operations and device side effects",()=>{
+ assert.equal(cpuChallenges.length,10);
+ const fakeCall="addi a0,x0,42\naddi ra,x0,12";
+ assert.equal(evaluateCpuChallenge("subroutine",fakeCall).passed,false);
+ const fakeLoad="lui x1,1\naddi x2,x0,128\nsb x2,1(x1)\naddi x3,x0,-128\naddi x4,x0,128";
+ assert.equal(evaluateCpuChallenge("signed-load",fakeLoad).passed,false);
+ const fakeTimer="lui x1,4\naddi x2,x0,3\nsw x2,4(x1)\naddi x3,x0,1";
+ assert.equal(evaluateCpuChallenge("timer",fakeTimer).passed,false);
+ const badComplete="lui x1,5\naddi x2,x0,14\nsw x2,0(x1)\nlw x3,12(x1)";
+ const irq=evaluateCpuChallenge("irq-claim",badComplete);
+ assert.equal(irq.passed,false);assert.equal(irq.cases.length,4);assert.ok(irq.cases.every(c=>!c.passed));
+ const hardcoded=evaluateCpuChallenge("popcount","addi x3,x0,4");assert.equal(hardcoded.passed,false);assert.equal(hardcoded.cases.length,5);
 });

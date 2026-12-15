@@ -286,6 +286,17 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     for(let i=0;i<4;i++)assert.equal(await get("cpu-challenge-case-"+i).getAttribute("data-passed"),"true");
     await get("cpu-challenge-select").selectOption("trap");await get("cpu-challenge-load").click();assert.equal(await get("cpu-machine-mode").isChecked(),true);
     await get("cpu-word-source").fill("bad");await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"false");
+
+    assert.equal(await get("cpu-challenge-select").locator("option").count(),10);
+    await get("cpu-challenge-select").selectOption("irq-claim");await get("cpu-challenge-load").click();
+    await get("cpu-word-source").fill("lui x1,5\naddi x2,x0,14\nsw x2,0(x1)\nlw x3,12(x1)");
+    await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"false");
+    await get("cpu-word-source").fill("lui x1,5\naddi x2,x0,14\nsw x2,0(x1)\nlw x3,12(x1)\nsw x3,16(x1)");
+    await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"true");
+    for(let i=0;i<4;i++)assert.equal(await get("cpu-challenge-case-"+i).getAttribute("data-passed"),"true");
+    await get("cpu-challenge-select").selectOption("subroutine");await get("cpu-challenge-load").click();
+    await get("cpu-word-source").fill("addi a0,x0,42\naddi ra,x0,12");
+    await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"false");
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
