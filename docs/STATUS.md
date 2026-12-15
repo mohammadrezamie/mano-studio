@@ -1,3 +1,7 @@
+## 2026-12-15 — keep origin navigation focus at the ends
+
+The compiled Workbench previously dropped keyboard focus on reaching the last instruction. Source and output origin paging now keep the same control focused at either boundary, expose its unavailable state without processing another activation, and announce the current position. Both translator directions share the same behavior and the native map, output and file bytes are unchanged. See [the origin explorer notes](GEN2_TRANSLATION_ORIGINS.md#keyboard-continuity-at-navigation-boundaries); full exact-head browser and installed Windows evidence must be verified before merge. No public release change.
+
 ## 2026-12-14 — keep keyboard focus after Academy project saves
 
 Architecture, Microprogram and CPU/DMA project exports now reuse the workbench focus guard. An asynchronous native Save As result restores focus only if the initiating button owned it and the same lab is still mounted; cancellation and errors preserve the editable project. Each Save button references its own result message. Browser downloads, save payloads, engines and replacement confirmation are unchanged. The old compiled workbench lost focus to the document body in all three bilingual lab paths. See the pull request for exact build, browser and Windows evidence. Browser fixtures do not establish native focus or offline installer acceptance.
