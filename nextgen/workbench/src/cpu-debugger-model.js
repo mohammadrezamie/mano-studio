@@ -14,15 +14,17 @@ export function parseDebugPoints(source,max,alignment=1){
  return result;
 }
 export function createCpuDebugger(words,input=0,externalLevels=0,machineMode=false){
- const cpu=createCpuWordSession(words,input,externalLevels,machineMode),frames=[];
+ const cpu=createCpuWordSession(words,input,externalLevels,machineMode),imageBytes=words.length*4;
+ /** @type {NonNullable<ReturnType<ReturnType<typeof createCpuWordSession>["step"]>>[]} */
+ const frames=[];
  let reason="ready",breakpoints=[],watchpoints=[],watchHit=null;
  function configure(breaks,watches){
-  if(!Array.isArray(breaks)||breaks.length>32||Array.from(breaks).some(n=>!Number.isInteger(n)||n<0||n>=words.length*4||n%4!==0)||!Array.isArray(watches)||watches.length>32||Array.from(watches).some(n=>!Number.isInteger(n)||n<0||n>65535))throw new RangeError("DEBUG_POINTS");
+  if(!Array.isArray(breaks)||breaks.length>32||Array.from(breaks).some(n=>!Number.isInteger(n)||n<0||n>=imageBytes||n%4!==0)||!Array.isArray(watches)||watches.length>32||Array.from(watches).some(n=>!Number.isInteger(n)||n<0||n>65535))throw new RangeError("DEBUG_POINTS");
   breakpoints=[...new Set(breaks)];watchpoints=[...new Set(watches)];
  }
  function snapshot(){
   // Frames are detached even from the debugger's retained history.
-  return {frames:JSON.parse(JSON.stringify(frames)),...cpu.snapshot(),reason,watchHit};
+  return {frames:/** @type {typeof frames} */ (JSON.parse(JSON.stringify(frames))),...cpu.snapshot(),reason,watchHit};
  }
  function advance(){
   const f=cpu.step();
