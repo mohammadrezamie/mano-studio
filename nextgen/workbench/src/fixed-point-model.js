@@ -1,0 +1,9 @@
+function widthRange(width){if(width!==8&&width!==16)throw new RangeError("Expected 8 or 16 bits");return 2**width;}
+
+export function interpretWord(word,width){const range=widthRange(width);if(!Number.isInteger(word)||word<0||word>=range)throw new RangeError("Invalid word");const sign=word>=range/2,magnitude=word%(range/2);return {unsigned:word,signMagnitude:sign?-magnitude:magnitude,ones:sign?word-(range-1):word,twos:sign?word-range:word,signMagnitudeNegativeZero:sign&&magnitude===0,onesNegativeZero:word===range-1};}
+
+function fractionScale(width,fraction){widthRange(width);if(!Number.isInteger(fraction)||fraction<0||fraction>=width)throw new RangeError("Invalid fraction width");return 2**fraction;}
+
+export function decodeFixed(word,width,fraction){const scale=fractionScale(width,fraction),value=interpretWord(word,width);return {integer:value.twos,value:value.twos/scale,step:1/scale,min:-(2**(width-1))/scale,max:(2**(width-1)-1)/scale};}
+
+export function quantizeFixed(text,width,fraction){const scale=fractionScale(width,fraction),range=widthRange(width);if(typeof text!=="string"||text.length>24)throw new RangeError("Invalid decimal");const m=/^([+-]?)([0-9]{1,6})(?:\.([0-9]{1,15}))?$/.exec(text.trim());if(!m)throw new RangeError("Invalid decimal");const digits=m[3]??"",den=10n**BigInt(digits.length),num=BigInt(m[2]+digits)*(m[1]==="-"?-1n:1n),negative=num<0n,abs=negative?-num:num,scaled=abs*BigInt(scale),whole=scaled/den,rem=scaled%den,twice=2n*rem,tie=twice===den,up=twice>den||(tie&&whole%2n===1n),integer=(whole+BigInt(up))*(negative?-1n:1n),min=-BigInt(range/2),max=BigInt(range/2-1);if(integer<min||integer>max)return {status:"overflow",integer:Number(integer),tie};const word=Number(integer<0n?integer+BigInt(range):integer),errorNumerator=integer*den-num*BigInt(scale);return {status:"ok",word,integer:Number(integer),value:Number(integer)/scale,error:Number(errorNumerator)/(Number(den)*scale),tie,exact:rem===0n};}
