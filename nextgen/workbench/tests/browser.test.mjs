@@ -305,8 +305,13 @@ test("Forward RTL replacement prompts keep keyboard focus on the safe choice and
    const editor=plain?get("rtl-source"):page.locator('[data-testid="rtl-monaco"] textarea.inputarea');
    await editor.waitFor();
    const convert=get("rtl-convert"), output=get("rtl-output"), mode=get("rtl-mode");
-   const file=get("rtl-file-input");
-   const pick=(name,text)=>file.setInputFiles({name,mimeType:"text/plain",buffer:Buffer.from(text)});
+   const pick=async(name,text)=>{
+    // A real keyboard-initiated file selection starts at the opener.
+    // Writing the hidden input directly would leave focus in the editor.
+    const selecting=page.waitForEvent("filechooser");
+    await get("rtl-open-source").press("Enter");
+    await (await selecting).setFiles({name,mimeType:"text/plain",buffer:Buffer.from(text)});
+   };
    const expectFocus=async(locator,label)=>assert.equal(await locator.evaluate(el=>document.activeElement===el),true,label);
    const remember=async()=>{
     await convert.click();
