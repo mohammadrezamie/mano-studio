@@ -1,6 +1,6 @@
 ## 2026-12-15 — identify earlier evidence in classroom audit exports
 
-After an interrupted recheck, the earlier verified rows remain inspectable and exportable without looking like freshly qualified evidence. Earlier JSON and CSV carry an explicit evidence state, and their suggested filenames include `-earlier`. Fresh report bytes, machine-word comparisons and native Save As boundaries are unchanged. See [the audit contract](GEN2_MACHINE_WORD_AUDIT.md#keep-verified-evidence-if-a-worker-is-interrupted). This is forward development, not a package or release change.
+After an interrupted recheck, the earlier verified rows remain inspectable and exportable without looking like freshly qualified evidence. Earlier JSON and CSV carry an explicit evidence state, and their suggested filenames include `-earlier`. Fresh report bytes, machine-word comparisons and native Save As boundaries are unchanged. See [the audit contract](GEN2_MACHINE_WORD_AUDIT.md#keep-verified-evidence-if-a-worker-is-interrupted). An unrecognized or missing engine stage cannot keep an earlier report available, even when it carries the worker error code. This is forward development, not a package or release change.
 
 ## 2026-12-15 — preserve keyboard ownership during saved-project replacement review
 
