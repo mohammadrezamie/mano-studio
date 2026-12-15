@@ -234,6 +234,27 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-ram-inspector").locator("summary").click();assert.equal(await get("cpu-ram-1000").textContent(),"2A");assert.equal(await get("cpu-ram-1000").getAttribute("data-current"),"true");
     await get("cpu-debug-back").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"4/6");assert.equal(await get("cpu-profile-READ-BYTES").textContent(),"0");
     await get("cpu-debug-resume").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"5/6");
+
+    const [download]=await Promise.all([page.waitForEvent("download"),get("cpu-project-save").click()]);
+    assert.equal(download.suggestedFilename(),"rv32-lab.mano-rv32.json");
+    const stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);
+    const saved=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    assert.equal(saved.format,"mano-rv32-lab");assert.equal(saved.events,5);assert.equal(saved.mode,"asm");
+    await get("cpu-word-source").fill("addi x1,x0,0");
+    const restored={...saved,input:saved.input^1,externalLevels:saved.externalLevels^1,events:3,selected:2};
+    const upload=payload=>get("cpu-project-open").setInputFiles({name:"lab.mano-rv32.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(payload))});
+    await upload(restored);await get("cpu-project-message").waitFor();
+    assert.equal(await get("cpu-project-message").getAttribute("data-state"),"opened");
+    assert.equal(await get("cpu-word-source").inputValue(),saved.assembly);
+    assert.equal(await get("cpu-debug-RETIRED").textContent(),"3");
+    assert.equal(await get("cpu-debug-LIVE-PC").textContent(),"0000000C");
+    assert.equal(await get("mmio-input-0").getAttribute("aria-pressed"),String(Boolean(restored.input&1)));
+    assert.equal(await get("mmio-irq-input-0").getAttribute("aria-pressed"),String(Boolean(restored.externalLevels&1)));
+    await upload({...restored,version:99});await page.locator('[data-testid="cpu-project-message"][data-state="invalid"]').waitFor();
+    assert.equal(await get("cpu-word-source").inputValue(),saved.assembly);assert.equal(await get("cpu-debug-RETIRED").textContent(),"3");
+    await get("cpu-debug-resume").click();assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");
+    await upload({...saved,events:null,selected:0,assembly:"unfinished draft"});await page.locator('[data-testid="cpu-project-message"][data-state="opened"]').waitFor();
+    assert.equal(await get("cpu-word-source").inputValue(),"unfinished draft");assert.equal(await get("cpu-word-status").count(),0);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
