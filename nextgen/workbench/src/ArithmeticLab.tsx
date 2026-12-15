@@ -1,3 +1,4 @@
+import {FloatingAluLesson} from "./FloatingAluLesson";
 import {useEffect,useRef,useState} from "react";
 type Lang="en"|"fa";
 type Mode="booth"|"restoring"|"nonrestoring"|"signed_division";
@@ -73,7 +74,7 @@ export function ArithmeticLab({lang}:{lang:Lang}){
  const row=result&&index>0?result.steps[index-1]:null;
  const signedMode=mode==="booth"||mode==="signed_division";
  const final=!!result&&index===width;
- return <section className="interactiveLesson" data-testid="arithmetic-lab">
+ return <><section className="interactiveLesson" data-testid="arithmetic-lab">
   <div className="lessonBanner"><div><span className="eyebrow">{fa?"فصل ۱۰ · محاسبات کامپیوتری":"CHAPTER 10 · COMPUTER ARITHMETIC"}</span><h2>{fa?"آزمایشگاه ضرب و تقسیم ثباتی":"Register multiplication & division lab"}</h2><p>{fa?"هدف: ریزمراحل ضرب مکمل دو و تقسیم دودویی، تصمیم هر مرحله، تصحیح باقی‌مانده و سرریز را مشاهده و پیش‌بینی کنید. پیش‌نیاز: مکمل دو و شیفت. این مدل آموزشی مستقل Rust است، نه دستور MUL یا DIV کامپیوتر پایه.":"Objective: inspect and predict two's-complement multiplication, binary division decisions, remainder correction and overflow. Prerequisite: two's complement and shifts. This native Rust teaching model is separate from Basic Computer opcodes."}</p></div><strong dir="ltr" data-testid="arithmetic-progress">{progress.length}/4</strong></div>
   <div className="cpuDebugControls"><label>{fa?"الگوریتم":"Algorithm"}<select data-testid="arithmetic-mode" value={mode} disabled={busy} onChange={e=>{reset();setMode(e.target.value as Mode);}}>{Object.entries(modes).map(([m,title])=><option key={m} value={m}>{title[fa?1:0]}</option>)}</select></label><label>{fa?"عرض کلمه":"Word width"}<select data-testid="arithmetic-width" value={width} disabled={busy} onChange={e=>{reset();setWidth(Number(e.target.value) as Width);}}>{[4,8,12,16].map(n=><option key={n} value={n}>{n} bit</option>)}</select></label>
    <label>{fa?"عملوند اول (هگز)":"First operand (hex)"}<input data-testid="arithmetic-left" dir="ltr" value={left} aria-invalid={a===null} disabled={busy} onChange={e=>{reset();setLeft(e.target.value);}}/></label><label>{fa?"عملوند دوم (هگز)":"Second operand (hex)"}<input data-testid="arithmetic-right" dir="ltr" value={right} aria-invalid={b===null||(mode!=="booth"&&b===0)} disabled={busy} onChange={e=>{reset();setRight(e.target.value);}}/></label>
@@ -94,5 +95,5 @@ export function ArithmeticLab({lang}:{lang:Lang}){
    {final&&<div className="lessonFeedback" role="status" data-testid="arithmetic-result"><strong dir="ltr">{mode==="booth"?"P = "+result.product:"Q = "+result.quotient+" · R = "+result.remainder}</strong>{mode==="booth"&&<p dir="ltr">{bits(result.product!,width*2)}</p>}{result.correction!==0&&<p>{fa?"تصحیح نهایی باقی‌مانده: ":"Final remainder correction: "}<bdi>+{result.correction}</bdi></p>}{mode==="signed_division"&&<p data-testid="arithmetic-overflow">{result.overflow?(fa?"سرریز: خارج قسمت ریاضی در عرض انتخابی جا نمی‌شود؛ مقدار بسته‌بندی نشده است.":"Overflow: mathematical quotient does not fit the selected width; it has not been wrapped."):(fa?"بدون سرریز؛ باقی‌مانده هم‌علامت مقسوم یا صفر است.":"No overflow; remainder has the dividend's sign or is zero.")}</p>}{checked!==null&&<p data-testid="arithmetic-feedback">{checked?(fa?"پیش‌بینی صحیح بود.":"Prediction correct."):(fa?"نتیجه را با پیش‌بینی مقایسه کنید و دوباره تلاش کنید.":"Compare the trace with your prediction and try again.")}</p>}</div>}
   </div>}
   {storageError&&<p role="status">{fa?"پیشرفت ذخیره نشد.":"Progress could not be saved."}</p>}
- </section>;
+ </section><FloatingAluLesson lang={lang}/></>;
 }
