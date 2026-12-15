@@ -74,6 +74,11 @@ await rm(sdkNoticeRoot,{recursive:true,force:true});
 await mkdir(sdkNoticeRoot,{recursive:true});
 await Promise.all(sdkTexts.map(([name,text])=>writeFile(resolve(sdkNoticeRoot,name),text,"utf8")));
 await copyFile(resolve(sdkRoot,"SOURCES.md"),resolve(sdkNoticeRoot,"SOURCES.md"));
+// Versioned review candidate: preserve exact agreement and upstream template notice.
+// This is staging, not publisher assent or permission to redistribute.
+await rm(resolve(notices,"Evergreen-Agreement-REVIEW.txt"),{force:true});
+await copyFile(resolve(workbench,"src/evergreen-review.txt"),resolve(notices,"Evergreen-Agreement.txt"));
+await copyFile(resolve(root,"../release-checks/evergreen-guard/UPSTREAM-LICENSE-MIT.txt"),resolve(notices,"Tauri-NSIS-template-LICENSE.txt"));
 // The SDK texts do not clear the separate Evergreen runtime or full native redistribution.
 // The selected SVG is the only source of the native icon.
 await generateBrandIcons(root);
