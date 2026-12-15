@@ -299,6 +299,19 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-challenge-select").selectOption("subroutine");await get("cpu-challenge-load").click();
     await get("cpu-word-source").fill("addi a0,x0,42\naddi ra,x0,12");
     await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"false");
+
+    const priorDraft=await get("cpu-word-source").inputValue();
+    await get("cpu-encoding-editor").locator("summary").click();
+    assert.equal(await get("cpu-encoding-raw").inputValue(),"002081B3");
+    await get("cpu-encoding-field-rd").fill("31");assert.equal(await get("cpu-encoding-decoded").textContent(),"add x31, x1, x2");
+    await get("cpu-encoding-bit-7").click();assert.equal(await get("cpu-encoding-decoded").textContent(),"add x30, x1, x2");
+    assert.equal(await get("cpu-word-source").inputValue(),priorDraft);
+    await get("cpu-encoding-raw").fill("FFFFFFFF");assert.equal(await get("cpu-encoding-transfer").isDisabled(),true);
+    await get("cpu-encoding-asm").fill("addi x1,x0,-1");await get("cpu-encoding-assemble").click();
+    assert.equal(await get("cpu-encoding-raw").inputValue(),"FFF00093");
+    assert.equal(await get("cpu-encoding-immediate").textContent(),"imm = -1 · 0xFFFFFFFF");
+    await get("cpu-encoding-transfer").click();assert.equal(await get("cpu-word-source").inputValue(),"FFF00093");
+    await get("cpu-word-run").click();assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
