@@ -187,3 +187,34 @@ test("ECALL and EBREAK expose synchronous teaching stops without retiring or tic
  }
  assert.equal(run(0x30200073).status,"unsupported-instruction");
 });
+
+test("M-only CSR encodings, field masks and atomic read/modify/write",()=>{
+ const a=assembleCpuWords("csrrwi x1,mstatus,8\ncsrrsi x2,0x300,0\ncsrrci x3,mstatus,8\ncsrrw x4,mscratch,x2\ncsrrs x5,mscratch,x0\ncsrrc x6,mscratch,x2");
+ assert.deepEqual(a.words,[0x300450f3,0x30006173,0x300471f3,0x34011273,0x340022f3,0x34013373]);
+ const t=runCpuWords(a.words,0,0,true);
+ assert.equal(t.status,"image-end");assert.deepEqual(t.registers.slice(1,7),[0x1800,0x1808,0x1808,0,0x1808,0x1808]);assert.equal(t.machine.mstatus,0x1800);assert.equal(t.machine.mscratch,0);
+ assert.equal(runCpuWords(a.words).status,"unsupported-instruction");
+ assert.equal(assembleCpuWords("csrrwi x1,mstatus,32").error.code,"range");assert.equal(assembleCpuWords("csrrw x1,0x999,x0").error.code,"csr");
+});
+test("Synchronous ECALL trap saves PC, reports cause, returns to following instruction",()=>{
+ const a=assembleCpuWords("addi x1,x0,24\ncsrrw x0,mtvec,x1\necall\naddi x2,x0,42\njal x0,done\nebreak\ncsrrs x3,mcause,x0\ncsrrs x4,mepc,x0\naddi x4,x4,4\ncsrrw x0,mepc,x4\nmret\ndone:");
+ const t=runCpuWords(a.words,0,0,true);
+ assert.equal(t.status,"image-end");assert.equal(t.registers[2],42);assert.equal(t.registers[3],11);assert.equal(t.registers[4],12);assert.equal(t.machine.mepc,12);
+ const f=t.frames.find(f=>f.trap);assert.equal(f.pc,8);assert.equal(f.after.pc,24);assert.equal(f.trap.cause,11);assert.equal(f.tick,null);assert.equal(f.after.retired,2);
+ assert.equal(t.bus.timer.cycles,t.retired);assert.equal(t.events,t.retired+1);
+});
+test("External IRQ is delivered only when both enables are set and returns after claim/complete",()=>{
+ const a=assembleCpuWords("addi x1,x0,44\ncsrrw x0,mtvec,x1\nlui x2,5\naddi x3,x0,2\nsw x3,0(x2)\nlui x4,1\nsrli x4,x4,1\ncsrrw x0,mie,x4\ncsrrsi x0,mstatus,8\naddi x5,x0,42\njal x0,done\nlw x6,12(x2)\nsw x0,0(x2)\nsw x6,16(x2)\ncsrrs x7,mcause,x0\nmret\ndone:");
+ const t=runCpuWords(a.words,0,1,true),f=t.frames.find(f=>f.trap);
+ assert.equal(t.status,"image-end");assert.equal(f.pc,36);assert.equal(f.word,null);assert.equal(f.after.pc,44);assert.equal(f.trap.cause,0x8000000b);assert.equal(f.after.machine.mstatus,0x1880);
+ assert.equal(t.registers[5],42);assert.equal(t.registers[6],2);assert.equal(t.registers[7],0x8000000b);assert.equal(t.bus.controller.active,0);assert.equal(t.machine.mip,0);assert.equal(t.machine.mstatus,0x1888);assert.equal(t.bus.timer.cycles,t.retired);
+ const off=runCpuWords(a.words,0,0,true);assert.equal(off.frames.some(f=>f.trap),false);
+});
+test("Trap causes, bounded recurring traps and snapshot isolation",()=>{
+ for(const [w,cause,mtval] of [[0xffffffff,2,0xffffffff],[0x002000ef,0,2],[0x00102083,4,1],[0x001020a3,6,1],[0x00100073,3,0]]){
+  const t=runCpuWords([w],0,0,true);assert.equal(t.status,"step-limit");assert.equal(t.events,128);assert.equal(t.retired,0);assert.equal(t.bus.timer.cycles,0);assert.equal(t.frames[0].trap.cause,cause);assert.equal(t.frames[0].trap.mtval,mtval);
+ }
+ const t=runCpuWords(assembleCpuWords("addi x1,x0,100\ncsrrw x0,mtvec,x1\necall").words,0,0,true);assert.equal(t.status,"trap-vector-range");
+ const cpu=createCpuWordSession([0x73],0,0,true);const s=cpu.step();s.after.machine.mcause=0;assert.equal(cpu.snapshot().machine.mcause,11);
+ assert.throws(()=>createCpuWordSession([0x73],0,0,1),RangeError);
+});
