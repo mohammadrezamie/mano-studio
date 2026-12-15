@@ -21,9 +21,17 @@ function target(s,labels,pc,min,max){
 function operands(s,n){const p=s.split(",").map(x=>x.trim());if(p.length!==n||p.some(x=>!x))fail("operands");return p;}
 function mem(s){const m=/^([+-]?(?:[0-9]+|0[xX][0-9a-fA-F]+))\s*\(\s*([A-Za-z0-9]+)\s*\)$/.exec(s);if(!m)fail("operands");return [bounded(number(m[1]),-2048,2047),reg(m[2])];}
 function encode(text,labels,pc){
- const m=/^([A-Za-z]+)\s+(.+)$/.exec(text);
+ const m=/^([A-Za-z]+)(?:\s+(.+))?$/.exec(text);
  if(!m)fail("syntax");
- const op=m[1].toUpperCase(),s=m[2];
+ const op=m[1].toUpperCase(),s=m[2]??"";
+ if(op==="ECALL"||op==="EBREAK"){if(s)fail("operands");return op==="ECALL"?0x73:0x00100073;}
+ if(op==="FENCE"){
+  if(!s)return 0x0ff0000f;
+  const [pred,succ]=operands(s,2);
+  const mask=t=>{const q=t.toLowerCase();if(!/^[iorw]{1,4}$/.test(q)||new Set(q).size!==q.length)fail("operands");return [...q].reduce((n,c)=>n|({i:8,o:4,r:2,w:1}[c]),0);};
+  return (mask(pred)<<24)|(mask(succ)<<20)|0x0f;
+ }
+ if(!s)fail("operands");
  if(op==="LUI"||op==="AUIPC"){const [d,i]=operands(s,2);return ((bounded(number(i),0,0xfffff)<<12)|(reg(d)<<7)|(op==="LUI"?0x37:0x17))>>>0;}
  const immediates={ADDI:0,SLTI:2,SLTIU:3,XORI:4,ORI:6,ANDI:7};
  if(Object.hasOwn(immediates,op)){const [d,a,i]=operands(s,3);return ((bounded(number(i),-2048,2047)<<20)|(reg(a)<<15)|(immediates[op]<<12)|(reg(d)<<7)|0x13)>>>0;}
