@@ -334,3 +334,36 @@ test("Rewind every actual timer interrupt prefix restores device state and deter
  assert.ok(delta.csr.some(x=>x.key==="mcause"&&x.after===0x8000000b));
  assert.deepEqual(delta.registers,[]);assert.deepEqual(delta.peripheral,[]);
 });
+
+import {decodeCpuWord,disassembleCpuWords} from "../src/cpu-disassembler-model.js";
+test("Disassembly fixed encodings and operand fields",()=>{
+ const v=[[0x000010b7,"lui x1, 0x00001","U"],[0xfff00093,"addi x1, x0, -1","I"],[0x40208233,"sub x4, x1, x2","R"],[0xfe20ae23,"sw x2, -4(x1)","S"],[0xfe009ce3,"bne x1, x0, -8","B"],[0x008000ef,"jal x1, 8","J"],[0x000082e7,"jalr x5, 0(x1)","I"],[0x300450f3,"csrrwi x1, mstatus, 8","CSR"],[0x30200073,"mret","SYSTEM"],[0x0330000f,"fence rw, rw","FENCE"]];
+ for(const [w,s,f] of v){const d=decodeCpuWord(w,8);assert.equal(d.assembly,s);assert.equal(d.format,f);assert.equal(disassembleCpuWords([w]).roundtrip,true);}
+ const b=decodeCpuWord(0xfe009ce3,8);assert.equal(b.target,0);assert.equal(b.rs1,1);assert.equal(b.rs2,0);assert.equal(b.rd,null);assert.equal(b.immediate,-8);
+ const c=decodeCpuWord(0x300450f3);assert.equal(c.machineOnly,true);assert.equal(c.rs1,null);assert.equal(c.immediate,8);
+});
+test("All 47 supported mnemonics roundtrip and preserve actual execution",()=>{
+ const source=["lui x1,1","auipc x1,1","addi x1,x2,-2048","slti x1,x2,2047","sltiu x1,x2,-1","xori x1,x2,2","ori x1,x2,2","andi x1,x2,2","slli x1,x2,31","srli x1,x2,31","srai x1,x2,31",
+ ...["add","sub","sll","slt","sltu","xor","srl","sra","or","and"].map(n=>n+" x3,x1,x2"),
+ ...["beq","bne","blt","bge","bltu","bgeu"].map(n=>n+" x1,x2,-4"),"jal x1,4","jalr x1,-4(x2)",
+ ...["lb","lh","lw","lbu","lhu","sb","sh","sw"].map(n=>n+" x3,-16(x2)"),"fence iorw,rw","ecall","ebreak","mret",
+ ...["csrrw","csrrs","csrrc"].map(n=>n+" x1,mscratch,x2"),...["csrrwi","csrrsi","csrrci"].map(n=>n+" x1,mstatus,31")].join("\n");
+ const a=assembleCpuWords(source);assert.equal(a.error,null);assert.equal(a.words.length,47);
+ const d=disassembleCpuWords(a.words);assert.equal(d.roundtrip,true);assert.deepEqual(assembleCpuWords(d.source).words,a.words);
+ for(const s of [cpuAsmExample,cpuAsmTimerExample]){const words=assembleCpuWords(s).words,d=disassembleCpuWords(words);assert.equal(d.roundtrip,true);assert.deepEqual(runCpuWords(assembleCpuWords(d.source).words),runCpuWords(words));}
+});
+test("Immediate bit extraction roundtrips across every signed I/S and aligned B offset",()=>{
+ for(let i=-2048;i<=2047;i++){
+  const a=assembleCpuWords("addi x31,x30,"+i+"\nsw x29,"+i+"(x28)");
+  const d=disassembleCpuWords(a.words);assert.equal(d.roundtrip,true);assert.equal(d.rows[0].immediate,i);assert.equal(d.rows[1].immediate,i);
+ }
+ for(let i=-4096;i<=4092;i+=4){const w=assembleCpuWords("bgeu x1,x2,"+i).words[0],d=decodeCpuWord(w,64);assert.equal(d.immediate,i);assert.equal(d.target,(64+i)>>>0);assert.equal(disassembleCpuWords([w]).roundtrip,true);}
+ for(let i=-1048576;i<=1048572;i+=4096){const w=assembleCpuWords("jal x31,"+i).words[0];assert.equal(decodeCpuWord(w).immediate,i);assert.equal(disassembleCpuWords([w]).roundtrip,true);}
+});
+test("Unsupported and noncanonical words remain visible but cannot silently transfer",()=>{
+ for(const [w,reason] of [[0xffffffff,"unsupported-encoding"],[0x02000033,"unsupported-encoding"],[0x99901073,"unsupported-encoding"],[0x002000ef,"unaligned-direct-target"],[0x00000163,"unaligned-direct-target"],[0x0000000f,"noncanonical-fence"],[0x8330000f,"noncanonical-fence"]]){
+  const d=disassembleCpuWords([0x00000013,w]);assert.equal(d.roundtrip,false);assert.equal(d.source,null);assert.equal(d.rows[1].word,w);assert.equal(d.rows[1].reason,reason);
+ }
+ for(const w of [-1,0x100000000,NaN,1.5])assert.throws(()=>decodeCpuWord(w),RangeError);
+ for(const a of [[],Array(1),[NaN],Array(129).fill(0)])assert.throws(()=>disassembleCpuWords(a),RangeError);
+});
