@@ -3,6 +3,7 @@ import {cpuChallenges,evaluateCpuChallenge} from "./cpu-challenge-model.js";
 import {cpuRecoveryKey,readCpuRecovery,updateCpuRecovery,clearCpuRecovery} from "./cpu-recovery-model.js";
 import {cpuProjectLimit,parseCpuProject,serializeCpuProject} from "./cpu-project-model.js";
 import {profileCpuTrace,inspectCpuRam} from "./cpu-profiler-model.js";
+import {inspectCpuEncoding} from "./cpu-encoding-model.js";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
 import {createCpuDebugger,parseDebugPoints,diffCpuStates} from "./cpu-debugger-model.js";
 import {assembleCpuWords,cpuAsmExample,cpuAsmTimerExample} from "./cpu-assembler-model.js";
@@ -23,6 +24,7 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  const f=result?.frames[index];
  const decoded=useMemo(()=>mode==="words"&&parsed.error===null?disassembleCpuWords(parsed.words):null,[mode,parsed]);
  const selectedWord=f&&f.word!==null?decodeCpuWord(f.word,f.pc):null;
+ const encoding=f&&f.word!==null?inspectCpuEncoding(f.word,f.pc):null;
  const profile=useMemo(()=>result?profileCpuTrace(words,result):null,[words,result]);
  const ram=f&&result?inspectCpuRam(f.after.bus.ram,(index===0?result.initial:result.frames[index-1].after).bus.ram):null;
  const delta=f&&result?diffCpuStates(index===0?result.initial:result.frames[index-1].after,f.after):null;
@@ -202,6 +204,13 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  <div className="mmioState" dir="ltr">{[["PC",hex(f.pc)],["WORD",f.word===null?"—":hex(f.word)],["OP",f.mnemonic],["NEXT PC",hex(f.after.pc)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
  {selectedWord&&<details data-testid="cpu-decoded-fields"><summary>{tr("Instruction fields","فیلدهای دستور")} · {selectedWord.format}</summary>
  <p dir="ltr" data-testid="cpu-decoded-assembly">{selectedWord.assembly??"—"}</p>
+ {encoding&&<section data-testid="cpu-bitfield" aria-label={tr("Instruction bit layout","چینش بیت‌های دستور")}>
+ <p className="hint">{tr("Physical instruction bits 31–0, grouped by field. The logical operand below shows how scattered immediate bits are reassembled.","بیت‌های فیزیکی دستور از ۳۱ تا صفر بر اساس فیلد گروه‌بندی شده‌اند. عملوند منطقی زیر نحوه بازسازی بیت‌های پراکنده مقدار فوری را نشان می‌دهد.")}</p>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr" data-testid="cpu-bitfield-layout"><thead><tr>{encoding.groups.map(g=><th key={g.name} scope="col">{g.name}<small style={{display:"block"}}>{g.hi===g.lo?g.hi:g.hi+":"+g.lo}</small></th>)}</tr></thead><tbody><tr>{encoding.groups.map(g=><td key={g.name} data-testid={"cpu-bits-"+g.name} style={{fontFamily:"monospace",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{g.bits}</td>)}</tr></tbody></table></div>
+ {encoding.immediate.value!==null&&<><h4>{tr("Reconstructed operand","عملوند بازسازی‌شده")} · {encoding.immediate.kind}</h4>
+ <div className="mmioState" dir="ltr"><div><small>{tr("Value","مقدار")}</small><strong data-testid="cpu-bitfield-value">{encoding.immediate.value}</strong></div><div><small>32-bit</small><strong data-testid="cpu-bitfield-extended">{hex(encoding.immediate.extended??0)}</strong></div></div>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>imm bit</th>{encoding.immediate.mapping.map(b=><th key={b.destination}>{b.destination}</th>)}</tr></thead><tbody><tr><th>inst bit</th>{encoding.immediate.mapping.map(b=><td key={b.destination} data-testid={"cpu-bit-source-"+b.destination}>{b.source??"0*"}</td>)}</tr><tr><th>value</th>{encoding.immediate.mapping.map(b=><td key={b.destination}>{b.bit}</td>)}</tr></tbody></table></div><p className="hint">{tr("0* = implicit zero, not an instruction bit. U-format value includes the twelve low zero bits.","0* = صفر ضمنی، نه بیت دستور. مقدار قالب U شامل دوازده بیت صفر پایین است.")}</p></>}
+ </section>}
  <div className="mmioState" dir="ltr">{[["opcode",hex(selectedWord.opcode,2)],["funct3",selectedWord.funct3===null?"—":String(selectedWord.funct3)],["funct7",selectedWord.funct7===null?"—":String(selectedWord.funct7)],["rd",selectedWord.rd===null?"—":"x"+selectedWord.rd],["rs1",selectedWord.rs1===null?"—":"x"+selectedWord.rs1],["rs2",selectedWord.rs2===null?"—":"x"+selectedWord.rs2],["imm",selectedWord.immediate===null?"—":String(selectedWord.immediate)],["target",selectedWord.target===null?"—":hex(selectedWord.target)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-field-"+k}>{v}</strong></div>)}</div></details>}
  <dl className="mmioFacts"><dt>{tr("Register write","نوشتن ثبات")}</dt><dd dir="ltr">{f.write===null?"—":"x"+f.write+" = "+hex(f.value??0)}</dd><dt>{tr("Data transfer","انتقال داده")}</dt><dd dir="ltr">{f.access?f.access.operation+String(f.access.size*8)+" "+hex(f.access.address,4)+" · "+f.access.device+" · "+f.access.status+(f.access.readValue===null?"":" · "+hex(f.access.readValue,f.access.size*2)):"—"}</dd></dl>
  <div className="mmioState" dir="ltr">{[["GPIO",hex(f.after.bus.pins,2)],["TICKS",String(f.after.bus.timer.cycles)],["IRQ",String(Number(f.after.bus.controller.irq))],["ACTIVE",String(f.after.bus.controller.active)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-word-"+k}>{v}</strong></div>)}</div>
