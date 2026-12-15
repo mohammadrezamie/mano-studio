@@ -25,8 +25,9 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
  }
  useLayoutEffect(()=>{epoch.current++;lock.current=false;clearResult();setBusy(false);setError(null);return()=>{epoch.current++;};},[assembly,rtl,program,active]);
  const view=useMemo(()=>result?auditPage(result.rows,onlyChanged,page):null,[result,onlyChanged,page]);
- useLayoutEffect(()=>{reportEpoch.current++;setReportState("idle");setSaveStatus("idle");return()=>{reportEpoch.current++;};},[result,reportFormat,guided,active,disabled]);
- const report=useMemo(()=>result?formatWordAuditReport(result,guided,reportFormat):"",[result,guided,reportFormat]);
+ const earlier=result!==null&&error!==null;
+ useLayoutEffect(()=>{reportEpoch.current++;setReportState("idle");setSaveStatus("idle");return()=>{reportEpoch.current++;};},[result,reportFormat,guided,active,disabled,earlier]);
+ const report=useMemo(()=>result?formatWordAuditReport(result,guided,reportFormat,earlier?"earlier-verified":"current"):"",[result,guided,reportFormat,earlier]);
  const trackReportFocus=useNativeSaveFocus(active&&!disabled&&result!==null,saving||copying);
  async function copyReport(button:HTMLButtonElement){
   if(!active||disabled||!result||lock.current||copyLock.current||saveLock.current)return;
@@ -42,7 +43,7 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
   const finishFocus=trackReportFocus(button);
   const request=++reportEpoch.current;saveLock.current=true;setSaving(true);setSaveStatus("idle");
   try{
-   const name=(id==="rtl"?"mano-rtl-audit":"mano-assembly-audit")+"."+reportFormat;
+   const name=(id==="rtl"?"mano-rtl-audit":"mano-assembly-audit")+(earlier?"-earlier":"")+"."+reportFormat;
    const saved=await saveExportFile(report,name,reportFormat==="json"?"audit_json":"audit_csv");
    if(request===reportEpoch.current)setSaveStatus(saved?"saved":"cancelled");
   }catch{if(request===reportEpoch.current)setSaveStatus("failed");}
@@ -110,6 +111,7 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
    {(result.omitted_data>0||result.omitted_layout)&&<p className="rtlError" data-testid={id+"-audit-omissions"}>{fa?"این تطبیق فقط دستورها را پوشش می‌دهد؛ داده و چیدمان اصلی در این آزمون سنجیده نشده‌اند.":"Match is instruction-only: original data and/or layout were not checked."} ({result.omitted_data} DATA)</p>}
    <section className="wordAuditReport" data-testid={id+"-audit-report"}>
     <h4>{fa?"گزارش کامل آزمون":"Complete audit report"}</h4>
+    {earlier&&<p className="hint" data-testid={id+"-audit-report-earlier"}>{fa?"گزارشِ ذخیره یا کپی‌شده مشخص می‌کند که نتیجه مربوط به آزمون قبلی است.":"Saved and copied reports identify this as an earlier result."}</p>}
     <p className="hint">{fa?"همه ردیف‌ها و محدودیت‌های آزمون؛ مستقل از فیلتر و صفحه فعلی. متن ورودی در گزارش درج نمی‌شود.":"All rows and audit limitations, independent of the current filter and page. Source text is not included."}</p>
     <div className="wordAuditHeading"><label>{fa?"قالب گزارش":"Report format"} <select aria-label={fa?"قالب گزارش":"Report format"} data-testid={id+"-audit-report-format"} disabled={busy||saving||copying} value={reportFormat} onChange={e=>setReportFormat(e.target.value as "json"|"csv")}><option value="json">JSON</option><option value="csv">CSV</option></select></label><button type="button" disabled={!active||disabled||busy||saving||copying} data-testid={id+"-audit-copy-report"} aria-disabled={clipboardPending||undefined} onClick={event=>void copyReport(event.currentTarget)}>{fa?"کپی گزارش":"Copy report"}</button><button type="button" disabled={!active||disabled||busy||saving||copying} data-testid={id+"-audit-save-report"} onClick={event=>void saveReport(event.currentTarget)}>{saving?(fa?"در حال ذخیره…":"Saving…"):(fa?"ذخیره گزارش":"Save report")}</button></div>
     <p className="hint" role="status" data-testid={id+"-audit-save-status"}>{saveStatus==="saved"?(fa?"گزارش ذخیره شد.":"Report saved."):saveStatus==="cancelled"?(fa?"ذخیره لغو شد.":"Save cancelled."):saveStatus==="failed"?(fa?"ذخیره ناموفق بود؛ کپی گزارش همچنان ممکن است.":"Save failed; you can still copy the report."):""}</p>

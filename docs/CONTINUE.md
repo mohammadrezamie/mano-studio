@@ -1,3 +1,7 @@
+## 2026-12-15 — identify earlier evidence in classroom audit exports
+
+After an interrupted recheck, the earlier verified rows remain inspectable and exportable without looking like freshly qualified evidence. Earlier JSON and CSV carry an explicit evidence state, and their suggested filenames include `-earlier`. Fresh report bytes, machine-word comparisons and native Save As boundaries are unchanged. See [the audit contract](GEN2_MACHINE_WORD_AUDIT.md#keep-verified-evidence-if-a-worker-is-interrupted). This is forward development, not a package or release change.
+
 ## 2026-12-15 — preserve keyboard ownership during saved-project replacement review
 
 - A delayed circuit import or Home architecture file can still offer an explicit Keep/Replace choice for an edited draft, without moving the keyboard out of a newer search or other control. Focus still transfers to Keep if the picker or Cancel owns it; explicit dismissal returns to the opener. This changes neither migration formats nor replacement, recovery, or cancellation rules.

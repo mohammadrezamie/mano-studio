@@ -63,15 +63,21 @@ export function wordAuditReport(audit,guided){
  };
 }
 
-export function formatWordAuditReport(audit,guided,format){
+export function formatWordAuditReport(audit,guided,format,evidence="current"){
+ if(evidence!=="current"&&evidence!=="earlier-verified")throw Error("Unknown audit evidence state");
  const q=wordAuditReport(audit,guided);
+ const earlier=evidence==="earlier-verified";
+ // Keep the published current-report bytes stable; mark retained evidence explicitly.
+ if(earlier){q.version=2;q.evidence_state=evidence;}
  if(format==="json")return JSON.stringify(q,null,2)+"\n";
  if(format!=="csv")throw Error("Unknown report format");
  // No user-controlled strings, formulas or source text are exported.
  // Repeat scope and limitations so each row is independently interpretable.
  const header=["scope","method","guided_sequence","original_forward_rtl_semantics_proven","cpu_execution_equivalence_proven","timing_equivalence_proven","interrupt_equivalence_proven","matches","expected_entry","actual_entry","omitted_data","omitted_layout","expected_count","actual_count","different_rows","key","reference_hex","reference_data","rebuilt_hex","rebuilt_data","same","difference","xor","differing_bits","data_kind_changed"];
  const prefix=[q.scope,q.method,q.guided_sequence,false,false,false,false,q.matches,q.expected_entry,q.actual_entry,q.omitted_data,q.omitted_layout,q.expected_count,q.actual_count,q.different_rows];
- return [header.join(","),...q.rows.map(r=>[...prefix,r.key,r.reference?.hex,r.reference?.data,r.rebuilt?.hex,r.rebuilt?.data,r.same,r.difference,r.xor,r.differing_bits.join(" "),r.data_kind_changed].map(x=>x??"").join(","))].join("\r\n")+"\r\n";
+ if(earlier)header.push("report_version","evidence_state");
+ const suffix=earlier?[q.version,q.evidence_state]:[];
+ return [header.join(","),...q.rows.map(r=>[...prefix,r.key,r.reference?.hex,r.reference?.data,r.rebuilt?.hex,r.rebuilt?.data,r.same,r.difference,r.xor,r.differing_bits.join(" "),r.data_kind_changed,...suffix].map(x=>x??"").join(","))].join("\r\n")+"\r\n";
 }
 
 // Navigation is presentation-only; never infer unallocated addresses.

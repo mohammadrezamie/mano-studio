@@ -6,7 +6,7 @@ export function validateWordAudit(value:unknown,program:boolean,provided:boolean
 export function auditPage(rows:AuditRow[],onlyChanged:boolean,page:number):{rows:AuditRow[];pages:number;page:number;count:number};
 export function auditBits(row:AuditRow):{kind:"added"|"missing"|"equal"|"kind"|"word";mask:number|null;bits:number[];dataKindChanged:boolean};
 
-export function formatWordAuditReport(audit:WordAudit,guided:boolean,format:"json"|"csv"):string;
+export function formatWordAuditReport(audit:WordAudit,guided:boolean,format:"json"|"csv",evidence?:"current"|"earlier-verified"):string;
 
 export function parseAuditKey(input:string,program:boolean):number|null;
 export function auditLocate(rows:AuditRow[],key:number,onlyChanged:boolean):{key:number;page:number}|null;
