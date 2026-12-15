@@ -1,5 +1,6 @@
 // Bounded RV32I subset, separate instruction image and functional shared data bus.
 import {createBusSession} from "./mmio-bus-model.js";
+import {createMachineState,csrOps} from "./machine-csr-model.js";
 export const cpuWordExample="000010B7\n02A00113\n0020A023\n0000A183\n00310463\n06300213\n000022B7\n0FF00313\n0062A423\n0032A223\n0002A383";
 export function parseCpuWords(source){
  if(typeof source!=="string"||source.length>4096)return {words:[],error:0};
@@ -14,15 +15,26 @@ export function parseCpuWords(source){
 }
 const u=n=>n>>>0;
 const sx=(n,b)=>(n<<(32-b))>>(32-b);
-export function createCpuWordSession(words,input=0,externalLevels=0){
+export function createCpuWordSession(words,input=0,externalLevels=0,machineMode=false){
+ if(typeof machineMode!=="boolean")throw new RangeError("CPU_MODE");
  if(!Array.isArray(words)||words.length<1||words.length>128||Array.from(words).some(w=>!Number.isInteger(w)||w<0||w>0xffffffff))throw new RangeError("CPU_IMAGE");
  const image=words.slice(),bus=createBusSession(input,externalLevels),regs=new Uint32Array(32);
- let pc=0,retired=0,status="ready";
- const snapshot=()=>({pc,retired,status,registers:Array.from(regs),bus:bus.snapshot()});
+ let pc=0,retired=0,status="ready",events=0;
+ const machine=machineMode?createMachineState():null;
+ const irq=()=>bus.snapshot().controller.irq;
+ const snapshot=()=>({pc,retired,status,registers:Array.from(regs),bus:bus.snapshot(),...(machine?{machine:machine.snapshot(irq()),events}:{})});
+ function trap(before,word,mnemonic,cause,mtval,access){
+  pc=machine.enter(before,cause,mtval);
+  if(pc>=image.length*4)status="trap-vector-range";
+  else if(events===128)status="step-limit";
+  return {pc:before,word,mnemonic,write:null,value:null,access,tick:null,trap:{cause:u(cause),mtval:u(mtval)},after:snapshot()};
+ }
  function step(){
   if(status!=="ready")return null;
+  events++;
+  if(machine?.pending(irq()))return trap(pc,null,"IRQ",0x8000000b,0,null);
   const before=pc,word=image[pc/4],op=word&127,rd=(word>>>7)&31,f3=(word>>>12)&7,r1=(word>>>15)&31,r2=(word>>>20)&31,f7=word>>>25,a=regs[r1],b=regs[r2];
-  let next=u(pc+4),value=null,write=null,access=null,mnemonic="?",fault=null;
+  let next=u(pc+4),value=null,write=null,access=null,mnemonic="?",fault=null,faultAddress=0;
   const put=v=>{value=u(v);write=rd;};
   const branch=delta=>{next=u(pc+delta);if(next%4)fault="instruction-alignment";};
   if(op===0x37||op===0x17){mnemonic=op===0x37?"LUI":"AUIPC";put((word&0xfffff000)+(op===0x17?pc:0));}
@@ -63,6 +75,7 @@ export function createCpuWordSession(words,input=0,externalLevels=0){
    const load=op===0x03,size=2**(f3&3);
    mnemonic=load?["LB","LH","LW","","LBU","LHU"][f3]:["SB","SH","SW"][f3];
    const address=u(a+sx(load?word>>>20:((word>>>25)<<5)|((word>>>7)&31),12));
+   faultAddress=address;
    if(address>0xffff)fault="data-address-range";
    else{
     access=bus.step({operation:load?"R":"W",size,address,value:load?null:b%2**(size*8)});
@@ -76,20 +89,34 @@ export function createCpuWordSession(words,input=0,externalLevels=0){
   }else if(word===0x00000073||word===0x00100073){
    mnemonic=word===0x73?"ECALL":"EBREAK";
    fault=word===0x73?"environment-call":"breakpoint";
+  }else if(machine&&word===0x30200073){
+   mnemonic="MRET";next=machine.leave();
+  }else if(machine&&op===0x73&&[1,2,3,5,6,7].includes(f3)){
+   mnemonic=Object.keys(csrOps).find(k=>csrOps[k]===f3);
+   const old=machine.access(word>>>20,f3,f3>=5?r1:a,r1,irq());
+   if(old===null)fault="unsupported-instruction";else put(old);
   }else fault="unsupported-instruction";
-  if(fault){status=fault;return {pc:before,word,mnemonic,write:null,value:null,access,tick:null,after:snapshot()};}
+  if(fault){
+   if(machine){
+    const store=op===0x23,misaligned=access?.status==="unaligned";
+    const cause=fault==="environment-call"?11:fault==="breakpoint"?3:fault==="instruction-alignment"?0:fault==="unsupported-instruction"?2:misaligned?(store?6:4):(store?7:5);
+    const mtval=cause===2?word:cause===0?next:cause===3?before:cause===11?0:faultAddress;
+    return trap(before,word,mnemonic,cause,mtval,access);
+   }
+   status=fault;return {pc:before,word,mnemonic,write:null,value:null,access,tick:null,after:snapshot()};
+  }
   if(write!==null&&write!==0)regs[write]=value;
   pc=next;retired++;
   const tick=bus.step({operation:"T",size:0,address:null,value:null,count:1});
   if(pc===image.length*4)status="image-end";
   else if(pc>=image.length*4)status="instruction-address-range";
-  else if(retired===128)status="step-limit";
+  else if((machine?events:retired)===128)status="step-limit";
   return {pc:before,word,mnemonic,write:write===0?null:write,value:write===0?null:value,access,tick,after:snapshot()};
  }
  return {step,snapshot};
 }
-export function runCpuWords(words,input=0,externalLevels=0){
- const cpu=createCpuWordSession(words,input,externalLevels),frames=[];
+export function runCpuWords(words,input=0,externalLevels=0,machineMode=false){
+ const cpu=createCpuWordSession(words,input,externalLevels,machineMode),frames=[];
  let frame;
  while((frame=cpu.step())!==null)frames.push(frame);
  return {frames,...cpu.snapshot()};
