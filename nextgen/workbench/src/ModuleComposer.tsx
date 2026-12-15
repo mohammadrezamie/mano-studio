@@ -1,7 +1,9 @@
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import {moduleLessons,loadModuleLesson} from "./module-lessons.js";
-import {emptyModuleDraft,restoreModuleDraft,rememberModuleDraft,encodeModuleDraft,readModuleDraftFile,MODULE_DRAFT_LIMIT} from "./module-draft.js";
+import {emptyModuleDraft,restoreModuleDraft,encodeModuleDraft,readModuleDraftFile,MODULE_DRAFT_LIMIT,MODULE_DRAFT_KEY} from "./module-draft.js";
 import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
+import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
+import {useLabDraftCheckpoint,type LabDraftRead} from "./draftCheckpoint";
 import {ModuleTopology} from "./ModuleTopology";
 import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,renameModuleInstance,duplicateModuleInstance,moduleDraftDiagnostics,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
 import {diagnoseGraph} from "./architectureDiagnostics";
@@ -23,12 +25,14 @@ function analyzeDraft(draft:ModuleRecipe){
   return {diagnostics,choices,project,error:""};
  }catch(e){return {diagnostics,choices,project:null,error:e instanceof Error?e.message:"MODULE_FORMAT"};}
 }
-function initialDraft(){try{return restoreModuleDraft(window.sessionStorage);}catch{return {recipe:emptyRecipe(),restored:false,problem:true};}}
+function initialDraft():LabDraftRead<ModuleRecipe>{
+ try{return restoreModuleDraft(window.sessionStorage);}catch{return {value:null,problem:"unavailable",protectedRaw:undefined};}
+}
 export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,onSaveDraft}:{lang:"en"|"fa";active?:ModuleRecipe;steps:string;blocked:boolean;onApply:(project:ArchitectureProject)=>void;onSaveDraft:(content:string)=>Promise<"saved"|"cancelled"|"downloaded">}){
  const fa=lang==="fa",tr=(en:string,faText:string)=>fa?faText:en;
  const label=(key:string)=>labels[key]?.[fa?1:0]??key;
- const [recovery]=useState(initialDraft),[stored,setStored]=useState(true);
- const [history,setHistory]=useState(()=>beginHistory(recovery.recipe)),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
+ const [recovery]=useState(initialDraft),[expanded,setExpanded]=useState(false);
+ const [history,setHistory]=useState(()=>beginHistory(recovery.value??emptyRecipe())),[kind,setKind]=useState("constant"),[target,setTarget]=useState(""),[source,setSource]=useState(""),[rename,setRename]=useState<{id:string;value:string}|null>(null);
  const [lessonId,setLessonId]=useState(moduleLessons[0].id),[reveal,setReveal]=useState(false);
  const lesson=moduleLessons.find(l=>l.id===lessonId)!;
  const [fileBusy,setFileBusy]=useState(false),[fileStatus,setFileStatus]=useState(""),[incoming,setIncoming]=useState<DraftReplacement|null>(null);
@@ -37,7 +41,10 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
  const readSequence=useRef(0),activeRead=useRef<number|null>(null);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;activeRead.current=null;};},[]);
  const blocked=parentBlocked||fileBusy||!!incoming;
- const draft=history.present,panel=useRef<HTMLDetailsElement>(null);
+ const draft=history.present,panel=useRef<HTMLDetailsElement>(null),saveDraftButton=useRef<HTMLButtonElement>(null);
+ const checkpoint=useLabDraftCheckpoint(MODULE_DRAFT_KEY,draft,encodeModuleDraft,recovery,
+  {immediate:true,checkpointOnMount:recovery.value===null&&recovery.problem===null});
+ const stored=checkpoint.problem===null,restored=recovery.value!==null;
  const {diagnostics:diag,choices,project,error}=useMemo(()=>analyzeDraft(draft),[draft]);
  const draftFile=useRef<HTMLInputElement>(null),cancelRead=useRef<HTMLButtonElement>(null),keepDraft=useRef<HTMLButtonElement>(null),restoreFocus=useRef<HTMLElement|null>(null);
  const replacementLabel=useId();
@@ -50,7 +57,6 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
    trigger.focus({preventScroll:true});
   }
  },[incoming,fileBusy,parentBlocked]);
- useEffect(()=>{try{setStored(rememberModuleDraft(window.sessionStorage,draft));}catch{setStored(false);}},[draft]);
  const dest=choices.find(p=>p.to+":"+p.input===target);
  const src=dest?.sources.find(p=>p.from+":"+p.output===source);
  function resetSelection(){setTarget("");setSource("");setRename(null);}
@@ -119,11 +125,14 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
   finally{fileLock.current=false;if(mounted.current)setFileBusy(false);}
  }
  function addLink(){if(!dest||!src||blocked)return;change(connectModulePorts(draft,{from:src.from,output:src.output,to:dest.to,input:dest.input}));}
- return <details className="architectureHelp moduleComposer" data-testid="module-designer" ref={panel} onKeyDown={e=>{if(blocked||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=="z"&&e.key.toLowerCase()!=="y"||(e.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]"))return;e.preventDefault();e.stopPropagation();if(e.shiftKey||e.key.toLowerCase()==="y")redo();else undo();}}>
+ return <details className="architectureHelp moduleComposer" data-testid="module-designer" ref={panel} onToggle={event=>setExpanded(event.currentTarget.open)} onKeyDown={e=>{if(blocked||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=="z"&&e.key.toLowerCase()!=="y"||(e.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]"))return;e.preventDefault();e.stopPropagation();if(e.shiftKey||e.key.toLowerCase()==="y")redo();else undo();}}>
   <summary>{tr("Design your own module project","طراحی پروژه ماژولی دلخواه")}</summary>
   <p>{tr("Build a local recipe, connect equal-width ports, then review and apply the expanded circuit. The active project remains unchanged until confirmation.","ابتدا ساختار محلی را بسازید، درگاه‌های هم‌عرض را متصل کنید و سپس مدار بازشده را تأیید کنید. تا زمان تأیید، پروژه فعال تغییر نمی‌کند.")}</p>
-  <p role="status" data-testid="module-draft-recovery" data-stored={stored} data-restored={recovery.restored}>{!stored?tr("Session recovery unavailable. Apply or copy your work before leaving.","بازیابی نشست در دسترس نیست. پیش از خروج، کار خود را اعمال یا کپی کنید."):recovery.problem?tr("An invalid draft was discarded. This editor is independent of the active circuit.","پیش‌نویس نامعتبر حذف شد. این ویرایشگر مستقل از مدار فعال است."):recovery.restored?tr("Local draft restored for this session. Undo history is not persisted.","پیش‌نویس محلی این نشست بازیابی شد. تاریخچه واگرد ذخیره نمی‌شود."):tr("Local draft is saved for this session only.","پیش‌نویس محلی فقط برای این نشست ذخیره می‌شود.")}</p>
-  <div className="seqControls"><button data-testid="module-draft-save" disabled={blocked} onClick={saveDraft}>{tr("Save authoring draft","ذخیره پیش‌نویس طراحی")}</button><label>{tr("Open authoring draft (.mano)","بازکردن پیش‌نویس طراحی (.mano)")}<input type="file" accept=".mano" ref={draftFile} data-testid="module-draft-open" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void openDraft(file);}}/></label>{reading&&<button type="button" ref={cancelRead} data-testid="module-draft-cancel-read" onClick={cancelDraftRead} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancelDraftRead();}}}>{tr("Cancel reading draft","لغو خواندن پیش‌نویس")}</button>}</div>
+  <p role="status" data-testid="module-draft-recovery" data-stored={stored} data-restored={restored}>{checkpoint.problem==="unreadable"?tr("The previous authoring copy is unchanged. Saving a draft file is independent of tab recovery.","نسخهٔ طراحی قبلی دست‌نخورده است. ذخیرهٔ فایل پیش‌نویس از بازیابی زبانه جداست."):!stored?tr("Session recovery unavailable. Apply or copy your work before leaving.","بازیابی نشست در دسترس نیست. پیش از خروج، کار خود را اعمال یا کپی کنید."):restored?tr("Local draft restored for this session. Undo history is not persisted.","پیش‌نویس محلی این نشست بازیابی شد. تاریخچه واگرد ذخیره نمی‌شود."):tr("Local draft is saved for this session only.","پیش‌نویس محلی فقط برای این نشست ذخیره می‌شود.")}</p>
+  {checkpoint.problem==="unreadable"&&<SourceRecoveryNotice kind="module-authoring" lang={lang}
+   problem="unreadable" active={expanded&&!blocked} replacementBlocked={false}
+   prepareReplacement={checkpoint.prepareReplacement} onReplaced={()=>saveDraftButton.current?.focus()}/>}
+  <div className="seqControls"><button ref={saveDraftButton} data-testid="module-draft-save" disabled={blocked} onClick={saveDraft}>{tr("Save authoring draft","ذخیره پیش‌نویس طراحی")}</button><label>{tr("Open authoring draft (.mano)","بازکردن پیش‌نویس طراحی (.mano)")}<input type="file" accept=".mano" ref={draftFile} data-testid="module-draft-open" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value="";void openDraft(file);}}/></label>{reading&&<button type="button" ref={cancelRead} data-testid="module-draft-cancel-read" onClick={cancelDraftRead} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancelDraftRead();}}}>{tr("Cancel reading draft","لغو خواندن پیش‌نویس")}</button>}</div>
   {incoming&&<div role="group" aria-labelledby={replacementLabel} aria-describedby={incoming.kind==="file"?undefined:replacementLabel+"-detail"} className="rtlReplacePrompt" data-testid="module-draft-confirm" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();resolveDraft(false);}}}>
    <p>
     <strong id={replacementLabel}>{incoming.kind==="clear"?tr("Clear only this authoring draft?","فقط این پیش‌نویس طراحی پاک شود؟"):<>{tr("Replace only this authoring draft with:","فقط پیش‌نویس طراحی جایگزین شود با:")} <bdi>{incoming.name}</bdi></>}</strong>

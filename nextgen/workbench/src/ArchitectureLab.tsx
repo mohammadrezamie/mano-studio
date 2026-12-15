@@ -1,7 +1,9 @@
 import {useEffect,useLayoutEffect,useRef,useState,type KeyboardEvent} from "react";
+import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
+import {useLabDraftCheckpoint} from "./draftCheckpoint";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {beginHistory,commitHistory,undoHistory,redoHistory,type History} from "./architecture-history.js";
-import {restoreArchitectureDraft,rememberArchitectureDraft,fromProject,toProject,fingerprint,equalSnapshots,validSteps as stepsValid,type Snapshot} from "./architectureRecovery";
+import {ARCH_DRAFT_KEY,restoreArchitectureDraft,serializeArchitectureDraft,fromProject,toProject,fingerprint,equalSnapshots,validSteps as stepsValid,type Snapshot} from "./architectureRecovery";
 import {ArchitectureCanvas} from "./ArchitectureCanvas";
 import {ArchitectureAnalyzer} from "./ArchitectureAnalyzer";
 import {diagnoseGraph} from "./architectureDiagnostics";
@@ -41,9 +43,9 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  const panel=useRef<HTMLElement>(null);
  const reveal=(id:string)=>{const el=panel.current?.querySelector<HTMLElement>("[data-testid=arch-"+id+"]");el?.focus({preventScroll:true});el?.scrollIntoView({block:"start",behavior:"auto"});};
  const [savedFingerprint,setSavedFingerprint]=useState(()=>recovery.restored?null:fingerprint(recovery.snapshot));
- const [recoveryProblem,setRecoveryProblem]=useState(recovery.problem);
+ const checkpoint=useLabDraftCheckpoint(ARCH_DRAFT_KEY,history.present,serializeArchitectureDraft,recovery.checkpoint,
+  {immediate:true,checkpointOnMount:Boolean(initialProject)});
  const dirty=savedFingerprint!==fingerprint(history.present);
- useEffect(()=>{if(initialProject)setRecoveryProblem(!rememberArchitectureDraft(recovery.snapshot));},[initialProject,recovery]);
  const [pending,setPending]=useState<{name:string;project:ArchitectureProject;template?:boolean}|null>(null),[status,setStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|"reading"|"read-cancelled"|null>(null);
  const file=useRef<HTMLInputElement>(null),open=useRef<HTMLButtonElement>(null),keep=useRef<HTMLButtonElement>(null),restore=useRef(false);
  const [fileReading,setFileReading]=useState(false);
@@ -71,7 +73,7 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   if(before.present.graph!==next.present.graph||before.present.steps!==next.present.steps){
    rev.current++;setFrames([]);setIndex(0);setError("");setSource(null);
   }
-  setStatus(null);setRecoveryProblem(!rememberArchitectureDraft(next.present));
+  setStatus(null);
  }
  function commit(snapshot:Snapshot){changeHistory(commitHistory(historyRef.current,snapshot,equalSnapshots));}
  function edit(next:Graph,arrange=false){const prev=historyRef.current.present;commit({graph:next,layout:syncLayout(next.parts,arrange?{}:prev.layout),steps:prev.steps});}
@@ -168,7 +170,10 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  <span data-testid="arch-dirty" data-dirty={dirty} role="status">{dirty?(fa?"ذخیره‌نشده":"Unsaved changes"):(fa?"بدون تغییر":"No unsaved changes")}</span>
  </div>
  {recovery.restored&&<p className="hint" data-testid="arch-recovered">{fa?"پیش‌نویس این نشست بازیابی شد؛ تاریخچه و نتایج اجرا ذخیره نشده‌اند.":"Session draft recovered; undo history and execution results are not restored."}</p>}
- {recoveryProblem&&<p role="status" data-testid="arch-recovery-problem">{fa?"بازیابی نشست در دسترس نیست یا تعداد لبه نامعتبر است؛ برای نگهداری دائمی فایل ذخیره کنید.":"Session recovery unavailable or edge count invalid; save a file for permanent storage."}</p>}
+ {checkpoint.problem==="unreadable"?<><SourceRecoveryNotice kind="architecture" lang={lang} problem="unreadable"
+  active={!blocked} replacementBlocked={!validSteps} prepareReplacement={checkpoint.prepareReplacement} onReplaced={()=>open.current?.focus()}/>
+  {!validSteps&&<p className="hint" role="status">{fa?"برای جایگزینی نسخهٔ بازیابی، تعداد لبهٔ معتبر وارد کنید.":"Enter a valid edge count before replacing the recovery copy."}</p>}</>
+ :checkpoint.problem==="unavailable"&&<p role="status" data-testid="arch-recovery-problem">{fa?"بازیابی نشست در دسترس نیست یا تعداد لبه نامعتبر است؛ برای نگهداری دائمی فایل ذخیره کنید.":"Session recovery unavailable or edge count invalid; save a file for permanent storage."}</p>}
  <div className="seqControls">
  <button data-testid="arch-counter" disabled={blocked} onClick={()=>edit(counter(),true)}>{fa?"شمارنده نمونه":"Counter example"}</button>
  <button data-testid="arch-swap" disabled={blocked} onClick={()=>edit(swap(),true)}>{fa?"تبادل ثبات‌ها":"Register swap"}</button>

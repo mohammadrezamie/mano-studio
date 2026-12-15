@@ -69,3 +69,17 @@ drafts are still checkpointed immediately because these labs unmount when
 navigating elsewhere. An ordinary microprogram reset still discards its
 verified editable checkpoint; it cannot erase an unreadable record. Neither
 lab recreates computed traces from tab storage.
+
+Architecture follows the same protection on ordinary entry and in-lab file
+open. Home still checks the exact earlier checkpoint before replacing a
+verified Architecture draft and refuses an unreadable one. In the lab an
+unreadable record stays intact while the live circuit changes, and replacing
+it requires a valid edge count and separate confirmation. File saves,
+workspace history and calculated traces remain separate from tab recovery.
+
+The Module Designer protects its separate authoring checkpoint on Academy
+entry, edits and draft-file imports. A verified draft file may replace the
+live authoring inputs without replacing the protected checkpoint or the
+active circuit. Closing the designer cancels an outstanding recovery prompt.
+A deliberate checkpoint replacement does not apply the draft to the circuit
+or change any saved files.

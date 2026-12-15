@@ -40,20 +40,13 @@ export function decodeModuleDraft(raw){
  check(encodeModuleDraft(result)===raw);
  return result;
 }
+/** Inspect without changing storage; a failed decode is not an empty draft. */
 export function restoreModuleDraft(storage){
- try{
-  const raw=storage.getItem(MODULE_DRAFT_KEY);
-  return raw===null?{recipe:emptyModuleDraft(),restored:false,problem:false}:{recipe:decodeModuleDraft(raw),restored:true,problem:false};
- }catch{
-  try{storage.removeItem(MODULE_DRAFT_KEY);}catch{/* Optional recovery storage. */}
-  return {recipe:emptyModuleDraft(),restored:false,problem:true};
- }
-}
-export function rememberModuleDraft(storage,recipe){
- try{storage.setItem(MODULE_DRAFT_KEY,encodeModuleDraft(recipe));return true;}catch{
-  try{storage.removeItem(MODULE_DRAFT_KEY);}catch{/* Optional recovery storage. */}
-  return false;
- }
+ let raw;
+ try{raw=storage.getItem(MODULE_DRAFT_KEY);}catch{return {value:null,problem:"unavailable",protectedRaw:undefined};}
+ if(raw===null)return {value:null,problem:null,protectedRaw:undefined};
+ try{return {value:decodeModuleDraft(raw),problem:null,protectedRaw:undefined};}
+ catch{return {value:null,problem:"unreadable",protectedRaw:raw};}
 }
 
 /** A draft file is not a runnable project. Accept only the explicit .mano
