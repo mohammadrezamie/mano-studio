@@ -1,3 +1,4 @@
+import "./floating-alu.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as m from "../src/floating-pipeline.js";
