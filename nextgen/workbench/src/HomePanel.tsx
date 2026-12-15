@@ -24,6 +24,15 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectO
  const fa=lang==="fa",[query,setQuery]=useState("");
  const fileInput=useRef<HTMLInputElement>(null),fileOpener=useRef<HTMLButtonElement>(null);
  const keepArchitecture=useRef<HTMLButtonElement>(null);
+ const readStartFocus=useRef<Element|null>(null);
+ const focusPreviewHeading=useCallback((heading:HTMLHeadingElement|null)=>{
+  if(!heading)return;
+  const {activeElement,body}=heading.ownerDocument;
+  // Direct opens still receive their preview heading. A completed background
+  // read must not interrupt typing or keyboard use in another Home control.
+  if(activeElement===body||activeElement===fileOpener.current||activeElement===readStartFocus.current)
+   heading.focus();
+ },[]);
  const trackCancelReadButton=useCallback((button:HTMLButtonElement|null)=>{
   if(!button)return;
   // Recover focus before React removes Cancel on read completion, but not
@@ -41,17 +50,17 @@ export function HomePanel({lang,onNavigate,native,onOpenProject,onCancelProjectO
  <div className="homeHero"><div><span className="eyebrow">{fa?"محیط یادگیری و مهندسی":"LEARN · BUILD · EXPERIMENT"}</span><h1 className="brandColorMotion" data-testid="home-motion-title">{fa?"معماری کامپیوتر را تجربه کنید":"Make computer architecture tangible"}</h1><p>{fa?"از نخستین گیت تا اجرای دستور؛ ابزار موردنیاز خود را انتخاب کنید.":"From your first logic gate to instruction execution. Choose a workspace to begin."}</p><div className="homeHeroActions"><button className="primary" data-testid="home-start-rtl" onClick={()=>onNavigate("rtl")}><ArrowRightLeft size={18}/>{fa?"شروع تبدیل":"Start translating"}</button><button data-testid="home-architecture" onClick={onArchitecture}><CircuitBoard size={18}/>{fa?"طراحی معماری":"Design architecture"}</button><button onClick={()=>onNavigate("learn")}><GraduationCap size={18}/>{fa?"شروع یادگیری":"Start learning"}</button>
  <button type="button" data-testid="home-project-open" ref={fileOpener} aria-describedby={projectStatus?"home-project-status":undefined} onClick={()=>fileInput.current?.click()}><FolderOpen size={18}/>{fa?"باز کردن پروژهٔ ذخیره‌شده":"Open saved project"}</button>
  {projectStatus==="reading"&&<button ref={trackCancelReadButton} type="button" data-testid="home-project-cancel" onClick={cancelProjectOpen} onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancelProjectOpen();}}}>{fa?"لغو باز کردن پروژه":"Cancel project open"}</button>}
- <input type="file" ref={fileInput} hidden data-testid="home-project-input" accept=".mano,.datmano,.json,application/json" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)onOpenProject(file);}}/>
+ <input type="file" ref={fileInput} hidden data-testid="home-project-input" accept=".mano,.datmano,.json,application/json" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file){readStartFocus.current=event.currentTarget.ownerDocument.activeElement;onOpenProject(file);}}}/>
  </div>{projectStatus&&<p id="home-project-status" data-testid="home-project-status" data-state={projectStatus} role={projectStatus==="reading"||projectStatus==="cancelled"?"status":"alert"}>{fileStatus[lang][projectStatus]}</p>}</div><div className="homeDiagram" aria-hidden="true"><div>MEMORY</div><span>↕</span><div>12-bit address · 16-bit data</div><span>↕</span><div className="homeRegisters"><b>AC</b><b>DR</b><b>IR</b></div></div></div>
  {architectureReplacement!==null&&<div className="rtlReplacePrompt projectReplacePrompt" role="group" aria-labelledby="home-architecture-question" data-testid="home-architecture-replacement" onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveArchitecture(false);}}}>
   <p id="home-architecture-question">{fa?"پیش‌نویس معماری این زبانه با این فایل جایگزین شود؟":"Replace this tab’s architecture draft with this file?"} <bdi>{architectureReplacement}</bdi></p>
   <div className="rtlActions"><button type="button" ref={keepArchitecture} data-testid="home-architecture-keep" onClick={()=>resolveArchitecture(false)}>{fa?"حفظ پیش‌نویس":"Keep draft"}</button><button type="button" data-testid="home-architecture-confirm" onClick={()=>resolveArchitecture(true)}>{fa?"جایگزینی پیش‌نویس":"Replace draft"}</button></div>
  </div>}
  {logicPreview&&<Fragment key={previewRevision}>{logicPreview.kind==="karnaugh"?
-  <KarnaughPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
-  logicPreview.kind==="databus"?<DatabusPreview project={logicPreview} lang={lang} native={native} onClose={closePreview}/>:
-  logicPreview.kind==="cpu-run"?<CpuCheckpointPreview project={logicPreview} lang={lang} onClose={closePreview}/>:
-  <StateFilePreview project={logicPreview} lang={lang} onClose={closePreview}/>}</Fragment>}
+  <KarnaughPreview project={logicPreview} lang={lang} native={native} onClose={closePreview} focusHeading={focusPreviewHeading}/>:
+  logicPreview.kind==="databus"?<DatabusPreview project={logicPreview} lang={lang} native={native} onClose={closePreview} focusHeading={focusPreviewHeading}/>:
+  logicPreview.kind==="cpu-run"?<CpuCheckpointPreview project={logicPreview} lang={lang} onClose={closePreview} focusHeading={focusPreviewHeading}/>:
+  <StateFilePreview project={logicPreview} lang={lang} onClose={closePreview} focusHeading={focusPreviewHeading}/>}</Fragment>}
  <div className="homeSectionHead"><div><h2>{fa?"محیط‌های کار":"Workspaces"}</h2><p className="hint">{fa?"پنج محیط در یک برنامه":"Five workspaces, one application"}</p></div><label className="homeSearch"><Search size={17}/><input data-testid="home-search" aria-label={fa?"جستجوی ابزار":"Find a workspace"} placeholder={fa?"جستجوی ابزار یا مفهوم":"Search tools or concepts"} value={query} onChange={e=>setQuery(e.target.value)}/></label></div>
  <div className="homeCards">{found.map(x=><button key={x.id} data-testid={"home-"+x.id} className={"homeTile "+x.kind} onClick={()=>onNavigate(x.id)}><span className="homeTileIcon"><x.icon size={23}/></span><strong>{x[lang]}</strong><span>{fa?x.faBody:x.enBody}</span><span className="homeTileLink">{fa?"باز کردن محیط":"Open workspace"}<ArrowUpRight size={15}/></span></button>)}</div>
  {!found.length&&<p role="status">{fa?"ابزاری پیدا نشد. عبارت دیگری بنویسید.":"No workspace found. Try another term."}</p>}

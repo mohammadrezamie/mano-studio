@@ -1030,3 +1030,71 @@ test("Home returns focus after an unsuccessful project read only if Cancel owned
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Successful Home previews preserve focus moved during an asynchronous read",async()=>{
+ const url="http://127.0.0.1:4349";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4349","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  const cases=[
+   ["qt-karnaugh-two-sop.mano","karnaugh-preview"],
+   ["qt-databus-checkpoint.mano","databus-preview"],
+   ["qt-state-design-moore.mano","state-file-preview"],
+   ["qt-cpu-edited-memory.mano","cpu-checkpoint-preview"],
+  ];
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1100,height:840}});
+   try{
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const read=File.prototype.arrayBuffer;
+     File.prototype.arrayBuffer=function(){
+      if(!this.name.startsWith("waiting-"))return read.call(this);
+      return new Promise(resolve=>{window.finishHomePreview=async()=>{
+       delete window.finishHomePreview;
+       resolve(await read.call(this));
+      };});
+     };
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const hasFocus=locator=>locator.evaluate(element=>element===document.activeElement);
+    const opener=get("home-project-open"),editor=get("home-search"),cancel=get("home-project-cancel");
+    const release=()=>page.evaluate(async()=>{
+     await window.finishHomePreview();
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    async function begin(name){
+     const chooser=page.waitForEvent("filechooser");
+     await opener.press("Enter");
+     await (await chooser).setFiles({...await fixture(name),name:"waiting-"+name});
+     await page.waitForFunction(()=>typeof window.finishHomePreview==="function");
+     await page.keyboard.press("Tab");
+     assert.equal(await hasFocus(cancel),true,lang+": pending action is keyboard reachable");
+    }
+    await page.goto(url);
+    for(const [name,id] of cases){
+     const preview=get(id),heading=preview.locator("h2");
+     await begin(name);
+     await editor.fill("Man");
+     await editor.focus();
+     await release();
+     await preview.waitFor();
+     assert.equal(await hasFocus(editor),true,lang+" "+id+": completion must not steal the user's newer focus");
+     await page.keyboard.type("o");
+     assert.equal(await editor.inputValue(),"Mano",lang+" "+id+": typing continues in the original input");
+     await editor.fill("");
+
+     // A second open still transfers ready-to-review focus when Cancel owned it.
+     await begin(name);
+     await release();
+     assert.equal(await hasFocus(heading),true,lang+" "+id+": owned focus follows the ready preview");
+     await heading.press("Escape");
+     await preview.waitFor({state:"detached"});
+     assert.equal(await hasFocus(opener),true,lang+" "+id+": closing returns to Open saved project");
+    }
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

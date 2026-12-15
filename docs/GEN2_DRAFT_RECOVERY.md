@@ -89,3 +89,8 @@ native saves and simulation runs. Cancel or Escape releases the editor
 without changing either live inputs or the recovery copy. A cancelled OS
 read may still finish, but its result or error cannot replace a newer
 request, enable its controls early, or change keyboard focus.
+
+Read-only Home previews take keyboard focus when the file-open action still
+owns it. If someone moved to a different control while the file was reading,
+the preview still opens but does not interrupt that control or its input.
+Closing the preview by keyboard returns focus to Open saved project.

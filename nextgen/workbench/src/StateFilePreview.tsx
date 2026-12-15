@@ -6,10 +6,10 @@ const words={
  en:{design:"Saved state-machine design",checkpoint:"Saved state-machine checkpoint",readOnly:"Read-only. The original file and open drafts are unchanged.",close:"Close preview",bits:"state bits",transitions:"Saved transition table",present:"Present state",input:"Input",next:"Next state",output:"Output",trace:"Replayed saved clock steps",step:"Step",base:"Starting state",staged:"Staged input (not clocked)",end:"State after saved inputs",empty:"No clock steps were saved."},
  fa:{design:"طرح ذخیره‌شدهٔ ماشین حالت",checkpoint:"نقطهٔ ذخیره‌شدهٔ ماشین حالت",readOnly:"فقط برای مشاهده؛ فایل اصلی و پیش‌نویس‌های باز تغییری نمی‌کنند.",close:"بستن پیش‌نمایش",bits:"بیت حالت",transitions:"جدول انتقال ذخیره‌شده",present:"حالت فعلی",input:"ورودی",next:"حالت بعد",output:"خروجی",trace:"بازپخش پالس‌های ساعت ذخیره‌شده",step:"گام",base:"حالت آغازین",staged:"ورودی آماده (بدون پالس ساعت)",end:"حالت بعد از ورودی‌های ذخیره‌شده",empty:"هیچ پالسی از ساعت ذخیره نشده است."},
 };
-export function StateFilePreview({project,lang,onClose}:{project:SavedStateProject;lang:"en"|"fa";onClose:()=>void}){
+export function StateFilePreview({project,lang,onClose,focusHeading}:{project:SavedStateProject;lang:"en"|"fa";onClose:()=>void;focusHeading:(heading:HTMLHeadingElement|null)=>void}){
  const t=words[lang],header=useRef<HTMLHeadingElement>(null),{design}=project;
  const code=(value:number)=>value.toString(2).padStart(design.bits,"0");
- useEffect(()=>{header.current?.focus();},[project]);
+ useEffect(()=>{focusHeading(header.current);},[project,focusHeading]);
  const checkpoint=project.kind==="state-run"?project:null;
  let state=checkpoint?.base??0;
  // Follow only the complete saved table. The staged input is not a clock step.

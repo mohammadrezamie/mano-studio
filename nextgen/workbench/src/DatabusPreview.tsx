@@ -11,14 +11,14 @@ const words={
 const nibble=(value:number)=>value.toString(2).padStart(4,"0");
 const regs=(values:number[])=>values.map(nibble).join(" / ");
 const names=(pins:string[])=>pins.join(", ")||"—";
-export function DatabusPreview({project,lang,native,onClose}:{project:SavedBusProject;lang:"en"|"fa";native:boolean;onClose:()=>void}){
+export function DatabusPreview({project,lang,native,onClose,focusHeading}:{project:SavedBusProject;lang:"en"|"fa";native:boolean;onClose:()=>void;focusHeading:(heading:HTMLHeadingElement|null)=>void}){
  const t=words[lang],header=useRef<HTMLHeadingElement>(null),revision=useRef(0);
  const [answer,setAnswer]=useState<DatabusReplay|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const saved=project.checkpoint;
  useEffect(()=>{
-  header.current?.focus();setAnswer(null);setBusy(false);setError(false);
+  focusHeading(header.current);setAnswer(null);setBusy(false);setError(false);
   return ()=>{revision.current++;};
- },[project]);
+ },[project,focusHeading]);
  async function run(){
   if(!native||busy)return;
   const tag=++revision.current;setBusy(true);setError(false);setAnswer(null);
