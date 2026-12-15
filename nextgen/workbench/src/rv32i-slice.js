@@ -50,7 +50,7 @@ export function runRv(words,input=0x5a,externalLevels=0,maxSteps=128){
   if(pc===image.length*4){status="image-end";break;}
   if(pc%4||pc/4>=image.length){status="fetch-fault";break;}
   const word=image[pc/4],d=decodeRv(word),oldPc=pc,before=Array.from(regs);
-  let next=u(pc+4),value=null,transfer=null,fault=null;
+  let next=u(pc+4),value=null,transfer=null,fault=null,clock=null;
   if(!d)fault="unsupported";
   else{
    const a=regs[d.rs1],b=regs[d.rs2],i=d.imm,n=d.name;
@@ -82,9 +82,9 @@ export function runRv(words,input=0x5a,externalLevels=0,maxSteps=128){
     }
    }
    if(!fault&&next%4)fault="instruction-alignment";
-   if(!fault){if(value!==null&&d.rd!==0)regs[d.rd]=u(value);pc=next;}
+   if(!fault){if(value!==null&&d.rd!==0)regs[d.rd]=u(value);pc=next;clock=bus.step({operation:"T",size:0,address:null,value:null,count:1});}
   }
-  frames.push({pc:oldPc,word,name:d?.name??"?",decoded:d,before,after:Array.from(regs),nextPc:pc,transfer,fault,bus:bus.snapshot()});
+  frames.push({pc:oldPc,word,name:d?.name??"?",decoded:d,before,after:Array.from(regs),nextPc:pc,transfer,clock,fault,bus:bus.snapshot()});
   if(fault){status=fault;break;}
   if(pc===image.length*4){status="image-end";break;}
  }
