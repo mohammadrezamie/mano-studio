@@ -1,3 +1,7 @@
+## 2026-12-15 — leave keyboard focus with the current translator task
+
+When a delayed RTL or Assembly file read needs confirmation, offer the safe review without interrupting a newer keyboard task. If the read still owns focus, or the user deliberately returns to the workspace with a pending review, retain the safe Keep source handoff. Until explicit confirmation, both the draft and earlier translation remain unchanged. No source format, conversion behavior or public installer change.
+
 ## 2026-12-15 — keep the machine-word audit usable during interrupted rechecks
 
 The shared translator audit keeps the selected verified evidence during a same-input recheck and blocks report actions until it settles. A native interrupted worker can leave the earlier evidence available; semantic failure, malformed replies, new inputs or a different workspace invalidate it. Report bytes and scientific claims are unchanged. [Details](GEN2_MACHINE_WORD_AUDIT.md#keep-verified-evidence-if-a-worker-is-interrupted).
