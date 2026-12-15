@@ -292,3 +292,33 @@ test("Debugger step sequence matches machine-mode trap batch without executing f
 });
 
 test("Debugger retains original image bounds when caller mutates source array",()=>{const words=[0x00000013,0x00000013],d=createCpuDebugger(words);words.push(0x00000013);assert.throws(()=>d.configure([8],[]),RangeError);words.length=0;d.configure([4],[]);assert.equal(d.resume().pc,4);assert.equal(d.resume().status,"image-end");});
+
+import {diffCpuStates} from "../src/cpu-debugger-model.js";
+test("Rewind restores RAM, register state, retired count and timer then resumes exact execution",()=>{
+ const words=parseCpuWords(cpuWordExample).words,d=createCpuDebugger(words);
+ const full=d.resume(),initial=full.initial;
+ const s=d.rewind(2);assert.equal(s.reason,"rewound");assert.equal(s.retired,2);assert.equal(s.pc,8);assert.equal(s.bus.ram[0],0);assert.equal(s.bus.timer.cycles,2);
+ d.configure([],[0x1002]);const hit=d.resume();assert.equal(hit.reason,"watchpoint");assert.equal(hit.bus.ram[0],42);
+ const diff=diffCpuStates(s,hit);assert.deepEqual(diff.ram,[{address:0x1000,before:0,after:42}]);assert.deepEqual(diff.registers,[]);assert.ok(diff.peripheral.some(x=>x.key==="timer.cycles"));
+ d.configure([],[]);assert.deepEqual(d.resume().frames,full.frames);
+ const reset=d.rewind(0);assert.equal(reset.frames.length,0);assert.deepEqual(reset.bus,initial.bus);assert.deepEqual(reset.registers,initial.registers);
+ assert.deepEqual(d.resume().frames,full.frames);
+});
+test("Rewind every trap prefix including pending IRQ, claim/complete, MRET and bus limits",()=>{
+ const a=assembleCpuWords("addi x1,x0,16\ncsrrw x0,mtvec,x1\necall\njal x0,done\ncsrrs x2,mepc,x0\naddi x2,x2,4\ncsrrw x0,mepc,x2\nmret\ndone:");
+ const d=createCpuDebugger(a.words,0,0,true),full=d.resume();
+ for(let i=full.frames.length-1;i>=0;i--){
+  const s=d.rewind(i),expected=i===0?full.initial:full.frames[i-1].after;
+  assert.equal(s.pc,expected.pc);assert.equal(s.retired,expected.retired);assert.deepEqual(s.machine,expected.machine);assert.deepEqual(s.bus,expected.bus);assert.deepEqual(s.registers,expected.registers);assert.deepEqual(d.resume().frames,full.frames);
+ }
+ const loop=createCpuDebugger([0x0000006f]);loop.resume();assert.equal(loop.rewind(127).status,"ready");assert.equal(loop.step().status,"step-limit");
+ const diff=diffCpuStates(full.frames[1].after,full.frames[2].after);assert.ok(diff.csr.some(x=>x.key==="mcause"&&x.after===11));assert.equal(diff.ram.length,0);
+});
+test("Rewind validation and detached baseline preserve state on invalid requests",()=>{
+ const d=createCpuDebugger([0x00100093,0x00200113]);const s=d.resume();s.initial.registers[0]=1;s.initial.bus.ram[0]=99;
+ assert.equal(d.snapshot().initial.registers[0],0);assert.equal(d.snapshot().initial.bus.ram[0],0);
+ const old=d.snapshot();for(const n of [-1,3,1.5,NaN,"1"])assert.throws(()=>d.rewind(n),RangeError);
+ assert.deepEqual(d.snapshot(),old);assert.deepEqual(d.rewind(2),old);
+ const q=d.rewind(1);const delta=diffCpuStates(q.initial,q);assert.deepEqual(delta.registers,[{index:1,before:0,after:1}]);assert.deepEqual(delta.ram,[]);
+ d.configure([4],[]);assert.equal(d.resume().reason,"breakpoint");assert.equal(d.resume().status,"image-end");
+});
