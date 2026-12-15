@@ -153,6 +153,13 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("mmio-row-4").click();assert.equal(await get("mmio-irq-ACTIVE").textContent(),"1");assert.equal(await get("mmio-irq-IRQ").textContent(),"0");
     await get("mmio-row-5").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"1");await get("mmio-row-8").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"0");
     await get("mmio-source").fill("W8 1000 100");assert.equal(await get("mmio-invalid").count(),1);assert.equal(await get("mmio-run").isDisabled(),true);
+    await get("cpu-word-lab").locator("summary").first().click();
+    await get("cpu-word-run").click();assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");
+    await get("cpu-word-last").click();assert.equal(await get("cpu-word-GPIO").textContent(),"2A");assert.equal(await get("cpu-word-TICKS").textContent(),"10");
+    await get("cpu-word-timer").click();await get("cpu-word-run").click();await get("cpu-word-last").click();assert.equal(await get("cpu-word-ACTIVE").textContent(),"0");assert.equal(await get("cpu-word-TICKS").textContent(),"11");
+    await get("cpu-word-source").fill("FFFFFFFF");await get("cpu-word-run").click();assert.equal(await get("cpu-word-status").getAttribute("data-status"),"unsupported-instruction");
+    await get("cpu-word-source").fill("XYZ");assert.equal(await get("cpu-word-run").isDisabled(),true);
+    assert.equal(await get("cpu-word-status").count(),0);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
