@@ -1,15 +1,19 @@
 # Verified downloads
 
-This copy is on the Gen 2 development branch. [The default-branch download ledger](https://github.com/mohammadrezamie/mano-studio/blob/main/docs/DOWNLOADS.md) and [GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) are the durable public distribution record. Temporary engineering candidates are not public releases.
+This copy is on the Gen 2 development branch. Use the **[default-branch download ledger](https://github.com/mohammadrezamie/mano-studio/blob/main/docs/DOWNLOADS.md)** for the recommended Stable and Beta installers, SHA-256 files, prerequisites and exact package evidence. This branch does not publish or maintain a second current release table.
 
-| Public channel | Setup | Portable |
+[Latest Stable release](https://github.com/mohammadrezamie/mano-studio/releases/latest) · [All GitHub Releases](https://github.com/mohammadrezamie/mano-studio/releases) · [RTL-to-Assembly quick review without a desktop installer](INSTRUCTOR_REVIEW.md)
+
+Temporary engineering candidates are not public releases. Choose the recommended package from the ledger, verify its checksum, keep Windows protections enabled and back up files before changing versions. A hosted smoke test does not qualify disconnected clean installation, upgrades, migration or rollback.
+
+## Earlier public packages (superseded)
+
+These links are retained for historical reference, not as the recommended download. Prerequisites and installer behavior can differ across versions; read the exact release notes.
+
+| Earlier public channel | Setup | Portable |
 |---|---|---|
 | [Stable v1.0.0](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.0) | [Windows x64 EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) | [Windows x64 ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) |
 | [Beta v1.1.0-beta.1](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) | [Windows x64 EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) | [Windows x64 ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) |
-
-Sign-in is not required for these public assets. Check the linked release checksums before opening a file. Setup bundles the offline WebView2 Evergreen installer and reuses an existing runtime; Portable requires WebView2 already installed. Both are unsigned manual downloads, not proof of clean disconnected-machine installation, automatic migration or rollback. Retain originals and do not bypass Windows protections.
-
-[Quick review without a desktop installation](INSTRUCTOR_REVIEW.md) is a separate Python 3 example, not certification of the Windows app.
 
 ## Historical Python/Qt review packages
 
