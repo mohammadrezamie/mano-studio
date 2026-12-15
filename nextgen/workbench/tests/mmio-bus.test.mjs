@@ -221,6 +221,11 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-disassembly-transfer").click();assert.equal(await get("cpu-word-source").inputValue(),"addi x1, x0, -1\nadd x3, x1, x2");
     await get("cpu-word-mode-words").click();await get("cpu-word-source").fill("FFFFFFFF");
     await get("cpu-disassembly").locator("summary").click();assert.equal(await get("cpu-disassembly-transfer").isDisabled(),true);
+    await get("cpu-word-multiply").click();await get("cpu-word-run").click();await get("cpu-word-last").click();
+    assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");assert.equal(await get("cpu-word-TICKS").textContent(),"12");
+    const regs=get("cpu-word-lab").locator("details").last();await regs.evaluate(e=>{e.open=true;});
+    for(const [r,v] of [[3,"FFFFFFEB"],[4,"FFFFFFFF"],[5,"FFFFFFFF"],[6,"00000002"],[7,"FFFFFFFE"],[8,"55555553"],[9,"FFFFFFFF"],[10,"00000000"],[11,"FFFFFFFF"],[12,"FFFFFFF9"]])assert.equal(await get("cpu-word-x"+r).textContent(),v);
+    await get("cpu-word-mode-asm").click();await get("cpu-word-multiply").click();await get("cpu-word-run").click();await get("cpu-word-last").click();assert.equal(await get("cpu-word-TICKS").textContent(),"12");
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
