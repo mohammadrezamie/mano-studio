@@ -243,7 +243,7 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-word-source").fill("addi x1,x0,0");
     const restored={...saved,input:saved.input^1,externalLevels:saved.externalLevels^1,events:3,selected:2};
     const upload=payload=>get("cpu-project-open").setInputFiles({name:"lab.mano-rv32.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(payload))});
-    await upload(restored);await get("cpu-project-message").waitFor();
+    await upload(restored);await page.locator('[data-testid="cpu-project-message"][data-state="opened"]').waitFor();
     assert.equal(await get("cpu-project-message").getAttribute("data-state"),"opened");
     assert.equal(await get("cpu-word-source").inputValue(),saved.assembly);
     assert.equal(await get("cpu-debug-RETIRED").textContent(),"3");
