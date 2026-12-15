@@ -7,12 +7,12 @@ import "./karnaugh-preview.css";
 const gray=(count:number)=>Array.from({length:2**count},(_,i)=>i^(i>>1));
 const binary=(value:number,bits:number)=>value.toString(2).padStart(bits,"0");
 
-export function KarnaughPreview({project,lang,native,onClose}:{project:SavedKarnaughProject;lang:"en"|"fa";native:boolean;onClose:()=>void}){
+export function KarnaughPreview({project,lang,native,onClose,focusHeading}:{project:SavedKarnaughProject;lang:"en"|"fa";native:boolean;onClose:()=>void;focusHeading:(heading:HTMLHeadingElement|null)=>void}){
  const title=useRef<HTMLHeadingElement>(null),fa=lang==="fa";
  const request=useRef(0);
  const [current,setCurrent]=useState<{project:SavedKarnaughProject;state:"pending"|"failed"|"ready";answer?:NativeKarnaughAnswer}>();
  const [selected,setSelected]=useState<number|null>(null);
- useEffect(()=>{title.current?.focus();return ()=>{request.current++;};},[project]);
+ useEffect(()=>{focusHeading(title.current);return ()=>{request.current++;};},[project,focusHeading]);
  const active=current?.project===project?current:undefined;
  const answer=active?.answer;
  const highlight=selected===null?[]:answer?.groups[selected]?.cells??[];

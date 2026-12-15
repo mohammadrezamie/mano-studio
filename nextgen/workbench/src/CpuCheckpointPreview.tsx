@@ -12,7 +12,7 @@ const words={
  fa:{title:"وضعیت ذخیره‌شدهٔ کامپیوتر پایه",close:"بستن پیش‌نمایش",readOnly:"فقط برای مشاهده؛ نه اجرا می‌شود، نه تاریخچه بازیابی می‌شود و نه پیش‌نویس باز تغییر می‌کند.",halted:"هنگام ذخیره متوقف بود",paused:"هنگام ذخیره متوقف نشده بود",steps:"تعداد دستورهای ذخیره‌شده",registers:"ثبات‌های ذخیره‌شده",memory:"حافظهٔ ذخیره‌شده",address:"آدرس شانزده‌شانزدهی حافظه",go:"رفتن به آدرس",previous:"۱۶ کلمهٔ قبلی",next:"۱۶ کلمهٔ بعدی",badAddress:"یک آدرس شانزده‌شانزدهی از 000 تا FFF وارد کنید.",word:"کلمه",stop:"نقطهٔ توقف",pc:"شمارندهٔ برنامه",inspect:"آدرس در حال بررسی",storedWord:"کلمهٔ ذخیره‌شده",selected:"در حال بررسی",jumpPc:"رفتن به شمارندهٔ ذخیره‌شده",previousStop:"نقطهٔ توقف ذخیره‌شدهٔ قبلی",nextStop:"نقطهٔ توقف ذخیره‌شدهٔ بعدی",source:"سورس اسمبلی ذخیره‌شده",unverified:"سورس عیناً نمایش داده می‌شود. سازگاری و اجرای آن بررسی نشده است.",breakpoints:"نقاط توقف ذخیره‌شده",save:"ذخیرهٔ یک کپی از اسمبلی",saving:"در حال ذخیرهٔ کپی اسمبلی…",saved:"کپی اسمبلی ذخیره شد: ",download:"دانلود اسمبلی شروع شد.",cancelled:"ذخیره لغو شد.",failed:"خطا در ذخیرهٔ کپی اسمبلی.",blocked:"سورس ذخیره‌شده نویسهٔ NUL دارد و نمی‌توان آن را به‌عنوان فایل متنی ذخیره کرد."},
 };
 const hex=(n:number,d:number)=>n.toString(16).toUpperCase().padStart(d,"0");
-export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuProject;lang:"en"|"fa";onClose:()=>void}){
+export function CpuCheckpointPreview({project,lang,onClose,focusHeading}:{project:SavedCpuProject;lang:"en"|"fa";onClose:()=>void;focusHeading:(heading:HTMLHeadingElement|null)=>void}){
  const t=words[lang],c=project.checkpoint,start=c.registers.PC;
  const header=useRef<HTMLHeadingElement>(null);
  const [address,setAddress]=useState(start),[query,setQuery]=useState(hex(start,3)),[bad,setBad]=useState(false);
@@ -47,7 +47,7 @@ export function CpuCheckpointPreview({project,lang,onClose}:{project:SavedCpuPro
   }catch{setSaveStatus({state:"failed"});}
   finally{finishFocus();saveBusy.current=false;}
  }
- useEffect(()=>{header.current?.focus();setAddress(start);setQuery(hex(start,3));setBad(false);setSourceOpen(false);},[project,start]);
+ useEffect(()=>{focusHeading(header.current);setAddress(start);setQuery(hex(start,3));setBad(false);setSourceOpen(false);},[project,start,focusHeading]);
  function inspect(next:number|undefined){
   if(next===undefined)return;
   setAddress(next);setQuery(hex(next,3));setBad(false);
