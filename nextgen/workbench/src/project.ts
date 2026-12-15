@@ -97,7 +97,17 @@ export function readSourceFile(bytes:ArrayBuffer,name:string,kind:"rtl"|"asm"):s
   throw Error(encoding==="utf-8"?"SOURCE_FILE_UTF8":"SOURCE_FILE_ENCODING");
  }
  if(encoding!=="utf-8"&&text.startsWith(BOM+"\uFFFE"))throw Error("SOURCE_FILE_BOM");
- return readSourceText(text,name,kind);
+ try{return readSourceText(text,name,kind);}
+ catch(error){
+  if(qtSource&&error instanceof Error&&error.message==="PROJECT_FORMAT"){
+   // Only the Home parser can prove this non-source project is usable.
+   // Preserve the original diagnostic for unknown, invalid or ambiguous files.
+   let destination:SavedProject["kind"]|undefined;
+   try{destination=readSavedProject(bytes,name).kind;}catch{/* Keep the original error. */}
+   if(destination&&destination!=="rtl"&&destination!=="asm"&&destination!=="circuit")throw Error("SOURCE_PROJECT_HOME");
+  }
+  throw error;
+ }
 }
 
 export function readSourceText(text:string,name:string,kind:"rtl"|"asm"):string{

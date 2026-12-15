@@ -1,3 +1,7 @@
+## 2026-12-15 — direct saved projects to the Home opener
+
+The RTL, reverse Assembly and Computer source pickers now distinguish a valid Home-only Mano project from a malformed source file. Home's existing loader must validate the original .mano bytes before either language suggests switching workspaces. No file is moved or opened automatically; drafts, source limits and the existing circuit and wrong-source diagnostics are unchanged.
+
 ## 2026-12-15 — restore keyboard focus after translation
 
 Forward and reverse Translate restore focus after a delayed native reply only while the original button still owns it. Editing, navigating, or choosing another control invalidates that ownership; editor shortcuts leave focus in the editor. Existing native disabled states, Save As behavior, translations and export bytes are unchanged.

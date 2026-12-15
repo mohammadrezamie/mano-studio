@@ -1,5 +1,6 @@
 import "./academy-discovery.test.mjs";
 import "./translation-submit-focus.test.mjs";
+import "./saved-project-source-handoff.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
