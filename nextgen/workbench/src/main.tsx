@@ -29,6 +29,7 @@ import {readCircuitDraft,useRememberCircuitDraft} from "./circuitSessionDraft";
 import {architectureDraftStillMatches,reviewArchitectureReplacement} from "./architectureRecovery";
 import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
 import {restoreSourceReadFocus} from "./CancelSourceRead";
+import {captureProjectReviewFocus,useSourceReviewPromptFocus,type SourceReadReview} from "./projectReadFocus";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/vazirmatn";
@@ -39,7 +40,7 @@ import "./design-system.css";
 type Lang="en"|"fa";
 type BuiltInCircuit=Exclude<ExampleKind,"custom">;
 type PendingCircuitReplacement={request:number;revision:number}&(
- {kind:"file";doc:Circuit;name:string}|{kind:"example";example:BuiltInCircuit;opener?:HTMLElement}
+ {kind:"file";doc:Circuit;name:string;review?:SourceReadReview}|{kind:"example";example:BuiltInCircuit;opener?:HTMLElement}
 );
 const words={
  en:{brand:"Mano Studio",lab:"Circuit lab",learn:"Learn",settings:"Settings",guide:"Quick tour",library:"Component library",search:"Search components",add:"Add component",half:"Half adder",full:"Full adder",blank:"New circuit",openProject:"Open circuit project",saveProject:"Export circuit project",projectBusy:"Reading project…",projectError:"Invalid circuit project; current circuit preserved.",projectLegacy:"This Qt project is not supported in this workbench. Open it in the Qt edition. The current circuit was not changed.",projectRtl:"Open this RTL file in the RTL workspace. The current circuit was not changed.",projectAsm:"Open this Assembly file in the Assembly workspace. The current circuit was not changed.",projectLimit:"Project exceeds size or component limit.",projectReady:"Project loaded",run:"Run",undo:"Undo",reset:"Reset",results:"Live results",ready:"Ready",pending:"Evaluating",empty:"No probes yet",hint:"Drag components or click to add. Select an output, then an input to connect.",arity:"Gate inputs",inspector:"Inspector",selected:"Select a component",remove:"Delete selected",cancelWire:"Cancel wire",inputPin:"Input pin",outputPin:"Output pin",disconnect:"Disconnect",connections:"Connections",signals:"Pin signals",unconnected:"Unconnected",trace:"Trace net",clearTrace:"Clear net trace",net:"Net",replaceWire:"Replace connection",keepWire:"Keep existing connection",replacePrompt:"This input already has a driver. Replace it?",canvas:"Circuit canvas",keyboard:"Use Tab to select components and pins, Enter or Space to activate, arrow keys to move a focused component, and Escape to cancel wiring.",choose:"Choose your language",skip:"Skip tour",back:"Back",next:"Next",finish:"Finish",appearance:"Appearance",dark:"Dark",light:"Light",reduce:"Reduce transparency",lesson:"Digital logic · Half adder",body:"A half adder combines two binary inputs. XOR gives the sum, AND gives the carry. Toggle A and B in the lab to check all four combinations. Generate the circuit truth table and apply each row to verify the live probes.",openLab:"Open experiment",scope:"Experimental workbench · ideal binary logic",tools:"Workspace",file:"File",view:"View",help:"Help",logic:"Digital logic",credit:"Dr. Siavash Eshaghi · Assistant Professor and faculty member"},
@@ -90,8 +91,13 @@ function Workbench({mount}:{mount:HTMLElement}){
  const [pendingProject,setPendingProject]=useState<PendingCircuitReplacement|null>(null);
  const projectRequest=useRef(0),projectFile=useRef<HTMLInputElement>(null);
  const projectOpen=useRef<HTMLButtonElement>(null),keepProject=useRef<HTMLButtonElement>(null);
+ const projectCancelRead=useRef<HTMLButtonElement|null>(null);
  const trackProjectReadCancel=useCallback((button:HTMLButtonElement|null)=>{
-  if(button)return ()=>restoreSourceReadFocus(button,projectOpen.current);
+  projectCancelRead.current=button;
+  if(button)return ()=>{
+   projectCancelRead.current=null;
+   restoreSourceReadFocus(button,projectOpen.current);
+  };
  },[]);
  const labNav=useRef<HTMLButtonElement>(null);
  const [highlightedNet,setHighlightedNet]=useState<string|null>(null);
@@ -144,10 +150,8 @@ function Workbench({mount}:{mount:HTMLElement}){
   if(restoreUpdateFocus.current){restoreUpdateFocus.current=false;updateTrigger.current?.focus();}
   else if(opener?.isConnected)opener.focus();
  },[workspaceLocked]);
- useLayoutEffect(()=>{
-  // A pending destructive action retains its safe focus after an overlay closes.
-  if(route==="lab"&&!workspaceLocked&&pendingProject)keepProject.current?.focus();
- },[route,workspaceLocked,pendingProject]);
+ useSourceReviewPromptFocus(keepProject,route==="lab"&&!workspaceLocked&&pendingProject!==null,
+  pendingProject?.kind==="file"?pendingProject.review:undefined,pendingProject);
  const seq=useRef(0),canvas=useRef<SVGSVGElement>(null),viewport=useRef<HTMLDivElement>(null);
  const [detailView,setDetailView]=useState(false);
  const drag=useRef<{pointerId:number;id:string;startX:number;startY:number;ox:number;oy:number;x:number;y:number;old:Circuit;revision:number;dragged:boolean;moved:boolean}|null>(null);
@@ -279,9 +283,9 @@ function Workbench({mount}:{mount:HTMLElement}){
    projectOpen.current?.focus();
   }
  }
- function offerCircuitFile(next:Circuit,name:string,request:number,revision:number){
+ function offerCircuitFile(next:Circuit,name:string,request:number,revision:number,review?:SourceReadReview){
   if(wouldReplaceCircuitEdits(next)){
-   setPendingProject({kind:"file",doc:next,name,request,revision});setProjectState(null);
+   setPendingProject({kind:"file",doc:next,name,request,revision,review});setProjectState(null);
    return false;
   }
   applyProject(next);
@@ -354,6 +358,7 @@ function Workbench({mount}:{mount:HTMLElement}){
  async function importProject(file:File|undefined){
   if(!file)return;
   const request=++projectRequest.current,revision=editRevision.current,navigation=navigationRequest.current;
+  const readStartFocus=projectOpen.current?.ownerDocument.activeElement;
   wireRevision.current++;setReplacement(null);setSource(null);setPendingProject(null);
   if(file.size>circuitProjectFileLimit(file.name)){setProjectState("limit");return;}
   setProjectState("reading");
@@ -363,7 +368,9 @@ function Workbench({mount}:{mount:HTMLElement}){
    const next=readCircuitProjectFile(bytes,file.name);
    await evaluate(next);
    if(request!==projectRequest.current||revision!==editRevision.current)return;
-   const applied=offerCircuitFile(next,file.name,request,revision);
+   const review=navigationRequest.current===navigation?
+    {ownership:captureProjectReviewFocus(projectOpen.current,projectCancelRead.current,readStartFocus)}:undefined;
+   const applied=offerCircuitFile(next,file.name,request,revision,review);
    // Completing a file import must not undo newer deliberate navigation.
    if(applied&&navigationRequest.current===navigation)setRoute("lab");
   }catch(e){

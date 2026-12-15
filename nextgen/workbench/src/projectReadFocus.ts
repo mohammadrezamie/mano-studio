@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef,type RefObject} from "react";
 
 /** A delayed read may offer review without taking the user's newer focus. */
-export type ProjectReviewFocus={document:Document;previous:Element}|null;
+export type ProjectReviewFocus={document:Document;previous:Element;cancelReturn?:HTMLElement|null}|null;
 
 export function captureProjectReviewFocus(
  opener:HTMLElement|null,cancel:HTMLElement|null,original?:Element|null,
@@ -10,18 +10,19 @@ export function captureProjectReviewFocus(
  const previous=document?.activeElement;
  if(!document||!previous)return null;
  return previous===document.body||previous===document.documentElement||
-  previous===opener||previous===cancel||previous===original?{document,previous}:null;
+  previous===opener||previous===cancel||previous===original?{document,previous,cancelReturn:previous===cancel?opener:null}:null;
 }
 
 export function focusProjectReview(button:HTMLButtonElement|null,ownership?:ProjectReviewFocus){
  if(!button||ownership===null)return;
  if(ownership){
-  const {document,previous}=ownership;
+  const {document,previous,cancelReturn}=ownership;
   const current=document.activeElement;
-  // The cancel control may unmount before this effect. A different focused
-  // control, including one chosen after the reply, still owns the keyboard.
+  const returnedToOpener=cancelReturn&&current===cancelReturn&&!previous.isConnected;
+  // Cancel may unmount and hand its focus back to the opener first.
+  // Any other control chosen since the reply still owns the keyboard.
   if(button.ownerDocument!==document||
-   (current!==previous&&current!==document.body&&current!==document.documentElement))return;
+   (current!==previous&&!returnedToOpener&&current!==document.body&&current!==document.documentElement))return;
  }
  button.focus({preventScroll:true});
 }
