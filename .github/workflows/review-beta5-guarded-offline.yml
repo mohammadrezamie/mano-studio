@@ -1,0 +1,294 @@
+name: Beta 5 guarded offline review candidate
+on:
+  pull_request:
+    branches: ['review/beta5-offline-from-landed']
+    paths: ['nextgen/**', '.github/workflows/review-beta5-guarded-offline.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/guarded-beta5-review-from-landed'
+    runs-on: windows-latest
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: nextgen/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify canonical logo and deterministic installer artwork
+        run: node --test test-brand-geometry.mjs
+      - name: Verify exact candidate source and prior reviewed guard inputs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          $product = 'bb12bedaba356dadce90fc23fc7494a83e320a03'
+          $event = Get-Content $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+          if ($event.pull_request.base.sha -cne $product) { throw 'Refreshed product source changed' }
+          if ((git rev-parse 'HEAD^1') -cne $product) { throw 'Unexpected first parent for review checkout' }
+          if ((git rev-parse 'HEAD^2') -cne $event.pull_request.head.sha) { throw 'Unexpected review head parent' }
+          $allowed = @(
+            '.github/workflows/review-beta5-guarded-offline.yml',
+            'docs/GEN2_BETA5_GUARDED_REVIEW.md',
+            'nextgen/desktop/desktop-ready.mjs',
+            'nextgen/desktop/src-tauri/Cargo.lock',
+            'nextgen/desktop/src-tauri/Cargo.toml',
+            'nextgen/desktop/src-tauri/build.rs',
+            'nextgen/desktop/src-tauri/tauri.conf.json',
+            'nextgen/desktop/stage-assets.mjs',
+            'nextgen/workbench/src/evergreen-review.txt'
+          )
+          $guardPaths = @(git -C ../.. ls-tree -r --name-only HEAD nextgen/release-checks/evergreen-guard)
+          $allowed += $guardPaths
+          $changed = @(git -C ../.. diff --name-only $product HEAD)
+          if (@(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected review overlay paths' }
+          if ($guardPaths.Count -ne 12) { throw 'Unexpected guard source count' }
+          foreach ($key in @('TAURI_UPDATER_PUBLIC_KEY','TAURI_SIGNING_PRIVATE_KEY','TAURI_SIGNING_PRIVATE_KEY_PASSWORD','TAURI_SIGNING_PRIVATE_KEY_PATH')) {
+            if ([Environment]::GetEnvironmentVariable($key)) { throw 'Signing inputs are forbidden in review CI' }
+          }
+          $prior = '8e07b9eaf2b44eb99c1013739e120d8932dcb827'
+          if ((git rev-parse 'v1.1.0-beta.4^{commit}') -cne $prior) { throw 'Prior public source ref changed' }
+          $pins = @{
+            'nextgen/release-checks/evergreen-guard/README.md' = '396f9d9e3b53150afe90c83f86791d85dde45db6'
+            'nextgen/release-checks/evergreen-guard/UPSTREAM-LICENSE-MIT.txt' = 'b08530d59433b3060f4fad8751ac2610c0b0aff3'
+            'nextgen/release-checks/evergreen-guard/audit_setup_payload.py' = '88de91d40db67b6a0396d6caea0c86fe5dfbf71a'
+            'nextgen/release-checks/evergreen-guard/guard_template.py' = '7ddff7b02fdfc4bb37e1a39586426bf323b897b6'
+            'nextgen/release-checks/evergreen-guard/guarded-installer.nsi' = '8e9cf9dca06761ac83db64ec348880cf4d07fc46'
+            'nextgen/release-checks/evergreen-guard/offline_contract.py' = '8a90de2516f33b0b85759ddfe4a17258d4d3890e'
+            'nextgen/release-checks/evergreen-guard/test_actual_setup_refusal.ps1' = 'fab437b548c496ae1fc1f6b4fbb5be7a63743bc0'
+            'nextgen/release-checks/evergreen-guard/test_guard_template.py' = 'c03ee27598e7812d086e9b4d0765f9b9b01967e8'
+            'nextgen/release-checks/evergreen-guard/test_interactive_agreement.ps1' = 'ffd53fe40c6bd9673e3dca10c0d544283d490234'
+            'nextgen/release-checks/evergreen-guard/test_offline_prerequisite.ps1' = '6bba94d5da7552f311dc30f5e27658d9f8d1fcc5'
+            'nextgen/release-checks/evergreen-guard/test_setup_payload.ps1' = 'f11dcf9c1c6edabde8c64282e0c9e0f6ad81bfd0'
+            'nextgen/release-checks/evergreen-guard/upstream-installer.nsi' = '75efe3da953fb6914a08359705d94d9ee8732542'
+            'nextgen/workbench/src/evergreen-review.txt' = '5755abcb42304be8d3a74c543fa81dea1b730d31'
+          }
+          foreach ($path in $pins.Keys) {
+            if ((git rev-parse "${prior}:$path") -cne $pins[$path] -or (git rev-parse "HEAD:$path") -cne $pins[$path]) { throw "Guard or agreement source differs from the prior reviewed blob: $path" }
+          }
+          $template = python -c "import hashlib,subprocess;print(hashlib.sha256(subprocess.check_output(['git','show','${prior}:nextgen/release-checks/evergreen-guard/guarded-installer.nsi'])).hexdigest())"
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot hash reviewed template' }
+          $agreement = python -c "import hashlib,subprocess;print(hashlib.sha256(subprocess.check_output(['git','show','${prior}:nextgen/workbench/src/evergreen-review.txt'])).hexdigest())"
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot hash reviewed agreement' }
+          python ../audit/check_guarded_setup_source.py --source-repo ../.. --checkout (git rev-parse HEAD) --tree (git rev-parse 'HEAD^{tree}') --channel beta --version 1.1.0-beta.5 --template-sha256 $template --agreement-sha256 $agreement | Out-File evidence/candidate-source-preflight.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Guarded source preflight failed' }
+      - name: Build React workbench
+        working-directory: nextgen/workbench
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency installation failed' }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'React build failed' }
+      - name: Record toolchain, test core and bundle Rust license notices
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          rustc --version | Out-File evidence/toolchain.txt
+          cargo --version | Out-File evidence/toolchain.txt -Append
+          node --version | Out-File evidence/toolchain.txt -Append
+          python --version | Out-File evidence/toolchain.txt -Append
+          cargo test --locked --manifest-path ../core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Rust core tests failed' }
+
+          Copy-Item ../workbench/package-lock.json evidence/package-lock.json
+          python -m unittest discover -s ../audit -p 'test_*.py'
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Rust inventory and notice tests failed' }
+
+          # Generate notices before staging; stage-assets preserves them and checks Cargo.lock freshness.
+          python ../audit/windows_rust_notices.py --output src-tauri/notices/rust
+          if ($LASTEXITCODE -ne 0) { throw 'Rust third-party license notice bundle failed' }
+          $mpl = 'src-tauri/notices/mpl-source'
+          New-Item -ItemType Directory -Force $mpl | Out-Null
+          $crate = Join-Path $mpl 'option-ext-0.2.0.crate'
+          curl.exe --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --max-time 120 --output $crate 'https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate'
+          if ($LASTEXITCODE -ne 0) { throw 'MPL source download failed' }
+          if ((Get-FileHash $crate -Algorithm SHA256).Hash.ToLowerInvariant() -cne '04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d') { throw 'MPL source digest mismatch' }
+          @'
+          option-ext 0.2.0 is used unmodified under MPL-2.0.
+          The exact Cargo.lock-verified source archive accompanies this distribution.
+          Upstream: https://crates.io/crates/option-ext/0.2.0
+          License: https://www.mozilla.org/MPL/2.0/
+          DOMPurify 3.5.1 is used under the Apache-2.0 alternative in its dual license.
+          Setup embeds the unmodified Microsoft WebView2 Evergreen Standalone Installer and installs it only when needed. No new Portable package is offered. See Microsoft distribution guidance: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+          '@ | Set-Content -Encoding utf8 (Join-Path $mpl 'SOURCES.txt')
+          node stage-assets.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend staging or Rust notice lock verification failed' }
+
+          Copy-Item src-tauri/notices/npm-production-inventory.json evidence/npm-production-inventory.json
+          Copy-Item src-tauri/notices/rust/index.json evidence/windows-rust-notice-index.json
+          Copy-Item src-tauri/notices/rust/THIRD_PARTY_RUST_NOTICES.txt evidence/THIRD_PARTY_RUST_NOTICES.txt
+          Copy-Item src-tauri/notices/rust/SOURCES.md evidence/rust-license-sources.md
+          Copy-Item src-tauri/icons/brand-icon-evidence.json evidence/brand-icon-evidence.json
+          Copy-Item src-tauri/icons/icon.ico evidence/brand.ico
+          Copy-Item ../workbench/src/brand.svg evidence/brand.svg
+          Copy-Item src-tauri/Cargo.lock evidence/Cargo.lock
+
+          cargo metadata --locked --format-version 1 --manifest-path src-tauri/Cargo.toml | Out-File evidence/cargo-metadata.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Cargo metadata failed' }
+          python ../audit/windows_rust_inventory.py | Out-File evidence/windows-rust-inventory.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Windows x64 Rust dependency inventory failed' }
+
+          $inventory = Get-Content evidence/windows-rust-inventory.json -Raw | ConvertFrom-Json
+          if ($inventory.target -ne 'x86_64-pc-windows-msvc') { throw 'Unexpected inventory target' }
+          if ($inventory.feature_profile -ne 'default + tauri/custom-protocol') { throw 'Unexpected Tauri feature profile' }
+          if ($inventory.packages.Count -lt 1) { throw 'Empty Rust dependency inventory' }
+          $missing = @($inventory.packages | Where-Object { !$_.license_expression -and !$_.license_file_declared })
+          if ($missing.Count -gt 0) { throw ('Packages without license declarations: ' + (($missing | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
+          $withoutText = @($inventory.packages_missing_license_text)
+          if ($withoutText.Count -gt 0) { throw ('Packages without bundled license text: ' + (($withoutText | ForEach-Object { $_.name + '@' + $_.version }) -join ', ')) }
+          foreach ($package in $inventory.packages) {
+            foreach ($licenseFile in $package.license_text_files) {
+              if ($licenseFile.sha256 -notmatch '^[0-9a-f]{64}$') { throw ('Invalid license text hash: ' + $package.name + '/' + $licenseFile.path) }
+            }
+          }
+          $legacySyntax = @($inventory.packages_with_legacy_license_syntax)
+          @{
+            target = $inventory.target
+            feature_profile = $inventory.feature_profile
+            package_count = $inventory.packages.Count
+            packages_missing_license_text = $withoutText
+            packages_with_legacy_license_syntax = $legacySyntax
+          } | ConvertTo-Json -Depth 8 | Out-File evidence/windows-rust-license-review.json -Encoding utf8
+          Write-Host ("Rust packages: {0}; license files: {1}; legacy slash declarations requiring review: {2}" -f $inventory.packages.Count, (($inventory.packages | ForEach-Object { $_.license_text_files.Count } | Measure-Object -Sum).Sum), $legacySyntax.Count)
+
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop native export tests failed' }
+      - name: Verify offline WebView2 configuration
+        shell: pwsh
+        run: |
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          if ($config.identifier -cne 'io.manostudio.gen2.beta' -or $config.productName -cne 'Mano Studio Gen2 Beta' -or $config.version -cne '1.1.0-beta.5' -or $config.bundle.windows.nsis.startMenuFolder -cne 'Mano Studio Gen2 Beta') { throw 'Beta identity mismatch' }
+          if ($config.bundle.windows.webviewInstallMode.type -cne 'offlineInstaller' -or $config.bundle.windows.webviewInstallMode.silent -ne $true) { throw 'Offline WebView2 installer configuration required' }
+      - name: Verify the exact tested early-guard template before build
+        shell: pwsh
+        run: |
+          Push-Location ../release-checks/evergreen-guard
+          try {
+            python -m unittest -v test_guard_template
+            if ($LASTEXITCODE -ne 0) { throw 'Guard source tests failed' }
+            python guard_template.py --template "$env:RUNNER_TEMP/expected-guarded-installer.nsi"
+            if ($LASTEXITCODE -ne 0) { throw 'Guard generation failed' }
+            $actual = (Get-Content guarded-installer.nsi -Raw).Replace("`r`n","`n")
+            $expected = (Get-Content "$env:RUNNER_TEMP/expected-guarded-installer.nsi" -Raw).Replace("`r`n","`n")
+            if ($actual -cne $expected) { throw 'Guarded template differs from pinned generator' }
+          } finally { Pop-Location }
+      - name: Build Windows NSIS Beta candidate
+        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles nsis --no-sign -- --locked
+      - name: Verify resolved lock unchanged and compute package hash
+        shell: pwsh
+        run: |
+          if ((Get-FileHash ../workbench/package-lock.json).Hash -ne (Get-FileHash evidence/package-lock.json).Hash) { throw 'Frontend lock changed during build' }
+          if ((Get-FileHash src-tauri/Cargo.lock).Hash -ne (Get-FileHash evidence/Cargo.lock).Hash) { throw 'Dependency lock changed during build' }
+          git diff --exit-code -- ../workbench/package-lock.json src-tauri/Cargo.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Committed locks changed' }
+          Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe' | Get-FileHash -Algorithm SHA256 | ConvertTo-Json | Out-File evidence/setup-sha256.json -Encoding utf8
+      - name: Verify actual rendered agreement and early guard
+        shell: pwsh
+        run: |
+          $cfg = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $src = Join-Path 'src-tauri' $cfg.bundle.licenseFile
+          $notice = 'src-tauri/notices/Evergreen-Agreement.txt'
+          if (!(Test-Path $src) -or !(Test-Path $notice)) { throw 'Agreement source or staged notice missing' }
+          if ((Get-FileHash $src).Hash -cne (Get-FileHash $notice).Hash) { throw 'Agreement notice differs from source' }
+          $scripts = @(Get-ChildItem src-tauri/target -Recurse -File -Filter 'installer.nsi' | Where-Object { (Get-Content $_.FullName -Raw) -match 'MUI_PAGE_LICENSE' })
+          if ($scripts.Count -ne 1) { throw 'Generated NSIS license page not uniquely observed' }
+          $text = (Get-Content $scripts[0].FullName -Raw).Replace("`r`n","`n")
+          $license = Join-Path $scripts[0].Directory.FullName 'license_file'
+          if (!(Test-Path -LiteralPath $license -PathType Leaf)) { throw 'Tauri rendered agreement file missing' }
+          if ([IO.File]::ReadAllText((Resolve-Path $license).Path) -cne [IO.File]::ReadAllText((Resolve-Path $src).Path)) { throw 'Rendered agreement text mismatch' }
+          foreach ($marker in @('!define MUI_LICENSEPAGE_CHECKBOX','!define MUI_PAGE_CUSTOMFUNCTION_LEAVE ManoLicenseLeave','Function ManoRequireAgreement','StrCpy $ManoAgreementAccepted 0','SetErrorLevel 2')) {
+            if (!$text.Contains($marker)) { throw "Rendered guard missing: $marker" }
+          }
+          foreach ($section in @('Function PageLeaveReinstall','Section WebView2','Section Install')) {
+            if (!$text.Contains($section+"`n  Call ManoRequireAgreement")) { throw "Guard not first in $section" }
+          }
+          $init = $text.Substring($text.IndexOf('Function .onInit'))
+          if ($init.IndexOf('SetErrorLevel 2') -lt 0 -or $init.IndexOf('SetErrorLevel 2') -gt $init.IndexOf('!insertmacro SetContext')) { throw 'Rendered early refusal missing' }
+          @{channel='beta';agreement_sha256=(Get-FileHash $src -Algorithm SHA256).Hash.ToLowerInvariant();rendered_guard=$true;publisher_assent=$false;prior_agreement_source='8e07b9eaf2b44eb99c1013739e120d8932dcb827';actual_end_user_assent=$false;publication_approved=$false} | ConvertTo-Json | Set-Content -Encoding utf8 evidence/evergreen-agreement-review.json
+      - name: Verify offline prerequisite member and compiled synthetic skip/install decision
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          & ../release-checks/evergreen-guard/test_offline_prerequisite.ps1 -Channel beta -Setup $setups[0].FullName -Evidence evidence
+      - name: Require exact independently reviewed Microsoft payload
+        shell: pwsh
+        run: |
+          $runtime=Get-Content evidence/offline-prerequisite-review.json -Raw | ConvertFrom-Json
+          if ($runtime.runtime_sha256 -cne '00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb' -or $runtime.runtime_bytes -ne 295406344) { throw 'New vendor payload requires separate review' }
+      - name: Independently extract actual application and agreement from exact Setup
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          & ../release-checks/evergreen-guard/test_setup_payload.ps1 -Channel beta -Setup $setups[0].FullName -Evidence evidence
+      - name: Exercise actual built Setup refusal without accepting terms
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          & ../release-checks/evergreen-guard/test_actual_setup_refusal.ps1 -Channel beta -Setup $setups[0].FullName -Evidence evidence/evergreen-setup-refusal.json
+      - name: Verify actual Setup interactive cancellation and back navigation
+        shell: pwsh
+        run: |
+          $setups = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1) { throw 'Expected one exact Setup' }
+          $exe = $setups[0].FullName
+          $prior = Get-Content evidence/evergreen-setup-refusal.json -Raw | ConvertFrom-Json
+          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (!$prior.completed -or $prior.setup_sha256 -cne $sha) { throw 'Setup differs from refusal-tested bytes' }
+          & ../release-checks/evergreen-guard/test_interactive_agreement.ps1 -Mode actual-cancel -Installer $exe -Evidence evidence/evergreen-interactive-cancel.json
+          $result = Get-Content evidence/evergreen-interactive-cancel.json -Raw | ConvertFrom-Json
+          if (!$result.completed -or $result.setup_sha256 -cne $sha -or $result.cases.Count -ne 2) { throw 'Incomplete interactive cancellation evidence' }
+          foreach ($case in $result.cases) {
+            if (!$case.unchecked_initially -or !$case.forward_disabled -or $case.target_created -or !$case.sampled_registry_unchanged -or !$case.document_unchanged -or $case.actual_terms_accepted) { throw 'Unexpected cancellation outcome' }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: beta5-guarded-offline-evidence
+          path: |
+            nextgen/desktop/evidence/candidate-source-preflight.json
+            nextgen/desktop/evidence/evergreen-agreement-review.json
+            nextgen/desktop/evidence/evergreen-setup-refusal.json
+            nextgen/desktop/evidence/evergreen-interactive-cancel.json
+            nextgen/desktop/evidence/setup-sha256.json
+            nextgen/desktop/evidence/offline-prerequisite-review.json
+            nextgen/desktop/evidence/offline-nsis-listing.txt
+            nextgen/desktop/evidence/guarded-setup-payload-review.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Retain exact successful candidate for manual guest qualification (not a release)
+        if: success()
+        shell: pwsh
+        run: |
+          $payload=Get-Content evidence/guarded-setup-payload-review.json -Raw | ConvertFrom-Json
+          if ($payload.setup_signature_status -cne 'NotSigned' -or $payload.exe_signature_status -cne 'NotSigned') { throw 'Review must remain unsigned' }
+          $setups=@(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*setup.exe')
+          if ($setups.Count -ne 1 -or !$payload.completed) { throw 'Incomplete candidate' }
+          $hash=(Get-FileHash $setups[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -cne $payload.setup_sha256) { throw 'Candidate changed after review' }
+          New-Item -ItemType Directory -Path candidate-review | Out-Null
+          $name='ManoStudio-Setup-v1.1.0-beta.5-x64.exe'
+          Copy-Item -LiteralPath $setups[0].FullName -Destination (Join-Path candidate-review $name)
+          "$hash  $name" | Set-Content -Encoding ascii (Join-Path candidate-review "$name.sha256")
+          Copy-Item evidence/candidate-source-preflight.json candidate-review/
+          Copy-Item evidence/evergreen-agreement-review.json candidate-review/
+          Copy-Item evidence/guarded-setup-payload-review.json candidate-review/
+          Copy-Item evidence/offline-prerequisite-review.json candidate-review/
+          'REVIEW CANDIDATE ONLY. Not a public release. Unsigned. Prior publisher decision was limited to the old versions and is not carried forward. New publisher decision, independent byte audit, real disconnected missing/present-runtime guest acceptance and upgrade/data preservation are pending. Do not install on an ordinary workstation. User must personally accept the agreement; no automatic installation.' | Set-Content -Encoding utf8 candidate-review/REVIEW-ONLY.txt
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: beta5-guarded-offline-candidate-not-release
+          path: nextgen/desktop/candidate-review/
+          if-no-files-found: error
+          retention-days: 14
