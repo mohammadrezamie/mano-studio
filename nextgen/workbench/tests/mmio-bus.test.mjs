@@ -197,6 +197,13 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-debug-resume").click();assert.equal(await get("cpu-debug-reason").getAttribute("data-reason"),"watchpoint");assert.equal(await get("cpu-debug-WATCH").textContent(),"1002");
     await get("cpu-word-lab").locator("button").filter({hasText:/^1$/}).click();assert.equal(await get("cpu-debug-LIVE-PC").textContent(),"0000000C");
     await get("cpu-debug-step").click();assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");assert.equal(await get("cpu-debug-RETIRED").textContent(),"4");
+    await get("cpu-debug-back").click();assert.equal(await get("cpu-debug-reason").getAttribute("data-reason"),"rewound");assert.equal(await get("cpu-debug-LIVE-PC").textContent(),"0000000C");
+    await get("cpu-debug-delta").locator("summary").click();assert.equal(await get("cpu-debug-delta-ram-1000").textContent(),"RAM 1000002A");
+    await get("cpu-debug-back").click();assert.equal(await get("cpu-debug-LIVE-PC").textContent(),"00000008");assert.equal(await get("cpu-debug-RETIRED").textContent(),"2");
+    await get("cpu-debug-step").click();assert.equal(await get("cpu-debug-reason").getAttribute("data-reason"),"watchpoint");
+    await get("cpu-word-lab").locator("button").filter({hasText:/^1$/}).click();await get("cpu-debug-restore-selected").click();assert.equal(await get("cpu-debug-LIVE-PC").textContent(),"00000004");
+    await get("cpu-debug-restore-initial").click();assert.equal(await get("cpu-debug-EVENTS").textContent(),"0");
+    await get("cpu-debug-step").click();assert.equal(await get("cpu-debug-RETIRED").textContent(),"1");
     await get("cpu-debug-breaks").fill("0002");assert.equal(await get("cpu-debug-invalid").count(),1);assert.equal(await get("cpu-word-run").isDisabled(),true);
     await get("cpu-debug-breaks").fill("");await get("cpu-debug-reset").click();assert.equal(await get("cpu-word-status").count(),0);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
