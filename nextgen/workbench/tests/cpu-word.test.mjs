@@ -95,3 +95,62 @@ test("Labels, whitespace and explicit fail-closed diagnostics",()=>{
  }
  const bad=assembleCpuWords("addi x1,x0,1\n# comment\naddi x2,x0,2048");assert.equal(bad.error.line,3);
 });
+
+test("Expanded integer instructions: literal words, signedness and wrapping",()=>{
+ const vectors=[
+ ["auipc x3,1",0x00001197,0x1008],["slti x3,x1,0",0x0000a193,1],["sltiu x3,x1,0",0x0000b193,0],
+ ["xori x3,x1,1",0x0010c193,0xfffffffe],["ori x3,x1,0",0x0000e193,0xffffffff],["andi x3,x1,127",0x07f0f193,127],
+ ["slli x3,x1,31",0x01f09193,0x80000000],["srli x3,x1,31",0x01f0d193,1],["srai x3,x1,31",0x41f0d193,0xffffffff],
+ ["sll x3,x1,x2",0x002091b3,0xffffffe0],["slt x3,x1,x2",0x0020a1b3,1],["sltu x3,x1,x2",0x0020b1b3,0],
+ ["srl x3,x1,x2",0x0020d1b3,0x07ffffff],["sra x3,x1,x2",0x4020d1b3,0xffffffff]];
+ for(const [source,word,expected] of vectors){
+  assert.deepEqual(assembleCpuWords(source).words,[word]);const t=run(0xfff00093,0x00500113,word);
+  assert.equal(t.status,"image-end");assert.equal(t.registers[3],expected);
+ }
+ for(const word of [0x02009193,0x0200d193,0x40009193,0x4020a1b3,0x00002063,0x00003063,0x00003083,0x00006083,0x00003023]){
+  const t=run(word);assert.equal(t.status,"unsupported-instruction");assert.equal(t.retired,0);assert.equal(t.bus.timer.cycles,0);
+ }
+});
+test("All shift counts and signed/unsigned comparison boundary combinations",()=>{
+ for(const a of [0,1,0x7fffffff,0x80000000,0xffffffff,0x12345678,0x87654321]){
+  const upper=((a+0x800)>>>12)&0xfffff,low=(a<<20)>>20;
+  const init=[((upper<<12)|0xb7)>>>0,((low<<20)|0x8093)>>>0];
+  for(let n=0;n<32;n++){
+   const k=n+32;
+   const source=["addi x2,x0,"+k,"sll x3,x1,x2","srl x4,x1,x2","sra x5,x1,x2","slli x6,x1,"+n,"srli x7,x1,"+n,"srai x8,x1,"+n].join("\n");
+   const t=runCpuWords(init.concat(assembleCpuWords(source).words));
+   const left=Number((BigInt(a)*2n**BigInt(n))&0xffffffffn),right=Math.floor(a/2**n);
+   const signed=a>=2**31?a-2**32:a,arithmetic=Math.floor(signed/2**n)>>>0;
+   assert.deepEqual(t.registers.slice(3,9),[left,right,arithmetic,left,right,arithmetic]);
+  }
+ }
+ for(const a of [-2048,-1,0,1,2047])for(const b of [-2048,-1,0,1,2047]){
+  const t=runCpuWords(assembleCpuWords("addi x1,x0,"+a+"\naddi x2,x0,"+b+"\nslt x3,x1,x2\nsltu x4,x1,x2\nslti x5,x1,"+b+"\nsltiu x6,x1,"+b).words);
+  const signed=Number(a<b),unsigned=Number((a>>>0)<(b>>>0));assert.deepEqual(t.registers.slice(3,7),[signed,unsigned,signed,unsigned]);
+  for(const [op,taken] of [["blt",a<b],["bge",a>=b],["bltu",(a>>>0)<(b>>>0)],["bgeu",(a>>>0)>=(b>>>0)]]){
+   const z=runCpuWords(assembleCpuWords("addi x1,x0,"+a+"\naddi x2,x0,"+b+"\n"+op+" x1,x2,done\naddi x3,x0,1\ndone:").words);
+   assert.equal(z.registers[3],taken?0:1);assert.equal(z.retired,taken?3:4);
+  }
+ }
+ const branchVectors=[["blt x1,x2,8",0x0020c463],["bge x1,x2,8",0x0020d463],["bltu x1,x2,8",0x0020e463],["bgeu x1,x2,8",0x0020f463]];
+ for(const [s,w] of branchVectors)assert.deepEqual(assembleCpuWords(s).words,[w]);
+});
+test("Byte and halfword memory transfers use little endian, sign extension and atomic rejections",()=>{
+ const v=[["lb x3,0(x1)",0x00008183],["lh x3,0(x1)",0x00009183],["lbu x3,0(x1)",0x0000c183],["lhu x3,0(x1)",0x0000d183],["sb x2,1(x1)",0x002080a3],["sh x2,2(x1)",0x00209123]];
+ for(const [s,w] of v)assert.deepEqual(assembleCpuWords(s).words,[w]);
+ for(let i=0;i<256;i++){
+  const t=runCpuWords(assembleCpuWords("lui x1,1\naddi x2,x0,"+(i-256)+"\nsb x2,1(x1)\nlb x3,1(x1)\nlbu x4,1(x1)\nlw x5,0(x1)").words);
+  assert.equal(t.registers[3],(i<128?i:i-256)>>>0);assert.equal(t.registers[4],i);assert.equal(t.registers[5],i*256);assert.deepEqual(t.bus.ram.slice(0,4),[0,i,0,0]);
+ }
+ for(const i of [0,1,0x7fff,0x8000,0xffff,0x1234,0xabcd]){
+  const hi=(i+2048)>>>12,lo=(i<<20)>>20;
+  const t=runCpuWords(assembleCpuWords("lui x1,1\nlui x2,"+hi+"\naddi x2,x2,"+lo+"\nsh x2,2(x1)\nlh x3,2(x1)\nlhu x4,2(x1)\nlw x5,0(x1)").words);
+  assert.equal(t.registers[3],(i<32768?i:i-65536)>>>0);assert.equal(t.registers[4],i);assert.equal(t.registers[5],(i*65536)>>>0);
+ }
+ for(const [s,status] of [["sh x2,1(x1)","unaligned"],["lh x3,255(x1)","unaligned"],["sb x2,256(x1)","unmapped"]]){
+  const t=runCpuWords(assembleCpuWords("lui x1,1\naddi x2,x0,-1\n"+s).words);
+  assert.equal(t.status,"data-access");assert.equal(t.frames[2].access.status,status);assert.equal(t.retired,2);assert.equal(t.bus.ram.every(x=>x===0),true);
+ }
+ const mmio=runCpuWords(assembleCpuWords("lui x1,2\nsb x0,4(x1)").words);assert.equal(mmio.frames[1].access.status,"device-width");assert.equal(mmio.bus.output,0);
+ for(const s of ["slli x1,x2,32","srai x1,x2,-1","srli x1,x2,0x20"])assert.equal(assembleCpuWords(s).error.code,"range");
+});
