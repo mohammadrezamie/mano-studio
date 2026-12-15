@@ -94,3 +94,11 @@ Read-only Home previews take keyboard focus when the file-open action still
 owns it. If someone moved to a different control while the file was reading,
 the preview still opens but does not interrupt that control or its input.
 Closing the preview by keyboard returns focus to Open saved project.
+
+Retrying a translation of the same draft and mode keeps its last successful
+listing visible while the local engine responds. If the invocation is
+interrupted, the editor labels that earlier listing and lets the user make
+an explicit copy or save; transferring it to another workspace stays
+disabled until a successful retry. A malformed native reply or a source
+diagnostic still fails closed, and editing source or format clears the
+earlier output. A late reply cannot revive output from a superseded draft.
