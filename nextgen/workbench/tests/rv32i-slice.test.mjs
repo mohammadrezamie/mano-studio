@@ -42,6 +42,36 @@ test("Branches, link, sign extension, faults, timer and IRQ bus",()=>{
  assert.equal(irq.registers[5],1);assert.equal(irq.bus.controller.active,0);assert.equal(irq.bus.controller.irq,true); // period one reasserts on next teaching tick
  for(const s of ["","1234","00000000 00000000","ZZZZZZZZ","00000013\n".repeat(129)])assert.notEqual(parseRvWords(s).error,null);
 });
+test("All immediate ALU families, six branch conditions and indirect jump",()=>{
+ const values=[0,1,31,32,0x7fffffff,0x80000000,0xffffffff,0xdeadbeef];
+ const imms=[-2048,-129,-1,0,1,31,127,2047];
+ for(const a of values)for(const i of imms){
+  const v=BigInt(a),k=BigInt(i),signed=BigInt.asIntN(32,v);
+  for(const [f,expected] of [[0,v+k],[2,BigInt(signed<k)],[3,BigInt(v<BigInt.asUintN(32,k))],[4,v^k],[6,v|k],[7,v&k]]){
+   const t=runRv([...li(a,1),I(i,1,f,2)]);
+   assert.equal(t.registers[2],Number(BigInt.asUintN(32,expected)));
+  }
+ }
+ for(const a of values)for(let sh=0;sh<32;sh++){
+  const v=BigInt(a),n=BigInt(sh);
+  for(const [imm,f,expected] of [[sh,1,v<<n],[sh,5,v>>n],[1024+sh,5,BigInt.asIntN(32,v)>>n]]){
+   assert.equal(runRv([...li(a,1),I(imm,1,f,2)]).registers[2],Number(BigInt.asUintN(32,expected)));
+  }
+ }
+ for(const a of values)for(const b of values)for(const [f,take] of [[0,a===b],[1,a!==b],[4,(a|0)<(b|0)],[5,(a|0)>=(b|0)],[6,a<b],[7,a>=b]]){
+  const t=runRv([...li(a,1),...li(b,2),B(8,2,1,f),I(1,0,0,3),I(1,0,0,4)]);
+  assert.equal(t.registers[3],Number(!take));assert.equal(t.registers[4],1);
+ }
+ const jalr=runRv([I(13,0,0,1),I(0,1,0,1,0x67),I(99,0,0,2),I(7,0,0,2)]);
+ assert.equal(jalr.registers[1],8);assert.equal(jalr.registers[2],7);
+ const auipc=runRv([I(0,0,0,0),U(0xfffff,3,0x17)]);
+ assert.equal(auipc.registers[3],0xfffff004);
+ const noBranch=runRv([I(1,0,0,1),B(2,0,1,0)]);
+ assert.equal(noBranch.status,"image-end");
+ assert.equal(runRv([I(3,0,0,1),I(0,1,0,2,0x67)]).status,"instruction-alignment");
+ const full=runRv(Array.from({length:128},()=>I(0,0,2,0,3)));
+ assert.equal(full.frames.length,128);assert.equal(full.bus.timer.cycles,128);assert.equal(full.status,"image-end");
+});
 test("Bilingual RV32 machine words and shared bus browser journey",async()=>{
  const origin="http://127.0.0.1:46629",server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","46629","--strictPort"],{stdio:"ignore"});
  let browser;
