@@ -1,3 +1,5 @@
+import {CancelSourceRead} from "./CancelSourceRead";
+import {useAcademyProjectRead} from "./useAcademyProjectRead";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {fields,encode,decode,parseImage,hex,demoControl,demoMemory} from "./microprogram-image.js";
@@ -35,6 +37,7 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  const [pending,setPending]=useState<Replacement|null>(offer??null),[fileBusy,setFileBusy]=useState(false),[fileStatus,setFileStatus]=useState("");
  const file=useRef<HTMLInputElement>(null),keep=useRef<HTMLButtonElement>(null),open=useRef<HTMLButtonElement>(null),reset=useRef<HTMLButtonElement>(null),fileLock=useRef(false),restore=useRef<"open"|"reset"|null>(null),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ const projectRead=useAcademyProjectRead(open);
  const trackProjectSaveFocus=useNativeSaveFocus(Boolean(invoke)&&!pending,fileBusy);
  useEffect(()=>{
   if(pending){
@@ -53,7 +56,16 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  function editControl(v:string){invalidate();assemblyTicket.current++;setAssembling(false);setAssemblyStatus("");setControl(v);}
  async function assemble(){if(!invoke||assembling)return;const token=++assemblyTicket.current;setAssembling(true);setAssemblyError("");setAssemblyStatus("");try{const a=await invoke<{words:[number,number][];source_lines:[number,number][]}>("assemble_microprogram",{source:symbolic});if(token!==assemblyTicket.current)return;if(!Array.isArray(a.words)||a.words.length<1||a.words.length>128||!Array.isArray(a.source_lines)||a.source_lines.length!==a.words.length)throw Error("MICRO_ASSEMBLY_RESPONSE");const image=a.words.map(([loc,word])=>hex(loc)+":"+hex(word,5)).join("\n");parseImage(image,128,1048576);editControl(image);setAssemblyStatus(String(a.words.length));}catch(e){if(token===assemblyTicket.current){const d=e as {line?:number;code?:string};setAssemblyError(d?.code?d.code+" · "+String(d.line??0):String(e));}}finally{if(token===assemblyTicket.current)setAssembling(false);}}
  const current=():MicroProject=>({symbolic,control,memory,registers:regs,steps,watch});
- async function loadProject(f:File|undefined){if(!f||fileLock.current||pending||busy||assembling)return;setFileStatus("");if(!/\.mano$/i.test(f.name)||f.size>MICRO_PROJECT_LIMIT){setFileStatus("invalid");return;}fileLock.current=true;setFileBusy(true);try{const next=readSavedProject(await f.arrayBuffer(),f.name);if(next.kind!=="microprogram")throw Error("PROJECT_FORMAT");if(alive.current)setPending({name:next.name,project:next.project});}catch{if(alive.current)setFileStatus("invalid");}finally{fileLock.current=false;if(alive.current)setFileBusy(false);}}
+ async function loadProject(f:File|undefined){
+  if(!f||fileLock.current||projectRead.isReading()||pending||busy||assembling)return;
+  if(!/\.mano$/i.test(f.name)||f.size>MICRO_PROJECT_LIMIT){setFileStatus("invalid");return;}
+  await projectRead.start(f,bytes=>{
+   const next=readSavedProject(bytes,f.name);
+   if(next.kind!=="microprogram")throw Error("PROJECT_FORMAT");
+   return {name:next.name,project:next.project};
+  },setPending,status=>setFileStatus(status??""));
+ }
+
  function cancelFile(){
   if(!pending)return;
   restore.current=pending.name===null?"reset":"open";
@@ -68,12 +80,12 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
   applyInputs(pending.project);setFileStatus(pending.name===null?"":"loaded");cancelFile();
  }
  function requestReset(){
-  if(fileBusy||pending)return;
+  if(fileBusy||projectRead.isReading()||pending)return;
   if(equalMicroDraft(current(),exampleProject)){applyInputs(exampleProject);setFileStatus("");return;}
   setFileStatus("");setPending({name:null,project:exampleProject});
  }
  async function saveProject(button:HTMLButtonElement){
-  if(fileLock.current||pending||busy||assembling)return;
+  if(fileLock.current||projectRead.isReading()||pending||busy||assembling)return;
   const settleFocus=trackProjectSaveFocus(button);
   fileLock.current=true;setFileBusy(true);setFileStatus("");
   try{
@@ -95,7 +107,7 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  return <section className="learningPractice microLab" data-testid="micro-lab">
  <h2>{tr("Chapter 7 · Microprogrammed control","فصل ۷ · کنترل ریزبرنامه‌ای")}</h2>
  <p>{tr("A separate 20-bit control store, 7-bit CAR/SBR, 11-bit data addresses and 16-bit AC/DR. Every transfer samples the old state. SBR is one register, not a call stack.","حافظه کنترل ۲۰ بیتی مستقل، CAR و SBR هفت‌بیتی، آدرس داده ۱۱ بیتی و AC و DR شانزده‌بیتی. انتقال‌ها از وضعیت قبلی نمونه می‌گیرند. SBR پشته فراخوانی نیست.")}</p>
- <div className="microActions"><button ref={open} data-testid="micro-open" disabled={fileBusy||!!pending||busy||assembling} onClick={()=>file.current?.click()}>{tr("Open project","باز کردن پروژه")}</button><input ref={file} data-testid="micro-file" type="file" accept=".mano" hidden onChange={e=>{void loadProject(e.target.files?.[0]);e.target.value="";}}/><button data-testid="micro-save" aria-describedby={fileStatus?"micro-file-status":undefined} disabled={fileBusy||!!pending||busy||assembling} onClick={event=>void saveProject(event.currentTarget)}>{tr("Save project","ذخیره پروژه")}</button></div>
+ <div className="microActions"><button ref={open} data-testid="micro-open" disabled={fileBusy||projectRead.reading||!!pending||busy||assembling} onClick={()=>file.current?.click()}>{tr("Open project","باز کردن پروژه")}</button>{projectRead.reading&&<CancelSourceRead scope="micro" testId="micro-cancel-project-read" lang={lang} buttonRef={projectRead.cancelButton} onCancel={()=>projectRead.cancel(setFileStatus)}/>}<input ref={file} data-testid="micro-file" type="file" accept=".mano" hidden onChange={e=>{void loadProject(e.target.files?.[0]);e.target.value="";}}/><button data-testid="micro-save" aria-describedby={fileStatus?"micro-file-status":undefined} disabled={fileBusy||projectRead.reading||!!pending||busy||assembling} onClick={event=>void saveProject(event.currentTarget)}>{tr("Save project","ذخیره پروژه")}</button></div>
  <p className="hint">{tr("Project files preserve editable inputs, even invalid drafts. Re-run to compute results; no live snapshot or trace is saved.","فایل پروژه ورودی‌های قابل ویرایش، حتی پیش‌نویس نامعتبر را حفظ می‌کند. برای نتیجه دوباره اجرا کنید؛ رد اجرا یا وضعیت زنده ذخیره نمی‌شود.")}</p>
  {pending&&<div role="group" aria-labelledby="micro-replacement-question" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();cancelFile();}}}>
   <p id="micro-replacement-question">{pending.name===null?tr("Replace current inputs with the original example?","ورودی‌های فعلی با مثال اولیه جایگزین شوند؟"):
@@ -105,9 +117,9 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  </div>}
  <LabDraftRecoveryNotice lab="microprogram" lang={lang} unavailable={recovery.problem==="unavailable"}
   protectedCopy={recovery.problem==="unreadable"?recovery.prepareReplacement:undefined}
-  active={!pending&&!fileBusy&&!busy&&!assembling} onReplaced={()=>open.current?.focus()}/>
- {fileStatus&&<p role="status" id="micro-file-status" data-testid="micro-file-status" data-state={fileStatus}>{(lang==="fa"?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus as "saved"|"cancelled"|"downloaded"|"invalid"|"error"|"loaded"]}</p>}
- <fieldset disabled={fileBusy||!!pending} className="microEditor"><details><summary>{tr("Symbolic microassembler","اسمبلر نمادین ریزبرنامه")}</summary><p>{tr("ORG and branch targets are decimal or explicitly 0x hexadecimal. Use labels, NEXT and comma-separated operations. Assembling replaces the control image only on success.","ORG و مقصد پرش ده‌دهی یا شانزدهی با پیشوند 0x هستند. از برچسب، NEXT و ریزعملیات جداشده با ویرگول استفاده کنید. فقط اسمبلی موفق تصویر حافظه کنترل را جایگزین می‌کند.")}</p><label>{tr("Symbolic source","متن نمادین")}<textarea data-testid="micro-symbolic" dir="ltr" rows={12} spellCheck={false} value={symbolic} onChange={e=>{assemblyTicket.current++;setAssembling(false);setSymbolic(e.target.value);setAssemblyError("");setAssemblyStatus("");}}/></label><button data-testid="micro-assemble" disabled={!invoke||assembling} onClick={assemble}>{tr("Assemble and replace control store","اسمبل و جایگزینی حافظه کنترل")}</button>{assemblyStatus&&<p role="status" data-testid="micro-assembly-status" dir="ltr">{assemblyStatus}</p>}{assemblyError&&<p role="alert" data-testid="micro-assembly-error" dir="ltr">{assemblyError}</p>}</details>
+  active={!pending&&!fileBusy&&!projectRead.reading&&!busy&&!assembling} onReplaced={()=>open.current?.focus()}/>
+ {fileStatus&&<p role="status" id="micro-file-status" data-testid="micro-file-status" data-state={fileStatus}>{(lang==="fa"?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{reading:"Reading project…","read-cancelled":"File read cancelled; inputs preserved.",saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus as "reading"|"read-cancelled"|"saved"|"cancelled"|"downloaded"|"invalid"|"error"|"loaded"]}</p>}
+ <fieldset disabled={fileBusy||projectRead.reading||!!pending} className="microEditor"><details><summary>{tr("Symbolic microassembler","اسمبلر نمادین ریزبرنامه")}</summary><p>{tr("ORG and branch targets are decimal or explicitly 0x hexadecimal. Use labels, NEXT and comma-separated operations. Assembling replaces the control image only on success.","ORG و مقصد پرش ده‌دهی یا شانزدهی با پیشوند 0x هستند. از برچسب، NEXT و ریزعملیات جداشده با ویرگول استفاده کنید. فقط اسمبلی موفق تصویر حافظه کنترل را جایگزین می‌کند.")}</p><label>{tr("Symbolic source","متن نمادین")}<textarea data-testid="micro-symbolic" dir="ltr" rows={12} spellCheck={false} value={symbolic} onChange={e=>{assemblyTicket.current++;setAssembling(false);setSymbolic(e.target.value);setAssemblyError("");setAssemblyStatus("");}}/></label><button data-testid="micro-assemble" disabled={!invoke||assembling} onClick={assemble}>{tr("Assemble and replace control store","اسمبل و جایگزینی حافظه کنترل")}</button>{assemblyStatus&&<p role="status" data-testid="micro-assembly-status" dir="ltr">{assemblyStatus}</p>}{assemblyError&&<p role="alert" data-testid="micro-assembly-error" dir="ltr">{assemblyError}</p>}</details>
  <div className="microInputs"><label>{tr("Control store · hex address:word","حافظه کنترل · آدرس:کلمه شانزدهی")}<textarea dir="ltr" spellCheck={false} rows={9} data-testid="micro-control" value={control} onChange={e=>editControl(e.target.value)}/></label>
  <label>{tr("Data memory · hex address:word","حافظه داده · آدرس:کلمه شانزدهی")}<textarea dir="ltr" rows={9} spellCheck={false} value={memory} onChange={e=>{invalidate();setMemory(e.target.value)}}/></label></div>
  <h3>{tr("Control-word builder","سازنده ریزدستور")}</h3>
