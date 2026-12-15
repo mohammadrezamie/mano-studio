@@ -11,9 +11,9 @@ const newSample=(clock=false):Sample=>({clock,reset:false,load:false,enable:true
 const defaultSamples=()=>[newSample(false),newSample(true),newSample(false),newSample(true),newSample(false),newSample(true)];
 export function RegisterLab({lang,active}:{lang:"en"|"fa";active:boolean}){
  const fa=lang==="fa";
- const [stored]=useState(readRegisterDraft);
+ const [recoveryRead]=useState(readRegisterDraft),stored=recoveryRead.value;
  const [kind,setKind]=useState<Kind>(stored?.kind??"COUNTER"),[width,setWidth]=useState(stored?.width??4),[initial,setInitial]=useState(stored?.initial??14),[samples,setSamples]=useState<Sample[]>(()=>stored?.samples??defaultSamples()),[frames,setFrames]=useState<Frame[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const recoveryUnavailable=useRememberSequentialDraft("register",{kind,width,initial,samples});
+ const recovery=useRememberSequentialDraft("register",{kind,width,initial,samples},recoveryRead);
  const revision=useRef(0);const max=2**width-1;
  const [pendingExample,setPendingExample]=useState(false);
  const exampleButton=useRef<HTMLButtonElement>(null);
@@ -42,7 +42,7 @@ export function RegisterLab({lang,active}:{lang:"en"|"fa";active:boolean}){
  return <section className="regLab" aria-label={fa?"آزمایش ثبات و شمارنده":"Register and counter experiment"}>
  <h2>{fa?"ثبات چندبیتی و شمارنده هم‌زمان":"Multi-bit register and synchronous counter"}</h2>
  <p className="hint">{fa?"در هر لبه بالارونده: ابتدا بازنشانی، سپس بارگذاری، سپس شمارش یا شیفت در صورت فعال بودن EN. در سایر نمونه‌ها مقدار حفظ می‌شود.":"At each rising edge: reset, then load, then count or shift if EN is active. At other samples the state holds."}</p>
- <LabDraftRecoveryNotice lab="register" lang={lang} unavailable={recoveryUnavailable}/>
+ <LabDraftRecoveryNotice lab="register" lang={lang} unavailable={recovery.problem==="unavailable"} protectedCopy={recovery.problem==="unreadable"?recovery.prepareReplacement:undefined} active={active&&!pendingExample} onReplaced={()=>exampleButton.current?.focus()}/>
  <div className="seqControls">
  <label>{fa?"نوع مدار":"Device"}<select data-testid="reg-kind" value={kind} onChange={e=>{invalidate();setKind(e.target.value as Kind);}}><option value="COUNTER">{fa?"شمارنده بالا/پایین":"Up/down counter"}</option><option value="LEFT">{fa?"شیفت چپ":"Left shift"}</option><option value="RIGHT">{fa?"شیفت راست":"Right shift"}</option></select></label>
  <label>{fa?"تعداد بیت":"Bit width"}<select data-testid="reg-width" value={width} onChange={e=>{invalidate();setWidth(Number(e.target.value));}}>{Array.from({length:16},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label>

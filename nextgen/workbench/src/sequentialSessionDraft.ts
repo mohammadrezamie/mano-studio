@@ -1,5 +1,5 @@
 import {useMemo} from "react";
-import {useLabDraftCheckpoint} from "./draftCheckpoint";
+import {readLabCheckpoint,useLabDraftCheckpoint,type LabDraftRead} from "./draftCheckpoint";
 
 export type FlipKind="D"|"T"|"JK"|"SR";
 export type FlipSample={clock:boolean;a:boolean;b:boolean};
@@ -15,18 +15,15 @@ const MAX_SAMPLES=256;
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const storedNumber=(v:unknown):v is number|null=>v===null||(typeof v==="number"&&Number.isFinite(v));
 
-function read(lab:Lab){
- try{
-  const raw=window.sessionStorage.getItem(key(lab));
-  if(!raw||raw.length>MAX_RECORD_CODE_UNITS)return null;
-  const draft:unknown=JSON.parse(raw);
-  if(!record(draft)||draft.version!==1||!Array.isArray(draft.samples)||draft.samples.length>MAX_SAMPLES)return null;
-  return draft;
- }catch{return null;}
+function decode(raw:string){
+ if(raw.length>MAX_RECORD_CODE_UNITS)return null;
+ const draft:unknown=JSON.parse(raw);
+ if(!record(draft)||draft.version!==1||!Array.isArray(draft.samples)||draft.samples.length>MAX_SAMPLES)return null;
+ return draft;
 }
 
-export function readFlipDraft():FlipDraft|null{
- const draft=read("flip");
+function decodeFlip(raw:string):FlipDraft|null{
+ const draft=decode(raw);
  if(!draft)return null;
  const {kind,initial}=draft;
  if((kind!=="D"&&kind!=="T"&&kind!=="JK"&&kind!=="SR")||typeof initial!=="boolean")return null;
@@ -38,8 +35,8 @@ export function readFlipDraft():FlipDraft|null{
  return {kind,initial,samples};
 }
 
-export function readRegisterDraft():RegisterDraft|null{
- const draft=read("register");
+function decodeRegister(raw:string):RegisterDraft|null{
+ const draft=decode(raw);
  if(!draft)return null;
  const {kind,width,initial}=draft;
  if((kind!=="COUNTER"&&kind!=="LEFT"&&kind!=="RIGHT")||
@@ -55,10 +52,13 @@ export function readRegisterDraft():RegisterDraft|null{
  return {kind,width,initial:initial??NaN,samples};
 }
 
+export const readFlipDraft=()=>readLabCheckpoint(key("flip"),decodeFlip);
+export const readRegisterDraft=()=>readLabCheckpoint(key("register"),decodeRegister);
+
 // The draft includes editable values, not a calculated trace. JSON null represents an empty numeric input.
 const serialize=(draft:FlipDraft|RegisterDraft)=>JSON.stringify({version:1,...draft});
-export function useRememberSequentialDraft(lab:Lab,draft:FlipDraft|RegisterDraft){
+export function useRememberSequentialDraft(lab:Lab,draft:FlipDraft|RegisterDraft,initial:LabDraftRead<FlipDraft|RegisterDraft>){
  const width="width" in draft?draft.width:undefined;
  const snapshot=useMemo(()=>draft,[draft.kind,draft.initial,draft.samples,width]);
- return useLabDraftCheckpoint(key(lab),snapshot,serialize);
+ return useLabDraftCheckpoint(key(lab),snapshot,serialize,initial);
 }

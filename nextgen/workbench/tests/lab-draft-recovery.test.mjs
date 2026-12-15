@@ -329,3 +329,114 @@ test("Microprogram drafts survive reload and only explicit replacement or reset 
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Circuit and sequential labs never replace unreadable checkpoints without current consent",async()=>{
+ const url="http://127.0.0.1:4337";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4337","--strictPort"],{stdio:"ignore"});
+ const kinds=["circuit","flip","register"];
+ const raw={
+  circuit:'{"version":2,"doc":"future circuit – exact bytes"}',
+  flip:'{not-json: previous samples}',
+  register:'{"version":1,"kind":"LEFT","width":40,"initial":7,"samples":[]}'
+ };
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1360,height:840}});
+   try{
+    page.setDefaultTimeout(5000);
+    const errors=[],egress=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await page.route("**/*",route=>{
+     if(new URL(route.request().url()).origin===url)return route.continue();
+     egress.push(route.request().url());return route.abort();
+    });
+    await page.addInitScript(({lang,raw})=>{
+     const prefix="mano.classroom.session-draft.v1.";
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const read=Storage.prototype.getItem,write=Storage.prototype.setItem;
+     if(!read.call(sessionStorage,"test.lab.seeded")){
+      for(const [kind,value] of Object.entries(raw))write.call(sessionStorage,prefix+kind,value);
+      write.call(sessionStorage,"test.lab.seeded","yes");
+      if(lang==="fa")window.failLabRead="register";
+     }
+     Storage.prototype.getItem=function(key){
+      if(this===sessionStorage&&key===prefix+window.failLabRead)throw new DOMException("Test read failure","SecurityError");
+      return read.call(this,key);
+     };
+     Storage.prototype.setItem=function(key,value){
+      if(this===sessionStorage&&key===prefix+window.failLabWrite)throw new DOMException("Test write failure","QuotaExceededError");
+      return write.call(this,key,value);
+     };
+    },{lang,raw});
+    const get=id=>page.getByTestId(id);
+    const part=page.locator('[data-node="A"]');
+    const enter={
+     circuit:()=>get("nav-lab").click(),
+     flip:async()=>{await get("nav-sequential").click();await page.locator(".seqDeviceTabs button").first().click();},
+     register:async()=>{await get("nav-sequential").click();await get("seq-register-tab").click();}
+    };
+    const edit={
+     circuit:async()=>{await part.focus();await part.press("ArrowRight");},
+     flip:async()=>get("seq-kind").selectOption(await get("seq-kind").inputValue()==="JK"?"T":"JK"),
+     register:async()=>get("reg-initial").fill(await get("reg-initial").inputValue()==="3"?"5":"3")
+    };
+    const live={
+     circuit:()=>part.getAttribute("transform"),
+     flip:()=>get("seq-kind").inputValue(),
+     register:()=>get("reg-initial").inputValue()
+    };
+    const store=(kind,value)=>page.evaluate(({kind,value})=>{
+     const key="mano.classroom.session-draft.v1."+kind;
+     if(value===undefined)return sessionStorage.getItem(key);
+     sessionStorage.setItem(key,value);
+    },{kind,value});
+    const flush=()=>page.evaluate(()=>{
+     Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+     document.dispatchEvent(new Event("visibilitychange"));
+     window.dispatchEvent(new Event("pagehide"));
+    });
+    await page.goto(url);
+    const accepted={};
+    const focusTarget={circuit:"project-open",flip:"seq-example",register:"reg-example"};
+    for(const kind of kinds){
+     await enter[kind]();const original=await live[kind]();
+     await edit[kind]();assert.notEqual(await live[kind](),original);await flush();
+     if(lang==="fa"&&kind==="register"){
+      await page.evaluate(()=>{window.failLabRead=null;});
+      await flush();
+     }
+     assert.equal(await store(kind),raw[kind],kind+" automatic save destroyed the old bytes");
+     const id="lab-recovery-"+kind,replace=get(id+"-replace"),keep=get(id+"-cancel"),confirm=get(id+"-confirm");
+     const notice=get(id);await notice.waitFor();
+     assert.match(await notice.textContent(),lang==="fa"?/بازیابی/:/recovery copy/);
+     await replace.click();assert.equal(await keep.evaluate(e=>document.activeElement===e),true);
+     await keep.press("Escape");assert.equal(await replace.evaluate(e=>document.activeElement===e),true);
+     assert.equal(await store(kind),raw[kind]);
+     await replace.click();await get("nav-home").click();await enter[kind]();
+     await replace.waitFor();assert.equal(await confirm.count(),0,"leaving the lab cancels consent");
+     assert.equal(await store(kind),raw[kind]);
+     await replace.click();await edit[kind]();await confirm.click();await get(id+"-failure").waitFor();
+     assert.equal(await store(kind),raw[kind]);
+     const changed=raw[kind]+" ";
+     await replace.click();await store(kind,changed);await confirm.click();await get(id+"-failure").waitFor();
+     assert.equal(await store(kind),changed);
+     await replace.click();await page.evaluate(kind=>{window.failLabWrite=kind;},kind);
+     await confirm.click();await get(id+"-failure").waitFor();
+     await page.evaluate(()=>{window.failLabWrite=null;});
+     assert.equal(await store(kind),changed);
+     accepted[kind]=await live[kind]();
+     await replace.click();await confirm.click();await notice.waitFor({state:"hidden"});
+     assert.equal(await get(focusTarget[kind]).evaluate(e=>e===document.activeElement),true);
+     assert.equal(JSON.parse(await store(kind)).version,1);
+     assert.equal(await live[kind](),accepted[kind]);
+    }
+    await page.reload();
+    for(const kind of kinds){await enter[kind]();assert.equal(await live[kind](),accepted[kind]);}
+    assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
