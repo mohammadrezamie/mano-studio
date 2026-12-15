@@ -136,6 +136,12 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
    else{const url=URL.createObjectURL(new Blob([content],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="architecture.mano";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);if(id===rev.current)setStatus("downloaded");}
   }catch{if(id===rev.current)setStatus("error");}finally{settleFocus();lock.current=false;if(id===rev.current)setBusy(false);}
  }
+ async function saveAnalyzerTrace(content:string):Promise<string|null>{
+  if(!invoke||lock.current||pending)throw Error("ARCH_BUSY");
+  lock.current=true;const id=++rev.current;setBusy(true);
+  try{return await saveExportFile(content,"architecture-trace.csv","trace_csv");}
+  finally{lock.current=false;if(id===rev.current)setBusy(false);}
+ }
  async function saveAuthoringDraft(content:string):Promise<"saved"|"cancelled"|"downloaded">{
   if(lock.current||pending)throw Error("ARCH_BUSY");
   lock.current=true;const id=++rev.current;setBusy(true);
@@ -232,6 +238,6 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  {current&&<div className="cpuTraceDebugger"><div className="seqControls"><button disabled={index===0} onClick={()=>setIndex(index-1)}>{fa?"قبل":"Previous"}</button><span data-testid="arch-position" dir="ltr">{index} / {frames.length-1}</span><button data-testid="arch-next" disabled={index===frames.length-1} onClick={()=>setIndex(index+1)}>{fa?"بعد":"Next"}</button><button data-testid="arch-last" disabled={index===frames.length-1} onClick={()=>setIndex(frames.length-1)}>{fa?"پایان":"Last"}</button></div>
  <p className="hint">{fa?"لبه صفر وضعیت اولیه است. مقادیر پس از تثبیت ترکیبی نمایش داده می‌شوند.":"Edge zero is the initial state. Values are displayed after combinational settling."}</p></div>}
  {current&&<LessonTraceReview lang={lang} graph={{parts,links,steps:Number(steps)}} frames={frames} onCursor={setIndex} blocked={blocked}/>}
- {current&&<ArchitectureAnalyzer lang={lang} parts={parts} frames={frames} cursor={index} onCursor={setIndex} disabled={blocked}/>}
+ {current&&<ArchitectureAnalyzer lang={lang} parts={parts} frames={frames} cursor={index} onCursor={setIndex} disabled={blocked} saveTrace={saveAnalyzerTrace}/>}
  </section>;
 }

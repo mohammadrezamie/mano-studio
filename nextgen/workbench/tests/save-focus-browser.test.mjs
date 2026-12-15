@@ -270,3 +270,85 @@ for(const [port,control,kind] of [[4473,"arch","architecture"],[4474,"micro","mi
   assert.equal(await focused(),id);
  }));
 }
+
+test("Architecture trace export keeps its graph and recovers keyboard focus after native Save As",async()=>{
+ const origin="http://127.0.0.1:4492";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4492","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  let ready=false;
+  for(let i=0;i<80;i++){
+   if(server.exitCode!==null)break;
+   if(await fetch(origin).then(response=>response.ok,()=>false)){ready=true;break;}
+   await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  assert.ok(ready,"Architecture preview did not start");
+  browser=await chromium.launch();
+  for(const [lang,width] of [["en",1100],["fa",390]]){
+   const context=await browser.newContext({viewport:{width,height:840}});
+   try{
+    const outbound=[],errors=[];
+    await context.route("**/*",route=>{
+     if(new URL(route.request().url()).origin===origin)return route.continue();
+     outbound.push(route.request().url());return route.abort();
+    });
+    const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");window.traceSaves=[];window.architectureRuns=0;
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="save_export_file")return new Promise((resolve,reject)=>window.traceSaves.push({args,resolve,reject}));
+      if(command==="trace_architecture"){
+       window.architectureRuns++;
+       return {frames:Array.from({length:3},(_,edge)=>{
+        const q=(14+edge)%16;
+        return {edge,outputs:{Q:[q],One:[1],En:[1],Sum:[(q+1)%16,Number(q===15)],Display:[q]}};
+       })};
+      }
+      return {};
+     }}};
+    },lang);
+    const get=id=>page.getByTestId(id);
+    const focus=()=>page.evaluate(()=>document.activeElement?.dataset.testid);
+    await page.goto(origin);await get("nav-learn").click();await get("jump-academy-capture").click();
+    await get("arch-steps").fill("2");await get("arch-run").click();await get("arch-analyzer").waitFor();
+    await get("arch-signal-Sum:1").check();
+    await get("arch-next-change").click();assert.equal(await get("arch-position").textContent(),"1 / 2");
+    await get("arch-trace-radix").selectOption("bin");
+    const exportButton=get("arch-trace-export"),status=get("arch-export-status");
+    for(const [index,outcome] of ["cancel","failure","success"].entries()){
+     await exportButton.focus();await page.keyboard.press("Enter");
+     await page.waitForFunction(count=>window.traceSaves.length===count,index+1);
+     for(const id of ["arch-run","arch-empty","arch-open","arch-save","arch-trace-radix","arch-trace-export"]){
+      assert.equal(await get(id).isDisabled(),true,id+" must not replace the export or open a second dialog");
+     }
+     await page.keyboard.press("Enter");
+     assert.equal(await page.evaluate(()=>window.traceSaves.length),index+1);
+     const args=await page.evaluate(i=>window.traceSaves[i].args,index);
+     assert.equal(args.fileName,"architecture-trace.csv");assert.equal(args.format,"trace_csv");
+     assert.match(args.content,/1,0b1111,0b0001,0b1,0b0000,0b1/);
+     if(outcome==="failure")await get("arch-jump-run-section").focus();
+     await page.evaluate(([i,outcome])=>{
+      const save=window.traceSaves[i];
+      if(outcome==="failure")save.reject(Error("Synthetic file system failure"));
+      else save.resolve(outcome==="cancel"?null:"C:/synthetic/architecture-trace.csv");
+     },[index,outcome]);
+     await status.waitFor();await page.waitForFunction(()=>!document.querySelector('[data-testid="arch-trace-export"]').disabled);
+     const expected=lang==="fa"?{cancel:"ذخیره لغو شد.",failure:"ذخیره ناموفق بود.",success:"ذخیره شد."}:{cancel:"Save cancelled.",failure:"Export failed.",success:"Saved."};
+     assert.equal(await status.textContent(),expected[outcome]);
+     assert.equal(await focus(),outcome==="failure"?"arch-jump-run-section":"arch-trace-export");
+     assert.equal(await get("arch-position").textContent(),"1 / 2");
+     assert.equal(await get("arch-trace-radix").inputValue(),"bin");
+     assert.equal(await page.evaluate(()=>window.architectureRuns),1);
+    }
+    await page.getByRole("button",{name:lang==="fa"?"تنظیمات":"Settings",exact:true}).first().click();
+    const settings=page.getByRole("dialog");
+    await settings.getByRole("button",{name:lang==="fa"?"English":"فارسی",exact:true}).click();
+    assert.equal(await status.textContent(),lang==="fa"?"Saved.":"ذخیره شد.","The completed export result stays in the current locale");
+    await page.keyboard.press("Escape");
+    await get("arch-empty").click();
+    assert.equal(await get("arch-analyzer").count(),0,"The graph is editable again after the export settles");
+    assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+   }finally{await context.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

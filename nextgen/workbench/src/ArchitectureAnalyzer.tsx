@@ -1,15 +1,20 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {outputs,type Part} from "./architectureProject";
 import {transitions,adjacentChange,traceWindow,signalText,traceCsv,type SignalSeries} from "./architecture-trace.js";
-import {saveExportFile} from "./model";
+import {useNativeSaveFocus} from "./useNativeSaveFocus";
 type Frame={edge:number;outputs:Record<string,number[]>};
 type Radix="hex"|"bin"|"dec";
+const exportMessages={
+ en:{saved:"Saved.",cancelled:"Save cancelled.",failed:"Export failed."},
+ fa:{saved:"ذخیره شد.",cancelled:"ذخیره لغو شد.",failed:"ذخیره ناموفق بود."},
+};
+type ExportStatus=keyof typeof exportMessages.en;
 const MAX_SIGNALS=12;
-export function ArchitectureAnalyzer({lang,parts,frames,cursor,onCursor,disabled}:{lang:"en"|"fa";parts:Part[];frames:Frame[];cursor:number;onCursor:(v:number)=>void;disabled:boolean}){
+export function ArchitectureAnalyzer({lang,parts,frames,cursor,onCursor,disabled,saveTrace}:{lang:"en"|"fa";parts:Part[];frames:Frame[];cursor:number;onCursor:(v:number)=>void;disabled:boolean;saveTrace:(content:string)=>Promise<string|null>}){
  const fa=lang==="fa";
  const signals=useMemo<SignalSeries[]>(()=>parts.flatMap(p=>(p.kind==="probe"?[["IN",p.width] as [string,number]]:outputs(p)).map(([label,width],i)=>({key:p.id+":"+i,label:p.id+"."+label,width,values:frames.map(f=>f.outputs[p.id][i])}))),[parts,frames]);
  const [selected,setSelected]=useState<string[]>(()=>signals.slice(0,Math.min(4,signals.length)).map(s=>s.key));
- const [radix,setRadix]=useState<Radix>("hex"),[size,setSize]=useState(16),[focus,setFocus]=useState(""),[status,setStatus]=useState(""),[saving,setSaving]=useState(false);
+ const [radix,setRadix]=useState<Radix>("hex"),[size,setSize]=useState(16),[focus,setFocus]=useState(""),[status,setStatus]=useState<ExportStatus|null>(null),[saving,setSaving]=useState(false);
  const lock=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;}},[]);
  const active=signals.filter(s=>selected.includes(s.key));
@@ -19,18 +24,24 @@ export function ArchitectureAnalyzer({lang,parts,frames,cursor,onCursor,disabled
  const width=radix==="bin"?132:80,labelW=164,rowH=42,top=32,chartW=labelW+(end-start)*width;
  const prev=target?adjacentChange(stats.get(target.key)!.edges,cursor,-1):null,next=target?adjacentChange(stats.get(target.key)!.edges,cursor,1):null;
  const blocked=disabled||saving;
- function toggle(key:string){setStatus("");setSelected(old=>old.includes(key)?old.filter(k=>k!==key):old.length<MAX_SIGNALS?[...old,key]:old);}
- async function save(){
-  if(!active.length||lock.current||disabled)return;lock.current=true;setSaving(true);setStatus("");
-  try{const content=traceCsv(active,frames,radix);const path=await saveExportFile(content,"architecture-trace.csv","trace_csv");if(alive.current)setStatus(path?(fa?"ذخیره شد.":"Saved."):(fa?"ذخیره لغو شد.":"Save cancelled."));}
-  catch{if(alive.current)setStatus(fa?"ذخیره ناموفق بود.":"Export failed.");}finally{lock.current=false;if(alive.current)setSaving(false);}
+ const trackSaveFocus=useNativeSaveFocus(true,blocked);
+ function toggle(key:string){setStatus(null);setSelected(old=>old.includes(key)?old.filter(k=>k!==key):old.length<MAX_SIGNALS?[...old,key]:old);}
+ async function save(button:HTMLButtonElement){
+  if(!active.length||lock.current||disabled)return;
+  const settleFocus=trackSaveFocus(button);
+  lock.current=true;setSaving(true);setStatus(null);
+  try{
+   const path=await saveTrace(traceCsv(active,frames,radix));
+   if(alive.current)setStatus(path?"saved":"cancelled");
+  }catch{if(alive.current)setStatus("failed");}
+  finally{settleFocus();lock.current=false;if(alive.current)setSaving(false);}
  }
  return <section className="archAnalyzer" data-testid="arch-analyzer">
  <div className="architectureHeading"><h3>{fa?"تحلیلگر منطقی":"Logic analyzer"}</h3><span dir="ltr">{frames.length} {fa?"نمونه":"samples"}</span></div>
  <p className="hint">{fa?"نمونه‌های ثبت‌شده پس از تثبیت ترکیبی در هر لبه ساعت؛ نه تأخیر فیزیکی یا پالس‌های بین لبه‌ها.":"Recorded settled samples at each clock edge; not physical delay or inter-edge glitches."}</p>
  <details open><summary>{fa?"سیگنال‌های مورد بررسی":"Signals"} ({active.length}/{MAX_SIGNALS})</summary><div className="archSignalPicker" dir="ltr">{signals.map(s=><label key={s.key}><input type="checkbox" data-testid={"arch-signal-"+s.key} checked={selected.includes(s.key)} disabled={blocked||(!selected.includes(s.key)&&active.length>=MAX_SIGNALS)} onChange={()=>toggle(s.key)}/>{s.label} · {s.width}b</label>)}</div></details>
  <div className="seqControls">
- <label>{fa?"مبنا":"Radix"}<select data-testid="arch-trace-radix" value={radix} disabled={blocked} onChange={e=>{setRadix(e.target.value as Radix);setStatus("");}}><option value="hex">HEX</option><option value="bin">BIN</option><option value="dec">DEC</option></select></label>
+ <label>{fa?"مبنا":"Radix"}<select data-testid="arch-trace-radix" value={radix} disabled={blocked} onChange={e=>{setRadix(e.target.value as Radix);setStatus(null);}}><option value="hex">HEX</option><option value="bin">BIN</option><option value="dec">DEC</option></select></label>
  <label>{fa?"اندازه پنجره":"Window"}<select value={size} onChange={e=>setSize(Number(e.target.value))}>{[8,16,32].map(n=><option key={n}>{n}</option>)}</select></label>
  <label>{fa?"سیگنال تغییر":"Change signal"}<select data-testid="arch-change-signal" value={target?.key??""} disabled={!target||blocked} onChange={e=>setFocus(e.target.value)}>{active.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}</select></label>
  <button data-testid="arch-prev-change" disabled={blocked||prev===null} onClick={()=>{if(prev!==null)onCursor(prev);}}>{fa?"تغییر قبلی":"Previous change"}</button>
@@ -48,7 +59,7 @@ export function ArchitectureAnalyzer({lang,parts,frames,cursor,onCursor,disabled
  </g>;})}</g>;})}
  </svg></div>}
  <div className="cpuTraceTable"><table dir="ltr"><thead><tr><th>Signal</th><th>{fa?"مقدار":"Value"}</th><th>{fa?"تغییر مقدار":"Changes"}</th><th>{fa?"تغییر بیت":"Bit flips"}</th></tr></thead><tbody>{active.map(s=><tr key={s.key} data-testid={"arch-stat-"+s.key}><th scope="row">{s.label}</th><td>{signalText(s.values[cursor],s.width,radix)}</td><td>{stats.get(s.key)!.edges.length}</td><td>{stats.get(s.key)!.flips}</td></tr>)}</tbody></table></div>
- <button data-testid="arch-trace-export" disabled={blocked||!active.length} onClick={()=>void save()}>{fa?"خروجی CSV همه نمونه‌های انتخابی":"Export all samples of selected signals (CSV)"}</button>
- {status&&<p role="status" data-testid="arch-export-status">{status}</p>}
+ <button data-testid="arch-trace-export" aria-describedby={status?"arch-export-status":undefined} disabled={blocked||!active.length} onClick={event=>void save(event.currentTarget)}>{saving?(fa?"در حال ذخیره CSV…":"Saving CSV…"):(fa?"خروجی CSV همه نمونه‌های انتخابی":"Export all samples of selected signals (CSV)")}</button>
+ {status&&<p role="status" id="arch-export-status" data-testid="arch-export-status">{exportMessages[lang][status]}</p>}
  </section>;
 }
