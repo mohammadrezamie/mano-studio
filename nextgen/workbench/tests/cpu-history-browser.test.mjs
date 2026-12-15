@@ -8,8 +8,13 @@ test("Long recorded CPU histories keep bounded pages and reach exact rows in bot
  const url="http://127.0.0.1:4279";
  const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4279","--strictPort"],{stdio:"ignore"});
  const fixture=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8")).halt;
- const count=644,frames=Array.from({length:count},(_,i)=>({...fixture.frames[i%4],source_line:i%4===1?2:null,
-  memory_read:i%4===1?[i===129||i===513?0xfff:0x100,i]:null,memory_write:i%4===1?[i===129||i===513?0xfff:0x300,i+1]:null}));
+ // Keep 161 synthetic instruction rows and 322 bus rows inside the actual
+ // 512-clock capture contract. This fixture exercises paging, not emulation.
+ const count=483,frames=Array.from({length:count},(_,i)=>{
+  const phase=i%3,marker=i===97||i===385;
+  return {...fixture.frames[phase],registers:{...fixture.frames[phase].registers,sc:(i+1)%3},source_line:phase===1?2:null,
+   memory_read:phase===1?[marker?0xfff:0x100,i]:null,memory_write:phase===1?[marker?0xfff:0x300,i+1]:null};
+ });
  const trace={...fixture,stop:"LIMIT",frames,device_events:[]};
  let browser;
  try{
@@ -33,7 +38,7 @@ test("Long recorded CPU histories keep bounded pages and reach exact rows in bot
     assert.match(await display.innerText(),/1–64 \/ 161/);
     await pageButton.press("Enter");assert.match(await display.innerText(),/65–128 \/ 161/);
     assert(await pageButton.evaluate(el=>el===document.activeElement));
-    await instructions.first().getByRole("button").press("Enter");await clock(260);
+    await instructions.first().getByRole("button").press("Enter");await clock(195);
     assert.equal(await instructions.locator("xpath=self::tr[@data-current='true']").count(),1);
     await get("cpu-last").click();await clock(count);
     await get("cpu-instruction-history-locate").press("Enter");
@@ -55,12 +60,12 @@ test("Long recorded CPU histories keep bounded pages and reach exact rows in bot
     assert.equal(await rows.count(),64);
     assert.equal(await get("cpu-memory-history-locate").getAttribute("aria-disabled"),"true");
     await get("cpu-break-address").fill("FFF");await get("cpu-watch-address").fill("FFF");await get("cpu-first").click();await clock(0);
-    await get("cpu-next-match").click();await clock(130);await get("cpu-match-status").waitFor();
+    await get("cpu-next-match").click();await clock(98);await get("cpu-match-status").waitFor();
     await get("cpu-memory-history-locate").press("Enter");
     assert.match(await memoryDisplay.innerText(),/65–128 \/ 322/);
     assert.equal(await rows.locator("xpath=self::tr[@data-current='true']").count(),2,"Both bus records share the selected clock");
-    assert.equal(await rows.first().getByRole("button").textContent(),"130");
-    await get("cpu-next-match").click();await clock(514);
+    assert.equal(await rows.first().getByRole("button").textContent(),"98");
+    await get("cpu-next-match").click();await clock(386);
     await get("cpu-memory-history-locate").press("Enter");
     assert.match(await memoryDisplay.innerText(),/257–320 \/ 322/);
     await get("cpu-memory-history-next").press("Enter");

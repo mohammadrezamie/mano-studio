@@ -12,7 +12,8 @@ import {useSessionDraft} from "./sessionDraft";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {CpuDataflow} from "./CpuDataflow";
-import type {DataflowFrame} from "./CpuDataflow";
+import {isCpuCapture} from "./cpu-capture.js";
+import type {CpuSnapshot as Snapshot,RecordedCpuCapture} from "./cpu-capture.js";
 import {CpuRegisterDetail} from "./CpuRegisterDetail";
 import {CpuTraceDebugger} from "./CpuTraceDebugger";
 import {CpuLiveControls} from "./CpuLiveControls";
@@ -23,9 +24,8 @@ import {CpuCacheReplay} from "./CpuCacheReplay";
 import type {InitialConfig,LiveCursor,LiveWatch,DeviceAction} from "./CpuLiveControls";
 import {indexCpuTrace,hasReplayClock,parseTraceAddress,replayClockIndex} from "./trace-navigation.js";
 import type {ReplayMarkers} from "./trace-navigation.js";
-type Snapshot={ar:number;dr:number;ir:number;ac:number;pc:number;sc:number;i:boolean;e:boolean;running:boolean;fgi:boolean;fgo:boolean;ien:boolean;input:number;output:number;r?:boolean;tr?:number};
 type DeviceEvent={clock:number;kind:"input"|"output_ack";byte:number;registers:Snapshot};
-type Trace={image:[number,number][];initial:Snapshot;frames:(DataflowFrame & {registers:Snapshot})[];stop:string;device_events?:DeviceEvent[]};
+type Trace=RecordedCpuCapture&{device_events?:DeviceEvent[]};
 function snapshotAt(trace:Trace,index:number):Snapshot{
  const events=trace.device_events??[];
  let event:DeviceEvent|undefined;
@@ -41,6 +41,7 @@ const assemblyLineFaults=new Set([
 ]);
 const cpuMessagesFa:Readonly<Record<string,string>>={
  CPU_INTERNAL:"اجرای برنامه ناموفق بود.",
+ CPU_CAPTURE_REPLY:"پاسخ موتور برای رد اجرا نامعتبر است؛ دوباره تلاش کنید.",
  CPU_LIMIT:"سقف رد اجرا باید بین ۱ تا ۵۱۲ چرخه باشد.",
  CPU_LOAD:"بارگذاری تصویر برنامه ممکن نبود.",
  CPU_DEBUG_ARGUMENT:"مقدار چرخه یا آدرس توقف نامعتبر است.",
@@ -204,8 +205,13 @@ export function CpuPanel({lang,active,assemblyHandoff,onConsumeAssembly,pollingT
   const id=++revision.current;captureRequest.current=id;setGuidedInterrupt(false);setGuidedPolling(false);setLive(null);setPlaying(false);setBusy(true);setError(null);
   if(captureLimit===null){setTrace(null);setIndex(0);}
   try{
-   const t=await tauri.core.invoke<Trace>("trace_cpu",{source,limit});
-   if(id===revision.current){setTrace(t);setCaptureLimit(limit);setIndex(0);}
+   const t=await tauri.core.invoke<unknown>("trace_cpu",{source,limit});
+   if(id!==revision.current)return;
+   if(!isCpuCapture(t,limit)){
+    setError({line:null,column:null,code:"CPU_CAPTURE_REPLY",message:"The engine returned an invalid capture. Retry the request."});
+    return;
+   }
+   setTrace(t);setCaptureLimit(limit);setIndex(0);
   }
   catch(e){if(id===revision.current)setError(readCpuFault(e));}
   finally{
