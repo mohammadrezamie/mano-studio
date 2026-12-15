@@ -1,0 +1,5 @@
+export function packedDigits(word,digits){if(![2,4].includes(digits)||!Number.isInteger(word)||word<0||word>=16**digits)throw new RangeError("BCD_WORD");let value=0;for(let i=digits-1;i>=0;i--){const d=(word>>>(4*i))&15;if(d>9)throw new RangeError("BCD_DIGIT");value=value*10+d;}return value;}
+
+export function decimalWord(value,digits){if(![2,4].includes(digits)||!Number.isInteger(value)||value<0||value>=10**digits)throw new RangeError("BCD_DECIMAL");return parseInt(String(value),16);}
+
+export function bcdArithmetic(op,a,b,digits){if(op!=="ADD"&&op!=="SUB")throw new RangeError("BCD_OPERATION");packedDigits(a,digits);packedDigits(b,digits);let carry=Number(op==="SUB"),word=0;const steps=[];for(let i=0;i<digits;i++){const x=(a>>>(4*i))&15,y=(b>>>(4*i))&15,operand=op==="SUB"?9-y:y,raw=x+operand+carry,correction=raw>9?6:0,corrected=raw+correction,digit=corrected&15,next=corrected>>>4;steps.push({position:i,a:x,b:y,operand,carryIn:carry,raw,correction,corrected,digit,carryOut:next});word|=digit<<(4*i);carry=next;}return {word,decimal:packedDigits(word,digits),carry,borrow:op==="SUB"?1-carry:null,steps};}
