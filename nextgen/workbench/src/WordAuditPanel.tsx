@@ -84,11 +84,12 @@ export function WordAuditPanel({id,lang,assembly,rtl,program,guided,active,disab
    clearResult();setResult(validated);
   }catch(e){
    if(current!==epoch.current)return;
-   const stage=typeof e==="object"&&e!==null&&"stage" in e&&typeof e.stage==="string"&&["reference","render","recompile","encode"].includes(e.stage)?e.stage:"unknown";
+   const reportedStage=typeof e==="object"&&e!==null&&"stage" in e?e.stage:undefined;
+   const stage=typeof reportedStage==="string"&&["reference","render","recompile","encode"].includes(reportedStage)?reportedStage:"unknown";
    const fault=diagnostic(e);
-   // Only the explicit interrupted-worker outcome can keep the earlier
-   // same-input evidence. Semantic refusals and untrusted replies fail closed.
-   if(stage!=="unknown"||fault.code!=="AUDIT_INTERNAL")clearResult();
+   // The fallback label is for display only. Earlier evidence can survive
+   // only the explicit native interrupted-worker diagnostic.
+   if(reportedStage!=="unknown"||fault.code!=="AUDIT_INTERNAL")clearResult();
    setError({stage,diagnostic:fault});
   }finally{if(current===epoch.current){lock.current=false;setBusy(false);}}
  }

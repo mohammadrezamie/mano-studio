@@ -47,8 +47,11 @@ The listing audit now validates and classifies Assembly once, then checks the 40
 An active same-input recheck leaves the prior result, selected word and
 filter visible with an explicit earlier-evidence label. Saving, copying and
 switching report formats are blocked while the recheck runs. Only the
-native interrupted-worker diagnostic can retain earlier evidence after a
-failure. Semantic diagnostics and malformed replies remove the old result.
+native interrupted-worker diagnostic (a valid `AUDIT_INTERNAL` with the
+explicit `stage: "unknown"` marker) can retain earlier evidence after a
+failure. The generic label for an absent or unrecognized stage is not that
+marker. Semantic diagnostics and malformed replies remove the old result and
+its export actions without changing the translated text.
 Changing the source, displayed translation, scope or workspace still
 invalidates stale results. A retained report has the same verified words, differences and limitations,
 but its exported provenance is explicit: version 2 JSON records

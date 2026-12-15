@@ -22,6 +22,7 @@ test("Both translator audits preserve scope, distinguish differences and suppres
       if(command==="verify_translation_words"){
        window.auditCalls.push(args);
        if(window.auditMode==="limit")throw {stage:"reference",line:1,column:1,code:"AUDIT_LIMIT",message:"Machine-word audit supports at most 4096 words per side"};
+       if(window.auditMode==="audit-refusal")throw window.auditRefusal;
        if(window.auditMode==="block")throw {stage:"encode",line:1,column:1,code:"ASM_UNRESOLVED",message:"Unresolved operand"};
        if(window.auditMode==="defer")await new Promise(resolve=>window.finishAudit=resolve);
        if(window.auditMode==="interrupt-audit"){
@@ -114,6 +115,22 @@ test("Both translator audits preserve scope, distinguish differences and suppres
     const currentSaved=await page.evaluate(()=>window.savedReports.pop());
     assert.equal(currentSaved.fileName,"mano-rtl-audit.json");
     assert.deepEqual(JSON.parse(currentSaved.content),report);
+    const refusal={line:1,column:1,code:"AUDIT_INTERNAL",message:"Machine-word audit worker did not complete"};
+    for(const envelope of [refusal,{...refusal,stage:"transport"},{...refusal,stage:"encode"},{...refusal,stage:"unknown",column:0}]){
+     const transferred=await page.evaluate(()=>[window.copiedReports.length,window.savedReports.length]);
+     await page.evaluate(envelope=>{window.auditMode="audit-refusal";window.auditRefusal=envelope;},envelope);
+     await get("rtl-audit-run").press("Enter");
+     await get("rtl-audit-error").waitFor();
+     for(const id of ["status","bit-detail","report","copy-report","save-report","report-fallback"]){
+      assert.equal(await get("rtl-audit-"+id).count(),0,"Unconfirmed interruption exposed earlier "+id+": "+JSON.stringify(envelope));
+     }
+     assert.deepEqual(await page.evaluate(()=>[window.copiedReports.length,window.savedReports.length]),transferred);
+     assert.equal(await get("rtl-output").inputValue(),"CLA","Rejecting an audit must not erase the translated Assembly");
+     assert.equal(await get("rtl-audit-run").evaluate(el=>document.activeElement===el),true);
+     await page.evaluate(()=>window.auditMode="difference");
+     await get("rtl-audit-run").press("Enter");
+     await page.locator('[data-testid="rtl-audit-status"][data-audit-state="current"][data-match="false"]').waitFor();
+    }
     await page.evaluate(()=>{window.auditMode="defer";window.finishAudit=null;});await get("rtl-audit-run").click();await page.waitForFunction(()=>typeof window.finishAudit==="function");
     await get("rtl-source").fill("S ← 0");await page.evaluate(()=>window.finishAudit());assert.equal(await get("rtl-word-audit").count(),0);
     await page.evaluate(()=>window.auditMode="ok");
