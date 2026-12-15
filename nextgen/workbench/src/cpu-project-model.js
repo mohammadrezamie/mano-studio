@@ -25,11 +25,7 @@ export function restoreCpuProject(p){
  if(parsed.error!==null)fail();
  const d=createCpuDebugger(parsed.words,project.input,project.externalLevels,project.machineMode);
  // Reconstruct exactly the requested event count, ignoring user break/watch settings.
- let result=d.snapshot();
- for(let i=0;i<project.events;i++){
-  if(result.status!=="ready")fail();
-  result=d.step();
- }
+ const result=d.restorePrefix(project.events);
  // Do not reject unsaved invalid breakpoint drafts; the UI blocks execution until repaired.
  const breaks=parseDebugPoints(project.breakText,parsed.words.length*4-4,4),watches=parseDebugPoints(project.watchText,65535);
  if(breaks!==null&&watches!==null)d.configure(breaks,watches);
