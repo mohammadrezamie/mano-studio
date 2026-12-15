@@ -10,8 +10,8 @@ export function restoreSourceReadFocus(cancel:HTMLButtonElement|null,picker:HTML
  if(cancel&&picker&&cancel.ownerDocument.activeElement===cancel)picker.focus({preventScroll:true});
 }
 
-export function CancelSourceRead({scope,lang,onCancel,buttonRef}:{scope:"rtl"|"reverse"|"cpu";lang:"en"|"fa";onCancel:()=>void;buttonRef:RefObject<HTMLButtonElement|null>}){
- return <button ref={buttonRef} type="button" data-testid={scope+"-cancel-source-read"} onClick={onCancel} onKeyDown={event=>{
+export function CancelSourceRead({scope,lang,onCancel,buttonRef,testId}:{scope:"rtl"|"reverse"|"cpu"|"micro"|"cpu-dma";testId?:string;lang:"en"|"fa";onCancel:()=>void;buttonRef:RefObject<HTMLButtonElement|null>}){
+ return <button ref={buttonRef} type="button" data-testid={testId??scope+"-cancel-source-read"} onClick={onCancel} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();onCancel();}
  }}><X size={15} aria-hidden="true"/>{lang==="fa"?"لغو خواندن فایل":"Cancel file read"}</button>;
 }

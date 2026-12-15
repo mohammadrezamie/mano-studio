@@ -83,3 +83,9 @@ live authoring inputs without replacing the protected checkpoint or the
 active circuit. Closing the designer cancels an outstanding recovery prompt.
 A deliberate checkpoint replacement does not apply the draft to the circuit
 or change any saved files.
+
+The Microprogram and CPU/DMA file pickers distinguish a pending read from
+native saves and simulation runs. Cancel or Escape releases the editor
+without changing either live inputs or the recovery copy. A cancelled OS
+read may still finish, but its result or error cannot replace a newer
+request, enable its controls early, or change keyboard focus.

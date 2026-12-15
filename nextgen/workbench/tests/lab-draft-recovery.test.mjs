@@ -548,3 +548,74 @@ test("Academy microprogram and DMA retain unreadable checkpoints on entry, impor
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Academy project reads can be cancelled without releasing a newer request",async()=>{
+ const url="http://127.0.0.1:4342";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4342","--strictPort"],{stdio:"ignore"});
+ const cases=[
+  {kind:"microprogram",scope:"micro",field:"micro-control",oldInput:"00:unfinished",app:"micro-lab",
+   payload:{symbolic:"NEXT",control:"00:60000",memory:"100:0007",registers:{car:"40",sbr:"00",ac:"0000",dr:"0000",ar:"000",pc:"000"},steps:"6",watch:"100"}},
+  {kind:"cpu-dma",scope:"cpu-dma",field:"cpu-dma-source",oldInput:"ORG 140\nINC\nHLT\nEND",app:"cpu-dma-lab",
+   payload:{source:"ORG 100\nCLA\nHLT\nEND",start:513,mode:"interleaved",direction:{kind:"to_memory",words:[17]},schedule:["D","C"],watch:[513]}}
+ ];
+ let browser;
+ try{
+  let ready=false;
+  for(let i=0;i<65;i++){if(server.exitCode!==null)break;if(await fetch(url).then(r=>r.ok,()=>false)){ready=true;break;}await new Promise(r=>setTimeout(r,150));}
+  assert(ready);
+  browser=await chromium.launch(process.env.MANO_QA_CHROMIUM?{executablePath:process.env.MANO_QA_CHROMIUM}:{});
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1360,height:850}});
+   try{
+    page.setDefaultTimeout(4500);
+    const outside=[],errors=[];
+    await page.route("**/*",route=>{if(new URL(route.request().url()).origin===url)return route.continue();outside.push(route.request().url());return route.abort();});
+    page.on("pageerror",error=>errors.push(error.message));
+    await page.addInitScript(lang=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const standard=File.prototype.arrayBuffer,queue=[];
+     File.prototype.arrayBuffer=function(){if(!this.name.startsWith("slow-"))return standard.call(this);return new Promise((ok,no)=>queue.push({ok,no,file:this}));};
+     window.academyReads=()=>queue.length;
+     window.finishAcademyRead=async failure=>{const next=queue.shift();if(failure)next.no(Error("Test read failure"));else next.ok(await standard.call(next.file));await new Promise(requestAnimationFrame);};
+    },lang);
+    await page.goto(url);const get=id=>page.getByTestId(id);
+    for(const entry of cases){
+     const {kind,scope,field,oldInput,app,payload}=entry;
+     await get("nav-learn").click();
+     if(kind==="cpu-dma")await get("jump-academy-io").click();
+     await get(app).waitFor();
+     const input=get(field),open=get(scope+"-open"),status=get(scope+"-file-status"),cancel=get(scope+"-cancel-project-read");
+     const upload=async name=>get(scope+"-file").setInputFiles({name:"slow-"+name+".mano",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"mano-project",version:1,kind,payload}))});
+     const count=async n=>page.waitForFunction(n=>window.academyReads()===n,n);
+     const finish=async failure=>page.evaluate(v=>window.finishAcademyRead(v),failure);
+     const key="mano.classroom.session-draft.v1."+kind;
+     const stored=()=>page.evaluate(k=>sessionStorage.getItem(k),key);
+     await input.fill(oldInput);const checkpoint=await stored();assert(checkpoint);
+     await open.focus();await upload("old");await count(1);
+     await cancel.waitFor({timeout:1800});
+     assert.equal(await cancel.evaluate(e=>e===document.activeElement),true,"read cancellation must own keyboard focus from the initiating picker");
+     assert.equal(await status.getAttribute("data-state"),"reading");assert(await input.isDisabled());
+     await cancel.press("Escape");
+     assert.equal(await status.getAttribute("data-state"),"read-cancelled");
+     assert.equal(await open.evaluate(e=>e===document.activeElement),true);
+     assert.equal(await input.inputValue(),oldInput);assert.equal(await stored(),checkpoint);
+     await upload("newer");await count(2);
+     await finish(false);
+     assert.equal(await status.getAttribute("data-state"),"reading");assert(await open.isDisabled());
+     assert.equal(await get(scope==="micro"?"micro-keep":"cpu-dma-keep").count(),0);
+     await finish(false);
+     const keep=get(scope==="micro"?"micro-keep":"cpu-dma-keep");await keep.waitFor();
+     assert.equal(await input.inputValue(),oldInput);assert.equal(await stored(),checkpoint);
+     await keep.click();assert.equal(await open.evaluate(e=>e===document.activeElement),true);
+     await open.focus();await upload("invalid");await count(1);
+     await get("nav-home").focus();await finish(true);
+     assert.equal(await status.getAttribute("data-state"),"invalid");
+     assert.equal(await get("nav-home").evaluate(e=>e===document.activeElement),true,"read errors must not steal focus moved elsewhere");
+     assert.equal(await stored(),checkpoint);
+     await get("nav-home").click();
+    }
+    assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
