@@ -1,5 +1,7 @@
 import {useLayoutEffect,useRef,useState} from "react";
 import {DataCodeLesson} from "./DataCodeLesson";
+import {FixedPointLesson} from "./FixedPointLesson";
+import {Binary16Inspector} from "./Binary16Inspector";
 import "./data-code-lesson.css";
 type Width=8|16;
 const questions=[
@@ -31,5 +33,5 @@ export function RepresentationLesson({lang}:{lang:"en"|"fa"}){
  {reveal&&<div className="lessonFeedback" role="status"><strong>{(guess==="negative")===negative?(fa?"درست":"Correct"):(fa?"نیاز به اصلاح":"Try again")}</strong><p dir="ltr">{negative?word+" − "+range+" = "+signed:word+" = "+signed}</p><p>{negative?(fa?"بیت پرارزش یک است؛ به اندازه ۲ به توان تعداد بیت‌ها کم کنید.":"MSB is one; subtract 2 to the power of the word width."):(fa?"بیت پرارزش صفر است؛ مقدار تغییر نمی‌کند.":"MSB is zero; the value is unchanged.")}</p></div>}
  <p className="hint">{fa?"تمرین هدایت‌شده: همه بیت‌ها را یک کنید و مقدار علامت‌دار را پیش‌بینی کنید. سپس فقط بیت علامت را خاموش کنید و تفاوت را ببینید.":"Guided exercise: set all bits, predict the signed value, then clear just the sign bit and compare."}</p>
  <div className="lessonExam"><h3>{fa?"آزمون مستقل":"Independent assessment"}</h3>{questions.map((q,i)=><fieldset key={q.hex}><legend dir="ltr">{q.width} bit · {q.hex}</legend><p>{fa?"مقدار علامت‌دار؟":"Signed value?"}</p><div className="lessonChoices">{q.choices.map((v,k)=><button key={v} data-testid={"repr-q-"+i+"-"+k} ref={i===0&&k===0?firstChoiceRef:undefined} aria-pressed={answers[i]===k} disabled={submitted} onClick={()=>setAnswers(a=>a.map((x,j)=>i===j?k:x))}>{v}</button>)}</div>{submitted&&<p>{answers[i]===q.answer?(fa?"درست: ":"Correct: "):(fa?"نادرست: ":"Incorrect: ")}{q[lang]}</p>}</fieldset>)}<button className="primary" data-testid="repr-submit" disabled={submitted||answers.some(a=>a===null)} onClick={submit}>{fa?"ثبت آزمون":"Submit assessment"}</button>{submitted&&<><div data-testid="repr-score" ref={scoreRef} role="group" tabIndex={-1} aria-label={fa?`نمره: ${score} از ${questions.length}`:`Score: ${score} of ${questions.length}`}><strong>{score}/3</strong></div><button onClick={()=>{pendingFocus.current=true;setAnswers(questions.map(()=>null));setSubmitted(false);}}>{fa?"آزمون مجدد":"Retake"}</button></>}</div>
- </section><DataCodeLesson lang={lang}/></>;
+ </section><FixedPointLesson lang={lang}/><Binary16Inspector lang={lang}/><DataCodeLesson lang={lang}/></>;
 }
