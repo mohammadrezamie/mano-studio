@@ -1,5 +1,6 @@
 import {CancelSourceRead} from "./CancelSourceRead";
 import {useAcademyProjectRead} from "./useAcademyProjectRead";
+import {focusProjectReview,type ProjectReviewFocus} from "./projectReadFocus";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CPU_DMA_PROJECT_LIMIT,cpuDmaRecipeToDraft,draftToCpuDmaRecipe,writeCpuDmaProject,type CpuDmaDraft,type CpuDmaRecipe} from "./cpuDmaProject";
@@ -47,7 +48,7 @@ function checked(t:any,schedule:string[],count:number,start:number,mode:string,i
  }
  return !!prior&&same(prior.after,t.registers)&&JSON.stringify(prior.watched)===JSON.stringify(t.watched)&&t.remaining===count-cursor&&JSON.stringify(t.output)===JSON.stringify(out);
 }
-type FileRecipe={name:string;recipe:CpuDmaRecipe};
+type FileRecipe={name:string;recipe:CpuDmaRecipe;reviewFocus?:ProjectReviewFocus};
 const exampleDraft:CpuDmaDraft={source:initialSource,start:"200",mode:"burst",direction:"to_memory",payload:"0007 0009",schedule:"D C C D C C",watch:"200 201 202"};
 export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:FileRecipe}){
  const fa=lang==="fa",invoke=tauri?.core?.invoke;
@@ -67,7 +68,7 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  useEffect(()=>{
   if(pending){
    // Home also focuses the lab section when routing here; the decision button wins.
-   const focus=window.requestAnimationFrame(()=>keep.current?.focus());
+   const focus=window.requestAnimationFrame(()=>focusProjectReview(keep.current,pending.reviewFocus));
    return ()=>window.cancelAnimationFrame(focus);
   }
   if(restoreFocus.current){restoreFocus.current=false;open.current?.focus();}
@@ -101,7 +102,7 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
    const next=readSavedProject(bytes,file.name);
    if(next.kind!=="cpu-dma")throw Error("PROJECT_FORMAT");
    return {name:next.name,recipe:next.recipe};
-  },setPending,setFileStatus);
+  },(next,reviewFocus)=>setPending({...next,reviewFocus}),setFileStatus);
  }
 
  function cancel(){restoreFocus.current=true;setPending(null);}

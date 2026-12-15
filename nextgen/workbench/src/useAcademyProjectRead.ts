@@ -1,5 +1,7 @@
 import {useLayoutEffect,useRef,useState,type RefObject} from "react";
 
+import {captureProjectReviewFocus,type ProjectReviewFocus} from "./projectReadFocus";
+
 type ReadStatus="reading"|"read-cancelled"|"invalid";
 
 /** Invalidates a pending file read without allowing its OS completion to own UI state. */
@@ -20,7 +22,7 @@ export function useAcademyProjectRead(open:RefObject<HTMLButtonElement|null>){
   restore.current=restoreOwnedFocus&&cancelButton.current===open.current?.ownerDocument.activeElement;
   owner.current=null;setReading(false);
  }
- async function start<T>(file:File,decode:(bytes:ArrayBuffer)=>T,accept:(project:T)=>void,status:(state:ReadStatus|null)=>void){
+ async function start<T>(file:File,decode:(bytes:ArrayBuffer)=>T,accept:(project:T,reviewFocus:ProjectReviewFocus)=>void,status:(state:ReadStatus|null)=>void){
   if(owner.current)return;
   const token=Symbol(),doc=open.current?.ownerDocument;
   moveToCancel.current=doc?.activeElement===open.current||doc?.activeElement===doc?.body;
@@ -30,7 +32,8 @@ export function useAcademyProjectRead(open:RefObject<HTMLButtonElement|null>){
    const bytes=await file.arrayBuffer();
    if(owner.current!==token)return;
    const next=decode(bytes);
-   status(null);accept(next);
+   const reviewFocus=captureProjectReviewFocus(open.current,cancelButton.current);
+   status(null);accept(next,reviewFocus);
   }catch{if(owner.current===token){failed=true;status("invalid");}}
   finally{end(token,failed);}
  }
