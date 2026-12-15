@@ -218,6 +218,8 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     assert.equal(await get("cpu-disassembly-row-0").textContent(),"00000000FFF00093Iaddi x1, x0, -1");
     await get("cpu-word-run").click();await get("cpu-decoded-fields").locator("summary").click();
     assert.equal(await get("cpu-field-imm").textContent(),"-1");assert.equal(await get("cpu-field-rd").textContent(),"x1");
+    assert.equal(await get("cpu-bitfield-value").textContent(),"-1");assert.equal(await get("cpu-bitfield-extended").textContent(),"FFFFFFFF");
+    assert.equal(await get("cpu-bits-imm[11:0]").textContent(),"111111111111");assert.equal(await get("cpu-bit-source-11").textContent(),"31");
     await get("cpu-disassembly-transfer").click();assert.equal(await get("cpu-word-source").inputValue(),"addi x1, x0, -1\nadd x3, x1, x2");
     await get("cpu-word-mode-words").click();await get("cpu-word-source").fill("FFFFFFFF");
     await get("cpu-disassembly").locator("summary").click();assert.equal(await get("cpu-disassembly-transfer").isDisabled(),true);
