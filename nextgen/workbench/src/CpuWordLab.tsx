@@ -1,4 +1,5 @@
 import {useLayoutEffect,useRef,useState} from "react";
+import {profileCpuTrace,inspectCpuRam} from "./cpu-profiler-model.js";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
 import {createCpuDebugger,parseDebugPoints,diffCpuStates} from "./cpu-debugger-model.js";
 import {assembleCpuWords,cpuAsmExample,cpuAsmTimerExample} from "./cpu-assembler-model.js";
@@ -18,6 +19,8 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  const f=result?.frames[index];
  const decoded=mode==="words"&&parsed.error===null?disassembleCpuWords(parsed.words):null;
  const selectedWord=f&&f.word!==null?decodeCpuWord(f.word,f.pc):null;
+ const profile=result?profileCpuTrace(words,result):null;
+ const ram=f&&result?inspectCpuRam(f.after.bus.ram,(index===0?result.initial:result.frames[index-1].after).bus.ram):null;
  const delta=f&&result?diffCpuStates(index===0?result.initial:result.frames[index-1].after,f.after):null;
  const live=useRef<ReturnType<typeof createCpuDebugger>|null>(null);
  const [breakText,setBreakText]=useState(""),[watchText,setWatchText]=useState("");
@@ -82,6 +85,15 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  <p data-testid="cpu-debug-reason" data-reason={result.reason}>{reason[result.reason]}</p>
  <div className="mmioState" dir="ltr">{[["LIVE PC",hex(result.pc)],["RETIRED",String(result.retired)],["EVENTS",String(result.frames.length)],["WATCH",result.watchHit===null?"—":hex(result.watchHit,4)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-debug-"+k.replace(" ","-")}>{v}</strong></div>)}</div>
  <p role="status" data-testid="cpu-word-status" data-status={result.status}>{status[result.status]} · {result.retired} {tr("retired instructions","دستور کامل‌شده")}</p>
+ {profile&&<details data-testid="cpu-profile"><summary>{tr("Execution coverage and profile","پوشش اجرا و تحلیل برنامه")} · {profile.covered}/{profile.total}</summary>
+ <p className="hint">{tr("Counts describe the retained execution prefix, not hardware performance. Rewinding removes later events from these statistics.","شمارنده‌ها مربوط به تاریخچه فعلی اجرا هستند، نه کارایی سخت‌افزار. بازگشت، رویدادهای بعدی را از آمار حذف می‌کند.")}</p>
+ <div className="mmioState" dir="ltr">{[["COVERED",profile.covered+"/"+profile.total],["RETIRED",profile.retired],["IRQ",profile.interrupts],["EXCEPTIONS",profile.exceptions],["STOPS",profile.stops],["READ BYTES",profile.readBytes],["WRITE BYTES",profile.writeBytes],["REJECTED",profile.rejected]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-profile-"+String(k).replace(" ","-")}>{v}</strong></div>)}</div>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>PC</th><th>{tr("Assembly","اسمبلی")}</th><th>{tr("Attempts","تلاش")}</th><th>{tr("Retired","تکمیل")}</th><th>{tr("Faults","خطا")}</th><th>{tr("Taken","پرش")}</th><th>{tr("Not taken","بدون پرش")}</th></tr></thead><tbody>{profile.rows.map(r=><tr key={r.pc} data-testid={"cpu-profile-row-"+r.pc} data-current={r.retired>0}><td>{hex(r.pc)}</td><td>{r.assembly??hex(r.word)}</td><td>{r.attempts}</td><td>{r.retired}</td><td>{r.faults}</td><td>{r.taken}</td><td>{r.notTaken}</td></tr>)}</tbody></table></div>
+ <h3>{tr("Memory and peripheral traffic","ترافیک حافظه و دستگاه‌ها")}</h3>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>{tr("Device","دستگاه")}</th><th>R</th><th>W</th><th>R bytes</th><th>W bytes</th><th>{tr("Rejected","ردشده")}</th></tr></thead><tbody>{profile.devices.map(d=><tr key={d.device}><td>{d.device}</td><td>{d.reads}</td><td>{d.writes}</td><td>{d.readBytes}</td><td>{d.writeBytes}</td><td>{d.rejected}</td></tr>)}</tbody></table></div>
+ <h3>{tr("Observed retired control flow","مسیر اجرای مشاهده‌شده")}</h3>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>{tr("From","از")}</th><th>{tr("To","به")}</th><th>{tr("Count","تعداد")}</th></tr></thead><tbody>{profile.edges.map(e=><tr key={e.from+":"+e.to}><td>{hex(e.from)}</td><td>{hex(e.to)}</td><td>{e.count}</td></tr>)}</tbody></table></div>
+ </details>}
  {f&&<><div className="seqControls">
  <button disabled={index===0} onClick={()=>setIndex(i=>i-1)}>{tr("Previous","قبل")}</button>
  <span dir="ltr">{index+1}/{result.frames.length}</span>
@@ -109,6 +121,8 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  {delta.csr.map((v:{key:string;before:number;after:number})=><tr key={"c"+v.key}><th>{v.key}</th><td>{hex(v.before)}</td><td>{hex(v.after)}</td></tr>)}
  {delta.peripheral.map((v:{key:string;before:number|boolean;after:number|boolean})=><tr key={v.key}><th>{v.key}</th><td>{String(v.before)}</td><td>{String(v.after)}</td></tr>)}
  </tbody></table></div></details>}
+ {ram&&<details data-testid="cpu-ram-inspector"><summary>{tr("RAM inspector · 256 bytes","بازرس RAM · ۲۵۶ بایت")}</summary><p className="hint">{tr("Highlighted bytes changed during the selected event.","بایت‌های برجسته در رویداد انتخاب‌شده تغییر کرده‌اند.")}</p>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>{tr("Address","آدرس")}</th>{Array.from({length:16},(_,i)=><th key={i}>{hex(i,1)}</th>)}</tr></thead><tbody>{ram.map(r=><tr key={r.address}><th>{hex(r.address,4)}</th>{r.cells.map(cell=><td key={cell.address} data-testid={"cpu-ram-"+hex(cell.address,4)} data-current={cell.changed}>{cell.changed?<strong>{hex(cell.value,2)}</strong>:hex(cell.value,2)}</td>)}</tr>)}</tbody></table></div></details>}
  <details><summary>{tr("All 32 registers","همه ۳۲ ثبات")}</summary><div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><tbody>{f.after.registers.map((v,i)=><tr key={i}><th>x{i}</th><td data-testid={"cpu-word-x"+i}>{hex(v)}</td></tr>)}</tbody></table></div></details>
  </>}</>}
  <p className="hint">{tr("All 40 base RV32I mnemonics, eight RV32M arithmetic instructions and a restricted M-mode CSR/trap model. Multiply-high retains the upper half of the 64-bit product; division by zero returns the specified integer result, not a trap. Default mode stops at ECALL/EBREAK; machine mode enters direct mtvec. The timer IRQ is routed via the generic external controller. No full privileged ISA, instruction fetch bus, cache, real hardware timing or compliance claim.","هر ۴۰ نام دستور پایه RV32I، هشت دستور حسابی RV32M و مدل محدود CSR و استثنا در حالت ماشین پیاده شده‌اند. ضرب نیمه بالایی، ۳۲ بیت بالای حاصل ۶۴ بیتی را می‌دهد؛ تقسیم بر صفر نتیجه صحیح تعریف‌شده دارد، نه استثنا. در حالت پیش‌فرض ECALL و EBREAK اجرا را متوقف می‌کنند؛ در حالت ماشین به mtvec مستقیم وارد می‌شوند. وقفه تایمر از کنترلر خارجی عمومی عبور می‌کند. بدون مجموعه کامل دستورهای ممتاز، گذرگاه دریافت دستور، کش، زمان‌بندی واقعی یا ادعای انطباق کامل.")}</p>
