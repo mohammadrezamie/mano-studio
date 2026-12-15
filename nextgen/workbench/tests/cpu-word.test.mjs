@@ -438,3 +438,11 @@ test("Fault attempts and machine traps do not inflate retired coverage",()=>{
  assert.throws(()=>profileCpuTrace([0],createCpuDebugger([0x13]).resume()),Error);
  assert.throws(()=>inspectCpuRam([],[]),RangeError);assert.throws(()=>inspectCpuRam(Array(256),Array(256).fill(0)),RangeError);
 });
+
+test("Profiler handles the actual timer IRQ without counting its preempted PC as an attempt",()=>{
+ const a=assembleCpuWords("addi x1,x0,60\ncsrrw x0,mtvec,x1\nlui x2,5\naddi x3,x0,1\nsw x3,0(x2)\nlui x4,1\nsrli x4,x4,1\ncsrrw x0,mie,x4\ncsrrsi x0,mstatus,8\nlui x5,4\nsw x3,4(x5)\naddi x6,x0,5\nsw x6,0(x5)\naddi x7,x0,42\njal x0,done\nlw x8,12(x2)\nsw x3,16(x5)\nsw x8,16(x2)\ncsrrs x9,mcause,x0\nmret\ndone:"),d=createCpuDebugger(a.words,0,0,true),full=d.resume(),p=profileCpuTrace(a.words,full);
+ assert.equal(p.events,21);assert.equal(p.retired,20);assert.equal(p.interrupts,1);assert.equal(p.exceptions,0);assert.equal(p.rows[13].attempts,1);assert.equal(p.rows[13].retired,1);
+ assert.equal(p.rows[19].jumps,1);assert.equal(p.covered,20);assert.equal(p.devices.find(d=>d.device==="IRQ").reads,1);assert.equal(p.devices.find(d=>d.device==="IRQ").writes,2);
+ const q=profileCpuTrace(a.words,d.rewind(14));assert.equal(q.interrupts,1);assert.equal(q.rows[13].attempts,0);assert.equal(q.retired,13);
+ assert.deepEqual(profileCpuTrace(a.words,d.resume()),p);
+});
