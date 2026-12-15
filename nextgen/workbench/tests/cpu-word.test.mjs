@@ -218,3 +218,37 @@ test("Trap causes, bounded recurring traps and snapshot isolation",()=>{
  const cpu=createCpuWordSession([0x73],0,0,true);const s=cpu.step();s.after.machine.mcause=0;assert.equal(cpu.snapshot().machine.mcause,11);
  assert.throws(()=>createCpuWordSession([0x73],0,0,1),RangeError);
 });
+
+import {createMachineState} from "../src/machine-csr-model.js";
+
+test("One-shot timer IRQ reaches the actual CPU and source clear plus completion allows MRET",()=>{
+ const a=assembleCpuWords("addi x1,x0,60\ncsrrw x0,mtvec,x1\nlui x2,5\naddi x3,x0,1\nsw x3,0(x2)\nlui x4,1\nsrli x4,x4,1\ncsrrw x0,mie,x4\ncsrrsi x0,mstatus,8\nlui x5,4\nsw x3,4(x5)\naddi x6,x0,5\nsw x6,0(x5)\naddi x7,x0,42\njal x0,done\nlw x8,12(x2)\nsw x3,16(x5)\nsw x8,16(x2)\ncsrrs x9,mcause,x0\nmret\ndone:");assert.equal(a.error,null);
+ const t=runCpuWords(a.words,0,0,true),f=t.frames.find(f=>f.trap);
+ assert.equal(t.status,"image-end");assert.equal(t.frames.filter(f=>f.trap).length,1);
+ assert.equal(f.pc,52);assert.equal(f.after.pc,60);assert.equal(f.after.machine.mepc,52);assert.equal(f.after.machine.mcause,0x8000000b);
+ assert.equal(f.after.bus.timer.pending,true);assert.equal(f.after.machine.mip,0x800);assert.equal(f.after.machine.mstatus,0x1880);
+ assert.equal(t.registers[7],42);assert.equal(t.registers[8],1);assert.equal(t.registers[9],0x8000000b);assert.equal(t.machine.mstatus,0x1888);
+ assert.equal(t.bus.timer.pending,false);assert.equal(t.bus.controller.active,0);assert.equal(t.bus.controller.irq,false);
+ assert.equal(t.retired,20);assert.equal(t.events,21);assert.equal(t.bus.timer.cycles,20);
+});
+test("Machine-state CSR masks and interrupt entry/return across all enable combinations",()=>{
+ for(let global=0;global<=1;global++)for(let local=0;local<=1;local++)for(let irq=0;irq<=1;irq++){
+  const m=createMachineState();
+  assert.equal(m.access(0x300,1,global?8:0,1,irq),0x1800);
+  assert.equal(m.access(0x304,1,local?0x800:0,1,irq),0);
+  assert.equal(m.pending(irq),Boolean(global&&local&&irq));
+  assert.equal(m.access(0x344,1,0xffffffff,1,irq),irq?0x800:0);
+  assert.equal(m.snapshot(irq).mip,irq?0x800:0);
+  assert.equal(m.access(0x305,1,0x43,1,irq),0);assert.equal(m.enter(0x28,0x8000000b,0),0x40);
+  assert.equal(m.snapshot(irq).mstatus,global?0x1880:0x1800);assert.equal(m.pending(irq),false);
+  assert.equal(m.leave(),0x28);assert.equal(m.snapshot(irq).mstatus,global?0x1888:0x1880);
+ }
+ for(let s=0;s<32;s++){
+  const m=createMachineState();
+  assert.equal(m.access(0x340,5,s,s,false),0);
+  assert.equal(m.access(0x340,6,31,s,false),s);
+  assert.equal(m.snapshot(false).mscratch,s===0?0:31);
+  assert.equal(m.access(0x340,7,31,s,false),s===0?0:31);
+  assert.equal(m.snapshot(false).mscratch,0);
+ }
+});
