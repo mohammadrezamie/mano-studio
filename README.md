@@ -23,14 +23,11 @@ Design circuits, translate register-transfer notation, inspect processor executi
 
 This branch is the **Gen 2 development branch**. Its commits and CI artifacts are not public releases.
 
-| Public channel | Windows x64 downloads | Status |
-|---|---|---|
-| **Stable 1.0.0** | [Setup EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-Setup-v1.0.0-x64.exe) · [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.0.0/ManoStudio-v1.0.0-Windows-x64.zip) | Public, no GitHub sign-in |
-| **Beta 1.1.0-beta.1** | [Setup EXE](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | Public prerelease, no GitHub sign-in |
+**[Current Stable and Beta installers, checksums and installation notes](https://github.com/mohammadrezamie/mano-studio/blob/main/docs/DOWNLOADS.md)**
 
-The unsigned Setup bundles the offline WebView2 Evergreen installer; Portable requires WebView2 already installed. No separate Python or Qt installation is needed for either public desktop release. Verify the SHA-256 checksum and keep original files and installations; clean disconnected installation, upgrade and rollback are separate from hosted smoke tests.
+[Latest Stable release](https://github.com/mohammadrezamie/mano-studio/releases/latest) · [All releases](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
 
-[Installation and checksums](docs/DOWNLOADS.md) · [Official releases](https://github.com/mohammadrezamie/mano-studio/releases) · [Report a problem](https://github.com/mohammadrezamie/mano-studio/issues)
+Use the default-branch ledger to choose the current Windows x64 package. It distinguishes unsigned manual installers, prerequisites and verification limits. An engineering artifact or older Portable is not a substitute for the current recommended release. Verify the SHA-256 checksum, keep Windows protections enabled and back up your files before trying a new version.
 
 ## Forward design checkpoint
 
@@ -88,7 +85,7 @@ Mano Studio's target is a professional engineering IDE with a VS Code-inspired w
 
 | Line | Implementation and status |
 |---|---|
-| Public Stable / Beta | Verified Gen 2 Windows x64 releases listed above |
+| Public Stable / Beta | Gen 2 Windows x64 releases in the [official download ledger](https://github.com/mohammadrezamie/mano-studio/blob/main/docs/DOWNLOADS.md) |
 | Gen 2 development | Rust + Tauri 2 + React/TypeScript + Monaco; branch CI qualifies engineering candidates, not a public release |
 | Historical Gen 1 | Python/Qt source and review evidence are retained; keep original projects until migration is qualified |
 
@@ -131,7 +128,7 @@ python -m pytest -q
 
 ## Release status
 
-Stable and forward Beta are maintained independently. Consult the exact candidate pull request and Actions runs for current test evidence; branch builds are not public releases. The public releases are listed above; subsequent candidates remain private until qualified. Runtime security and Qt redistribution ([#149](https://github.com/mohammadrezamie/mano-studio/issues/149)), signing and independent native Windows acceptance remain open. [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
+Stable and forward Beta are maintained independently. Consult the exact candidate pull request and Actions runs for current test evidence; branch builds are not public releases. The default-branch ledger identifies the current public releases; engineering candidates are not public releases. Runtime security and Qt redistribution ([#149](https://github.com/mohammadrezamie/mano-studio/issues/149)), signing and independent native Windows acceptance remain open. [Release policy](docs/RELEASE_POLICY.md) · [Actions](https://github.com/mohammadrezamie/mano-studio/actions).
 
 ## Team and acknowledgments
 
