@@ -1,4 +1,4 @@
-// Interactive controller over the real incremental CPU. No prefix replay or speculative execution.
+// Live execution is incremental; explicit rewind reconstructs a bounded deterministic prefix.
 import {createCpuWordSession} from "./cpu-word-model.js";
 export function parseDebugPoints(source,max,alignment=1){
  if(typeof source!=="string"||source.length>1024||!Number.isInteger(max)||max<0||![1,4].includes(alignment))return null;
@@ -14,7 +14,8 @@ export function parseDebugPoints(source,max,alignment=1){
  return result;
 }
 export function createCpuDebugger(words,input=0,externalLevels=0,machineMode=false){
- const cpu=createCpuWordSession(words,input,externalLevels,machineMode),imageBytes=words.length*4;
+ let cpu=createCpuWordSession(words,input,externalLevels,machineMode);
+ const image=words.slice(),imageBytes=image.length*4,initial=cpu.snapshot();
  /** @type {NonNullable<ReturnType<ReturnType<typeof createCpuWordSession>["step"]>>[]} */
  const frames=[];
  let reason="ready",breakpoints=[],watchpoints=[],watchHit=null;
@@ -24,7 +25,7 @@ export function createCpuDebugger(words,input=0,externalLevels=0,machineMode=fal
  }
  function snapshot(){
   // Frames are detached even from the debugger's retained history.
-  return {frames:/** @type {typeof frames} */ (JSON.parse(JSON.stringify(frames))),...cpu.snapshot(),reason,watchHit};
+  return {frames:/** @type {typeof frames} */ (JSON.parse(JSON.stringify(frames))),...cpu.snapshot(),initial:JSON.parse(JSON.stringify(initial)),reason,watchHit};
  }
  function advance(){
   const f=cpu.step();
@@ -50,5 +51,28 @@ export function createCpuDebugger(words,input=0,externalLevels=0,machineMode=fal
   if(cpu.snapshot().status!=="ready")reason="terminal";
   return snapshot();
  }
- return {configure,snapshot,step,resume};
+ function rewind(target){
+  if(!Number.isInteger(target)||target<0||target>frames.length)throw new RangeError("DEBUG_REWIND");
+  if(target===frames.length)return snapshot();
+  const candidate=createCpuWordSession(image,input,externalLevels,machineMode);
+  for(let i=0;i<target;i++){
+   const frame=candidate.step();
+   if(!frame||JSON.stringify(frame)!==JSON.stringify(frames[i]))throw new Error("DEBUG_REPLAY_DIVERGENCE");
+  }
+  // Commit only after the entire retained prefix has been verified.
+  cpu=candidate;frames.length=target;reason="rewound";watchHit=null;
+  return snapshot();
+ }
+ return {configure,snapshot,step,resume,rewind};
+}
+
+/** Compare two actual CPU snapshots without mutating either one. */
+export function diffCpuStates(before,after){
+ const registers=[],ram=[],csr=[],peripheral=[];
+ for(let i=0;i<32;i++)if(before.registers[i]!==after.registers[i])registers.push({index:i,before:before.registers[i],after:after.registers[i]});
+ for(let i=0;i<256;i++)if(before.bus.ram[i]!==after.bus.ram[i])ram.push({address:0x1000+i,before:before.bus.ram[i],after:after.bus.ram[i]});
+ for(const key of Object.keys(after.machine??{}))if(before.machine?.[key]!==after.machine[key])csr.push({key,before:before.machine?.[key],after:after.machine[key]});
+ for(const key of ["output","direction","pins"])if(before.bus[key]!==after.bus[key])peripheral.push({key:"GPIO."+key,before:before.bus[key],after:after.bus[key]});
+ for(const group of ["timer","controller"])for(const key of Object.keys(after.bus[group]))if(before.bus[group][key]!==after.bus[group][key])peripheral.push({key:group+"."+key,before:before.bus[group][key],after:after.bus[group][key]});
+ return {registers,ram,csr,peripheral};
 }
