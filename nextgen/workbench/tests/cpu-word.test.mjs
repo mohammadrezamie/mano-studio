@@ -506,3 +506,32 @@ test("Local recovery preserves corrupt data and reports denied storage",()=>{
  assert.equal(writeCpuRecovery(storage,p),true);assert.deepEqual(readCpuRecovery(storage).restored.project,p);
  assert.equal(cpuRecoveryKey,"mano.rv32.recovery.v1");
 });
+
+import {updateCpuRecovery} from "../src/cpu-recovery-model.js";
+test("Single-pass restore matches every live event, including bounded loops and terminal faults",()=>{
+ for(const words of [[0x0000006f],[0xffffffff],parseCpuWords(cpuWordExample).words]){
+  const live=createCpuDebugger(words),full=live.resume();
+  for(let n=0;n<=full.frames.length;n++){
+   const d=createCpuDebugger(words),s=d.restorePrefix(n);
+   assert.deepEqual(s.frames,full.frames.slice(0,n));assert.equal(s.retired,n?full.frames[n-1].after.retired:0);
+   assert.deepEqual(d.resume().frames,full.frames);
+  }
+  if(full.frames.length<128){
+   const d=createCpuDebugger(words),before=d.snapshot();
+   assert.throws(()=>d.restorePrefix(full.frames.length+1),RangeError);assert.deepEqual(d.snapshot(),before);
+  }
+ }
+ const d=createCpuDebugger([0x13]);d.step();assert.throws(()=>d.restorePrefix(0),RangeError);
+});
+test("Recovery detects competing saves and does not overwrite the observed newer copy",()=>{
+ let raw=null;
+ const storage={getItem:()=>raw,setItem:(k,v)=>{raw=v;}};
+ const p=projectFixture();
+ const a=updateCpuRecovery(storage,null,p);assert.equal(a.state,"saved");assert.equal(a.raw,raw);
+ const b=updateCpuRecovery(storage,a.raw,{...p,assembly:"new draft"});assert.equal(b.state,"saved");
+ assert.equal(updateCpuRecovery(storage,a.raw,p).state,"conflict");assert.equal(raw,b.raw);
+ assert.equal(updateCpuRecovery(storage,null,p).state,"conflict");assert.equal(raw,b.raw);
+ assert.equal(updateCpuRecovery(storage,b.raw,{...p,events:129}).state,"unavailable");assert.equal(raw,b.raw);
+ const racing={getItem:()=>{const old=raw;raw="changed";return old;},setItem(){throw Error("must not write");}};
+ assert.equal(updateCpuRecovery(racing,b.raw,p).state,"conflict");assert.equal(raw,"changed");
+});
