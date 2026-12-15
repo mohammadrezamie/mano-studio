@@ -1,3 +1,7 @@
+## 2026-12-15 — retain a verified DMA comparison across a failed rerun
+
+Retain the selected replay and both verified transfer modes while a replacement is checked. An invalid reply does not erase the earlier evidence; editing inputs or applying a different project still invalidates it. A comparison is replaced only after both native replies validate. The two execute buttons retain keyboard focus and do not submit a duplicate request. [Details](GEN2_CPU_DMA_COMPOSITION.md#verified-dma-replay-continuity). Release assets unchanged.
+
 ## 2026-12-15 — preserve keyboard ownership during Academy file review
 
 An asynchronous, valid project read may still offer review, but cannot move keyboard focus away from a newer control in Microprogram, CPU/DMA, Architecture, or Module Composer. When the original read still owns focus, the safe Keep action continues to receive it. A late review never changes the current draft or its recovery copy without explicit confirmation. No file format, execution, installer or release change.
