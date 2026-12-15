@@ -25,6 +25,10 @@ Maintain an evidence register with date, type, public URL (or consented restrict
 
 When reapplying, retain the exact public source/license, genuine adoption references, independently verifiable build and release records, MFA/role policy, privacy policy, and honest request for the original Microsoft runtime exception and channel metadata review. Preserve free-only and human-approval requirements. See [code signing policy](WINDOWS_CODE_SIGNING.md) and [product roadmap](PRODUCT_MILESTONES_AND_FREE_SIGNING.md).
 
+## Pilot materials ready for review
+
+The [classroom quick start](CLASSROOM_QUICKSTART.md), [voluntary feedback guide](CLASSROOM_PILOT.md) and [contributor onboarding](../CONTRIBUTING.md) are prepared using the public Beta 4 source. They are maintainer-created materials, not completed independent trials or endorsement. Invite participation only through appropriate channels and with consent.
+
 ## Current evidence baseline
 
 Verified public release provenance: [Stable 1.0.1](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.0.1), [Beta 4](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.4), [Beta 4 public byte readback](https://github.com/mohammadrezamie/mano-studio/actions/runs/49416229770). These are maintainer-produced engineering evidence, not independent community recognition. No new adoption statistics or independent institutional endorsements were verified in this checkpoint.

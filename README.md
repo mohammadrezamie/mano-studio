@@ -15,7 +15,7 @@ Design circuits, translate register-transfer notation, inspect processor executi
 [![Languages](https://img.shields.io/badge/Languages-English%20%2F%20Persian-7664D8?style=flat-square)](#workspaces)
 [![License](https://img.shields.io/badge/Source-MIT-287D65?style=flat-square)](LICENSE)
 
-[Download](#download) · [Workspaces](#workspaces) · [Gallery](#visual-tour) · [Team](CONTRIBUTORS.md) · [Roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md)
+[Download](#download) · [Quick start](docs/CLASSROOM_QUICKSTART.md) · [Workspaces](#workspaces) · [Gallery](#visual-tour) · [Team](CONTRIBUTORS.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/PRODUCT_MILESTONES_AND_FREE_SIGNING.md)
 
 </div>
 
@@ -60,6 +60,10 @@ The owner authorized publication without waiting for additional physical/disconn
 | Beta 1.1.0-beta.3 (historical) | [Setup EXE (305 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.3/ManoStudio-Setup-v1.1.0-beta.3-x64.exe) | [Previous prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.3) |
 | Beta 1.1.0-beta.2 (packaging deviation) | [Setup EXE (5.75 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-Setup-v1.1.0-beta.2-x64.exe) · [Portable ZIP (8.06 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.2/ManoStudio-v1.1.0-beta.2-Windows-x64.zip) | [Historical noncompliant Setup](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.2) |
 | Beta 1.1.0-beta.1 (historical) | [Setup EXE (304 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-Setup-v1.1.0-beta.1-x64.exe) · [Portable ZIP (7 MB)](https://github.com/mohammadrezamie/mano-studio/releases/download/v1.1.0-beta.1/ManoStudio-v1.1.0-beta.1-Windows-x64.zip) | [Previous prerelease](https://github.com/mohammadrezamie/mano-studio/releases/tag/v1.1.0-beta.1) |
+
+## Start learning in one session
+
+[Classroom quick start](docs/CLASSROOM_QUICKSTART.md) walks through an RTL-to-Assembly translation, a complete CPU program with carry and memory store, and interactive Gray/BCD/parity experiments using the current public Beta 4. [Voluntary feedback guide](docs/CLASSROOM_PILOT.md) · [Contribution guide](CONTRIBUTING.md). No account, telemetry, endorsement or repository engagement is required for these exercises.
 
 ## Release roadmap
 
