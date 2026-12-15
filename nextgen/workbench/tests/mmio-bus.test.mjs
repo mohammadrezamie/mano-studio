@@ -272,6 +272,20 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     assert.equal(await get("cpu-word-source").inputValue(),"addi x1,x0,8");
     await get("cpu-recovery-discard").click();assert.equal(await page.evaluate(()=>localStorage.getItem("mano.rv32.recovery.v1")),null);
     assert.equal(await get("cpu-word-source").inputValue(),"addi x1,x0,8");
+
+    await get("cpu-challenges").locator("summary").click();
+    await get("cpu-challenge-select").selectOption("gpio");await get("cpu-challenge-load").click();
+    await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"false");
+    await get("cpu-word-source").fill("addi x3,x0,255");
+    await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-case-0").getAttribute("data-passed"),"true");assert.equal(await get("cpu-challenge-case-1").getAttribute("data-passed"),"false");
+    await get("cpu-word-source").fill("lui x1,2\nlw x2,0(x1)\nxori x3,x2,255");
+    assert.equal(await get("cpu-challenge-result").count(),0);
+    await get("cpu-word-run").click();const livePc=await get("cpu-debug-LIVE-PC").textContent();
+    await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"true");
+    assert.equal(await get("cpu-debug-LIVE-PC").textContent(),livePc);
+    for(let i=0;i<4;i++)assert.equal(await get("cpu-challenge-case-"+i).getAttribute("data-passed"),"true");
+    await get("cpu-challenge-select").selectOption("trap");await get("cpu-challenge-load").click();assert.equal(await get("cpu-machine-mode").isChecked(),true);
+    await get("cpu-word-source").fill("bad");await get("cpu-challenge-check").click();assert.equal(await get("cpu-challenge-result").getAttribute("data-passed"),"false");
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
