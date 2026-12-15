@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
 import {createCpuDebugger,parseDebugPoints,diffCpuStates} from "./cpu-debugger-model.js";
 import {assembleCpuWords,cpuAsmExample,cpuAsmTimerExample} from "./cpu-assembler-model.js";
 import {cpuWordExample,parseCpuWords} from "./cpu-word-model.js";
@@ -14,6 +15,8 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  const [mode,setMode]=useState<"words"|"asm">("words"),[assembly,setAssembly]=useState(cpuAsmExample);
  const assembled=assembleCpuWords(assembly),parsed=parseCpuWords(source),words=mode==="asm"?assembled.words:parsed.words,invalid=mode==="asm"?assembled.error!==null:parsed.error!==null;
  const f=result?.frames[index];
+ const decoded=mode==="words"&&parsed.error===null?disassembleCpuWords(parsed.words):null;
+ const selectedWord=f&&f.word!==null?decodeCpuWord(f.word,f.pc):null;
  const delta=f&&result?diffCpuStates(index===0?result.initial:result.frames[index-1].after,f.after):null;
  const live=useRef<ReturnType<typeof createCpuDebugger>|null>(null);
  const [breakText,setBreakText]=useState(""),[watchText,setWatchText]=useState("");
@@ -49,6 +52,11 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  {mode==="words"&&parsed.error!==null&&<p role="alert">{tr("Invalid or empty image; line ","تصویر نامعتبر یا خالی؛ خط ")}{parsed.error}</p>}
  {mode==="asm"&&assembled.error&&<p role="alert" data-testid="cpu-asm-error">{tr("Line ","خط ")}{assembled.error.line}: {diagnostic[assembled.error.code]??tr("Invalid source","متن نامعتبر")}</p>}
  {mode==="asm"&&!assembled.error&&<details data-testid="cpu-asm-listing"><summary>{tr("Machine code listing","فهرست کد ماشین")} · {assembled.words.length}</summary><div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>PC</th><th>{tr("Word","کلمه")}</th><th>{tr("Source","متن")}</th></tr></thead><tbody>{assembled.listing.map((r:{pc:number;word:number;source:string})=><tr key={r.pc}><td>{hex(r.pc)}</td><td>{hex(r.word)}</td><td>{r.source}</td></tr>)}</tbody></table></div></details>}
+ {decoded&&<details data-testid="cpu-disassembly"><summary>{tr("Machine code → assembly","کد ماشین به اسمبلی")} · {decoded.rows.length}</summary>
+ <p className="hint">{tr("Canonical assembly is transferred only if every word reassembles exactly. Unsupported or noncanonical words remain visible in the listing.","اسمبلی فقط وقتی منتقل می‌شود که همه کلمات دقیقاً به کد اولیه تبدیل شوند. کلمات پشتیبانی‌نشده یا غیراستاندارد در فهرست باقی می‌مانند.")}</p>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>PC</th><th>{tr("Word","کلمه")}</th><th>{tr("Format","قالب")}</th><th>{tr("Assembly","اسمبلی")}</th></tr></thead><tbody>{decoded.rows.map(r=><tr key={r.pc} data-testid={"cpu-disassembly-row-"+r.pc}><td>{hex(r.pc)}</td><td>{hex(r.word)}</td><td>{r.format}</td><td>{r.assembly??(r.reason==="noncanonical-fence"?tr("Noncanonical FENCE","حصار غیراستاندارد"):r.reason==="unaligned-direct-target"?tr("Unaligned target","مقصد ناهم‌تراز"):tr("Unsupported encoding","کدگذاری پشتیبانی‌نشده"))}{r.machineOnly&&" · M"}</td></tr>)}</tbody></table></div>
+ <button data-testid="cpu-disassembly-transfer" disabled={decoded.source===null} onClick={()=>{if(decoded.source!==null){setAssembly(decoded.source);setMode("asm");clear();}}}>{tr("Use decoded assembly (replace assembly draft)","استفاده از اسمبلی رمزگشایی‌شده (جایگزینی پیش‌نویس اسمبلی)")}</button>
+ </details>}
  <div className="seqControls">
  <button onClick={()=>reset(mode==="asm"?cpuAsmExample:cpuWordExample)}>{tr("RAM / GPIO example","مثال RAM / GPIO")}</button>
  <button data-testid="cpu-word-timer" onClick={()=>reset(mode==="asm"?cpuAsmTimerExample:timerExample)}>{tr("Timer / IRQ example","مثال تایمر / وقفه")}</button>
@@ -82,6 +90,9 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  <button data-testid="cpu-debug-restore-initial" onClick={()=>rewind(0)}>{tr("Restore initial state","بازیابی وضعیت اولیه")}</button>
  </div>
  <div className="mmioState" dir="ltr">{[["PC",hex(f.pc)],["WORD",f.word===null?"—":hex(f.word)],["OP",f.mnemonic],["NEXT PC",hex(f.after.pc)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
+ {selectedWord&&<details data-testid="cpu-decoded-fields"><summary>{tr("Instruction fields","فیلدهای دستور")} · {selectedWord.format}</summary>
+ <p dir="ltr" data-testid="cpu-decoded-assembly">{selectedWord.assembly??"—"}</p>
+ <div className="mmioState" dir="ltr">{[["opcode",hex(selectedWord.opcode,2)],["funct3",selectedWord.funct3===null?"—":String(selectedWord.funct3)],["funct7",selectedWord.funct7===null?"—":String(selectedWord.funct7)],["rd",selectedWord.rd===null?"—":"x"+selectedWord.rd],["rs1",selectedWord.rs1===null?"—":"x"+selectedWord.rs1],["rs2",selectedWord.rs2===null?"—":"x"+selectedWord.rs2],["imm",selectedWord.immediate===null?"—":String(selectedWord.immediate)],["target",selectedWord.target===null?"—":hex(selectedWord.target)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-field-"+k}>{v}</strong></div>)}</div></details>}
  <dl className="mmioFacts"><dt>{tr("Register write","نوشتن ثبات")}</dt><dd dir="ltr">{f.write===null?"—":"x"+f.write+" = "+hex(f.value??0)}</dd><dt>{tr("Data transfer","انتقال داده")}</dt><dd dir="ltr">{f.access?f.access.operation+String(f.access.size*8)+" "+hex(f.access.address,4)+" · "+f.access.device+" · "+f.access.status+(f.access.readValue===null?"":" · "+hex(f.access.readValue,f.access.size*2)):"—"}</dd></dl>
  <div className="mmioState" dir="ltr">{[["GPIO",hex(f.after.bus.pins,2)],["TICKS",String(f.after.bus.timer.cycles)],["IRQ",String(Number(f.after.bus.controller.irq))],["ACTIVE",String(f.after.bus.controller.active)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-word-"+k}>{v}</strong></div>)}</div>
  {f.after.machine&&<><h3>{tr("Machine control state","وضعیت کنترل ماشین")}</h3>
