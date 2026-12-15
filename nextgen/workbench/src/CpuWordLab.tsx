@@ -1,0 +1,38 @@
+import {useState} from "react";
+import {cpuWordExample,parseCpuWords,runCpuWords} from "./cpu-word-model.js";
+const timerExample="000040B7\n00100113\n0020A223\n00700193\n0030A023\n00005237\n00222023\n0100A283\n00C22303\n0020A823\n00622823";
+const hex=(n:number,d=8)=>(n>>>0).toString(16).toUpperCase().padStart(d,"0");
+export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:number;externalLevels:number}){
+ const tr=(en:string,fa:string)=>lang==="fa"?fa:en;
+ const [source,setSource]=useState(cpuWordExample),[result,setResult]=useState<ReturnType<typeof runCpuWords>|null>(null),[index,setIndex]=useState(0);
+ const parsed=parseCpuWords(source),f=result?.frames[index];
+ const reset=(s:string)=>{setSource(s);setResult(null);setIndex(0);};
+ const status:Record<string,string>={"ready":tr("Running","در حال اجرا"),"image-end":tr("End of image","پایان تصویر برنامه"),"step-limit":tr("128-instruction limit","سقف ۱۲۸ دستور"),"instruction-address-range":tr("PC outside instruction image","شمارنده برنامه خارج از تصویر"),"instruction-alignment":tr("Misaligned instruction target","مقصد دستور ناهم‌تراز"),"data-address-range":tr("Data address exceeds 16-bit bus","آدرس داده خارج از گذرگاه ۱۶ بیتی"),"data-access":tr("Data transfer rejected","انتقال داده رد شد"),"unsupported-instruction":tr("Unsupported instruction","دستور پشتیبانی‌نشده")};
+ return <details data-testid="cpu-word-lab">
+ <summary>{tr("Processor experiment · RV32I subset","آزمایش پردازنده · زیرمجموعه RV32I")}</summary>
+ <p className="hint">{tr("Predict which instructions are skipped, then execute real 32-bit instruction words against a fresh instance of the same RAM/GPIO/timer/IRQ bus. Code is a separate read-only image, and each retired instruction advances the timer by one teaching tick. GPIO and external levels use the controls above; changing either resets this trace.","پیش‌بینی کنید کدام دستورها رد می‌شوند، سپس کدهای واقعی ۳۲ بیتی را روی نمونه تازه همان گذرگاه RAM/GPIO/تایمر/وقفه اجرا کنید. کد تصویر فقط‌خواندنی جداگانه است و هر دستور کامل‌شده تایمر را یک گام آموزشی جلو می‌برد. ورودی‌ها از کنترل‌های بالا می‌آیند؛ تغییر آن‌ها رد اجرا را بازنشانی می‌کند.")}</p>
+ <p className="hint" dir="ltr">LUI · ADDI · ADD · SUB · AND · OR · XOR · BEQ · BNE · JAL · JALR · LW · SW</p>
+ <label>{tr("Instruction words (one 8-digit hex word per line)","کد دستورها (هر خط یک کلمه هگز ۸ رقمی)")}<textarea rows={7} maxLength={4096} dir="ltr" spellCheck={false} data-testid="cpu-word-source" value={source} onChange={e=>reset(e.currentTarget.value)}/></label>
+ {parsed.error!==null&&<p role="alert">{tr("Invalid or empty image; line ","تصویر نامعتبر یا خالی؛ خط ")}{parsed.error}</p>}
+ <div className="seqControls">
+ <button onClick={()=>reset(cpuWordExample)}>{tr("RAM / GPIO example","مثال RAM / GPIO")}</button>
+ <button data-testid="cpu-word-timer" onClick={()=>reset(timerExample)}>{tr("Timer / IRQ example","مثال تایمر / وقفه")}</button>
+ <button className="primary" data-testid="cpu-word-run" disabled={parsed.error!==null} onClick={()=>{setResult(runCpuWords(parsed.words,input,externalLevels));setIndex(0);}}>{tr("Execute and inspect","اجرا و بررسی")}</button>
+ </div>
+ {result&&f&&<>
+ <p role="status" data-testid="cpu-word-status" data-status={result.status}>{status[result.status]} · {result.retired} {tr("retired instructions","دستور کامل‌شده")}</p>
+ <div className="seqControls">
+ <button disabled={index===0} onClick={()=>setIndex(i=>i-1)}>{tr("Previous","قبل")}</button>
+ <span dir="ltr">{index+1}/{result.frames.length}</span>
+ <button data-testid="cpu-word-next" disabled={index===result.frames.length-1} onClick={()=>setIndex(i=>i+1)}>{tr("Next","بعد")}</button>
+ <button data-testid="cpu-word-last" onClick={()=>setIndex(result.frames.length-1)}>{tr("Final frame","گام نهایی")}</button>
+ </div>
+ <div className="mmioState" dir="ltr">{[["PC",hex(f.pc)],["WORD",hex(f.word)],["OP",f.mnemonic],["NEXT PC",hex(f.after.pc)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
+ <dl className="mmioFacts"><dt>{tr("Register write","نوشتن ثبات")}</dt><dd dir="ltr">{f.write===null?"—":"x"+f.write+" = "+hex(f.value??0)}</dd><dt>{tr("Data transfer","انتقال داده")}</dt><dd dir="ltr">{f.access?f.access.operation+"32 "+hex(f.access.address,4)+" · "+f.access.device+" · "+f.access.status:"—"}</dd></dl>
+ <div className="mmioState" dir="ltr">{[["GPIO",hex(f.after.bus.pins,2)],["TICKS",String(f.after.bus.timer.cycles)],["IRQ",String(Number(f.after.bus.controller.irq))],["ACTIVE",String(f.after.bus.controller.active)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-word-"+k}>{v}</strong></div>)}</div>
+ <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>#</th><th>PC</th><th>{tr("Instruction","دستور")}</th><th>{tr("Write","نوشتن")}</th></tr></thead><tbody>{result.frames.map((row,i)=><tr key={i} data-current={i===index}><td><button onClick={()=>setIndex(i)} aria-label={tr("Frame ","گام ")+(i+1)}>{i+1}</button></td><td>{hex(row.pc)}</td><td>{row.mnemonic}</td><td>{row.write===null?"—":"x"+row.write+" = "+hex(row.value??0)}</td></tr>)}</tbody></table></div>
+ <details><summary>{tr("All 32 registers","همه ۳۲ ثبات")}</summary><div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><tbody>{f.after.registers.map((v,i)=><tr key={i}><th>x{i}</th><td data-testid={"cpu-word-x"+i}>{hex(v)}</td></tr>)}</tbody></table></div></details>
+ </>}
+ <p className="hint">{tr("Partial unprivileged instruction model, not a complete RISC-V implementation. No assembler, CSR, trap handler, instruction fetch bus, cache or hardware timing; the IRQ example uses software polling and claim/complete, not automatic interrupt entry.","مدل بخشی از دستورهای غیرممتاز، نه پیاده‌سازی کامل RISC-V. بدون اسمبلر، CSR، مدیریت استثنا، گذرگاه دریافت دستور، کش یا زمان‌بندی سخت‌افزاری؛ مثال وقفه از نظرسنجی نرم‌افزاری و دریافت/پایان استفاده می‌کند، نه ورود خودکار به وقفه.")}</p>
+ </details>;
+}
