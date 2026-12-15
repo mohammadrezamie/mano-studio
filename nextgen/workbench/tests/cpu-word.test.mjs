@@ -409,3 +409,32 @@ test("RV32M debugger rewind restores arithmetic state and no divide-by-zero trap
  assert.equal(full.frames.length,5);assert.equal(full.frames.some(f=>f.trap),false);assert.equal(full.registers[4],0xffffffff);
  for(let i=4;i>=0;i--){const s=d.rewind(i);assert.equal(s.retired,i);assert.deepEqual(d.resume().frames,full.frames);}
 });
+
+import {profileCpuTrace,inspectCpuRam} from "../src/cpu-profiler-model.js";
+test("Dynamic profile distinguishes retirement, skipped code, actual memory accesses and edges",()=>{
+ const words=parseCpuWords(cpuWordExample).words,d=createCpuDebugger(words),full=d.resume(),p=profileCpuTrace(words,full);
+ assert.equal(p.covered,10);assert.equal(p.total,11);assert.equal(p.retired,10);assert.equal(p.events,10);
+ assert.equal(p.rows[4].taken,1);assert.equal(p.rows[4].notTaken,0);assert.equal(p.rows[5].retired,0);assert.equal(p.rows[5].attempts,0);
+ assert.equal(p.reads,2);assert.equal(p.writes,3);assert.equal(p.readBytes,8);assert.equal(p.writeBytes,12);assert.equal(p.rejected,0);
+ assert.deepEqual(p.devices,[{device:"RAM",reads:1,writes:1,readBytes:4,writeBytes:4,rejected:0},{device:"GPIO",reads:1,writes:2,readBytes:4,writeBytes:8,rejected:0}]);
+ assert.ok(p.edges.some(e=>e.from===16&&e.to===24&&e.count===1));
+ const q=profileCpuTrace(words,d.rewind(3));assert.equal(q.covered,3);assert.equal(q.retired,3);assert.equal(q.reads,0);assert.equal(q.writes,1);
+ assert.deepEqual(profileCpuTrace(words,d.resume()),p);
+ const ram=inspectCpuRam(full.frames[2].after.bus.ram,full.frames[1].after.bus.ram);
+ assert.equal(ram.length,16);assert.equal(ram[0].cells[0].value,42);assert.equal(ram[0].cells[0].changed,true);assert.equal(ram[0].cells[1].changed,false);assert.equal(ram[15].cells[15].address,0x10ff);
+});
+test("Branch +4 taken and not-taken, loops and actual jump counts",()=>{
+ const a=assembleCpuWords("addi x1,x0,3\nloop: addi x1,x1,-1\nbne x1,x0,loop\nbeq x0,x0,4\nbne x0,x0,4\njal x0,4");
+ const d=createCpuDebugger(a.words),p=profileCpuTrace(a.words,d.resume());
+ assert.equal(p.retired,10);assert.equal(p.covered,6);assert.equal(p.rows[2].taken,2);assert.equal(p.rows[2].notTaken,1);assert.equal(p.rows[3].taken,1);assert.equal(p.rows[4].notTaken,1);assert.equal(p.rows[5].jumps,1);
+ assert.ok(p.edges.some(e=>e.from===8&&e.to===4&&e.count===2));
+});
+test("Fault attempts and machine traps do not inflate retired coverage",()=>{
+ let words=[0x00102083],d=createCpuDebugger(words),p=profileCpuTrace(words,d.resume());
+ assert.equal(p.covered,0);assert.equal(p.retired,0);assert.equal(p.stops,1);assert.equal(p.rows[0].faults,1);assert.equal(p.rejected,1);assert.equal(p.reads,0);
+ const a=assembleCpuWords("addi x1,x0,16\ncsrrw x0,mtvec,x1\necall\njal x0,done\ncsrrs x2,mepc,x0\naddi x2,x2,4\ncsrrw x0,mepc,x2\nmret\ndone:");
+ d=createCpuDebugger(a.words,0,0,true);p=profileCpuTrace(a.words,d.resume());assert.equal(p.exceptions,1);assert.equal(p.rows[2].attempts,1);assert.equal(p.rows[2].retired,0);assert.equal(p.rows[2].faults,1);assert.equal(p.rows[7].jumps,1);assert.equal(p.covered,7);
+ const q=profileCpuTrace(a.words,d.rewind(0));assert.equal(q.events,0);assert.equal(q.covered,0);assert.deepEqual(q.devices,[]);
+ assert.throws(()=>profileCpuTrace([0],createCpuDebugger([0x13]).resume()),Error);
+ assert.throws(()=>inspectCpuRam([],[]),RangeError);assert.throws(()=>inspectCpuRam(Array(256),Array(256).fill(0)),RangeError);
+});
