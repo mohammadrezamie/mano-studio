@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
 import {createCpuDebugger,parseDebugPoints,diffCpuStates} from "./cpu-debugger-model.js";
 import {assembleCpuWords,cpuAsmExample,cpuAsmTimerExample} from "./cpu-assembler-model.js";
@@ -23,7 +23,8 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  const breaks=parseDebugPoints(breakText,Math.max(0,words.length*4-4),4),watches=parseDebugPoints(watchText,65535);
  const debugInvalid=breaks===null||watches===null;
  const clear=()=>{live.current=null;setResult(null);setIndex(0);};
- useEffect(()=>{live.current=null;setResult(null);setIndex(0);},[input,externalLevels]);
+ // Invalidate the execution before the new peripheral inputs can be painted.
+ useLayoutEffect(()=>{live.current=null;setResult(null);setIndex(0);},[input,externalLevels]);
  const execute=(action:"restart"|"step"|"resume")=>{
   if(invalid||breaks===null||watches===null)return;
   if(action==="restart"||!live.current)live.current=createCpuDebugger(words,input,externalLevels,machineMode);
