@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import {assembleCpuWords,cpuAsmExample,cpuAsmTimerExample} from "./cpu-assembler-model.js";
 import {cpuWordExample,parseCpuWords,runCpuWords} from "./cpu-word-model.js";
 const timerExample="000040B7\n00100113\n0020A223\n00700193\n0030A023\n00005237\n00222023\n0100A283\n00C22303\n0020A823\n00622823";
+const widthExample="lui x1, 1\naddi x2, x0, -128\nsb x2, 1(x1)\nlb x3, 1(x1)\nlbu x4, 1(x1)\nslt x5, x3, x4\nsltu x6, x3, x4\nblt x3, x4, signed\naddi x7, x0, 99\nsigned: srli x8, x3, 24\nsrai x9, x3, 24";
 const hex=(n:number,d=8)=>(n>>>0).toString(16).toUpperCase().padStart(d,"0");
 export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:number;externalLevels:number}){
  const tr=(en:string,fa:string)=>lang==="fa"?fa:en;
@@ -17,7 +18,7 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  return <details data-testid="cpu-word-lab">
  <summary>{tr("Processor experiment · RV32I subset","آزمایش پردازنده · زیرمجموعه RV32I")}</summary>
  <p className="hint">{tr("Predict which instructions are skipped, then execute real 32-bit instruction words against a fresh instance of the same RAM/GPIO/timer/IRQ bus. Code is a separate read-only image, and each retired instruction advances the timer by one teaching tick. GPIO and external levels use the controls above; changing either resets this trace.","پیش‌بینی کنید کدام دستورها رد می‌شوند، سپس کدهای واقعی ۳۲ بیتی را روی نمونه تازه همان گذرگاه RAM/GPIO/تایمر/وقفه اجرا کنید. کد تصویر فقط‌خواندنی جداگانه است و هر دستور کامل‌شده تایمر را یک گام آموزشی جلو می‌برد. ورودی‌ها از کنترل‌های بالا می‌آیند؛ تغییر آن‌ها رد اجرا را بازنشانی می‌کند.")}</p>
- <p className="hint" dir="ltr">LUI · ADDI · ADD · SUB · AND · OR · XOR · BEQ · BNE · JAL · JALR · LW · SW</p>
+ <p className="hint" dir="ltr">LUI · AUIPC · ADDI · SLTI · SLTIU · XORI · ORI · ANDI · SLLI · SRLI · SRAI · ADD · SUB · SLL · SLT · SLTU · XOR · SRL · SRA · OR · AND · BEQ · BNE · BLT · BGE · BLTU · BGEU · JAL · JALR · LB · LH · LW · LBU · LHU · SB · SH · SW</p>
  <div className="seqControls">
  <button aria-pressed={mode==="words"} data-testid="cpu-word-mode-words" onClick={()=>{setMode("words");clear();}}>{tr("Machine words","کد ماشین")}</button>
  <button aria-pressed={mode==="asm"} data-testid="cpu-word-mode-asm" onClick={()=>{setMode("asm");clear();}}>{tr("Assembly","اسمبلی")}</button>
@@ -30,6 +31,7 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  <div className="seqControls">
  <button onClick={()=>reset(mode==="asm"?cpuAsmExample:cpuWordExample)}>{tr("RAM / GPIO example","مثال RAM / GPIO")}</button>
  <button data-testid="cpu-word-timer" onClick={()=>reset(mode==="asm"?cpuAsmTimerExample:timerExample)}>{tr("Timer / IRQ example","مثال تایمر / وقفه")}</button>
+ <button data-testid="cpu-word-width" onClick={()=>reset(mode==="asm"?widthExample:assembleCpuWords(widthExample).words.map((w:number)=>hex(w)).join("\n"))}>{tr("Signed / unsigned memory example","مثال حافظه علامت‌دار و بدون علامت")}</button>
  <button className="primary" data-testid="cpu-word-run" disabled={invalid} onClick={()=>{setResult(runCpuWords(words,input,externalLevels));setIndex(0);}}>{tr("Execute and inspect","اجرا و بررسی")}</button>
  </div>
  {result&&f&&<>
@@ -41,11 +43,11 @@ export function CpuWordLab({lang,input,externalLevels}:{lang:"en"|"fa";input:num
  <button data-testid="cpu-word-last" onClick={()=>setIndex(result.frames.length-1)}>{tr("Final frame","گام نهایی")}</button>
  </div>
  <div className="mmioState" dir="ltr">{[["PC",hex(f.pc)],["WORD",hex(f.word)],["OP",f.mnemonic],["NEXT PC",hex(f.after.pc)]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
- <dl className="mmioFacts"><dt>{tr("Register write","نوشتن ثبات")}</dt><dd dir="ltr">{f.write===null?"—":"x"+f.write+" = "+hex(f.value??0)}</dd><dt>{tr("Data transfer","انتقال داده")}</dt><dd dir="ltr">{f.access?f.access.operation+"32 "+hex(f.access.address,4)+" · "+f.access.device+" · "+f.access.status:"—"}</dd></dl>
+ <dl className="mmioFacts"><dt>{tr("Register write","نوشتن ثبات")}</dt><dd dir="ltr">{f.write===null?"—":"x"+f.write+" = "+hex(f.value??0)}</dd><dt>{tr("Data transfer","انتقال داده")}</dt><dd dir="ltr">{f.access?f.access.operation+String(f.access.size*8)+" "+hex(f.access.address,4)+" · "+f.access.device+" · "+f.access.status+(f.access.readValue===null?"":" · "+hex(f.access.readValue,f.access.size*2)):"—"}</dd></dl>
  <div className="mmioState" dir="ltr">{[["GPIO",hex(f.after.bus.pins,2)],["TICKS",String(f.after.bus.timer.cycles)],["IRQ",String(Number(f.after.bus.controller.irq))],["ACTIVE",String(f.after.bus.controller.active)]].map(([k,v])=><div key={k}><small>{k}</small><strong data-testid={"cpu-word-"+k}>{v}</strong></div>)}</div>
  <div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><thead><tr><th>#</th><th>PC</th><th>{tr("Instruction","دستور")}</th><th>{tr("Write","نوشتن")}</th></tr></thead><tbody>{result.frames.map((row,i)=><tr key={i} data-current={i===index}><td><button onClick={()=>setIndex(i)} aria-label={tr("Frame ","گام ")+(i+1)}>{i+1}</button></td><td>{hex(row.pc)}</td><td>{row.mnemonic}</td><td>{row.write===null?"—":"x"+row.write+" = "+hex(row.value??0)}</td></tr>)}</tbody></table></div>
  <details><summary>{tr("All 32 registers","همه ۳۲ ثبات")}</summary><div className="cpuTraceTable" tabIndex={0}><table dir="ltr"><tbody>{f.after.registers.map((v,i)=><tr key={i}><th>x{i}</th><td data-testid={"cpu-word-x"+i}>{hex(v)}</td></tr>)}</tbody></table></div></details>
  </>}
- <p className="hint">{tr("Partial unprivileged instruction model, not a complete RISC-V implementation. No full assembler, CSR, trap handler, instruction fetch bus, cache or hardware timing; the IRQ example uses software polling and claim/complete, not automatic interrupt entry.","مدل بخشی از دستورهای غیرممتاز، نه پیاده‌سازی کامل RISC-V. بدون اسمبلر کامل، CSR، مدیریت استثنا، گذرگاه دریافت دستور، کش یا زمان‌بندی سخت‌افزاری؛ مثال وقفه از نظرسنجی نرم‌افزاری و دریافت/پایان استفاده می‌کند، نه ورود خودکار به وقفه.")}</p>
+ <p className="hint">{tr("37 of 40 base RV32I instructions supported. FENCE, ECALL and EBREAK are not modeled; not a complete RISC-V implementation. No full assembler, CSR, trap handler, instruction fetch bus, cache or hardware timing; the IRQ example uses software polling and claim/complete, not automatic interrupt entry.","۳۷ دستور از ۴۰ دستور پایه RV32I پشتیبانی می‌شود. FENCE، ECALL و EBREAK مدل نشده‌اند؛ پیاده‌سازی کامل RISC-V نیست. بدون اسمبلر کامل، CSR، مدیریت استثنا، گذرگاه دریافت دستور، کش یا زمان‌بندی سخت‌افزاری؛ مثال وقفه از نظرسنجی نرم‌افزاری و دریافت/پایان استفاده می‌کند، نه ورود خودکار به وقفه.")}</p>
  </details>;
 }
