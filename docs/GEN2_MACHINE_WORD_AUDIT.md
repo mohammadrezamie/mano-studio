@@ -50,5 +50,9 @@ switching report formats are blocked while the recheck runs. Only the
 native interrupted-worker diagnostic can retain earlier evidence after a
 failure. Semantic diagnostics and malformed replies remove the old result.
 Changing the source, displayed translation, scope or workspace still
-invalidates stale results. A retained report has the same canonical bytes
-and the audit does not claim new success or broader equivalence.
+invalidates stale results. A retained report has the same verified words, differences and limitations,
+but its exported provenance is explicit: version 2 JSON records
+`evidence_state: "earlier-verified"`, and CSV appends `report_version` and
+`evidence_state` to each row. Suggested filenames include `-earlier`.
+Successful current reports retain the exact version 1 JSON and CSV format.
+The audit does not claim new success or broader equivalence.

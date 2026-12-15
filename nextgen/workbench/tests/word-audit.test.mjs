@@ -63,7 +63,7 @@ test("Export is deterministic, complete and explicitly scoped, even for entry-on
 test("Worst-case 4096-row audit reports remain inside dedicated four MiB file limit",()=>{
  const rows=Array.from({length:4096},(_,i)=>({key:i+1,expected:word(0),actual:word(65535)}));
  const a=validateWordAudit({...listing,matches:false,rows},false,true);assert.ok(a);
- for(const format of ["json","csv"])assert.ok(new TextEncoder().encode(formatWordAuditReport(a,true,format)).length<4*1024*1024);
+ for(const format of ["json","csv"])for(const evidence of ["current","earlier-verified"])assert.ok(new TextEncoder().encode(formatWordAuditReport(a,true,format,evidence)).length<4*1024*1024);
 });
 
 test("Exact decimal row and hex address input, including Persian and Arabic digits",()=>{
@@ -97,4 +97,19 @@ test("Primary difference categories are exhaustive, disjoint and do not alter re
  assert.deepEqual(auditDifferenceSummary(a.rows),{equal:1,word:1,kind:1,added:1,missing:1});
  assert.equal(auditDifferenceTarget(a.rows,2,"next"),3);
  assert.equal(formatWordAuditReport(a,false,"json"),report);
+});
+
+test("Only a report from an interrupted recheck marks earlier evidence in both export formats",()=>{
+ const a=validateWordAudit({program:false,provided_rtl:false,matches:true,expected_entry:null,actual_entry:null,omitted_data:0,omitted_layout:false,rows:[{key:1,expected:{word:0x7001,data:false},actual:{word:0x7001,data:false}}]},false,false);
+ const current=JSON.parse(formatWordAuditReport(a,false,"json"));
+ const earlier=JSON.parse(formatWordAuditReport(a,false,"json","earlier-verified"));
+ assert.equal(current.version,1);assert.equal(current.evidence_state,undefined);
+ assert.equal(earlier.version,2);assert.equal(earlier.evidence_state,"earlier-verified");
+ assert.deepEqual(earlier.rows,current.rows);
+ assert.equal(earlier.matches,true);assert.equal(earlier.original_forward_rtl_semantics_proven,false);
+ const currentCsv=formatWordAuditReport(a,false,"csv");
+ const earlierCsv=formatWordAuditReport(a,false,"csv","earlier-verified");
+ const [header,row]=currentCsv.trimEnd().split("\r\n");
+ assert.equal(earlierCsv,header+",report_version,evidence_state\r\n"+row+",2,earlier-verified\r\n");
+ assert.throws(()=>formatWordAuditReport(a,false,"csv","pending"));
 });
