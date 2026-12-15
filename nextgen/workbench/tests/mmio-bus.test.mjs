@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {chromium} from "playwright";
-import {runBus,parseBusProgram,busExample,sharedBusExample,irqBusExample} from "../src/mmio-bus-model.js";
+import {runBus,createBusSession,parseBusProgram,busExample,sharedBusExample,irqBusExample} from "../src/mmio-bus-model.js";
 const R=(size,address)=>({operation:"R",size,address,value:null});
 const W=(size,address,value)=>({operation:"W",size,address,value});
 test("All GPIO input patterns and all direction masks, both complementary output patterns",()=>{
@@ -95,6 +95,38 @@ test("Timer level reasserts after premature completion, and source clear is inde
  assert.deepEqual(rejected.frames.map(f=>f.status),["ok","ok","device-width","unaligned","irq-value","irq-writeonly"]);
  for(const frame of rejected.frames.slice(2))assert.deepEqual(frame.controller,rejected.frames[1].controller);
  for(const ext of [-1,8,1.5,NaN])assert.throws(()=>runBus([],0,ext),RangeError);
+});
+test("Incremental bus permits read-dependent requests and isolates session snapshots",()=>{
+ const a=createBusSession(0x5a),b=createBusSession(0xa5);
+ assert.equal(a.step(R(1,0x0007)).readValue,7);
+ const address=a.step(R(1,0x0004)).readValue+0x1000;
+ assert.equal(a.step(W(4,address,0x12345678)).status,"ok");
+ assert.equal(a.step(R(4,address)).readValue,0x12345678);
+ assert.equal(b.step(R(4,address)).readValue,0);
+ const frame=a.step(W(4,0x4004,1));frame.timer.period=99;frame.controller.mask=15;
+ const snap=a.snapshot();snap.ram[4]=0;snap.timer.period=77;snap.controller.mask=15;
+ assert.equal(a.snapshot().ram[4],0x78);assert.equal(a.snapshot().timer.period,1);assert.equal(a.snapshot().controller.mask,0);
+ a.step(W(4,0x5000,1));a.step(W(4,0x4000,7));
+ a.step({operation:"T",size:0,address:null,value:null,count:1});
+ const claim=a.step(R(4,0x500c)).readValue;
+ assert.equal(claim,1);assert.equal(a.snapshot().controller.active,1);
+ a.step(W(4,0x4010,1));a.step(W(4,0x5010,claim));
+ assert.equal(a.snapshot().controller.irq,false);assert.equal(b.snapshot().timer.cycles,0);
+ const before=a.snapshot();assert.throws(()=>a.step(W(1,0,256)),RangeError);assert.deepEqual(a.snapshot(),before);
+ const cap=createBusSession(0);
+ for(let i=0;i<256;i++)cap.step(R(1,0));
+ assert.throws(()=>cap.step(R(1,0)),RangeError);
+ const ticks=createBusSession(0);
+ for(let i=0;i<16;i++)ticks.step({operation:"T",size:0,address:null,value:null,count:4096});
+ assert.throws(()=>ticks.step({operation:"T",size:0,address:null,value:null,count:1}),RangeError);
+ assert.equal(ticks.snapshot().timer.cycles,65536);
+ for(const source of [busExample,sharedBusExample,irqBusExample]){
+  const requests=parseBusProgram(source).requests;
+  for(let ext=0;ext<8;ext++){
+   const session=createBusSession(0x5a,ext),frames=requests.map(r=>session.step(r));
+   assert.deepEqual({frames,...session.snapshot()},runBus(requests,0x5a,ext));
+  }
+ }
 });
 test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
  const origin="http://127.0.0.1:46627",server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","46627","--strictPort"],{stdio:"ignore"});
