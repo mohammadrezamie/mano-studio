@@ -37,6 +37,10 @@ All new services, tools and signing routes must be free of monetary cost to the 
 
 The owner requires continuous improvement of aesthetics, optimization and user-friendliness in every product update. Review the affected primary task flow as one package: hierarchy, clear actions, responsive layout, both locales, light/dark themes, focus and error recovery; measure relevant latency or resource use on comparable fixtures; capture real before/after evidence and describe actual changes in release notes. Prefer fewer steps and shared design primitives over new decoration or dependencies. For a narrowly scoped security fix or a non-visual maintenance update, explicitly explain why no UI change is warranted; never delay an urgent qualified patch for cosmetics. Preserve release evidence, native/offline and authenticity gates. No arbitrary performance or completion claims.
 
+## Expanded product direction (15 December 2026)
+
+The owner authorizes gradual expansion toward computer hardware engineering and digital electronic systems while continuing Mano completion. See the [digital systems platform roadmap](DIGITAL_SYSTEMS_PLATFORM_ROADMAP.md) for staged architecture-neutral memory/design, modern ISA, HDL, embedded, digital electronics and browser capability plans. This is an additive direction, not a rewrite, release authorization or business launch. Monetary/payment work is deferred; no domain purchase, other repository change, deployment, license change or paid commitment is authorized by this decision.
+
 ## Next integrated milestone
 
 Forward Beta: establish an evidence-backed product checkpoint, with a coherent RTL/ASM/Computer task flow, UX improvements and measurable performance; implement the next real shared simulation/lesson slice, and prepare the zero-cost trust workflow in parallel. The current issue ledger is the source of truth for scope; record each verified feature and remaining gap in English. A public release decision follows meaningful scope, available evidence and the binding explicit owner-publication instruction, not the number of commits.
