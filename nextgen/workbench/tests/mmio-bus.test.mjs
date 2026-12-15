@@ -1,8 +1,9 @@
+import {irqSnapshot,irqAccess} from "../src/level-irq-model.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {chromium} from "playwright";
-import {runBus,parseBusProgram,busExample,sharedBusExample} from "../src/mmio-bus-model.js";
+import {runBus,parseBusProgram,busExample,sharedBusExample,irqBusExample} from "../src/mmio-bus-model.js";
 const R=(size,address)=>({operation:"R",size,address,value:null});
 const W=(size,address,value)=>({operation:"W",size,address,value});
 test("All GPIO input patterns and all direction masks, both complementary output patterns",()=>{
@@ -56,6 +57,45 @@ test("Shared bus routes timer transactions without mutating unrelated state",()=
  assert.throws(()=>runBus([{operation:"T",size:0,address:null,value:null,count:0}],0),RangeError);
  assert.throws(()=>runBus([{operation:"T",size:0,address:null,value:null,count:4097}],0),RangeError);
 });
+test("Every level mask and active ID: fixed priority and non-nested claim/completion",()=>{
+ for(let levels=0;levels<16;levels++)for(let mask=0;mask<16;mask++)for(let active=0;active<=4;active++){
+  const state={mask,active},q=irqSnapshot(state,levels);
+  const candidates=[1,2,3,4].filter(id=>!active&&(levels&2**(id-1))&&(mask&2**(id-1)));
+  const winner=candidates[0]??0;
+  assert.equal(q.winner,winner);assert.equal(q.irq,Boolean(winner));assert.equal(q.eligible,candidates.reduce((n,id)=>n+2**(id-1),0));
+  const claim=irqAccess(state,levels,"R",12,null);
+  assert.equal(claim.readValue,winner);assert.equal(claim.after.active,winner||active);
+  assert.equal(claim.after.levels,levels);assert.equal(claim.after.mask,mask);
+  for(let id=0;id<=5;id++){
+   const done=irqAccess(state,levels,"W",16,id);
+   assert.equal(done.status,active!==0&&id===active?"ok":"irq-completion");
+   assert.equal(done.after.active,active!==0&&id===active?0:active);
+   assert.equal(done.after.levels,levels);
+  }
+  for(const [operation,offset,value,status] of [["W",0,16,"irq-value"],["W",4,0,"device-readonly"],["W",12,0,"device-readonly"],["R",16,null,"irq-writeonly"],["R",24,null,"reserved"]]){
+   const bad=irqAccess(state,levels,operation,offset,value);assert.equal(bad.status,status);assert.deepEqual(bad.after,q);
+  }
+ }
+});
+test("Timer level reasserts after premature completion, and source clear is independent",()=>{
+ const t=runBus(parseBusProgram(irqBusExample).requests,0);
+ assert.equal(t.frames[3].controller.irq,true);assert.equal(t.frames[4].readValue,1);assert.equal(t.frames[4].controller.active,1);
+ assert.equal(t.frames[4].timer.pending,true);assert.equal(t.frames[4].controller.irq,false);
+ assert.equal(t.frames[5].controller.irq,true);assert.equal(t.frames[6].readValue,1);
+ assert.equal(t.frames[7].timer.pending,false);assert.equal(t.frames[7].controller.active,1);
+ assert.equal(t.frames[8].controller.active,0);assert.equal(t.frames[9].readValue,0);assert.equal(t.controller.irq,false);
+ for(let ext=0;ext<8;ext++){
+  const q=runBus(parseBusProgram("W32 5000 F\nR32 500C\nW32 5010 4\nR32 5004").requests,0,ext);
+  const expected=[2,3,4].find(id=>ext&(1<<(id-2)))??0;
+  assert.equal(q.frames[1].readValue,expected);assert.equal(q.frames[1].controller.active,expected);
+  assert.equal(q.frames[2].status,expected===4?"ok":"irq-completion");
+  assert.equal(q.frames[3].readValue,ext*2);
+ }
+ const rejected=runBus(parseBusProgram("W32 5000 F\nR32 500C\nW8 5010 2\nW32 5011 2\nW32 5000 10\nR32 5010").requests,0,1);
+ assert.deepEqual(rejected.frames.map(f=>f.status),["ok","ok","device-width","unaligned","irq-value","irq-writeonly"]);
+ for(const frame of rejected.frames.slice(2))assert.deepEqual(frame.controller,rejected.frames[1].controller);
+ for(const ext of [-1,8,1.5,NaN])assert.throws(()=>runBus([],0,ext),RangeError);
+});
 test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
  const origin="http://127.0.0.1:46627",server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","46627","--strictPort"],{stdio:"ignore"});
  let browser;
@@ -77,6 +117,9 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("mmio-run").click();await get("mmio-row-6").click();assert.equal(await get("mmio-state-PINS").textContent(),"D5");
     await get("mmio-shared-example").click();await get("mmio-run").click();await get("mmio-row-8").click();assert.equal(await get("mmio-timer-IRQ").textContent(),"1");assert.equal(await get("mmio-timer-EVENTS").textContent(),"1");
     await get("mmio-row-10").click();assert.equal(await get("mmio-timer-IRQ").textContent(),"0");await get("mmio-row-11").click();assert.equal(await get("mmio-read").textContent(),"12345678");
+    await get("mmio-irq-example").click();await get("mmio-run").click();await get("mmio-row-3").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"1");
+    await get("mmio-row-4").click();assert.equal(await get("mmio-irq-ACTIVE").textContent(),"1");assert.equal(await get("mmio-irq-IRQ").textContent(),"0");
+    await get("mmio-row-5").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"1");await get("mmio-row-8").click();assert.equal(await get("mmio-irq-IRQ").textContent(),"0");
     await get("mmio-source").fill("W8 1000 100");assert.equal(await get("mmio-invalid").count(),1);assert.equal(await get("mmio-run").isDisabled(),true);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
