@@ -1,7 +1,8 @@
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CPU_DMA_PROJECT_LIMIT,cpuDmaRecipeToDraft,draftToCpuDmaRecipe,writeCpuDmaProject,type CpuDmaDraft,type CpuDmaRecipe} from "./cpuDmaProject";
-import {equalCpuDmaDrafts,readCpuDmaDraft,rememberCpuDmaDraft} from "./cpuDmaSessionDraft";
+import {CPU_DMA_DRAFT_KEY,equalCpuDmaDrafts,readCpuDmaDraft,serializeCpuDmaDraft} from "./cpuDmaSessionDraft";
+import {useLabDraftCheckpoint} from "./draftCheckpoint";
 import {LabDraftRecoveryNotice} from "./LabDraftRecoveryNotice";
 import {readSavedProject} from "./project";
 import {saveExportFile} from "./model";
@@ -48,12 +49,12 @@ type FileRecipe={name:string;recipe:CpuDmaRecipe};
 const exampleDraft:CpuDmaDraft={source:initialSource,start:"200",mode:"burst",direction:"to_memory",payload:"0007 0009",schedule:"D C C D C C",watch:"200 201 202"};
 export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:FileRecipe}){
  const fa=lang==="fa",invoke=tauri?.core?.invoke;
- const [{draft:initial,offer,rememberOnMount}]=useState(()=>{
-  const recovered=readCpuDmaDraft();
+ const [{draft:initial,recoveryRead,offer,rememberOnMount}]=useState(()=>{
+  const recoveryRead=readCpuDmaDraft(),stored=recoveryRead.value;
   const incoming=initialProject?cpuDmaRecipeToDraft(initialProject.recipe):null;
-  if(initialProject&&incoming&&recovered&&!equalCpuDmaDrafts(recovered,incoming))
-   return {draft:recovered,offer:initialProject,rememberOnMount:false};
-  return {draft:incoming??recovered??exampleDraft,offer:null,rememberOnMount:incoming!==null&&recovered===null};
+  if(initialProject&&incoming&&stored&&!equalCpuDmaDrafts(stored,incoming))
+   return {draft:stored,recoveryRead,offer:initialProject,rememberOnMount:false};
+  return {draft:incoming??stored??exampleDraft,recoveryRead,offer:null,rememberOnMount:incoming!==null&&stored===null};
  });
  const [source,setSource]=useState(initial.source),[start,setStart]=useState(initial.start),[mode,setMode]=useState(initial.mode),[direction,setDirection]=useState(initial.direction),[payload,setPayload]=useState(initial.payload),[schedule,setSchedule]=useState(initial.schedule),[watch,setWatch]=useState(initial.watch);
  const [result,setResult]=useState<Trace|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false);
@@ -69,15 +70,9 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
   }
   if(restoreFocus.current){restoreFocus.current=false;open.current?.focus();}
  },[pending]);
- const [recoveryUnavailable,setRecoveryUnavailable]=useState(false);
- const lastDraft=useRef(rememberOnMount?null:initial);
- useLayoutEffect(()=>{
-  const current={source,start,mode,direction,payload,schedule,watch};
-  if(lastDraft.current&&equalCpuDmaDrafts(lastDraft.current,current))return;
-  lastDraft.current=current;
-  // The academy unmounts on workspace navigation. Do not lose edits to a pending timer.
-  setRecoveryUnavailable(!rememberCpuDmaDraft(current));
- },[source,start,mode,direction,payload,schedule,watch]);
+ const snapshot=useMemo(()=>({source,start,mode,direction,payload,schedule,watch}),[source,start,mode,direction,payload,schedule,watch]);
+ const recovery=useLabDraftCheckpoint(CPU_DMA_DRAFT_KEY,snapshot,serializeCpuDmaDraft,recoveryRead,
+  {immediate:true,checkpointOnMount:rememberOnMount,equals:equalCpuDmaDrafts});
  const recipe=draftToCpuDmaRecipe({source,start,mode,direction,payload,schedule,watch});
  const watchList=recipe?.watch,valid=recipe!==null,blocked=busy||pending!==null;
  const trackProjectSaveFocus=useNativeSaveFocus(Boolean(invoke)&&!pending,busy);
@@ -134,7 +129,9 @@ export function CpuDmaLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:
  <button data-testid="cpu-dma-save" aria-describedby={fileStatus?"cpu-dma-file-status":undefined} disabled={blocked||!valid} onClick={event=>void save(event.currentTarget)}>{fa?"ذخیره پروژه":"Save project"}</button>
  </div>
  <p className="hint">{fa?"فایل .mano ورودی‌ها و برنامه را برای اجرای دوباره ذخیره می‌کند؛ نتیجه یا وضعیت زنده ذخیره نمی‌شود.":"The .mano file stores replay inputs, not results or live state."}</p>
- <LabDraftRecoveryNotice lab="cpu-dma" lang={lang} unavailable={recoveryUnavailable}/>
+ <LabDraftRecoveryNotice lab="cpu-dma" lang={lang} unavailable={recovery.problem==="unavailable"}
+  protectedCopy={recovery.problem==="unreadable"?recovery.prepareReplacement:undefined}
+  active={!blocked} onReplaced={()=>open.current?.focus()}/>
  {pending&&<div role="group" data-testid="cpu-dma-replace" className="rtlReplacePrompt" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();cancel();}}}><p>{fa?"جایگزینی تنظیمات فعلی با فایل":"Replace current inputs with"} <bdi>{pending.name}</bdi>?</p><button ref={keep} data-testid="cpu-dma-keep" onClick={cancel}>{fa?"حفظ تنظیمات":"Keep current"}</button><button data-testid="cpu-dma-apply" onClick={apply}>{fa?"باز کردن":"Replace"}</button></div>}
  {fileStatus&&<p role="status" id="cpu-dma-file-status" data-testid="cpu-dma-file-status">{(fa?{saved:"پروژه ذخیره شد.",cancelled:"ذخیره لغو شد.",downloaded:"دانلود آغاز شد.",invalid:"فایل معتبر نیست؛ ورودی‌ها حفظ شدند.",limit:"فایل بیش از حد بزرگ است؛ ورودی‌ها حفظ شدند.",error:"ذخیره ناموفق بود.",loaded:"پروژه باز شد؛ برای محاسبه اجرا کنید."}:{saved:"Project saved.",cancelled:"Save cancelled.",downloaded:"Download started.",invalid:"Invalid project; inputs preserved.",limit:"File too large; inputs preserved.",error:"Save failed.",loaded:"Project opened; run to recompute."})[fileStatus]}</p>}
  <button className="primary" data-testid="cpu-dma-run" disabled={!invoke||blocked||!valid} onClick={()=>void run()}>{fa?"اجرای آزمایش":"Run experiment"}</button>

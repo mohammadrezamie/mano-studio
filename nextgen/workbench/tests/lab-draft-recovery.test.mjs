@@ -440,3 +440,111 @@ test("Circuit and sequential labs never replace unreadable checkpoints without c
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Academy microprogram and DMA retain unreadable checkpoints on entry, import and edit",async()=>{
+ const url="http://127.0.0.1:4338";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4338","--strictPort"],{stdio:"ignore"});
+ const raw='{"version":2,"note":"unrecognized exact bytes"}';
+ const micro={symbolic:"; preserved study note",control:"00:not a complete word",memory:"100:0007",
+  registers:{car:"G",sbr:"00",ac:"0042",dr:"0000",ar:"000",pc:"000"},steps:"",watch:"100 ?"};
+ const dma={source:"ORG 100\nCLA\nHLT\nEND",start:513,mode:"interleaved",
+  direction:{kind:"to_memory",words:[17]},schedule:["D","C"],watch:[513]};
+ const cases=[
+  {kind:"microprogram",editor:"micro-control",edit:"00:unfinished",group:"micro-lab",payload:micro},
+  {kind:"cpu-dma",editor:"cpu-dma-source",edit:"ORG 140\nINC\nHLT\nEND",group:"cpu-dma-lab",payload:dma}
+ ];
+ let browser;
+ try{
+  for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:{width:lang==="fa"?390:1360,height:840}});
+   try{
+    page.setDefaultTimeout(7500);
+    const errors=[],egress=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    await page.route("**/*",route=>{
+     if(new URL(route.request().url()).origin===url)return route.continue();
+     egress.push(route.request().url());return route.abort();
+    });
+    await page.addInitScript(({lang,kinds,raw})=>{
+     const prefix="mano.classroom.session-draft.v1.";
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     const read=Storage.prototype.getItem,write=Storage.prototype.setItem;
+     if(!read.call(sessionStorage,"test.academy.seeded")){
+      for(const kind of kinds)write.call(sessionStorage,prefix+kind,raw);
+      write.call(sessionStorage,"test.academy.seeded","yes");
+     }
+     Storage.prototype.getItem=function(key){
+      if(this===sessionStorage&&key===prefix+window.academyReadFailure)throw new DOMException("Test read failure","SecurityError");
+      return read.call(this,key);
+     };
+     Storage.prototype.setItem=function(key,value){
+      if(this===sessionStorage&&key===prefix+window.academyWriteFailure)throw new DOMException("Test write failure","QuotaExceededError");
+      return write.call(this,key,value);
+     };
+    },{lang,kinds:cases.map(x=>x.kind),raw});
+    const get=id=>page.getByTestId(id);
+    const home=()=>get("nav-home").click();
+    const enter=async test=>{
+     await get("nav-learn").click();
+     if(test.kind==="cpu-dma")await get("jump-academy-io").click();
+     await get(test.group).waitFor();
+    };
+    const accepted={};
+    await page.goto(url);
+    for(const entry of cases){
+     const {kind,editor,edit,group,payload}=entry;
+     const key="mano.classroom.session-draft.v1."+kind;
+     const stored=()=>page.evaluate(key=>sessionStorage.getItem(key),key);
+     await enter(entry);
+     assert.equal(await stored(),raw,"opening the Academy is not permission to erase user bytes");
+     const input=get(editor),id="lab-recovery-"+kind,replace=get(id+"-replace"),keep=get(id+"-cancel"),confirm=get(id+"-confirm");
+     await input.fill(edit);assert.equal(await stored(),raw);
+     await replace.click();await keep.press("Escape");assert.equal(await stored(),raw);
+     await replace.click();await home();assert.equal(await stored(),raw);
+     if(lang==="fa")await page.evaluate(kind=>{window.academyReadFailure=kind;},kind);
+     const file={name:"academy-sample.mano",mimeType:"application/json",
+      buffer:Buffer.from(JSON.stringify({format:"mano-project",version:1,kind,payload}))};
+     await get("home-project-input").setInputFiles(file);
+     await get(group).waitFor();
+     const imported=kind==="microprogram"?micro.control:dma.source;
+     assert.equal(await input.inputValue(),imported,"a valid file opens without displacing an unreadable checkpoint");
+     if(lang==="fa"){
+      await get(id).waitFor();
+      assert.equal(await replace.count(),0,"cannot replace a previous copy without reading it");
+      await page.evaluate(()=>{window.academyReadFailure=null;});
+     }
+     assert.equal(await stored(),raw);
+     await input.fill(edit);
+     await replace.waitFor();
+     await replace.click();
+     assert.equal(await keep.evaluate(e=>document.activeElement===e),true);
+     const edited=edit+"\n; newer classroom text";
+     await input.fill(edited);
+     await confirm.click();await get(id+"-failure").waitFor();
+     assert.equal(await stored(),raw);
+     await replace.click();await page.evaluate(kind=>{window.academyWriteFailure=kind;},kind);
+     await confirm.click();await get(id+"-failure").waitFor();
+     await page.evaluate(()=>{window.academyWriteFailure=null;});
+     assert.equal(await stored(),raw);
+     assert.equal(await input.inputValue(),edited);
+     await replace.click();await confirm.click();await get(id).waitFor({state:"hidden"});
+     assert.equal(await get(kind==="microprogram"?"micro-open":"cpu-dma-open").evaluate(e=>e===document.activeElement),true);
+     const saved=JSON.parse(await stored());
+     assert.equal(saved.version,1);
+     accepted[kind]=kind==="microprogram"?saved.payload.control:saved.draft.source;
+     assert.equal(accepted[kind],edited);
+     await home();
+    }
+    await page.reload();
+    for(const entry of cases){
+     await enter(entry);
+     assert.equal(await get(entry.editor).inputValue(),accepted[entry.kind]);
+     await home();
+    }
+    assert.deepEqual(errors,[]);assert.deepEqual(egress,[]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});

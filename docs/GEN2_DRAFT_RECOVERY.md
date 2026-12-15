@@ -61,3 +61,11 @@ state. If either changes before confirmation, the app requires a fresh review;
 a failed replacement keeps both versions. Circuit files and calculated outputs
 are not changed by this action. Existing supported tab records keep their
 format, and successful replacement restores ordinary automatic checkpointing.
+
+The Academy microprogram and CPU/DMA labs protect unreadable tab checkpoints
+under the same rule. Opening the Academy alone or importing a project into a
+live editor is not consent to overwrite an unreadable copy. Edits to readable
+drafts are still checkpointed immediately because these labs unmount when
+navigating elsewhere. An ordinary microprogram reset still discards its
+verified editable checkpoint; it cannot erase an unreadable record. Neither
+lab recreates computed traces from tab storage.
