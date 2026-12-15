@@ -36,7 +36,7 @@ EXACT = {
     "exe_sha256": "0c876753b76e86acdecf2dcb6ef24fd87d9a6ae2429cee33c9d6b0df8f00b0e3",
     "agreement_sha256": "08700aeeb062d1593e8ad6d4f744bf0b3cf385b7c2b3d5f76d1ab2410088f460",
     "mpl_sha256": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
-    "prior": "65da62566e5b12f92a25997e4c4e2db279dc509f",
+    "prior": "8e07b9eaf2b44eb99c1013739e120d8932dcb827",
     "template_blob": "8e9cf9dca06761ac83db64ec348880cf4d07fc46",
     "agreement_blob": "5755abcb42304be8d3a74c543fa81dea1b730d31"
 }
