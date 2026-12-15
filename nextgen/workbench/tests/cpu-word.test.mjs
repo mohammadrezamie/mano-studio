@@ -322,3 +322,15 @@ test("Rewind validation and detached baseline preserve state on invalid requests
  const q=d.rewind(1);const delta=diffCpuStates(q.initial,q);assert.deepEqual(delta.registers,[{index:1,before:0,after:1}]);assert.deepEqual(delta.ram,[]);
  d.configure([4],[]);assert.equal(d.resume().reason,"breakpoint");assert.equal(d.resume().status,"image-end");
 });
+
+test("Rewind every actual timer interrupt prefix restores device state and deterministic continuation",()=>{
+ const a=assembleCpuWords("addi x1,x0,60\ncsrrw x0,mtvec,x1\nlui x2,5\naddi x3,x0,1\nsw x3,0(x2)\nlui x4,1\nsrli x4,x4,1\ncsrrw x0,mie,x4\ncsrrsi x0,mstatus,8\nlui x5,4\nsw x3,4(x5)\naddi x6,x0,5\nsw x6,0(x5)\naddi x7,x0,42\njal x0,done\nlw x8,12(x2)\nsw x3,16(x5)\nsw x8,16(x2)\ncsrrs x9,mcause,x0\nmret\ndone:"),d=createCpuDebugger(a.words,0,0,true),full=d.resume();
+ assert.equal(full.frames.length,21);assert.equal(full.frames.filter(f=>f.trap).length,1);
+ for(let i=full.frames.length-1;i>=0;i--){
+  const s=d.rewind(i),expected=i===0?full.initial:full.frames[i-1].after;
+  assert.equal(s.pc,expected.pc);assert.equal(s.retired,expected.retired);assert.deepEqual(s.machine,expected.machine);assert.deepEqual(s.bus,expected.bus);assert.deepEqual(s.registers,expected.registers);assert.deepEqual(d.resume().frames,full.frames);
+ }
+ const before=full.frames[12].after,after=full.frames[13].after,delta=diffCpuStates(before,after);
+ assert.ok(delta.csr.some(x=>x.key==="mcause"&&x.after===0x8000000b));
+ assert.deepEqual(delta.registers,[]);assert.deepEqual(delta.peripheral,[]);
+});
