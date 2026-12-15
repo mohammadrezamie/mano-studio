@@ -5,6 +5,7 @@ import {createCpuDebugger,parseDebugPoints} from "./cpu-debugger-model.js";
 export const cpuProjectLimit=65536;
 /** @typedef {{format:"mano-rv32-lab",version:1,source:string,assembly:string,mode:"words"|"asm",machineMode:boolean,breakText:string,watchText:string,input:number,externalLevels:number,events:number|null,selected:number}} CpuProject */
 const fail=()=>{throw new RangeError("CPU_PROJECT");};
+const withinBytes=text=>new TextEncoder().encode(text).length<=cpuProjectLimit;
 /** @returns {CpuProject} */
 export function validateCpuProject(p){
  if(!p||typeof p!=="object"||Array.isArray(p)||p.format!=="mano-rv32-lab"||p.version!==1)fail();
@@ -38,11 +39,11 @@ export function restoreCpuProject(p){
 export function serializeCpuProject(p){
  const valid=restoreCpuProject(p).project;
  const text=JSON.stringify(valid,null,2);
- if(text.length>cpuProjectLimit)fail();
+ if(!withinBytes(text))fail();
  return text;
 }
 export function parseCpuProject(text){
- if(typeof text!=="string"||text.length>cpuProjectLimit)fail();
+ if(typeof text!=="string"||text.length>cpuProjectLimit||!withinBytes(text))fail();
  let p;
  try{p=JSON.parse(text);}catch{fail();}
  return restoreCpuProject(p);
