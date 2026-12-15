@@ -1,4 +1,5 @@
-import {useLayoutEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
+import {readCpuRecovery,writeCpuRecovery,clearCpuRecovery} from "./cpu-recovery-model.js";
 import {cpuProjectLimit,parseCpuProject,serializeCpuProject} from "./cpu-project-model.js";
 import {profileCpuTrace,inspectCpuRam} from "./cpu-profiler-model.js";
 import {decodeCpuWord,disassembleCpuWords} from "./cpu-disassembler-model.js";
@@ -38,12 +39,42 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
   if(p&&p.project.input===input&&p.project.externalLevels===externalLevels){live.current=p.debugger;setResult(p.result);setIndex(p.project.selected);}
   else{fileEpoch.current++;live.current=null;setResult(null);setIndex(0);}
  },[input,externalLevels]);
+ const [recovery,setRecovery]=useState<"empty"|"available"|"invalid"|"unavailable"|"active"|"off">(()=>{
+  try{const state=readCpuRecovery(window.localStorage).state;return state==="available"?"available":state==="invalid"?"invalid":state==="unavailable"?"unavailable":"empty";}catch{return "unavailable";}
+ });
+ const project=useMemo(()=>({format:"mano-rv32-lab" as const,version:1 as const,source,assembly,mode,machineMode,breakText,watchText,input,externalLevels,events:result?.frames.length??null,selected:result?index:0}),[source,assembly,mode,machineMode,breakText,watchText,input,externalLevels,result,index]);
+ useEffect(()=>{
+  if(recovery!=="active"||pending.current)return;
+  try{if(!writeCpuRecovery(window.localStorage,project))setRecovery("unavailable");}
+  catch{setRecovery("unavailable");}
+ },[project,recovery]);
+ const startRecovery=()=>{setRecovery("active");};
+ const discardRecovery=()=>{
+  try{setRecovery(clearCpuRecovery(window.localStorage)?"off":"unavailable");}
+  catch{setRecovery("unavailable");}
+ };
+ const restoreRecovery=()=>{
+  try{
+   const r=readCpuRecovery(window.localStorage);
+   if(r.state!=="available"||!r.restored){setRecovery(r.state==="invalid"?"invalid":r.state==="empty"?"empty":"unavailable");return;}
+   fileEpoch.current++;
+   applyProject(r.restored);setRecovery("active");
+  }catch{setRecovery("unavailable");}
+ };
  const saveProject=()=>{
   try{
-   const text=serializeCpuProject({format:"mano-rv32-lab",version:1,source,assembly,mode,machineMode,breakText,watchText,input,externalLevels,events:result?.frames.length??null,selected:result?index:0});
+   const text=serializeCpuProject(project);
    const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
    const a=document.createElement("a");a.href=url;a.download="rv32-lab.mano-rv32.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setProjectMessage("saved");
   }catch{setProjectMessage("invalid");}
+ };
+ const applyProject=(restored:ReturnType<typeof parseCpuProject>)=>{
+   const p=restored.project;
+   setSource(p.source);setAssembly(p.assembly);setMode(p.mode);setMachineMode(p.machineMode);setBreakText(p.breakText);setWatchText(p.watchText);
+   if(p.input!==input||p.externalLevels!==externalLevels){
+    pending.current=restored;live.current=null;setResult(null);setIndex(0);onInputs(p.input,p.externalLevels);
+   }else{live.current=restored.debugger;setResult(restored.result);setIndex(p.selected);}
+   setProjectMessage("opened");
  };
  const openProject=async(file:File)=>{
   const epoch=++fileEpoch.current;setProjectMessage(null);
@@ -51,12 +82,7 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
    if(file.size>cpuProjectLimit)throw Error("CPU_PROJECT_SIZE");
    const restored=parseCpuProject(await file.text());
    if(epoch!==fileEpoch.current)return;
-   const p=restored.project;
-   setSource(p.source);setAssembly(p.assembly);setMode(p.mode);setMachineMode(p.machineMode);setBreakText(p.breakText);setWatchText(p.watchText);
-   if(p.input!==input||p.externalLevels!==externalLevels){
-    pending.current=restored;live.current=null;setResult(null);setIndex(0);onInputs(p.input,p.externalLevels);
-   }else{live.current=restored.debugger;setResult(restored.result);setIndex(p.selected);}
-   setProjectMessage("opened");
+   applyProject(restored);
   }catch{if(epoch===fileEpoch.current)setProjectMessage("invalid");}
  };
  const execute=(action:"restart"|"step"|"resume")=>{
@@ -81,6 +107,14 @@ export function CpuWordLab({lang,input,externalLevels,onInputs}:{lang:"en"|"fa";
  <div className="seqControls">
  <button data-testid="cpu-project-save" onClick={saveProject}>{tr("Save RV32 lab file","ذخیره فایل آزمایشگاه RV32")}</button>
  <label>{tr("Open RV32 file (replace both drafts)","بازکردن فایل RV32 (جایگزینی هر دو پیش‌نویس)")}<input type="file" accept=".json" data-testid="cpu-project-open" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void openProject(file);}}/></label>
+ </div>
+ <div className="seqControls" data-testid="cpu-recovery" data-state={recovery}>
+ {recovery==="available"&&<><span>{tr("A local recovery is available; your current drafts are unchanged.","نسخه بازیابی محلی موجود است؛ پیش‌نویس فعلی تغییر نکرده است.")}</span><button data-testid="cpu-recovery-restore" onClick={restoreRecovery}>{tr("Restore local session","بازیابی نشست محلی")}</button></>}
+ {recovery==="invalid"&&<span role="alert">{tr("Local recovery is invalid. It has not been overwritten.","نسخه بازیابی محلی نامعتبر است و بازنویسی نشده است.")}</span>}
+ {recovery==="unavailable"&&<span role="status">{tr("Local recovery unavailable. Save a project file instead.","بازیابی محلی در دسترس نیست؛ فایل پروژه را ذخیره کنید.")}</span>}
+ {recovery==="active"&&<span role="status">{tr("Local recovery active","بازیابی محلی فعال است")}</span>}
+ {(recovery==="empty"||recovery==="off")&&<button data-testid="cpu-recovery-enable" onClick={startRecovery}>{tr("Enable local autosave","فعال‌سازی ذخیره خودکار محلی")}</button>}
+ {["available","invalid","active","unavailable"].includes(recovery)&&<button data-testid="cpu-recovery-discard" onClick={discardRecovery}>{tr("Clear local recovery and disable","پاک‌کردن و غیرفعال‌سازی بازیابی محلی")}</button>}
  </div>
  {projectMessage&&<p role={projectMessage==="invalid"?"alert":"status"} data-testid="cpu-project-message" data-state={projectMessage}>{projectMessage==="saved"?tr("Lab file prepared for download","فایل آزمایشگاه برای دریافت آماده شد"):projectMessage==="opened"?tr("Lab restored; execution rebuilt from source","آزمایشگاه بازیابی شد؛ اجرا از متن برنامه بازسازی شد"):tr("Invalid or incompatible lab file; existing work retained","فایل آزمایشگاه نامعتبر یا ناسازگار؛ کار قبلی حفظ شد")}</p>}
  <div className="seqControls">
