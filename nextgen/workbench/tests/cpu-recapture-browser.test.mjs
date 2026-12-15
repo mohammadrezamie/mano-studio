@@ -98,3 +98,65 @@ test("A failed CPU recapture preserves the prior source-bound result and a newer
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("Malformed live start, advance, watch and device receipts never erase acknowledged CPU evidence",async()=>{
+ const url="http://127.0.0.1:4299";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4299","--strictPort"],{stdio:"ignore"});
+ const halt=JSON.parse(await readFile(new URL("./fixtures/cpu-trace-termination.json",import.meta.url),"utf8")).halt;
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  for(const lang of ["en","fa"]){
+   const page=await browser.newPage({viewport:lang==="fa"?{width:390,height:850}:{width:1100,height:850}});
+   try{
+    const errors=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    await page.addInitScript(({lang,halt})=>{
+     localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+     window.rejectNext="cpu_debug_start";window.sessionCalls=[];
+     let session=0,rev=0;
+     window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="trace_cpu")return halt;
+      if(!command.startsWith("cpu_debug_"))return {};
+      window.sessionCalls.push({command,args});
+      const reject=window.rejectNext===command;
+      if(reject)window.rejectNext="";
+      const validStart={...halt,frames:[],stop:"READY"};
+      if(command==="cpu_debug_start"){session++;rev=0;return {session,revision:0,trace:reject?{...validStart,initial:null}:validStart};}
+      rev++;
+      if(command==="cpu_debug_device"){
+       const snapshot={...halt.initial,input:args.action.byte,fgi:true};
+       return {session,revision:rev,trace:{...validStart,device_events:[{clock:reject?1:0,kind:"input",byte:args.action.byte,registers:snapshot}]}};
+      }
+      const frame=halt.frames[0];
+      return {session,revision:rev,trace:{...halt,stop:command==="cpu_debug_watch"?"WATCHPOINT":"PAUSED",frames:[reject?{...frame,registers:null}:frame]}};
+     }}};
+    },{lang,halt});
+    const get=id=>page.getByTestId(id);
+    const clock=n=>page.waitForFunction(n=>document.querySelector('[data-testid="cpu-clock"]')?.textContent?.startsWith(n),n);
+    const invalid=async()=>{
+     try{await get("cpu-error").filter({hasText:"CPU_DEBUG_REPLY"}).waitFor({timeout:2600});}
+     catch(cause){assert.deepEqual(errors,[],"A resolved malformed live receipt must not crash the workspace");throw cause;}
+     assert.equal(await get("cpu-live-end").count(),0,"An unconfirmed session cannot be resumed");
+    };
+    const start=async()=>{await get("cpu-live-start").click();await get("cpu-live-end").waitFor();await clock("0 / 0");};
+    const reject=command=>page.evaluate(command=>window.rejectNext=command,command);
+    await page.goto(url);await get("nav-cpu").click();await get("cpu-source").fill("HLT");
+    await get("cpu-run").click();await clock("0 / 4");await get("cpu-last").click();await clock("4 / 4");
+    await get("cpu-live-controls").locator("summary").click();await get("cpu-live-start").click();await invalid();await clock("4 / 4");
+    await start();await reject("cpu_debug_advance");await get("cpu-live-clock").click();await invalid();await clock("0 / 0");
+    await start();await reject("cpu_debug_watch");await get("cpu-live-watch").fill("300");
+    await get("cpu-live-continue").click();await invalid();await clock("0 / 0");
+    await start();await reject("cpu_debug_device");await get("cpu-device-byte").fill("42");
+    await get("cpu-device-input").click();await invalid();await clock("0 / 0");
+    assert.equal(await get("cpu-device-snapshot").count(),0,"Refused event must not add a recorded snapshot");
+    await start();await get("cpu-device-input").click();await get("cpu-device-snapshot").waitFor();
+    assert.equal(await get("cpu-error").count(),0);
+    assert.deepEqual(errors,[]);
+    const actions=await page.evaluate(()=>window.sessionCalls.filter(e=>e.command!=="cpu_debug_start").map(e=>[e.command,e.args.session,e.args.expectedRevision,e.args.expectedClocks]));
+    assert.deepEqual(actions,[["cpu_debug_advance",2,0,0],["cpu_debug_watch",3,0,0],["cpu_debug_device",4,0,0],["cpu_debug_device",5,0,0]]);
+   }finally{await page.close();}
+  }
+ }finally{await browser?.close();server.kill();}
+});
