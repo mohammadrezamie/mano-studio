@@ -9,6 +9,7 @@ import {ArithmeticLab} from "./ArithmeticLab";
 import {CacheLab} from "./CacheLab";
 import {MemoryLab} from "./MemoryLab";
 import {AddressMapLab} from "./AddressMapLab";
+import {MmioBusLab} from "./MmioBusLab";
 import {VirtualMemoryLab} from "./VirtualMemoryLab";
 import {MemoryHierarchyLab} from "./MemoryHierarchyLab";
 import {IoTransferLab} from "./IoTransferLab";
@@ -44,7 +45,7 @@ export function LearnIndex({lang,onRtl,onCpu,onPolling,onExperiment,onSequential
  ["academy-addition","05",fa?"جمع، نقلی و سرریز":"Addition, carry and overflow",fa?"مقایسهٔ حساب علامت‌دار و بدون علامت":"Compare signed and unsigned arithmetic","chapter 10 فصل 10 carry overflow subtraction signed unsigned جمع تفریق نقلی سرریز"],
  ["academy-arithmetic","06",fa?"آزمایشگاه محاسبات":"Arithmetic lab",fa?"ضرب Booth و الگوریتم‌های تقسیم":"Booth and division algorithms","chapter 10 فصل 10 Booth multiply multiplication divide division restoring non-restoring scratch floating ALU binary16 rounding arithmetic ضرب تقسیم بوث محاسبات ممیز شناور گرد کردن"],
  ["academy-io","07",fa?"آزمایشگاه ورودی و خروجی":"I/O laboratory",fa?"سرکشی، DMA، صف و وقفه":"Polling, DMA, FIFO and interrupts","chapter 11 فصل 11 DMA FGI FGO SKI SKO polling FIFO interrupt وقفه سرکشی ورودی خروجی صف"],
- ["academy-cache","08",fa?"آزمایشگاه حافظه نهان":"Cache laboratory",fa?"کش، تراشه‌های RAM و حافظه انجمنی":"Cache, RAM chips and associative memory","chapter 12 فصل 12 RAM CAM cache associative virtual memory paging حافظه نهان کش انجمنی مجازی صفحه بندی address decoder memory map MMIO chip select نقشه حافظه رمزگشای آدرس انتخاب تراشه"],
+ ["academy-cache","08",fa?"آزمایشگاه حافظه نهان":"Cache laboratory",fa?"کش، تراشه‌های RAM و حافظه انجمنی":"Cache, RAM chips and associative memory","chapter 12 فصل 12 RAM CAM cache associative virtual memory paging حافظه نهان کش انجمنی مجازی صفحه بندی address decoder memory map MMIO chip select نقشه حافظه رمزگشای آدرس انتخاب تراشه GPIO data bus little endian peripheral گذرگاه داده ترتیب بایت دستگاه جانبی"],
  ["academy-memory-hierarchy","09",fa?"مسیر ترکیبی حافظه":"Memory hierarchy pipeline",fa?"ترجمهٔ آدرس تا کش":"Address translation to cache","chapter 12 فصل 12 MMU TLB virtual physical address translation cache سلسله مراتب حافظه آدرس مجازی فیزیکی"],
  ["academy-multiprocessor","10",fa?"آزمایشگاه چندپردازنده‌ای":"Multiprocessor laboratory",fa?"گذرگاه، همگام‌سازی و انسجام":"Interconnect, synchronization and coherence","chapter 13 فصل 13 coherence synchronization bus arbitration چند پردازنده انسجام همگام سازی داوری"],
  ["academy-micro","11",fa?"کنترل ریزبرنامه‌ای":"Microprogrammed control",fa?"حافظه کنترل و ترتیب‌دهنده":"Control store and sequencer","chapter 7 فصل 7 microinstruction control store microprogram ریز دستور ریز برنامه حافظه کنترل"],
@@ -62,7 +63,7 @@ export function LearnIndex({lang,onRtl,onCpu,onPolling,onExperiment,onSequential
  <div id="academy-addition" className="academyAnchor" tabIndex={-1}><AdditionLesson lang={lang} onCpu={onCpu}/></div>
  <div id="academy-arithmetic" className="academyAnchor" tabIndex={-1}><ArithmeticLab lang={lang}/></div>
  <div id="academy-io" className="academyAnchor" tabIndex={-1}><article className="pollingAcademyCard" data-testid="academy-polling-card"><span className="eyebrow">{fa?"فصل ۱۱ · آزمایشگاه واقعی":"CHAPTER 11 · NATIVE LAB"}</span><h2>{fa?"سرکشی در کامپیوتر پایه":"Basic Computer polling"}</h2><p>{fa?"در محیط واقعی پردازنده، پرچم‌های FGI و FGO، دستورهای SKI و SKO و تأیید خروجی را با دو برنامه بررسی کنید. باز کردن درس، برنامه فعلی را تغییر نمی‌دهد و هیچ دستوری اجرا نمی‌شود.":"Explore FGI/FGO, SKI/SKO and output acknowledgment in the native Computer workspace with two programs. Opening a lesson does not replace the current source or execute an instruction."}</p><div className="cpuDebugControls"><button className="primary" data-testid="learn-io-polling" onClick={()=>onPolling("guided")}>{fa?"درس مرحله‌به‌مرحله سرکشی":"Open guided polling lesson"}</button><button data-testid="learn-io-challenge" onClick={()=>onPolling("challenge")}>{fa?"تمرین مستقل آمادگی خروجی":"Open independent challenge"}</button></div></article><IoTransferLab lang={lang}/><IoControlLab lang={lang}/><CpuDmaLab lang={lang} initialProject={cpuDmaProject}/></div>
- <div id="academy-cache" className="academyAnchor" tabIndex={-1}><CacheLab lang={lang}/><MemoryLab lang={lang}/><AddressMapLab lang={lang}/><VirtualMemoryLab lang={lang}/></div>
+ <div id="academy-cache" className="academyAnchor" tabIndex={-1}><CacheLab lang={lang}/><MemoryLab lang={lang}/><AddressMapLab lang={lang}/><MmioBusLab lang={lang}/><VirtualMemoryLab lang={lang}/></div>
  <div id="academy-memory-hierarchy" className="academyAnchor" tabIndex={-1}><MemoryHierarchyLab lang={lang}/></div>
  <div id="academy-multiprocessor" className="academyAnchor" tabIndex={-1}><MultiprocessorLab lang={lang}/></div>
  <div id="academy-micro" className="academyAnchor" tabIndex={-1}><MicroprogramLab lang={lang} initialProject={microProject}/></div>

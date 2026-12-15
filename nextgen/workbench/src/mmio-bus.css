@@ -1,0 +1,10 @@
+.mmioBus label{display:grid;gap:6px;min-width:0}
+.mmioBus textarea{width:100%;min-width:0}
+.mmioBus .seqControls{flex-wrap:wrap}
+.mmioMap{white-space:pre-wrap;overflow-wrap:anywhere}
+.mmioState{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin-block:10px}
+.mmioState>div{border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:4px;min-width:0}
+.mmioState span{font-size:12px}
+.mmioFacts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.mmioFacts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mmioBus .cpuTraceTable{max-width:100%;overflow:auto}
