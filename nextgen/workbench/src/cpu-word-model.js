@@ -69,6 +69,13 @@ export function createCpuWordSession(words,input=0,externalLevels=0){
     if(access.status!=="ok")fault="data-access";
     else if(load)put(f3===0||f3===1?sx(access.readValue,size*8):access.readValue);
    }
+  }else if(op===0x0f&&f3===0){
+   // The synchronous single-hart bus completes all requests in program order.
+   // Conservative FENCE includes reserved fm/pred/succ/rs1/rd configurations.
+   mnemonic="FENCE";
+  }else if(word===0x00000073||word===0x00100073){
+   mnemonic=word===0x73?"ECALL":"EBREAK";
+   fault=word===0x73?"environment-call":"breakpoint";
   }else fault="unsupported-instruction";
   if(fault){status=fault;return {pc:before,word,mnemonic,write:null,value:null,access,tick:null,after:snapshot()};}
   if(write!==null&&write!==0)regs[write]=value;
