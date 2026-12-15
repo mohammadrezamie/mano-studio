@@ -290,3 +290,5 @@ test("Debugger step sequence matches machine-mode trap batch without executing f
  s=d.resume();assert.equal(s.reason,"breakpoint");assert.equal(s.pc,16);assert.equal(s.frames.length,3);
  s=d.resume();assert.equal(s.status,"image-end");assert.deepEqual(s.frames,runCpuWords(a.words,0,0,true).frames);
 });
+
+test("Debugger retains original image bounds when caller mutates source array",()=>{const words=[0x00000013,0x00000013],d=createCpuDebugger(words);words.push(0x00000013);assert.throws(()=>d.configure([8],[]),RangeError);words.length=0;d.configure([4],[]);assert.equal(d.resume().pc,4);assert.equal(d.resume().status,"image-end");});
