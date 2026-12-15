@@ -4,7 +4,7 @@ import "./fixed-point-lesson.test.mjs";
 import "./hamming-lesson.test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {spawn} from "node:child_process";
+import {preview} from "vite";
 import {chromium} from "playwright";
 import {grayEncode,grayDecode,bcdEncode,bcdDecode,popcount,parityFrame,parityValid} from "../src/data-code-model.js";
 
@@ -34,13 +34,13 @@ test("Data codes: literal vectors, all byte patterns and parity error boundaries
 });
 
 test("Chapter 3 data codes teach actual transformations and retain quiz progress in both locales",async()=>{
- const origin="http://127.0.0.1:46620";
- const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","46620","--strictPort"],{stdio:"ignore"});
+ const server=await preview({preview:{host:"127.0.0.1",port:0,strictPort:true}});
  let browser;
  try{
-  let ready=false;
-  for(let i=0;i<80;i++){if(server.exitCode!==null)break;if(await fetch(origin).then(r=>r.ok,()=>false)){ready=true;break;}await new Promise(r=>setTimeout(r,150));}
-  assert.equal(ready,true);browser=await chromium.launch();
+  const address=server.httpServer.address();
+  assert.ok(address&&typeof address!=="string"&&address.address==="127.0.0.1","Expected the owned loopback preview listener");
+  const origin="http://127.0.0.1:"+address.port;
+  browser=await chromium.launch();
   for(const lang of ["en","fa"]){
    const context=await browser.newContext({viewport:{width:lang==="fa"?390:1100,height:760},reducedMotion:"reduce"});
    try{
@@ -64,5 +64,5 @@ test("Chapter 3 data codes teach actual transformations and retain quiz progress
     assert.equal(await get("data-code-lesson").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
- }finally{await browser?.close();server.kill();}
+ }finally{try{await browser?.close();}finally{await server.close();}}
 });
