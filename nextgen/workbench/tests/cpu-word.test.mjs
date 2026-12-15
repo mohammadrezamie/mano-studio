@@ -446,3 +446,29 @@ test("Profiler handles the actual timer IRQ without counting its preempted PC as
  const q=profileCpuTrace(a.words,d.rewind(14));assert.equal(q.interrupts,1);assert.equal(q.rows[13].attempts,0);assert.equal(q.retired,13);
  assert.deepEqual(profileCpuTrace(a.words,d.resume()),p);
 });
+
+import {serializeCpuProject,parseCpuProject} from "../src/cpu-project-model.js";
+const projectFixture=(overrides={})=>({format:"mano-rv32-lab",version:1,source:cpuWordExample,assembly:"addi x1,x0,3",mode:"words",machineMode:false,breakText:"0008",watchText:"1000",input:90,externalLevels:0,events:3,selected:1,...overrides});
+test("Portable RV32 project preserves both drafts and rebuilds an exact bounded prefix",()=>{
+ const p=projectFixture(),restored=parseCpuProject(serializeCpuProject(p)),d=createCpuDebugger(parseCpuWords(p.source).words,p.input,p.externalLevels,p.machineMode);
+ for(let i=0;i<3;i++)d.step();
+ assert.deepEqual(restored.project,p);assert.deepEqual(restored.result.frames,d.snapshot().frames);assert.deepEqual(restored.result.bus,d.snapshot().bus);assert.equal(restored.result.pc,12);assert.equal(restored.result.bus.ram[0],42);
+ assert.equal(restored.debugger.resume().reason,"watchpoint");assert.deepEqual(restored.debugger.snapshot().frames.slice(0,3),restored.result.frames);
+ const draft=projectFixture({source:"unfinished",assembly:"invalid too",breakText:"bad address",events:null,selected:0});
+ assert.deepEqual(parseCpuProject(serializeCpuProject(draft)).project,draft);assert.equal(parseCpuProject(serializeCpuProject(draft)).result,null);
+});
+test("Session restoration validates all limits and refuses fabricated or impossible state",()=>{
+ const p=projectFixture();
+ for(const q of [{...p,version:2},{...p,format:"other"},{...p,events:129},{...p,events:1.5},{...p,selected:3},{...p,input:256},{...p,externalLevels:8},{...p,mode:"bad"},{...p,source:"x".repeat(4097)},{...p,breakText:"x".repeat(1025)},{...p,registers:[]},{...p,source:"bad"},{...p,source:"00000013",events:2},{...p,events:null,selected:1}]){
+  assert.throws(()=>serializeCpuProject(q),RangeError);
+ }
+ for(const s of ["", "[]","null","{", "x".repeat(65537)])assert.throws(()=>parseCpuProject(s),RangeError);
+ const empty=projectFixture({events:0,selected:0});assert.equal(parseCpuProject(serializeCpuProject(empty)).result.retired,0);
+ const terminal=projectFixture({source:"00000013",events:1,selected:0});assert.equal(parseCpuProject(serializeCpuProject(terminal)).result.status,"image-end");
+});
+test("Machine trap restoration preserves CSR and IRQ history without trusting imported registers",()=>{
+ const assembly="addi x1,x0,16\ncsrrw x0,mtvec,x1\necall\njal x0,done\ncsrrs x2,mepc,x0\naddi x2,x2,4\ncsrrw x0,mepc,x2\nmret\ndone:";
+ const p=projectFixture({assembly,mode:"asm",machineMode:true,events:3,selected:2,breakText:"",watchText:""});
+ const restored=parseCpuProject(serializeCpuProject(p));assert.equal(restored.result.machine.mcause,11);assert.equal(restored.result.pc,16);assert.equal(restored.result.retired,2);
+ assert.deepEqual(restored.debugger.resume().frames,runCpuWords(assembleCpuWords(assembly).words,p.input,p.externalLevels,true).frames);
+});
