@@ -16,3 +16,14 @@ export function writeCpuRecovery(storage,project){
 export function clearCpuRecovery(storage){
  try{storage.removeItem(cpuRecoveryKey);return true;}catch{return false;}
 }
+
+/** Compare the observed stored value before changing it. This detects sequential competing writes, not an atomic cross-tab lock. */
+export function updateCpuRecovery(storage,expected,project){
+ try{
+  if(storage.getItem(cpuRecoveryKey)!==expected)return {state:"conflict",raw:null};
+  const raw=serializeCpuProject(project);
+  if(storage.getItem(cpuRecoveryKey)!==expected)return {state:"conflict",raw:null};
+  storage.setItem(cpuRecoveryKey,raw);
+  return {state:"saved",raw};
+ }catch{return {state:"unavailable",raw:null};}
+}
