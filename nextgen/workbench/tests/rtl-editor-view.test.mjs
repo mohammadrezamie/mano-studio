@@ -323,3 +323,75 @@ test("RTL diagnostics announce the source problem and do not invent a line after
   }
  }finally{await browser?.close();server.kill();}
 });
+
+test("A saved plain RTL editor starts without loading Monaco and keeps the full draft",async()=>{
+ const url="http://127.0.0.1:4298";
+ const server=spawn(process.execPath,["node_modules/vite/bin/vite.js","preview","--host","127.0.0.1","--port","4298","--strictPort"],{stdio:"ignore"});
+ let browser;
+ try{
+  for(let i=0;i<80;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  browser=await chromium.launch();
+  const key="mano.rtl.editor";
+  for(const lang of ["en","fa"]){
+   const context=await browser.newContext({reducedMotion:"reduce",serviceWorkers:"block"});
+   const external=[],errors=[],advancedChunks=new Set();
+   context.on("request",request=>{
+    const location=new URL(request.url());
+    if(location.origin===url&&/\/assets\/MonacoRtl-[^/]+\.js$/.test(location.pathname))advancedChunks.add(location.pathname);
+   });
+   await context.route(location=>["http:","https:"].includes(location.protocol)&&location.origin!==url,route=>{
+    external.push(new URL(route.request().url()).origin);return route.abort();
+   });
+   const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));
+   await page.addInitScript(({lang,key})=>{
+    localStorage.setItem("mano.lang",lang);localStorage.setItem("mano.tour","done");
+    if(localStorage.getItem(key)===null)localStorage.setItem(key,"plain");
+   },{lang,key});
+   const get=id=>page.getByTestId(id),plain=get("rtl-source"),advanced=get("rtl-monaco"),toggle=get("rtl-editor-toggle");
+   await page.goto(url);await get("nav-rtl").press("Enter");
+   await plain.waitFor({timeout:4500});
+   await plain.fill("\uFEFF# classroom 🔬\nAC ← M[100]");
+   await page.waitForLoadState("networkidle");
+   assert.equal(await advanced.count(),0,"Initial plain mode must not instantiate the advanced editor");
+   assert.equal(advancedChunks.size,0,"Initial plain mode must not load the advanced JavaScript");
+   await get("direction-reverse").press("Enter");await get("direction-forward").press("Enter");
+   assert.equal(await plain.inputValue(),"\uFEFF# classroom 🔬\nAC ← M[100]");
+   assert.equal(advancedChunks.size,0);
+   await plain.evaluate(el=>{const at=el.value.indexOf("100");el.setSelectionRange(at,at+3,"backward");});
+   await toggle.press("Enter");
+   await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"]')?.contains(document.activeElement));
+   assert(advancedChunks.size>0,"Explicitly opening Monaco must load the actual advanced editor");
+   await page.keyboard.insertText("123");
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("M[123]"));
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),"monaco");
+   await toggle.press("Enter");
+   assert.equal(await plain.inputValue(),"\uFEFF# classroom 🔬\nAC ← M[123]");
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),"plain");
+   advancedChunks.clear();
+   await page.reload();await get("nav-rtl").press("Enter");
+   await plain.waitFor();
+   assert.equal(await plain.inputValue(),"\uFEFF# classroom 🔬\nAC ← M[123]");
+   await page.waitForLoadState("networkidle");
+   assert.equal(await advanced.count(),0);
+   assert.equal(advancedChunks.size,0);
+
+   // A storage rejection only affects persistence, not the current workspace.
+   await page.evaluate(k=>{
+    const save=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(name,value){
+     if(name===k)throw new DOMException("Test preference storage is full","QuotaExceededError");
+     return save.apply(this,[name,value]);
+    };
+   },key);
+   await toggle.press("Enter");
+   await page.locator('[data-testid="rtl-monaco"][data-ready="true"]').waitFor();
+   await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-monaco"] .view-lines')?.textContent?.includes("M[123]"));
+   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),"plain");
+   await toggle.press("Enter");
+   assert.equal(await plain.inputValue(),"\uFEFF# classroom 🔬\nAC ← M[123]");
+   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+   await context.close();
+  }
+ }finally{await browser?.close();server.kill();}
+});

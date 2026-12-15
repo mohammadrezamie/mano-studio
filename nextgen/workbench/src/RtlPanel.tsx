@@ -14,6 +14,7 @@ import {readSourceFile,sourceContainerLimitError,SOURCE_LIMIT_BYTES} from "./pro
 import type {SavedSourceProject} from "./project";
 import {sourceExportName} from "./sourceExportName";
 import {useSessionDraft} from "./sessionDraft";
+import {readPreference,writePreference} from "./preferences";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {SourceRecoveryCopy} from "./SourceRecoveryCopy";
 import {RtlExamples} from "./RtlExamples";
@@ -46,6 +47,7 @@ function RtlReplacePrompt({visible,label,lang,onResolve,children,id,confirmLabel
 }
 const BASIC_COMPUTER_WORDS=1<<12;
 const RTL_SOURCE_DIAGNOSTIC_ID="mano-rtl-source-diagnostic";
+const RTL_EDITOR_PREFERENCE="mano.rtl.editor";
 const rtlEnvironmentFaults=new Set(["RTL_INTERNAL","RTL_MODE","NATIVE_REQUIRED"]);
 export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsumeSourceProject}:{lang:"en"|"fa";active:boolean;theme:string;onSendAssembly:(assembly:string)=>void;sourceProject:SavedSourceProject|null;onConsumeSourceProject:(value:null)=>void}){
  const {mode,setMode,source,setSource,recoveryProblem,sourceOverLimit,prepareRecoveryReplacement,sourceName:fileName,setSourceName:setFileName}=useSessionDraft<Mode>("rtl",samples.shorthand,"auto",["auto","shorthand","timed","untimed","guided"]);
@@ -68,12 +70,14 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   // Leave that focus in place rather than letting navigation steal it.
   if(destination&&!destination.closest("section")?.contains(document.activeElement))destination.focus({preventScroll:true});
  },[active,direction]);
- const [hasOpenedEditor,setHasOpenedEditor]=useState(false);
+ const [plain,setPlain]=useState(()=>readPreference(RTL_EDITOR_PREFERENCE)==="plain");
+ const [hasOpenedMonaco,setHasOpenedMonaco]=useState(false);
+ const wantsMonaco=forwardVisible&&!plain;
  useEffect(()=>{
-  if(forwardVisible)setHasOpenedEditor(true);
- },[forwardVisible]);
- // Keep Monaco mounted across view switches so a read-only visit to the plain editor does not discard Undo.
- const forwardActive=forwardVisible||hasOpenedEditor;
+  if(wantsMonaco)setHasOpenedMonaco(true);
+ },[wantsMonaco]);
+ // Avoid mounting Monaco on a plain-mode launch; retain its Undo stack once opened.
+ const mountMonaco=wantsMonaco||hasOpenedMonaco;
  // An import error may temporarily cover, but must not erase, the active source diagnosis.
  const [fileError,setFileError]=useState<Diagnostic|null>(null);
  const error=fileError??conversionError;
@@ -118,7 +122,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   revealTextareaSelection(output,unresolvedOperands.first,unresolvedOperands.first+1);
  }
  const [reading,setReading]=useState(false);
- const [plain,setPlain]=useState(false),[editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
+ const [editorFailed,setEditorFailed]=useState(false),[focusRequest,setFocusRequest]=useState(0);
  const [pendingExample,setPendingExample]=useState<Pick<RtlExample,"source"|"mode">|null>(null);
  const [pendingFile,setPendingFile]=useState<{name:string;text:string;review?:SourceReadReview}|null>(null);
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
@@ -148,7 +152,9 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   }else{
    viewSelection.current=selectionBridge.current?.read()??null;
   }
-  setPlain(value=>!value);
+  const nextPlain=!plain;
+  writePreference(RTL_EDITOR_PREFERENCE,nextPlain?"plain":"monaco");
+  setPlain(nextPlain);
  }
  function restoreViewSelection(){
   if(!forwardVisible){viewSelection.current=null;return;}
@@ -348,7 +354,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   {lang==="fa"?"متن فعلی RTL و خروجی تبدیل پاک شوند؟ فایل روی دستگاه تغییر نمی‌کند.":"Clear the current RTL draft and translation? The original file is not changed."}
  </RtlReplacePrompt>}
  <div className="rtlEditorChoice"><button ref={editorToggle} data-testid="rtl-editor-toggle" onClick={switchEditorView} disabled={editorFailed}>{plain?(lang==="fa"?"ویرایشگر حرفه‌ای":"Use Monaco editor"):(lang==="fa"?"ویرایشگر ساده":"Use plain text editor")}</button>{editorFailed&&<span className="hint">{lang==="fa"?"ویرایشگر حرفه‌ای بارگذاری نشد؛ حالت ساده فعال است.":"Monaco could not load; plain text editing is available."}</span>}</div>
- <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{forwardActive&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={locatedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!forwardActive)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} aria-invalid={invalidSource||undefined} aria-describedby={desktopSourceBlocked?"source-recovery-rtl":sourceDiagnostic?RTL_SOURCE_DIAGNOSTIC_ID:undefined} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={assemblyNotes} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
+ <div className="rtlEditors"><label htmlFor={plain?"rtl-plain-input":undefined}><span>{t.input}</span>{mountMonaco&&!editorFailed&&<div hidden={plain}><EditorBoundary onFailure={()=>{setEditorFailed(true);setPlain(true);}}><Suspense fallback={<div className="monacoHost" role="status">{lang==="fa"?"بارگذاری ویرایشگر…":"Loading editor…"}</div>}><MonacoRtl selectionBridge={selectionBridge} onReady={restoreViewSelection} focusEditorRef={focusEditorRef} insertRef={insertRef} value={source} onChange={edit} onConvert={()=>{if(native&&!busy&&!reading&&source.trim())void convert();}} error={locatedError} focusRequest={focusRequest} label={t.input} theme={theme==="light"?"light":"dark"} onFailure={()=>{setEditorFailed(true);setPlain(true);}}/></Suspense></EditorBoundary></div>}{(plain||!mountMonaco)&&<textarea ref={editor} id="rtl-plain-input" data-testid="rtl-source" aria-label={t.input} aria-invalid={invalidSource||undefined} aria-describedby={desktopSourceBlocked?"source-recovery-rtl":sourceDiagnostic?RTL_SOURCE_DIAGNOSTIC_ID:undefined} value={source} onChange={e=>edit(e.target.value)} spellCheck={false} dir="ltr" onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&native&&!busy&&!reading&&source.trim()){e.preventDefault();void convert();}}}/>}</label><label><span>{t.output}</span><textarea ref={assemblyOutput} data-testid="rtl-output" aria-describedby={assemblyNotes} value={result?.assembly??""} readOnly dir="ltr" spellCheck={false}/></label></div>
  {retainedId&&<p id={retainedId} data-testid={retainedId} className="hint" role="status">{retainedTranslationMessage(lang)}</p>}
  {result&&native&&<WordAuditPanel id="rtl" lang={lang} assembly={result.assembly} rtl={null} program={!!result.program} guided={!!result.guidance||!!roundTrip?.guided} active={forwardVisible} disabled={busy||reading||exporting||replacementPending}/>}
  {result?.origins&&<TranslationOrigins id="rtl" lang={lang} source={source} output={result.assembly} rows={result.origins} active={forwardVisible} disabled={busy||reading||exporting||replacementPending} guided={!!result.guidance} program={!!result.program} onSource={line=>plain?selectTextareaRows(editor.current,line):selectionBridge.current?.selectRows(line,line)??false} onOutput={(first,last)=>selectTextareaRows(assemblyOutput.current,first,last)}/>}
