@@ -1,3 +1,4 @@
+import {machineCsr,csrOps} from "./machine-csr-model.js";
 // Fixed-width RV32I teaching assembler. No pseudo-ops, directives or relocations.
 export const cpuAsmExample="lui x1, 1\naddi x2, x0, 42\nsw x2, 0(x1)\nlw x3, 0(x1)\nbeq x2, x3, gpio\naddi x4, x0, 99\ngpio: lui x5, 2\naddi x6, x0, 255\nsw x6, 8(x5)\nsw x3, 4(x5)\nlw x7, 0(x5)";
 export const cpuAsmTimerExample="lui x1, 4\naddi x2, x0, 1\nsw x2, 4(x1)\naddi x3, x0, 7\nsw x3, 0(x1)\nlui x4, 5\nsw x2, 0(x4)\nlw x5, 16(x1)\nlw x6, 12(x4)\nsw x2, 16(x1)\nsw x6, 16(x4)";
@@ -24,7 +25,13 @@ function encode(text,labels,pc){
  const m=/^([A-Za-z]+)(?:\s+(.+))?$/.exec(text);
  if(!m)fail("syntax");
  const op=m[1].toUpperCase(),s=m[2]??"";
- if(op==="ECALL"||op==="EBREAK"){if(s)fail("operands");return op==="ECALL"?0x73:0x00100073;}
+ if(op==="ECALL"||op==="EBREAK"||op==="MRET"){if(s)fail("operands");return op==="ECALL"?0x73:op==="EBREAK"?0x00100073:0x30200073;}
+ if(Object.hasOwn(csrOps,op)){
+  const [d,c,a]=operands(s,3),name=c.toLowerCase(),address=Object.hasOwn(machineCsr,name)?machineCsr[name]:bounded(number(c),0,4095);
+  if(!Object.values(machineCsr).includes(address))fail("csr");
+  const source=csrOps[op]>=5?bounded(number(a),0,31):reg(a);
+  return ((address<<20)|(source<<15)|(csrOps[op]<<12)|(reg(d)<<7)|0x73)>>>0;
+ }
  if(op==="FENCE"){
   if(!s)return 0x0ff0000f;
   const [pred,succ]=operands(s,2);
