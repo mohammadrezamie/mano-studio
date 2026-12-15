@@ -221,6 +221,40 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     await get("cpu-disassembly-transfer").click();assert.equal(await get("cpu-word-source").inputValue(),"addi x1, x0, -1\nadd x3, x1, x2");
     await get("cpu-word-mode-words").click();await get("cpu-word-source").fill("FFFFFFFF");
     await get("cpu-disassembly").locator("summary").click();assert.equal(await get("cpu-disassembly-transfer").isDisabled(),true);
+    await get("cpu-word-multiply").click();await get("cpu-word-run").click();await get("cpu-word-last").click();
+    assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");assert.equal(await get("cpu-word-TICKS").textContent(),"12");
+    const regs=get("cpu-word-lab").locator("details").last();await regs.evaluate(e=>{e.open=true;});
+    for(const [r,v] of [[3,"FFFFFFEB"],[4,"FFFFFFFF"],[5,"FFFFFFFF"],[6,"00000002"],[7,"FFFFFFFE"],[8,"55555553"],[9,"FFFFFFFF"],[10,"00000000"],[11,"FFFFFFFF"],[12,"FFFFFFF9"]])assert.equal(await get("cpu-word-x"+r).textContent(),v);
+    await get("cpu-word-mode-asm").click();await get("cpu-word-multiply").click();await get("cpu-word-run").click();await get("cpu-word-last").click();assert.equal(await get("cpu-word-TICKS").textContent(),"12");
+    await get("cpu-word-source").fill("lui x1,1\naddi x2,x0,42\nsw x2,0(x1)\nbeq x0,x0,8\naddi x3,x0,99\nlw x3,0(x1)");
+    await get("cpu-word-run").click();await get("cpu-word-last").click();
+    await get("cpu-profile").locator("summary").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"5/6");
+    assert.equal(await get("cpu-profile-WRITE-BYTES").textContent(),"4");assert.equal(await get("cpu-profile-READ-BYTES").textContent(),"4");
+    await get("cpu-word-lab").locator("button").filter({hasText:/^3$/}).click();
+    await get("cpu-ram-inspector").locator("summary").click();assert.equal(await get("cpu-ram-1000").textContent(),"2A");assert.equal(await get("cpu-ram-1000").getAttribute("data-current"),"true");
+    await get("cpu-debug-back").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"4/6");assert.equal(await get("cpu-profile-READ-BYTES").textContent(),"0");
+    await get("cpu-debug-resume").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"5/6");
+
+    const [download]=await Promise.all([page.waitForEvent("download"),get("cpu-project-save").click()]);
+    assert.equal(download.suggestedFilename(),"rv32-lab.mano-rv32.json");
+    const stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);
+    const saved=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    assert.equal(saved.format,"mano-rv32-lab");assert.equal(saved.events,5);assert.equal(saved.mode,"asm");
+    await get("cpu-word-source").fill("addi x1,x0,0");
+    const restored={...saved,input:saved.input^1,externalLevels:saved.externalLevels^1,events:3,selected:2};
+    const upload=payload=>get("cpu-project-open").setInputFiles({name:"lab.mano-rv32.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(payload))});
+    await upload(restored);await page.locator('[data-testid="cpu-project-message"][data-state="opened"]').waitFor();
+    assert.equal(await get("cpu-project-message").getAttribute("data-state"),"opened");
+    assert.equal(await get("cpu-word-source").inputValue(),saved.assembly);
+    assert.equal(await get("cpu-debug-RETIRED").textContent(),"3");
+    assert.equal(await get("cpu-debug-LIVE-PC").textContent(),"0000000C");
+    assert.equal(await get("mmio-input-0").getAttribute("aria-pressed"),String(Boolean(restored.input&1)));
+    assert.equal(await get("mmio-irq-input-0").getAttribute("aria-pressed"),String(Boolean(restored.externalLevels&1)));
+    await upload({...restored,version:99});await page.locator('[data-testid="cpu-project-message"][data-state="invalid"]').waitFor();
+    assert.equal(await get("cpu-word-source").inputValue(),saved.assembly);assert.equal(await get("cpu-debug-RETIRED").textContent(),"3");
+    await get("cpu-debug-resume").click();assert.equal(await get("cpu-word-status").getAttribute("data-status"),"image-end");
+    await upload({...saved,events:null,selected:0,assembly:"unfinished draft"});await page.locator('[data-testid="cpu-project-message"][data-state="opened"]').waitFor();
+    assert.equal(await get("cpu-word-source").inputValue(),"unfinished draft");assert.equal(await get("cpu-word-status").count(),0);
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }

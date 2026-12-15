@@ -39,7 +39,7 @@ test("Rejected memory accesses, unsupported encoding and resource limits",()=>{
  let t=run(0x00100093,0x0000a103);assert.equal(t.status,"data-access");assert.equal(t.frames[1].access.status,"unaligned");assert.equal(t.retired,1);
  t=run(0x000100b7,0x0000a103);assert.equal(t.status,"data-address-range");assert.equal(t.frames[1].access,null);
  t=run(0x00100113,0x00202023);assert.equal(t.status,"data-access");assert.equal(t.frames[1].access.status,"denied");
- t=run(0x02000033);assert.equal(t.status,"unsupported-instruction");assert.equal(t.retired,0);
+ t=run(0x04000033);assert.equal(t.status,"unsupported-instruction");assert.equal(t.retired,0);
  t=run(0x0000006f);assert.equal(t.status,"step-limit");assert.equal(t.retired,128);assert.equal(t.bus.timer.cycles,128);
  t=runCpuWords(Array(128).fill(0x00002003));assert.equal(t.status,"image-end");assert.equal(t.retired,128);assert.equal(t.bus.timer.cycles,128);
  for(const bad of ["","0x12345678","1234567","00000000\n".repeat(129)])assert.notEqual(parseCpuWords(bad).error,null);
@@ -90,7 +90,7 @@ test("All aligned branch offsets and sampled J offsets decode independently",()=
 test("Labels, whitespace and explicit fail-closed diagnostics",()=>{
  const a=assembleCpuWords("# comment\r\nstart:\r\n ADDI x1, x0, 3 # value\nloop: addi x1,x1,-1\nbne x1,x0,loop\njal x0,done\naddi x2,x0,99\ndone:");
  assert.equal(a.error,null);const t=runCpuWords(a.words);assert.equal(t.registers[1],0);assert.equal(t.registers[2],0);assert.equal(t.retired,8);
- for(const [s,code] of [["","empty"],["a: addi x1,x0,0\na:","duplicate-label"],["beq x1,x2,absent","undefined-label"],["jal x1,2","alignment"],["bne x1,x2,4096","range"],["addi x1,x0,2048","range"],["lw x32,0(x1)","register"],["lw x2,(x1)","operands"],["addi x1,x0,0x","immediate"],["mul x1,x2,x3","unsupported"],["addi x1,,0","operands"],["lui x1,-1","range"],["addi x1,x0,9007199254740993","range"],["addi x1,x0,0\n".repeat(129),"image-limit"],[" ".repeat(4097),"source-limit"]]){
+ for(const [s,code] of [["","empty"],["a: addi x1,x0,0\na:","duplicate-label"],["beq x1,x2,absent","undefined-label"],["jal x1,2","alignment"],["bne x1,x2,4096","range"],["addi x1,x0,2048","range"],["lw x32,0(x1)","register"],["lw x2,(x1)","operands"],["addi x1,x0,0x","immediate"],["mulw x1,x2,x3","unsupported"],["addi x1,,0","operands"],["lui x1,-1","range"],["addi x1,x0,9007199254740993","range"],["addi x1,x0,0\n".repeat(129),"image-limit"],[" ".repeat(4097),"source-limit"]]){
   const q=assembleCpuWords(s);assert.equal(q.error.code,code);assert.deepEqual(q.words,[]);assert.deepEqual(q.listing,[]);
  }
  const bad=assembleCpuWords("addi x1,x0,1\n# comment\naddi x2,x0,2048");assert.equal(bad.error.line,3);
@@ -361,9 +361,126 @@ test("Immediate bit extraction roundtrips across every signed I/S and aligned B 
  for(let i=-1048576;i<=1048572;i+=4096){const w=assembleCpuWords("jal x31,"+i).words[0];assert.equal(decodeCpuWord(w).immediate,i);assert.equal(disassembleCpuWords([w]).roundtrip,true);}
 });
 test("Unsupported and noncanonical words remain visible but cannot silently transfer",()=>{
- for(const [w,reason] of [[0xffffffff,"unsupported-encoding"],[0x02000033,"unsupported-encoding"],[0x99901073,"unsupported-encoding"],[0x002000ef,"unaligned-direct-target"],[0x00000163,"unaligned-direct-target"],[0x0000000f,"noncanonical-fence"],[0x8330000f,"noncanonical-fence"]]){
+ for(const [w,reason] of [[0xffffffff,"unsupported-encoding"],[0x04000033,"unsupported-encoding"],[0x99901073,"unsupported-encoding"],[0x002000ef,"unaligned-direct-target"],[0x00000163,"unaligned-direct-target"],[0x0000000f,"noncanonical-fence"],[0x8330000f,"noncanonical-fence"]]){
   const d=disassembleCpuWords([0x00000013,w]);assert.equal(d.roundtrip,false);assert.equal(d.source,null);assert.equal(d.rows[1].word,w);assert.equal(d.rows[1].reason,reason);
  }
  for(const w of [-1,0x100000000,NaN,1.5])assert.throws(()=>decodeCpuWord(w),RangeError);
  for(const a of [[],Array(1),[NaN],Array(129).fill(0)])assert.throws(()=>disassembleCpuWords(a),RangeError);
+});
+
+import {executeRv32m,rv32mNames} from "../src/rv32m-model.js";
+test("RV32M fixed encodings and full assembly/disassembly/execution parity",()=>{
+ const a=assembleCpuWords("addi x1,x0,-7\naddi x2,x0,3\n"+rv32mNames.map((n,i)=>n+" x"+(i+3)+",x1,x2").join("\n"));
+ assert.equal(a.error,null);
+ for(let f=0;f<8;f++){
+  const w=(0x02208033|(f<<12)|((f+3)<<7))>>>0;
+  assert.equal(a.words[f+2],w);assert.equal(decodeCpuWord(w).assembly,rv32mNames[f].toLowerCase()+" x"+(f+3)+", x1, x2");
+ }
+ const d=disassembleCpuWords(a.words);assert.equal(d.roundtrip,true);
+ const t=runCpuWords(a.words);
+ assert.deepEqual(t.registers.slice(3,11),[0xffffffeb,0xffffffff,0xffffffff,2,0xfffffffe,1431655763,0xffffffff,0]);
+ assert.equal(t.retired,10);assert.equal(t.bus.timer.cycles,10);assert.deepEqual(runCpuWords(assembleCpuWords(d.source).words),t);
+ const z=runCpuWords(assembleCpuWords("addi x1,x0,-7\n"+rv32mNames.map((n,i)=>n+" x"+(i+3)+",x1,x0").join("\n")).words);
+ assert.deepEqual(z.registers.slice(3,11),[0,0,0,0,0xffffffff,0xffffffff,0xfffffff9,0xfffffff9]);
+ const overflow=runCpuWords(assembleCpuWords("lui x1,0x80000\naddi x2,x0,-1\ndiv x3,x1,x2\nrem x4,x1,x2\nmul x0,x1,x2").words);
+ assert.equal(overflow.registers[3],0x80000000);assert.equal(overflow.registers[4],0);assert.equal(overflow.registers[0],0);
+});
+test("RV32M independent limb-product and numeric quotient oracles across boundaries and deterministic samples",()=>{
+ function highUnsigned(a,b){
+  const al=a&65535,ah=a>>>16,bl=b&65535,bh=b>>>16;
+  const mid=ah*bl+al*bh+Math.floor(al*bl/65536);
+  return (ah*bh+Math.floor(mid/65536))>>>0;
+ }
+ function check(a,b){
+  const h=highUnsigned(a,b),sa=a|0,sb=b|0;
+  const expected=[Math.imul(a,b)>>>0,(h-(sa<0?b:0)-(sb<0?a:0))>>>0,(h-(sa<0?b:0))>>>0,h,
+   b===0?0xffffffff:Math.trunc(sa/sb)>>>0,b===0?0xffffffff:Math.trunc(a/b)>>>0,b===0?a:(sa%sb)>>>0,b===0?a:(a%b)>>>0];
+  for(let f=0;f<8;f++)assert.equal(executeRv32m(f,a,b),expected[f]);
+ }
+ const edges=[0,1,2,3,0x7fff,0x8000,0xffff,0x10000,0x7fffffff,0x80000000,0xfffffffe,0xffffffff];
+ for(const a of edges)for(const b of edges)check(a,b);
+ let seed=0x13579bdf;const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+ for(let i=0;i<2048;i++)check(next(),next());
+ for(const args of [[-1,0,0],[8,0,0],[1,-1,0],[1,0,2**32],[0,NaN,0]])assert.throws(()=>executeRv32m(...args),RangeError);
+});
+test("RV32M debugger rewind restores arithmetic state and no divide-by-zero trap in machine mode",()=>{
+ const a=assembleCpuWords("addi x1,x0,-1\naddi x2,x0,2\nmul x3,x1,x2\ndivu x4,x1,x0\nrem x5,x1,x0");
+ const d=createCpuDebugger(a.words,0,0,true),full=d.resume();
+ assert.equal(full.frames.length,5);assert.equal(full.frames.some(f=>f.trap),false);assert.equal(full.registers[4],0xffffffff);
+ for(let i=4;i>=0;i--){const s=d.rewind(i);assert.equal(s.retired,i);assert.deepEqual(d.resume().frames,full.frames);}
+});
+
+import {profileCpuTrace,inspectCpuRam} from "../src/cpu-profiler-model.js";
+test("Dynamic profile distinguishes retirement, skipped code, actual memory accesses and edges",()=>{
+ const words=parseCpuWords(cpuWordExample).words,d=createCpuDebugger(words),full=d.resume(),p=profileCpuTrace(words,full);
+ assert.equal(p.covered,10);assert.equal(p.total,11);assert.equal(p.retired,10);assert.equal(p.events,10);
+ assert.equal(p.rows[4].taken,1);assert.equal(p.rows[4].notTaken,0);assert.equal(p.rows[5].retired,0);assert.equal(p.rows[5].attempts,0);
+ assert.equal(p.reads,2);assert.equal(p.writes,3);assert.equal(p.readBytes,8);assert.equal(p.writeBytes,12);assert.equal(p.rejected,0);
+ assert.deepEqual(p.devices,[{device:"RAM",reads:1,writes:1,readBytes:4,writeBytes:4,rejected:0},{device:"GPIO",reads:1,writes:2,readBytes:4,writeBytes:8,rejected:0}]);
+ assert.ok(p.edges.some(e=>e.from===16&&e.to===24&&e.count===1));
+ const q=profileCpuTrace(words,d.rewind(3));assert.equal(q.covered,3);assert.equal(q.retired,3);assert.equal(q.reads,0);assert.equal(q.writes,1);
+ assert.deepEqual(profileCpuTrace(words,d.resume()),p);
+ const ram=inspectCpuRam(full.frames[2].after.bus.ram,full.frames[1].after.bus.ram);
+ assert.equal(ram.length,16);assert.equal(ram[0].cells[0].value,42);assert.equal(ram[0].cells[0].changed,true);assert.equal(ram[0].cells[1].changed,false);assert.equal(ram[15].cells[15].address,0x10ff);
+});
+test("Branch +4 taken and not-taken, loops and actual jump counts",()=>{
+ const a=assembleCpuWords("addi x1,x0,3\nloop: addi x1,x1,-1\nbne x1,x0,loop\nbeq x0,x0,4\nbne x0,x0,4\njal x0,4");
+ const d=createCpuDebugger(a.words),p=profileCpuTrace(a.words,d.resume());
+ assert.equal(p.retired,10);assert.equal(p.covered,6);assert.equal(p.rows[2].taken,2);assert.equal(p.rows[2].notTaken,1);assert.equal(p.rows[3].taken,1);assert.equal(p.rows[4].notTaken,1);assert.equal(p.rows[5].jumps,1);
+ assert.ok(p.edges.some(e=>e.from===8&&e.to===4&&e.count===2));
+});
+test("Fault attempts and machine traps do not inflate retired coverage",()=>{
+ let words=[0x00102083],d=createCpuDebugger(words),p=profileCpuTrace(words,d.resume());
+ assert.equal(p.covered,0);assert.equal(p.retired,0);assert.equal(p.stops,1);assert.equal(p.rows[0].faults,1);assert.equal(p.rejected,1);assert.equal(p.reads,0);
+ const a=assembleCpuWords("addi x1,x0,16\ncsrrw x0,mtvec,x1\necall\njal x0,done\ncsrrs x2,mepc,x0\naddi x2,x2,4\ncsrrw x0,mepc,x2\nmret\ndone:");
+ d=createCpuDebugger(a.words,0,0,true);p=profileCpuTrace(a.words,d.resume());assert.equal(p.exceptions,1);assert.equal(p.rows[2].attempts,1);assert.equal(p.rows[2].retired,0);assert.equal(p.rows[2].faults,1);assert.equal(p.rows[7].jumps,1);assert.equal(p.covered,7);
+ const q=profileCpuTrace(a.words,d.rewind(0));assert.equal(q.events,0);assert.equal(q.covered,0);assert.deepEqual(q.devices,[]);
+ assert.throws(()=>profileCpuTrace([0],createCpuDebugger([0x13]).resume()),Error);
+ assert.throws(()=>inspectCpuRam([],[]),RangeError);assert.throws(()=>inspectCpuRam(Array(256),Array(256).fill(0)),RangeError);
+});
+
+test("Profiler handles the actual timer IRQ without counting its preempted PC as an attempt",()=>{
+ const a=assembleCpuWords("addi x1,x0,60\ncsrrw x0,mtvec,x1\nlui x2,5\naddi x3,x0,1\nsw x3,0(x2)\nlui x4,1\nsrli x4,x4,1\ncsrrw x0,mie,x4\ncsrrsi x0,mstatus,8\nlui x5,4\nsw x3,4(x5)\naddi x6,x0,5\nsw x6,0(x5)\naddi x7,x0,42\njal x0,done\nlw x8,12(x2)\nsw x3,16(x5)\nsw x8,16(x2)\ncsrrs x9,mcause,x0\nmret\ndone:"),d=createCpuDebugger(a.words,0,0,true),full=d.resume(),p=profileCpuTrace(a.words,full);
+ assert.equal(p.events,21);assert.equal(p.retired,20);assert.equal(p.interrupts,1);assert.equal(p.exceptions,0);assert.equal(p.rows[13].attempts,1);assert.equal(p.rows[13].retired,1);
+ assert.equal(p.rows[19].jumps,1);assert.equal(p.covered,20);assert.equal(p.devices.find(d=>d.device==="IRQ").reads,1);assert.equal(p.devices.find(d=>d.device==="IRQ").writes,2);
+ const q=profileCpuTrace(a.words,d.rewind(14));assert.equal(q.interrupts,1);assert.equal(q.rows[13].attempts,0);assert.equal(q.retired,13);
+ assert.deepEqual(profileCpuTrace(a.words,d.resume()),p);
+});
+
+import {serializeCpuProject,parseCpuProject} from "../src/cpu-project-model.js";
+const projectFixture=(overrides={})=>({format:"mano-rv32-lab",version:1,source:cpuWordExample,assembly:"addi x1,x0,3",mode:"words",machineMode:false,breakText:"0008",watchText:"1000",input:90,externalLevels:0,events:3,selected:1,...overrides});
+test("Portable RV32 project preserves both drafts and rebuilds an exact bounded prefix",()=>{
+ const p=projectFixture(),restored=parseCpuProject(serializeCpuProject(p)),d=createCpuDebugger(parseCpuWords(p.source).words,p.input,p.externalLevels,p.machineMode);
+ for(let i=0;i<3;i++)d.step();
+ assert.deepEqual(restored.project,p);assert.deepEqual(restored.result.frames,d.snapshot().frames);assert.deepEqual(restored.result.bus,d.snapshot().bus);assert.equal(restored.result.pc,12);assert.equal(restored.result.bus.ram[0],42);
+ assert.equal(restored.debugger.resume().reason,"watchpoint");assert.deepEqual(restored.debugger.snapshot().frames.slice(0,3),restored.result.frames);
+ const draft=projectFixture({source:"unfinished",assembly:"invalid too",breakText:"bad address",events:null,selected:0});
+ assert.deepEqual(parseCpuProject(serializeCpuProject(draft)).project,draft);assert.equal(parseCpuProject(serializeCpuProject(draft)).result,null);
+});
+test("Session restoration validates all limits and refuses fabricated or impossible state",()=>{
+ const p=projectFixture();
+ for(const q of [{...p,version:2},{...p,format:"other"},{...p,events:129},{...p,events:1.5},{...p,selected:3},{...p,input:256},{...p,externalLevels:8},{...p,mode:"bad"},{...p,source:"x".repeat(4097)},{...p,breakText:"x".repeat(1025)},{...p,registers:[]},{...p,source:"bad"},{...p,source:"00000013",events:2},{...p,events:null,selected:1}]){
+  assert.throws(()=>serializeCpuProject(q),RangeError);
+ }
+ for(const s of ["", "[]","null","{", "x".repeat(65537)])assert.throws(()=>parseCpuProject(s),RangeError);
+ const empty=projectFixture({events:0,selected:0});assert.equal(parseCpuProject(serializeCpuProject(empty)).result.retired,0);
+ const terminal=projectFixture({source:"00000013",events:1,selected:0});assert.equal(parseCpuProject(serializeCpuProject(terminal)).result.status,"image-end");
+});
+test("Machine trap restoration preserves CSR and IRQ history without trusting imported registers",()=>{
+ const assembly="addi x1,x0,16\ncsrrw x0,mtvec,x1\necall\njal x0,done\ncsrrs x2,mepc,x0\naddi x2,x2,4\ncsrrw x0,mepc,x2\nmret\ndone:";
+ const p=projectFixture({assembly,mode:"asm",machineMode:true,events:3,selected:2,breakText:"",watchText:""});
+ const restored=parseCpuProject(serializeCpuProject(p));assert.equal(restored.result.machine.mcause,11);assert.equal(restored.result.pc,16);assert.equal(restored.result.retired,2);
+ assert.deepEqual(restored.debugger.resume().frames,runCpuWords(assembleCpuWords(assembly).words,p.input,p.externalLevels,true).frames);
+});
+
+test("Portable session enforces UTF-8 bytes, not UTF-16 code units",()=>{
+ const p=projectFixture({events:null,selected:0,source:"آ".repeat(4096),assembly:"😀".repeat(2048)});
+ const s=serializeCpuProject(p);
+ assert.deepEqual(parseCpuProject(s).project,p);
+ const size=new TextEncoder().encode(s).length;
+ assert.ok(size>s.length);
+ const exact=s+" ".repeat(65536-size);
+ assert.deepEqual(parseCpuProject(exact).project,p);
+ assert.throws(()=>parseCpuProject(exact+" "),RangeError);
+ assert.ok((exact+" ").length<65536);
 });
