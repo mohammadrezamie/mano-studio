@@ -101,6 +101,17 @@ test("Canceling a module draft read preserves both editors and a newer request",
     await page.locator('[data-testid="module-draft-file-status"][data-status="invalid"]').waitFor();
     assert(await focused(active),"An error must not steal focus moved outside the file controls");
 
+    await file.focus();
+    await file.setInputFiles(upload("pending-module-moved-success.mano",12));
+    await count(1);
+    await active.focus();await finish(false);
+    await get("module-draft-keep").waitFor();
+    assert(await focused(active),"A valid delayed Module Composer file must not steal newer focus");
+    assert.equal(await form.inputValue(),"11");
+    assert.equal(await active.inputValue(),"5");
+    await get("module-draft-keep").press("Escape");
+    assert.equal(await form.inputValue(),"11");
+
     await file.setInputFiles(upload("pending-module-late-failure.mano",12));
     await count(1);
     await cancel.click();

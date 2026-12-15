@@ -3,6 +3,7 @@ import {moduleLessons,loadModuleLesson} from "./module-lessons.js";
 import {emptyModuleDraft,restoreModuleDraft,encodeModuleDraft,readModuleDraftFile,MODULE_DRAFT_LIMIT,MODULE_DRAFT_KEY} from "./module-draft.js";
 import {beginHistory,commitHistory,undoHistory,redoHistory} from "./architecture-history.js";
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
+import {captureProjectReviewFocus,focusProjectReview,type ProjectReviewFocus} from "./projectReadFocus";
 import {useLabDraftCheckpoint,type LabDraftRead} from "./draftCheckpoint";
 import {ModuleTopology} from "./ModuleTopology";
 import {accumulatorMemoryRecipe,addModuleInstance,availableModuleLinks,compileModules,connectModulePorts,describeModule,moduleKinds,removeModuleInstance,renameModuleInstance,duplicateModuleInstance,moduleDraftDiagnostics,validatedModuleRecipe,type ModuleRecipe,type ModuleInstance} from "./module-composition.js";
@@ -13,7 +14,7 @@ const labels:Record<string,[string,string]>={constant:["Constant","ثابت"],ac
 const errors:Record<string,[string,string]>={MODULE_FORMAT:["Check numeric ranges, width and edge count.","محدوده اعداد، عرض و تعداد لبه‌ها را بررسی کنید."],MODULE_UNCONNECTED:["Connect every required input.","تمام ورودی‌های ضروری را متصل کنید."],MODULE_WIDTH:["A connection has mismatched widths.","عرض دو سر یک اتصال برابر نیست."],MODULE_DRIVER:["An input has multiple drivers.","یک ورودی چند منبع دارد."],MODULE_PORT:["An endpoint is no longer valid.","یکی از درگاه‌های اتصال معتبر نیست."],MODULE_LIMIT:["Expanded circuit exceeds its limits.","مدار از محدودیت تعداد قطعات یا سیم‌ها عبور کرده است."],ARCH_CYCLE:["Resolve the combinational cycle before applying.","قبل از اعمال، چرخه ترکیبی را برطرف کنید."]};
 const emptyRecipe=emptyModuleDraft;
 const defaultSteps=emptyRecipe().steps;
-type DraftReplacement={name:string;recipe:ModuleRecipe;kind:"file"|"lesson"|"example"|"active"|"clear"};
+type DraftReplacement={name:string;recipe:ModuleRecipe;kind:"file"|"lesson"|"example"|"active"|"clear";reviewFocus?:ProjectReviewFocus};
 function analyzeDraft(draft:ModuleRecipe){
  const diagnostics=moduleDraftDiagnostics(draft);
  const choices=availableModuleLinks(draft);
@@ -50,7 +51,7 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
  const replacementLabel=useId();
  useEffect(()=>{
   if(!panel.current?.open){restoreFocus.current=null;return;}
-  if(incoming){keepDraft.current?.focus();return;}
+  if(incoming){focusProjectReview(keepDraft.current,incoming.reviewFocus);return;}
   if(restoreFocus.current&&!fileBusy&&!parentBlocked){
    const trigger=restoreFocus.current;
    restoreFocus.current=null;
@@ -79,7 +80,8 @@ export function ModuleComposer({lang,active,steps,blocked:parentBlocked,onApply,
    const bytes=await file.arrayBuffer();
    if(!ownsRead())return;
    const recipe=readModuleDraftFile(bytes,file.name);
-   restoreFocus.current=draftFile.current;setFileStatus("");setIncoming({name:file.name,recipe,kind:"file"});
+   const reviewFocus=captureProjectReviewFocus(draftFile.current,cancelRead.current,focusAtOpen);
+   restoreFocus.current=draftFile.current;setFileStatus("");setIncoming({name:file.name,recipe,kind:"file",reviewFocus});
   }catch{
    if(ownsRead()){
     const currentFocus=document.activeElement;

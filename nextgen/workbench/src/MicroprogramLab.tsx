@@ -1,5 +1,6 @@
 import {CancelSourceRead} from "./CancelSourceRead";
 import {useAcademyProjectRead} from "./useAcademyProjectRead";
+import {focusProjectReview,type ProjectReviewFocus} from "./projectReadFocus";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
 import {fields,encode,decode,parseImage,hex,demoControl,demoMemory} from "./microprogram-image.js";
@@ -19,7 +20,7 @@ const symbolicDemo="# Original direct/indirect ADD microprogram\nORG 0\nADD_ENTR
 const initial={car:"40",sbr:"00",ac:"0000",dr:"0000",ar:"000",pc:"000"};
 const exampleProject:MicroProject={control:demoControl,memory:demoMemory,registers:initial,steps:"14",watch:"100 101 102",symbolic:symbolicDemo};
 const serializeMicroDraft=(draft:MicroProject,explicit:boolean)=>!explicit&&equalMicroDraft(draft,exampleProject)?null:writeMicroProject(draft);
-type Replacement={name:string;project:MicroProject}|{name:null;project:MicroProject};
+type Replacement={name:string|null;project:MicroProject;reviewFocus?:ProjectReviewFocus};
 export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialProject?:SavedMicroProject}){
  const tr=(en:string,fa:string)=>lang==="fa"?fa:en;
  const invoke=(window as Window&{__TAURI__?:{core?:{invoke?:Invoke}}}).__TAURI__?.core?.invoke;
@@ -42,7 +43,7 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  useEffect(()=>{
   if(pending){
    // The academy may focus the anchor when Home opens the lab.
-   const id=window.requestAnimationFrame(()=>keep.current?.focus());
+   const id=window.requestAnimationFrame(()=>focusProjectReview(keep.current,pending.reviewFocus));
    return ()=>window.cancelAnimationFrame(id);
   }
   if(restore.current){const target=restore.current==="reset"?reset:open;restore.current=null;target.current?.focus();}
@@ -63,7 +64,7 @@ export function MicroprogramLab({lang,initialProject}:{lang:"en"|"fa";initialPro
    const next=readSavedProject(bytes,f.name);
    if(next.kind!=="microprogram")throw Error("PROJECT_FORMAT");
    return {name:next.name,project:next.project};
-  },setPending,status=>setFileStatus(status??""));
+  },(next,reviewFocus)=>setPending({...next,reviewFocus}),status=>setFileStatus(status??""));
  }
 
  function cancelFile(){

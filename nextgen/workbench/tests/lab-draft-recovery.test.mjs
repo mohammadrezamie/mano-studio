@@ -607,6 +607,14 @@ test("Academy project reads can be cancelled without releasing a newer request",
      const keep=get(scope==="micro"?"micro-keep":"cpu-dma-keep");await keep.waitFor();
      assert.equal(await input.inputValue(),oldInput);assert.equal(await stored(),checkpoint);
      await keep.click();assert.equal(await open.evaluate(e=>e===document.activeElement),true);
+     await open.focus();await upload("moved-success");await count(1);
+     const newerControl=get("nav-home");
+     await newerControl.focus();await finish(false);
+     await keep.waitFor();
+     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     assert.equal(await newerControl.evaluate(e=>e===document.activeElement),true,"A valid delayed Academy file must not steal newer focus");
+     assert.equal(await input.inputValue(),oldInput);assert.equal(await stored(),checkpoint);
+     await keep.press("Escape");assert.equal(await open.evaluate(e=>e===document.activeElement),true);
      await open.focus();await upload("invalid");await count(1);
      await get("nav-home").focus();await finish(true);
      assert.equal(await status.getAttribute("data-state"),"invalid");

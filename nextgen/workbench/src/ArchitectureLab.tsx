@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type KeyboardEvent} from "reac
 import {SourceRecoveryNotice} from "./SourceRecoveryNotice";
 import {useLabDraftCheckpoint} from "./draftCheckpoint";
 import {useNativeSaveFocus} from "./useNativeSaveFocus";
+import {captureProjectReviewFocus,focusProjectReview,type ProjectReviewFocus} from "./projectReadFocus";
 import {beginHistory,commitHistory,undoHistory,redoHistory,type History} from "./architecture-history.js";
 import {ARCH_DRAFT_KEY,restoreArchitectureDraft,serializeArchitectureDraft,fromProject,toProject,fingerprint,equalSnapshots,validSteps as stepsValid,type Snapshot} from "./architectureRecovery";
 import {ArchitectureCanvas} from "./ArchitectureCanvas";
@@ -46,13 +47,13 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
  const checkpoint=useLabDraftCheckpoint(ARCH_DRAFT_KEY,history.present,serializeArchitectureDraft,recovery.checkpoint,
   {immediate:true,checkpointOnMount:Boolean(initialProject)});
  const dirty=savedFingerprint!==fingerprint(history.present);
- const [pending,setPending]=useState<{name:string;project:ArchitectureProject;template?:boolean}|null>(null),[status,setStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|"reading"|"read-cancelled"|null>(null);
+ const [pending,setPending]=useState<{name:string;project:ArchitectureProject;template?:boolean;reviewFocus?:ProjectReviewFocus}|null>(null),[status,setStatus]=useState<"saved"|"cancelled"|"downloaded"|"invalid"|"limit"|"error"|"loaded"|"reading"|"read-cancelled"|null>(null);
  const file=useRef<HTMLInputElement>(null),open=useRef<HTMLButtonElement>(null),keep=useRef<HTMLButtonElement>(null),restore=useRef(false);
  const [fileReading,setFileReading]=useState(false);
  const activeRead=useRef<number|null>(null),readCancel=useRef<HTMLButtonElement>(null),restoreRead=useRef(false);
  useLayoutEffect(()=>{
   if(fileReading)return;
-  if(pending){restoreRead.current=false;keep.current?.focus();}
+  if(pending){restoreRead.current=false;focusProjectReview(keep.current,pending.reviewFocus);}
   else if(restore.current||restoreRead.current){
    restore.current=false;restoreRead.current=false;
    open.current?.focus();
@@ -101,7 +102,8 @@ export function ArchitectureLab({lang,initialProject}:{lang:"en"|"fa";initialPro
    if(!isCurrent())return;
    const next=readSavedProject(bytes,f.name);
    if(next.kind!=="architecture")throw Error("PROJECT_FORMAT");
-   setStatus(null);setPending({name:next.name,project:next.project});
+   const reviewFocus=captureProjectReviewFocus(open.current,readCancel.current);
+   setStatus(null);setPending({name:next.name,project:next.project,reviewFocus});
   }catch{if(isCurrent())setStatus("invalid");}
   finally{
    // A previous OS read may still complete after cancel and a new operation.

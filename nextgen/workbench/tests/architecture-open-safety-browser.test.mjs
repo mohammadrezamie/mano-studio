@@ -140,6 +140,16 @@ test("Architecture lab cancels reads, ignores old completion and preserves a new
  assert(await get("arch-steps").evaluate(el=>el===document.activeElement),"An old error must not steal focus");
  assert.equal(await stored(),original);
 
+ await file.setInputFiles(selected("pending-arch-moved-success.mano",atStep(replacement,4)));
+ await count(1);
+ const newerControl=get("nav-home");
+ await newerControl.focus();await finish(false);
+ await get("arch-keep").waitFor();
+ assert(await newerControl.evaluate(el=>el===document.activeElement),"A valid delayed Architecture file must not steal newer focus");
+ assert.equal(await stored(),original);
+ await get("arch-keep").press("Escape");
+ assert.equal(await stored(),original);
+
  await file.setInputFiles(selected("new-classroom-architecture.mano",atStep(replacement,4)));
  await get("arch-keep").waitFor({timeout:2500});
  await get("arch-apply").press("Enter");

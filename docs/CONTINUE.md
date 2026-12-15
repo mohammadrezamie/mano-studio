@@ -1,3 +1,7 @@
+## 2026-12-15 — preserve keyboard ownership during Academy file review
+
+An asynchronous, valid project read may still offer review, but cannot move keyboard focus away from a newer control in Microprogram, CPU/DMA, Architecture, or Module Composer. When the original read still owns focus, the safe Keep action continues to receive it. A late review never changes the current draft or its recovery copy without explicit confirmation. No file format, execution, installer or release change.
+
 ## 2026-12-14 — keep keyboard focus after Academy project saves
 
 Verify the Academy project-save focus batch against the current forward source. Tests exercise Architecture, Microprogram and CPU/DMA using deferred native save replies in both languages; the focus guard never restores to an unmounted lab or makes a second save. This changes neither the retained Beta 4 review artifact nor the public download path.
