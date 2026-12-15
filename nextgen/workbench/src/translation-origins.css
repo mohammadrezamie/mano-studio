@@ -23,4 +23,4 @@
 .translationOriginGaps[open]{display:grid;gap:8px}
 .translationOriginGaps>.translationOriginPaging{justify-content:space-between;align-items:center;gap:8px}
 .translationOriginGaps .translationGapResults button{min-width:44px;min-height:32px}
-.translationOriginGaps button[aria-disabled=true]{opacity:.5;cursor:default}
+.translationOriginPaging button[aria-disabled=true]{opacity:.5;cursor:default}

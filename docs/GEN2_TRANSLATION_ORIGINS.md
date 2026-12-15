@@ -31,3 +31,12 @@ The plain RTL editor, Assembly-to-RTL and Computer use the same physical-row loc
 Literal search checks the entire physical source anchor and every output row within its engine-reported range. It still excludes unmapped data, separators and notes. A result can show the matched excerpt and its exact output row without changing what the output button selects: the full native instruction range. Guided instructions reuse their shared source row, output ranges are disjoint, and the explorer still renders pages of at most 20 short previews. Coordinate queries, the translation itself, annotations and saved bytes are unchanged.
 
 Matched excerpts keep the original Unicode spelling even when case-insensitive search expands a character. A failed Home project read must not destroy searchable converter text or select a partial output block.
+
+
+## Keyboard continuity at navigation boundaries
+
+Previous and Next keep keyboard focus when an instruction or page boundary is
+reached. Boundary controls announce their disabled state and ignore another
+activation; the current ordinal and page are announced without moving focus
+to the editor. This is navigation only, not a change to the native map,
+translation, source selection or exported content.

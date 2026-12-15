@@ -21,6 +21,10 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
       return new Promise((ok,reject)=>{window.rejectClassroomRead=()=>reject(new Error("synthetic read failure"));});
      };
      window.__TAURI__={core:{invoke:async(command,args)=>{
+      if(command==="translate_rtl"&&args.source.endsWith("// page fixture")){
+       const lines=Array.from({length:21},(_,i)=>i+1);
+       return {assembly:lines.map(i=>i===21?"HLT":"CLA").join("\n"),lines,guidance:null,origins:lines.map(i=>[i,i,i])};
+      }
       if(command==="translate_rtl"&&args.mode==="auto")return {assembly:"ORG 100\nCLA\nORG 200\nHEX 0005\nEND",lines:[4],guidance:null,program:{entry:256,words:2,data_words:1},origins:[[4,2,2]]};
       if(command==="translate_rtl")return {assembly:"CLA\nINC\nSTA 200",lines:[2,2,2],guidance:"MANO_SEQUENCE_STORE_CLOBBERS_AC",origins:window.badOrigin?[[2,1,1],[2,2,2],[2,3,99]]:[[2,1,1],[2,2,2],[2,3,3]]};
       if(command==="translate_assembly"&&args.mode==="program")return {rtl:"MANO-PROGRAM 1\nENTRY 100\n\nWORD 100 7800\n# CLA\nT0: AR ← PC\nT1: IR ← M[AR], PC ← PC + 1\nT2: D0-D7 ← Decode IR(12-14), AR ← IR(0-11), I ← IR(15)\nD7 I' T3: AC ← 0, SC ← 0\n\nDATA 200 0005\nEND-PROGRAM",lines:[2],data_words:0,symbolic:true,layout_omitted:false,program:{entry:256,words:2,data_words:1},origins:[[2,4,9]]};
@@ -40,8 +44,17 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),3);
     await get("rtl-origin-source-2").click();assert.equal(await select("rtl-source"),anchored);
     await get("rtl-origin-output-3").click();assert.equal(await select("rtl-output"),"STA 200");
-    await get("rtl-origin-previous-instruction").click();assert.equal(await get("rtl-origin-row-2").getAttribute("data-selected"),"true");
-    await get("rtl-origin-next-instruction").click();assert.equal(await get("rtl-origin-row-3").getAttribute("data-selected"),"true");
+    const previousOrigin=get("rtl-origin-previous-instruction"),nextOrigin=get("rtl-origin-next-instruction");
+    await previousOrigin.press("Enter");assert.equal(await get("rtl-origin-row-2").getAttribute("data-selected"),"true");
+    await nextOrigin.press("Enter");assert.equal(await get("rtl-origin-row-3").getAttribute("data-selected"),"true");
+    assert.equal(await nextOrigin.evaluate(el=>document.activeElement===el),true,"reaching the final origin must retain the keyboard");
+    assert.equal(await nextOrigin.getAttribute("aria-disabled"),"true");
+    await page.keyboard.press("Enter");
+    assert.equal(await get("rtl-origin-row-3").getAttribute("data-selected"),"true","the disabled boundary must not act");
+    await previousOrigin.press("Enter");await previousOrigin.press("Enter");
+    assert.equal(await previousOrigin.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await previousOrigin.getAttribute("aria-disabled"),"true");
+    assert.equal(await get("rtl-origin-selected").getByRole("status").innerText(),"#1 / 3");
     assert.match(await get("rtl-origin-metrics").innerText(),/3 \/ 3/);
     await get("rtl-origin-search").fill("far-class-origin");
     await page.waitForFunction(()=>document.querySelector('[data-testid="rtl-origin-source-3"] code')?.textContent?.includes("FaR-class-origin"));
@@ -72,6 +85,12 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     await get("reverse-origins").locator("summary").click();await get("reverse-origin-output-2").click();
     assert.equal(await select("reverse-output"),"# HLT\nS ← 0");
     await get("reverse-origin-source-1").click();assert.equal(await select("reverse-source"),"CLA");
+    const reverseNext=get("reverse-origin-next-instruction");
+    await reverseNext.press("Enter");
+    assert.equal(await reverseNext.evaluate(el=>document.activeElement===el),true,"reverse explorer also retains keyboard focus");
+    assert.equal(await reverseNext.getAttribute("aria-disabled"),"true");
+    await page.keyboard.press("Enter");
+    assert.equal(await get("reverse-origin-row-2").getAttribute("data-selected"),"true");
     await get("reverse-origin-search").fill("S ← 0");
     await get("reverse-origin-row-1").waitFor({state:"detached"});
     assert.equal(await get("reverse-origin-row-2").count(),1);
@@ -122,6 +141,21 @@ test("Native instruction origins: bilingual navigation, guided repetition, rever
     await get("rtl-origin-gaps").locator("summary").click();
     await get("rtl-origin-gap-3").click();assert.equal(await select("rtl-output"),"ORG 200\nHEX 0005\nEND");
     await get("rtl-origin-search").fill("o:4");await get("rtl-origin-row-1").waitFor({state:"detached"});assert.equal(await get("rtl-origin-list").locator("[data-testid^=rtl-origin-row-]").count(),0);
+    await get("rtl-source").fill(Array(20).fill("AC ← 0").concat("S ← 0 // page fixture").join("\n"));
+    await get("rtl-convert").press("Enter");
+    await get("rtl-origins").locator("summary").click();
+    const nextPage=get("rtl-origin-next"),previousPage=get("rtl-origin-prev"),pageStatus=get("rtl-origin-page");
+    await nextPage.press("Enter");
+    await get("rtl-origin-row-21").waitFor();
+    assert.equal(await nextPage.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await nextPage.getAttribute("aria-disabled"),"true");
+    assert.match(await pageStatus.innerText(),/2 \/ 2/);
+    await page.keyboard.press("Enter");
+    assert.equal(await get("rtl-origin-row-21").isVisible(),true);
+    await previousPage.press("Enter");
+    assert.equal(await previousPage.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await previousPage.getAttribute("aria-disabled"),"true");
+    assert.match(await pageStatus.innerText(),/1 \/ 2/);
    }finally{await page.close();}
   }
  }finally{await browser?.close();server.kill();}

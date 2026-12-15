@@ -71,11 +71,11 @@ export function TranslationOrigins({id,lang,source,output,rows,active,disabled,o
     {!view.rows.length&&<p className="hint">{fa?"نتیجه‌ای پیدا نشد.":"No matching instruction."}</p>}
    </div>
    {selected!==null&&<div className="translationOriginPaging" data-testid={id+"-origin-selected"}>
-    <span dir="ltr">#{selected} / {rows.length}</span>
-    <button type="button" disabled={selected<=1} data-testid={id+"-origin-previous-instruction"} onClick={()=>jump(selected-1)}>{fa?"دستور قبلی":"Previous instruction"}</button>
-    <button type="button" disabled={selected>=rows.length} data-testid={id+"-origin-next-instruction"} onClick={()=>jump(selected+1)}>{fa?"دستور بعدی":"Next instruction"}</button>
+    <span dir="ltr" role="status" aria-atomic="true">#{selected} / {rows.length}</span>
+    <button type="button" aria-disabled={selected<=1} data-testid={id+"-origin-previous-instruction"} onClick={()=>{if(selected>1)jump(selected-1);}}>{fa?"دستور قبلی":"Previous instruction"}</button>
+    <button type="button" aria-disabled={selected>=rows.length} data-testid={id+"-origin-next-instruction"} onClick={()=>{if(selected<rows.length)jump(selected+1);}}>{fa?"دستور بعدی":"Next instruction"}</button>
    </div>}
-   <div className="translationOriginPaging"><button type="button" disabled={view.page===0} data-testid={id+"-origin-prev"} onClick={()=>setPage(view.page-1)}>{fa?"قبلی":"Previous"}</button><span dir="ltr" data-testid={id+"-origin-page"}>{view.page+1} / {view.pages} · {filtered.length} / {rows.length}</span><button type="button" disabled={view.page+1>=view.pages} data-testid={id+"-origin-next"} onClick={()=>setPage(view.page+1)}>{fa?"بعدی":"Next"}</button></div>
+   <div className="translationOriginPaging"><button type="button" aria-disabled={view.page===0} data-testid={id+"-origin-prev"} onClick={()=>{if(view.page>0)setPage(view.page-1);}}>{fa?"قبلی":"Previous"}</button><span dir="ltr" role="status" aria-atomic="true" data-testid={id+"-origin-page"}>{view.page+1} / {view.pages} · {filtered.length} / {rows.length}</span><button type="button" aria-disabled={view.page+1>=view.pages} data-testid={id+"-origin-next"} onClick={()=>{if(view.page+1<view.pages)setPage(view.page+1);}}>{fa?"بعدی":"Next"}</button></div>
    {message&&<p role="status">{message}</p>}
   </div>}
  </details>;
