@@ -1,3 +1,7 @@
+## 2026-12-15 — keep one native Save As operation across workspaces
+
+RTL, Assembly, Circuit Lab and the other native export callers share one in-flight save. A competing action now asks the user to finish or cancel the open dialog instead of starting another or silently queuing a later write. Cancellation, completed writes and failures release ownership. The native command also guards its main-thread operation so independent callers cannot open simultaneous dialogs. The original source, report bytes, limits, atomic-write policy and browser downloads are unchanged. Regression evidence and exact installed Windows qualification belong in the pull request; this is not physical Save As acceptance or a release.
+
 ## 2026-12-15 — honor the chosen RTL editor on startup
 
 The translator remembers the explicit Plain/Monaco choice. A plain-only session opens the same draft without loading the Monaco chunk. First-run behavior is unchanged; explicitly switching to Monaco initializes it on demand, and subsequent view switches retain its Undo stack unless the plain draft was edited. Storage errors leave the choice usable for the current page; an automatic editor-failure fallback does not overwrite the preference. Local browser evidence and Windows qualification status belong in the pull request. No engine, file format, release, installer or update-policy change.
