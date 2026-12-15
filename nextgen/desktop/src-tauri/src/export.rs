@@ -1,10 +1,32 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 pub const MAX_EXPORT_BYTES: usize = 1_048_576;
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+static NATIVE_DIALOG_ACTIVE: AtomicBool = AtomicBool::new(false);
+const NATIVE_SAVE_BUSY: &str = "NATIVE_SAVE_BUSY";
+
+pub struct DialogLease<'a>(&'a AtomicBool);
+impl Drop for DialogLease<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+fn claim_dialog(active: &AtomicBool) -> Result<DialogLease<'_>, String> {
+    active
+        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .map(|_| DialogLease(active))
+        .map_err(|_| NATIVE_SAVE_BUSY.to_string())
+}
+
+pub fn begin_export_dialog() -> Result<DialogLease<'static>, String> {
+    claim_dialog(&NATIVE_DIALOG_ACTIVE)
+}
+
 
 struct ExportFormat {
     extension: &'static str,
@@ -534,6 +556,23 @@ fn replace_atomically(temporary: &Path, destination: &Path, exists: bool) -> io:
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn native_save_lease_rejects_competing_call_and_releases_on_drop() {
+        let active = AtomicBool::new(false);
+        let first = claim_dialog(&active).expect("first native save");
+        std::thread::scope(|scope| {
+            assert_eq!(
+                scope.spawn(|| claim_dialog(&active).err()).join().unwrap().as_deref(),
+                Some(NATIVE_SAVE_BUSY)
+            );
+        });
+        assert!(active.load(Ordering::Acquire));
+        drop(first);
+        let retry = claim_dialog(&active).expect("retry after native completion");
+        drop(retry);
+        assert!(!active.load(Ordering::Acquire));
+    }
 
     fn test_dir(label: &str) -> PathBuf {
         let nonce = SystemTime::now()

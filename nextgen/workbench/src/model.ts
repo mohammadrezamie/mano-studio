@@ -48,9 +48,23 @@ export async function makeTruthTable(doc:Circuit):Promise<TruthTable>{
 }
 
 export type ExportFormat="asm"|"guided"|"rtl"|"mano"|"trace_json"|"trace_csv"|"audit_json"|"audit_csv";
+const NATIVE_SAVE_BUSY="NATIVE_SAVE_BUSY";
+let nativeSaveInProgress=false;
+function nativeSaveBusy():Error{
+ const persian=typeof document!=="undefined"&&document.documentElement.lang==="fa";
+ return Error(persian?"اول ذخیرهٔ باز را تمام یا لغو کنید.":"Finish or cancel the open Save dialog first.");
+}
 export async function saveExportFile(content:string,fileName:string,format:ExportFormat):Promise<string|null>{
  if(!native)return null;
- return tauri!.core!.invoke!<string|null>("save_export_file",{content,fileName,format});
+ // Independent workspaces share one native dialog. Do not queue a stale save.
+ if(nativeSaveInProgress)throw nativeSaveBusy();
+ nativeSaveInProgress=true;
+ try{
+  return await tauri!.core!.invoke!<string|null>("save_export_file",{content,fileName,format});
+ }catch(error){
+  if(error===NATIVE_SAVE_BUSY||error instanceof Error&&error.message===NATIVE_SAVE_BUSY)throw nativeSaveBusy();
+  throw error;
+ }finally{nativeSaveInProgress=false;}
 }
 
 // Stateless bounded native CPU trace; never replaces a live debug session.

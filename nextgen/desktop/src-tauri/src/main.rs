@@ -206,6 +206,7 @@ async fn save_export_file(
     file_name: String,
     format: String,
 ) -> Result<Option<String>, String> {
+    let lease = export::begin_export_dialog()?;
     if app.state::<StartupProbe>().enabled {
         let probe = app
             .try_state::<export_probe::Probe>()
@@ -219,6 +220,8 @@ async fn save_export_file(
     let (sender, receiver) = std::sync::mpsc::channel();
     app.run_on_main_thread(move || {
         let result = export::save_export_file(&content, &file_name, &format);
+        // Keep ownership through the dialog and write, even if the caller goes away.
+        drop(lease);
         let _ = sender.send(result);
     })
     .map_err(|error| format!("Could not open native Save dialog: {error}"))?;
