@@ -1,4 +1,4 @@
-import {useNativeSaveFocus} from "./useNativeSaveFocus";
+import {useAsyncButtonFocus,useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {useLayoutEffect,useMemo,useRef,useState} from "react";
 import type {RefObject} from "react";
@@ -60,6 +60,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  const retainedId=result&&conversionError?.transport?"reverse-retained-output":undefined;
  const outputNotes=[losesOperands?OPERAND_LOSS_ID:"",losesProgram?PROGRAM_LOSS_ID:"",
   hasInheritedNotice?INHERITED_NOTICE_ID:"",retainedId].filter(Boolean).join(" ")||undefined;
+ const trackConversionFocus=useAsyncButtonFocus(active,busy);
  const conversionBlocked=busy||reading||!!pending;
  const actionsBlocked=conversionBlocked||exporting;
  const outputFile=useMemo(()=>{if(!result)return null;return new TextEncoder().encode(result.rtl).length<SOURCE_LIMIT_BYTES?result.rtl+"\n":result.rtl;},[result]);
@@ -126,7 +127,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
    setReading(false);
   }}
  }
- async function convert(target:ReverseMode=mode){
+ async function convert(target:ReverseMode=mode,button?:HTMLButtonElement){
   const recovering=target!==mode;
   // Save As owns the older snapshot. A normal translation of the current
   // draft stays available; only the result's recovery shortcuts wait for it.
@@ -134,6 +135,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
   // A different rendering may fail (for example on a larger formatted
   // listing). Keep the original result and its format until a valid reply.
   if(recovering)formatControl.current?.focus();
+  const settleFocus=button?trackConversionFocus(button):null;
   const id=++revision.current;setExportStatus("");setBusy(true);setConversionError(null);setFileError(null);
   try{
    const next=await reverseTranslate(source,target);
@@ -142,7 +144,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
    setResult(next);
   }
   catch(e){if(id===revision.current){const problem=diagnostic(e);if(!recovering&&!problem.transport)setResult(null);setConversionError(problem);}}
-  finally{if(id===revision.current)setBusy(false);}
+  finally{const current=id===revision.current;settleFocus?.(current);if(current)setBusy(false);}
  }
  async function save(button:HTMLButtonElement,sourceOnly=false){
   if(busy||reading||pending||exporting||(sourceOnly?(!source.length||desktopSourceBlocked):!result))return;
@@ -175,7 +177,7 @@ export function AssemblyRtlPanel({lang,active,onForward,directionButtonRef,onUse
  <div className="rtlDirection"><button type="button" aria-pressed="false" data-testid="direction-forward" onClick={event=>onForward(event.currentTarget)}>{fa?"RTL به اسمبلی":"RTL to assembly"}</button><button type="button" ref={directionButtonRef} aria-pressed="true" data-testid="direction-reverse-active">{fa?"اسمبلی به RTL":"Assembly to RTL"}</button></div>
  <div className="rtlActions"><label><span>{fa?"نوع خروجی":"Output format"}</span><select ref={formatControl} data-testid="reverse-mode" value={mode} onChange={e=>{invalidate();setMode(e.target.value as ReverseMode);}}><option value="compact">{fa?"فشرده، با آدرس دقیق":"Compact, exact operands"}</option><option value="program">{fa?"برنامه کامل؛ حفظ داده و چیدمان":"Full program; preserve data and layout"}</option><option value="addressed">{fa?"زمان‌دار، با حفظ آدرس":"Timed, preserve operands"}</option><option value="timed">{fa?"زمان‌دار، همراه واکشی":"Timed, with fetch"}</option><option value="execution">{fa?"زمان‌دار، فقط اجرا":"Timed execution only"}</option><option value="untimed">{fa?"ریزعملیات بدون زمان":"Untimed microoperations"}</option></select></label>
  <button data-testid="reverse-example" disabled={reading||busy} onClick={loadExample}>{fa?"بارگذاری مثال":"Load example"}</button><button ref={fileButton} type="button" data-testid="reverse-open-source" onClick={()=>file.current?.click()}><FileText size={16}/>{fa?"باز کردن فایل اسمبلی":"Open assembly file"}</button>{reading&&<CancelSourceRead scope="reverse" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="reverse-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={desktopSourceBlocked||!source.length||busy||reading||exporting||!!pending} onClick={event=>void save(event.currentTarget,true)}><Download size={16}/>{fa?"ذخیره ورودی اسمبلی":"Save assembly source"}</button><input data-testid="reverse-file" ref={file} type="file" hidden accept=".asm,.txt,.mano,text/plain" onChange={e=>{void load(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/>
- <button className="primary" data-testid="reverse-convert" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={!native||desktopSourceBlocked||conversionBlocked||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
+ <button className="primary" data-testid="reverse-convert" aria-describedby={desktopSourceBlocked?"source-recovery-asm":undefined} disabled={!native||desktopSourceBlocked||conversionBlocked||!source.trim()} onClick={event=>void convert(mode,event.currentTarget)}><Play size={16}/>{fa?"تبدیل":"Translate"}</button></div>
  {!native&&<p className="hint">{fa?"تبدیل واقعی در نسخه دسکتاپ انجام می‌شود.":"Actual translation is available in the desktop app."}</p>}
  {pending&&<div className="rtlReplacePrompt" role="group" aria-label={fa?"جایگزینی متن اسمبلی":"Replace Assembly source"} onKeyDown={event=>{
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();resolveReplacement(false);}

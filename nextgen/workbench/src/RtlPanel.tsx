@@ -1,5 +1,5 @@
 import {revealTextareaSelection} from "./revealTextareaSelection";
-import {useNativeSaveFocus} from "./useNativeSaveFocus";
+import {useAsyncButtonFocus,useNativeSaveFocus} from "./useNativeSaveFocus";
 import {CancelSourceRead,restoreSourceReadFocus,sourceReadCancelled} from "./CancelSourceRead";
 import {Component,lazy,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -127,6 +127,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  const [pendingFile,setPendingFile]=useState<{name:string;text:string;review?:SourceReadReview}|null>(null);
  const [exporting,setExporting]=useState(false),[exportStatus,setExportStatus]=useState("");
  const trackSaveFocus=useNativeSaveFocus(forwardVisible,exporting);
+ const trackConversionFocus=useAsyncButtonFocus(forwardVisible,busy);
  const [pendingClear,setPendingClear]=useState(false);
  const replacementPending=pendingClear||!!pendingFile||!!pendingExample||pendingReverse!==null;
  // Only complete standard output can be handed to the simulator as a program draft.
@@ -232,12 +233,13 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
   applyExample(example);
  }
  function applyExample(example:Pick<RtlExample,"source"|"mode">){setFileName("");edit(example.source);setMode(example.mode);setPendingExample(null);}
- async function convert(){
+ async function convert(button?:HTMLButtonElement){
   if(desktopSourceBlocked||reading||busy||replacementPending)return;
+  const settleFocus=button?trackConversionFocus(button):null;
   const id=++revision.current;setExportStatus("");setConversionError(null);setFileError(null);setBusy(true);
   try{const response=await translate(source,mode);if(id===revision.current)setResult(response);}
   catch(e){if(id===revision.current){const problem=diagnostic(e);if(!problem.transport)setResult(null);setConversionError(problem);}}
-  finally{if(id===revision.current)setBusy(false);}
+  finally{const current=id===revision.current;settleFocus?.(current);if(current)setBusy(false);}
  }
  async function exportFile(button:HTMLButtonElement,annotated=false,sourceOnly=false){
   if(busy||reading||exporting||replacementPending|| (sourceOnly?(!source.length||desktopSourceBlocked):!result||(!annotated&&result.guidance)))return;
@@ -339,7 +341,7 @@ export function RtlPanel({lang,active,theme,onSendAssembly,sourceProject,onConsu
  {pendingReverse!==null&&<RtlReplacePrompt id="reverse-transfer" visible={forwardVisible} lang={lang} label={lang==="fa"?"جایگزینی با خروجی مبدل معکوس":"Replace with reverse translation"} onResolve={resolveReplacement}>
   {lang==="fa"?"متن RTL فعلی با خروجی مبدل معکوس جایگزین شود؟":"Replace the current RTL draft with the reverse translation?"}
  </RtlReplacePrompt>}
- <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button ref={fileButton} type="button" data-testid="rtl-open-source" onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button>{reading&&<CancelSourceRead scope="rtl" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="rtl-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={desktopSourceBlocked||!source.length||reading||busy||exporting||replacementPending} onClick={event=>void exportFile(event.currentTarget,false,true)}><Download size={16}/>{lang==="fa"?"ذخیره ورودی RTL":"Save RTL source"}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={!native||desktopSourceBlocked||busy||reading||replacementPending||!source.trim()} onClick={()=>void convert()}><Play size={16}/>{t.convert}</button></div>
+ <div className="rtlActions"><label><span className="eyebrow">{lang==="fa"?"حالت":"MODE"}</span><select data-testid="rtl-mode" value={mode} onChange={e=>changeMode(e.target.value as Mode)}><option value="auto">{t.auto}</option><option value="shorthand">{t.short}</option><option value="timed">{t.timed}</option><option value="untimed">{t.untimed}</option><option value="guided">{t.guided}</option></select></label><button data-testid="rtl-example" disabled={reading||busy||pendingClear} onClick={()=>loadExample({source:samples[mode],mode})}>{t.sample}</button><button ref={fileButton} type="button" data-testid="rtl-open-source" onClick={()=>file.current?.click()}><FileText size={16}/>{t.open}</button>{reading&&<CancelSourceRead scope="rtl" lang={lang} onCancel={cancelSourceRead} buttonRef={cancelReadButton}/>}<button type="button" data-testid="rtl-save-source" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={desktopSourceBlocked||!source.length||reading||busy||exporting||replacementPending} onClick={event=>void exportFile(event.currentTarget,false,true)}><Download size={16}/>{lang==="fa"?"ذخیره ورودی RTL":"Save RTL source"}</button><input ref={file} data-testid="rtl-file-input" hidden type="file" accept=".rtl,.txt,.mano,text/plain" onChange={e=>{void loadFile(e.target.files?.[0]);e.target.value="";}}/><div className="grow"/><button data-testid="rtl-convert" className="primary" aria-describedby={desktopSourceBlocked?"source-recovery-rtl":undefined} disabled={!native||desktopSourceBlocked||busy||reading||replacementPending||!source.trim()} onClick={event=>void convert(event.currentTarget)}><Play size={16}/>{t.convert}</button></div>
  {!native&&<p className="hint">{t.noNative}</p>}
  <RtlExamples lang={lang} active={forwardVisible} blocked={busy||reading||exporting||replacementPending} onLoad={loadExample} onSendProgram={onSendAssembly}/>
  <RtlSymbolPad lang={lang} onInsert={insertSymbol} disabled={reading||replacementPending}/>

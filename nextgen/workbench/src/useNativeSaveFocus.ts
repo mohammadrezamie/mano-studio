@@ -3,7 +3,7 @@ import {useLayoutEffect,useRef} from "react";
 type Claim={button:HTMLButtonElement;settled:boolean;release:()=>void};
 
 /** Recover focus lost when an async transfer temporarily disables its actual button. */
-export function useNativeSaveFocus(active:boolean,busy:boolean){
+export function useAsyncButtonFocus(active:boolean,busy:boolean){
  const current=useRef<Claim|null>(null);
  useLayoutEffect(()=>()=>current.current?.release(),[]);
  useLayoutEffect(()=>{
@@ -21,7 +21,7 @@ export function useNativeSaveFocus(active:boolean,busy:boolean){
  return (button:HTMLButtonElement)=>{
   current.current?.release();
   const doc=button.ownerDocument;
-  if(!active||doc.activeElement!==button)return ()=>{};
+  if(!active||doc.activeElement!==button)return (_restore?:boolean)=>{};
   const onFocus=(event:FocusEvent)=>{
    if(event.target!==button&&event.target!==doc.body&&event.target!==doc.documentElement)claim.release();
   };
@@ -36,6 +36,8 @@ export function useNativeSaveFocus(active:boolean,busy:boolean){
   current.current=claim;
   doc.addEventListener("focusin",onFocus,true);
   doc.addEventListener("pointerdown",onPointer,true);
-  return ()=>{claim.settled=true;};
+  return (restore=true)=>{if(restore)claim.settled=true;else claim.release();};
  };
 }
+
+export const useNativeSaveFocus=useAsyncButtonFocus;
