@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {DraftRecoveryProblem,ReplaceRecoveryResult} from "./sessionDraft";
 
 export function SourceRecoveryNotice({kind,lang,problem,desktopBlocked=false,active,replacementBlocked,prepareReplacement,onReplaced}:{
- kind:"rtl"|"asm"|"cpu"|"circuit"|"flip"|"register"|"microprogram"|"cpu-dma";lang:"en"|"fa";problem:DraftRecoveryProblem;desktopBlocked?:boolean;
+ kind:"rtl"|"asm"|"cpu"|"circuit"|"flip"|"register"|"microprogram"|"cpu-dma"|"architecture"|"module-authoring";lang:"en"|"fa";problem:DraftRecoveryProblem;desktopBlocked?:boolean;
  active:boolean;replacementBlocked:boolean;prepareReplacement:()=>()=>ReplaceRecoveryResult;onReplaced:()=>void;
 }){
  const [confirming,setConfirming]=useState(false),[failure,setFailure]=useState<Exclude<ReplaceRecoveryResult,"saved">|null>(null);
@@ -18,7 +18,7 @@ export function SourceRecoveryNotice({kind,lang,problem,desktopBlocked=false,act
  },[confirming,blocked]);
  if(!problem&&!desktopBlocked)return null;
  const fa=lang==="fa",lab=kind!=="rtl"&&kind!=="asm"&&kind!=="cpu";
- const id=(lab?"lab-recovery-":"source-recovery-")+kind;
+ const id=kind==="architecture"?"arch-recovery-problem":kind==="module-authoring"?"module-authoring-recovery":(lab?"lab-recovery-":"source-recovery-")+kind;
  const unreadable=lab?(fa
   ?"نسخهٔ بازیابی قبلی خوانده نشد و بدون تغییر مانده است. ورودی‌های فعلی خودکار ذخیره نمی‌شوند مگر اینکه نسخهٔ قبلی را جایگزین کنید."
   :"The previous recovery copy could not be restored and is unchanged. Current inputs will not be saved to tab recovery unless you replace that copy."):fa

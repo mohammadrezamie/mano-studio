@@ -20,19 +20,18 @@ test("reject noncanonical, oversized, malformed and alien draft data",()=>{
  const raw=d.encodeModuleDraft(m.accumulatorMemoryRecipe());
  for(const bad of ["",raw+" ",raw.replace('"version":1','"version":1,"version":1'),raw.replace('"format":"mano-module-draft"','"format":"mano-project"'),raw.replace('"steps":16','"steps":"16"'),raw.replace('"id":"Reset"','"id":"Enable"'),raw.replace('"kind":"constant"','"kind":"unknown"'),raw.replace('"from":"Enable"','"from":"Missing"'),"x".repeat(d.MODULE_DRAFT_LIMIT+1)])assert.throws(()=>d.decodeModuleDraft(bad));
 });
-test("storage recovery is isolated, bounded and fails closed",()=>{
+test("storage inspection isolates the design checkpoint and never erases unrecognized bytes",()=>{
  const data=new Map([["mano.classroom.session-draft.v1.architecture","unchanged"]]);
- const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
- assert.equal(d.restoreModuleDraft(storage).restored,false);
+ const storage={getItem:k=>data.get(k)??null};
+ assert.deepEqual(d.restoreModuleDraft(storage),{value:null,problem:null,protectedRaw:undefined});
  const recipe={...d.emptyModuleDraft(),steps:NaN};
- assert.equal(d.rememberModuleDraft(storage,recipe),true);
- assert.deepEqual(d.restoreModuleDraft(storage),{recipe,restored:true,problem:false});
+ data.set(d.MODULE_DRAFT_KEY,d.encodeModuleDraft(recipe));
+ assert.deepEqual(d.restoreModuleDraft(storage),{value:recipe,problem:null,protectedRaw:undefined});
  data.set(d.MODULE_DRAFT_KEY,"malformed");
- assert.equal(d.restoreModuleDraft(storage).problem,true);
- assert.equal(data.has(d.MODULE_DRAFT_KEY),false);
+ assert.deepEqual(d.restoreModuleDraft(storage),{value:null,problem:"unreadable",protectedRaw:"malformed"});
+ assert.equal(data.get(d.MODULE_DRAFT_KEY),"malformed");
  assert.equal(data.get("mano.classroom.session-draft.v1.architecture"),"unchanged");
- assert.equal(d.rememberModuleDraft({...storage,setItem(){throw Error("quota");}},recipe),false);
- assert.equal(d.restoreModuleDraft({...storage,getItem(){throw Error("disabled");}}).problem,true);
+ assert.deepEqual(d.restoreModuleDraft({getItem(){throw Error("disabled");}}),{value:null,problem:"unavailable",protectedRaw:undefined});
 });
 
 test("draft files are bounded UTF-8 and distinct from executable project files",()=>{

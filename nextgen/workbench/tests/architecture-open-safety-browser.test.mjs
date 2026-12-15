@@ -148,3 +148,48 @@ test("Architecture lab cancels reads, ignores old completion and preserves a new
  assert.equal(JSON.parse(await stored()).payload.steps,4);
  assert(await get("arch-open").evaluate(el=>el===document.activeElement));
 }));
+
+test("Architecture retains an unreadable checkpoint until a current explicit replacement",async()=>exercise(async({get,page,stored,replacement})=>{
+ const key=recoveryKey;
+ const raw='{"format":"mano-project","version":2,"kind":"architecture","future":"original 🧪"}';
+ const write=value=>page.evaluate(({key,value})=>sessionStorage.setItem(key,value),{key,value});
+ const enter=async()=>{await get("nav-home").click();await get("home-architecture").click();await get("arch-steps").waitFor();};
+ await get("nav-home").click();await write(raw);
+ await get("home-architecture").click();
+ const steps=get("arch-steps");await steps.waitFor();
+ assert.equal(await stored(),raw,"opening Architecture must not delete an unreadable checkpoint");
+ const notice=get("arch-recovery-problem"),replace=get("arch-recovery-problem-replace");
+ const keep=get("arch-recovery-problem-cancel"),confirm=get("arch-recovery-problem-confirm");
+ await notice.waitFor();
+ await steps.fill("");
+ assert.equal(await replace.isEnabled(),false,"an invalid draft cannot replace the checkpoint");
+ assert.equal(await stored(),raw);
+ await steps.fill("6");
+ await replace.click();assert.equal(await keep.evaluate(e=>document.activeElement===e),true);
+ await keep.press("Escape");assert.equal(await replace.evaluate(e=>document.activeElement===e),true);
+ assert.equal(await stored(),raw);
+ await replace.click();await steps.fill("8");await confirm.click();
+ await get("arch-recovery-problem-failure").waitFor();assert.equal(await stored(),raw);
+ const changed=raw+" ";
+ await replace.click();await write(changed);await confirm.click();
+ await get("arch-recovery-problem-failure").waitFor();assert.equal(await stored(),changed);
+ await get("arch-file").setInputFiles(selected("working-architecture.mano",replacement));
+ await get("arch-apply").click();
+ assert.equal(await steps.inputValue(),"3");
+ assert.equal(await stored(),changed,"opening a file changes the workspace, not its unreadable checkpoint");
+ await replace.click();
+ await page.evaluate(key=>{
+  const set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(name,value){
+   if(this===sessionStorage&&name===key&&window.failArchitectureCheckpoint)throw new DOMException("Test quota","QuotaExceededError");
+   return set.call(this,name,value);
+  };window.failArchitectureCheckpoint=true;
+ },key);
+ await confirm.click();assert.equal(await stored(),changed);await get("arch-recovery-problem-failure").waitFor();
+ await page.evaluate(()=>{window.failArchitectureCheckpoint=false;});
+ await replace.click();await confirm.click();await notice.waitFor({state:"hidden"});
+ assert.equal(await get("arch-open").evaluate(e=>e===document.activeElement),true);
+ assert.equal(JSON.parse(await stored()).payload.steps,3);
+ await page.reload();await enter();
+ assert.equal(await steps.inputValue(),"3");
+}));
