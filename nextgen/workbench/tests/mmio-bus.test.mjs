@@ -226,6 +226,14 @@ test("Bilingual MMIO browser lab, byte order, GPIO and rejection",async()=>{
     const regs=get("cpu-word-lab").locator("details").last();await regs.evaluate(e=>{e.open=true;});
     for(const [r,v] of [[3,"FFFFFFEB"],[4,"FFFFFFFF"],[5,"FFFFFFFF"],[6,"00000002"],[7,"FFFFFFFE"],[8,"55555553"],[9,"FFFFFFFF"],[10,"00000000"],[11,"FFFFFFFF"],[12,"FFFFFFF9"]])assert.equal(await get("cpu-word-x"+r).textContent(),v);
     await get("cpu-word-mode-asm").click();await get("cpu-word-multiply").click();await get("cpu-word-run").click();await get("cpu-word-last").click();assert.equal(await get("cpu-word-TICKS").textContent(),"12");
+    await get("cpu-word-source").fill("lui x1,1\naddi x2,x0,42\nsw x2,0(x1)\nbeq x0,x0,8\naddi x3,x0,99\nlw x3,0(x1)");
+    await get("cpu-word-run").click();await get("cpu-word-last").click();
+    await get("cpu-profile").locator("summary").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"5/6");
+    assert.equal(await get("cpu-profile-WRITE-BYTES").textContent(),"4");assert.equal(await get("cpu-profile-READ-BYTES").textContent(),"4");
+    await get("cpu-word-lab").locator("button").filter({hasText:/^3$/}).click();
+    await get("cpu-ram-inspector").locator("summary").click();assert.equal(await get("cpu-ram-1000").textContent(),"2A");assert.equal(await get("cpu-ram-1000").getAttribute("data-current"),"true");
+    await get("cpu-debug-back").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"4/6");assert.equal(await get("cpu-profile-READ-BYTES").textContent(),"0");
+    await get("cpu-debug-resume").click();assert.equal(await get("cpu-profile-COVERED").textContent(),"5/6");
     assert.equal(await get("mmio-bus-lab").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    }finally{await context.close();}
   }
