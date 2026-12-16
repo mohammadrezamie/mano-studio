@@ -212,8 +212,10 @@ test("Sending translated Assembly to Computer requires consent and never runs it
    localStorage.setItem("mano.lang","en");localStorage.setItem("mano.tour","done");
    window.__TAURI__={core:{invoke:async(command,args)=>{
     if(command==="translate_rtl"){
-     const assembly=args.source.includes("M[AR]")?"LDA X":args.source.includes("AC ← 1")?"CLA\nINC":"CLA\nHLT";
-     return {assembly,lines:[1,2],guidance:args.source.includes("AC ← 1")?"MANO_SEQUENCE_WRAP16":null};
+     if(args.source.includes("M[AR]"))return {assembly:"LDA X",lines:[1],guidance:null};
+     if(args.source.includes("AC ← 1"))return {assembly:"CLA\nINC",lines:[1,1],guidance:"MANO_SEQUENCE_WRAP16"};
+     const first=args.source.startsWith("#")?2:1;
+     return {assembly:"CLA\nHLT",lines:[first,first+1],guidance:null};
     }
     if(command==="trace_cpu"){
      await window.recordCpuSource(args.source);
@@ -655,9 +657,10 @@ test("Forward Assembly export and Computer handoff respect their separate limits
      return "C:\\Classroom\\verified."+args.format;
     }
     if(command!=="translate_rtl")return {};
-    // These are the normalized Rust listing sizes for a repeated PC=0 shorthand transfer.
+    // Synthetic expansion isolates output byte and handoff limits from input
+    // size. The count annotation belongs to the single physical transfer row.
     const count=Number(args.source.split("# ")[1]);
-    return {assembly:"BUN 000\n".repeat(count).slice(0,-1),lines:Array.from({length:count},(_,i)=>i+1),guidance:null};
+    return {assembly:"BUN 000\n".repeat(count).slice(0,-1),lines:Array(count).fill(1),guidance:null};
    }}};
   });
   const get=id=>page.getByTestId(id);

@@ -1,6 +1,6 @@
 import {revealTextareaSelection} from "./revealTextareaSelection";
 import {native} from "./model";
-import {rowSpan,sourceScalarSpan,validateOrigins} from "./translation-origins.js";
+import {physicalRows,rowSpan,sourceScalarSpan,validateOrigins} from "./translation-origins.js";
 import type {OriginRow} from "./translation-origins.js";
 export type Mode="auto"|"shorthand"|"timed"|"untimed"|"guided";
 export type RtlEditorSelection={anchor:number;head:number};
@@ -21,7 +21,7 @@ export async function reverseTranslate(source:string,mode:ReverseMode):Promise<R
    typeof symbolic!=="boolean"||typeof layout_omitted!=="boolean"||
    (mode==="program")!==(program!==undefined)||
    (program!==undefined&&(!programReply(program,lines.length)||!symbolic||data_words!==0||layout_omitted)))return badTranslationReply();
- const mapping=origins===undefined?undefined:validateOrigins(origins,lines,source,rtl);
+ const mapping=validateTranslationOrigins(origins,lines,source,rtl);
  if(mapping===null)return badTranslationReply();
  return {rtl,lines,data_words,symbolic,layout_omitted,program,origins:mapping};
 }
@@ -110,6 +110,13 @@ function resultLines(value:unknown):value is number[]{
  for(const line of value)if(!boundedInteger(line,1,Number.MAX_SAFE_INTEGER))return false;
  return true;
 }
+function validateTranslationOrigins(raw:unknown,lines:number[],source:string,output:string):OriginRow[]|null|undefined{
+ if(raw!==undefined)return validateOrigins(raw,lines,source,output);
+ // The simple line map remains usable without the optional detailed map,
+ // but it must still refer to nonempty rows in this exact source.
+ const rows=physicalRows(source);
+ return lines.every(line=>line<=rows.length&&rows[line-1].trim().length>0)?undefined:null;
+}
 function programReply(value:unknown,instructions:number):value is ProgramInfo{
  return replyRecord(value)&&boundedInteger(value.entry,0,4095)&&boundedInteger(value.words,1,4096)&&
   boundedInteger(value.data_words,0,value.words-1)&&value.words-value.data_words===instructions;
@@ -126,7 +133,7 @@ export async function translate(source:string,mode:Mode):Promise<Translation>{
  if(!resultText(assembly)||!resultLines(lines)||
    (guidance!==null&&(typeof guidance!=="string"||!guidedExportTypes.has("# "+guidance)))||
    (program!==undefined&&(!programReply(program,lines.length)||guidance!==null)))return badTranslationReply();
- const mapping=origins===undefined?undefined:validateOrigins(origins,lines,source,assembly);
+ const mapping=validateTranslationOrigins(origins,lines,source,assembly);
  if(mapping===null)return badTranslationReply();
  return {assembly,lines,guidance,program,origins:mapping};
 }

@@ -174,7 +174,9 @@ test(`Assembly translator and Computer select only the diagnosed token (${code})
       if(!["trace_cpu","translate_assembly"].includes(command))return {};
       if(args.source!==fixed)throw {line,column,code,message:"Invalid assembly token"};
       if(command==="trace_cpu")return traces.halt;
-      return {rtl:"S ← 0",lines:[4],data_words:1,symbolic:true,layout_omitted:true};
+      // In the repaired END fixture only the initial HLT is executable.
+      // Other cases stand in for the instruction on the diagnosed row.
+      return {rtl:"S ← 0",lines:[code==="ASM_AFTER_END"?1:line],data_words:1,symbolic:true,layout_omitted:true};
      }}};
     },{lang,traces,fixed,line,column,code});
     const get=id=>page.getByTestId(id);

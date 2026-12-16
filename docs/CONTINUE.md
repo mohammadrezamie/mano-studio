@@ -1,3 +1,7 @@
+## 2026-12-16 — reject translation replies with impossible source rows
+
+Both translators now require valid source anchors even when the native reply does not include the detailed origin map. Lines that point beyond the current input or into blank rows are rejected rather than exposing unverified output to Copy, export, or transfer. Detailed origin validation, valid simplified replies, repeated guided anchors, and the previous-output rule for transport failures are unchanged. This does not change RTL or Assembly grammar, native writes, or public downloads.
+
 ## 2026-12-15 — honor the chosen RTL editor on startup
 
 The translator remembers the explicit Plain/Monaco choice. A plain-only session opens the same draft without loading the Monaco chunk. First-run behavior is unchanged; explicitly switching to Monaco initializes it on demand, and subsequent view switches retain its Undo stack unless the plain draft was edited. Storage errors leave the choice usable for the current page; an automatic editor-failure fallback does not overwrite the preference. Local browser evidence and Windows qualification status belong in the pull request. No engine, file format, release, installer or update-policy change.
