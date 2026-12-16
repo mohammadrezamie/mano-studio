@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {readFileSync} from "node:fs";
-import {chromium} from "playwright";
+import {chromium,webkit} from "playwright";
 
 const fixture=JSON.parse(readFileSync(new URL("./fixtures/reverse-output-recovery.json",import.meta.url),"utf8"));
 const serverPort=4342;
@@ -145,9 +145,10 @@ test("Both translators keep the last verified listing only after a transport fai
  let browser;
  try{
   for(let i=0;i<80;i++){if(await fetch(url).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,150));}
-  browser=await chromium.launch();
+  browser=await (process.env.MANO_TRANSLATION_QA_ENGINE==="webkit"?webkit:chromium).launch();
   for(const lang of ["en","fa"]){
    const page=await browser.newPage({viewport:{width:1100,height:820}});
+   page.setDefaultTimeout(7500);
    const errors=[];
    page.on("pageerror",error=>errors.push(error.message));
    try{
@@ -165,6 +166,9 @@ test("Both translators keep the last verified listing only after a transport fai
        window.finishTranslationTransport=()=>{delete window.finishTranslationTransport;no(Error("Synthetic transport interruption"));};
       });
       if(window.retryKind==="malformed")return {...success,lines:[0]};
+      if(window.retryKind==="missing-origin-past-end")return {...success,lines:[args.source.split("\n").length+1]};
+      if(window.retryKind==="missing-origin-blank-tail")return {...success,lines:[args.source.split("\n").length]};
+
       if(window.retryKind==="diagnostic")throw {code:forward?"RTL_BOM":"ASM_OPCODE",line:1,column:1,message:"A source diagnostic"};
       return success;
      }}};
@@ -178,7 +182,7 @@ test("Both translators keep the last verified listing only after a transport fai
      const source=get(kind+"-source"),output=get(kind+"-output"),convert=get(kind+"-convert"),error=get(kind+"-error");
      const save=get(kind+"-export"),copy=get(kind+"-copy-output");
      const handoff=get(forward?"rtl-send-computer":"reverse-transfer"),note=get(kind+"-retained-output");
-     const original=forward?"S ← 0":"HLT",listing=forward?"HLT":"S ← 0";
+     const original=(forward?"S ← 0":"HLT")+"\n  ",listing=forward?"HLT":"S ← 0";
      await source.fill(original);
      await select("valid");await convert.click();assert.equal(await output.inputValue(),listing);
      assert.equal(await handoff.isEnabled(),true);
@@ -200,11 +204,13 @@ test("Both translators keep the last verified listing only after a transport fai
 
      await select("valid");await convert.click();assert.equal(await output.inputValue(),listing);
      assert.equal(await note.count(),0);assert.equal(await handoff.isEnabled(),true);
-     for(const bad of ["malformed","diagnostic"]){
-      await select(bad);await convert.click();await error.waitFor();
+     for(const bad of ["missing-origin-past-end","missing-origin-blank-tail","malformed","diagnostic"]){
+      await select(bad);await convert.click();
+      await page.waitForFunction(id=>!document.querySelector('[data-testid="'+id+'-convert"]')?.disabled,kind);
+      assert.equal(await error.isVisible(),true,bad+": the request must report an invalid translation reply");
       assert.equal(await output.inputValue(),"",bad+": contradictory or unvalidated replies fail closed");
       assert.equal(await note.count(),0);
-      assert.equal(await save.isDisabled(),true);assert.equal(await handoff.isDisabled(),true);
+      assert.equal(await save.isDisabled(),true);assert.equal(await copy.count()===0||await copy.isDisabled(),true);assert.equal(await handoff.isDisabled(),true);
       await select("valid");await convert.click();assert.equal(await output.inputValue(),listing);
      }
      await select("transport");await convert.click();
