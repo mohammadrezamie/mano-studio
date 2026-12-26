@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
   issues: write
+concurrency:
+  group: openssl-lts-watch-${{ github.repository }}
+  cancel-in-progress: false
 jobs:
   watch:
     if: github.repository == 'mohammadrezamie/mano-studio'
@@ -117,13 +120,57 @@ jobs:
         if: steps.detect.outputs.newer == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ steps.detect.outputs.version }}
           RELEASE_URL: ${{ steps.detect.outputs.url }}
         shell: bash
         run: |
           set -euo pipefail
           title="Build and validate official OpenSSL $VERSION for Mano Studio"
-          gh issue list --state all --limit 100 --json title --jq '.[].title' | grep -Fxq "$title" && exit 0
+          # The watcher does not check out a repository. Use its explicit identity
+          # and traverse all pages, including closed issues; pull requests are not issues.
+          gh api --paginate "repos/$GH_REPO/issues?state=all&sort=created&direction=asc&per_page=100" > issue-pages.json
+          existing="$(python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          version = os.environ["VERSION"]
+          if not re.fullmatch(r"3\.5\.(?:0|[1-9][0-9]*)", version):
+              raise SystemExit("Invalid OpenSSL version")
+          title = f"Build and validate official OpenSSL {version} for Mano Studio"
+
+          # Older gh versions emit one JSON array per page, without --slurp.
+          raw = Path("issue-pages.json").read_text(encoding="utf-8")
+          decoder = json.JSONDecoder()
+          remaining = raw.lstrip()
+          if not remaining:
+              raise SystemExit("Missing issue inventory")
+          matches = set()
+          while remaining:
+              page, end = decoder.raw_decode(remaining)
+              if not isinstance(page, list):
+                  raise SystemExit("Unexpected issue page")
+              for row in page:
+                  if not isinstance(row, dict):
+                      raise SystemExit("Unexpected issue row")
+                  if "pull_request" in row:
+                      continue
+                  number, current = row.get("number"), row.get("title")
+                  if type(number) is not int or number < 1 or not isinstance(current, str):
+                      raise SystemExit("Invalid issue identity")
+                  # The owner already tracks this exact 3.5.10 effort in #149.
+                  # Its immutable issue number remains the alias if its title changes.
+                  if current == title or (version == "3.5.10" and number == 149):
+                      matches.add(number)
+              remaining = remaining[end:].lstrip()
+          if matches:
+              print(min(matches))
+          PY
+          )"
+          if [[ -n "$existing" ]]; then
+            echo "OpenSSL $VERSION is already tracked in issue #$existing."
+            exit 0
+          fi
           cat > issue-body.md <<EOF
           An official, non-prerelease OpenSSL 3.5 LTS patch was detected and its source archive, SHA-256 and OpenPGP signature were verified against the official OpenSSL signing fingerprint.
 
@@ -131,4 +178,4 @@ jobs:
 
           Next: build both Qt and Python Windows x64 DLL configurations from this exact released source; run upstream tests; compare all required exports/imports; test TLS contexts and the actual frozen Mano applications; repackage Stable and Beta; verify source and redistribution obligations. This issue does not approve or publish either Mano release.
           EOF
-          gh issue create --title "$title" --body-file issue-body.md
+          gh issue create --repo "$GH_REPO" --title "$title" --body-file issue-body.md
