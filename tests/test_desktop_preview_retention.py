@@ -122,6 +122,15 @@ class DesktopPreviewRetentionTests(unittest.TestCase):
                 self.assertNotRegex(workflow.replace(old, new), pattern)
         self.assertNotRegex(workflow.replace(selector + capture, capture + selector), pattern)
 
+    def test_tests_workflow_external_actions_are_full_commit_pins(self):
+        workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        uses = re.findall(r"^\s*(?:-\s+)?uses:\s*(\S+)", workflow, re.MULTILINE)
+        expected = ["actions/checkout", "actions/setup-python", "actions/upload-artifact"]
+        self.assertEqual(len(uses), len(expected))
+        for action, spec in zip(expected, uses):
+            with self.subTest(action=action):
+                self.assertRegex(spec, rf"^{re.escape(action)}@[0-9a-f]{{40}}$")
+
 
 if __name__ == "__main__":
     unittest.main()
