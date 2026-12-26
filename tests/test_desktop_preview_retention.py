@@ -1,6 +1,7 @@
 """Regression coverage for the desktop preview retention boundary."""
 
 from pathlib import Path
+import re
 import unittest
 
 from scripts.desktop_preview_retention import preview_retention_days
@@ -89,17 +90,37 @@ class DesktopPreviewRetentionTests(unittest.TestCase):
             "        id: preview_retention\n"
             "        run: python -m scripts.desktop_preview_retention\n"
         )
-        capture_upload = (
+        capture = (
             "      - name: Capture actual desktop previews\n"
             "        run: python -m scripts.capture_workspace\n"
-            "      - uses: actions/upload-artifact@v4\n"
+        )
+        upload_inputs = (
             "        with:\n"
             "          name: desktop-previews-${{ matrix.os }}\n"
             "          path: screenshots/\n"
             "          if-no-files-found: error\n"
             "          retention-days: ${{ steps.preview_retention.outputs.days }}\n"
         )
-        self.assertIn(selector + capture_upload, workflow)
+        # Version tags and immutable commit SHA pins have the same artifact
+        # semantics. Permit a pin's optional version annotation.
+        upload = r"      - uses: actions/upload-artifact@(?:[0-9a-fA-F]{40}|v[0-9][A-Za-z0-9._+-]*)(?:[ \t]+#[^\n]*)?\n"
+        pattern = re.escape(selector + capture) + upload + re.escape(upload_inputs)
+        self.assertRegex(workflow, pattern)
+        for ref in ("v5", "v4.6.2", "a" * 40 + " # v4.6.2"):
+            with self.subTest(ref=ref):
+                pinned = re.sub(upload, f"      - uses: actions/upload-artifact@{ref}\\n", workflow)
+                self.assertRegex(pinned, pattern)
+        self.assertNotRegex(
+            re.sub(upload, "      - uses: actions/upload-artifact@\\n", workflow), pattern
+        )
+        for old, new in (("if-no-files-found: error", "if-no-files-found: warn"),
+                         ("path: screenshots/", "path: other/"),
+                         ("retention-days:", "overwrite:"),
+                         ("name: desktop-previews-", "name: different-"),
+                         ("actions/upload-artifact@", "other/upload-artifact@")):
+            with self.subTest(changed=old):
+                self.assertNotRegex(workflow.replace(old, new), pattern)
+        self.assertNotRegex(workflow.replace(selector + capture, capture + selector), pattern)
 
 
 if __name__ == "__main__":
