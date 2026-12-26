@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: read
 concurrency:
   group: openssl-lts-watch-${{ github.repository }}
   cancel-in-progress: false
@@ -49,6 +50,7 @@ jobs:
         if: steps.detect.outputs.newer != 'true'
         run: echo "Official OpenSSL 3.5 LTS remains 3.5.9; no newer production patch to build."
       - name: Verify official source archive, SHA-256 and OpenPGP signature
+        id: verify
         if: steps.detect.outputs.newer == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -102,8 +104,31 @@ jobs:
           VERSION.dat: exact stable release; no pre-release tag
           This is source verification only. No build, ABI, runtime, redistribution or Mano release approval is implied.
           EOF
-      - name: Preserve verified official source for the Windows dual-configuration build
+          printf 'source_sha256=%s\nsigning_fingerprint=%s\n' "${expected,,}" "B146647E45A7B33947AB226B2A2C87D161692D40" >> "$GITHUB_OUTPUT"
+      - name: Load the exact retained-source checker
         if: steps.detect.outputs.newer == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: watcher-source
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: scripts/openssl_source_retention.py
+          sparse-checkout-cone-mode: false
+      - name: Find eligible retained exact-source evidence
+        id: reuse
+        if: steps.detect.outputs.newer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.detect.outputs.version }}
+          SOURCE_SHA256: ${{ steps.verify.outputs.source_sha256 }}
+          SIGNING_FINGERPRINT: ${{ steps.verify.outputs.signing_fingerprint }}
+        shell: bash
+        run: python watcher-source/scripts/openssl_source_retention.py lookup
+      - name: Preserve verified official source for the Windows dual-configuration build
+        id: preserve
+        if: steps.detect.outputs.newer == 'true' && steps.reuse.outputs.reuse == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: openssl-${{ steps.detect.outputs.version }}-official-source-verified
@@ -114,6 +139,25 @@ jobs:
             openssl-pubkeys.asc
             gpg-verification.txt
             verification.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: Bind the new source archive to its exact verification identity
+        if: steps.detect.outputs.newer == 'true' && steps.reuse.outputs.reuse == 'false'
+        env:
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.detect.outputs.version }}
+          SOURCE_SHA256: ${{ steps.verify.outputs.source_sha256 }}
+          SIGNING_FINGERPRINT: ${{ steps.verify.outputs.signing_fingerprint }}
+          SOURCE_ARTIFACT_ID: ${{ steps.preserve.outputs['artifact-id'] }}
+          SOURCE_ARTIFACT_DIGEST: ${{ steps.preserve.outputs['artifact-digest'] }}
+        shell: bash
+        run: python watcher-source/scripts/openssl_source_retention.py receipt
+      - name: Preserve the exact source identity receipt
+        if: steps.detect.outputs.newer == 'true' && steps.reuse.outputs.reuse == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.reuse.outputs.marker_name }}
+          path: openssl-source-identity.json
           if-no-files-found: error
           retention-days: 90
       - name: Open one tracked issue for the verified official patch
