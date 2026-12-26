@@ -1,5 +1,13 @@
 # Start here — continuation checkpoint
 
+## Current routing — read before historical checkpoints
+
+Follow the current scope and [repository instructions](../AGENTS.md#start-here--current-maintenance-and-agent-routing). Active application development is paused until the owner explicitly reopens it. This file retains the historical handoff; old headings, branch names and expiring artifacts below are not current delivery or authorization evidence.
+
+For current status, reconcile the exact target revision, open [issues](https://github.com/mohammadrezamie/mano-studio/issues) and [pull requests](https://github.com/mohammadrezamie/mano-studio/pulls) with the [documentation index](README.md), [product contract](INTERACTIVE_PRODUCT_CONTRACT.md), [download ledger](DOWNLOADS.md), [release policy](RELEASE_POLICY.md) and [quality gates](QUALITY_GATES.md). Use [code signing guidance](WINDOWS_CODE_SIGNING.md) and [security reporting](../SECURITY.md) where applicable. Do not start a parallel change, recreate a historical release, or reuse an earlier test claim without exact current evidence.
+
+---
+
 ## Latest owner directive — 1 December 2026
 
 Read [INTERACTIVE_PRODUCT_CONTRACT.md](INTERACTIVE_PRODUCT_CONTRACT.md) and AGENTS.md first. The owner requires all thirteen chapters as genuinely illustrated and interactive lessons, live engine demonstrations, questions, quizzes and exams; specialized simulation engines rather than forcing every topic into a circuit canvas; P0 bidirectional RTL/Assembly; accessible modern design and early release readiness. #258 is a first dashboard/introductory academy increment, not a completed curriculum or new simulator. #253 merged into develop/nextgen-v2 at f0e021634e42e3509265688a61894c8154cb9221; #254–#258 require current CI reconciliation. [Verified previous engineering preview](https://github.com/mohammadrezamie/mano-studio/actions/runs/46688288448/artifacts/15510848559) is not a public Stable/Beta release. Inspect live status rather than treating this checkpoint as a current test result. Next: reconcile existing PRs, implement one complete lesson with real engine-backed visualization and assessment, maintain P0 engine fixes and release gates.
