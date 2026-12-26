@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Generated local review and installer outputs (not published evidence)
+/screenshots/
+/portable-output/
+/installer/output/
