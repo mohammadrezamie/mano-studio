@@ -122,6 +122,44 @@ class DesktopPreviewRetentionTests(unittest.TestCase):
                 self.assertNotRegex(workflow.replace(old, new), pattern)
         self.assertNotRegex(workflow.replace(selector + capture, capture + selector), pattern)
 
+    def test_tests_workflow_external_actions_are_full_commit_pins(self):
+        workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        expected = ("actions/checkout", "actions/setup-python", "actions/upload-artifact")
+        use_line = r"^[ \t]*(?:-[ \t]+)?uses:[ \t]*(.*)$"
+        # Full repository paths may include an action within a subdirectory.
+        # Local or container actions are outside this workflow's current scope.
+        pinned = re.compile(
+            r"""(?P<quote>['"]?)(?P<action>[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+"""
+            r"""(?:/[A-Za-z0-9_.-]+)*)@[0-9a-f]{40}(?P=quote)(?:[ \t]+#.*)?"""
+        )
+
+        def verify(text):
+            actions = []
+            for scalar in re.findall(use_line, text, re.MULTILINE):
+                match = pinned.fullmatch(scalar.strip())
+                self.assertIsNotNone(match, f"Expected a full external action commit pin: {scalar}")
+                action = match.group("action")
+                self.assertFalse(any(part in {".", ".."} for part in action.split("/")))
+                actions.append(action)
+            for action in expected:
+                self.assertEqual(actions.count(action), 1, f"Expected one use of {action}")
+
+        verify(workflow)
+        # New, separately reviewed SHA-pinned actions must not force a change
+        # to this invariant. These are synthetic format fixtures, not pin advice.
+        verify(workflow + "      - uses: actions/cache@" + "a" * 40 + "\n")
+        verify(workflow + "      - uses: 'owner/repo/subaction@" + "b" * 40 + "' # reviewed\n")
+        for spec in ("actions/cache@v4", "actions/cache@main", "actions/cache",
+                     "actions/cache@", "", "actions/cache@" + "a" * 39,
+                     "./local@" + "a" * 40, "owner/repo/..@" + "a" * 40):
+            with self.subTest(spec=spec):
+                with self.assertRaises(AssertionError):
+                    verify(workflow + f"      - uses: {spec}\n")
+        with self.assertRaises(AssertionError):
+            verify(workflow + "      - uses: actions/checkout@" + "c" * 40 + "\n")
+        with self.assertRaises(AssertionError):
+            verify(workflow.replace("uses: actions/checkout@", "uses: other/checkout@"))
+
 
 if __name__ == "__main__":
     unittest.main()

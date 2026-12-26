@@ -15,6 +15,8 @@ The standard Tests workflow still captures and uploads actual desktop previews o
 
 Designate any intended exact visual evidence before the normal capture event: use a protected review/gallery branch or apply the `retain-exact-evidence` PR label before the next qualifying event. Existing track labels also preserve the longer window. The selector uses the original event snapshot; changing labels after a capture begins or rerunning the old event does not extend an existing archive. If an ordinary capture later becomes significant, retain its verified exact bytes before it expires; do not rebuild or silently substitute a different screenshot. A gallery selection must be imported promptly using its pinned run, artifact, source and archive/member SHA-256 values, with durable committed assets and provenance kept independently of the temporary archive.
 
+The standard Tests workflow pins each external GitHub Action to its full commit SHA from the official upstream repository; its version tag is retained as a maintainer-readable comment. Review the official tag-to-commit mapping before updating a pin and qualify the resulting exact workflow in ordinary CI. This boundary does not change release, signing, installer, evidence-import or vendor workflows.
+
 This policy does not change any existing expiry, artifact name, test, capture, installer, release, evidence-import workflow or official download. The 90-day class is not indefinite archival storage and confers no release approval. Preserve exact authorized release evidence separately under [the release policy](RELEASE_POLICY.md). No README/download change is needed for this internal CI retention policy.
 
 ## P0: Generation 2 usability and visual foundation
