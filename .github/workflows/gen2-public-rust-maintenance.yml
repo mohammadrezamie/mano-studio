@@ -1,0 +1,98 @@
+name: Public release Rust security maintenance review
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/gen2-public-rust-maintenance.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/public-release-rust-maintenance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: stable
+            source: cf1e21e068610d1d8c5369d2be50d31cd57c9ed6
+            lock: e5ba0a31182cf1727840cffe3b837f54e66896d3
+          - role: beta1
+            source: b0a96d2f42350e1555efee4bbfb2f32abde61e3e
+            lock: b02e2450c128afd005f80abcf39b5b539374f78b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - name: Record original public release lock and fetch registry evidence
+        shell: bash
+        env:
+          SOURCE: ${{ matrix.source }}
+          LOCK: ${{ matrix.lock }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD:nextgen/desktop/src-tauri/Cargo.lock)" = "$LOCK"
+          dir="$RUNNER_TEMP/public-rust-review"
+          mkdir -p "$dir"
+          git rev-parse HEAD > "$dir/source-commit.txt"
+          git rev-parse HEAD^{tree} > "$dir/source-tree.txt"
+          cd nextgen/desktop/src-tauri
+          cp Cargo.lock "$dir/original.lock"
+          cargo fetch --locked
+          cmp Cargo.lock "$dir/original.lock"
+          git clone --quiet https://github.com/RustSec/advisory-db.git "$dir/advisory-db"
+          git -C "$dir/advisory-db" rev-parse HEAD > "$dir/rustsec-database-commit.txt"
+          cargo install cargo-audit --version 0.23.0 --locked
+      - name: Audit original lock, resolve only reviewed security dependencies and audit replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/public-rust-review"
+          cd nextgen/desktop/src-tauri
+          set +e
+          cargo audit --file "$dir/original.lock" --db "$dir/advisory-db" --no-fetch --json > "$dir/original-audit.json" 2> "$dir/original-stderr.txt"
+          original=$?
+          set -e
+          python3 -m json.tool "$dir/original-audit.json" >/dev/null
+          if grep -Ei '(^error:|couldn.t check if the package is yanked|No such crate in crates.io index)' "$dir/original-stderr.txt"; then exit 1; fi
+          cargo update -p serde_json --precise 1.0.157
+          cargo update -p serde -p serde_core -p serde_derive -p pin-project-lite
+          cargo fetch --locked
+          cp Cargo.lock "$dir/Cargo.lock"
+          cp Cargo.toml "$dir/Cargo.toml"
+          git diff -- Cargo.lock Cargo.toml > "$dir/lock-delta.patch"
+          set +e
+          cargo audit --file "$dir/Cargo.lock" --db "$dir/advisory-db" --no-fetch --json > "$dir/remediated-audit.json" 2> "$dir/remediated-stderr.txt"
+          fixed=$?
+          set -e
+          cd "$dir"
+          printf 'original=%s\nremediated=%s\n' "$original" "$fixed" > audit-exit-status.txt
+          sha256sum original.lock Cargo.lock Cargo.toml > sha256.txt
+          cat remediated-stderr.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for n in ("original", "remediated"):
+              r=json.loads(Path(n+"-audit.json").read_text())
+              print(n, "vulnerabilities", r["vulnerabilities"]["count"], "warnings", {k:len(v) for k,v in r["warnings"].items()})
+              assert not r["settings"]["ignore"]
+              if n=="remediated":
+                  assert r["vulnerabilities"]["count"]==0
+                  assert not r["warnings"].get("yanked")
+          PY
+          test "$fixed" = 0
+          test ! -s remediated-stderr.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-rust-maintenance-${{ matrix.role }}
+          path: |
+            ${{ runner.temp }}/public-rust-review/*.lock
+            ${{ runner.temp }}/public-rust-review/*.toml
+            ${{ runner.temp }}/public-rust-review/*.json
+            ${{ runner.temp }}/public-rust-review/*.txt
+            ${{ runner.temp }}/public-rust-review/*.patch
+          if-no-files-found: error
+          retention-days: 30
