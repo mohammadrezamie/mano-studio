@@ -1,0 +1,59 @@
+name: Beta 2 exact Chrono dependency scope
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/gen2-beta2-chrono-scope.yml']
+permissions:
+  contents: read
+jobs:
+  scope:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta2-chrono-exact-target-graph'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ed8e2752e3795ece254f13d7ff075404ea9ec755'
+          persist-credentials: false
+      - name: Record exact target and host dependency scopes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git rev-parse HEAD) -cne 'ed8e2752e3795ece254f13d7ff075404ea9ec755') { throw 'Wrong candidate' }
+          if ((git rev-parse HEAD:nextgen/desktop/src-tauri/Cargo.lock) -cne 'c7e378974ce7a8a9665e21b47160e16e7c9ffc4e') { throw 'Wrong lock' }
+          $dir=Join-Path $env:RUNNER_TEMP 'chrono-scope'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          git rev-parse HEAD | Set-Content "$dir/source-commit.txt"
+          git rev-parse 'HEAD^{tree}' | Set-Content "$dir/source-tree.txt"
+          rustc -vV | Set-Content "$dir/rustc.txt"
+          cargo --version | Set-Content "$dir/cargo.txt"
+          $lock='nextgen/desktop/src-tauri/Cargo.lock'
+          $before=(Get-FileHash $lock -Algorithm SHA256).Hash
+          $common=@('--locked','--manifest-path','nextgen/desktop/src-tauri/Cargo.toml','--target','x86_64-pc-windows-msvc','--features','tauri/custom-protocol')
+          foreach($profile in @('normal,no-proc-macro','normal','normal,build','normal,build,dev','features')){
+            $out=Join-Path $dir ($profile.Replace(',','-')+'.txt')
+            cargo tree @common --edges $profile --prefix none --format '{p} features={f}' | Set-Content $out
+            if($LASTEXITCODE -ne 0){throw "Cargo tree failed: $profile"}
+          }
+          # Inspect whole-lock inverse tree, then the actual feature profile.
+          cargo tree @common --invert chrono@0.4.45 --edges normal,build,dev 2>&1 | Out-String | Set-Content "$dir/chrono-inverse.txt"
+          $inverseExit=$LASTEXITCODE
+          cargo tree @common --invert chrono@0.4.45 --edges features 2>&1 | Out-String | Set-Content "$dir/chrono-features.txt"
+          $featureExit=$LASTEXITCODE
+          if((Get-FileHash $lock -Algorithm SHA256).Hash -cne $before){throw 'Lock changed'}
+          $report=[ordered]@{source='ed8e2752e3795ece254f13d7ff075404ea9ec755';lock_sha256=$before.ToLowerInvariant();target='x86_64-pc-windows-msvc';features='default + tauri/custom-protocol';inverse_exit=$inverseExit;feature_exit=$featureExit;publication_approved=$false}
+          foreach($profile in @('normal,no-proc-macro','normal','normal,build','normal,build,dev')){
+            $lines=Get-Content (Join-Path $dir ($profile.Replace(',','-')+'.txt'))
+            $report[$profile]=@($lines | Where-Object {$_ -match '^chrono v0\.4\.45(?: |$)'}).Count -gt 0
+          }
+          $report | ConvertTo-Json | Set-Content "$dir/scope.json"
+          Get-Content "$dir/scope.json"
+          git diff --exit-code -- $lock
+          if($LASTEXITCODE -ne 0){throw 'Lock changed'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-beta2-chrono-scope
+          path: ${{ runner.temp }}/chrono-scope/
+          if-no-files-found: error
+          retention-days: 30
