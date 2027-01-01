@@ -1,0 +1,67 @@
+name: Beta 2 immutable distribution review envelope
+on:
+  pull_request:
+    branches: ['milestone/beta2-release-readiness-20261211']
+    paths:
+      - '.github/workflows/gen2-beta2-distribution-review.yml'
+      - 'nextgen/audit/gen2_beta2_distribution.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare-and-smoke:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'milestone/beta2-release-handoff-20261211'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch frozen review evidence and existing locked corresponding source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root=Join-Path $env:RUNNER_TEMP 'beta2-distribution-input'
+          New-Item -ItemType Directory $root | Out-Null
+          foreach ($item in @(@('16565863601','review.zip'),@('16570271113','verdict.zip'))) {
+            curl.exe --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --retry 2 --max-time 300 --header "Authorization: Bearer $env:GH_TOKEN" --output (Join-Path $root $item[1]) "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($item[0])/zip"
+            if ($LASTEXITCODE -ne 0) { throw 'Original artifact download failed' }
+          }
+          gh release download v1.1.0-beta.1 --repo $env:GITHUB_REPOSITORY --pattern 'option-ext-0.2.0.crate' --output (Join-Path $root 'option-ext-0.2.0.crate')
+          if ($LASTEXITCODE -ne 0) { throw 'Corresponding source retrieval failed' }
+      - name: Stage exact Setup and new Portable envelope with source
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'beta2-distribution-input'
+          python nextgen/audit/gen2_beta2_distribution.py --source-repo . --wrapper (Join-Path $root 'review.zip') --verdict (Join-Path $root 'verdict.zip') --source (Join-Path $root 'option-ext-0.2.0.crate') --output (Join-Path $env:RUNNER_TEMP 'beta2-distribution-output')
+          if ($LASTEXITCODE -ne 0) { throw 'Distribution review staging failed' }
+      - name: Smoke the actual new Portable archive without installing
+        shell: pwsh
+        run: |
+          $out=Join-Path $env:RUNNER_TEMP 'beta2-distribution-output'
+          $report=Get-Content (Join-Path $out 'distribution-review.json') -Raw | ConvertFrom-Json
+          $zip=Join-Path $out 'ManoStudio-v1.1.0-beta.2-Windows-x64.zip'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.assets.'ManoStudio-v1.1.0-beta.2-Windows-x64.zip') { throw 'New Portable hash mismatch' }
+          $dir=Join-Path $env:RUNNER_TEMP 'beta2-final-portable-smoke'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $exe=Join-Path $dir 'mano-studio-gen2.exe'
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.app_sha256) { throw 'New Portable changed application bytes' }
+          $p=Start-Process -FilePath $exe -ArgumentList @('--smoke-test','--smoke-expect-package=unregistered') -PassThru
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'New Portable smoke timed out' }
+          $diagnostic=Join-Path ([IO.Path]::GetTempPath()) "mano-studio-smoke-failure-$($p.Id).txt"
+          if (Test-Path -LiteralPath $diagnostic) { throw (Get-Content -LiteralPath $diagnostic -Raw) }
+          if ($p.ExitCode -ne 0) { throw 'New Portable native smoke failed' }
+          $report.final_portable_smoke_passed=$true
+          $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $out 'distribution-review.json') -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta2-distribution-envelope-NOT-PUBLIC
+          path: ${{ runner.temp }}/beta2-distribution-output/
+          if-no-files-found: error
+          retention-days: 14

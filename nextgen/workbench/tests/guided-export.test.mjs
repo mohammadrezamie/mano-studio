@@ -97,3 +97,10 @@ test("Assembly export budgets complete UTF-8 bytes and only omits an optional fi
  assert.equal(assemblyExportWithinLimit(withNotice,budget-1),withNotice.slice(0,-1));
  assert.equal(assemblyExportWithinLimit(withNotice,budget-2),null);
 });
+
+
+test("Persian guided store export equals the native literal fixture",()=>{
+ const expected="# Mano Studio\n# توالی راهنما؛ خارج از دستور مستقل مانو\n# MANO_SEQUENCE_STORE_CLOBBERS_AC\n# این ریزعملیات یک دستور مستقل مانو نیست. توالی پیشنهادی با دستورهای استاندارد نتیجه داده‌ای موردنظر را ایجاد می‌کند؛ زمان‌بندی، PC، SC و رفتار وقفه معادل نیستند.\n# مقصد باید حافظه داده قابل‌نوشتن باشد. مقدار قبلی AC از بین می‌رود.\nCLA\nINC\nSTA 200\n";
+ const notes=["این ریزعملیات یک دستور مستقل مانو نیست. توالی پیشنهادی با دستورهای استاندارد نتیجه داده‌ای موردنظر را ایجاد می‌کند؛ زمان‌بندی، PC، SC و رفتار وقفه معادل نیستند.","مقصد باید حافظه داده قابل‌نوشتن باشد. مقدار قبلی AC از بین می‌رود."];
+ assert.equal(buildGuidedAssembly({language:"fa",guidance,notes,assembly:"CLA\nINC\nSTA 200"}),expected);
+});

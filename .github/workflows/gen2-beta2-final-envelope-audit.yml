@@ -1,0 +1,54 @@
+name: Beta 2 exact distribution and Microsoft prerequisite inspection
+on:
+  pull_request:
+    branches: ['milestone/beta2-release-readiness-20261211']
+    paths:
+      - '.github/workflows/gen2-beta2-final-envelope-audit.yml'
+      - 'nextgen/audit/gen2_beta2_final_envelope.py'
+      - 'nextgen/desktop/beta2-runtime-inspection.ps1'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'milestone/beta2-release-handoff-20261211'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch immutable original and final artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'beta2-final-audit'
+          New-Item -ItemType Directory $root | Out-Null
+          foreach ($item in @(@('16565863601','original.zip'),@('16570686449','final.zip'))) {
+            curl.exe --fail --silent --show-error --location --max-redirs 5 --proto '=https' --proto-redir '=https' --retry 2 --max-time 300 --header "Authorization: Bearer $env:GH_TOKEN" --output (Join-Path $root $item[1]) "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($item[0])/zip"
+            if ($LASTEXITCODE -ne 0) { throw 'Artifact download failed' }
+          }
+      - name: Compare exact final envelope and full dependency declarations
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'beta2-final-audit'
+          python nextgen/audit/gen2_beta2_final_envelope.py --original (Join-Path $root 'original.zip') --final (Join-Path $root 'final.zip') | Tee-Object -FilePath (Join-Path $root 'envelope-verdict.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Independent final envelope verification failed' }
+      - name: Verify Microsoft signature on embedded offline runtime
+        shell: pwsh
+        run: |
+          $root=Join-Path $env:RUNNER_TEMP 'beta2-final-audit'
+          Expand-Archive -LiteralPath (Join-Path $root 'final.zip') -DestinationPath (Join-Path $root 'verified')
+          ./nextgen/desktop/beta2-runtime-inspection.ps1 -SetupPath (Join-Path $root 'verified/ManoStudio-Setup-v1.1.0-beta.2-x64.exe') | Tee-Object -FilePath (Join-Path $root 'runtime-verdict.json')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta2-final-envelope-and-runtime-verdict
+          path: |
+            ${{ runner.temp }}/beta2-final-audit/envelope-verdict.json
+            ${{ runner.temp }}/beta2-final-audit/runtime-verdict.json
+          if-no-files-found: error
+          retention-days: 30
