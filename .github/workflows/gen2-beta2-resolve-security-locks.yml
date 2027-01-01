@@ -1,0 +1,77 @@
+name: Beta 2 resolve security-blocked lockfile
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/gen2-beta2-resolve-security-locks.yml']
+permissions:
+  contents: read
+jobs:
+  resolve:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta2-security-remediation-locks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ec431af0781a88e1d36db0409d47e514bbb7b313'
+          persist-credentials: false
+      - name: Resolve targeted security upgrades without publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'ec431af0781a88e1d36db0409d47e514bbb7b313'
+          test "$(git rev-parse HEAD:nextgen/desktop/src-tauri/Cargo.lock)" = '5151a5b81bb45db54957de7175f5a4ed6ba90df7'
+          mkdir -p "$RUNNER_TEMP/mano-lock-review"
+          cd nextgen/desktop/src-tauri
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("Cargo.toml")
+          s=p.read_text()
+          assert s.count('serde_json = "1.0.154"') == 1
+          p.write_text(s.replace('serde_json = "1.0.154"', 'serde_json = "1.0.157"'))
+          PY
+          cargo update -p serde_json --precise 1.0.157
+          cargo update -p serde -p serde_core -p serde_derive -p pin-project-lite
+          cargo fetch --locked
+          cp Cargo.toml Cargo.lock "$RUNNER_TEMP/mano-lock-review/"
+          git diff -- Cargo.toml Cargo.lock > "$RUNNER_TEMP/mano-lock-review/lock-delta.patch"
+          cd "$RUNNER_TEMP/mano-lock-review"
+          sha256sum Cargo.toml Cargo.lock > sha256.txt
+          git clone --quiet https://github.com/RustSec/advisory-db.git advisory-db
+          git -C advisory-db rev-parse HEAD > rustsec-database-commit.txt
+      - name: Install pinned auditor
+        run: cargo install cargo-audit --version 0.23.0 --locked
+      - name: Require zero vulnerabilities and no yanked packages
+        working-directory: ${{ runner.temp }}/mano-lock-review
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          cargo audit --file Cargo.lock --db "$PWD/advisory-db" --no-fetch --json > audit.json 2> audit-stderr.txt
+          status=$?
+          set -e
+          cat audit-stderr.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path("audit.json").read_text())
+          assert r["vulnerabilities"]["count"] == 0, "Vulnerability remains"
+          assert not r["warnings"].get("yanked"), "Yanked dependencies remain"
+          assert not r["settings"]["ignore"], "Unexpected advisory ignore"
+          print("Other informational warnings requiring review:",list(r["warnings"]))
+          PY
+          test "$status" = 0
+          test ! -s audit-stderr.txt
+      - name: Preserve resolution and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gen2-beta2-remediation-lock-review
+          path: |
+            ${{ runner.temp }}/mano-lock-review/Cargo.toml
+            ${{ runner.temp }}/mano-lock-review/Cargo.lock
+            ${{ runner.temp }}/mano-lock-review/*.txt
+            ${{ runner.temp }}/mano-lock-review/*.json
+            ${{ runner.temp }}/mano-lock-review/*.patch
+          if-no-files-found: error
+          retention-days: 30
