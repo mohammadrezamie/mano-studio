@@ -1,0 +1,21 @@
+name: Gen 2 disconnected acceptance guard review
+on:
+  pull_request:
+    branches: ['develop/nextgen-v2']
+    paths:
+      - 'nextgen/release-checks/verify_disconnected_setup.ps1'
+      - 'nextgen/release-checks/test_disconnected_setup_guards.ps1'
+      - '.github/workflows/gen2-disconnected-acceptance-guards.yml'
+permissions:
+  contents: read
+jobs:
+  guard-tests:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse PowerShell and exercise rejection guards without an installer
+        shell: powershell
+        run: ./nextgen/release-checks/test_disconnected_setup_guards.ps1
