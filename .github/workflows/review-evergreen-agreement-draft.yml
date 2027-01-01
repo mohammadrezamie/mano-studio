@@ -1,0 +1,20 @@
+name: Evergreen agreement draft review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/release-evidence/evergreen-owner-transcription.txt'
+      - 'docs/release-evidence/evergreen-installation-agreement-DRAFT.txt'
+      - 'scripts/test_evergreen_agreement_draft.py'
+      - '.github/workflows/review-evergreen-agreement-draft.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/webview2-official-license-dialog'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python scripts/test_evergreen_agreement_draft.py

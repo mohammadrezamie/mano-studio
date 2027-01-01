@@ -1,0 +1,28 @@
+# Evergreen Runtime — owner-supplied terms and release compliance review
+
+13 December 2026. Owner supplied a complete English/French Evergreen Runtime license text following the request to observe the official standalone x64 download dialog. The review transcription is kept in [evergreen-owner-transcription.txt](release-evidence/evergreen-owner-transcription.txt). It is **owner-supplied evidence transcribed for review**, not an independently captured or byte-identical Microsoft download-dialog artifact. No click on Accept/Download was performed by the assistant, and supplying a copy is not acceptance of an agreement or indemnity on the owner's behalf.
+
+## Contract-to-product mapping
+
+| Clause | Engineering assessment | Required action/evidence |
+|---|---|---|
+| 2(a), 2(b)(i) | Conditional object-code redistribution is expressly contemplated; Mano provides substantial independent CPU/RTL/ASM/education functionality. | Record scoped publisher review, ship runtime only as part of the application, not as a separate redistributable offering. |
+| 2(b)(ii), 9 | Distribution requires protective terms agreed by external users/distributors, and notices. Existing frozen Tauri bundles have no bundle.licenseFile configured. Existing About dialog contains an MIT/dependency notice but not the required SmartScreen disclosure. | Introduce reviewed complete terms on Setup's agreement page and an affirmative first-use/Portable path; provide persistent readable notice in both locales. Reject/cancel paths and silent installs require explicit verification; no inferred acceptance from a downloaded ZIP or silent install. |
+| 2(b)(iii) | Acquisition must be directly from Microsoft. Existing runtime identity/signature verified, but identity alone is not acquisition provenance. | Pin and verify official origin/redirect chain and exact unchanged member; retain vendor acquisition evidence. |
+| 2(b)(iv) | Distributor indemnity/defense obligation is a publisher decision. | Owner/publisher review; assistant cannot accept or represent assent. |
+| 2(c), 4 | No misleading endorsement, restricted Microsoft code and notices must remain separate from MIT project licensing; no standalone distribution or download shortcuts. | Check product branding, notices, public instructions and embedded OPEN-FIRST text, including Stable direct-download reference against clause 2(c)(iii). Resolve interpretation with publisher/legal review rather than silently removing all ordinary documentation links. |
+| 3, 8, 9 | Runtime data collection, SmartScreen and independent updates must be disclosed. Windows 7/8.1 are unsupported application targets. | Keep protections enabled, disclose data sent to Microsoft, identify privacy sources, distinguish runtime updates from app updates. Include applicable older-OS disclosure in terms without asserting support. |
+| 5, 6, 10–15 | Codec, export, regional, liability and other contract provisions remain applicable. | Preserve complete text and statutory exceptions; no blanket relicense, warranty, or legal compliance claim. |
+
+Official Microsoft deployment and privacy documentation reviewed: https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#offline-deployment and https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy. Tauri v2 supports bundle.licenseFile (https://v2.tauri.app/reference/config/); actual locked NSIS behavior and silent/decline path still need qualification.
+
+## Concrete delivery plan
+
+Keep frozen Stable 1.0.1 and Beta2 evidence immutable. The existing Setup does not contain a demonstrated explicit end-user terms page. Prepare a narrow legal-notice/acceptance packaging change per channel (no unrelated features): include full reviewed text and project MIT license separately, add affirmative Setup and no-install acceptance, always-visible About/help privacy notice, no telemetry additions, and test cancellation, silent path, profile isolation, previous-version upgrade and uninstall. Rebuild and re-pin exact changed assets; do not reuse old qualification hashes. If no-install-only distribution is considered, assess separately: it contains linked SDK code and depends on system runtime, and Beta OPEN-FIRST currently points to the matching offline Setup. Do not silently downgrade requested offline Setup.
+
+The previous automated observation failed closed in run 49106869922 (no agreement or download). Owner-supplied text resolves the *missing text for review* issue, not all contractual obligations. A qualified legal review may be appropriate. No public release, no acceptance, no automatic installer execution. Graphify main a2b6e4f queried; exact Stable/Beta Tauri configs, About panels and notice staging source inspected. The separate disconnected guard run 49107109653 passed; no physical missing-runtime test yet.
+
+
+### Draft agreement prepared
+
+The review-only [installation agreement draft](release-evidence/evergreen-installation-agreement-DRAFT.txt) preserves the complete supplied review transcription and the separate project MIT license, with an explicit publisher-review warning, affirmative-agreement requirement, and SmartScreen/runtime update disclosure. [User notice draft](GEN2_EVERGREEN_USER_NOTICE_DRAFT.md) records the first-use/Setup/Portable contract. A narrow read-only CI checks section sequence and exact text containment. No production config or app behavior changed; legal adequacy, actual localized consent UI and actual NSIS acceptance/decline and silent-path behavior still require implementation and qualification. Draft cannot authorize publication or installation.
