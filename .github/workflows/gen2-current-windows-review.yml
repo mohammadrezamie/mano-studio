@@ -1,0 +1,34 @@
+name: Gen 2 current integrated Windows review pair
+on:
+  pull_request:
+    branches: [develop/nextgen-v2]
+    paths:
+      - nextgen/release-checks/build_current_windows_pair.ps1
+      - .github/workflows/gen2-current-windows-review.yml
+permissions:
+  contents: read
+jobs:
+  review-only:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/current-gen2-windows-review-pair'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 50
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build and verify the exact matched Setup and Portable review pair
+        shell: pwsh
+        run: ./nextgen/release-checks/build_current_windows_pair.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gen2-current-integrated-windows-pair-review-only
+          path: ${{ runner.temp }}/mano-frozen-review-output/
+          if-no-files-found: error
+          retention-days: 3
