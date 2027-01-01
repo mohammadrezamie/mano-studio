@@ -1,0 +1,36 @@
+name: Beta 2 exact native Save As and manual rollback
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/gen2-beta2-native-rollback.yml','scripts/gen2-beta2-native-rollback.ps1','scripts/gen2-beta2-native-save-uia.ps1']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta2-native-save-rollback'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify exact candidate and prior public inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/verify_gen2_beta2_candidate.py --head ed8e2752e3795ece254f13d7ff075404ea9ec755 --run 49037999888 --artifact 16644522670 --stage beta2-review-input
+      - name: Exercise actual Persian native export and manual rollback with preference isolation
+        shell: pwsh
+        run: ./scripts/gen2-beta2-native-rollback.ps1 -InputDirectory beta2-review-input
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-beta2-native-rollback-evidence
+          path: |
+            beta2-review-input/evidence.json
+            beta2-review-input/native-rollback-result.json
+          if-no-files-found: warn
+          retention-days: 30
