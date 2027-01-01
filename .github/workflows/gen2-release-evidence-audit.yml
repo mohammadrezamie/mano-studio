@@ -1,0 +1,30 @@
+name: Gen 2 independent release evidence audit
+on:
+  pull_request:
+    branches:
+      - develop/nextgen-v2
+      - milestone/beta2-release-readiness-20261211
+    paths:
+      - 'nextgen/audit/**'
+      - '.github/workflows/gen2-release-evidence-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify Beta 2 evidence and mutation fixtures
+        run: python -m unittest discover -s nextgen/audit -p 'test_gen2_beta2_review.py' -v
+      - name: Preserve existing independent audit regressions
+        run: python -m unittest discover -s nextgen/audit -p 'test_*.py'

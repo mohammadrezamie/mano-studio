@@ -80,6 +80,18 @@ class PortableCandidateTests(unittest.TestCase):
             self.build()
         self.assertFalse(self.output.exists())
 
+    def test_beta2_review_is_not_public_or_preview(self):
+        manifest = package(self.exe, self.notices, "a"*40, "b"*40, self.output, beta2_review=True)
+        self.assertEqual(manifest["channel"], "beta")
+        self.assertEqual(manifest["version"], "1.1.0-beta.2")
+        self.assertEqual(manifest["distribution"], "engineering_review_only")
+        self.assertFalse(manifest["public_release_approved"])
+        with zipfile.ZipFile(self.output) as z:
+            self.assertNotIn("preview-manifest.json", z.namelist())
+            self.assertEqual(json.loads(z.read("beta-review-manifest.json")), manifest)
+            self.assertIn(b"not approved for public release", z.read("OPEN-FIRST.txt"))
+            self.assertEqual(z.read(EXE), self.exe.read_bytes())
+
     def test_never_overwrites_existing_archive(self):
         self.output.write_bytes(b"existing")
         with self.assertRaises(FileExistsError):
