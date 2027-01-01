@@ -1,0 +1,39 @@
+name: Beta 2 embedded WebView2 runtime identity
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/gen2-beta2-runtime-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    if: github.repository == 'mohammadrezamie/mano-studio' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'review/beta2-embedded-runtime'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Independently verify exact remediated candidate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/verify_gen2_beta2_candidate.py --head ed8e2752e3795ece254f13d7ff075404ea9ec755 --run 49037999888 --artifact 16644522670 --stage beta2-runtime-input
+          if ($LASTEXITCODE -ne 0) { throw 'Exact candidate verification failed' }
+      - name: Extract and validate actual embedded Microsoft runtime identity
+        shell: pwsh
+        run: ./scripts/gen2-beta2-runtime-review.ps1 -InputDirectory beta2-runtime-input
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gen2-beta2-embedded-runtime-review
+          path: |
+            beta2-runtime-input/evidence.json
+            beta2-runtime-input/runtime-review/
+          if-no-files-found: warn
+          retention-days: 30
